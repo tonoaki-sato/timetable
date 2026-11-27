@@ -51,7 +51,12 @@ class GozaPricingMasterTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('料金・貸出単価設定（随時改定）');
         $response->assertSee('タープテント用三方幕');
+        $response->assertSee('ウエイト（単品）');
+        $response->assertSee('250');
         $response->assertSee('1個 = 実数 1個');
+        $response->assertSee('ウエイト（4個セット）');
+        $response->assertSee('1,000');
+        $response->assertSee('1セット = 実数 4個');
         $response->assertSee('id="modal-fee-master-form"', false);
         $response->assertSee('id="modal-rental-item-form"', false);
         $response->assertSee('id="modal-pricing-setting-form"', false);
@@ -96,37 +101,37 @@ class GozaPricingMasterTest extends TestCase
             ])->assertSessionHasErrors('equipment_id');
         }
 
-        // 2. 同一ウエイト資機材へ1:Nで別単位（例: 4個セット）を追加登録・更新・削除できること
+        // 2. 同一ウエイト資機材へ1:Nで別単位（例: 2個セット）を追加登録・更新・削除できること
         $gozaWeight = Equipment::where('code', 'goza_weight')->firstOrFail();
         $this->actingAs($this->admin)->post(route('goza.pricing.rentals.store'), [
             'equipment_id' => $gozaWeight->id,
-            'name' => 'ウエイト（4個セット）',
-            'unit_price' => 1800,
-            'unit_pack_size' => 4,
+            'name' => 'ウエイト（2個セット）',
+            'unit_price' => 500,
+            'unit_pack_size' => 2,
             'unit_label' => '組',
-            'description' => '1組=ウエイト4個消費',
+            'description' => '1組=ウエイト2個消費',
             'is_active' => '1',
             'revised_at' => '2026-11-28',
-            'revision_note' => 'セット割引プラン追加',
+            'revision_note' => 'ハーフセット追加',
         ])->assertRedirect(route('goza.pricing.index'));
 
-        $added = GozaRentalItem::where('name', 'ウエイト（4個セット）')->firstOrFail();
-        $this->assertSame(4, $added->unit_pack_size);
+        $added = GozaRentalItem::where('name', 'ウエイト（2個セット）')->firstOrFail();
+        $this->assertSame(2, $added->unit_pack_size);
         $this->assertSame('組', $added->unit_label);
 
         $this->actingAs($this->admin)->put(route('goza.pricing.rentals.update', $added), [
             'equipment_id' => $gozaWeight->id,
-            'name' => 'ウエイト（4個セット改定）',
-            'unit_price' => 2000,
-            'unit_pack_size' => 4,
-            'unit_label' => 'セット',
+            'name' => 'ウエイト（2個セット改定）',
+            'unit_price' => 600,
+            'unit_pack_size' => 2,
+            'unit_label' => '半セット',
             'is_active' => '1',
         ])->assertRedirect(route('goza.pricing.index'));
 
         $this->assertDatabaseHas('goza_rental_items', [
             'id' => $added->id,
-            'unit_price' => 2000,
-            'unit_label' => 'セット',
+            'unit_price' => 600,
+            'unit_label' => '半セット',
         ]);
 
         $this->actingAs($this->admin)->delete(route('goza.pricing.rentals.destroy', $added))

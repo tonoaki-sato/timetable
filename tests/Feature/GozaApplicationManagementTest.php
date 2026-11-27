@@ -112,7 +112,7 @@ class GozaApplicationManagementTest extends TestCase
     public function test_manual_registration_mixed_categories_update_review_and_fee_adjustment_rules(): void
     {
         $tarp = GozaRentalItem::where('name', 'タープテント')->firstOrFail();
-        $weight = GozaRentalItem::where('name', 'ウエイト')->firstOrFail();
+        $weight = GozaRentalItem::where('name', 'ウエイト（単品）')->firstOrFail();
 
         // 1. operator が手動登録（特例調整額を送っても無視され0円となる、電動かき氷=food_onsite_cooking + electricity_only）
         $this->actingAs($this->operator)->post(route('goza.applications.store'), [
@@ -140,10 +140,10 @@ class GozaApplicationManagementTest extends TestCase
         $app = GozaApplication::with(['lines', 'equipments', 'vendor'])->firstOrFail();
         $this->assertSame('宿場かき氷堂', $app->vendor?->name);
         $this->assertSame(0, $app->fee_adjustment);
-        // 加盟店: general 1.0 (2000) + food_onsite_cooking 0.5 (6000*0.5=3000) = 5000, 備品: 2000 + 500*2 = 3000, 計 8000
+        // 加盟店: general 1.0 (2000) + food_onsite_cooking 0.5 (6000*0.5=3000) = 5000, 備品: 5000 + 250*2 = 5500, 計 10500
         $this->assertSame(5000, $app->booth_fee_subtotal);
-        $this->assertSame(3000, $app->rental_fee_subtotal);
-        $this->assertSame(8000, $app->total_fee);
+        $this->assertSame(5500, $app->rental_fee_subtotal);
+        $this->assertSame(10500, $app->total_fee);
         $this->assertTrue($app->needs_three_side_screen);
         $this->assertSame(GozaFireUsageType::ElectricityOnly->value, $app->fire_usage_type);
 
@@ -180,7 +180,7 @@ class GozaApplicationManagementTest extends TestCase
 
         $app->refresh();
         $this->assertSame(-1000, $app->fee_adjustment);
-        $this->assertSame(6000, $app->total_fee); // 5000 + 2000 - 1000
+        $this->assertSame(9000, $app->total_fee); // 5000 + 5000 - 1000
 
         // 3. 審査・優先ランク・結果通知更新
         $this->actingAs($this->operator)->patch(route('goza.applications.review', $app), [

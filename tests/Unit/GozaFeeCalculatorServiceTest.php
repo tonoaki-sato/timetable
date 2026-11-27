@@ -85,24 +85,28 @@ class GozaFeeCalculatorServiceTest extends TestCase
     public function test_rental_equipments_two_day_inclusive_pricing_adjustment_and_snapshot_immutability(): void
     {
         $tarp = GozaRentalItem::where('name', 'タープテント')->firstOrFail();
-        $weight = GozaRentalItem::where('name', 'ウエイト')->firstOrFail();
+        $weightSet = GozaRentalItem::where('name', 'ウエイト（4個セット）')->firstOrFail();
+        $weightSingle = GozaRentalItem::where('name', 'ウエイト（単品）')->firstOrFail();
 
         $res = $this->calculator->calculate(
             GozaMemberType::General,
             [['booth_category' => GozaBoothCategory::FoodOnsiteCooking->value, 'booth_units' => 1.0]],
             [
                 ['goza_rental_item_id' => $tarp->id, 'requested_qty' => 1],
-                ['goza_rental_item_id' => $weight->id, 'requested_qty' => 4],
+                ['goza_rental_item_id' => $weightSet->id, 'requested_qty' => 1],
+                ['goza_rental_item_id' => $weightSingle->id, 'requested_qty' => 2],
             ],
             feeAdjustment: -1000
         );
 
-        // 出店料 12,000 + タープ 2,000 + ウエイト 500*4=2,000 - 調整 1,000 = 15,000
+        // 出店料 12,000 + タープ 5,000 + ウエイト4個セット 1,000 + ウエイト単品 250*2=500 - 調整 1,000 = 17,500
         $this->assertSame(12000, $res->boothFeeSubtotal);
-        $this->assertSame(4000, $res->rentalFeeSubtotal);
-        $this->assertSame(15000, $res->totalFee);
-        $this->assertSame('個', $res->equipments[1]['unit_label']);
-        $this->assertSame(1, $res->equipments[1]['unit_pack_size']);
+        $this->assertSame(6500, $res->rentalFeeSubtotal);
+        $this->assertSame(17500, $res->totalFee);
+        $this->assertSame('セット', $res->equipments[1]['unit_label']);
+        $this->assertSame(4, $res->equipments[1]['unit_pack_size']);
+        $this->assertSame('個', $res->equipments[2]['unit_label']);
+        $this->assertSame(1, $res->equipments[2]['unit_pack_size']);
 
         // 減額が請求額を上回っても 0円下限で保護されること
         $resZeroFloor = $this->calculator->calculate(

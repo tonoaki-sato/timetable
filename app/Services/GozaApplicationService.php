@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\DTOs\GozaApplicationFilterDTO;
+use App\Enums\EquipmentCategory;
 use App\Enums\Goza\GozaApplicationSource;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaBoothCategory;
@@ -10,6 +11,7 @@ use App\Enums\Goza\GozaMemberType;
 use App\Enums\Goza\GozaNotificationStatus;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
+use App\Models\GozaRentalItem;
 use App\Repositories\Contracts\FestivalEditionRepositoryInterface;
 use App\Repositories\Contracts\GozaApplicationRepositoryInterface;
 use App\Repositories\Contracts\GozaMasterRepositoryInterface;
@@ -70,10 +72,16 @@ class GozaApplicationService
      */
     public function getImportViewData(): array
     {
+        $rentalItems = $this->gozaMasterRepository->getAllRentalItems()->where('is_active', true)->values();
+        $weightRentalItems = $rentalItems
+            ->filter(static fn(GozaRentalItem $item): bool => $item->equipment?->category === EquipmentCategory::GozaWeight->value)
+            ->values();
+
         return [
             'editions' => $this->editionRepository->getAllWithCounts(),
             'vendors' => $this->vendorRepository->getAllForSelect(),
-            'rentalItems' => $this->gozaMasterRepository->getAllRentalItems()->where('is_active', true)->values(),
+            'rentalItems' => $rentalItems,
+            'weightRentalItems' => $weightRentalItems,
         ];
     }
 
