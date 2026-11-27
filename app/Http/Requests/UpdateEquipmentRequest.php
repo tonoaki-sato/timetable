@@ -36,6 +36,16 @@ class UpdateEquipmentRequest extends FormRequest
             'checkout_rule' => $this->input('checkout_rule', 'free') ?: 'free',
         ];
 
+        $rawSpecification = $this->input('specification');
+        if (is_string($rawSpecification)) {
+            $trimmedSpecification = trim($rawSpecification);
+            $merged['specification'] = $trimmedSpecification === '' ? null : $trimmedSpecification;
+        }
+
+        if ($this->input('unit_price') === '') {
+            $merged['unit_price'] = null;
+        }
+
         if ($this->input('type') === 'rental' || $this->input('storage_location_id') === '') {
             $merged['storage_location_id'] = null;
         }

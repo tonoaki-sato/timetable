@@ -124,6 +124,7 @@ class GlobalSearchService
                 ->map(function (Equipment $equipment): array {
                     $subtitle = implode('・', array_filter([
                         $equipment->type_enum->shortLabel(),
+                        $equipment->specification,
                         $equipment->presenter()->storageLocationName(),
                     ]));
 

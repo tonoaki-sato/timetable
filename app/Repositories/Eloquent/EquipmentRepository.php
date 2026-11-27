@@ -23,6 +23,7 @@ class EquipmentRepository implements EquipmentRepositoryInterface
             ->when($filter->checkoutRule, fn ($q) => $q->where('equipments.checkout_rule', $filter->checkoutRule))
             ->when($filter->keyword, fn ($q) => $q->where(function ($sub) use ($filter): void {
                 $sub->where('equipments.name', 'like', "%{$filter->keyword}%")
+                    ->orWhere('equipments.specification', 'like', "%{$filter->keyword}%")
                     ->orWhere('equipments.description', 'like', "%{$filter->keyword}%")
                     ->orWhereHas('storageLocation', fn ($locQ) => $locQ->where('name', 'like', "%{$filter->keyword}%"));
             }));
@@ -30,13 +31,17 @@ class EquipmentRepository implements EquipmentRepositoryInterface
         $resolvedSort = TableQueryOptions::resolveSort(
             $filter->sort,
             $filter->direction,
-            ['display_order', 'name', 'type', 'checkout_rule', 'quantity', 'storage_location_id'],
+            ['display_order', 'name', 'type', 'checkout_rule', 'quantity', 'unit_price', 'storage_location_id'],
             'display_order',
             'asc',
         );
 
         if ($resolvedSort['sort'] === 'display_order' && $resolvedSort['direction'] === 'asc') {
             $query->ordered();
+        } elseif ($resolvedSort['sort'] === 'unit_price') {
+            $query->orderByRaw('CASE WHEN equipments.unit_price IS NULL THEN 1 ELSE 0 END ASC')
+                ->orderBy('equipments.unit_price', $resolvedSort['direction'])
+                ->orderBy('equipments.id', 'asc');
         } elseif ($resolvedSort['sort'] === 'storage_location_id') {
             $query->leftJoin('locations as storage_loc', 'equipments.storage_location_id', '=', 'storage_loc.id')
                 ->select('equipments.*')
@@ -104,6 +109,7 @@ class EquipmentRepository implements EquipmentRepositoryInterface
             ->with(['storageLocation'])
             ->where(function ($q) use ($keyword): void {
                 $q->where('name', 'like', "%{$keyword}%")
+                    ->orWhere('specification', 'like', "%{$keyword}%")
                     ->orWhere('description', 'like', "%{$keyword}%")
                     ->orWhereHas('storageLocation', fn ($locQ) => $locQ->where('name', 'like', "%{$keyword}%"));
             })

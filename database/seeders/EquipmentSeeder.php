@@ -42,11 +42,13 @@ class EquipmentSeeder extends Seeder
         $coneEquipment = Equipment::updateOrCreate(
             ['name' => 'カラーコーン'],
             [
+                'specification' => null,
                 'type' => 'committee',
                 'checkout_rule' => 'permission_required',
                 'quantity' => 100,
                 'is_approximate_quantity' => true,
                 'unit' => '個',
+                'unit_price' => null,
                 'storage_location_id' => $banshoUnderground4?->id,
                 'description' => null,
                 'display_order' => 10,
@@ -54,21 +56,186 @@ class EquipmentSeeder extends Seeder
             ]
         );
 
-        // 2. 機材: 足踏み式給水設備
-        $equipment = Equipment::updateOrCreate(
-            ['name' => '足踏み式給水設備'],
+        // 2. レンタル資機材一覧（令和6年 保土ヶ谷宿場まつり 資機材レンタル料内訳表: 数量1以上の17品目）
+        $rentalItems = [
             [
-                'type' => 'rental',
-                'checkout_rule' => 'leader_only',
-                'quantity' => 5,
-                'is_approximate_quantity' => false,
-                'unit' => '台',
-                'storage_location_id' => null,
-                'description' => '給水用と排水用でポリタンク（20リットル）が４個付属',
+                'name' => 'パイプテント【天幕カラー】',
+                'specification' => '1.5k×2k',
+                'quantity' => 21,
+                'unit' => '張',
+                'unit_price' => 8000,
+                'description' => null,
                 'display_order' => 20,
-                'created_by' => $adminId,
-            ]
-        );
+            ],
+            [
+                'name' => '横幕(三方)',
+                'specification' => '5k',
+                'quantity' => 8,
+                'unit' => '枚',
+                'unit_price' => 5000,
+                'description' => null,
+                'display_order' => 30,
+            ],
+            [
+                'name' => '横幕(一方)',
+                'specification' => '2k',
+                'quantity' => 5,
+                'unit' => '枚',
+                'unit_price' => 2000,
+                'description' => null,
+                'display_order' => 40,
+            ],
+            [
+                'name' => 'ウエイト',
+                'specification' => '20kg',
+                'quantity' => 48,
+                'unit' => '個',
+                'unit_price' => 500,
+                'description' => null,
+                'display_order' => 50,
+            ],
+            [
+                'name' => '杭・養生ロープ',
+                'specification' => null,
+                'quantity' => 36,
+                'unit' => '組',
+                'unit_price' => 500,
+                'description' => null,
+                'display_order' => 60,
+            ],
+            [
+                'name' => '大ハンマー',
+                'specification' => null,
+                'quantity' => 1,
+                'unit' => '本',
+                'unit_price' => 2000,
+                'description' => null,
+                'display_order' => 70,
+            ],
+            [
+                'name' => 'ベニヤテーブル',
+                'specification' => '1800×600 H700',
+                'quantity' => 89,
+                'unit' => '台',
+                'unit_price' => 1200,
+                'description' => null,
+                'display_order' => 80,
+            ],
+            [
+                'name' => '折りたたみイス',
+                'specification' => null,
+                'quantity' => 184,
+                'unit' => '脚',
+                'unit_price' => 300,
+                'description' => null,
+                'display_order' => 90,
+            ],
+            [
+                'name' => 'コードリール',
+                'specification' => '30m',
+                'quantity' => 5,
+                'unit' => '個',
+                'unit_price' => 1500,
+                'description' => null,
+                'display_order' => 100,
+            ],
+            [
+                'name' => 'ダストボックス',
+                'specification' => 'ホワイト',
+                'quantity' => 36,
+                'unit' => '個',
+                'unit_price' => 3000,
+                'description' => null,
+                'display_order' => 110,
+            ],
+            [
+                'name' => '足踏み式給水設備',
+                'specification' => null,
+                'quantity' => 5,
+                'unit' => '台',
+                'unit_price' => 10000,
+                'description' => '給水用と排水用でポリタンク（20リットル）が４個付属',
+                'display_order' => 120,
+            ],
+            [
+                'name' => '給水タンク',
+                'specification' => null,
+                'quantity' => 20,
+                'unit' => '個',
+                'unit_price' => 800,
+                'description' => null,
+                'display_order' => 130,
+            ],
+            [
+                'name' => '座卓テーブル',
+                'specification' => '1800×450 H300',
+                'quantity' => 1,
+                'unit' => '台',
+                'unit_price' => 2000,
+                'description' => null,
+                'display_order' => 140,
+            ],
+            [
+                'name' => '発電機',
+                'specification' => '3kVA',
+                'quantity' => 2,
+                'unit' => '台',
+                'unit_price' => 30000,
+                'description' => null,
+                'display_order' => 150,
+            ],
+            [
+                'name' => '消火器',
+                'specification' => '10型',
+                'quantity' => 10,
+                'unit' => '本',
+                'unit_price' => 3000,
+                'description' => null,
+                'display_order' => 160,
+            ],
+            [
+                'name' => 'プラシキ',
+                'specification' => null,
+                'quantity' => 3,
+                'unit' => '枚',
+                'unit_price' => 4500,
+                'description' => null,
+                'display_order' => 170,
+            ],
+            [
+                'name' => '電動かき氷機',
+                'specification' => null,
+                'quantity' => 1,
+                'unit' => '台',
+                'unit_price' => 20000,
+                'description' => null,
+                'display_order' => 180,
+            ],
+        ];
+
+        $equipment = null;
+        foreach ($rentalItems as $item) {
+            $seeded = Equipment::updateOrCreate(
+                ['name' => $item['name']],
+                [
+                    'specification' => $item['specification'],
+                    'type' => 'rental',
+                    'checkout_rule' => 'leader_only',
+                    'quantity' => $item['quantity'],
+                    'is_approximate_quantity' => false,
+                    'unit' => $item['unit'],
+                    'unit_price' => $item['unit_price'],
+                    'storage_location_id' => null,
+                    'description' => $item['description'],
+                    'display_order' => $item['display_order'],
+                    'created_by' => $adminId,
+                ]
+            );
+
+            if ($item['name'] === '足踏み式給水設備') {
+                $equipment = $seeded;
+            }
+        }
         // 2. 搬出入計画ステップ（足踏み式給水設備: 14ステップ）
         $plans = [
             [

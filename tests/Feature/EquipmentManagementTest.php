@@ -55,7 +55,11 @@ class EquipmentManagementTest extends TestCase
             'name' => '立て看板',
             'storage_location_id' => $location->id,
         ]);
-        Equipment::factory()->rental()->create(['name' => '貸出用発電機セット']);
+        Equipment::factory()->rental()->create([
+            'name' => '貸出用発電機セット',
+            'specification' => '3kVA',
+            'unit_price' => 30000,
+        ]);
         Equipment::factory()->personal()->create(['name' => '私物折りたたみ台車']);
 
         $response = $this->get(route('equipments.index'));
@@ -64,15 +68,21 @@ class EquipmentManagementTest extends TestCase
         $response->assertSee('立て看板');
         $response->assertSee('番所地下倉庫');
         $response->assertSee('貸出用発電機セット');
+        $response->assertSee('3kVA');
+        $response->assertSee('¥30,000');
         $response->assertSee('イベント会社手配');
         $response->assertSee('私物折りたたみ台車');
         $response->assertSee('個人保管（持ち込み）');
 
-        // 画面専用JS・モーダルDOM・拠点セレクトが存在すること
+        // 画面専用JS・モーダルDOM・拠点セレクト・新項目DOMが存在すること
         $html = (string) $response->getContent();
         $this->assertMatchesRegularExpression('/equipments(?:-[a-zA-Z0-9_-]+)?\.js/', $html);
         $response->assertSee('id="modal-equipment-detail"', false);
+        $response->assertSee('id="detail-equipment-specification"', false);
+        $response->assertSee('id="detail-equipment-unit-price"', false);
         $response->assertSee('id="modal-equipment-form"', false);
+        $response->assertSee('id="equipment_specification"', false);
+        $response->assertSee('id="equipment_unit_price"', false);
         $response->assertSee('id="btn-open-create-equipment"', false);
         $response->assertSee('<select id="storage_location_id" name="storage_location_id"', false);
 
@@ -564,5 +574,91 @@ class EquipmentManagementTest extends TestCase
         ]);
 
         $response->assertForbidden();
+    }
+
+    /**
+     * 規格・寸法（specification）での検索、単価（unit_price）でのNULL末尾ソート、および登録・更新・バリデーションが機能すること
+     */
+    public function test_specification_and_unit_price_crud_search_sort_and_validation(): void
+    {
+        $this->actingAs($this->operator);
+
+        // 登録（規格・単価あり / 空文字はnull正規化）
+        $this->post(route('equipments.store'), [
+            'name' => 'パイプテント【天幕カラー】',
+            'specification' => ' 1.5k×2k ',
+            'type' => 'rental',
+            'checkout_rule' => 'leader_only',
+            'quantity' => 21,
+            'unit' => '張',
+            'unit_price' => 8000,
+        ])->assertRedirect(route('equipments.index'));
+
+        $tent = Equipment::where('name', 'パイプテント【天幕カラー】')->firstOrFail();
+        $this->assertSame('1.5k×2k', $tent->specification);
+        $this->assertSame(8000, $tent->unit_price);
+        $this->assertSame('¥8,000', $tent->presenter()->formattedUnitPrice());
+        $this->assertSame('¥168,000', $tent->presenter()->formattedEstimatedSubtotal());
+
+        $this->post(route('equipments.store'), [
+            'name' => '単価未設定備品',
+            'specification' => '   ',
+            'type' => 'committee',
+            'quantity' => 3,
+            'unit' => '個',
+            'unit_price' => '',
+        ])->assertRedirect(route('equipments.index'));
+
+        $noPrice = Equipment::where('name', '単価未設定備品')->firstOrFail();
+        $this->assertNull($noPrice->specification);
+        $this->assertNull($noPrice->unit_price);
+
+        Equipment::factory()->rental()->create([
+            'name' => '高額発電機',
+            'specification' => '3kVA',
+            'quantity' => 2,
+            'unit' => '台',
+            'unit_price' => 30000,
+        ]);
+
+        // 規格・寸法によるキーワード検索
+        $specSearchRes = $this->get(route('equipments.index', ['keyword' => '3kVA']));
+        $specSearchRes->assertStatus(200);
+        $specSearchRes->assertSee('高額発電機');
+        $specSearchRes->assertDontSee('パイプテント【天幕カラー】');
+
+        // 単価昇順・降順ソート（NULLは常に末尾配置）
+        $ascRes = $this->get(route('equipments.index', ['sort' => 'unit_price', 'direction' => 'asc']));
+        $ascRes->assertStatus(200);
+        $ascRes->assertSeeInOrder(['パイプテント【天幕カラー】', '高額発電機', '単価未設定備品']);
+
+        $descRes = $this->get(route('equipments.index', ['sort' => 'unit_price', 'direction' => 'desc']));
+        $descRes->assertStatus(200);
+        $descRes->assertSeeInOrder(['高額発電機', 'パイプテント【天幕カラー】', '単価未設定備品']);
+
+        // 更新
+        $this->put(route('equipments.update', $tent), [
+            'name' => 'パイプテント【天幕カラー】',
+            'specification' => '2k×3k',
+            'type' => 'rental',
+            'checkout_rule' => 'leader_only',
+            'quantity' => 10,
+            'unit' => '張',
+            'unit_price' => 12000,
+        ])->assertRedirect(route('equipments.index'));
+
+        $tent->refresh();
+        $this->assertSame('2k×3k', $tent->specification);
+        $this->assertSame(12000, $tent->unit_price);
+
+        // バリデーションエラー（負の単価・100文字超の規格）
+        $this->post(route('equipments.store'), [
+            'name' => '不正単価資材',
+            'specification' => str_repeat('あ', 101),
+            'type' => 'rental',
+            'quantity' => 1,
+            'unit' => '個',
+            'unit_price' => -1,
+        ])->assertSessionHasErrors(['specification', 'unit_price']);
     }
 }
