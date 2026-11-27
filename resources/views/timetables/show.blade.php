@@ -50,6 +50,8 @@
     <!-- 3. 当運行計画 4大統合オペレーションKPIストリップ (薄型) -->
     <x-timetable.show-kpi-strip :overview="$overview" />
 
+    @include('timetables.partials.show-related-pages')
+
     @include('timetables.partials.show-print-reports')
 
     <!-- 5. 高密度 3カラム コックピット (カード内独立スクロールでゼロスクロール最適化) -->

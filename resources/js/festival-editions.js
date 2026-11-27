@@ -65,15 +65,38 @@ document.addEventListener('DOMContentLoaded', () => {
                 } else {
                     items.forEach((tt) => {
                         const li = document.createElement('li');
-                        li.className = 'flex items-center justify-between';
-                        const left = document.createElement('span');
-                        left.className = 'font-bold text-slate-800';
-                        left.textContent = `${tt.target_date || ''} ${tt.name || ''}`;
+                        const row = tt.show_url ? document.createElement('a') : document.createElement('div');
+                        if (tt.show_url) {
+                            row.href = tt.show_url;
+                            row.className = 'flex items-center justify-between gap-2 p-2 rounded-lg bg-white border border-slate-200/80 hover:border-indigo-300 hover:bg-indigo-50/50 transition group';
+                        } else {
+                            row.className = 'flex items-center justify-between gap-2 p-2 rounded-lg bg-white border border-slate-200/80';
+                        }
+
+                        const left = document.createElement('div');
+                        left.className = 'flex items-center gap-1.5 min-w-0';
+
+                        const nameSpan = document.createElement('span');
+                        nameSpan.className = 'font-bold text-slate-800 group-hover:text-indigo-700 truncate';
+                        nameSpan.textContent = `${tt.target_date || ''} ${tt.name || ''}`.trim();
+                        left.appendChild(nameSpan);
+
+                        if (tt.status_label) {
+                            const badge = document.createElement('span');
+                            badge.className = `inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold border shrink-0 ${tt.status_badge_classes || 'bg-slate-100 text-slate-600 border-slate-200'}`;
+                            badge.textContent = tt.status_label;
+                            left.appendChild(badge);
+                        }
+
                         const right = document.createElement('span');
-                        right.className = 'text-[11px] font-mono text-slate-500';
-                        right.textContent = `ござ市受付 ${tt.reception_start_time || '09:00'}〜`;
-                        li.appendChild(left);
-                        li.appendChild(right);
+                        right.className = 'text-[11px] font-mono text-slate-500 group-hover:text-indigo-600 shrink-0';
+                        right.textContent = tt.show_url
+                            ? `受付 ${tt.reception_start_time || '09:00'}〜 / 詳細を開く →`
+                            : `ござ市受付 ${tt.reception_start_time || '09:00'}〜`;
+
+                        row.appendChild(left);
+                        row.appendChild(right);
+                        li.appendChild(row);
                         detailTimetables.appendChild(li);
                     });
                 }

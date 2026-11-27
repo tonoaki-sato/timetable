@@ -107,6 +107,17 @@ class TimetableOverviewService
         $taskIds = $tasks->pluck('id')->filter()->map(fn ($id): int => (int) $id)->all();
         $pendingLaneRequests = $this->laneRequestRepository->getPendingForLanesOrTasks($laneIds, $taskIds, 6)->all();
 
+        // 6. 会場配置・図面・ござ市当日実績件数（withCount 優先、未ロード時はフォールバック）
+        $layoutItemsCount = (int) ($timetable->getAttribute('layout_items_count') ?? $timetable->layoutItems()->count());
+        $siteMapPlacementsCount = (int) ($timetable->getAttribute('placements_count') ?? $timetable->placements()->count());
+        $coneMapObjectsCount = (int) ($timetable->getAttribute('cone_map_cones_count') ?? $timetable->coneMapCones()->count())
+            + (int) ($timetable->getAttribute('cone_map_bars_count') ?? $timetable->coneMapBars()->count())
+            + (int) ($timetable->getAttribute('cone_map_barricades_count') ?? $timetable->coneMapBarricades()->count())
+            + (int) ($timetable->getAttribute('cone_map_callouts_count') ?? $timetable->coneMapCallouts()->count());
+        $gozaExtinguishersCount = (int) ($timetable->getAttribute('goza_extinguisher_allocations_count') ?? $timetable->gozaExtinguisherAllocations()->count());
+        $gozaCheckinsCount = (int) ($timetable->getAttribute('goza_day_checkins_count') ?? $timetable->gozaDayCheckins()->count());
+        $gozaIncidentsCount = (int) ($timetable->getAttribute('goza_incidents_count') ?? $timetable->gozaIncidents()->count());
+
         return new TimetableOverviewDTO(
             startFormatted: $startFormatted,
             endFormatted: $endFormatted,
@@ -139,6 +150,12 @@ class TimetableOverviewService
             pendingLaneRequestsCount: count($pendingLaneRequests),
             pendingLaneRequests: $pendingLaneRequests,
             hasActiveRoadClosure: $hasActiveRoadClosure,
+            layoutItemsCount: $layoutItemsCount,
+            siteMapPlacementsCount: $siteMapPlacementsCount,
+            coneMapObjectsCount: $coneMapObjectsCount,
+            gozaExtinguishersCount: $gozaExtinguishersCount,
+            gozaCheckinsCount: $gozaCheckinsCount,
+            gozaIncidentsCount: $gozaIncidentsCount,
         );
     }
 }

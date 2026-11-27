@@ -31,6 +31,13 @@ interface TimetableRepositoryInterface
     public function getSelectableTimetables(): Collection;
 
     /**
+     * 運行完了（アーカイブ）タイムテーブル一覧を取得（新しい日付順）
+     *
+     * @return Collection<int, Timetable>
+     */
+    public function getCompletedTimetables(): Collection;
+
+    /**
      * 全タイムテーブル一覧の取得（日付順）
      *
      * @return Collection<int, Timetable>

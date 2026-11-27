@@ -34,8 +34,8 @@ export function initTimetableActionMenus() {
                 trigger.setAttribute('aria-expanded', 'true');
 
                 const rect = trigger.getBoundingClientRect();
-                const menuWidth = dropdown.offsetWidth || 176;
-                const menuHeight = dropdown.offsetHeight || 190;
+                const menuWidth = dropdown.offsetWidth || 420;
+                const menuHeight = dropdown.offsetHeight || 340;
                 const gap = 4;
 
                 let top = rect.bottom + gap;
@@ -46,11 +46,12 @@ export function initTimetableActionMenus() {
                 if (spaceBelow < menuHeight + gap && spaceAbove > menuHeight + gap) {
                     top = rect.top - menuHeight - gap;
                 }
+                top = Math.max(8, Math.min(top, window.innerHeight - menuHeight - 8));
 
                 if (left < 8) {
                     left = 8;
                 } else if (left + menuWidth > window.innerWidth - 8) {
-                    left = window.innerWidth - menuWidth - 8;
+                    left = Math.max(8, window.innerWidth - menuWidth - 8);
                 }
 
                 dropdown.style.top = `${Math.round(top)}px`;
