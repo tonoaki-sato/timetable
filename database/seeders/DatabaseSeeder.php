@@ -47,6 +47,7 @@ class DatabaseSeeder extends Seeder
         // 10. 会場エリアマスターおよび現場配置・コマ割り初期データ
         $this->call(LayoutAreaSeeder::class);
         $this->call(SiteLayoutSeeder::class);
+        $this->call(Goza2026RosterSeeder::class);
 
         // 11. 白地図マスター・アイコン定義・白地図配置初期データ
         $this->call(SiteBaseMapSeeder::class);

@@ -75,11 +75,32 @@ class SiteLayoutSeederTest extends TestCase
         $this->assertDatabaseHas('layout_items', ['code' => 'KC-01', 'name' => 'ハングリータイガー', 'vendor_id' => null]);
     }
 
-    public function test_database_seeder_leaves_vendors_empty(): void
+    public function test_database_seeder_seeds_2026_goza_roster_and_keeps_2027_slots_empty(): void
     {
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertSame(0, Vendor::count());
-        $this->assertSame(0, LayoutItem::whereNotNull('vendor_id')->count());
+        $this->assertSame(61, Vendor::count());
+
+        $timetables2026 = Timetable::all()->filter(
+            static fn (Timetable $t): bool => in_array($t->target_date?->format('Y-m-d'), ['2026-10-11', '2026-10-12'], true)
+        );
+        $this->assertCount(2, $timetables2026);
+
+        $assigned2026Count = LayoutItem::whereHas(
+            'layoutMap',
+            static fn ($q) => $q->whereIn('timetable_id', $timetables2026->pluck('id')->all())
+        )
+            ->whereNotNull('vendor_id')
+            ->count();
+        $this->assertSame(156, $assigned2026Count);
+
+        $otherTimetables = Timetable::whereNotIn('id', $timetables2026->pluck('id')->all())->pluck('id')->all();
+        $assignedOtherCount = LayoutItem::whereHas(
+            'layoutMap',
+            static fn ($q) => $q->whereIn('timetable_id', $otherTimetables)
+        )
+            ->whereNotNull('vendor_id')
+            ->count();
+        $this->assertSame(0, $assignedOtherCount);
     }
 }
