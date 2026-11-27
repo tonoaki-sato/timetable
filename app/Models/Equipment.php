@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\EquipmentCategory;
 use App\Enums\EquipmentCheckoutRule;
 use App\Enums\EquipmentType;
 use App\Presenters\EquipmentPresenter;
@@ -14,13 +15,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
+    'code',
     'name',
     'specification',
+    'category',
     'type',
     'checkout_rule',
     'quantity',
     'is_approximate_quantity',
     'unit',
+    'is_purchasable_on_shortage',
     'storage_location_id',
     'description',
     'display_order',
@@ -58,9 +62,18 @@ class Equipment extends Model
         return [
             'quantity' => 'integer',
             'is_approximate_quantity' => 'boolean',
+            'is_purchasable_on_shortage' => 'boolean',
             'storage_location_id' => 'integer',
             'display_order' => 'integer',
         ];
+    }
+
+    /**
+     * 分類Enumアクセサ
+     */
+    public function getCategoryEnumAttribute(): EquipmentCategory
+    {
+        return EquipmentCategory::tryFrom((string) $this->category) ?? EquipmentCategory::Other;
     }
 
     /**
@@ -157,6 +170,22 @@ class Equipment extends Model
     public function scopePersonal(Builder $query): Builder
     {
         return $query->where('type', 'personal');
+    }
+
+    /**
+     * ござ市貸出品マスターとのリレーション (1:N)
+     */
+    public function gozaRentalItems(): HasMany
+    {
+        return $this->hasMany(GozaRentalItem::class, 'equipment_id')->ordered();
+    }
+
+    /**
+     * ござ市貸出対象として登録可能な資機材のみ抽出するスコープ（パイプテント・パイプテント用三方幕除外）
+     */
+    public function scopeGozaRentalEligible(Builder $query): Builder
+    {
+        return $query->whereNotIn('category', EquipmentCategory::gozaDisallowedValues());
     }
 
     /**

@@ -161,7 +161,11 @@ class SiteMapRepository implements SiteMapRepositoryInterface
         return SiteMapPlacement::query()
             ->where('timetable_id', $timetable->id)
             ->where('site_base_map_id', $siteBaseMap->id)
-            ->with(['layoutItem.vendor'])
+            ->with([
+                'layoutItem.vendor',
+                'layoutItem.extinguisherAllocation',
+                'layoutItem.gozaApplication.equipments.rentalItem.equipment',
+            ])
             ->orderBy('z_index', 'asc')
             ->orderBy('id', 'asc')
             ->get();
@@ -190,7 +194,11 @@ class SiteMapRepository implements SiteMapRepositoryInterface
             return $placement;
         }
 
-        return $placement->load(['layoutItem.vendor']);
+        return $placement->load([
+            'layoutItem.vendor',
+            'layoutItem.extinguisherAllocation',
+            'layoutItem.gozaApplication.equipments.rentalItem.equipment',
+        ]);
     }
 
     #[Override]
@@ -214,7 +222,7 @@ class SiteMapRepository implements SiteMapRepositoryInterface
     public function getLayoutItemsForTimetable(Timetable $timetable): Collection
     {
         return $timetable->layoutItems()
-            ->with(['vendor', 'area'])
+            ->with(['vendor', 'area', 'extinguisherAllocation', 'gozaApplication'])
             ->orderBy('code', 'asc')
             ->get();
     }

@@ -6,6 +6,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initTypeFilter();
     initBoothDetailModal();
     initItemFormModal();
+    initCopyLayoutModal();
 });
 
 /**
@@ -200,6 +201,12 @@ function initItemFormModal() {
     const selectBoothCategory = document.getElementById('selectBoothCategory');
     const selectFacilityType = document.getElementById('selectFacilityType');
     const selectBoothType = document.getElementById('selectBoothType');
+    const gozaBoothFieldsWrapper = document.getElementById('gozaBoothFieldsWrapper');
+    const selectGozaApplication = document.getElementById('selectGozaApplication');
+    const inputBoothUnits = document.getElementById('inputBoothUnits');
+    const selectFireUsageType = document.getElementById('selectFireUsageType');
+    const chkOwnStorefront = document.getElementById('chkOwnStorefront');
+    const chkInStoreHandwash = document.getElementById('chkInStoreHandwash');
     const inputLocation = document.getElementById('inputLocation');
     const textareaNotes = document.getElementById('textareaNotes');
 
@@ -217,12 +224,14 @@ function initItemFormModal() {
             typeBtnBooth.className = 'item-type-toggle-btn flex-1 py-1.5 px-2 rounded-md text-xs font-bold transition flex items-center justify-center space-x-1 cursor-pointer bg-white text-indigo-700 shadow-2xs border border-indigo-200';
             typeBtnFacility.className = 'item-type-toggle-btn flex-1 py-1.5 px-2 rounded-md text-xs font-bold transition flex items-center justify-center space-x-1 cursor-pointer text-slate-500 hover:text-slate-700 border border-transparent';
             if (rowVendor) rowVendor.classList.remove('hidden');
+            if (gozaBoothFieldsWrapper) gozaBoothFieldsWrapper.classList.remove('hidden');
             if (selectBoothCategory) selectBoothCategory.classList.remove('hidden');
             if (selectFacilityType) selectFacilityType.classList.add('hidden');
         } else {
             typeBtnBooth.className = 'item-type-toggle-btn flex-1 py-1.5 px-2 rounded-md text-xs font-bold transition flex items-center justify-center space-x-1 cursor-pointer text-slate-500 hover:text-slate-700 border border-transparent';
             typeBtnFacility.className = 'item-type-toggle-btn flex-1 py-1.5 px-2 rounded-md text-xs font-bold transition flex items-center justify-center space-x-1 cursor-pointer bg-white text-cyan-800 shadow-2xs border border-cyan-300';
             if (rowVendor) rowVendor.classList.add('hidden');
+            if (gozaBoothFieldsWrapper) gozaBoothFieldsWrapper.classList.add('hidden');
             if (selectBoothCategory) selectBoothCategory.classList.add('hidden');
             if (selectFacilityType) selectFacilityType.classList.remove('hidden');
         }
@@ -294,6 +303,11 @@ function initItemFormModal() {
         selectArea.value = '';
         inputName.value = '';
         if (selectVendor) selectVendor.value = '';
+        if (selectGozaApplication) selectGozaApplication.value = '';
+        if (inputBoothUnits) inputBoothUnits.value = '';
+        if (selectFireUsageType) selectFireUsageType.value = '';
+        if (chkOwnStorefront) chkOwnStorefront.checked = false;
+        if (chkInStoreHandwash) chkInStoreHandwash.checked = false;
         if (selectBoothCategory) selectBoothCategory.selectedIndex = 0;
         if (selectFacilityType) selectFacilityType.selectedIndex = 0;
         if (selectBoothType) selectBoothType.selectedIndex = 0;
@@ -335,13 +349,36 @@ function initItemFormModal() {
             if (itemType === 'booth') {
                 if (selectVendor) selectVendor.value = data.vendorId || '';
                 if (selectBoothCategory) selectBoothCategory.value = data.category || '';
+                if (selectGozaApplication) selectGozaApplication.value = data.gozaApplicationId || '';
+                if (inputBoothUnits) inputBoothUnits.value = data.boothUnits || '';
+                if (selectFireUsageType) selectFireUsageType.value = data.fireUsageType || '';
+                if (chkOwnStorefront) chkOwnStorefront.checked = data.isOwnStorefront === '1';
+                if (chkInStoreHandwash) chkInStoreHandwash.checked = data.hasInStoreHandwash === '1';
             } else {
                 if (selectFacilityType) selectFacilityType.value = data.category || '';
+                if (selectGozaApplication) selectGozaApplication.value = '';
+                if (inputBoothUnits) inputBoothUnits.value = '';
+                if (selectFireUsageType) selectFireUsageType.value = '';
+                if (chkOwnStorefront) chkOwnStorefront.checked = false;
+                if (chkInStoreHandwash) chkInStoreHandwash.checked = false;
             }
 
             modal.classList.remove('hidden');
             setTimeout(() => inputCode.focus(), 50);
         });
+    });
+
+    // ござ市申込セレクト変更時の自動補完
+    selectGozaApplication?.addEventListener('change', () => {
+        const opt = selectGozaApplication.options[selectGozaApplication.selectedIndex];
+        if (!opt || !opt.value) return;
+        const d = opt.dataset;
+        if (selectVendor && d.vendorId) selectVendor.value = d.vendorId;
+        if (inputName && !inputName.value && d.vendorName) inputName.value = d.vendorName;
+        if (inputBoothUnits && d.boothUnits) inputBoothUnits.value = d.boothUnits;
+        if (selectFireUsageType && d.fireUsageType) selectFireUsageType.value = d.fireUsageType;
+        if (chkOwnStorefront) chkOwnStorefront.checked = d.isOwnStorefront === '1';
+        if (chkInStoreHandwash) chkInStoreHandwash.checked = d.hasInStoreHandwash === '1';
     });
 
     // フォーム送信前調整
@@ -361,6 +398,11 @@ function initItemFormModal() {
             // ブース用セレクトを無効化
             if (selectBoothCategory) selectBoothCategory.name = '';
             if (selectVendor) selectVendor.value = '';
+            if (selectGozaApplication) selectGozaApplication.value = '';
+            if (inputBoothUnits) inputBoothUnits.value = '';
+            if (selectFireUsageType) selectFireUsageType.value = '';
+            if (chkOwnStorefront) chkOwnStorefront.checked = false;
+            if (chkInStoreHandwash) chkInStoreHandwash.checked = false;
         } else {
             // ブース時
             if (selectBoothCategory) selectBoothCategory.name = 'category';
@@ -370,5 +412,28 @@ function initItemFormModal() {
         }
         // selectBoothType (booth_type) は常時送信
         if (selectBoothType) selectBoothType.name = 'booth_type';
+    });
+}
+
+/**
+ * 別日程配置複製モーダル制御
+ */
+function initCopyLayoutModal() {
+    const modal = document.getElementById('copyLayoutModal');
+    const openBtn = document.getElementById('btnOpenCopyLayoutModal');
+    if (!modal || !openBtn) return;
+
+    const closeBtn = document.getElementById('copyModalCloseBtn');
+    const cancelBtn = document.getElementById('copyModalCancelBtn');
+    const closeModal = () => modal.classList.add('hidden');
+
+    openBtn.addEventListener('click', () => modal.classList.remove('hidden'));
+    closeBtn?.addEventListener('click', closeModal);
+    cancelBtn?.addEventListener('click', closeModal);
+    modal.addEventListener('click', (event) => {
+        if (event.target === modal) closeModal();
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
     });
 }

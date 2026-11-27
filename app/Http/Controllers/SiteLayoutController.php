@@ -5,11 +5,14 @@ namespace App\Http\Controllers;
 use App\DTOs\LayoutItemFilterDTO;
 use App\Enums\BoothCategory;
 use App\Enums\FacilityType;
+use App\Enums\Goza\GozaFireUsageType;
+use App\Http\Requests\CopyLayoutItemsRequest;
 use App\Http\Requests\StoreLayoutItemRequest;
 use App\Http\Requests\UpdateLayoutItemRequest;
 use App\Models\LayoutItem;
 use App\Models\LayoutMap;
 use App\Models\Timetable;
+use App\Services\GozaPlacementValidationService;
 use App\Services\SiteLayoutService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,7 +21,8 @@ use Illuminate\View\View;
 class SiteLayoutController extends Controller
 {
     public function __construct(
-        protected SiteLayoutService $siteLayoutService
+        protected SiteLayoutService $siteLayoutService,
+        protected GozaPlacementValidationService $placementValidationService,
     ) {}
 
     /**
@@ -54,6 +58,13 @@ class SiteLayoutController extends Controller
         $vendors = $this->siteLayoutService->getVendorsForSelect($timetable);
         $areas = $this->siteLayoutService->getAreasForMap($map, false);
         $areaCounts = $this->siteLayoutService->getAreaItemCounts($map);
+        $gozaApplications = $this->siteLayoutService->getGozaApplicationsForSelect($timetable);
+        $placementValidation = $this->placementValidationService->validateForTimetable($timetable);
+        $otherTimetables = Timetable::query()
+            ->where('id', '!=', $timetable->id)
+            ->orderByDesc('target_date')
+            ->orderBy('id')
+            ->get();
 
         return view('site_layouts.booths', [
             'timetable' => $timetable,
@@ -66,6 +77,10 @@ class SiteLayoutController extends Controller
             'areaItemCounts' => $areaCounts['area_totals'],
             'boothCategories' => BoothCategory::cases(),
             'facilityTypes' => FacilityType::cases(),
+            'fireUsageTypes' => GozaFireUsageType::cases(),
+            'gozaApplications' => $gozaApplications,
+            'placementValidation' => $placementValidation,
+            'otherTimetables' => $otherTimetables,
         ]);
     }
 
@@ -106,5 +121,23 @@ class SiteLayoutController extends Controller
         $this->siteLayoutService->deleteItem($item);
 
         return redirect()->back()->with('success', '配置「'.$name.'（'.$code.'）」を削除しました。');
+    }
+
+    /**
+     * 別日程（例: 1日目→2日目）の配置一覧を複製
+     */
+    public function copyFrom(CopyLayoutItemsRequest $request, Timetable $timetable): RedirectResponse
+    {
+        $this->authorize('create', LayoutMap::class);
+
+        $validated = $request->validated();
+        $sourceTimetable = Timetable::findOrFail((int) $validated['source_timetable_id']);
+        $overwrite = (bool) ($validated['overwrite'] ?? false);
+
+        $copiedCount = $this->siteLayoutService->copyFromTimetable($sourceTimetable, $timetable, $overwrite);
+
+        return redirect()
+            ->route('timetables.layouts.booths', $timetable)
+            ->with('success', "「{$sourceTimetable->name}」から {$copiedCount} 件の配置情報を複製しました。");
     }
 }

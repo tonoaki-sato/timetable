@@ -77,9 +77,10 @@
             <x-dashboard.upcoming-permits-card :permits="$overview->upcomingPermits" />
         </div>
 
-        <!-- 中央カラム (lg:col-span-4): 運行日程（運行計画）ゲートウェイ -->
+        <!-- 中央カラム (lg:col-span-4): 運行日程（運行計画）ゲートウェイ ＋ ござ市統合サマリー -->
         <div class="lg:col-span-4 space-y-3">
             <x-dashboard.timetables-gateway-card :timetables="$overview->timetables" />
+            <x-dashboard.goza-operations-card />
         </div>
 
         <!-- 右カラム (lg:col-span-4): 組織・資機材・拠点マスタ & クイックランチャー -->

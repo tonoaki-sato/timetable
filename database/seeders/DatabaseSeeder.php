@@ -23,7 +23,8 @@ class DatabaseSeeder extends Seeder
         // 担当班マスター
         $this->call(LaneSeeder::class);
 
-        // 4. タイムテーブル＆タスク初期データ
+        // 4. 開催回次およびタイムテーブル＆タスク初期データ
+        $this->call(FestivalEditionSeeder::class);
         $this->call(TimetableSeeder::class);
 
         // 5. スケジュール初期データ
@@ -36,8 +37,9 @@ class DatabaseSeeder extends Seeder
         // 7. 搬出入パターン初期データ
         $this->call(EquipmentLogisticsPatternSeeder::class);
 
-        // 8. 機材および搬出入計画初期データ
+        // 8. 機材および搬出入計画・ござ市現行料金マスター初期データ
         $this->call(EquipmentSeeder::class);
+        $this->call(GozaMasterSeeder::class);
 
         // 9. 機能設定初期データ
         $this->call(FeatureSettingSeeder::class);

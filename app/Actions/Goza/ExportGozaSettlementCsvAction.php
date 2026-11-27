@@ -1,0 +1,99 @@
+<?php
+
+namespace App\Actions\Goza;
+
+use App\Models\FestivalEdition;
+use App\Models\GozaApplication;
+use App\Services\GozaSettlementService;
+use App\Support\CsvSanitizer;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class ExportGozaSettlementCsvAction
+{
+    public function __construct(
+        protected GozaSettlementService $settlementService,
+    ) {}
+
+    public function execute(FestivalEdition $edition): StreamedResponse
+    {
+        $data = $this->settlementService->getSettlementData($edition);
+        $rows = $data['rows'];
+        $timetables = $data['timetables'] ?? collect();
+
+        $fileName = 'goza_settlement_'.$edition->year.'_'.now()->format('Ymd_His').'.csv';
+
+        $headers = [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"{$fileName}\"",
+            'Pragma' => 'no-cache',
+            'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
+            'Expires' => '0',
+        ];
+
+        return response()->stream(function () use ($edition, $rows, $timetables): void {
+            $handle = fopen('php://output', 'w');
+            fwrite($handle, "\xEF\xBB\xBF");
+
+            $dayHeaders = [];
+            foreach ($timetables as $tt) {
+                $dayHeaders[] = ($tt->target_date?->format('m/d') ?? $tt->name).'出欠';
+            }
+
+            fputcsv($handle, array_merge([
+                '開催回次',
+                '申込番号',
+                '屋号・出店者',
+                '加盟区分',
+                '契約出店料',
+                '契約貸出備品料',
+                '特例調整額',
+                '契約確定合計',
+                '現金集金実績',
+                '追加ゴミ袋売上',
+                '未収残額',
+                'インシデント件数',
+                '備品未返却数',
+            ], $dayHeaders, [
+                '確定評価ランク',
+                '悪い点タグ',
+                '評価・振り返りメモ',
+            ]));
+
+            foreach ($rows as $row) {
+                /** @var GozaApplication $app */
+                $app = $row['application'];
+                $eval = $row['evaluation'];
+
+                $dayCols = [];
+                foreach ($timetables as $tt) {
+                    $attEnum = $row['day_statuses'][$tt->id] ?? null;
+                    $dayCols[] = CsvSanitizer::sanitizeForExport($attEnum ? $attEnum->label() : '');
+                }
+
+                $tagsText = $eval && is_array($eval->issue_tags) ? implode(', ', $eval->issue_tags) : '';
+
+                fputcsv($handle, array_merge([
+                    CsvSanitizer::sanitizeForExport($edition->name),
+                    CsvSanitizer::sanitizeForExport($app->application_code),
+                    CsvSanitizer::sanitizeForExport($row['vendor']?->name ?? ''),
+                    CsvSanitizer::sanitizeForExport($app->member_type_enum->shortLabel()),
+                    (int) $app->booth_fee_subtotal,
+                    (int) $app->rental_fee_subtotal,
+                    (int) $app->fee_adjustment,
+                    (int) $app->total_fee,
+                    (int) $row['collected_total'],
+                    (int) $row['extra_bag_sales'],
+                    (int) $row['balance'],
+                    (int) $row['incident_count'],
+                    (int) $row['unreturned_qty'],
+                ], $dayCols, [
+                    CsvSanitizer::sanitizeForExport($eval?->grade_enum->label() ?? '未確定'),
+                    CsvSanitizer::sanitizeForExport($tagsText),
+                    CsvSanitizer::sanitizeForExport($eval?->notes ?? ''),
+                ]));
+            }
+
+            fclose($handle);
+        }, 200, $headers);
+    }
+}

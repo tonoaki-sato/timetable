@@ -45,6 +45,62 @@
         </div>
 
         <div class="space-y-3.5">
+            <!-- 0. 🎪 ござ市 -->
+            <div>
+                <div class="text-[11px] font-bold text-orange-300 mb-1.5 flex items-center justify-between">
+                    <span>🎪 ござ市 (Market Operations)</span>
+                    <span class="text-[9px] text-orange-400 font-mono">出店管理</span>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5 text-xs">
+                    <a href="{{ route('festival-editions.index') }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
+                        <span class="text-base shrink-0">📅</span>
+                        <span class="font-bold truncate">開催回次管理</span>
+                    </a>
+                    @can('viewAny', App\Models\GozaFeeMaster::class)
+                    <a href="{{ route('goza.pricing.index') }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
+                        <span class="text-base shrink-0">💴</span>
+                        <span class="font-bold truncate">料金・貸出単価設定</span>
+                    </a>
+                    @endcan
+                    <a href="{{ route('goza.applications.index') }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
+                        <span class="text-base shrink-0">📝</span>
+                        <span class="font-bold truncate">申込一覧・審査</span>
+                    </a>
+                    @can('import', App\Models\GozaApplication::class)
+                    <a href="{{ route('goza.applications.import') }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
+                        <span class="text-base shrink-0">📤</span>
+                        <span class="font-bold truncate">Web申込CSVインポート</span>
+                    </a>
+                    @endcan
+                    <a href="{{ route('goza.equipments.summary') }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
+                        <span class="text-base shrink-0">🧮</span>
+                        <span class="font-bold truncate">貸出備品集計・発注</span>
+                    </a>
+                    @if($nav->hasTimetables() && ($targetGozaTimetable = $nav->targetPrintTimetable()))
+                    <a href="{{ route('timetables.goza.extinguishers.index', $targetGozaTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
+                        <span class="text-base shrink-0">🧯</span>
+                        <span class="font-bold truncate">区画配置＆消火器算定</span>
+                    </a>
+                    <a href="{{ route('timetables.goza.checkin.index', $targetGozaTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
+                        <span class="text-base shrink-0">📋</span>
+                        <span class="font-bold truncate">当日受付・集金</span>
+                    </a>
+                    <a href="{{ route('timetables.goza.setup-patrol.index', $targetGozaTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
+                        <span class="text-base shrink-0">🦺</span>
+                        <span class="font-bold truncate">設営巡回・消火器持参</span>
+                    </a>
+                    <a href="{{ route('timetables.goza.incidents.index', $targetGozaTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
+                        <span class="text-base shrink-0">🚨</span>
+                        <span class="font-bold truncate">現場インシデント</span>
+                    </a>
+                    @endif
+                    <a href="{{ route('goza.settlement.index') }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
+                        <span class="text-base shrink-0">📊</span>
+                        <span class="font-bold truncate">事後精算・評価</span>
+                    </a>
+                </div>
+            </div>
+
             <!-- 1. 📋 準備・計画 -->
             <div>
                 <div class="text-[11px] font-bold text-slate-400 mb-1.5 flex items-center justify-between">

@@ -115,7 +115,7 @@ class LayoutMapRepository implements LayoutMapRepositoryInterface
     #[Override]
     public function paginateItems(LayoutMap $map, LayoutItemFilterDTO $filter): LengthAwarePaginator
     {
-        $query = LayoutItem::with(['area', 'vendor'])
+        $query = LayoutItem::with(['area', 'vendor', 'gozaApplication.vendor', 'extinguisherAllocation'])
             ->leftJoin('layout_areas', 'layout_areas.id', '=', 'layout_items.layout_area_id')
             ->where('layout_items.layout_map_id', $map->id)
             ->select('layout_items.*');
@@ -184,7 +184,7 @@ class LayoutMapRepository implements LayoutMapRepositoryInterface
             $data['display_order'] = $maxOrder + 1;
         }
 
-        return LayoutItem::create($data)->fresh(['area', 'vendor']);
+        return LayoutItem::create($data)->fresh(['area', 'vendor', 'gozaApplication', 'extinguisherAllocation']);
     }
 
     /**
@@ -195,7 +195,7 @@ class LayoutMapRepository implements LayoutMapRepositoryInterface
     {
         $item->update($data);
 
-        return $item->fresh(['area', 'vendor']);
+        return $item->fresh(['area', 'vendor', 'gozaApplication', 'extinguisherAllocation']);
     }
 
     /**

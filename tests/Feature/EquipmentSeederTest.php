@@ -35,8 +35,8 @@ class EquipmentSeederTest extends TestCase
     {
         $this->seed(EquipmentSeeder::class);
 
-        $this->assertSame(18, Equipment::count());
-        $this->assertSame(1, Equipment::committee()->count());
+        $this->assertSame(21, Equipment::count());
+        $this->assertSame(4, Equipment::committee()->count());
         $this->assertSame(17, Equipment::rental()->count());
         $this->assertSame(39, EquipmentLogisticsPlan::count());
 
@@ -123,7 +123,20 @@ class EquipmentSeederTest extends TestCase
 
         // 冪等性チェック: 2回目実行でも件数・計画件数が変わらないこと
         $this->seed(EquipmentSeeder::class);
-        $this->assertSame(18, Equipment::count());
+        $this->assertSame(21, Equipment::count());
         $this->assertSame(39, EquipmentLogisticsPlan::count());
+
+        // ござ市向け委員会所有資材（タープテント・タープテント用三方幕・ウエイト）が番所地下倉庫で登録され、パイプテント用横幕と分離されていること
+        foreach (['goza_tarp_tent', 'goza_screen', 'goza_weight'] as $code) {
+            $gozaEq = Equipment::with('storageLocation')->where('code', $code)->first();
+            $this->assertNotNull($gozaEq);
+            $this->assertSame('committee', $gozaEq->type);
+            $this->assertTrue($gozaEq->is_purchasable_on_shortage);
+            $this->assertSame('番所地下倉庫', $gozaEq->storageLocation?->name);
+        }
+
+        $pipeScreen = Equipment::where('name', '横幕(三方)')->firstOrFail();
+        $this->assertSame('pipe_screen', $pipeScreen->category);
+        $this->assertFalse($pipeScreen->category_enum->isAllowedForGozaRental());
     }
 }

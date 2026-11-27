@@ -102,6 +102,9 @@ function initEquipmentFormModal() {
     const submitBtn = document.getElementById('equipment-form-submit-btn');
 
     const nameInput = document.getElementById('equipment_name');
+    const codeInput = document.getElementById('equipment_code');
+    const categorySelect = document.getElementById('equipment_category');
+    const purchasableCheckbox = document.getElementById('equipment_is_purchasable_on_shortage');
     const specInput = document.getElementById('equipment_specification');
     const typeSelect = document.getElementById('equipment_type');
     const quantityInput = document.getElementById('equipment_quantity');
@@ -145,6 +148,9 @@ function initEquipmentFormModal() {
         }
         if (approxCheckbox) {
             approxCheckbox.disabled = isRental;
+        }
+        if (purchasableCheckbox) {
+            purchasableCheckbox.disabled = isRental;
         }
     };
 
@@ -194,6 +200,9 @@ function initEquipmentFormModal() {
             if (submitBtn) submitBtn.textContent = '備品を登録する';
 
             if (nameInput) nameInput.value = '';
+            if (codeInput) codeInput.value = '';
+            if (categorySelect) categorySelect.value = 'other';
+            if (purchasableCheckbox) purchasableCheckbox.checked = false;
             if (specInput) specInput.value = '';
             if (typeSelect) typeSelect.value = 'committee';
             if (quantityInput) quantityInput.value = '1';
@@ -231,6 +240,9 @@ function initEquipmentFormModal() {
 
             const equipmentType = payload.type || 'committee';
             if (nameInput) nameInput.value = payload.name || '';
+            if (codeInput) codeInput.value = payload.code || '';
+            if (categorySelect) categorySelect.value = payload.category || 'other';
+            if (purchasableCheckbox) purchasableCheckbox.checked = Boolean(payload.is_purchasable_on_shortage);
             if (specInput) specInput.value = payload.specification || '';
             if (typeSelect) typeSelect.value = equipmentType;
             if (quantityInput) {

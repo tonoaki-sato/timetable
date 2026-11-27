@@ -7,6 +7,14 @@ use App\Models\ConeMapBarricade;
 use App\Models\ConeMapCallout;
 use App\Models\ConeMapCone;
 use App\Models\Equipment;
+use App\Models\FestivalEdition;
+use App\Models\GozaApplication;
+use App\Models\GozaDayCheckin;
+use App\Models\GozaExtinguisherAllocation;
+use App\Models\GozaFeeMaster;
+use App\Models\GozaIncident;
+use App\Models\GozaPricingSetting;
+use App\Models\GozaRentalItem;
 use App\Models\Lane;
 use App\Models\LaneRequest;
 use App\Models\LayoutArea;
@@ -23,6 +31,8 @@ use App\Models\TimetableLane;
 use App\Models\TimetableTask;
 use App\Models\User;
 use App\Models\Vendor;
+use App\Models\VendorEvaluation;
+use App\Models\VendorRelation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -206,6 +216,52 @@ class ContentSecurityPolicyTest extends TestCase
             'contact_person' => '検証 太郎',
             'contact' => '090-0000-1111',
         ]);
+        $edition = FestivalEdition::factory()->create(['year' => 2026]);
+        $timetable->update(['festival_edition_id' => $edition->id]);
+        GozaFeeMaster::factory()->create(['booth_category' => 'general']);
+        $cspCommitteeEquip = Equipment::factory()->committee()->create(['category' => 'goza_weight']);
+        $cspRentalItem = GozaRentalItem::factory()->create(['equipment_id' => $cspCommitteeEquip->id]);
+        GozaPricingSetting::factory()->create(['setting_key' => 'garbage_bag_45l_price']);
+        $cspGozaApp = GozaApplication::factory()->create([
+            'festival_edition_id' => $edition->id,
+            'vendor_id' => $vendor->id,
+            'status' => 'approved',
+        ]);
+        $cspGozaApp->lines()->create([
+            'booth_category' => 'general',
+            'booth_units' => 1.0,
+            'unit_fee' => 5000,
+            'subtotal_fee' => 5000,
+        ]);
+        $cspGozaApp->equipments()->create([
+            'goza_rental_item_id' => $cspRentalItem->id,
+            'requested_qty' => 2,
+            'unit_price' => 500,
+            'unit_pack_size' => 1,
+            'unit_label' => '個',
+            'subtotal_fee' => 1000,
+        ]);
+        $otherVendor = Vendor::factory()->create(['name' => 'CSP相手出店者']);
+        VendorEvaluation::factory()->create([
+            'vendor_id' => $vendor->id,
+            'festival_edition_id' => $edition->id,
+        ]);
+        VendorRelation::factory()->create([
+            'vendor_id' => $vendor->id,
+            'related_vendor_id' => $otherVendor->id,
+        ]);
+        $cspExtinguisher = GozaExtinguisherAllocation::factory()->create([
+            'timetable_id' => $timetable->id,
+            'extinguisher_code' => 'EX-01',
+        ]);
+        GozaDayCheckin::factory()->create([
+            'goza_application_id' => $cspGozaApp->id,
+            'timetable_id' => $timetable->id,
+        ]);
+        GozaIncident::factory()->create([
+            'goza_application_id' => $cspGozaApp->id,
+            'timetable_id' => $timetable->id,
+        ]);
         LayoutItem::create([
             'layout_map_id' => $layoutMap->id,
             'layout_area_id' => $layoutArea->id,
@@ -216,6 +272,10 @@ class ContentSecurityPolicyTest extends TestCase
             'category' => 'goza_cooked_food',
             'booth_type' => 'tent',
             'vendor_id' => $vendor->id,
+            'goza_application_id' => $cspGozaApp->id,
+            'extinguisher_allocation_id' => $cspExtinguisher->id,
+            'fire_usage_type' => 'fire',
+            'has_in_store_handwash' => true,
         ]);
 
         $routesToTest = [
@@ -234,6 +294,7 @@ class ContentSecurityPolicyTest extends TestCase
             route('layout-areas.index'),
             route('timetables.layouts.index', $timetable),
             route('timetables.layouts.booths', $timetable),
+            route('timetables.goza.extinguishers.index', $timetable),
             route('timetables.logistics.index', $timetable),
             route('timetables.site-maps.editor', $timetable),
             route('timetables.cone-maps.editor', $timetable),
@@ -248,6 +309,16 @@ class ContentSecurityPolicyTest extends TestCase
             route('presentation.index'),
             route('equipments.index'),
             route('organizations.index'),
+            route('vendors.index'),
+            route('festival-editions.index'),
+            route('goza.pricing.index'),
+            route('goza.applications.index'),
+            route('goza.applications.import'),
+            route('goza.equipments.summary'),
+            route('timetables.goza.checkin.index', $timetable),
+            route('timetables.goza.setup-patrol.index', $timetable),
+            route('timetables.goza.incidents.index', $timetable),
+            route('goza.settlement.index'),
         ];
 
         foreach ($routesToTest as $url) {

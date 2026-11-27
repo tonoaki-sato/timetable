@@ -17,6 +17,16 @@ class NavigationPresenter
     ) {}
 
     /**
+     * 「ござ市」ドロップダウンがアクティブか判定
+     */
+    public function isGozaActive(): bool
+    {
+        return request()->routeIs('festival-editions.*')
+            || request()->routeIs('goza.*')
+            || request()->routeIs('timetables.goza.*');
+    }
+
+    /**
      * 「当日運行」ドロップダウンがアクティブか判定
      */
     public function isDayActive(): bool
@@ -38,6 +48,7 @@ class NavigationPresenter
     {
         return (
             request()->routeIs('timetables.*')
+            && ! request()->routeIs('timetables.goza.*')
             && ! request()->routeIs('timetables.print*')
             && ! request()->routeIs('timetables.lane-timeline')
             && ! request()->routeIs('timetables.staff-timeline')

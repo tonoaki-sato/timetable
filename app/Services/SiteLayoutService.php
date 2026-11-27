@@ -6,6 +6,10 @@ use App\DTOs\LayoutItemFilterDTO;
 use App\Enums\BoothCategory;
 use App\Enums\BoothType;
 use App\Enums\FacilityType;
+use App\Enums\Goza\GozaApplicationStatus;
+use App\Enums\Goza\GozaFireUsageType;
+use App\Enums\LayoutItemType;
+use App\Models\GozaApplication;
 use App\Models\LayoutArea;
 use App\Models\LayoutItem;
 use App\Models\LayoutMap;
@@ -15,6 +19,7 @@ use App\Repositories\Contracts\LayoutMapRepositoryInterface;
 use App\Repositories\Contracts\VendorRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 
 class SiteLayoutService
 {
@@ -151,7 +156,7 @@ class SiteLayoutService
      */
     public function storeItem(LayoutMap $map, array $data): LayoutItem
     {
-        return $this->layoutMapRepository->storeItem($map, $data);
+        return $this->layoutMapRepository->storeItem($map, $this->normalizeItemPayload($data));
     }
 
     /**
@@ -161,7 +166,7 @@ class SiteLayoutService
      */
     public function updateItem(LayoutItem $item, array $data): LayoutItem
     {
-        return $this->layoutMapRepository->updateItem($item, $data);
+        return $this->layoutMapRepository->updateItem($item, $this->normalizeItemPayload($data));
     }
 
     /**
@@ -178,5 +183,124 @@ class SiteLayoutService
     public function getVendorsForSelect(?Timetable $timetable = null): Collection
     {
         return $this->vendorRepository->getAllForSelect();
+    }
+
+    /**
+     * 配置割当セレクト用の確定済ござ市申込一覧を取得
+     *
+     * @return Collection<int, GozaApplication>
+     */
+    public function getGozaApplicationsForSelect(Timetable $timetable): Collection
+    {
+        return GozaApplication::query()
+            ->with(['vendor', 'lines'])
+            ->where('status', GozaApplicationStatus::Approved->value)
+            ->when(
+                $timetable->festival_edition_id !== null,
+                fn ($q) => $q->where('festival_edition_id', $timetable->festival_edition_id)
+            )
+            ->orderBy('application_code')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * 別日程（例: 1日目→2日目）の配置一覧を複製する
+     */
+    public function copyFromTimetable(Timetable $sourceTimetable, Timetable $targetTimetable, bool $overwrite = false): int
+    {
+        $sourceMap = $this->getLayoutMap($sourceTimetable);
+        $targetMap = $this->getLayoutMap($targetTimetable);
+
+        return DB::transaction(function () use ($sourceMap, $targetMap, $overwrite): int {
+            if ($overwrite) {
+                LayoutItem::query()->where('layout_map_id', $targetMap->id)->delete();
+            }
+
+            $existingCodes = LayoutItem::query()
+                ->where('layout_map_id', $targetMap->id)
+                ->pluck('code')
+                ->flip()
+                ->all();
+
+            $sourceItems = LayoutItem::query()
+                ->where('layout_map_id', $sourceMap->id)
+                ->orderBy('display_order')
+                ->orderBy('id')
+                ->get();
+
+            $copiedCount = 0;
+            foreach ($sourceItems as $item) {
+                if (! $overwrite && isset($existingCodes[$item->code])) {
+                    continue;
+                }
+
+                LayoutItem::create([
+                    'layout_map_id' => $targetMap->id,
+                    'layout_area_id' => $item->layout_area_id,
+                    'item_type' => $item->item_type,
+                    'code' => $item->code,
+                    'name' => $item->name,
+                    'status' => $item->status,
+                    'category' => $item->category,
+                    'booth_type' => $item->booth_type,
+                    'vendor_id' => $item->vendor_id,
+                    'goza_application_id' => $item->goza_application_id,
+                    'extinguisher_allocation_id' => null,
+                    'booth_units' => $item->booth_units,
+                    'fire_usage_type' => $item->fire_usage_type,
+                    'is_own_storefront' => $item->is_own_storefront,
+                    'has_in_store_handwash' => $item->has_in_store_handwash,
+                    'location_description' => $item->location_description,
+                    'notes' => $item->notes,
+                    'display_order' => $item->display_order,
+                ]);
+                $copiedCount++;
+            }
+
+            return $copiedCount;
+        });
+    }
+
+    /**
+     * ござ市連動フィールドを整形（設備時はクリア・申込紐づけ時は初期補完）
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function normalizeItemPayload(array $data): array
+    {
+        $itemType = $data['item_type'] ?? LayoutItemType::Booth->value;
+        if ($itemType instanceof LayoutItemType) {
+            $itemType = $itemType->value;
+        }
+
+        if ($itemType === LayoutItemType::Facility->value) {
+            $data['vendor_id'] = null;
+            $data['goza_application_id'] = null;
+            $data['booth_units'] = 1.0;
+            $data['fire_usage_type'] = GozaFireUsageType::None->value;
+            $data['is_own_storefront'] = false;
+            $data['has_in_store_handwash'] = false;
+
+            return $data;
+        }
+
+        if (! empty($data['goza_application_id'])) {
+            $application = GozaApplication::with('vendor')->find((int) $data['goza_application_id']);
+            if ($application) {
+                $data['vendor_id'] ??= $application->vendor_id;
+                $data['booth_units'] ??= $application->total_booth_units;
+                $data['fire_usage_type'] ??= $application->fire_usage_type;
+                if (empty($data['name']) && $application->vendor) {
+                    $data['name'] = $application->vendor->name;
+                }
+            }
+        }
+
+        $data['booth_units'] ??= 1.0;
+        $data['fire_usage_type'] ??= GozaFireUsageType::None->value;
+
+        return $data;
     }
 }

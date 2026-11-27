@@ -7,42 +7,56 @@ use App\Models\Vendor;
 
 class VendorPolicy
 {
-    /**
-     * 出展・出店者一覧の閲覧権限
-     */
     public function viewAny(User $user): bool
     {
         return $user->is_active;
     }
 
-    /**
-     * 出展・出店者詳細の閲覧権限
-     */
     public function view(User $user, Vendor $vendor): bool
     {
         return $user->is_active;
     }
 
     /**
-     * 出展・出店者の新規登録権限
+     * 個人情報（住所・電話・メール）・評価詳細・相性NG理由の閲覧権限（viewer不可）
      */
+    public function viewSensitive(User $user): bool
+    {
+        return $user->is_active && ($user->isAdmin() || $user->isOperator());
+    }
+
     public function create(User $user): bool
     {
         return $user->is_active && ($user->isAdmin() || $user->isOperator());
     }
 
-    /**
-     * 出展・出店者の更新権限
-     */
     public function update(User $user, ?Vendor $vendor = null): bool
     {
         return $user->is_active && ($user->isAdmin() || $user->isOperator());
     }
 
-    /**
-     * 出展・出店者の削除権限
-     */
     public function delete(User $user, ?Vendor $vendor = null): bool
+    {
+        return $user->is_active && ($user->isAdmin() || $user->isOperator());
+    }
+
+    /**
+     * 要注意・出禁フラグ（is_watchlisted）の更新権限（adminのみ）
+     */
+    public function manageWatchlist(User $user): bool
+    {
+        return $user->is_active && $user->isAdmin();
+    }
+
+    /**
+     * 開催回別評価・相性NGペアの登録・削除権限（admin / operator）
+     */
+    public function manageEvaluations(User $user): bool
+    {
+        return $user->is_active && ($user->isAdmin() || $user->isOperator());
+    }
+
+    public function manageRelations(User $user): bool
     {
         return $user->is_active && ($user->isAdmin() || $user->isOperator());
     }

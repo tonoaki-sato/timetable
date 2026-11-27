@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\Goza\GozaContactMethod;
+use App\Enums\Goza\GozaMemberType;
 use App\Models\Vendor;
 use App\Support\Validation\VendorValidationRules;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -9,27 +11,41 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class StoreVendorRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return $this->user()?->can('create', Vendor::class) ?? false;
     }
 
     /**
-     * Get the validation rules that apply to the request.
-     *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
-        return VendorValidationRules::rules();
+        $canManageWatchlist = $this->user()?->can('manageWatchlist', Vendor::class) ?? false;
+
+        return VendorValidationRules::rules($canManageWatchlist);
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $merged = [
+            'member_type' => $this->input('member_type') ?: GozaMemberType::General->value,
+            'contact_method' => $this->input('contact_method') ?: GozaContactMethod::Email->value,
+            'is_roadside' => $this->boolean('is_roadside'),
+        ];
+
+        if ($this->user()?->can('manageWatchlist', Vendor::class)) {
+            $merged['is_watchlisted'] = $this->boolean('is_watchlisted');
+        }
+
+        if ($this->input('email') === '') {
+            $merged['email'] = null;
+        }
+
+        $this->merge($merged);
     }
 
     /**
-     * 属性名の日本語化
-     *
      * @return array<string, string>
      */
     public function attributes(): array

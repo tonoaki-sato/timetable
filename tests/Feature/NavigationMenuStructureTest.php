@@ -91,11 +91,24 @@ class NavigationMenuStructureTest extends TestCase
         $response->assertStatus(200);
 
         $response->assertSeeInOrder([
+            'ござ市',
             '準備・計画',
             '当日運行',
             'マスター管理',
             'システム・ガイド',
         ]);
+
+        // ござ市メニューの基本リンクが含まれていること
+        $response->assertSee(route('festival-editions.index'));
+        $response->assertSee(route('goza.pricing.index'));
+        $response->assertSee(route('goza.applications.index'));
+        $response->assertSee(route('goza.applications.import'));
+        $response->assertSee(route('goza.equipments.summary'));
+        $response->assertSee(route('timetables.goza.extinguishers.index', $this->timetable));
+        $response->assertSee(route('timetables.goza.checkin.index', $this->timetable));
+        $response->assertSee(route('timetables.goza.setup-patrol.index', $this->timetable));
+        $response->assertSee(route('timetables.goza.incidents.index', $this->timetable));
+        $response->assertSee(route('goza.settlement.index'));
 
         // 「帳票・印刷」および「運行準備ナビ」はメニューに存在しないこと
         $response->assertDontSee('帳票・印刷');
@@ -273,6 +286,12 @@ class NavigationMenuStructureTest extends TestCase
             route('timetables.print-assignments', $this->timetable),
             route('timetables.logistics.print', $this->timetable),
             route('timetables.cone-maps.editor', $this->timetable),
+            route('timetables.goza.extinguishers.index', $this->timetable),
+            route('timetables.goza.checkin.index', $this->timetable),
+            route('timetables.goza.setup-patrol.index', $this->timetable),
+            route('timetables.goza.incidents.index', $this->timetable),
+            route('goza.equipments.summary'),
+            route('goza.settlement.index'),
             route('staff.print-cards'),
             route('manual.index'),
             route('presentation.index'),

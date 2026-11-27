@@ -18,11 +18,13 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
+    'festival_edition_id',
     'target_date',
     'name',
     'description',
     'start_time',
     'end_time',
+    'goza_reception_start_time',
     'status',
     'site_base_map_id',
     'road_periods',
@@ -61,6 +63,7 @@ class Timetable extends Model
     protected function casts(): array
     {
         return [
+            'festival_edition_id' => 'integer',
             'target_date' => 'date',
             'site_base_map_id' => 'integer',
             'road_periods' => 'array',
@@ -396,6 +399,38 @@ class Timetable extends Model
     public function staffCheckIns(): HasMany
     {
         return $this->hasMany(StaffCheckIn::class);
+    }
+
+    /**
+     * 所属する開催回次とのリレーション
+     */
+    public function festivalEdition(): BelongsTo
+    {
+        return $this->belongsTo(FestivalEdition::class, 'festival_edition_id');
+    }
+
+    /**
+     * 運行情報に紐づくござ市当日受付・集金・確認記録一覧
+     */
+    public function gozaDayCheckins(): HasMany
+    {
+        return $this->hasMany(GozaDayCheckin::class, 'timetable_id');
+    }
+
+    /**
+     * 運行情報に紐づくござ市消火器配布計画一覧
+     */
+    public function gozaExtinguisherAllocations(): HasMany
+    {
+        return $this->hasMany(GozaExtinguisherAllocation::class, 'timetable_id');
+    }
+
+    /**
+     * 運行情報に紐づくござ市インシデント記録一覧
+     */
+    public function gozaIncidents(): HasMany
+    {
+        return $this->hasMany(GozaIncident::class, 'timetable_id');
     }
 
     /**

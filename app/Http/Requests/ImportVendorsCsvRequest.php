@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Vendor;
+use App\Support\Validation\CsvUploadValidationRules;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -23,9 +24,15 @@ class ImportVendorsCsvRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
-            'csv_file' => ['required', 'file', 'mimes:csv,txt', 'max:2048'],
-        ];
+        return CsvUploadValidationRules::rules(2048);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return CsvUploadValidationRules::messages();
     }
 
     /**
@@ -35,8 +42,6 @@ class ImportVendorsCsvRequest extends FormRequest
      */
     public function attributes(): array
     {
-        return [
-            'csv_file' => 'CSVファイル',
-        ];
+        return CsvUploadValidationRules::attributes();
     }
 }

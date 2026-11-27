@@ -26,6 +26,16 @@
             </x-slot:breadcrumbs>
 
             <x-slot:actions>
+                <x-ui.button variant="header-action" :href="route('timetables.goza.extinguishers.index', $timetable)">
+                    <span>🧯</span>
+                    <span>消火器算定・チェック</span>
+                </x-ui.button>
+                @if($otherTimetables->isNotEmpty())
+                <x-ui.button variant="header-action" id="btnOpenCopyLayoutModal">
+                    <span>📋</span>
+                    <span>別日程から複製</span>
+                </x-ui.button>
+                @endif
                 <x-ui.button variant="header-action" :href="route('timetables.site-maps.editor', $timetable)">
                     <span>🎨</span>
                     <span>白地図エディタ</span>
@@ -45,6 +55,25 @@
         <x-timetable-context-bar :timetable="$timetable" active="layouts-booths" />
 
         <x-ui.validation-errors title="入力内容をご確認ください" />
+
+        @if(($placementValidation['summary']['avoid_count'] ?? 0) > 0 || ($placementValidation['summary']['screen_warning_count'] ?? 0) > 0)
+        <div class="bg-red-50 border border-red-200 rounded-xl px-4 py-2.5 text-xs text-red-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="space-y-0.5">
+                <div class="font-bold">⚠️ 配置制約アラートが検知されています（相性NG: {{ $placementValidation['summary']['avoid_count'] }}件 ／ 三方幕不足: {{ $placementValidation['summary']['screen_warning_count'] }}件）</div>
+                <div class="text-[11px] text-red-800">
+                    @foreach($placementValidation['avoid_warnings'] as $warn)
+                        <span class="mr-2">• 🚫 [{{ $warn['first_item']->code }}]×[{{ $warn['second_item']->code }}] {{ $warn['proximity_reason'] }}</span>
+                    @endforeach
+                    @foreach($placementValidation['screen_warnings'] as $sw)
+                        <span class="mr-2">• ⛺ [{{ $sw['item']->code }}] 三方幕未確保</span>
+                    @endforeach
+                </div>
+            </div>
+            <a href="{{ route('timetables.goza.extinguishers.index', $timetable) }}" class="px-3 py-1 bg-white border border-red-300 hover:bg-red-100 text-red-800 rounded-lg font-bold shrink-0 text-[11px] transition">
+                詳細・消火器算定を確認 →
+            </a>
+        </div>
+        @endif
 
         <!-- 検索・絞り込みバー -->
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-2xs space-y-3">
@@ -167,6 +196,11 @@
                                 <span class="px-1.5 py-0.5 rounded text-[11px] {{ $item->isBooth() ? 'bg-slate-100 border border-slate-300 text-slate-800' : 'bg-sky-50 border border-sky-300 text-sky-800' }}">
                                     {{ $item->code }}
                                 </span>
+                                @if($item->extinguisherAllocation)
+                                <span class="ml-1 px-1.5 py-0.5 rounded text-[10px] bg-red-50 text-red-800 border border-red-200" title="消火器割当">
+                                    🧯 {{ $item->extinguisherAllocation->extinguisher_code }}
+                                </span>
+                                @endif
                             </td>
 
                             <!-- エリア -->
@@ -212,8 +246,29 @@
                             </td>
 
                             <!-- 内容 / 場所目安 -->
-                            <td class="py-2.5 px-3 text-slate-600 text-[11px] max-w-xs truncate" title="{{ $item->notes ?: $item->location_description }}">
-                                {{ $item->notes ?: ($item->location_description ?: '—') }}
+                            <td class="py-2.5 px-3 text-slate-600 text-[11px] max-w-xs" title="{{ $item->notes ?: $item->location_description }}">
+                                <div class="truncate">{{ $item->notes ?: ($item->location_description ?: '—') }}</div>
+                                @if($item->isBooth())
+                                <div class="flex flex-wrap gap-1 mt-0.5">
+                                    @if($item->gozaApplication)
+                                    <span class="px-1 py-0.2 rounded text-[9px] font-mono bg-indigo-50 text-indigo-700 border border-indigo-200">{{ $item->gozaApplication->application_code }}</span>
+                                    @endif
+                                    @if($item->booth_units)
+                                    <span class="px-1 py-0.2 rounded text-[9px] bg-slate-100 text-slate-700 border border-slate-200">{{ number_format((float) $item->booth_units, 1) }}コマ</span>
+                                    @endif
+                                    @if($item->fire_usage_type === 'fire')
+                                    <span class="px-1 py-0.2 rounded text-[9px] bg-red-50 text-red-700 border border-red-200">🔥 火気</span>
+                                    @elseif($item->fire_usage_type === 'electricity_only')
+                                    <span class="px-1 py-0.2 rounded text-[9px] bg-amber-50 text-amber-800 border border-amber-200">⚡ 電気のみ</span>
+                                    @endif
+                                    @if($item->is_own_storefront)
+                                    <span class="px-1 py-0.2 rounded text-[9px] bg-purple-50 text-purple-800 border border-purple-200">🏪 自店前</span>
+                                    @endif
+                                    @if($item->has_in_store_handwash)
+                                    <span class="px-1 py-0.2 rounded text-[9px] bg-emerald-50 text-emerald-800 border border-emerald-200">🚰 店内手洗</span>
+                                    @endif
+                                </div>
+                                @endif
                             </td>
 
                             <!-- 操作 -->
@@ -229,6 +284,11 @@
                                     data-category="{{ $item->category }}"
                                     data-booth-type="{{ $item->booth_type }}"
                                     data-vendor-id="{{ $item->vendor_id }}"
+                                    data-goza-application-id="{{ $item->goza_application_id }}"
+                                    data-booth-units="{{ $item->booth_units }}"
+                                    data-fire-usage-type="{{ $item->fire_usage_type }}"
+                                    data-is-own-storefront="{{ $item->is_own_storefront ? '1' : '0' }}"
+                                    data-has-in-store-handwash="{{ $item->has_in_store_handwash ? '1' : '0' }}"
                                     data-location="{{ $item->location_description }}"
                                     data-notes="{{ $item->notes }}"
                                     class="inline-flex items-center space-x-1 px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-lg text-xs font-bold transition cursor-pointer"
@@ -466,7 +526,59 @@
                         </div>
                     </div>
 
-                    <!-- 第5段: 近接店舗・設置場所の目安 (1列全幅) -->
+                    <!-- 第5段: ござ市申込連動・コマ数・火気・衛生特例（ブース時のみ表示） -->
+                    <div id="gozaBoothFieldsWrapper" class="p-3 bg-orange-50/60 border border-orange-200 rounded-xl space-y-2.5">
+                        <div class="text-[11px] font-bold text-orange-900 flex items-center space-x-1">
+                            <span>🎪</span>
+                            <span>ござ市 申込連動・消火器算定・衛生特例属性</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <div class="sm:col-span-2">
+                                <label for="selectGozaApplication" class="block font-bold text-slate-700 mb-1">ござ市確定申込との紐づけ</label>
+                                <select id="selectGozaApplication" name="goza_application_id" class="w-full bg-white border border-slate-300 rounded-lg py-1.5 px-2 text-slate-800 focus:ring-1 focus:ring-indigo-500">
+                                    <option value="">（未紐づけ・手動配置）</option>
+                                    @foreach($gozaApplications as $app)
+                                        <option value="{{ $app->id }}"
+                                            data-vendor-id="{{ $app->vendor_id }}"
+                                            data-vendor-name="{{ $app->vendor?->name ?? '' }}"
+                                            data-booth-units="{{ $app->total_booth_units }}"
+                                            data-fire-usage-type="{{ $app->fire_usage_type }}"
+                                            data-is-own-storefront="{{ $app->is_own_storefront ? '1' : '0' }}"
+                                            data-has-in-store-handwash="{{ $app->has_in_store_handwash ? '1' : '0' }}">
+                                            {{ $app->application_code }}: {{ $app->vendor?->name ?? '(名称未設定)' }} ({{ number_format((float) $app->total_booth_units, 1) }}コマ)
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label for="inputBoothUnits" class="block font-bold text-slate-700 mb-1">配置コマ数</label>
+                                <input type="number" id="inputBoothUnits" name="booth_units" step="0.5" min="0.5" max="20"
+                                    class="w-full bg-white border border-slate-300 rounded-lg py-1.5 px-2 font-mono text-slate-800 focus:ring-1 focus:ring-indigo-500"
+                                    placeholder="例: 1.0">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-center">
+                            <div>
+                                <label for="selectFireUsageType" class="block font-bold text-slate-700 mb-1">火気区分（消火器算定用）</label>
+                                <select id="selectFireUsageType" name="fire_usage_type" class="w-full bg-white border border-slate-300 rounded-lg py-1.5 px-2 text-slate-800 focus:ring-1 focus:ring-indigo-500">
+                                    <option value="">（未指定 / 申込から継承）</option>
+                                    @foreach($fireUsageTypes as $fireType)
+                                        <option value="{{ $fireType->value }}">{{ $fireType->shortLabel() }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <label class="flex items-center space-x-1.5 font-bold text-slate-700 cursor-pointer pt-4">
+                                <input type="checkbox" id="chkOwnStorefront" name="is_own_storefront" value="1" class="rounded border-slate-300 text-indigo-600">
+                                <span>🏪 商店街自店前（消火器除外）</span>
+                            </label>
+                            <label class="flex items-center space-x-1.5 font-bold text-slate-700 cursor-pointer pt-4">
+                                <input type="checkbox" id="chkInStoreHandwash" name="has_in_store_handwash" value="1" class="rounded border-slate-300 text-indigo-600">
+                                <span>🚰 店内手洗いあり（20m例外）</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- 第6段: 近接店舗・設置場所の目安 (1列全幅) -->
                     <div>
                         <label for="inputLocation" class="block font-bold text-slate-700 mb-1">近接店舗・設置場所の目安</label>
                         <input type="text" id="inputLocation" name="location_description" class="w-full bg-slate-50 border border-slate-300 rounded-lg py-1.5 px-2.5 text-slate-800 focus:bg-white focus:ring-1 focus:ring-indigo-500" placeholder="例: 川むら前、北川P水栓横">
@@ -485,6 +597,47 @@
                         </button>
                         <button type="submit" id="modalSubmitBtn" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold shadow-2xs transition cursor-pointer">
                             💾 変更を保存する
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 別日程配置複製モーダル -->
+        <div id="copyLayoutModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="copyModalTitle">
+            <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4 border border-slate-200">
+                <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
+                    <h3 id="copyModalTitle" class="text-base font-bold text-slate-900 flex items-center space-x-1.5">
+                        <span>📋</span>
+                        <span>別日程から配置情報を複製</span>
+                    </h3>
+                    <button type="button" id="copyModalCloseBtn" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">✕</button>
+                </div>
+                <form method="POST" action="{{ route('timetables.layouts.copy-from', $timetable) }}" class="space-y-3 text-xs">
+                    @csrf
+                    <div>
+                        <label for="copySourceTimetable" class="block font-bold text-slate-700 mb-1">複製元の運行日程（例: 1日目）</label>
+                        <select id="copySourceTimetable" name="source_timetable_id" required class="w-full bg-slate-50 border border-slate-300 rounded-lg py-1.5 px-2.5 text-slate-800">
+                            @foreach($otherTimetables as $other)
+                                <option value="{{ $other->id }}">
+                                    {{ $other->target_date ? $other->target_date->format('Y/m/d') . ' ' : '' }}{{ $other->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <label class="flex items-start space-x-2 text-slate-700 cursor-pointer p-2.5 bg-slate-50 rounded-lg border border-slate-200">
+                        <input type="checkbox" name="overwrite" value="1" class="mt-0.5 rounded border-slate-300 text-indigo-600">
+                        <span>
+                            <span class="font-bold block">既存の配置を削除して完全に上書きする</span>
+                            <span class="text-[11px] text-slate-500">未チェック時は、まだ存在しない識別コードのみ追加複製します。消火器番号は複製先で再算定してください。</span>
+                        </span>
+                    </label>
+                    <div class="flex items-center justify-end space-x-2 pt-2 border-t border-slate-200">
+                        <button type="button" id="copyModalCancelBtn" class="px-3.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg font-bold transition cursor-pointer">
+                            キャンセル
+                        </button>
+                        <button type="submit" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold shadow-2xs transition cursor-pointer">
+                            📋 選択した日程から複製する
                         </button>
                     </div>
                 </form>

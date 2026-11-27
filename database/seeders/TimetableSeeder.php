@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\FestivalEdition;
 use App\Models\Lane;
 use App\Models\LaneRequest;
 use App\Models\Staff;
@@ -23,6 +24,13 @@ class TimetableSeeder extends Seeder
             $this->call(LaneSeeder::class);
         }
 
+        if (FestivalEdition::count() === 0) {
+            $this->call(FestivalEditionSeeder::class);
+        }
+
+        $edition2026 = FestivalEdition::where('year', 2026)->first();
+        $edition2027 = FestivalEdition::where('year', 2027)->first();
+
         $admin = User::where('role', 'admin')->first() ?? User::factory()->create(['role' => 'admin']);
 
         $routineTitles = ['巡回', '定期巡回', '巡回・見回り', 'ゴミ箱チェック', '点検', '本陣業務', '管理・イベント運営'];
@@ -34,10 +42,12 @@ class TimetableSeeder extends Seeder
         $timetableDay1 = Timetable::updateOrCreate(
             ['target_date' => '2026-10-11'],
             [
+                'festival_edition_id' => $edition2026?->id,
                 'name' => '宿場まつり 1日目',
                 'description' => 'テスト',
                 'start_time' => '07:00:00',
                 'end_time' => '20:00:00',
+                'goza_reception_start_time' => '09:00:00',
                 'status' => 'completed',
                 'road_periods' => [
                     [
@@ -745,10 +755,12 @@ class TimetableSeeder extends Seeder
         $timetableDay2 = Timetable::updateOrCreate(
             ['target_date' => '2026-10-12'],
             [
+                'festival_edition_id' => $edition2026?->id,
                 'name' => '宿場まつり 2日目',
                 'description' => null,
                 'start_time' => '08:00:00',
                 'end_time' => '20:00:00',
+                'goza_reception_start_time' => '09:00:00',
                 'status' => 'completed',
                 'road_periods' => [
                     [
@@ -948,10 +960,12 @@ class TimetableSeeder extends Seeder
         $timetableDay3 = Timetable::updateOrCreate(
             ['target_date' => '2026-11-07'],
             [
+                'festival_edition_id' => $edition2026?->id,
                 'name' => '幹事会反省会（デモ）',
                 'description' => '宿場まつりの反省会',
                 'start_time' => '19:00:00',
                 'end_time' => '23:00:00',
+                'goza_reception_start_time' => '09:00:00',
                 'status' => 'completed',
                 'road_periods' => [],
                 'festival_periods' => [],
@@ -1244,10 +1258,12 @@ class TimetableSeeder extends Seeder
         $timetableDay4 = Timetable::updateOrCreate(
             ['target_date' => '2027-10-10'],
             [
+                'festival_edition_id' => $edition2027?->id,
                 'name' => '第35回保土ケ谷宿場まつり（1日目）',
                 'description' => null,
                 'start_time' => '07:00:00',
                 'end_time' => '20:00:00',
+                'goza_reception_start_time' => '09:00:00',
                 'status' => 'draft',
                 'road_periods' => [
                     [
@@ -2802,10 +2818,12 @@ class TimetableSeeder extends Seeder
         $timetableDay5 = Timetable::updateOrCreate(
             ['target_date' => '2027-10-11'],
             [
+                'festival_edition_id' => $edition2027?->id,
                 'name' => '第35回保土ケ谷宿場まつり（2日目）',
                 'description' => null,
                 'start_time' => '08:00:00',
                 'end_time' => '20:00:00',
+                'goza_reception_start_time' => '09:00:00',
                 'status' => 'draft',
                 'road_periods' => [
                     [
