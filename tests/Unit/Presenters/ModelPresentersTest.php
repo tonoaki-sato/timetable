@@ -164,6 +164,17 @@ class ModelPresentersTest extends TestCase
         $this->assertSame(route('equipments.update', $committeeEq), $eqPayload['update_url']);
         $this->assertSame('5 張', $eqPayload['formatted_quantity']);
 
+        $rentalEq = Equipment::factory()->rental()->create([
+            'name' => 'レンタル発電機',
+            'specification' => '3kVA',
+            'unit' => '台',
+        ]);
+        $this->assertNull($rentalEq->presenter()->formattedQuantity());
+        $rentalPayload = $rentalEq->presenter()->toModalPayload();
+        $this->assertNull($rentalPayload['quantity']);
+        $this->assertSame('', $rentalPayload['formatted_quantity']);
+        $this->assertSame('3kVA', $rentalPayload['specification']);
+
         $pattern = EquipmentLogisticsPattern::factory()->create(['name' => '標準パターン', 'target_type' => 'committee']);
         $step = $pattern->steps()->create([
             'display_order' => 10,

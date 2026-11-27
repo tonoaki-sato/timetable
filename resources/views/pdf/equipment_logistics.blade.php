@@ -339,7 +339,9 @@
             <tr>
                 <td>
                     <span class="eq-name">{{ $eq->name }}</span>
-                    <span class="eq-badge">{{ $eq->presenter()->formattedQuantity() }}</span>
+                    @if($eq->presenter()->formattedQuantity())
+                        <span class="eq-badge">{{ $eq->presenter()->formattedQuantity() }}</span>
+                    @endif
                     <span class="eq-type-badge">{{ $eq->type_enum->shortLabel() }}</span>
                     @if($eq->presenter()->storageLocationName())
                         <span class="eq-storage">保管: {{ $eq->presenter()->storageLocationName() }}</span>

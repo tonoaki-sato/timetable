@@ -28,10 +28,9 @@ class EquipmentFactory extends Factory
             'specification' => null,
             'type' => $isCommittee ? 'committee' : 'rental',
             'checkout_rule' => 'free',
-            'quantity' => fake()->numberBetween(2, 60),
+            'quantity' => $isCommittee ? fake()->numberBetween(2, 60) : null,
             'is_approximate_quantity' => false,
             'unit' => fake()->randomElement(['個', '本', '張', '台', '組', '式']),
-            'unit_price' => $isCommittee ? null : fake()->randomElement([300, 500, 1200, 3000, 8000, 10000]),
             'storage_location_id' => null,
             'description' => fake()->optional()->sentence(),
             'display_order' => fake()->numberBetween(1, 100),
@@ -46,7 +45,7 @@ class EquipmentFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'type' => 'committee',
-            'unit_price' => null,
+            'quantity' => fake()->numberBetween(2, 60),
             'storage_location_id' => null,
         ]);
     }
@@ -58,6 +57,8 @@ class EquipmentFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'type' => 'rental',
+            'quantity' => null,
+            'is_approximate_quantity' => false,
             'storage_location_id' => null,
         ]);
     }
@@ -69,7 +70,7 @@ class EquipmentFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'type' => 'personal',
-            'unit_price' => null,
+            'quantity' => fake()->numberBetween(1, 20),
             'storage_location_id' => null,
             'checkout_rule' => 'leader_only',
         ]);

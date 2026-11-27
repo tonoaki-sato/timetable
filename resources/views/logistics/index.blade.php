@@ -137,9 +137,11 @@
                         </div>
 
                         <!-- 数量・区分・保管場所 -->
-                        <span class="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold border {{ $equipment->type_enum->badgeClasses() }} shrink-0">
-                            {{ $equipment->presenter()->formattedQuantity() }}
-                        </span>
+                        @if($equipment->presenter()->formattedQuantity())
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold border {{ $equipment->type_enum->badgeClasses() }} shrink-0">
+                                {{ $equipment->presenter()->formattedQuantity() }}
+                            </span>
+                        @endif
                         <span class="px-2 py-0.5 rounded-full text-[11px] font-bold border {{ $equipment->type_enum->badgeClasses() }} shrink-0">
                             {{ $equipment->type_enum->shortLabel() }}
                         </span>
@@ -163,7 +165,7 @@
                                 data-action="open-plan-create"
                                 data-equipment-id="{{ $equipment->id }}"
                                 data-equipment-name="{{ $equipment->name }}"
-                                data-equipment-quantity="{{ $equipment->quantity }}"
+                                data-equipment-quantity="{{ $equipment->quantity ?? '' }}"
                                 data-equipment-is-rental="{{ $equipment->type_enum === \App\Enums\EquipmentType::Rental ? '1' : '0' }}"
                                 data-store-url="{{ route('timetables.logistics.plans.store', $timetable) }}"
                                 class="inline-flex items-center space-x-1 px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold transition cursor-pointer"

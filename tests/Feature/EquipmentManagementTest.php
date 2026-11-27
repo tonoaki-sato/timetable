@@ -58,7 +58,6 @@ class EquipmentManagementTest extends TestCase
         Equipment::factory()->rental()->create([
             'name' => '貸出用発電機セット',
             'specification' => '3kVA',
-            'unit_price' => 30000,
         ]);
         Equipment::factory()->personal()->create(['name' => '私物折りたたみ台車']);
 
@@ -69,7 +68,6 @@ class EquipmentManagementTest extends TestCase
         $response->assertSee('番所地下倉庫');
         $response->assertSee('貸出用発電機セット');
         $response->assertSee('3kVA');
-        $response->assertSee('¥30,000');
         $response->assertSee('イベント会社手配');
         $response->assertSee('私物折りたたみ台車');
         $response->assertSee('個人保管（持ち込み）');
@@ -79,10 +77,11 @@ class EquipmentManagementTest extends TestCase
         $this->assertMatchesRegularExpression('/equipments(?:-[a-zA-Z0-9_-]+)?\.js/', $html);
         $response->assertSee('id="modal-equipment-detail"', false);
         $response->assertSee('id="detail-equipment-specification"', false);
-        $response->assertSee('id="detail-equipment-unit-price"', false);
+        $response->assertDontSee('id="detail-equipment-unit-price"', false);
         $response->assertSee('id="modal-equipment-form"', false);
         $response->assertSee('id="equipment_specification"', false);
-        $response->assertSee('id="equipment_unit_price"', false);
+        $response->assertSee('id="rental-quantity-notice"', false);
+        $response->assertDontSee('id="equipment_unit_price"', false);
         $response->assertSee('id="btn-open-create-equipment"', false);
         $response->assertSee('<select id="storage_location_id" name="storage_location_id"', false);
 
@@ -223,7 +222,6 @@ class EquipmentManagementTest extends TestCase
         $response = $this->post(route('equipments.store'), [
             'name' => 'パイプテント 2K×3K',
             'type' => 'rental',
-            'quantity' => 10,
             'unit' => '張',
         ]);
 
@@ -231,8 +229,10 @@ class EquipmentManagementTest extends TestCase
         $this->assertNotNull($equipment);
         $response->assertRedirect(route('equipments.index'));
         $this->assertNull($equipment->storage_location_id);
+        $this->assertNull($equipment->quantity);
+        $this->assertFalse($equipment->is_approximate_quantity);
         $this->assertSame('イベント会社手配', $equipment->presenter()->resolvedStorageLocationLabel());
-        $this->assertSame('10 張', $equipment->presenter()->formattedQuantity());
+        $this->assertNull($equipment->presenter()->formattedQuantity());
 
         // 私物（個人持ち込み・拠点未指定）
         $personalRes = $this->post(route('equipments.store'), [
@@ -438,7 +438,7 @@ class EquipmentManagementTest extends TestCase
     }
 
     /**
-     * レンタル機材（type=rental）登録・更新時に、保管場所IDが送信されてもnullに正規化されること
+     * レンタル機材（type=rental）登録・更新時に、保管場所ID・保有数量・概数フラグがnull/falseに正規化されること
      */
     public function test_rental_equipment_clears_default_storage_location(): void
     {
@@ -454,6 +454,7 @@ class EquipmentManagementTest extends TestCase
             'type' => 'rental',
             'checkout_rule' => 'leader_only',
             'quantity' => 5,
+            'is_approximate_quantity' => '1',
             'unit' => '台',
             'storage_location_id' => $location->id,
         ]);
@@ -462,9 +463,13 @@ class EquipmentManagementTest extends TestCase
         $this->assertNotNull($equipment);
         $response->assertRedirect(route('equipments.index'));
         $this->assertNull($equipment->storage_location_id);
+        $this->assertNull($equipment->quantity);
+        $this->assertFalse($equipment->is_approximate_quantity);
 
         // 委員会管理からレンタルへ更新した場合もクリアされること
         $committeeEq = Equipment::factory()->committee()->create([
+            'quantity' => 10,
+            'is_approximate_quantity' => true,
             'storage_location_id' => $location->id,
         ]);
 
@@ -472,12 +477,15 @@ class EquipmentManagementTest extends TestCase
             'name' => $committeeEq->name,
             'type' => 'rental',
             'quantity' => 3,
+            'is_approximate_quantity' => '1',
             'unit' => '台',
             'storage_location_id' => $location->id,
         ])->assertRedirect(route('equipments.index'));
 
         $committeeEq->refresh();
         $this->assertNull($committeeEq->storage_location_id);
+        $this->assertNull($committeeEq->quantity);
+        $this->assertFalse($committeeEq->is_approximate_quantity);
     }
 
     /**
@@ -577,64 +585,60 @@ class EquipmentManagementTest extends TestCase
     }
 
     /**
-     * 規格・寸法（specification）での検索、単価（unit_price）でのNULL末尾ソート、および登録・更新・バリデーションが機能すること
+     * 規格・寸法（specification）のCRUD・検索・バリデーション、レンタル数量不要・自前数量必須、および数量ソート（NULL末尾）が機能すること
      */
-    public function test_specification_and_unit_price_crud_search_sort_and_validation(): void
+    public function test_specification_crud_search_rental_null_quantity_and_sort(): void
     {
         $this->actingAs($this->operator);
 
-        // 登録（規格・単価あり / 空文字はnull正規化）
+        // レンタル資機材は数量未指定で登録できること（規格トリムも検証）
         $this->post(route('equipments.store'), [
             'name' => 'パイプテント【天幕カラー】',
             'specification' => ' 1.5k×2k ',
             'type' => 'rental',
             'checkout_rule' => 'leader_only',
-            'quantity' => 21,
             'unit' => '張',
-            'unit_price' => 8000,
         ])->assertRedirect(route('equipments.index'));
 
         $tent = Equipment::where('name', 'パイプテント【天幕カラー】')->firstOrFail();
         $this->assertSame('1.5k×2k', $tent->specification);
-        $this->assertSame(8000, $tent->unit_price);
-        $this->assertSame('¥8,000', $tent->presenter()->formattedUnitPrice());
-        $this->assertSame('¥168,000', $tent->presenter()->formattedEstimatedSubtotal());
+        $this->assertNull($tent->quantity);
+        $this->assertNull($tent->presenter()->formattedQuantity());
 
+        // 自前保有資機材は規格空文字→null正規化＋数量必須
         $this->post(route('equipments.store'), [
-            'name' => '単価未設定備品',
+            'name' => '少量保有備品',
             'specification' => '   ',
             'type' => 'committee',
             'quantity' => 3,
             'unit' => '個',
-            'unit_price' => '',
         ])->assertRedirect(route('equipments.index'));
 
-        $noPrice = Equipment::where('name', '単価未設定備品')->firstOrFail();
-        $this->assertNull($noPrice->specification);
-        $this->assertNull($noPrice->unit_price);
+        $smallStock = Equipment::where('name', '少量保有備品')->firstOrFail();
+        $this->assertNull($smallStock->specification);
+        $this->assertSame(3, $smallStock->quantity);
 
-        Equipment::factory()->rental()->create([
-            'name' => '高額発電機',
+        Equipment::factory()->committee()->create([
+            'name' => '大量保有備品',
             'specification' => '3kVA',
-            'quantity' => 2,
+            'quantity' => 50,
             'unit' => '台',
-            'unit_price' => 30000,
         ]);
 
         // 規格・寸法によるキーワード検索
         $specSearchRes = $this->get(route('equipments.index', ['keyword' => '3kVA']));
         $specSearchRes->assertStatus(200);
-        $specSearchRes->assertSee('高額発電機');
+        $specSearchRes->assertSee('大量保有備品');
         $specSearchRes->assertDontSee('パイプテント【天幕カラー】');
 
-        // 単価昇順・降順ソート（NULLは常に末尾配置）
-        $ascRes = $this->get(route('equipments.index', ['sort' => 'unit_price', 'direction' => 'asc']));
+        // 数量昇順・降順ソート（数量NULLのレンタルは常に末尾配置）
+        $ascRes = $this->get(route('equipments.index', ['sort' => 'quantity', 'direction' => 'asc']));
         $ascRes->assertStatus(200);
-        $ascRes->assertSeeInOrder(['パイプテント【天幕カラー】', '高額発電機', '単価未設定備品']);
+        $ascRes->assertSeeInOrder(['少量保有備品', '大量保有備品', 'パイプテント【天幕カラー】']);
 
-        $descRes = $this->get(route('equipments.index', ['sort' => 'unit_price', 'direction' => 'desc']));
+        $descRes = $this->get(route('equipments.index', ['sort' => 'quantity', 'direction' => 'desc']));
         $descRes->assertStatus(200);
-        $descRes->assertSeeInOrder(['高額発電機', 'パイプテント【天幕カラー】', '単価未設定備品']);
+        $descRes->assertSeeInOrder(['大量保有備品', '少量保有備品', 'パイプテント【天幕カラー】']);
 
         // 更新
         $this->put(route('equipments.update', $tent), [
@@ -642,23 +646,27 @@ class EquipmentManagementTest extends TestCase
             'specification' => '2k×3k',
             'type' => 'rental',
             'checkout_rule' => 'leader_only',
-            'quantity' => 10,
             'unit' => '張',
-            'unit_price' => 12000,
         ])->assertRedirect(route('equipments.index'));
 
         $tent->refresh();
         $this->assertSame('2k×3k', $tent->specification);
-        $this->assertSame(12000, $tent->unit_price);
+        $this->assertNull($tent->quantity);
 
-        // バリデーションエラー（負の単価・100文字超の規格）
+        // バリデーションエラー（自前/私物で数量未入力、および100文字超の規格）
         $this->post(route('equipments.store'), [
-            'name' => '不正単価資材',
+            'name' => '数量未入力自前資材',
             'specification' => str_repeat('あ', 101),
-            'type' => 'rental',
-            'quantity' => 1,
+            'type' => 'committee',
+            'quantity' => '',
             'unit' => '個',
-            'unit_price' => -1,
-        ])->assertSessionHasErrors(['specification', 'unit_price']);
+        ])->assertSessionHasErrors(['specification', 'quantity']);
+
+        $this->post(route('equipments.store'), [
+            'name' => '数量未入力私物資材',
+            'type' => 'personal',
+            'quantity' => '',
+            'unit' => '個',
+        ])->assertSessionHasErrors(['quantity']);
     }
 }

@@ -18,7 +18,6 @@ function initEquipmentDetailModal() {
     const specEl = document.getElementById('detail-equipment-specification');
     const typeEl = document.getElementById('detail-equipment-type');
     const quantityEl = document.getElementById('detail-equipment-quantity');
-    const unitPriceEl = document.getElementById('detail-equipment-unit-price');
     const ruleEl = document.getElementById('detail-equipment-checkout-rule');
     const storageEl = document.getElementById('detail-equipment-storage');
     const descriptionEl = document.getElementById('detail-equipment-description');
@@ -40,17 +39,8 @@ function initEquipmentDetailModal() {
             typeEl.className = `inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border mt-0.5 ${payload.type_badge_classes || 'bg-slate-100 text-slate-700 border-slate-200'}`;
         }
 
-        if (quantityEl) quantityEl.textContent = payload.formatted_quantity || '—';
-
-        if (unitPriceEl) {
-            if (payload.formatted_unit_price) {
-                const subtotalText = payload.formatted_estimated_subtotal
-                    ? `（参考小計: ${payload.formatted_estimated_subtotal}）`
-                    : '';
-                unitPriceEl.textContent = `${payload.formatted_unit_price}${subtotalText}`;
-            } else {
-                unitPriceEl.textContent = '—';
-            }
+        if (quantityEl) {
+            quantityEl.textContent = payload.formatted_quantity || (payload.unit ? `—（単位: ${payload.unit}）` : '—');
         }
 
         if (ruleEl) {
@@ -115,9 +105,11 @@ function initEquipmentFormModal() {
     const specInput = document.getElementById('equipment_specification');
     const typeSelect = document.getElementById('equipment_type');
     const quantityInput = document.getElementById('equipment_quantity');
+    const quantityWrapper = document.getElementById('quantity-input-wrapper');
     const unitInput = document.getElementById('equipment_unit');
-    const unitPriceInput = document.getElementById('equipment_unit_price');
     const approxCheckbox = document.getElementById('equipment_is_approximate_quantity');
+    const approxWrapper = document.getElementById('approx-quantity-wrapper');
+    const rentalQuantityNotice = document.getElementById('rental-quantity-notice');
     const checkoutRuleSelect = document.getElementById('equipment_checkout_rule');
     const storageSelect = document.getElementById('storage_location_id');
     const storageField = document.getElementById('storage-location-field');
@@ -134,6 +126,25 @@ function initEquipmentFormModal() {
         }
         if (storageSelect) {
             storageSelect.disabled = isRental;
+        }
+        if (quantityWrapper) {
+            quantityWrapper.classList.toggle('hidden', isRental);
+        }
+        if (approxWrapper) {
+            approxWrapper.classList.toggle('hidden', isRental);
+        }
+        if (rentalQuantityNotice) {
+            rentalQuantityNotice.classList.toggle('hidden', !isRental);
+        }
+        if (quantityInput) {
+            quantityInput.disabled = isRental;
+            quantityInput.required = !isRental;
+            if (!isRental && quantityInput.value === '') {
+                quantityInput.value = '1';
+            }
+        }
+        if (approxCheckbox) {
+            approxCheckbox.disabled = isRental;
         }
     };
 
@@ -187,7 +198,6 @@ function initEquipmentFormModal() {
             if (typeSelect) typeSelect.value = 'committee';
             if (quantityInput) quantityInput.value = '1';
             if (unitInput) unitInput.value = '個';
-            if (unitPriceInput) unitPriceInput.value = '';
             if (approxCheckbox) approxCheckbox.checked = false;
             if (checkoutRuleSelect) checkoutRuleSelect.value = 'free';
             if (storageSelect) storageSelect.value = '';
@@ -223,13 +233,12 @@ function initEquipmentFormModal() {
             if (nameInput) nameInput.value = payload.name || '';
             if (specInput) specInput.value = payload.specification || '';
             if (typeSelect) typeSelect.value = equipmentType;
-            if (quantityInput) quantityInput.value = String(payload.quantity ?? 1);
-            if (unitInput) unitInput.value = payload.unit || '個';
-            if (unitPriceInput) {
-                unitPriceInput.value = payload.unit_price !== null && payload.unit_price !== undefined
-                    ? String(payload.unit_price)
+            if (quantityInput) {
+                quantityInput.value = payload.quantity !== null && payload.quantity !== undefined
+                    ? String(payload.quantity)
                     : '';
             }
+            if (unitInput) unitInput.value = payload.unit || '個';
             if (approxCheckbox) approxCheckbox.checked = Boolean(payload.is_approximate_quantity);
             if (checkoutRuleSelect) checkoutRuleSelect.value = payload.checkout_rule || 'free';
             if (descriptionTextarea) descriptionTextarea.value = payload.description || '';

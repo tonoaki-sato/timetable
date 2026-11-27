@@ -31,16 +31,16 @@ class EquipmentRepository implements EquipmentRepositoryInterface
         $resolvedSort = TableQueryOptions::resolveSort(
             $filter->sort,
             $filter->direction,
-            ['display_order', 'name', 'type', 'checkout_rule', 'quantity', 'unit_price', 'storage_location_id'],
+            ['display_order', 'name', 'type', 'checkout_rule', 'quantity', 'storage_location_id'],
             'display_order',
             'asc',
         );
 
         if ($resolvedSort['sort'] === 'display_order' && $resolvedSort['direction'] === 'asc') {
             $query->ordered();
-        } elseif ($resolvedSort['sort'] === 'unit_price') {
-            $query->orderByRaw('CASE WHEN equipments.unit_price IS NULL THEN 1 ELSE 0 END ASC')
-                ->orderBy('equipments.unit_price', $resolvedSort['direction'])
+        } elseif ($resolvedSort['sort'] === 'quantity') {
+            $query->orderByRaw('CASE WHEN equipments.quantity IS NULL THEN 1 ELSE 0 END ASC')
+                ->orderBy('equipments.quantity', $resolvedSort['direction'])
                 ->orderBy('equipments.id', 'asc');
         } elseif ($resolvedSort['sort'] === 'storage_location_id') {
             $query->leftJoin('locations as storage_loc', 'equipments.storage_location_id', '=', 'storage_loc.id')

@@ -154,7 +154,6 @@ class ContentSecurityPolicyTest extends TestCase
         Equipment::factory()->rental()->create([
             'name' => 'CSP検証用レンタル機材',
             'specification' => '1.5k×2k',
-            'unit_price' => 8000,
         ]);
         $baseMap = SiteBaseMap::factory()->asDefault()->create([
             'name' => 'CSP検証用白地図',
