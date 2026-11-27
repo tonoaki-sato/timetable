@@ -91,6 +91,9 @@ class SiteMapIconDefinition extends Model
         'kitchen_car' => 20,        // キッチンカー
         'free_area' => 30,          // フリーエリア
         'water_supply' => 40,       // 洗浄・手洗い設備
+        'toilet_paid' => 41,        // 100円トイレ
+        'toilet_free' => 42,        // トイレ
+        'nursing_room' => 43,       // 授乳室
         'area_note' => 50,          // テキスト注記
     ];
 

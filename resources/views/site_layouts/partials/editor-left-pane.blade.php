@@ -61,6 +61,72 @@
                                     <line x1="12" y1="6" x2="12" y2="18"/>
                                     <line x1="6" y1="12" x2="18" y2="12"/>
                                 </svg>
+                            @elseif($def->icon_key === 'toilet_paid')
+                                <svg viewBox="0 0 100 100" class="w-7 h-7" shape-rendering="geometricPrecision">
+                                    <circle cx="50" cy="50" r="46.5" fill="#ffffff" stroke="#385a7c" stroke-width="4.2"/>
+                                    <circle cx="35.5" cy="19.8" r="3.5" fill="#c42525"/>
+                                    <line x1="31.4" y1="26.2" x2="27.8" y2="36.8" stroke="#c42525" stroke-width="2.2" stroke-linecap="round"/>
+                                    <line x1="39.6" y1="26.2" x2="43.2" y2="36.8" stroke="#c42525" stroke-width="2.2" stroke-linecap="round"/>
+                                    <polygon points="32,25 39,25 42.5,43.2 28.5,43.2" fill="#c42525"/>
+                                    <line x1="33.4" y1="43.2" x2="33.4" y2="51.6" stroke="#c42525" stroke-width="2.3" stroke-linecap="round"/>
+                                    <line x1="37.6" y1="43.2" x2="37.6" y2="51.6" stroke="#c42525" stroke-width="2.3" stroke-linecap="round"/>
+                                    <rect x="48.9" y="16" width="2.2" height="36.8" fill="#111111"/>
+                                    <circle cx="64.5" cy="19.8" r="3.5" fill="#242068"/>
+                                    <line x1="59.4" y1="26.2" x2="69.6" y2="26.2" stroke="#242068" stroke-width="2.2" stroke-linecap="round"/>
+                                    <line x1="59.0" y1="26.4" x2="59.0" y2="38.2" stroke="#242068" stroke-width="2.1" stroke-linecap="round"/>
+                                    <line x1="70.0" y1="26.4" x2="70.0" y2="38.2" stroke="#242068" stroke-width="2.1" stroke-linecap="round"/>
+                                    <rect x="60.8" y="25.1" width="7.4" height="15.1" fill="#242068"/>
+                                    <line x1="62.4" y1="40.0" x2="62.4" y2="51.6" stroke="#242068" stroke-width="2.6" stroke-linecap="round"/>
+                                    <line x1="66.6" y1="40.0" x2="66.6" y2="51.6" stroke="#242068" stroke-width="2.6" stroke-linecap="round"/>
+                                    <path d="M 22.8 60.8 H 29.4 V 82.6" fill="none" stroke="#385a7c" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+                                    <circle cx="44.5" cy="71.8" r="11.2" fill="none" stroke="#385a7c" stroke-width="4.4"/>
+                                    <circle cx="66.8" cy="71.8" r="11.2" fill="none" stroke="#385a7c" stroke-width="4.4"/>
+                                </svg>
+                            @elseif($def->icon_key === 'toilet_free')
+                                <svg viewBox="0 0 100 100" class="w-7 h-7" shape-rendering="geometricPrecision">
+                                    <circle cx="50" cy="50" r="46.5" fill="#ffffff" stroke="#385a7c" stroke-width="4.2"/>
+                                    <g transform="translate(50 50) scale(1.32) translate(-50 -34.4)">
+                                        <circle cx="35.5" cy="19.8" r="3.5" fill="#c42525"/>
+                                        <line x1="31.4" y1="26.2" x2="27.8" y2="36.8" stroke="#c42525" stroke-width="2.2" stroke-linecap="round"/>
+                                        <line x1="39.6" y1="26.2" x2="43.2" y2="36.8" stroke="#c42525" stroke-width="2.2" stroke-linecap="round"/>
+                                        <polygon points="32,25 39,25 42.5,43.2 28.5,43.2" fill="#c42525"/>
+                                        <line x1="33.4" y1="43.2" x2="33.4" y2="51.6" stroke="#c42525" stroke-width="2.3" stroke-linecap="round"/>
+                                        <line x1="37.6" y1="43.2" x2="37.6" y2="51.6" stroke="#c42525" stroke-width="2.3" stroke-linecap="round"/>
+                                        <rect x="48.9" y="16" width="2.2" height="36.8" fill="#111111"/>
+                                        <circle cx="64.5" cy="19.8" r="3.5" fill="#242068"/>
+                                        <line x1="59.4" y1="26.2" x2="69.6" y2="26.2" stroke="#242068" stroke-width="2.2" stroke-linecap="round"/>
+                                        <line x1="59.0" y1="26.4" x2="59.0" y2="38.2" stroke="#242068" stroke-width="2.1" stroke-linecap="round"/>
+                                        <line x1="70.0" y1="26.4" x2="70.0" y2="38.2" stroke="#242068" stroke-width="2.1" stroke-linecap="round"/>
+                                        <rect x="60.8" y="25.1" width="7.4" height="15.1" fill="#242068"/>
+                                        <line x1="62.4" y1="40.0" x2="62.4" y2="51.6" stroke="#242068" stroke-width="2.6" stroke-linecap="round"/>
+                                        <line x1="66.6" y1="40.0" x2="66.6" y2="51.6" stroke="#242068" stroke-width="2.6" stroke-linecap="round"/>
+                                    </g>
+                                </svg>
+                            @elseif($def->icon_key === 'nursing_room')
+                                <svg viewBox="0 0 100 100" class="w-7 h-7" shape-rendering="geometricPrecision">
+                                    <defs>
+                                        <linearGradient id="palette-nursing-room-bg" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="0%" stop-color="#eb5f9b"/>
+                                            <stop offset="50%" stop-color="#ef7cb0"/>
+                                            <stop offset="100%" stop-color="#f5a7c7"/>
+                                        </linearGradient>
+                                        <mask id="palette-nursing-room-bottle-mask" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+                                            <rect x="0" y="0" width="100" height="100" fill="#ffffff"/>
+                                            <rect x="33.8" y="49.6" width="10.8" height="2.5" rx="1.25" fill="#000000"/>
+                                            <rect x="33.8" y="55.3" width="10.8" height="2.5" rx="1.25" fill="#000000"/>
+                                            <rect x="33.8" y="61.0" width="10.8" height="2.5" rx="1.25" fill="#000000"/>
+                                            <rect x="33.8" y="66.7" width="10.8" height="2.5" rx="1.25" fill="#000000"/>
+                                            <rect x="33.8" y="72.4" width="10.8" height="2.5" rx="1.25" fill="#000000"/>
+                                        </mask>
+                                    </defs>
+                                    <circle cx="50" cy="50" r="47" fill="url(#palette-nursing-room-bg)"/>
+                                    <g transform="rotate(33 50 50)">
+                                        <circle cx="50" cy="17.6" r="3.8" fill="#ffffff"/>
+                                        <path d="M 46.3 18.2 H 53.7 C 53.4 22.2 55.2 26.2 59.8 30.8 H 40.2 C 44.8 26.2 46.6 22.2 46.3 18.2 Z" fill="#ffffff"/>
+                                        <rect x="37.0" y="33.4" width="26.0" height="7.2" rx="3.6" fill="#ffffff"/>
+                                        <path d="M 35.0 48.6 Q 35.0 43.2 40.4 43.2 H 59.6 Q 65.0 43.2 65.0 48.6 V 74.2 Q 65.0 82.6 56.6 82.6 H 43.4 Q 35.0 82.6 35.0 74.2 Z" fill="#ffffff" mask="url(#palette-nursing-room-bottle-mask)"/>
+                                    </g>
+                                </svg>
                             @elseif($def->icon_key === 'kitchen_car')
                                 <svg viewBox="0 0 32 20" class="w-8 h-5 text-orange-500" fill="none" stroke="currentColor" stroke-width="2">
                                     <rect x="2" y="3" width="28" height="14"/>
@@ -117,6 +183,7 @@
                         data-code="{{ $item->code }}"
                         data-name="{{ $item->presenter()->displayName() }}"
                         data-item-type="{{ $item->item_type?->value ?? 'booth' }}"
+                        data-category="{{ $item->category ?? '' }}"
                         data-vendor="{{ $item->vendor?->name ?? '' }}">
                         <div class="flex items-center justify-between">
                             <span class="font-bold font-mono text-slate-800">{{ $item->code }}</span>

@@ -49,7 +49,7 @@ class ApplyStandardSiteMapPresetAction
                 $zIndex = match ($item['shape_type'] ?? '') {
                     'free_area' => 5,
                     'area_note' => 8,
-                    'water_supply' => 30,
+                    'water_supply', 'toilet_paid', 'toilet_free', 'nursing_room' => 30,
                     default => 10,
                 };
 

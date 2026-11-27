@@ -2,6 +2,7 @@ import { CAD_FONT_FAMILY, COLOR_MAP } from './constants.js';
 import { getSvgCoords } from './viewport.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const FACILITY_SHAPE_TYPES = new Set(['water_supply', 'toilet_paid', 'toilet_free', 'nursing_room']);
 
 /**
  * SVG名前空間の要素を生成する
@@ -13,11 +14,60 @@ export function createSvgEl(tag, attrs = {}) {
 }
 
 /**
+ * シンボル描画用の共有 <defs>（グラデーション・マスク）をルートSVGへ1回だけ登録する
+ */
+function ensureSymbolDefs(svg) {
+    let defs = svg.querySelector('#site-map-symbol-defs');
+    if (defs) return;
+
+    defs = createSvgEl('defs', { id: 'site-map-symbol-defs' });
+
+    const grad = createSvgEl('linearGradient', {
+        id: 'site-map-nursing-room-bg',
+        x1: '0',
+        y1: '0',
+        x2: '0',
+        y2: '1',
+    });
+    grad.appendChild(createSvgEl('stop', { offset: '0%', 'stop-color': '#eb5f9b' }));
+    grad.appendChild(createSvgEl('stop', { offset: '50%', 'stop-color': '#ef7cb0' }));
+    grad.appendChild(createSvgEl('stop', { offset: '100%', 'stop-color': '#f5a7c7' }));
+    defs.appendChild(grad);
+
+    const mask = createSvgEl('mask', {
+        id: 'site-map-nursing-room-bottle-mask',
+        maskUnits: 'userSpaceOnUse',
+        maskContentUnits: 'userSpaceOnUse',
+        x: '0',
+        y: '0',
+        width: '100',
+        height: '100',
+    });
+    mask.appendChild(createSvgEl('rect', { x: '0', y: '0', width: '100', height: '100', fill: '#ffffff' }));
+    [49.6, 55.3, 61.0, 66.7, 72.4].forEach((ny) => {
+        mask.appendChild(
+            createSvgEl('rect', {
+                x: '33.8',
+                y: String(ny),
+                width: '10.8',
+                height: '2.5',
+                rx: '1.25',
+                fill: '#000000',
+            }),
+        );
+    });
+    defs.appendChild(mask);
+
+    svg.insertBefore(defs, svg.firstChild);
+}
+
+/**
  * SVG サブレイヤー (Z-Order 自動階層化) を確保して返す
  */
 export function ensureLayers(ctx) {
     const svg = ctx.dom.svgContainer.querySelector('svg');
     if (!svg) return null;
+    ensureSymbolDefs(svg);
     let root = svg.querySelector('#site-map-placements-layer');
     if (!root) {
         root = document.createElementNS(SVG_NS, 'g');
@@ -44,7 +94,7 @@ export function ensureLayers(ctx) {
  */
 export function getTargetLayerFor(placement, layers) {
     if (placement.shape_type === 'free_area' || placement.shape_type === 'area_note') return layers.areas;
-    if (placement.shape_type === 'water_supply') return layers.facilities;
+    if (FACILITY_SHAPE_TYPES.has(placement.shape_type)) return layers.facilities;
     return layers.booths;
 }
 
@@ -138,6 +188,143 @@ export function renderTextWithMask(g, placement, x, y, w, h, colorHex) {
 }
 
 /**
+ * 100円トイレ / トイレ（無料）ベクターシンボルを描画する (0..100正規化座標)
+ */
+function renderToiletSvg(g, x, y, w, h, isPaid) {
+    const size = Math.min(w, h);
+    const ox = x + (w - size) / 2;
+    const oy = y + (h - size) / 2;
+    const s = size / 100;
+
+    const wrap = createSvgEl('g', {
+        transform: `translate(${ox} ${oy}) scale(${s})`,
+        'shape-rendering': 'geometricPrecision',
+        'pointer-events': 'none',
+    });
+
+    wrap.appendChild(
+        createSvgEl('circle', {
+            cx: 50,
+            cy: 50,
+            r: 46.5,
+            fill: '#ffffff',
+            stroke: '#385a7c',
+            'stroke-width': 4.2,
+        }),
+    );
+
+    const pictoGroup = isPaid
+        ? createSvgEl('g')
+        : createSvgEl('g', { transform: 'translate(50 50) scale(1.32) translate(-50 -34.4)' });
+
+    // 女性ピクトグラム（赤）
+    pictoGroup.appendChild(createSvgEl('circle', { cx: 35.5, cy: 19.8, r: 3.5, fill: '#c42525' }));
+    pictoGroup.appendChild(
+        createSvgEl('line', { x1: 31.4, y1: 26.2, x2: 27.8, y2: 36.8, stroke: '#c42525', 'stroke-width': 2.2, 'stroke-linecap': 'round' }),
+    );
+    pictoGroup.appendChild(
+        createSvgEl('line', { x1: 39.6, y1: 26.2, x2: 43.2, y2: 36.8, stroke: '#c42525', 'stroke-width': 2.2, 'stroke-linecap': 'round' }),
+    );
+    pictoGroup.appendChild(createSvgEl('polygon', { points: '32,25 39,25 42.5,43.2 28.5,43.2', fill: '#c42525' }));
+    pictoGroup.appendChild(
+        createSvgEl('line', { x1: 33.4, y1: 43.2, x2: 33.4, y2: 51.6, stroke: '#c42525', 'stroke-width': 2.3, 'stroke-linecap': 'round' }),
+    );
+    pictoGroup.appendChild(
+        createSvgEl('line', { x1: 37.6, y1: 43.2, x2: 37.6, y2: 51.6, stroke: '#c42525', 'stroke-width': 2.3, 'stroke-linecap': 'round' }),
+    );
+
+    // 中央黒縦線
+    pictoGroup.appendChild(createSvgEl('rect', { x: 48.9, y: 16, width: 2.2, height: 36.8, fill: '#111111' }));
+
+    // 男性ピクトグラム（濃紺）
+    pictoGroup.appendChild(createSvgEl('circle', { cx: 64.5, cy: 19.8, r: 3.5, fill: '#242068' }));
+    pictoGroup.appendChild(
+        createSvgEl('line', { x1: 59.4, y1: 26.2, x2: 69.6, y2: 26.2, stroke: '#242068', 'stroke-width': 2.2, 'stroke-linecap': 'round' }),
+    );
+    pictoGroup.appendChild(
+        createSvgEl('line', { x1: 59.0, y1: 26.4, x2: 59.0, y2: 38.2, stroke: '#242068', 'stroke-width': 2.1, 'stroke-linecap': 'round' }),
+    );
+    pictoGroup.appendChild(
+        createSvgEl('line', { x1: 70.0, y1: 26.4, x2: 70.0, y2: 38.2, stroke: '#242068', 'stroke-width': 2.1, 'stroke-linecap': 'round' }),
+    );
+    pictoGroup.appendChild(createSvgEl('rect', { x: 60.8, y: 25.1, width: 7.4, height: 15.1, fill: '#242068' }));
+    pictoGroup.appendChild(
+        createSvgEl('line', { x1: 62.4, y1: 40.0, x2: 62.4, y2: 51.6, stroke: '#242068', 'stroke-width': 2.6, 'stroke-linecap': 'round' }),
+    );
+    pictoGroup.appendChild(
+        createSvgEl('line', { x1: 66.6, y1: 40.0, x2: 66.6, y2: 51.6, stroke: '#242068', 'stroke-width': 2.6, 'stroke-linecap': 'round' }),
+    );
+
+    wrap.appendChild(pictoGroup);
+
+    if (isPaid) {
+        wrap.appendChild(
+            createSvgEl('path', {
+                d: 'M 22.8 60.8 H 29.4 V 82.6',
+                fill: 'none',
+                stroke: '#385a7c',
+                'stroke-width': 4.4,
+                'stroke-linecap': 'round',
+                'stroke-linejoin': 'round',
+            }),
+        );
+        wrap.appendChild(
+            createSvgEl('circle', { cx: 44.5, cy: 71.8, r: 11.2, fill: 'none', stroke: '#385a7c', 'stroke-width': 4.4 }),
+        );
+        wrap.appendChild(
+            createSvgEl('circle', { cx: 66.8, cy: 71.8, r: 11.2, fill: 'none', stroke: '#385a7c', 'stroke-width': 4.4 }),
+        );
+    }
+
+    g.appendChild(wrap);
+}
+
+/**
+ * 授乳室ベクターシンボルを描画する (0..100正規化座標)
+ */
+function renderNursingRoomSvg(g, x, y, w, h) {
+    const size = Math.min(w, h);
+    const ox = x + (w - size) / 2;
+    const oy = y + (h - size) / 2;
+    const s = size / 100;
+
+    const wrap = createSvgEl('g', {
+        transform: `translate(${ox} ${oy}) scale(${s})`,
+        'shape-rendering': 'geometricPrecision',
+        'pointer-events': 'none',
+    });
+
+    wrap.appendChild(
+        createSvgEl('circle', {
+            cx: 50,
+            cy: 50,
+            r: 47,
+            fill: 'url(#site-map-nursing-room-bg)',
+        }),
+    );
+
+    const bottleGroup = createSvgEl('g', { transform: 'rotate(33 50 50)' });
+    bottleGroup.appendChild(createSvgEl('circle', { cx: 50, cy: 17.6, r: 3.8, fill: '#ffffff' }));
+    bottleGroup.appendChild(
+        createSvgEl('path', {
+            d: 'M 46.3 18.2 H 53.7 C 53.4 22.2 55.2 26.2 59.8 30.8 H 40.2 C 44.8 26.2 46.6 22.2 46.3 18.2 Z',
+            fill: '#ffffff',
+        }),
+    );
+    bottleGroup.appendChild(createSvgEl('rect', { x: 37.0, y: 33.4, width: 26.0, height: 7.2, rx: 3.6, fill: '#ffffff' }));
+    bottleGroup.appendChild(
+        createSvgEl('path', {
+            d: 'M 35.0 48.6 Q 35.0 43.2 40.4 43.2 H 59.6 Q 65.0 43.2 65.0 48.6 V 74.2 Q 65.0 82.6 56.6 82.6 H 43.4 Q 35.0 82.6 35.0 74.2 Z',
+            fill: '#ffffff',
+            mask: 'url(#site-map-nursing-room-bottle-mask)',
+        }),
+    );
+    wrap.appendChild(bottleGroup);
+
+    g.appendChild(wrap);
+}
+
+/**
  * 配置ノード <g> の子要素のみをインプレース再構築する
  * (<g>自体はDOM上に維持してバインド済みイベントリスナーを保護する)
  */
@@ -193,6 +380,12 @@ export function populatePlacementSvgGroup(ctx, g, placement) {
         );
         g.appendChild(createSvgEl('line', { x1: x + w / 2, y1: y + 1.1, x2: x + w / 2, y2: y + h - 1.1, stroke: '#2563eb', 'stroke-width': '0.4' }));
         g.appendChild(createSvgEl('line', { x1: x + 1.1, y1: y + h / 2, x2: x + w - 1.1, y2: y + h / 2, stroke: '#2563eb', 'stroke-width': '0.4' }));
+    } else if (shape === 'toilet_paid') {
+        renderToiletSvg(g, x, y, w, h, true);
+    } else if (shape === 'toilet_free') {
+        renderToiletSvg(g, x, y, w, h, false);
+    } else if (shape === 'nursing_room') {
+        renderNursingRoomSvg(g, x, y, w, h);
     } else if (shape === 'area_note') {
         const lines = (placement.display_text || '').split('\n');
         const fs = placement.font_size ? parseFloat(placement.font_size) : 6.0;

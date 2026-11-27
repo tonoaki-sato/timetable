@@ -400,4 +400,64 @@ class SiteMapIconManagementTest extends TestCase
         $this->assertSame('booth_with_tent', $allIcons[1]->icon_key);
         $this->assertSame('通りテントブース', $allIcons[1]->name);
     }
+
+    /**
+     * 100円トイレ・トイレ・授乳室プリセットの仕様・パレット表示順・プリセット保護を検証
+     */
+    public function test_toilet_and_nursing_room_presets_specifications_palette_order_and_protection(): void
+    {
+        $expectedSpecs = [
+            'toilet_paid' => ['name' => '100円トイレ', 'render_style' => 'cad_toilet_paid', 'default_color' => 'blue'],
+            'toilet_free' => ['name' => 'トイレ', 'render_style' => 'cad_toilet_free', 'default_color' => 'blue'],
+            'nursing_room' => ['name' => '授乳室', 'render_style' => 'cad_nursing_room', 'default_color' => 'black'],
+        ];
+
+        foreach ($expectedSpecs as $iconKey => $expected) {
+            $icon = SiteMapIconDefinition::where('icon_key', $iconKey)->firstOrFail();
+            $this->assertSame($expected['name'], $icon->name);
+            $this->assertSame('facility', $icon->category);
+            $this->assertSame($expected['render_style'], $icon->render_style);
+            $this->assertSame('14.17', (string) $icon->default_width);
+            $this->assertSame('14.17', (string) $icon->default_height);
+            $this->assertTrue($icon->is_resizable);
+            $this->assertFalse($icon->is_rotatable);
+            $this->assertSame(0, $icon->rotation_step);
+            $this->assertSame([], $icon->supported_colors);
+            $this->assertSame($expected['default_color'], $icon->default_color);
+            $this->assertFalse($icon->has_hygiene_circle);
+            $this->assertFalse($icon->is_hygiene_target);
+            $this->assertTrue($icon->is_preset);
+
+            // プリセット保護: 更新・削除ともに422で拒否される
+            $this->actingAs($this->user)
+                ->postJson(route('timetables.site-maps.icons.update', [$this->timetable, $icon]), [
+                    'name' => '変更試行',
+                    'category' => 'facility',
+                    'width_meters' => 2.0,
+                    'height_meters' => 2.0,
+                ])
+                ->assertStatus(422);
+
+            $this->actingAs($this->user)
+                ->deleteJson(route('timetables.site-maps.icons.destroy', [$this->timetable, $icon]))
+                ->assertStatus(422);
+        }
+
+        /** @var SiteMapRepositoryInterface $repo */
+        $repo = app(SiteMapRepositoryInterface::class);
+        $keys = $repo->getAllIconDefinitions()->pluck('icon_key')->values()->all();
+
+        $waterIdx = array_search('water_supply', $keys, true);
+        $paidIdx = array_search('toilet_paid', $keys, true);
+        $freeIdx = array_search('toilet_free', $keys, true);
+        $nurseIdx = array_search('nursing_room', $keys, true);
+        $noteIdx = array_search('area_note', $keys, true);
+
+        $this->assertIsInt($waterIdx);
+        $this->assertIsInt($paidIdx);
+        $this->assertIsInt($freeIdx);
+        $this->assertIsInt($nurseIdx);
+        $this->assertIsInt($noteIdx);
+        $this->assertTrue($waterIdx < $paidIdx && $paidIdx < $freeIdx && $freeIdx < $nurseIdx && $nurseIdx < $noteIdx);
+    }
 }

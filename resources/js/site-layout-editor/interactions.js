@@ -635,6 +635,7 @@ export function createInteractions(ctx, deps) {
                         layout_item_id: parseInt(item.dataset.layoutItemId, 10),
                         code: item.dataset.code,
                         item_type: item.dataset.itemType,
+                        category: item.dataset.category || '',
                     }),
                 );
                 e.dataTransfer.effectAllowed = 'copy';
@@ -682,10 +683,13 @@ export function createInteractions(ctx, deps) {
                 layoutItemId = data.layout_item_id;
                 displayText = data.code || '';
                 if (data.item_type === 'facility') {
-                    shapeType = 'water_supply';
-                    w = 6.24;
-                    h = 6.24;
-                    color = 'blue';
+                    const facilityKeys = ['water_supply', 'toilet_paid', 'toilet_free', 'nursing_room'];
+                    const targetKey = facilityKeys.includes(data.category) ? data.category : 'water_supply';
+                    const def = ctx.iconDefinitions[targetKey];
+                    shapeType = targetKey;
+                    w = def ? parseFloat(def.default_width) || 6.24 : 6.24;
+                    h = def ? parseFloat(def.default_height) || 6.24 : 6.24;
+                    color = def?.default_color || 'blue';
                 }
             }
 

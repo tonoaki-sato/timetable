@@ -345,9 +345,15 @@ export function createInspector(ctx, deps) {
                 const before = [...ctx.state.selectedIds]
                     .map((id) => {
                         const p = ctx.state.placements.find((item) => item.id === id);
-                        return p ? { id: p.id, color_theme: p.color_theme } : null;
+                        if (!p) return null;
+                        const def = ctx.iconDefinitions[p.shape_type];
+                        if (def && Array.isArray(def.supported_colors) && def.supported_colors.length === 0) {
+                            return null;
+                        }
+                        return { id: p.id, color_theme: p.color_theme };
                     })
                     .filter(Boolean);
+                if (before.length === 0) return;
                 const items = before.map((b) => ({ id: b.id, color_theme: color }));
                 deps.api.apiBulkUpdate(items, true, before);
             });
