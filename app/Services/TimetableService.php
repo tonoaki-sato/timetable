@@ -54,6 +54,16 @@ class TimetableService
     }
 
     /**
+     * 運行完了（アーカイブ）タイムテーブル一覧を取得
+     *
+     * @return Collection<int, Timetable>
+     */
+    public function getCompletedTimetables(): Collection
+    {
+        return $this->timetableRepository->getCompletedTimetables();
+    }
+
+    /**
      * デフォルト運行日（準備中・運行中のうち現在日時に最も近い運行日）を取得
      */
     public function findFirstActiveOrEarliest(?Carbon $now = null): ?Timetable

@@ -5,7 +5,7 @@
             <span class="text-base sm:text-lg shrink-0">🖨️</span>
             <div>
                 <h2 class="text-xs font-bold text-slate-900">運行日別・現場帳票（PDF印刷）</h2>
-                <p class="text-[10px] text-slate-500">「{{ $timetable->name }}」の現場運営・本部控え用帳票を出力します</p>
+                <p class="text-[10px] text-slate-500">「{{ $timetable->name }}」の現場運営・会場図面・ござ市提出帳票を出力します</p>
             </div>
         </div>
         <span class="inline-flex items-center self-start sm:self-auto text-[10px] font-mono font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-lg shrink-0">
@@ -75,6 +75,85 @@
                     <span class="text-[9px] bg-slate-200 text-slate-600 px-1 rounded font-mono">準備中</span>
                 </div>
                 <p class="text-[10px] text-slate-400 mt-0.5 truncate">個人別タイムラインシフト表</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 会場図面・ござ市 各種帳票 -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 pt-2 border-t border-slate-100">
+        <!-- 会場図面 PDF (A3 1/400) -->
+        <div class="lg:col-span-4 space-y-1.5">
+            <div class="text-[11px] font-bold text-slate-600 flex items-center space-x-1">
+                <span>🗺️</span>
+                <span>会場図面 PDF（A3 1/400）</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-1.5">
+                <a href="{{ route('timetables.site-maps.pdf', $timetable) }}" target="_blank"
+                    class="flex items-center justify-between p-2 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group text-xs">
+                    <span class="font-bold text-slate-800 group-hover:text-indigo-700 flex items-center space-x-1.5 truncate">
+                        <span>🎨</span>
+                        <span class="truncate">白地図配置図 PDF</span>
+                    </span>
+                    <span class="text-[10px] text-slate-400 shrink-0 ml-1">↗</span>
+                </a>
+                <a href="{{ route('timetables.cone-maps.pdf', ['timetable' => $timetable, 'emphasis' => 1, 'show_booths' => 0]) }}" target="_blank"
+                    class="flex items-center justify-between p-2 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group text-xs">
+                    <span class="font-bold text-slate-800 group-hover:text-indigo-700 flex items-center space-x-1.5 truncate">
+                        <span>🔺</span>
+                        <span class="truncate">カラーコーン配置図 PDF</span>
+                    </span>
+                    <span class="text-[10px] text-slate-400 shrink-0 ml-1">↗</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- ござ市 各種帳票 (PDF / CSV) -->
+        <div class="lg:col-span-8 space-y-1.5">
+            <div class="text-[11px] font-bold text-slate-600 flex items-center space-x-1">
+                <span>🎪</span>
+                <span>ござ市 各種帳票（PDF / CSV）</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
+                <a href="{{ route('timetables.goza.reports.permits-pdf', $timetable) }}" target="_blank"
+                    class="flex items-center justify-between p-2 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group text-xs">
+                    <span class="font-bold text-slate-800 group-hover:text-indigo-700 flex items-center space-x-1.5 truncate">
+                        <span>🪪</span>
+                        <span class="truncate">出店許可証一括 PDF</span>
+                    </span>
+                    <span class="text-[10px] text-slate-400 shrink-0 ml-1">↗</span>
+                </a>
+                <a href="{{ route('timetables.goza.reports.reception-ledger-pdf', $timetable) }}" target="_blank"
+                    class="flex items-center justify-between p-2 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group text-xs">
+                    <span class="font-bold text-slate-800 group-hover:text-indigo-700 flex items-center space-x-1.5 truncate">
+                        <span>🖨️</span>
+                        <span class="truncate">受付集金台帳 PDF</span>
+                    </span>
+                    <span class="text-[10px] text-slate-400 shrink-0 ml-1">↗</span>
+                </a>
+                <a href="{{ route('timetables.goza.reports.reception-ledger-csv', $timetable) }}"
+                    class="flex items-center justify-between p-2 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group text-xs">
+                    <span class="font-bold text-slate-800 group-hover:text-indigo-700 flex items-center space-x-1.5 truncate">
+                        <span>📄</span>
+                        <span class="truncate">受付集金台帳 CSV</span>
+                    </span>
+                    <span class="text-[10px] text-slate-400 shrink-0 ml-1">↓</span>
+                </a>
+                <a href="{{ route('timetables.goza.reports.health-center-pdf', $timetable) }}" target="_blank"
+                    class="flex items-center justify-between p-2 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group text-xs">
+                    <span class="font-bold text-slate-800 group-hover:text-indigo-700 flex items-center space-x-1.5 truncate">
+                        <span>🩺</span>
+                        <span class="truncate">保健所食品明細 PDF</span>
+                    </span>
+                    <span class="text-[10px] text-slate-400 shrink-0 ml-1">↗</span>
+                </a>
+                <a href="{{ route('timetables.goza.reports.fire-department-pdf', $timetable) }}" target="_blank"
+                    class="flex items-center justify-between p-2 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group text-xs">
+                    <span class="font-bold text-slate-800 group-hover:text-indigo-700 flex items-center space-x-1.5 truncate">
+                        <span>🚒</span>
+                        <span class="truncate">消防署提出 PDF</span>
+                    </span>
+                    <span class="text-[10px] text-slate-400 shrink-0 ml-1">↗</span>
+                </a>
             </div>
         </div>
     </div>

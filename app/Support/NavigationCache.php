@@ -13,6 +13,8 @@ class NavigationCache
 {
     public const string KEY_NAV_TIMETABLES = 'nav.timetables';
 
+    public const string KEY_COMPLETED_TIMETABLES = 'nav.timetables.completed';
+
     public const string KEY_FEATURE_SETTINGS = 'feature.settings';
 
     public const string KEY_PENDING_LANE_REQUESTS = 'header.pending_lane_requests';
@@ -25,6 +27,9 @@ class NavigationCache
 
     /** @var Collection<int, Timetable>|null */
     protected ?Collection $memoizedTimetables = null;
+
+    /** @var Collection<int, Timetable>|null */
+    protected ?Collection $memoizedCompletedTimetables = null;
 
     /** @var array<string, FeatureSetting> */
     protected array $memoizedFeatures = [];
@@ -72,6 +77,49 @@ class NavigationCache
 
         Cache::put(self::KEY_NAV_TIMETABLES, $rawAttributes, self::TTL_NAV_TIMETABLES);
         $this->memoizedTimetables = $timetables;
+
+        return $timetables;
+    }
+
+    /**
+     * コンテキストバー用の運行完了（アーカイブ）タイムテーブル一覧を取得（リクエスト内メモ化 + Cache）
+     *
+     * @param  callable(): Collection<int, Timetable>  $loader
+     * @return Collection<int, Timetable>
+     */
+    public function getCompletedTimetables(callable $loader): Collection
+    {
+        if ($this->memoizedCompletedTimetables !== null) {
+            return $this->memoizedCompletedTimetables;
+        }
+
+        $cached = Cache::get(self::KEY_COMPLETED_TIMETABLES);
+
+        if (is_array($cached)) {
+            /** @var Collection<int, Timetable> $timetables */
+            $timetables = Timetable::hydrate($cached);
+            $this->memoizedCompletedTimetables = $timetables;
+
+            return $timetables;
+        }
+
+        if ($cached !== null) {
+            Cache::forget(self::KEY_COMPLETED_TIMETABLES);
+        }
+
+        /** @var Collection<int, Timetable> $timetables */
+        $timetables = $loader();
+
+        if (! $timetables instanceof Collection) {
+            $timetables = new Collection($timetables);
+        }
+
+        $rawAttributes = $timetables->map(
+            fn (Timetable $t): array => $t->getRawOriginal() ?: $t->getAttributes()
+        )->all();
+
+        Cache::put(self::KEY_COMPLETED_TIMETABLES, $rawAttributes, self::TTL_NAV_TIMETABLES);
+        $this->memoizedCompletedTimetables = $timetables;
 
         return $timetables;
     }
@@ -163,7 +211,9 @@ class NavigationCache
     public function forgetTimetables(): void
     {
         $this->memoizedTimetables = null;
+        $this->memoizedCompletedTimetables = null;
         Cache::forget(self::KEY_NAV_TIMETABLES);
+        Cache::forget(self::KEY_COMPLETED_TIMETABLES);
     }
 
     public function forgetFeature(?string $featureKey = null): void
@@ -210,6 +260,7 @@ class NavigationCache
     public function clearRequestCache(): void
     {
         $this->memoizedTimetables = null;
+        $this->memoizedCompletedTimetables = null;
         $this->memoizedFeatures = [];
         $this->memoizedPendingLaneRequests = null;
     }

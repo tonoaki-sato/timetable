@@ -33,9 +33,9 @@ class TimetableSelectorDefaultTest extends TestCase
     }
 
     /**
-     * セレクタの選択肢は「準備中」「運行中」のみが時系列順で表示され、「運行完了」は除外されること
+     * セレクタの選択肢が「開催予定・運行中（昇順）」と「運行完了（アーカイブ・降順）」のoptgroupに分離され、グローバルヘッダーには運行完了が混入しないこと
      */
-    public function test_selector_displays_draft_and_active_timetables_in_chronological_order_and_excludes_completed(): void
+    public function test_selector_groups_draft_and_active_timetables_chronologically_and_separates_completed_as_archive(): void
     {
         $this->actingAs($this->operator);
 
@@ -63,7 +63,7 @@ class TimetableSelectorDefaultTest extends TestCase
             'status' => 'draft',
         ]);
 
-        $completed = Timetable::factory()->create([
+        Timetable::factory()->create([
             'name' => '前月プレイベント',
             'target_date' => '2026-09-15',
             'start_time' => '10:00:00',
@@ -76,30 +76,39 @@ class TimetableSelectorDefaultTest extends TestCase
 
         $content = $response->getContent();
 
-        // 完了した運行情報は選択肢に含まれないこと
-        $response->assertDontSee('前月プレイベント');
+        // グローバルヘッダーナビゲーション内には運行完了が含まれないこと
+        $headerStart = strpos($content, '<header');
+        $headerEnd = strpos($content, '</header>');
+        $this->assertNotFalse($headerStart);
+        $this->assertNotFalse($headerEnd);
+        $headerHtml = substr($content, $headerStart, $headerEnd - $headerStart);
+        $this->assertStringNotContainsString('前月プレイベント', $headerHtml);
 
-        // 準備中・運行中の運行情報が表示されていること
-        $response->assertSee('事前準備日');
-        $response->assertSee('本祭1日目');
-        $response->assertSee('本祭2日目');
-
-        // 時系列昇順（10/10 -> 10/11 -> 10/12）にセレクタの選択肢が並んでいることを検証
+        // セレクタ内は optgroup で分離され、未完了は昇順、完了はアーカイブグループに並ぶこと
         $selectStart = strpos($content, '<select data-action="navigate-on-change"');
         $this->assertNotFalse($selectStart);
         $selectEnd = strpos($content, '</select>', $selectStart);
         $this->assertNotFalse($selectEnd);
         $selectHtml = substr($content, $selectStart, $selectEnd - $selectStart);
 
+        $posActiveGroup = strpos($selectHtml, '<optgroup label="開催予定・運行中">');
+        $posArchiveGroup = strpos($selectHtml, '<optgroup label="運行完了（アーカイブ）">');
+        $this->assertNotFalse($posActiveGroup);
+        $this->assertNotFalse($posArchiveGroup);
+        $this->assertTrue($posActiveGroup < $posArchiveGroup);
+
         $posD1 = strpos($selectHtml, '事前準備日');
         $posD2 = strpos($selectHtml, '本祭1日目');
         $posD3 = strpos($selectHtml, '本祭2日目');
+        $posCompleted = strpos($selectHtml, '2026/09/15 前月プレイベント (運行完了)');
 
         $this->assertNotFalse($posD1);
         $this->assertNotFalse($posD2);
         $this->assertNotFalse($posD3);
+        $this->assertNotFalse($posCompleted);
         $this->assertTrue($posD1 < $posD2, '事前準備日は本祭1日目より前に表示されること');
         $this->assertTrue($posD2 < $posD3, '本祭1日目は本祭2日目より前に表示されること');
+        $this->assertTrue($posArchiveGroup < $posCompleted, '運行完了はアーカイブoptgroup内に表示されること');
 
         // 厳格なCSP検証
         $this->assertStringNotContainsString('style="', $content);
@@ -214,13 +223,13 @@ class TimetableSelectorDefaultTest extends TestCase
     }
 
     /**
-     * 過去の運行完了の運行情報画面を閲覧している場合、セレクタに閲覧専用で完了運行日が表示されること
+     * 過去の運行完了の運行情報画面を閲覧している場合、アーカイブ閲覧バナーと切り替え可能なアーカイブ選択肢が表示されること
      */
-    public function test_viewing_completed_timetable_displays_read_only_completed_option_in_selector(): void
+    public function test_viewing_completed_timetable_displays_archive_banner_and_selectable_completed_option(): void
     {
         $this->actingAs($this->operator);
 
-        $d1 = Timetable::factory()->create([
+        Timetable::factory()->create([
             'name' => '近未来運行日',
             'target_date' => '2026-10-15',
             'start_time' => '09:00:00',
@@ -239,8 +248,18 @@ class TimetableSelectorDefaultTest extends TestCase
         $response = $this->get(route('timetables.show', $completed));
         $response->assertOk();
 
-        // 閲覧中の運行完了は disabled selected として描画されること
-        $response->assertSee('完了した過去まつり (運行完了)');
+        $response->assertSee('運行完了済みの記録（アーカイブ）を表示中');
+        $response->assertSee('2026/08/01 完了した過去まつり (運行完了)');
         $response->assertSee('近未来運行日');
+
+        $content = $response->getContent();
+        $selectStart = strpos($content, '<select data-action="navigate-on-change"');
+        $this->assertNotFalse($selectStart);
+        $selectEnd = strpos($content, '</select>', $selectStart);
+        $this->assertNotFalse($selectEnd);
+        $selectHtml = substr($content, $selectStart, $selectEnd - $selectStart);
+
+        $this->assertStringContainsString('selected', $selectHtml);
+        $this->assertStringNotContainsString('disabled', $selectHtml);
     }
 }

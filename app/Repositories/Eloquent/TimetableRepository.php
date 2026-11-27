@@ -54,6 +54,17 @@ class TimetableRepository implements TimetableRepositoryInterface
         });
     }
 
+    #[Override]
+    public function getCompletedTimetables(): Collection
+    {
+        return app(NavigationCache::class)->getCompletedTimetables(function (): Collection {
+            return Timetable::where('status', 'completed')
+                ->orderBy('target_date', 'desc')
+                ->orderBy('start_time', 'desc')
+                ->get();
+        });
+    }
+
     /**
      * 運行情報と現在日時との時間差（距離・秒数）を算出
      */
@@ -140,6 +151,16 @@ class TimetableRepository implements TimetableRepositoryInterface
                     ->with(['timetableLane.lane', 'assignments.staff']);
             },
             'logisticsPlans.equipment',
+        ])->withCount([
+            'layoutItems',
+            'placements',
+            'coneMapCones',
+            'coneMapBars',
+            'coneMapBarricades',
+            'coneMapCallouts',
+            'gozaExtinguisherAllocations',
+            'gozaDayCheckins',
+            'gozaIncidents',
         ])->find($id);
     }
 
