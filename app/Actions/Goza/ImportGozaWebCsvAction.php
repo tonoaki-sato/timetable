@@ -101,7 +101,8 @@ class ImportGozaWebCsvAction
         $existingExternalIds = array_flip($this->applicationRepository->findExistingExternalCsvIds($edition->id));
         $allVendors = Vendor::with(['evaluations'])->orderBy('id')->get();
         $rentalItemsByCategory = $this->mapRentalItemsByEquipmentCategory();
-        $weightItem = $rentalItemsByCategory[EquipmentCategory::GozaWeight->value] ?? null;
+        $weightRentalItems = $this->getActiveWeightRentalItems();
+        $singleWeightItem = collect($weightRentalItems)->first(static fn (GozaRentalItem $item): bool => (int) $item->unit_pack_size === 1);
 
         $seenIdsInFile = [];
         $previewRows = [];
@@ -166,10 +167,23 @@ class ImportGozaWebCsvAction
             $tableQty = (int) ($tableQtyRaw ?? 0);
             $chairQty = (int) ($chairQtyRaw ?? 0);
 
+            $csvBoothFee = $csvBoothFeeRaw !== null ? (int) $csvBoothFeeRaw : null;
+            $csvRentalFee = $csvRentalFeeRaw !== null ? (int) $csvRentalFeeRaw : null;
+            $csvTotalFee = $csvTotalFeeRaw !== null ? (int) $csvTotalFeeRaw : null;
+
+            $weightItem = $this->resolveWeightRentalItemForCsvRow(
+                $weightRentalItems,
+                $weightQty,
+                $tarpQty,
+                $tableQty,
+                $chairQty,
+                $rentalItemsByCategory,
+                $csvRentalFee,
+            );
+
             $equipmentRequests = [];
             foreach ([
                 EquipmentCategory::GozaTarpTent->value => $tarpQty,
-                EquipmentCategory::GozaWeight->value => $weightQty,
                 EquipmentCategory::GozaTable->value => $tableQty,
                 EquipmentCategory::GozaChair->value => $chairQty,
             ] as $eqCat => $qty) {
@@ -179,6 +193,12 @@ class ImportGozaWebCsvAction
                         'requested_qty' => $qty,
                     ];
                 }
+            }
+            if ($weightQty > 0 && $weightItem !== null) {
+                $equipmentRequests[] = [
+                    'goza_rental_item_id' => $weightItem->id,
+                    'requested_qty' => $weightQty,
+                ];
             }
 
             $feeCalc = $this->feeCalculator->calculate(
@@ -201,8 +221,13 @@ class ImportGozaWebCsvAction
                 $tarpQty,
                 $weightQty,
                 $weightItem,
+                $singleWeightItem,
                 $memo,
-                $csvTotalFeeRaw !== null ? (int) $csvTotalFeeRaw : null,
+                $csvBoothFee,
+                $feeCalc->boothFeeSubtotal,
+                $csvRentalFee,
+                $feeCalc->rentalFeeSubtotal,
+                $csvTotalFee,
                 $feeCalc->totalFee,
                 $isDuplicateInDb,
                 $isDuplicateInFile,
@@ -249,12 +274,15 @@ class ImportGozaWebCsvAction
                 'booth_units' => $boothUnits,
                 'tarp_qty' => $tarpQty,
                 'weight_qty' => $weightQty,
+                'weight_rental_item_id' => $weightItem?->id,
+                'weight_unit_label' => $weightItem?->unit_label ?? '個',
+                'weight_unit_pack_size' => (int) ($weightItem?->unit_pack_size ?? 1),
                 'table_qty' => $tableQty,
                 'chair_qty' => $chairQty,
                 'equipment_requests' => $equipmentRequests,
-                'csv_booth_fee' => $csvBoothFeeRaw !== null ? (int) $csvBoothFeeRaw : null,
-                'csv_rental_fee' => $csvRentalFeeRaw !== null ? (int) $csvRentalFeeRaw : null,
-                'csv_total_fee' => $csvTotalFeeRaw !== null ? (int) $csvTotalFeeRaw : null,
+                'csv_booth_fee' => $csvBoothFee,
+                'csv_rental_fee' => $csvRentalFee,
+                'csv_total_fee' => $csvTotalFee,
                 'calculated_booth_fee' => $feeCalc->boothFeeSubtotal,
                 'calculated_rental_fee' => $feeCalc->rentalFeeSubtotal,
                 'calculated_total_fee' => $feeCalc->totalFee,
@@ -285,13 +313,15 @@ class ImportGozaWebCsvAction
      * プレビュー行を単一トランザクションで一括登録する
      *
      * @param  array<int, array<string, mixed>>  $previewRows
-     * @param  array<int, array{action?: string, vendor_id?: int|string|null}>  $decisions
+     * @param  array<int, array{action?: string, vendor_id?: int|string|null, weight_rental_item_id?: int|string|null}>  $decisions
      * @return array{imported: int, test_excluded: int, skipped: int}
      */
     public function commit(FestivalEdition $edition, array $previewRows, array $decisions): array
     {
         return DB::transaction(function () use ($edition, $previewRows, $decisions): array {
             $existingExternalIds = array_flip($this->applicationRepository->findExistingExternalCsvIds($edition->id));
+            $weightRentalItemsById = collect($this->getActiveWeightRentalItems())->keyBy('id');
+            $weightItemIds = $weightRentalItemsById->keys()->map(static fn (mixed $id): int => (int) $id)->all();
             $nextNumber = $this->extractNextSequenceNumber($edition);
             $prefix = "GZ-{$edition->year}-";
 
@@ -351,6 +381,60 @@ class ImportGozaWebCsvAction
                     ? GozaApplicationStatus::TestExcluded->value
                     : GozaApplicationStatus::Received->value;
 
+                $boothFeeSubtotal = (int) $row['calculated_booth_fee'];
+                $rentalFeeSubtotal = (int) $row['calculated_rental_fee'];
+                $totalFee = (int) $row['calculated_total_fee'];
+                $feeLines = $row['fee_lines'] ?? [];
+                $feeEquipments = $row['fee_equipments'] ?? [];
+
+                $weightQty = (int) ($row['weight_qty'] ?? 0);
+                $overrideWeightItemId = isset($decision['weight_rental_item_id']) && $decision['weight_rental_item_id'] !== ''
+                    ? (int) $decision['weight_rental_item_id']
+                    : null;
+
+                if (
+                    $weightQty > 0
+                    && $overrideWeightItemId !== null
+                    && $overrideWeightItemId !== ($row['weight_rental_item_id'] ?? null)
+                    && $weightRentalItemsById->has($overrideWeightItemId)
+                ) {
+                    $updatedEquipmentRequests = [];
+                    $replacedWeight = false;
+                    foreach ($row['equipment_requests'] ?? [] as $eqReq) {
+                        $reqId = (int) ($eqReq['goza_rental_item_id'] ?? 0);
+                        if (in_array($reqId, $weightItemIds, true)) {
+                            if (! $replacedWeight) {
+                                $updatedEquipmentRequests[] = [
+                                    'goza_rental_item_id' => $overrideWeightItemId,
+                                    'requested_qty' => $weightQty,
+                                ];
+                                $replacedWeight = true;
+                            }
+
+                            continue;
+                        }
+                        $updatedEquipmentRequests[] = $eqReq;
+                    }
+                    if (! $replacedWeight) {
+                        $updatedEquipmentRequests[] = [
+                            'goza_rental_item_id' => $overrideWeightItemId,
+                            'requested_qty' => $weightQty,
+                        ];
+                    }
+
+                    $recalc = $this->feeCalculator->calculate(
+                        GozaMemberType::from((string) $row['member_type']),
+                        [['booth_category' => $row['booth_category'], 'booth_units' => $row['booth_units']]],
+                        $updatedEquipmentRequests,
+                    );
+
+                    $boothFeeSubtotal = $recalc->boothFeeSubtotal;
+                    $rentalFeeSubtotal = $recalc->rentalFeeSubtotal;
+                    $totalFee = $recalc->totalFee;
+                    $feeLines = $recalc->lines;
+                    $feeEquipments = $recalc->equipments;
+                }
+
                 $application = $this->applicationRepository->create([
                     'festival_edition_id' => $edition->id,
                     'vendor_id' => $vendorId,
@@ -371,10 +455,10 @@ class ImportGozaWebCsvAction
                     'needs_three_side_screen' => $row['booth_category'] === GozaBoothCategory::FoodOnsiteCooking->value,
                     'agreed_rules' => true,
                     'total_booth_units' => $row['booth_units'],
-                    'booth_fee_subtotal' => $row['calculated_booth_fee'],
-                    'rental_fee_subtotal' => $row['calculated_rental_fee'],
+                    'booth_fee_subtotal' => $boothFeeSubtotal,
+                    'rental_fee_subtotal' => $rentalFeeSubtotal,
                     'fee_adjustment' => 0,
-                    'total_fee' => $row['calculated_total_fee'],
+                    'total_fee' => $totalFee,
                     'status' => $status,
                     'is_confirmed' => (bool) ($row['is_confirmed'] ?? false),
                     'notification_status' => GozaNotificationStatus::Pending->value,
@@ -382,11 +466,11 @@ class ImportGozaWebCsvAction
                     'applied_at' => $row['applied_at'],
                 ]);
 
-                foreach ($row['fee_lines'] ?? [] as $line) {
+                foreach ($feeLines as $line) {
                     $application->lines()->create($line);
                 }
 
-                foreach ($row['fee_equipments'] ?? [] as $equip) {
+                foreach ($feeEquipments as $equip) {
                     $application->equipments()->create($equip);
                 }
 
@@ -469,9 +553,19 @@ class ImportGozaWebCsvAction
 
     protected function detectTestCandidate(string ...$values): bool
     {
-        $joined = mb_strtolower(implode(' ', $values), 'UTF-8');
+        foreach ($values as $value) {
+            if ($value === '') {
+                continue;
+            }
+            $lower = mb_strtolower($value, 'UTF-8');
+            $cleaned = preg_replace('/テスト(?:申込|申し込み|送信)?では(?:あり|ござい)ません|テストではない/u', '', $lower) ?? $lower;
 
-        return preg_match('/テスト|test|ダミー|dummy|動作確認/u', $joined) === 1;
+            if (preg_match('/テスト|てすと|test|ダミー|dummy|動作確認/u', $cleaned) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -483,7 +577,12 @@ class ImportGozaWebCsvAction
         int $tarpQty,
         int $weightQty,
         ?GozaRentalItem $weightItem,
+        ?GozaRentalItem $singleWeightItem,
         string $memo,
+        ?int $csvBoothFee,
+        int $calculatedBoothFee,
+        ?int $csvRentalFee,
+        int $calculatedRentalFee,
         ?int $csvTotalFee,
         int $calculatedTotalFee,
         bool $isDuplicateInDb,
@@ -511,19 +610,41 @@ class ImportGozaWebCsvAction
                 ? "（現行単位: {$weightItem->unit_label} / 1{$weightItem->unit_label}=実数{$weightItem->unit_pack_size}）"
                 : '';
             $warnings[] = "タープテント希望ありですがウエイト数量が0です{$unitHint}";
-        } elseif ($weightQty >= 20 && $weightItem !== null && $weightItem->unit_pack_size > 1) {
+        } elseif (
+            $weightQty > 0
+            && $weightItem !== null
+            && $weightItem->unit_pack_size > 1
+            && ($weightQty >= 20 || ($weightQty >= 4 && ($tarpQty === 0 || $weightQty > $tarpQty * 2)))
+        ) {
             $actualCount = $weightQty * $weightItem->unit_pack_size;
-            $warnings[] = "ウエイト申込 {$weightQty}{$weightItem->unit_label}（在庫実数換算 {$actualCount}個）— 過大指定でないか確認してください";
+            $weightSubtotal = number_format($weightQty * (int) $weightItem->unit_price);
+            $singleHint = $singleWeightItem !== null
+                ? "単品（{$weightQty}{$singleWeightItem->unit_label}＝".number_format($weightQty * (int) $singleWeightItem->unit_price).'円）'
+                : "単品（{$weightQty}個）";
+            $warnings[] = "ウエイト申込 {$weightQty}{$weightItem->unit_label}（実数換算 {$actualCount}個 / {$weightSubtotal}円）— {$singleHint}のつもりで誤入力していないか確認してください";
         }
 
         if ($memo !== '' && preg_match('/混在|複数|2区分|半区画|0\.5|テーブル|キャンセル/u', $memo) === 1) {
             $warnings[] = 'ご相談メモに区分混在・区画調整等の要望があります（取込後に明細補完推奨）';
         }
 
-        if ($csvTotalFee !== null && $csvTotalFee !== $calculatedTotalFee) {
+        $hasSubtotalDiff = false;
+        if ($csvBoothFee !== null && $csvBoothFee !== $calculatedBoothFee) {
+            $diff = $calculatedBoothFee - $csvBoothFee;
+            $sign = $diff > 0 ? '+' : '';
+            $warnings[] = "出店料再計算差異あり（CSV: {$csvBoothFee}円 vs 計算: {$calculatedBoothFee}円 / {$sign}{$diff}円）";
+            $hasSubtotalDiff = true;
+        }
+        if ($csvRentalFee !== null && $csvRentalFee !== $calculatedRentalFee) {
+            $diff = $calculatedRentalFee - $csvRentalFee;
+            $sign = $diff > 0 ? '+' : '';
+            $warnings[] = "レンタル料再計算差異あり（CSV: {$csvRentalFee}円 vs 計算: {$calculatedRentalFee}円 / {$sign}{$diff}円）";
+            $hasSubtotalDiff = true;
+        }
+        if (! $hasSubtotalDiff && $csvTotalFee !== null && $csvTotalFee !== $calculatedTotalFee) {
             $diff = $calculatedTotalFee - $csvTotalFee;
             $sign = $diff > 0 ? '+' : '';
-            $warnings[] = "料金再計算差異あり（CSV: {$csvTotalFee}円 vs 計算: {$calculatedTotalFee}円 / {$sign}{$diff}円）";
+            $warnings[] = "合計金額再計算差異あり（CSV: {$csvTotalFee}円 vs 計算: {$calculatedTotalFee}円 / {$sign}{$diff}円）";
         }
 
         return $warnings;
@@ -573,6 +694,72 @@ class ImportGozaWebCsvAction
         }
 
         return null;
+    }
+
+    /**
+     * @return array<int, GozaRentalItem>
+     */
+    protected function getActiveWeightRentalItems(): array
+    {
+        $items = [];
+        foreach ($this->gozaMasterRepository->getAllRentalItems() as $item) {
+            if ($item->is_active && $item->equipment?->category === EquipmentCategory::GozaWeight->value) {
+                $items[] = $item;
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * CSV行のレンタル小計から最も整合するウエイト貸出単価品目を自動判定する（4個セット 1,000円 / 単品 250円 等）
+     *
+     * @param  array<int, GozaRentalItem>  $weightItems
+     * @param  array<string, GozaRentalItem>  $rentalItemsByCategory
+     */
+    protected function resolveWeightRentalItemForCsvRow(
+        array $weightItems,
+        int $weightQty,
+        int $tarpQty,
+        int $tableQty,
+        int $chairQty,
+        array $rentalItemsByCategory,
+        ?int $csvRentalFee,
+    ): ?GozaRentalItem {
+        if ($weightItems === []) {
+            return null;
+        }
+
+        if ($weightQty > 0 && $csvRentalFee !== null) {
+            $otherRentalSubtotal =
+                ($tarpQty * (int) ($rentalItemsByCategory[EquipmentCategory::GozaTarpTent->value]->unit_price ?? 0))
+                + ($tableQty * (int) ($rentalItemsByCategory[EquipmentCategory::GozaTable->value]->unit_price ?? 0))
+                + ($chairQty * (int) ($rentalItemsByCategory[EquipmentCategory::GozaChair->value]->unit_price ?? 0));
+
+            $impliedWeightFee = $csvRentalFee - $otherRentalSubtotal;
+            $matched = array_values(array_filter(
+                $weightItems,
+                static fn (GozaRentalItem $item): bool => ($weightQty * (int) $item->unit_price) === $impliedWeightFee
+            ));
+
+            if ($matched !== []) {
+                foreach ($matched as $item) {
+                    if ((int) $item->unit_pack_size === 4) {
+                        return $item;
+                    }
+                }
+
+                return $matched[0];
+            }
+        }
+
+        foreach ($weightItems as $item) {
+            if ((int) $item->unit_pack_size === 4) {
+                return $item;
+            }
+        }
+
+        return $weightItems[0];
     }
 
     /**

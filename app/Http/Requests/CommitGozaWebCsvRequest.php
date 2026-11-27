@@ -24,6 +24,7 @@ class CommitGozaWebCsvRequest extends FormRequest
             'rows' => ['nullable', 'array'],
             'rows.*.action' => ['required', Rule::in(['import', 'test_excluded', 'skip'])],
             'rows.*.vendor_id' => ['nullable', 'integer', 'exists:vendors,id'],
+            'rows.*.weight_rental_item_id' => ['nullable', 'integer', 'exists:goza_rental_items,id'],
         ];
     }
 }
