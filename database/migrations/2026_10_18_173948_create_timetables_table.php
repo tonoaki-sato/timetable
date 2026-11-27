@@ -13,11 +13,13 @@ return new class extends Migration
     {
         Schema::create('timetables', function (Blueprint $table) {
             $table->id()->comment('ID');
+            $table->foreignId('festival_edition_id')->nullable()->constrained('festival_editions')->nullOnDelete()->comment('開催回次ID');
             $table->date('target_date')->unique()->comment('対象日');
             $table->string('name')->comment('タイムテーブル名');
             $table->text('description')->nullable()->comment('説明');
             $table->time('start_time')->comment('開始時間');
             $table->time('end_time')->comment('終了時間');
+            $table->time('goza_reception_start_time')->default('09:00:00')->comment('ござ市当日受付開始時刻');
             $table->json('road_periods')->nullable()->comment('道路規制時間帯[]');
             $table->json('festival_periods')->nullable()->comment('お祭り時間帯[]');
             $table->string('status', 30)->default('draft')->comment('ステータス');

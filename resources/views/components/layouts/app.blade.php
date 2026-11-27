@@ -31,8 +31,9 @@
                         </div>
                     </a>
 
-                    <!-- 主要リンク（4大別ドロップダウン: 準備/計画・当日運行・マスター管理・システム/ガイド） -->
+                    <!-- 主要リンク（5大別ドロップダウン: ござ市・準備/計画・当日運行・マスター管理・システム/ガイド） -->
                     <nav class="hidden md:flex items-center space-x-1 pl-2.5 border-l border-slate-800 shrink-0">
+                        @include('components.layouts.partials.nav-goza')
                         @include('components.layouts.partials.nav-plan')
                         @include('components.layouts.partials.nav-day')
                         @include('components.layouts.partials.nav-master')

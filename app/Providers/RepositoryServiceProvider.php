@@ -7,6 +7,10 @@ use App\Repositories\Contracts\EquipmentLogisticsPatternRepositoryInterface;
 use App\Repositories\Contracts\EquipmentLogisticsPlanRepositoryInterface;
 use App\Repositories\Contracts\EquipmentRepositoryInterface;
 use App\Repositories\Contracts\FeatureSettingRepositoryInterface;
+use App\Repositories\Contracts\FestivalEditionRepositoryInterface;
+use App\Repositories\Contracts\GozaApplicationRepositoryInterface;
+use App\Repositories\Contracts\GozaExtinguisherRepositoryInterface;
+use App\Repositories\Contracts\GozaMasterRepositoryInterface;
 use App\Repositories\Contracts\LaneRepositoryInterface;
 use App\Repositories\Contracts\LaneRequestRepositoryInterface;
 use App\Repositories\Contracts\LayoutAreaRepositoryInterface;
@@ -25,12 +29,18 @@ use App\Repositories\Contracts\TimetableLaneRepositoryInterface;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
 use App\Repositories\Contracts\TimetableTaskRepositoryInterface;
 use App\Repositories\Contracts\UserRepositoryInterface;
+use App\Repositories\Contracts\VendorEvaluationRepositoryInterface;
+use App\Repositories\Contracts\VendorRelationRepositoryInterface;
 use App\Repositories\Contracts\VendorRepositoryInterface;
 use App\Repositories\Eloquent\ConeMapRepository;
 use App\Repositories\Eloquent\EquipmentLogisticsPatternRepository;
 use App\Repositories\Eloquent\EquipmentLogisticsPlanRepository;
 use App\Repositories\Eloquent\EquipmentRepository;
 use App\Repositories\Eloquent\FeatureSettingRepository;
+use App\Repositories\Eloquent\FestivalEditionRepository;
+use App\Repositories\Eloquent\GozaApplicationRepository;
+use App\Repositories\Eloquent\GozaExtinguisherRepository;
+use App\Repositories\Eloquent\GozaMasterRepository;
 use App\Repositories\Eloquent\LaneRepository;
 use App\Repositories\Eloquent\LaneRequestRepository;
 use App\Repositories\Eloquent\LayoutAreaRepository;
@@ -49,6 +59,8 @@ use App\Repositories\Eloquent\TimetableLaneRepository;
 use App\Repositories\Eloquent\TimetableRepository;
 use App\Repositories\Eloquent\TimetableTaskRepository;
 use App\Repositories\Eloquent\UserRepository;
+use App\Repositories\Eloquent\VendorEvaluationRepository;
+use App\Repositories\Eloquent\VendorRelationRepository;
 use App\Repositories\Eloquent\VendorRepository;
 use Illuminate\Support\ServiceProvider;
 
@@ -84,6 +96,12 @@ class RepositoryServiceProvider extends ServiceProvider
         LayoutAreaRepositoryInterface::class => LayoutAreaRepository::class,
         LayoutMapRepositoryInterface::class => LayoutMapRepository::class,
         VendorRepositoryInterface::class => VendorRepository::class,
+        VendorEvaluationRepositoryInterface::class => VendorEvaluationRepository::class,
+        VendorRelationRepositoryInterface::class => VendorRelationRepository::class,
+        FestivalEditionRepositoryInterface::class => FestivalEditionRepository::class,
+        GozaApplicationRepositoryInterface::class => GozaApplicationRepository::class,
+        GozaExtinguisherRepositoryInterface::class => GozaExtinguisherRepository::class,
+        GozaMasterRepositoryInterface::class => GozaMasterRepository::class,
     ];
 
     /**

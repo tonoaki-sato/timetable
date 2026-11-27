@@ -17,7 +17,7 @@ class VendorRepository implements VendorRepositoryInterface
      */
     public function getAll(): Collection
     {
-        return Vendor::with(['items.area'])
+        return Vendor::with(['evaluations.festivalEdition', 'relations.relatedVendor'])
             ->orderBy('id', 'asc')
             ->get();
     }
@@ -25,7 +25,7 @@ class VendorRepository implements VendorRepositoryInterface
     public function getAllForSelect(): Collection
     {
         return Vendor::query()
-            ->select(['id', 'name'])
+            ->select(['id', 'name', 'member_type'])
             ->orderBy('name', 'asc')
             ->orderBy('id', 'asc')
             ->get();
@@ -41,26 +41,46 @@ class VendorRepository implements VendorRepositoryInterface
      */
     public function paginate(VendorFilterDTO $filter): LengthAwarePaginator
     {
-        $query = Vendor::with(['items.area']);
+        $query = Vendor::with([
+            'evaluations.festivalEdition',
+            'relations.relatedVendor',
+            'inverseRelations.vendor',
+        ]);
 
         if ($filter->search !== null && $filter->search !== '') {
-            $search = '%'.trim($filter->search).'%';
-            $query->where(function (Builder $q) use ($search) {
+            $search = '%'.$filter->search.'%';
+            $query->where(function (Builder $q) use ($search): void {
                 $q->where('name', 'like', $search)
+                    ->orWhere('name_kana', 'like', $search)
                     ->orWhere('contact_person', 'like', $search)
                     ->orWhere('contact', 'like', $search)
-                    ->orWhereHas('items', function (Builder $bq) use ($search) {
-                        $bq->where('name', 'like', $search)
-                            ->orWhere('code', 'like', $search)
-                            ->orWhere('notes', 'like', $search);
-                    });
+                    ->orWhere('email', 'like', $search)
+                    ->orWhere('roadside_landmark', 'like', $search);
             });
+        }
+
+        if ($filter->memberType !== null) {
+            $query->where('member_type', $filter->memberType);
+        }
+
+        if ($filter->watchlisted === '1') {
+            $query->where('is_watchlisted', true);
+        } elseif ($filter->watchlisted === '0') {
+            $query->where('is_watchlisted', false);
+        }
+
+        if ($filter->roadside === '1') {
+            $query->where('is_roadside', true);
+        }
+
+        if ($filter->contactMethod !== null) {
+            $query->where('contact_method', $filter->contactMethod);
         }
 
         $resolved = TableQueryOptions::resolveSort(
             $filter->sort,
             $filter->direction,
-            ['id', 'name', 'contact_person', 'contact'],
+            ['id', 'name', 'name_kana', 'member_type', 'contact_person', 'contact'],
             'id',
             'asc',
         );
@@ -88,7 +108,7 @@ class VendorRepository implements VendorRepositoryInterface
      */
     public function findById(int $id): ?Vendor
     {
-        return Vendor::with(['items.area'])->find($id);
+        return Vendor::with(['evaluations.festivalEdition', 'relations.relatedVendor'])->find($id);
     }
 
     /**
@@ -106,7 +126,7 @@ class VendorRepository implements VendorRepositoryInterface
     {
         $vendor->update($data);
 
-        return $vendor->fresh(['items.area']);
+        return $vendor->fresh(['evaluations.festivalEdition', 'relations.relatedVendor']);
     }
 
     public function updateWithoutReload(Vendor $vendor, array $data): Vendor

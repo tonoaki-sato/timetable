@@ -7,7 +7,9 @@ use App\Enums\EquipmentType;
 use App\Repositories\Contracts\EquipmentRepositoryInterface;
 use App\Repositories\Contracts\LocationRepositoryInterface;
 use App\Services\EquipmentService;
-use App\Support\CsvSanitizer;
+use App\Support\Csv\CsvCellSanitizer;
+use App\Support\Csv\CsvImportOptions;
+use App\Support\Csv\CsvImportReader;
 use App\Support\Validation\EquipmentValidationRules;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +25,7 @@ class ImportEquipmentsCsvAction
     ) {}
 
     /**
-     * CSVファイルから資機材マスターを一括取り込み（全行検証＋トランザクション）
+     * CSVファイルから資機材マスターを一括取り込み（共通セキュリティ検証＋全行検証＋トランザクション）
      *
      * @return array{created: int, updated: int, total: int}
      *
@@ -31,7 +33,8 @@ class ImportEquipmentsCsvAction
      */
     public function execute(UploadedFile $file, ?int $userId = null): array
     {
-        $rows = CsvSanitizer::parseUploadedCsv($file);
+        $options = new CsvImportOptions(maxFileSizeKb: 2048);
+        $rows = CsvImportReader::read($file, $options);
 
         if ($rows === []) {
             throw ValidationException::withMessages([
@@ -41,7 +44,7 @@ class ImportEquipmentsCsvAction
 
         $firstRow = $rows[0];
         $hasHeader = isset($firstRow[0]) && (
-            $firstRow[0] === 'ID'
+            trim($firstRow[0]) === 'ID'
             || str_contains($firstRow[0], '備品名')
             || (isset($firstRow[1]) && str_contains($firstRow[1], '備品名'))
         );
@@ -70,23 +73,36 @@ class ImportEquipmentsCsvAction
                 continue;
             }
 
-            $rawId = trim((string) ($row[0] ?? ''));
-            $rawSpecification = trim((string) ($row[2] ?? ''));
-            $specification = $rawSpecification !== '' ? $rawSpecification : null;
-            $normalizedType = $this->normalizeType((string) ($row[3] ?? ''));
-            $normalizedRule = $this->normalizeCheckoutRule((string) ($row[4] ?? ''));
-            $rawQuantity = trim((string) ($row[5] ?? ''));
-            $unit = ($row[6] ?? '') !== '' ? (string) $row[6] : '個';
-            $approx = $this->normalizeBoolean((string) ($row[7] ?? ''));
-            $rawStorage = trim((string) ($row[8] ?? ''));
-            $description = ($row[9] ?? '') !== '' ? (string) $row[9] : null;
+            try {
+                $rawId = trim((string) ($row[0] ?? ''));
+                $name = CsvCellSanitizer::sanitizeTextForImport($row[1] ?? '', '備品名', $lineNumber);
+                $rawSpecification = CsvCellSanitizer::sanitizeTextForImport($row[2] ?? '', '規格・寸法', $lineNumber);
+                $specification = $rawSpecification !== '' ? $rawSpecification : null;
+                $rawType = CsvCellSanitizer::sanitizeTextForImport($row[3] ?? '', '区分', $lineNumber);
+                $rawRule = CsvCellSanitizer::sanitizeTextForImport($row[4] ?? '', '持ち出しルール', $lineNumber);
+                $normalizedType = $this->normalizeType($rawType);
+                $normalizedRule = $this->normalizeCheckoutRule($rawRule);
+                $isRental = $normalizedType === EquipmentType::Rental->value;
+                $rawQuantity = $isRental
+                    ? null
+                    : CsvCellSanitizer::sanitizeNumericForImport($row[5] ?? '', '保有数量', $lineNumber, allowDecimal: false, allowNegative: false);
+                $rawUnit = CsvCellSanitizer::sanitizeTextForImport($row[6] ?? '', '単位', $lineNumber);
+                $unit = $rawUnit !== '' ? $rawUnit : '個';
+                $approx = $this->normalizeBoolean((string) ($row[7] ?? ''));
+                $rawStorage = CsvCellSanitizer::sanitizeTextForImport($row[8] ?? '', '定常保管場所', $lineNumber);
+                $rawDescription = CsvCellSanitizer::sanitizeTextForImport($row[9] ?? '', '備考', $lineNumber);
+                $description = $rawDescription !== '' ? $rawDescription : null;
+            } catch (ValidationException $e) {
+                foreach ($e->errors()['csv_file'] ?? [$e->getMessage()] as $msg) {
+                    $errors[] = $msg;
+                }
 
-            $isRental = $normalizedType === EquipmentType::Rental->value;
+                continue;
+            }
+
             $quantity = $isRental
                 ? null
-                : ($rawQuantity === ''
-                    ? null
-                    : (preg_match('/^-?\d+$/', $rawQuantity) === 1 ? (int) $rawQuantity : $rawQuantity));
+                : ($rawQuantity === null ? null : (int) $rawQuantity);
 
             $storageError = null;
             if ($isRental || $rawStorage === '') {
@@ -99,7 +115,7 @@ class ImportEquipmentsCsvAction
             }
 
             $payload = [
-                'name' => $row[1] ?? '',
+                'name' => $name,
                 'specification' => $specification,
                 'type' => $normalizedType,
                 'checkout_rule' => $normalizedRule,

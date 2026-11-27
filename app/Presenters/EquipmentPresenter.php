@@ -77,8 +77,13 @@ class EquipmentPresenter
     {
         return [
             'id' => $this->equipment->id,
+            'code' => $this->equipment->code ?? '',
             'name' => $this->equipment->name,
             'specification' => $this->equipment->specification ?? '',
+            'category' => $this->equipment->category ?? 'other',
+            'category_label' => $this->equipment->category_enum->label(),
+            'category_short_label' => $this->equipment->category_enum->shortLabel(),
+            'category_badge_classes' => $this->equipment->category_enum->badgeClasses(),
             'type' => $this->equipment->type,
             'type_label' => $this->typeLabel(),
             'type_short_label' => $this->equipment->type_enum->shortLabel(),
@@ -91,6 +96,7 @@ class EquipmentPresenter
             'checkout_rule_badge_classes' => $this->equipment->checkout_rule_enum->badgeClasses(),
             'quantity' => $this->equipment->quantity !== null ? (int) $this->equipment->quantity : null,
             'is_approximate_quantity' => (bool) $this->equipment->is_approximate_quantity,
+            'is_purchasable_on_shortage' => (bool) $this->equipment->is_purchasable_on_shortage,
             'unit' => $this->equipment->unit,
             'formatted_quantity' => $this->formattedQuantity() ?? '',
             'storage_location_id' => $this->equipment->storage_location_id,

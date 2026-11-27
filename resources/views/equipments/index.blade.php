@@ -124,9 +124,14 @@
                                             title="クリックして詳細を表示">
                                             {{ $item->name }}
                                         </button>
-                                        @if($item->specification)
-                                            <span class="text-[11px] font-mono text-slate-500">{{ $item->specification }}</span>
-                                        @endif
+                                        <div class="flex flex-wrap items-center gap-1 mt-0.5">
+                                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold border {{ $item->category_enum->badgeClasses() }}">
+                                                {{ $item->category_enum->shortLabel() }}
+                                            </span>
+                                            @if($item->specification)
+                                                <span class="text-[11px] font-mono text-slate-500">{{ $item->specification }}</span>
+                                            @endif
+                                        </div>
                                     </div>
                                 </div>
                             </td>
@@ -353,17 +358,41 @@
                         </div>
                     </div>
 
-                    <!-- 行2: 規格・寸法 & 持出ルール -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    <!-- 行2: 規格・寸法 & 用途分類・管理コード -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                        <div>
+                            <label for="equipment_code" class="block font-bold text-slate-700 mb-1">
+                                資材管理コード
+                            </label>
+                            <input type="text" id="equipment_code" name="code" value="{{ old('code') }}" maxlength="40"
+                                placeholder="例: goza_tarp_tent"
+                                class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div>
+                            <label for="equipment_category" class="block font-bold text-slate-700 mb-1">
+                                用途分類（規格分離）
+                            </label>
+                            <select id="equipment_category" name="category"
+                                class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                @foreach(\App\Enums\EquipmentCategory::cases() as $catCase)
+                                    <option value="{{ $catCase->value }}" {{ old('category', 'other') === $catCase->value ? 'selected' : '' }}>
+                                        {{ $catCase->label() }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
                         <div>
                             <label for="equipment_specification" class="block font-bold text-slate-700 mb-1">
                                 規格・寸法
                             </label>
                             <input type="text" id="equipment_specification" name="specification" value="{{ old('specification') }}" maxlength="100"
-                                placeholder="例: 1.5k×2k、1800×600 H700、3kVA"
+                                placeholder="例: 1.5k×2k、1800×600 H700"
                                 class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                         </div>
+                    </div>
 
+                    <!-- 行2b: 持出ルール & 不足時新規購入 -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-center">
                         <div>
                             <label for="equipment_checkout_rule" class="block font-bold text-slate-700 mb-1">
                                 持出・利用ルール <span class="text-red-500">*</span>
@@ -376,6 +405,14 @@
                                     </option>
                                 @endforeach
                             </select>
+                        </div>
+                        <div class="pt-4">
+                            <label class="inline-flex items-center space-x-2 cursor-pointer">
+                                <input type="checkbox" id="equipment_is_purchasable_on_shortage" name="is_purchasable_on_shortage" value="1"
+                                    {{ old('is_purchasable_on_shortage') ? 'checked' : '' }}
+                                    class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                <span class="text-xs font-bold text-slate-700">在庫不足時に新規購入アラート判定対象とする</span>
+                            </label>
                         </div>
                     </div>
 

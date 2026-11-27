@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\EquipmentCategory;
 use App\Models\Equipment;
 use App\Models\Location;
 use App\Models\User;
@@ -24,13 +25,16 @@ class EquipmentFactory extends Factory
         $isCommittee = fake()->boolean(60);
 
         return [
+            'code' => null,
             'name' => fake()->randomElement(['カラーコーン', '足踏み式給水設備', 'パイプテント 2K×3K', 'ござ市用テント', '折りたたみ大型台車', '放送設備一式']),
             'specification' => null,
+            'category' => EquipmentCategory::Other->value,
             'type' => $isCommittee ? 'committee' : 'rental',
             'checkout_rule' => 'free',
             'quantity' => $isCommittee ? fake()->numberBetween(2, 60) : null,
             'is_approximate_quantity' => false,
             'unit' => fake()->randomElement(['個', '本', '張', '台', '組', '式']),
+            'is_purchasable_on_shortage' => false,
             'storage_location_id' => null,
             'description' => fake()->optional()->sentence(),
             'display_order' => fake()->numberBetween(1, 100),

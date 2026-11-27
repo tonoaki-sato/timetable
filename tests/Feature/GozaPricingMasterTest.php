@@ -1,0 +1,166 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\EquipmentCategory;
+use App\Models\Equipment;
+use App\Models\GozaFeeMaster;
+use App\Models\GozaPricingSetting;
+use App\Models\GozaRentalItem;
+use App\Models\User;
+use Database\Seeders\EquipmentSeeder;
+use Database\Seeders\GozaMasterSeeder;
+use Database\Seeders\LocationSeeder;
+use Database\Seeders\LocationTypeSeeder;
+use Database\Seeders\StaffSeeder;
+use Database\Seeders\TimetableSeeder;
+use Database\Seeders\UserSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class GozaPricingMasterTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $admin;
+
+    private User $operator;
+
+    private User $viewer;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed(UserSeeder::class);
+        $this->seed(StaffSeeder::class);
+        $this->seed(TimetableSeeder::class);
+        $this->seed(LocationTypeSeeder::class);
+        $this->seed(LocationSeeder::class);
+        $this->seed(EquipmentSeeder::class);
+        $this->seed(GozaMasterSeeder::class);
+
+        $this->admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $this->operator = User::factory()->create(['role' => 'operator', 'is_active' => true]);
+        $this->viewer = User::factory()->create(['role' => 'viewer', 'is_active' => true]);
+    }
+
+    public function test_index_renders_pricing_masters_without_pipe_screen_and_with_flexible_weight_unit(): void
+    {
+        $response = $this->actingAs($this->admin)->get(route('goza.pricing.index'));
+        $response->assertStatus(200);
+        $response->assertSee('料金・貸出単価設定（随時改定）');
+        $response->assertSee('タープテント用三方幕');
+        $response->assertSee('1個 = 実数 1個');
+        $response->assertSee('id="modal-fee-master-form"', false);
+        $response->assertSee('id="modal-rental-item-form"', false);
+        $response->assertSee('id="modal-pricing-setting-form"', false);
+
+        // パイプテント・横幕(三方)が貸出品選択肢・一覧に含まれないこと
+        $response->assertDontSee('横幕(三方)');
+        $response->assertDontSee('パイプテント【天幕カラー】');
+
+        $html = (string) $response->getContent();
+        $this->assertMatchesRegularExpression('/goza-pricing(?:-[a-zA-Z0-9_-]+)?\.js/', $html);
+    }
+
+    public function test_role_authorization_for_pricing_master(): void
+    {
+        $fee = GozaFeeMaster::firstOrFail();
+
+        $this->actingAs($this->viewer)->get(route('goza.pricing.index'))->assertStatus(403);
+        $this->actingAs($this->operator)->get(route('goza.pricing.index'))->assertStatus(200);
+
+        $this->actingAs($this->operator)->put(route('goza.pricing.fees.update', $fee), [
+            'display_label' => '変更試行',
+            'member_first_unit_fee' => 2000,
+            'member_extra_unit_fee' => 3000,
+            'general_unit_fee' => 6000,
+        ])->assertStatus(403);
+    }
+
+    public function test_admin_can_revise_fees_settings_and_manage_goza_rental_items_while_blocking_pipe_screens(): void
+    {
+        // 1. パイプテント用三方幕・パイプテントの貸出品登録は拒否されること
+        $pipeScreen = Equipment::where('category', EquipmentCategory::PipeScreen->value)->firstOrFail();
+        $pipeTent = Equipment::where('category', EquipmentCategory::PipeTent->value)->firstOrFail();
+
+        foreach ([$pipeScreen, $pipeTent] as $forbidden) {
+            $this->actingAs($this->admin)->post(route('goza.pricing.rentals.store'), [
+                'equipment_id' => $forbidden->id,
+                'name' => '禁止品目テスト',
+                'unit_price' => 1000,
+                'unit_pack_size' => 1,
+                'unit_label' => '枚',
+                'is_active' => '1',
+            ])->assertSessionHasErrors('equipment_id');
+        }
+
+        // 2. 同一ウエイト資機材へ1:Nで別単位（例: 4個セット）を追加登録・更新・削除できること
+        $gozaWeight = Equipment::where('code', 'goza_weight')->firstOrFail();
+        $this->actingAs($this->admin)->post(route('goza.pricing.rentals.store'), [
+            'equipment_id' => $gozaWeight->id,
+            'name' => 'ウエイト（4個セット）',
+            'unit_price' => 1800,
+            'unit_pack_size' => 4,
+            'unit_label' => '組',
+            'description' => '1組=ウエイト4個消費',
+            'is_active' => '1',
+            'revised_at' => '2026-11-28',
+            'revision_note' => 'セット割引プラン追加',
+        ])->assertRedirect(route('goza.pricing.index'));
+
+        $added = GozaRentalItem::where('name', 'ウエイト（4個セット）')->firstOrFail();
+        $this->assertSame(4, $added->unit_pack_size);
+        $this->assertSame('組', $added->unit_label);
+
+        $this->actingAs($this->admin)->put(route('goza.pricing.rentals.update', $added), [
+            'equipment_id' => $gozaWeight->id,
+            'name' => 'ウエイト（4個セット改定）',
+            'unit_price' => 2000,
+            'unit_pack_size' => 4,
+            'unit_label' => 'セット',
+            'is_active' => '1',
+        ])->assertRedirect(route('goza.pricing.index'));
+
+        $this->assertDatabaseHas('goza_rental_items', [
+            'id' => $added->id,
+            'unit_price' => 2000,
+            'unit_label' => 'セット',
+        ]);
+
+        $this->actingAs($this->admin)->delete(route('goza.pricing.rentals.destroy', $added))
+            ->assertRedirect(route('goza.pricing.index'));
+        $this->assertDatabaseMissing('goza_rental_items', ['id' => $added->id]);
+
+        // 3. 出店料改定・ゴミ袋単価改定
+        $fee = GozaFeeMaster::where('booth_category', 'general')->firstOrFail();
+        $this->actingAs($this->admin)->put(route('goza.pricing.fees.update', $fee), [
+            'display_label' => '一般（物販・展示）改定版',
+            'member_first_unit_fee' => 2200,
+            'member_extra_unit_fee' => 2750,
+            'general_unit_fee' => 5500,
+            'revised_at' => '2027-04-01',
+            'revision_note' => '物価改定',
+        ])->assertRedirect(route('goza.pricing.index'));
+
+        $this->assertDatabaseHas('goza_fee_masters', [
+            'id' => $fee->id,
+            'general_unit_fee' => 5500,
+            'revision_note' => '物価改定',
+        ]);
+
+        $bagSetting = GozaPricingSetting::where('setting_key', 'garbage_bag_45l_price')->firstOrFail();
+        $this->actingAs($this->admin)->put(route('goza.pricing.settings.update', $bagSetting), [
+            'label' => '追加ゴミ袋（45L）',
+            'amount' => 120,
+            'revised_at' => '2027-04-01',
+            'revision_note' => '資材高騰改定',
+        ])->assertRedirect(route('goza.pricing.index'));
+
+        $this->assertDatabaseHas('goza_pricing_settings', [
+            'id' => $bagSetting->id,
+            'amount' => 120,
+        ]);
+    }
+}

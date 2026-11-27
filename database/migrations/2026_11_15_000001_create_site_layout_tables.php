@@ -41,18 +41,7 @@ return new class extends Migration
             $table->index('location_id');
         });
 
-        // 3. 出展・出店者マスターテーブル（timetablesから独立）
-        Schema::create('vendors', function (Blueprint $table) {
-            $table->id();
-            $table->string('name')->comment('出展・出店者名・屋号（事業者名・店舗名・団体名）');
-            $table->string('contact_person')->nullable()->comment('窓口担当者名・代表者名');
-            $table->string('contact', 50)->nullable()->comment('連絡先（電話番号等）');
-            $table->text('notes')->nullable()->comment('出店者に関する特記事項・備考');
-            $table->dateTime('created_at')->nullable();
-            $table->dateTime('updated_at')->nullable();
-        });
-
-        // 4. 現場配置アイテム（出店ブース・衛生現場インフラ設備 統合テーブル）
+        // 3. 現場配置アイテム（出店ブース・衛生現場インフラ設備 統合テーブル）
         Schema::create('layout_items', function (Blueprint $table) {
             $table->id();
             $table->foreignId('layout_map_id')->constrained('layout_maps')->cascadeOnDelete();
@@ -64,6 +53,12 @@ return new class extends Migration
             $table->string('category', 50)->nullable()->comment('出店区分(goza_cooked_food等) または 設備種別(water_supply, first_aid等)');
             $table->string('booth_type', 50)->nullable()->comment('ブース形態(tent, pipe_tent, open_stall, kitchen_car, partner_building)');
             $table->foreignId('vendor_id')->nullable()->constrained('vendors')->nullOnDelete();
+            $table->foreignId('goza_application_id')->nullable()->constrained('goza_applications')->nullOnDelete()->comment('ござ市申込ID');
+            $table->foreignId('extinguisher_allocation_id')->nullable()->constrained('goza_extinguisher_allocations')->nullOnDelete()->comment('消火器配布割当ID');
+            $table->decimal('booth_units', 4, 1)->default(1.0)->comment('占有区画数');
+            $table->string('fire_usage_type', 20)->default('none')->comment('火気区分: none/electricity_only/fire');
+            $table->boolean('is_own_storefront')->default(false)->comment('自店舗前出店フラグ');
+            $table->boolean('has_in_store_handwash')->default(false)->comment('自店舗内手洗い対応可フラグ');
             $table->string('location_description')->nullable()->comment('近接店舗・建物・設置場所の目安');
             $table->text('notes')->nullable()->comment('取扱品目・展示内容・特記事項・メモ（product_items統合）');
             $table->integer('display_order')->default(0);
@@ -74,6 +69,8 @@ return new class extends Migration
             $table->index(['layout_map_id', 'code']);
             $table->index(['layout_map_id', 'layout_area_id', 'display_order', 'code'], 'layout_items_map_area_order_code_idx');
             $table->index(['vendor_id', 'item_type', 'code']);
+            $table->index('goza_application_id');
+            $table->index('extinguisher_allocation_id');
         });
     }
 
@@ -83,7 +80,6 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('layout_items');
-        Schema::dropIfExists('vendors');
         Schema::dropIfExists('layout_areas');
         Schema::dropIfExists('layout_maps');
     }

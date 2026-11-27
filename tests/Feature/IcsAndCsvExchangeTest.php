@@ -119,7 +119,7 @@ class IcsAndCsvExchangeTest extends TestCase
 
         // 正常CSVインポート（4列新規登録）
         $validCsv = "出展・出店者名,窓口担当者,連絡先,特記事項・備考\n"
-            . "新規やきそば屋,山田太郎,090-1111-2222,電源1口希望\n";
+            ."新規やきそば屋,山田太郎,090-1111-2222,電源1口希望\n";
         $validFile = UploadedFile::fake()->createWithContent('vendors.csv', $validCsv);
 
         $importRes = $this->actingAs($this->admin)->post(route('vendors.import-csv'), [
@@ -135,8 +135,8 @@ class IcsAndCsvExchangeTest extends TestCase
 
         // バリデーションエラー行を含むCSVはロールバックされ1行目も登録されないこと
         $invalidCsv = "出展・出店者名,窓口担当者,連絡先,特記事項・備考\n"
-            . "ロールバック予定店舗,担当者,090-3333-4444,\n"
-            . ",名称なしエラー行,090-5555-6666,\n";
+            ."ロールバック予定店舗,担当者,090-3333-4444,\n"
+            .",名称なしエラー行,090-5555-6666,\n";
         $invalidFile = UploadedFile::fake()->createWithContent('vendors_invalid.csv', $invalidCsv);
 
         $errorRes = $this->actingAs($this->admin)->post(route('vendors.import-csv'), [
@@ -178,8 +178,8 @@ class IcsAndCsvExchangeTest extends TestCase
 
         // 日本語表記・内部キー混在の正常CSVインポート（10列・レンタルは数量99指定でもnull正規化）
         $validCsv = "ID,備品名,規格・寸法,区分,持ち出しルール,保有数量,単位,概数フラグ,定常保管場所,備考\n"
-            . ",CSV登録テント,1.5k×2k,イベント会社レンタル,班長限定,,張,0,番所倉庫,業者搬入\n"
-            . ",CSV登録コーン,,committee,free,30,本,1,番所地下倉庫,予備分\n";
+            .",CSV登録テント,1.5k×2k,イベント会社レンタル,班長限定,,張,0,番所倉庫,業者搬入\n"
+            .",CSV登録コーン,,committee,free,30,本,1,番所地下倉庫,予備分\n";
         $validFile = UploadedFile::fake()->createWithContent('equipments.csv', $validCsv);
 
         // 一般ユーザー (userロール) には作成権限がないため 403
@@ -214,7 +214,7 @@ class IcsAndCsvExchangeTest extends TestCase
 
         // 列数不足（旧9列形式）はエラーとして拒否されること
         $shortColCsv = "ID,備品名,区分,持ち出しルール,基準数量,単位,概数フラグ,定常保管場所,備考\n"
-            . ",旧形式資材,committee,free,5,個,0,番所倉庫,\n";
+            .",旧形式資材,committee,free,5,個,0,番所倉庫,\n";
         $this->actingAs($this->admin)->post(route('equipments.import-csv'), [
             'csv_file' => UploadedFile::fake()->createWithContent('equipments_short.csv', $shortColCsv),
         ])->assertSessionHasErrors('csv_file');
@@ -222,8 +222,8 @@ class IcsAndCsvExchangeTest extends TestCase
 
         // 未登録の拠点名を含むCSVはバリデーションエラーとなり全体ロールバックされること
         $unknownLocationCsv = "ID,備品名,規格・寸法,区分,持ち出しルール,保有数量,単位,概数フラグ,定常保管場所,備考\n"
-            . ",ロールバック予定機材,,committee,free,10,個,0,番所倉庫,\n"
-            . ",未登録拠点機材,,committee,free,5,個,0,存在しない倉庫,\n";
+            .",ロールバック予定機材,,committee,free,10,個,0,番所倉庫,\n"
+            .",未登録拠点機材,,committee,free,5,個,0,存在しない倉庫,\n";
         $unknownLocationRes = $this->actingAs($this->admin)->post(route('equipments.import-csv'), [
             'csv_file' => UploadedFile::fake()->createWithContent('equipments_unknown_loc.csv', $unknownLocationCsv),
         ]);
@@ -232,12 +232,52 @@ class IcsAndCsvExchangeTest extends TestCase
 
         // 自前保有の数量エラー行を含む場合は全体ロールバック
         $invalidCsv = "ID,備品名,規格・寸法,区分,持ち出しルール,保有数量,単位,概数フラグ,定常保管場所,備考\n"
-            . ",ロールバック予定機材,,committee,free,10,個,0,番所倉庫,\n"
-            . ",数量不正機材,,committee,free,0,個,0,番所倉庫,\n";
+            .",ロールバック予定機材,,committee,free,10,個,0,番所倉庫,\n"
+            .",数量不正機材,,committee,free,0,個,0,番所倉庫,\n";
         $errorRes = $this->actingAs($this->admin)->post(route('equipments.import-csv'), [
             'csv_file' => UploadedFile::fake()->createWithContent('equipments_invalid.csv', $invalidCsv),
         ]);
         $errorRes->assertSessionHasErrors('csv_file');
         $this->assertDatabaseMissing('equipments', ['name' => 'ロールバック予定機材']);
+    }
+
+    /**
+     * 共通CSVセキュリティ基盤により、出店者CSVおよび資機材CSV取込で数式インジェクション・NULLバイト・HTML混入が拒否されること
+     */
+    public function test_vendor_and_equipment_csv_imports_enforce_shared_security_checks(): void
+    {
+        // 出店者CSVでの数式インジェクション・HTML混入拒否
+        $maliciousVendorCsv = "出展・出店者名,窓口担当者,連絡先,特記事項・備考\n"
+            ."=CMD|' /C calc'!A0,山田太郎,090-1111-2222,テスト\n";
+        $this->actingAs($this->admin)
+            ->post(route('vendors.import-csv'), [
+                'csv_file' => UploadedFile::fake()->createWithContent('evil_vendor.csv', $maliciousVendorCsv),
+            ])
+            ->assertSessionHasErrors('csv_file');
+
+        $htmlVendorCsv = "出展・出店者名,窓口担当者,連絡先,特記事項・備考\n"
+            ."<script>alert(1)</script>,山田太郎,090-1111-2222,テスト\n";
+        $this->actingAs($this->admin)
+            ->post(route('vendors.import-csv'), [
+                'csv_file' => UploadedFile::fake()->createWithContent('html_vendor.csv', $htmlVendorCsv),
+            ])
+            ->assertSessionHasErrors('csv_file');
+
+        // 資機材CSVでのNULLバイト偽装・数式インジェクション拒否
+        $nullByteEquipCsv = "ID,備品名,規格・寸法,区分,持ち出しルール,保有数量,単位,概数フラグ,定常保管場所,備考\n"
+            .",テスト\x00機材,,committee,free,5,個,0,,\n";
+        $this->actingAs($this->admin)
+            ->post(route('equipments.import-csv'), [
+                'csv_file' => UploadedFile::fake()->createWithContent('null_equip.csv', $nullByteEquipCsv),
+            ])
+            ->assertSessionHasErrors('csv_file');
+
+        $formulaEquipCsv = "ID,備品名,規格・寸法,区分,持ち出しルール,保有数量,単位,概数フラグ,定常保管場所,備考\n"
+            .",=SUM(1;2),,committee,free,5,個,0,,\n";
+        $this->actingAs($this->admin)
+            ->post(route('equipments.import-csv'), [
+                'csv_file' => UploadedFile::fake()->createWithContent('formula_equip.csv', $formulaEquipCsv),
+            ])
+            ->assertSessionHasErrors('csv_file');
     }
 }

@@ -13,7 +13,17 @@ use App\Http\Controllers\EquipmentLogisticsPatternStepController;
 use App\Http\Controllers\EquipmentLogisticsPlanController;
 use App\Http\Controllers\EquipmentLogisticsTimelineController;
 use App\Http\Controllers\FeatureSettingController;
+use App\Http\Controllers\FestivalEditionController;
 use App\Http\Controllers\GlobalSearchController;
+use App\Http\Controllers\GozaApplicationController;
+use App\Http\Controllers\GozaApplicationImportController;
+use App\Http\Controllers\GozaCheckinController;
+use App\Http\Controllers\GozaEquipmentSummaryController;
+use App\Http\Controllers\GozaExtinguisherController;
+use App\Http\Controllers\GozaIncidentController;
+use App\Http\Controllers\GozaPricingController;
+use App\Http\Controllers\GozaReportController;
+use App\Http\Controllers\GozaSettlementController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LaneController;
 use App\Http\Controllers\LanePrintController;
@@ -47,6 +57,8 @@ use App\Http\Controllers\TimetableTaskController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VendorController;
 use App\Http\Controllers\VendorCsvController;
+use App\Http\Controllers\VendorEvaluationController;
+use App\Http\Controllers\VendorRelationController;
 use Illuminate\Support\Facades\Route;
 
 // 1. トップページ
@@ -214,6 +226,32 @@ Route::middleware('auth')->group(function () {
         Route::post('timetables/{timetable}/layouts/booths', [SiteLayoutController::class, 'storeBooth'])->name('timetables.layouts.booths.store');
         Route::put('timetables/{timetable}/layouts/booths/{item}', [SiteLayoutController::class, 'updateBooth'])->name('timetables.layouts.booths.update');
         Route::delete('timetables/{timetable}/layouts/booths/{item}', [SiteLayoutController::class, 'destroyBooth'])->name('timetables.layouts.booths.destroy');
+        Route::post('timetables/{timetable}/layouts/copy-from', [SiteLayoutController::class, 'copyFrom'])->name('timetables.layouts.copy-from');
+
+        // ござ市 消火器算定・配置制約チェック (Goza Extinguisher Allocations)
+        Route::get('timetables/{timetable}/goza/extinguishers', [GozaExtinguisherController::class, 'index'])->name('timetables.goza.extinguishers.index');
+        Route::post('timetables/{timetable}/goza/extinguishers/recalculate', [GozaExtinguisherController::class, 'recalculate'])->name('timetables.goza.extinguishers.recalculate');
+        Route::post('timetables/{timetable}/goza/extinguishers/pair', [GozaExtinguisherController::class, 'pair'])->name('timetables.goza.extinguishers.pair');
+        Route::post('timetables/{timetable}/goza/extinguishers/{gozaExtinguisherAllocation}/split', [GozaExtinguisherController::class, 'split'])->name('timetables.goza.extinguishers.split');
+        Route::patch('timetables/{timetable}/goza/extinguishers/{gozaExtinguisherAllocation}', [GozaExtinguisherController::class, 'update'])->name('timetables.goza.extinguishers.update');
+
+        // ござ市 当日受付・設営巡回・インシデント記録 (Goza Day Operations)
+        Route::get('timetables/{timetable}/goza/checkin', [GozaCheckinController::class, 'index'])->name('timetables.goza.checkin.index');
+        Route::post('timetables/{timetable}/goza/checkin/{application}', [GozaCheckinController::class, 'update'])->name('timetables.goza.checkin.update')->withoutScopedBindings();
+        Route::post('timetables/{timetable}/goza/checkin/{application}/handovers', [GozaCheckinController::class, 'updateHandovers'])->name('timetables.goza.checkin.handovers')->withoutScopedBindings();
+        Route::get('timetables/{timetable}/goza/setup-patrol', [GozaCheckinController::class, 'setupPatrol'])->name('timetables.goza.setup-patrol.index');
+        Route::post('timetables/{timetable}/goza/setup-patrol/{application}/check', [GozaCheckinController::class, 'updateSetupCheck'])->name('timetables.goza.setup-patrol.check')->withoutScopedBindings();
+        Route::post('timetables/{timetable}/goza/setup-patrol/extinguishers/{gozaExtinguisherAllocation}', [GozaCheckinController::class, 'updateExtinguisherDistribution'])->name('timetables.goza.setup-patrol.extinguishers');
+        Route::get('timetables/{timetable}/goza/incidents', [GozaIncidentController::class, 'index'])->name('timetables.goza.incidents.index');
+        Route::post('timetables/{timetable}/goza/incidents', [GozaIncidentController::class, 'store'])->name('timetables.goza.incidents.store');
+        Route::delete('timetables/{timetable}/goza/incidents/{gozaIncident}', [GozaIncidentController::class, 'destroy'])->name('timetables.goza.incidents.destroy');
+
+        // ござ市 各種帳票出力 (Goza Reports: Permits, Health Center, Fire Dept, Reception Ledger)
+        Route::get('timetables/{timetable}/goza/reports/permits-pdf', [GozaReportController::class, 'permitsPdf'])->name('timetables.goza.reports.permits-pdf');
+        Route::get('timetables/{timetable}/goza/reports/health-center-pdf', [GozaReportController::class, 'healthCenterPdf'])->name('timetables.goza.reports.health-center-pdf');
+        Route::get('timetables/{timetable}/goza/reports/fire-department-pdf', [GozaReportController::class, 'fireDepartmentPdf'])->name('timetables.goza.reports.fire-department-pdf');
+        Route::get('timetables/{timetable}/goza/reports/reception-ledger-pdf', [GozaReportController::class, 'receptionLedgerPdf'])->name('timetables.goza.reports.reception-ledger-pdf');
+        Route::get('timetables/{timetable}/goza/reports/reception-ledger-csv', [GozaReportController::class, 'receptionLedgerCsv'])->name('timetables.goza.reports.reception-ledger-csv');
 
         // 白地図マッピングエディタ (Site Map Editor)
         Route::get('timetables/{timetable}/site-maps/editor', [SiteMapController::class, 'editor'])->name('timetables.site-maps.editor');
@@ -254,10 +292,54 @@ Route::middleware('auth')->group(function () {
         Route::delete('timetables/{timetable}/cone-maps/callouts/{coneMapCallout}', [ConeMapPlacementController::class, 'destroyCallout'])->name('timetables.cone-maps.callouts.destroy');
     });
 
-    // 出展・出店者マスター管理 (Vendors)
+    // 出展・出店者マスター管理 (Vendors + 評価履歴 + 相性・配置関係)
     Route::get('vendors/export-csv', [VendorCsvController::class, 'export'])->name('vendors.export-csv');
     Route::post('vendors/import-csv', [VendorCsvController::class, 'import'])->name('vendors.import-csv');
     Route::resource('vendors', VendorController::class)->except(['create', 'show', 'edit']);
+    Route::post('vendors/{vendor}/evaluations', [VendorEvaluationController::class, 'store'])->name('vendors.evaluations.store');
+    Route::delete('vendors/{vendor}/evaluations/{evaluation}', [VendorEvaluationController::class, 'destroy'])->name('vendors.evaluations.destroy');
+    Route::post('vendors/{vendor}/relations', [VendorRelationController::class, 'store'])->name('vendors.relations.store');
+    Route::delete('vendors/{vendor}/relations/{relation}', [VendorRelationController::class, 'destroy'])->name('vendors.relations.destroy');
+
+    // 開催回次管理 (Festival Editions)
+    Route::resource('festival-editions', FestivalEditionController::class)->except(['create', 'show', 'edit']);
+
+    // ござ市 随時改定料金・貸出単価マスター管理 (Goza Pricing)
+    Route::prefix('goza/pricing')->name('goza.pricing.')->group(function () {
+        Route::get('/', [GozaPricingController::class, 'index'])->name('index');
+        Route::put('fees/{feeMaster}', [GozaPricingController::class, 'updateFeeMaster'])->name('fees.update');
+        Route::post('rentals', [GozaPricingController::class, 'storeRentalItem'])->name('rentals.store');
+        Route::put('rentals/{rentalItem}', [GozaPricingController::class, 'updateRentalItem'])->name('rentals.update');
+        Route::delete('rentals/{rentalItem}', [GozaPricingController::class, 'destroyRentalItem'])->name('rentals.destroy');
+        Route::put('settings/{setting}', [GozaPricingController::class, 'updatePricingSetting'])->name('settings.update');
+    });
+
+    // ござ市 申込台帳・28項目CSV取込・審査・通知 (Goza Applications)
+    Route::prefix('goza/applications')->name('goza.applications.')->group(function () {
+        Route::get('import', [GozaApplicationImportController::class, 'index'])->name('import');
+        Route::post('import/preview', [GozaApplicationImportController::class, 'preview'])->name('import.preview');
+        Route::post('import/commit', [GozaApplicationImportController::class, 'commit'])->name('import.commit');
+        Route::get('/', [GozaApplicationController::class, 'index'])->name('index');
+        Route::post('/', [GozaApplicationController::class, 'store'])->name('store');
+        Route::put('{application}', [GozaApplicationController::class, 'update'])->name('update');
+        Route::patch('{application}/review', [GozaApplicationController::class, 'review'])->name('review');
+        Route::delete('{application}', [GozaApplicationController::class, 'destroy'])->name('destroy');
+    });
+
+    // ござ市 貸出備品確定集計・レンタル発注・搬出入連携 (Goza Equipment Summary)
+    Route::prefix('goza/equipments')->name('goza.equipments.')->group(function () {
+        Route::get('/', [GozaEquipmentSummaryController::class, 'index'])->name('summary');
+        Route::get('rental-order/csv', [GozaEquipmentSummaryController::class, 'exportRentalOrderCsv'])->name('rental-order.csv');
+        Route::get('rental-order/pdf', [GozaEquipmentSummaryController::class, 'downloadRentalOrderPdf'])->name('rental-order.pdf');
+        Route::post('sync-logistics', [GozaEquipmentSummaryController::class, 'syncLogistics'])->name('sync-logistics');
+    });
+
+    // ござ市 事後収支集計・年度評価確定 (Goza Settlement & Evaluation)
+    Route::prefix('goza/settlement')->name('goza.settlement.')->group(function () {
+        Route::get('/', [GozaSettlementController::class, 'index'])->name('index');
+        Route::get('export-csv', [GozaReportController::class, 'settlementCsv'])->name('export-csv');
+        Route::post('evaluations', [GozaSettlementController::class, 'bulkSaveEvaluations'])->name('evaluations.bulk-save');
+    });
 
     Route::resource('location-types', LocationTypeController::class)->except(['create', 'show', 'edit']);
 

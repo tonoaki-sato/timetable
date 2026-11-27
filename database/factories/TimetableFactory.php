@@ -19,6 +19,7 @@ class TimetableFactory extends Factory
     public function definition(): array
     {
         return [
+            'festival_edition_id' => null,
             'target_date' => fake()->unique()->date(),
             'name' => fake()->randomElement([
                 '前日設営・交通予告看板配置',
@@ -29,6 +30,7 @@ class TimetableFactory extends Factory
             'description' => fake()->realText(50),
             'start_time' => '08:00:00',
             'end_time' => '18:00:00',
+            'goza_reception_start_time' => '09:00:00',
             'status' => 'active',
             'road_periods' => [
                 ['start_time' => '10:00', 'end_time' => '18:00', 'label' => '通行止め', 'status' => 'closed'],

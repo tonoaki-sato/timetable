@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\GozaRentalItemFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+#[Fillable([
+    'equipment_id',
+    'name',
+    'unit_price',
+    'unit_pack_size',
+    'unit_label',
+    'description',
+    'is_active',
+    'display_order',
+    'revised_at',
+    'revision_note',
+])]
+class GozaRentalItem extends Model
+{
+    /** @use HasFactory<GozaRentalItemFactory> */
+    use HasFactory;
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'equipment_id' => 'integer',
+            'unit_price' => 'integer',
+            'unit_pack_size' => 'integer',
+            'is_active' => 'boolean',
+            'display_order' => 'integer',
+            'revised_at' => 'date',
+        ];
+    }
+
+    public function equipment(): BelongsTo
+    {
+        return $this->belongsTo(Equipment::class, 'equipment_id');
+    }
+
+    public function applicationEquipments(): HasMany
+    {
+        return $this->hasMany(GozaApplicationEquipment::class, 'goza_rental_item_id');
+    }
+
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where('is_active', true);
+    }
+
+    public function scopeOrdered(Builder $query): Builder
+    {
+        return $query->orderBy('display_order')->orderBy('id');
+    }
+}

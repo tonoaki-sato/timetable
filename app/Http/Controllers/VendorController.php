@@ -27,10 +27,14 @@ class VendorController extends Controller
 
         $filter = VendorFilterDTO::fromArray($request->query());
         $vendors = $this->vendorService->paginateVendors($filter);
+        $options = $this->vendorService->getMasterSelectOptions();
 
         return view('vendors.index', [
             'vendors' => $vendors,
             'filter' => $filter,
+            'editions' => $options['editions'],
+            'allVendors' => $options['allVendors'],
+            'canViewSensitive' => $request->user()?->can('viewSensitive', Vendor::class) ?? false,
         ]);
     }
 
