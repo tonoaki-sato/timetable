@@ -9,7 +9,6 @@ use App\Models\LayoutArea;
 use App\Models\LayoutItem;
 use App\Models\LayoutMap;
 use App\Models\Timetable;
-use App\Models\Vendor;
 use Illuminate\Database\Seeder;
 
 class SiteLayoutSeeder extends Seeder
@@ -218,40 +217,20 @@ class SiteLayoutSeeder extends Seeder
             ]);
         }
 
-        // 4. 特設・企業ブース
-        // 複数ブース出店者（水浅青果: KC-03, A01, A03 の3ブースを出店）
-        $mizuasaVendor = Vendor::create([
-            'name' => '水浅青果',
-            'contact_person' => '水浅 太郎',
-            'contact' => '090-1234-1001',
-            'notes' => '北川Pでキッチンカー、メイン通りA列で青果直売および生搾り加工品の計3コマ出店。',
-        ]);
-
+        // 4. 特設・企業ブース（出店者マスター未紐付の枠として作成）
         // 北川駐車場（キッチンカー）
         $kitchenCars = [
-            ['code' => 'KC-01', 'name' => 'ハングリータイガー', 'items' => 'ハンバーグ・特製弁当', 'vendor' => null],
-            ['code' => 'KC-02', 'name' => '横浜屋', 'items' => '横浜ラーメン・餃子', 'vendor' => null],
-            ['code' => 'KC-03', 'name' => '水浅青果 (生搾りジュース)', 'items' => 'フレッシュフルーツジュース・生搾りドリンク', 'vendor' => $mizuasaVendor],
-            ['code' => 'KC-04', 'name' => '牽引車カフェ', 'items' => 'カフェラテ・焼き菓子', 'vendor' => null],
+            ['code' => 'KC-01', 'name' => 'ハングリータイガー', 'items' => 'ハンバーグ・特製弁当'],
+            ['code' => 'KC-02', 'name' => '横浜屋', 'items' => '横浜ラーメン・餃子'],
+            ['code' => 'KC-03', 'name' => '水浅青果 (生搾りジュース)', 'items' => 'フレッシュフルーツジュース・生搾りドリンク'],
+            ['code' => 'KC-04', 'name' => '牽引車カフェ', 'items' => 'カフェラテ・焼き菓子'],
         ];
         foreach ($kitchenCars as $idx => $kc) {
-            $vendorId = null;
-            if ($kc['vendor']) {
-                $vendorId = $kc['vendor']->id;
-            } else {
-                $vendor = Vendor::create([
-                    'name' => $kc['name'],
-                    'contact_person' => '企業出店担当者',
-                    'contact' => '090-0000-00'.str_pad((string) ($idx + 1), 2, '0', STR_PAD_LEFT),
-                ]);
-                $vendorId = $vendor->id;
-            }
-
             LayoutItem::create([
                 'layout_map_id' => $map->id,
                 'layout_area_id' => $areaKitagawa->id,
                 'item_type' => LayoutItemType::Booth,
-                'vendor_id' => $vendorId,
+                'vendor_id' => null,
                 'code' => $kc['code'],
                 'name' => $kc['name'],
                 'category' => BoothCategory::CorporateBooth->value,
@@ -265,26 +244,16 @@ class SiteLayoutSeeder extends Seeder
 
         // S&S前駐車場（体験・企業ブース）
         $ssBooths = [
-            ['code' => 'SS-01', 'name' => 'ミニバス体験スペース', 'category' => BoothCategory::SpecialEvent, 'store' => null, 'items' => 'フリースロー体験コーナー'],
-            ['code' => 'SS-02', 'name' => '横浜エデンの園', 'category' => BoothCategory::CorporateBooth, 'store' => '横浜エデンの園', 'items' => '福祉施設PR・オリジナルグッズ配布'],
-            ['code' => 'SS-03', 'name' => 'S&Sブース', 'category' => BoothCategory::CorporateBooth, 'store' => 'S&S', 'items' => '地域協賛企業PR・抽選会'],
+            ['code' => 'SS-01', 'name' => 'ミニバス体験スペース', 'category' => BoothCategory::SpecialEvent, 'items' => 'フリースロー体験コーナー'],
+            ['code' => 'SS-02', 'name' => '横浜エデンの園', 'category' => BoothCategory::CorporateBooth, 'items' => '福祉施設PR・オリジナルグッズ配布'],
+            ['code' => 'SS-03', 'name' => 'S&Sブース', 'category' => BoothCategory::CorporateBooth, 'items' => '地域協賛企業PR・抽選会'],
         ];
         foreach ($ssBooths as $idx => $sb) {
-            $vendorId = null;
-            if ($sb['store']) {
-                $vendor = Vendor::create([
-                    'name' => $sb['store'],
-                    'contact_person' => '協賛企業責任者',
-                    'contact' => '090-0000-01'.str_pad((string) ($idx + 1), 2, '0', STR_PAD_LEFT),
-                ]);
-                $vendorId = $vendor->id;
-            }
-
             LayoutItem::create([
                 'layout_map_id' => $map->id,
                 'layout_area_id' => $areaSS->id,
                 'item_type' => LayoutItemType::Booth,
-                'vendor_id' => $vendorId,
+                'vendor_id' => null,
                 'code' => $sb['code'],
                 'name' => $sb['name'],
                 'category' => $sb['category']->value,
@@ -372,156 +341,47 @@ class SiteLayoutSeeder extends Seeder
             30 => 'わいず前',
         ];
 
-        // A列 (A01〜A51)
+        // A列 (A01〜A51) — 空きコマ枠として生成
         for ($i = 1; $i <= 51; $i++) {
             $code = 'A'.str_pad((string) $i, 2, '0', STR_PAD_LEFT);
             $isCooking = in_array($i, $cookingA, true);
             $category = $isCooking ? BoothCategory::GozaOutdoorCooking : BoothCategory::GozaCookedFood;
             $landmark = $landmarkA[$i] ?? null;
 
-            // 代表的な出店者名
-            $storeName = match ($code) {
-                'A01' => '水浅青果',
-                'A03' => '水浅青果（加工品）',
-                'A04' => '横浜本陣 焼き鳥',
-                'A05' => 'もんじゃ衛門 屋台',
-                'A06' => '宿場スイーツ',
-                'A07' => 'クラフト工房 帷子',
-                'A09' => 'ホルモン焼き 宿場亭',
-                'A11' => '富士宮やきそば 遠州',
-                'A12' => '焼き鳥 鳥久',
-                'A14' => 'スイーツクレープ',
-                'A17' => 'たこ焼き 太閤',
-                'A19' => 'ソース焼きそば 浪花',
-                'A25' => 'メガネのサイグサ (クリーニング&調整)',
-                'A35' => '聖隷病院 健康相談ブース',
-                'A39' => 'スープカレー サニー',
-                'A41' => 'ふとん池田屋 (寝具フェア)',
-                'A42' => 'おもちゃのうえの (駄菓子・玩具)',
-                'A47' => '寺井ブース',
-                'A48' => 'オーバーカム',
-                default => ($i % 3 === 0 ? '宿場出店者 '.$code : null),
-            };
-
-            $vendorId = null;
-            $items = match ($code) {
-                'A01' => '新鮮野菜・旬の果物直売',
-                'A03' => '生搾りジュース・フルーツパフェ',
-                'A04' => '炭火焼き鳥・つくね串',
-                'A05' => '下町風もんじゃ焼き・鉄板スナック',
-                'A06' => '宿場特製大福・和スイーツ',
-                'A07' => '手作り革小物・和小物雑貨',
-                'A09' => '特製味噌ホルモン焼き',
-                'A11' => '富士宮焼きそば・富士山麓ソーセージ',
-                'A12' => '秘伝タレ焼き鳥・串焼き盛り合わせ',
-                'A14' => '焼きたてクレープ各種',
-                'A17' => '大玉たこ焼き',
-                'A19' => '大阪名物浪花焼きそば',
-                'A25' => 'メガネクリーニング・フレーム調整無料体験',
-                'A35' => '血圧測定・健康相談',
-                'A39' => 'スパイシースープカレー',
-                'A41' => '高級座布団・寝具特価フェア',
-                'A42' => '懐かしの駄菓子・昭和レトロ玩具',
-                'A47' => '地域物産品・特産加工品',
-                'A48' => '手作りアクセサリー・ワークショップ',
-                default => ($isCooking ? '温かい調理品・鉄板フード' : '加工食品または手芸品・物販'),
-            };
-
-            if ($code === 'A01' || $code === 'A03') {
-                $vendorId = $mizuasaVendor->id;
-            } elseif ($storeName) {
-                $vendor = Vendor::create([
-                    'name' => $storeName,
-                    'contact_person' => '出店担当 '.$code,
-                    'contact' => '090-1234-'.str_pad((string) (1000 + $i), 4, '0', STR_PAD_LEFT),
-                ]);
-                $vendorId = $vendor->id;
-            }
-
             LayoutItem::create([
                 'layout_map_id' => $map->id,
                 'layout_area_id' => $areaA->id,
                 'item_type' => LayoutItemType::Booth,
-                'vendor_id' => $vendorId,
+                'vendor_id' => null,
                 'code' => $code,
-                'name' => $storeName,
+                'name' => null,
                 'category' => $category->value,
                 'booth_type' => 'tent',
                 'status' => 'confirmed',
-                'notes' => $storeName ? $items : null,
+                'notes' => null,
                 'location_description' => $landmark,
                 'display_order' => 1000 + $i,
             ]);
         }
 
-        // B列 (B01〜B30)
+        // B列 (B01〜B30) — 空きコマ枠として生成
         for ($i = 1; $i <= 30; $i++) {
             $code = 'B'.str_pad((string) $i, 2, '0', STR_PAD_LEFT);
             $isCooking = in_array($i, $cookingB, true);
             $category = $isCooking ? BoothCategory::GozaOutdoorCooking : BoothCategory::GozaCookedFood;
             $landmark = $landmarkB[$i] ?? null;
 
-            $storeName = match ($code) {
-                'B01' => '宿場まつり本部案内所',
-                'B04' => '和菓子処 すずき',
-                'B05' => '牛串・豚バラ串処',
-                'B06' => '広島風お好み焼き',
-                'B07' => 'カレーハウス サン',
-                'B08' => 'リサイクル歌留多',
-                'B09' => '宿場フランクフルト',
-                'B10' => 'お好み焼き てっちゃん',
-                'B12' => 'はっこうショップ',
-                'B13' => '帷子珈琲',
-                'B14' => 'からあげ処 宿場',
-                'B15' => '炭火工房 鶏陣',
-                'B20' => '交通局 PRブース',
-                'B22' => '焼きそば 鈴屋',
-                'B26' => 'サロン・ド・カーム',
-                'B30' => 'わいず',
-                default => ($i % 3 === 0 ? '宿場出店者 '.$code : null),
-            };
-
-            $vendorId = null;
-            $items = match ($code) {
-                'B01' => '案内パンフレット配布・総合案内',
-                'B04' => '伝統和菓子・どら焼き・草餅',
-                'B05' => '厚切り牛串・豚バラ串焼き',
-                'B06' => '広島風お好み焼き',
-                'B07' => '特製欧風カレー・ナン',
-                'B08' => '昭和レトロ古着・リサイクル雑貨',
-                'B09' => 'ジャンボ宿場フランクフルト',
-                'B10' => '特製ソースお好み焼き・焼きそば',
-                'B12' => '特製発酵食品・味噌・甘酒',
-                'B13' => '自家焙煎ドリップ珈琲・珈琲豆販売',
-                'B14' => '秘伝タレ漬け込み鶏唐揚げ',
-                'B15' => '本格炭火地鶏焼き・手羽先',
-                'B20' => '交通安全グッズ配布・バス模型展示',
-                'B22' => '秘伝ソース焼きそば',
-                'B26' => 'ハンドケア体験・リラクゼーション',
-                'B30' => '季節のお惣菜・手作り弁当',
-                default => ($isCooking ? '温かい調理品・鉄板焼き' : '日用品・和菓子・珈琲豆'),
-            };
-
-            if ($storeName) {
-                $vendor = Vendor::create([
-                    'name' => $storeName,
-                    'contact_person' => '出店代表 '.$code,
-                    'contact' => '080-5678-'.str_pad((string) (1000 + $i), 4, '0', STR_PAD_LEFT),
-                ]);
-                $vendorId = $vendor->id;
-            }
-
             LayoutItem::create([
                 'layout_map_id' => $map->id,
                 'layout_area_id' => $areaB->id,
                 'item_type' => LayoutItemType::Booth,
-                'vendor_id' => $vendorId,
+                'vendor_id' => null,
                 'code' => $code,
-                'name' => $storeName,
+                'name' => null,
                 'category' => $category->value,
                 'booth_type' => 'tent',
                 'status' => 'confirmed',
-                'notes' => $storeName ? $items : null,
+                'notes' => null,
                 'location_description' => $landmark,
                 'display_order' => 2000 + $i,
             ]);
