@@ -114,7 +114,7 @@ class SiteMapService
         $zIndex = match ($shapeType) {
             'free_area' => 5,
             'area_note' => 8,
-            'water_supply' => 30,
+            'water_supply', 'toilet_paid', 'toilet_free', 'nursing_room' => 30,
             default => 10,
         };
 
@@ -269,6 +269,9 @@ class SiteMapService
             'kitchen_car' => 'ｷｯﾁﾝｶｰ',
             'free_area' => 'フリー',
             'water_supply' => '水',
+            'toilet_paid' => '100円トイレ',
+            'toilet_free' => 'トイレ',
+            'nursing_room' => '授乳室',
             'area_note' => '注記テキスト',
             default => '',
         };

@@ -67,13 +67,24 @@ class SiteMapPlacementTest extends TestCase
         $response->assertSee('通り標準ブース');
         $response->assertSee('通りテントブース');
         $response->assertSee('洗浄・手洗い設備');
+        $response->assertSee('100円トイレ');
+        $response->assertSee('トイレ');
+        $response->assertSee('授乳室');
         $response->assertSee('フリーエリア');
         $response->assertSee('プロパティ・インスペクタ');
         $response->assertSee('PDFダウンロード (A3 1/400)');
         $response->assertSee('data-shape-type="booth_standard"', false);
         $response->assertSee('data-shape-type="booth_with_tent"', false);
         $response->assertSee('data-shape-type="water_supply"', false);
+        $response->assertSee('data-shape-type="toilet_paid"', false);
+        $response->assertSee('data-shape-type="toilet_free"', false);
+        $response->assertSee('data-shape-type="nursing_room"', false);
         $response->assertSee('data-shape-type="free_area"', false);
+        $response->assertSee('site-layout-editor', false);
+
+        $content = $response->getContent();
+        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*src=)[^>]*>/i', $content);
+        $this->assertDoesNotMatchRegularExpression('/\sstyle\s*=/i', $content);
         $response->assertSee('btn-export-pdf', false);
         $response->assertSee('btn-pack-vert', false);
         $response->assertSee('insp-display-text', false);
@@ -656,5 +667,60 @@ class SiteMapPlacementTest extends TestCase
 
         $this->assertDatabaseHas('site_map_placements', ['id' => $p1->id]);
         $this->assertDatabaseMissing('site_map_placements', ['id' => $p2->id]);
+    }
+
+    /**
+     * 100円トイレ・トイレ・授乳室のAPI配置（初期値・z_index）と画面描画・A3ベクターPDF出力を検証
+     */
+    public function test_can_store_toilet_and_nursing_room_placements_with_defaults_and_export_pdf(): void
+    {
+        $targets = [
+            'toilet_paid' => ['text' => '100円トイレ', 'color' => 'blue', 'x' => 140.0, 'y' => 300.0],
+            'toilet_free' => ['text' => 'トイレ', 'color' => 'blue', 'x' => 170.0, 'y' => 300.0],
+            'nursing_room' => ['text' => '授乳室', 'color' => 'black', 'x' => 200.0, 'y' => 300.0],
+        ];
+
+        foreach ($targets as $shapeType => $expected) {
+            $res = $this->actingAs($this->user)
+                ->postJson(route('timetables.site-maps.placements.store', $this->timetable), [
+                    'shape_type' => $shapeType,
+                    'pos_x' => $expected['x'],
+                    'pos_y' => $expected['y'],
+                ]);
+
+            $res->assertStatus(201)
+                ->assertJson([
+                    'success' => true,
+                    'placement' => [
+                        'shape_type' => $shapeType,
+                        'display_text' => $expected['text'],
+                        'color_theme' => $expected['color'],
+                        'width' => '14.17',
+                        'height' => '14.17',
+                        'z_index' => 30,
+                    ],
+                ]);
+        }
+
+        // 配置済み状態でのエディタ画面描画＆厳格CSP検証
+        $editorRes = $this->actingAs($this->user)
+            ->get(route('timetables.site-maps.editor', $this->timetable));
+        $editorRes->assertStatus(200);
+        $editorRes->assertSee('toilet_paid');
+        $editorRes->assertSee('toilet_free');
+        $editorRes->assertSee('nursing_room');
+        $editorContent = $editorRes->getContent();
+        $this->assertDoesNotMatchRegularExpression('/onclick\s*=/i', $editorContent);
+        $this->assertDoesNotMatchRegularExpression('/onload\s*=/i', $editorContent);
+        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*src=)[^>]*>/i', $editorContent);
+
+        // 配置済み状態での A3 1/400 ベクターPDF出力検証
+        $pdfRes = $this->actingAs($this->user)
+            ->get(route('timetables.site-maps.pdf', $this->timetable));
+        $pdfRes->assertStatus(200);
+        $pdfRes->assertHeader('Content-Type', 'application/pdf');
+        $pdfContent = $pdfRes->getContent();
+        $this->assertStringStartsWith('%PDF-', $pdfContent);
+        $this->assertGreaterThan(20000, strlen($pdfContent));
     }
 }
