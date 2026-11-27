@@ -27,37 +27,17 @@ class EquipmentPresenter
     }
 
     /**
-     * フォーマット済み数量表示を取得（例: "約 60 本" または "5 台"）
+     * フォーマット済み数量表示を取得（例: "約 60 本" または "5 台"、レンタルなど数量未管理時は null）
      */
-    public function formattedQuantity(): string
+    public function formattedQuantity(): ?string
     {
+        if ($this->equipment->quantity === null) {
+            return null;
+        }
+
         $prefix = $this->equipment->is_approximate_quantity ? '約 ' : '';
 
         return $prefix.number_format((int) $this->equipment->quantity).' '.$this->equipment->unit;
-    }
-
-    /**
-     * フォーマット済みレンタル単価（税抜）を取得（例: "¥8,000"）
-     */
-    public function formattedUnitPrice(): ?string
-    {
-        if ($this->equipment->unit_price === null) {
-            return null;
-        }
-
-        return '¥'.number_format((int) $this->equipment->unit_price);
-    }
-
-    /**
-     * フォーマット済み参考小計（単価 × 基準数量）を取得（例: "¥168,000"）
-     */
-    public function formattedEstimatedSubtotal(): ?string
-    {
-        if ($this->equipment->unit_price === null) {
-            return null;
-        }
-
-        return '¥'.number_format((int) $this->equipment->unit_price * (int) $this->equipment->quantity);
     }
 
     /**
@@ -109,13 +89,10 @@ class EquipmentPresenter
             'checkout_rule_short_label' => $this->equipment->checkout_rule_enum->shortLabel(),
             'checkout_rule_icon' => $this->equipment->checkout_rule_enum->icon() ?? '',
             'checkout_rule_badge_classes' => $this->equipment->checkout_rule_enum->badgeClasses(),
-            'quantity' => (int) $this->equipment->quantity,
+            'quantity' => $this->equipment->quantity !== null ? (int) $this->equipment->quantity : null,
             'is_approximate_quantity' => (bool) $this->equipment->is_approximate_quantity,
             'unit' => $this->equipment->unit,
-            'formatted_quantity' => $this->formattedQuantity(),
-            'unit_price' => $this->equipment->unit_price,
-            'formatted_unit_price' => $this->formattedUnitPrice() ?? '',
-            'formatted_estimated_subtotal' => $this->formattedEstimatedSubtotal() ?? '',
+            'formatted_quantity' => $this->formattedQuantity() ?? '',
             'storage_location_id' => $this->equipment->storage_location_id,
             'storage_location_name' => $this->storageLocationName() ?? '',
             'storage_location_is_active' => $this->equipment->storageLocation ? (bool) $this->equipment->storageLocation->is_active : true,

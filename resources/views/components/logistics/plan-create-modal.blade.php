@@ -84,11 +84,11 @@
                             @foreach($equipments as $eq)
                                 <option value="{{ $eq->id }}"
                                     data-type="{{ $eq->type }}"
-                                    data-quantity="{{ $eq->quantity }}"
+                                    data-quantity="{{ $eq->quantity ?? '' }}"
                                     data-is-rental="{{ $eq->type_enum === \App\Enums\EquipmentType::Rental ? '1' : '0' }}"
                                     data-plans-count="{{ $eq->plans->count() }}"
                                     data-apply-template-url="{{ route('timetables.logistics.apply-template', [$timetable, $eq]) }}">
-                                    {{ $eq->type_enum->icon() }} {{ $eq->name }}（{{ $eq->presenter()->formattedQuantity() }} / {{ $eq->type_enum->shortLabel() }}・登録済 {{ $eq->plans->count() }}件）
+                                    {{ $eq->type_enum->icon() }} {{ $eq->name }}（@if($eq->presenter()->formattedQuantity()){{ $eq->presenter()->formattedQuantity() }} / @endif{{ $eq->type_enum->shortLabel() }}・登録済 {{ $eq->plans->count() }}件）
                                 </option>
                             @endforeach
                         </select>

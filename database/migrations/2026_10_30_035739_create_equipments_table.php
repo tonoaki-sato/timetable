@@ -17,10 +17,9 @@ return new class extends Migration
             $table->string('specification', 100)->nullable()->comment('規格・寸法（例: 1.5k×2k, 1800×600 H700, 3kVA等）');
             $table->string('type', 30)->default('committee')->comment('資材区分: committee(委員会管理), rental(レンタル), personal(私物)');
             $table->string('checkout_rule', 30)->default('free')->comment('持出ルール: free, permission_required, leader_only');
-            $table->integer('quantity')->default(1)->comment('数量（基準数値）');
+            $table->integer('quantity')->nullable()->default(null)->comment('保有数量（自前・私物の基準数値。レンタル時はNULL）');
             $table->boolean('is_approximate_quantity')->default(false)->comment('概数管理フラグ（true: 約○個として扱う）');
             $table->string('unit', 20)->default('個')->comment('単位（本・台・張・セット・一式等）');
-            $table->unsignedInteger('unit_price')->nullable()->comment('レンタル単価・税抜（円）');
             $table->foreignId('storage_location_id')
                 ->nullable()
                 ->constrained('locations')

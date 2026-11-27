@@ -42,11 +42,15 @@ class UpdateEquipmentRequest extends FormRequest
             $merged['specification'] = $trimmedSpecification === '' ? null : $trimmedSpecification;
         }
 
-        if ($this->input('unit_price') === '') {
-            $merged['unit_price'] = null;
+        if ($this->input('quantity') === '') {
+            $merged['quantity'] = null;
         }
 
-        if ($this->input('type') === 'rental' || $this->input('storage_location_id') === '') {
+        if ($this->input('type') === 'rental') {
+            $merged['quantity'] = null;
+            $merged['is_approximate_quantity'] = false;
+            $merged['storage_location_id'] = null;
+        } elseif ($this->input('storage_location_id') === '') {
             $merged['storage_location_id'] = null;
         }
 

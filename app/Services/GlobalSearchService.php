@@ -135,7 +135,7 @@ class GlobalSearchService
                         title: $equipment->name,
                         subtitle: $subtitle !== '' ? $subtitle : '機材・備品台帳',
                         url: route('equipments.index', ['keyword' => $equipment->name]),
-                        badge: $equipment->presenter()->formattedQuantity(),
+                        badge: $equipment->presenter()->formattedQuantity() ?? "単位: {$equipment->unit}",
                     ))->toArray();
                 })
                 ->values()

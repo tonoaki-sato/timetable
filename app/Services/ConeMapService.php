@@ -832,7 +832,9 @@ class ConeMapService
         $equipments = $this->repository->getInventoryEquipments();
 
         $matchEquipment = static function (callable $predicate) use ($equipments): array {
-            $matched = $equipments->filter($predicate);
+            $matched = $equipments->filter(
+                static fn (Equipment $e): bool => $e->quantity !== null && $predicate($e)
+            );
             if ($matched->isEmpty()) {
                 return [
                     'registered' => false,

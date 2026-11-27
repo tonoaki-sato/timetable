@@ -21,7 +21,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'quantity',
     'is_approximate_quantity',
     'unit',
-    'unit_price',
     'storage_location_id',
     'description',
     'display_order',
@@ -59,7 +58,6 @@ class Equipment extends Model
         return [
             'quantity' => 'integer',
             'is_approximate_quantity' => 'boolean',
-            'unit_price' => 'integer',
             'storage_location_id' => 'integer',
             'display_order' => 'integer',
         ];

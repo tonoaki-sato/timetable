@@ -150,9 +150,11 @@
                                                     {{ $equipment->name }}
                                                 </a>
                                             </div>
-                                            <span class="font-mono text-slate-600 text-[11px] font-medium shrink-0">
-                                                {{ $equipment->presenter()->formattedQuantity() }}
-                                            </span>
+                                            @if($equipment->presenter()->formattedQuantity())
+                                                <span class="font-mono text-slate-600 text-[11px] font-medium shrink-0">
+                                                    {{ $equipment->presenter()->formattedQuantity() }}
+                                                </span>
+                                            @endif
                                         </div>
 
                                         <div class="flex items-center justify-between text-[10px] text-slate-500">

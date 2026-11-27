@@ -460,6 +460,11 @@ class ConeMapEditorTest extends TestCase
             'is_approximate_quantity' => false,
             'unit' => '台',
         ]);
+        // 数量を持たないレンタル資材（ウエイト等）は在庫比較の0扱い警告に混入しないこと
+        Equipment::factory()->rental()->create([
+            'name' => 'ウエイト',
+            'unit' => '個',
+        ]);
 
         // コーン3個・A型バリケード2台を配置して在庫超過状態を作る
         for ($i = 0; $i < 3; $i++) {

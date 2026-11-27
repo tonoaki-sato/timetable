@@ -172,7 +172,7 @@ class EquipmentLogisticsPlanTest extends TestCase
      */
     public function test_plan_formatted_quantity_with_note_only(): void
     {
-        $equipment = Equipment::factory()->rental()->create([
+        $equipment = Equipment::factory()->committee()->create([
             'name' => 'カラーコーン一式',
             'quantity' => 60,
             'is_approximate_quantity' => true,
@@ -186,6 +186,37 @@ class EquipmentLogisticsPlanTest extends TestCase
         ]);
 
         $this->assertSame('通行止め用分', $plan->presenter()->formattedQuantity());
+    }
+
+    /**
+     * 数量を持たないレンタル資材へパターン適用した場合、計画ステップの数量がnullで作成されること
+     */
+    public function test_apply_pattern_for_rental_equipment_with_null_quantity(): void
+    {
+        $pattern = EquipmentLogisticsPattern::factory()->create([
+            'name' => 'レンタル標準パターン',
+            'target_type' => 'rental',
+        ]);
+        $pattern->steps()->create([
+            'display_order' => 10,
+            'day_phase' => 'pre_day',
+            'action_type' => 'vendor_receive',
+            'title' => '業者納品受取',
+            'from_location' => '業者',
+            'to_location' => '番所前スペース',
+            'operator_type' => 'committee',
+            'witness_required' => true,
+        ]);
+
+        $rentalEquipment = Equipment::factory()->rental()->create([
+            'name' => 'パイプテント【天幕カラー】',
+            'unit' => '張',
+        ]);
+
+        $count = $this->service->applyPattern($rentalEquipment, $pattern);
+        $this->assertSame(1, $count);
+        $plan = $rentalEquipment->plans()->firstOrFail();
+        $this->assertNull($plan->quantity);
     }
 
     /**

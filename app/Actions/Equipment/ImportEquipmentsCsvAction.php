@@ -64,8 +64,8 @@ class ImportEquipmentsCsvAction
         foreach ($dataRows as $index => $row) {
             $lineNumber = $hasHeader ? $index + 2 : $index + 1;
 
-            if (count($row) < 11) {
-                $errors[] = "{$lineNumber}行目: 列数が不足しています（11列形式のCSVを指定してください）。";
+            if (count($row) < 10) {
+                $errors[] = "{$lineNumber}行目: 列数が不足しています（10列形式のCSVを指定してください）。";
 
                 continue;
             }
@@ -75,18 +75,21 @@ class ImportEquipmentsCsvAction
             $specification = $rawSpecification !== '' ? $rawSpecification : null;
             $normalizedType = $this->normalizeType((string) ($row[3] ?? ''));
             $normalizedRule = $this->normalizeCheckoutRule((string) ($row[4] ?? ''));
-            $rawQuantity = $row[5] ?? '';
+            $rawQuantity = trim((string) ($row[5] ?? ''));
             $unit = ($row[6] ?? '') !== '' ? (string) $row[6] : '個';
-            $rawUnitPrice = trim((string) ($row[7] ?? ''));
-            $unitPrice = $rawUnitPrice === ''
+            $approx = $this->normalizeBoolean((string) ($row[7] ?? ''));
+            $rawStorage = trim((string) ($row[8] ?? ''));
+            $description = ($row[9] ?? '') !== '' ? (string) $row[9] : null;
+
+            $isRental = $normalizedType === EquipmentType::Rental->value;
+            $quantity = $isRental
                 ? null
-                : (preg_match('/^-?\d+$/', $rawUnitPrice) === 1 ? (int) $rawUnitPrice : $rawUnitPrice);
-            $approx = $this->normalizeBoolean((string) ($row[8] ?? ''));
-            $rawStorage = trim((string) ($row[9] ?? ''));
-            $description = ($row[10] ?? '') !== '' ? (string) $row[10] : null;
+                : ($rawQuantity === ''
+                    ? null
+                    : (preg_match('/^-?\d+$/', $rawQuantity) === 1 ? (int) $rawQuantity : $rawQuantity));
 
             $storageError = null;
-            if ($normalizedType === EquipmentType::Rental->value || $rawStorage === '') {
+            if ($isRental || $rawStorage === '') {
                 $storageLocationId = null;
             } elseif (array_key_exists($rawStorage, $locationIdByName)) {
                 $storageLocationId = $locationIdByName[$rawStorage];
@@ -100,10 +103,9 @@ class ImportEquipmentsCsvAction
                 'specification' => $specification,
                 'type' => $normalizedType,
                 'checkout_rule' => $normalizedRule,
-                'quantity' => is_numeric($rawQuantity) ? (int) $rawQuantity : $rawQuantity,
+                'quantity' => $quantity,
                 'unit' => $unit,
-                'unit_price' => $unitPrice,
-                'is_approximate_quantity' => $approx,
+                'is_approximate_quantity' => $isRental ? false : $approx,
                 'storage_location_id' => $storageLocationId,
                 'description' => $description,
             ];
