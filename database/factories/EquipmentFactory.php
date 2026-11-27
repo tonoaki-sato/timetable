@@ -25,11 +25,13 @@ class EquipmentFactory extends Factory
 
         return [
             'name' => fake()->randomElement(['カラーコーン', '足踏み式給水設備', 'パイプテント 2K×3K', 'ござ市用テント', '折りたたみ大型台車', '放送設備一式']),
+            'specification' => null,
             'type' => $isCommittee ? 'committee' : 'rental',
             'checkout_rule' => 'free',
             'quantity' => fake()->numberBetween(2, 60),
             'is_approximate_quantity' => false,
             'unit' => fake()->randomElement(['個', '本', '張', '台', '組', '式']),
+            'unit_price' => $isCommittee ? null : fake()->randomElement([300, 500, 1200, 3000, 8000, 10000]),
             'storage_location_id' => null,
             'description' => fake()->optional()->sentence(),
             'display_order' => fake()->numberBetween(1, 100),
@@ -44,6 +46,7 @@ class EquipmentFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'type' => 'committee',
+            'unit_price' => null,
             'storage_location_id' => null,
         ]);
     }
@@ -66,6 +69,7 @@ class EquipmentFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'type' => 'personal',
+            'unit_price' => null,
             'storage_location_id' => null,
             'checkout_rule' => 'leader_only',
         ]);

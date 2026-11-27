@@ -15,8 +15,10 @@ function initEquipmentDetailModal() {
     if (!modal) return;
 
     const nameEl = document.getElementById('detail-equipment-name');
+    const specEl = document.getElementById('detail-equipment-specification');
     const typeEl = document.getElementById('detail-equipment-type');
     const quantityEl = document.getElementById('detail-equipment-quantity');
+    const unitPriceEl = document.getElementById('detail-equipment-unit-price');
     const ruleEl = document.getElementById('detail-equipment-checkout-rule');
     const storageEl = document.getElementById('detail-equipment-storage');
     const descriptionEl = document.getElementById('detail-equipment-description');
@@ -30,6 +32,7 @@ function initEquipmentDetailModal() {
         if (!payload || typeof payload !== 'object') return;
 
         if (nameEl) nameEl.textContent = payload.name || '—';
+        if (specEl) specEl.textContent = payload.specification || '—';
 
         if (typeEl) {
             const icon = payload.type_icon ? `${payload.type_icon} ` : '';
@@ -38,6 +41,17 @@ function initEquipmentDetailModal() {
         }
 
         if (quantityEl) quantityEl.textContent = payload.formatted_quantity || '—';
+
+        if (unitPriceEl) {
+            if (payload.formatted_unit_price) {
+                const subtotalText = payload.formatted_estimated_subtotal
+                    ? `（参考小計: ${payload.formatted_estimated_subtotal}）`
+                    : '';
+                unitPriceEl.textContent = `${payload.formatted_unit_price}${subtotalText}`;
+            } else {
+                unitPriceEl.textContent = '—';
+            }
+        }
 
         if (ruleEl) {
             const ruleIcon = payload.checkout_rule_icon ? `${payload.checkout_rule_icon} ` : '';
@@ -98,9 +112,11 @@ function initEquipmentFormModal() {
     const submitBtn = document.getElementById('equipment-form-submit-btn');
 
     const nameInput = document.getElementById('equipment_name');
+    const specInput = document.getElementById('equipment_specification');
     const typeSelect = document.getElementById('equipment_type');
     const quantityInput = document.getElementById('equipment_quantity');
     const unitInput = document.getElementById('equipment_unit');
+    const unitPriceInput = document.getElementById('equipment_unit_price');
     const approxCheckbox = document.getElementById('equipment_is_approximate_quantity');
     const checkoutRuleSelect = document.getElementById('equipment_checkout_rule');
     const storageSelect = document.getElementById('storage_location_id');
@@ -167,9 +183,11 @@ function initEquipmentFormModal() {
             if (submitBtn) submitBtn.textContent = '備品を登録する';
 
             if (nameInput) nameInput.value = '';
+            if (specInput) specInput.value = '';
             if (typeSelect) typeSelect.value = 'committee';
             if (quantityInput) quantityInput.value = '1';
             if (unitInput) unitInput.value = '個';
+            if (unitPriceInput) unitPriceInput.value = '';
             if (approxCheckbox) approxCheckbox.checked = false;
             if (checkoutRuleSelect) checkoutRuleSelect.value = 'free';
             if (storageSelect) storageSelect.value = '';
@@ -203,9 +221,15 @@ function initEquipmentFormModal() {
 
             const equipmentType = payload.type || 'committee';
             if (nameInput) nameInput.value = payload.name || '';
+            if (specInput) specInput.value = payload.specification || '';
             if (typeSelect) typeSelect.value = equipmentType;
             if (quantityInput) quantityInput.value = String(payload.quantity ?? 1);
             if (unitInput) unitInput.value = payload.unit || '個';
+            if (unitPriceInput) {
+                unitPriceInput.value = payload.unit_price !== null && payload.unit_price !== undefined
+                    ? String(payload.unit_price)
+                    : '';
+            }
             if (approxCheckbox) approxCheckbox.checked = Boolean(payload.is_approximate_quantity);
             if (checkoutRuleSelect) checkoutRuleSelect.value = payload.checkout_rule || 'free';
             if (descriptionTextarea) descriptionTextarea.value = payload.description || '';

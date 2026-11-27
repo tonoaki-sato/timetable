@@ -64,20 +64,26 @@ class ImportEquipmentsCsvAction
         foreach ($dataRows as $index => $row) {
             $lineNumber = $hasHeader ? $index + 2 : $index + 1;
 
-            if (count($row) < 9) {
-                $errors[] = "{$lineNumber}行目: 列数が不足しています（9列形式のCSVを指定してください）。";
+            if (count($row) < 11) {
+                $errors[] = "{$lineNumber}行目: 列数が不足しています（11列形式のCSVを指定してください）。";
 
                 continue;
             }
 
             $rawId = trim((string) ($row[0] ?? ''));
-            $normalizedType = $this->normalizeType((string) ($row[2] ?? ''));
-            $normalizedRule = $this->normalizeCheckoutRule((string) ($row[3] ?? ''));
-            $rawQuantity = $row[4] ?? '';
-            $unit = ($row[5] ?? '') !== '' ? (string) $row[5] : '個';
-            $approx = $this->normalizeBoolean((string) ($row[6] ?? ''));
-            $rawStorage = trim((string) ($row[7] ?? ''));
-            $description = ($row[8] ?? '') !== '' ? (string) $row[8] : null;
+            $rawSpecification = trim((string) ($row[2] ?? ''));
+            $specification = $rawSpecification !== '' ? $rawSpecification : null;
+            $normalizedType = $this->normalizeType((string) ($row[3] ?? ''));
+            $normalizedRule = $this->normalizeCheckoutRule((string) ($row[4] ?? ''));
+            $rawQuantity = $row[5] ?? '';
+            $unit = ($row[6] ?? '') !== '' ? (string) $row[6] : '個';
+            $rawUnitPrice = trim((string) ($row[7] ?? ''));
+            $unitPrice = $rawUnitPrice === ''
+                ? null
+                : (preg_match('/^-?\d+$/', $rawUnitPrice) === 1 ? (int) $rawUnitPrice : $rawUnitPrice);
+            $approx = $this->normalizeBoolean((string) ($row[8] ?? ''));
+            $rawStorage = trim((string) ($row[9] ?? ''));
+            $description = ($row[10] ?? '') !== '' ? (string) $row[10] : null;
 
             $storageError = null;
             if ($normalizedType === EquipmentType::Rental->value || $rawStorage === '') {
@@ -91,10 +97,12 @@ class ImportEquipmentsCsvAction
 
             $payload = [
                 'name' => $row[1] ?? '',
+                'specification' => $specification,
                 'type' => $normalizedType,
                 'checkout_rule' => $normalizedRule,
                 'quantity' => is_numeric($rawQuantity) ? (int) $rawQuantity : $rawQuantity,
                 'unit' => $unit,
+                'unit_price' => $unitPrice,
                 'is_approximate_quantity' => $approx,
                 'storage_location_id' => $storageLocationId,
                 'description' => $description,

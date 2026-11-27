@@ -37,6 +37,30 @@ class EquipmentPresenter
     }
 
     /**
+     * フォーマット済みレンタル単価（税抜）を取得（例: "¥8,000"）
+     */
+    public function formattedUnitPrice(): ?string
+    {
+        if ($this->equipment->unit_price === null) {
+            return null;
+        }
+
+        return '¥'.number_format((int) $this->equipment->unit_price);
+    }
+
+    /**
+     * フォーマット済み参考小計（単価 × 基準数量）を取得（例: "¥168,000"）
+     */
+    public function formattedEstimatedSubtotal(): ?string
+    {
+        if ($this->equipment->unit_price === null) {
+            return null;
+        }
+
+        return '¥'.number_format((int) $this->equipment->unit_price * (int) $this->equipment->quantity);
+    }
+
+    /**
      * 定常保管場所の拠点名を取得
      */
     public function storageLocationName(): ?string
@@ -74,6 +98,7 @@ class EquipmentPresenter
         return [
             'id' => $this->equipment->id,
             'name' => $this->equipment->name,
+            'specification' => $this->equipment->specification ?? '',
             'type' => $this->equipment->type,
             'type_label' => $this->typeLabel(),
             'type_short_label' => $this->equipment->type_enum->shortLabel(),
@@ -88,6 +113,9 @@ class EquipmentPresenter
             'is_approximate_quantity' => (bool) $this->equipment->is_approximate_quantity,
             'unit' => $this->equipment->unit,
             'formatted_quantity' => $this->formattedQuantity(),
+            'unit_price' => $this->equipment->unit_price,
+            'formatted_unit_price' => $this->formattedUnitPrice() ?? '',
+            'formatted_estimated_subtotal' => $this->formattedEstimatedSubtotal() ?? '',
             'storage_location_id' => $this->equipment->storage_location_id,
             'storage_location_name' => $this->storageLocationName() ?? '',
             'storage_location_is_active' => $this->equipment->storageLocation ? (bool) $this->equipment->storageLocation->is_active : true,

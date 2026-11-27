@@ -70,7 +70,7 @@
 
                 <!-- キーワード入力 -->
                 <div class="relative">
-                    <input type="text" name="keyword" value="{{ $keyword }}" placeholder="品名・保管場所・備考検索..."
+                    <input type="text" name="keyword" value="{{ $keyword }}" placeholder="品名・規格・保管場所・備考検索..."
                            class="pl-8 pr-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-48 sm:w-60">
                     <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs">🔍</span>
                 </div>
@@ -100,6 +100,7 @@
                         <x-ui.sortable-th column="type" label="区分" defaultSort="display_order" class="px-4 py-2.5" />
                         <x-ui.sortable-th column="checkout_rule" label="持ち出しルール" defaultSort="display_order" class="px-4 py-2.5" />
                         <x-ui.sortable-th column="quantity" label="総数量" defaultSort="display_order" class="px-4 py-2.5" />
+                        <x-ui.sortable-th column="unit_price" label="単価（税抜）" defaultSort="display_order" class="px-4 py-2.5" />
                         <x-ui.sortable-th column="storage_location_id" label="定常保管場所 / 調達" defaultSort="display_order" class="px-4 py-2.5" />
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap text-right">操作</th>
                     </tr>
@@ -117,12 +118,17 @@
                             <td class="px-4 py-3 whitespace-nowrap">
                                 <div class="flex items-center space-x-2">
                                     <span class="cursor-grab active:cursor-grabbing text-slate-400 hover:text-indigo-600 px-1 select-none font-bold text-sm" title="ドラッグして並び替え">⋮⋮</span>
-                                    <button type="button"
-                                        class="btn-view-equipment font-bold text-slate-800 hover:text-indigo-600 hover:underline transition cursor-pointer text-left"
-                                        data-equipment="{{ $modalPayloadJson }}"
-                                        title="クリックして詳細を表示">
-                                        {{ $item->name }}
-                                    </button>
+                                    <div class="flex flex-col">
+                                        <button type="button"
+                                            class="btn-view-equipment font-bold text-slate-800 hover:text-indigo-600 hover:underline transition cursor-pointer text-left"
+                                            data-equipment="{{ $modalPayloadJson }}"
+                                            title="クリックして詳細を表示">
+                                            {{ $item->name }}
+                                        </button>
+                                        @if($item->specification)
+                                            <span class="text-[11px] font-mono text-slate-500">{{ $item->specification }}</span>
+                                        @endif
+                                    </div>
                                 </div>
                             </td>
 
@@ -146,6 +152,15 @@
                             <!-- 数量・単位 -->
                             <td class="px-4 py-3 whitespace-nowrap">
                                 <span class="font-bold font-mono text-slate-900 text-sm">{{ $item->presenter()->formattedQuantity() }}</span>
+                            </td>
+
+                            <!-- 単価（税抜） -->
+                            <td class="px-4 py-3 whitespace-nowrap">
+                                @if($item->presenter()->formattedUnitPrice())
+                                    <span class="font-bold font-mono text-slate-700 text-xs">{{ $item->presenter()->formattedUnitPrice() }}</span>
+                                @else
+                                    <span class="text-slate-400">—</span>
+                                @endif
                             </td>
 
                             <!-- 保管場所 / 調達区分 -->
@@ -201,7 +216,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6">
+                            <td colspan="7">
                                 <x-ui.empty-state icon="📦" title="備品がまだ登録されていません。" description="右上の「新規備品を追加」から登録してください。" />
                             </td>
                         </tr>
@@ -244,12 +259,20 @@
                         <span id="detail-equipment-name" class="font-bold text-slate-900 text-sm block mt-0.5">—</span>
                     </div>
                     <div>
+                        <span class="text-slate-400 block text-[11px]">規格・寸法</span>
+                        <span id="detail-equipment-specification" class="font-mono font-bold text-slate-800 block mt-0.5">—</span>
+                    </div>
+                    <div>
                         <span class="text-slate-400 block text-[11px]">所有・調達区分</span>
                         <span id="detail-equipment-type" class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border bg-slate-100 text-slate-700 border-slate-200 mt-0.5">—</span>
                     </div>
                     <div>
                         <span class="text-slate-400 block text-[11px]">基準総数量</span>
                         <span id="detail-equipment-quantity" class="font-bold font-mono text-slate-900 text-sm block mt-0.5">—</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-400 block text-[11px]">単価（税抜）</span>
+                        <span id="detail-equipment-unit-price" class="font-bold font-mono text-slate-900 text-sm block mt-0.5">—</span>
                     </div>
                     <div>
                         <span class="text-slate-400 block text-[11px]">持出・利用ルール</span>
@@ -339,7 +362,33 @@
                         </div>
                     </div>
 
-                    <!-- 行2: 数量/単位/概数 & 持出ルール -->
+                    <!-- 行2: 規格・寸法 & 持出ルール -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                        <div>
+                            <label for="equipment_specification" class="block font-bold text-slate-700 mb-1">
+                                規格・寸法
+                            </label>
+                            <input type="text" id="equipment_specification" name="specification" value="{{ old('specification') }}" maxlength="100"
+                                placeholder="例: 1.5k×2k、1800×600 H700、3kVA"
+                                class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+
+                        <div>
+                            <label for="equipment_checkout_rule" class="block font-bold text-slate-700 mb-1">
+                                持出・利用ルール <span class="text-red-500">*</span>
+                            </label>
+                            <select id="equipment_checkout_rule" name="checkout_rule" required
+                                class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                @foreach(\App\Enums\EquipmentCheckoutRule::cases() as $ruleCase)
+                                    <option value="{{ $ruleCase->value }}" {{ old('checkout_rule', 'free') === $ruleCase->value ? 'selected' : '' }}>
+                                        {{ $ruleCase->label() }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- 行3: 数量/単位/概数 & 単価（税抜） -->
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                         <div>
                             <label for="equipment_quantity" class="block font-bold text-slate-700 mb-1">
@@ -363,17 +412,12 @@
                         </div>
 
                         <div>
-                            <label for="equipment_checkout_rule" class="block font-bold text-slate-700 mb-1">
-                                持出・利用ルール <span class="text-red-500">*</span>
+                            <label for="equipment_unit_price" class="block font-bold text-slate-700 mb-1">
+                                単価（税抜・円）
                             </label>
-                            <select id="equipment_checkout_rule" name="checkout_rule" required
-                                class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                                @foreach(\App\Enums\EquipmentCheckoutRule::cases() as $ruleCase)
-                                    <option value="{{ $ruleCase->value }}" {{ old('checkout_rule', 'free') === $ruleCase->value ? 'selected' : '' }}>
-                                        {{ $ruleCase->label() }}
-                                    </option>
-                                @endforeach
-                            </select>
+                            <input type="number" id="equipment_unit_price" name="unit_price" value="{{ old('unit_price') }}" min="0" max="10000000" step="1"
+                                placeholder="例: 8000"
+                                class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                         </div>
                     </div>
 
@@ -454,8 +498,8 @@
             <form method="POST" action="{{ route('equipments.import-csv') }}" enctype="multipart/form-data" class="p-4 space-y-3 text-xs">
                 @csrf
                 <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-600 space-y-1">
-                    <p class="font-bold text-slate-700">対応列フォーマット (UTF-8 / Shift-JIS・9列形式):</p>
-                    <p class="font-mono text-[10px]">ID, 備品名(必須), 区分, 持ち出しルール, 基準数量, 単位, 概数フラグ, 定常保管場所, 備考</p>
+                    <p class="font-bold text-slate-700">対応列フォーマット (UTF-8 / Shift-JIS・11列形式):</p>
+                    <p class="font-mono text-[10px]">ID, 備品名(必須), 規格・寸法, 区分, 持ち出しルール, 基準数量, 単位, 単価（税抜）, 概数フラグ, 定常保管場所, 備考</p>
                     <p>※区分・ルールは内部キー（committee/rental/personal）と日本語名称の双方に対応しています。</p>
                     <p>※定常保管場所には拠点マスターに登録済みの拠点名を指定してください（未指定・レンタル時は空欄）。</p>
                 </div>
