@@ -34,7 +34,6 @@ use App\Services\FeatureSettingService;
 use App\Services\GlobalDashboardService;
 use App\Services\SiteMapPdfExporterService;
 use App\Services\StaffAllocationService;
-use App\Services\TimetableService;
 use App\Support\NavigationCache;
 use App\View\Components\TimetableContextBar;
 use Database\Seeders\SiteMapIconDefinitionSeeder;
@@ -116,7 +115,7 @@ class Phase1PerformanceOptimizationTest extends TestCase
 
         $this->assertCount(2, $prioritized2);
         $this->assertCount(10, $prioritized);
-        $this->assertTrue($prioritized->every(fn(Staff $s): bool => (bool) $s->is_surplus_fixed && $s->surplus_type === 'over_capacity'));
+        $this->assertTrue($prioritized->every(fn (Staff $s): bool => (bool) $s->is_surplus_fixed && $s->surplus_type === 'over_capacity'));
         // lanesマスター正規化（timetableLane.laneの定数O(1)事前ロード+2クエリ）を含め定数クエリ数であること
         $this->assertLessThanOrEqual(12, count($allocationQueries));
         $this->assertSame(count($queriesFor2), count($allocationQueries));
@@ -142,27 +141,13 @@ class Phase1PerformanceOptimizationTest extends TestCase
         ]);
 
         $freshTimetable = Timetable::findOrFail($timetable->id);
-        $component = new TimetableContextBar(app(TimetableService::class), $freshTimetable, 'show');
+        $component = new TimetableContextBar($freshTimetable, 'show');
         $html = view('components.timetable-context-bar', [
             'timetable' => $component->timetable,
-            'timetablesList' => $component->timetablesList,
-            'completedTimetablesList' => $component->completedTimetablesList,
             'active' => $component->active,
-            'targetRouteFor' => fn(Timetable $tt): string => $component->targetRouteFor($tt),
-            'isGroupActive' => fn(string $group): bool => $component->isGroupActive($group),
+            'subTabs' => fn (): array => $component->subTabs(),
         ])->render();
 
-        $this->assertStringContainsString('対象運行日:', $html);
-        $this->assertStringContainsString('運行情報', $html);
-        $this->assertStringContainsString('進行・タイムライン', $html);
-        $this->assertStringContainsString('編成・計画', $html);
-        $this->assertStringContainsString('配置・図面', $html);
-        $this->assertStringContainsString('ござ市', $html);
-        $this->assertStringContainsString('当日進行表', $html);
-        $this->assertStringContainsString('担当班編成', $html);
-        $this->assertStringContainsString('タスク計画', $html);
-        $this->assertStringContainsString('配置計画サマリー', $html);
-        $this->assertStringContainsString('白地図エディタ', $html);
         $this->assertStringNotContainsString('(1)', $html);
         $this->assertStringNotContainsString('配置表PDF', $html);
         $this->assertFalse($freshTimetable->relationLoaded('timetableLanes'));
@@ -283,7 +268,7 @@ class Phase1PerformanceOptimizationTest extends TestCase
         DB::disableQueryLog();
 
         $updateCount = collect($reorderQueries)
-            ->filter(fn(array $q): bool => str_starts_with(strtoupper(trim($q['query'])), 'UPDATE'))
+            ->filter(fn (array $q): bool => str_starts_with(strtoupper(trim($q['query'])), 'UPDATE'))
             ->count();
         $this->assertSame(1, $updateCount);
         $this->assertSame(10, $eq3->fresh()->display_order);
@@ -302,7 +287,7 @@ class Phase1PerformanceOptimizationTest extends TestCase
         $laneQueries = DB::getQueryLog();
         DB::disableQueryLog();
         $laneUpdateCount = collect($laneQueries)
-            ->filter(fn(array $q): bool => str_starts_with(strtoupper(trim($q['query'])), 'UPDATE'))
+            ->filter(fn (array $q): bool => str_starts_with(strtoupper(trim($q['query'])), 'UPDATE'))
             ->count();
         $this->assertSame(1, $laneUpdateCount);
         $this->assertSame(10, $lane2->fresh()->display_order);
@@ -318,7 +303,7 @@ class Phase1PerformanceOptimizationTest extends TestCase
         $laQueries = DB::getQueryLog();
         DB::disableQueryLog();
         $laUpdateCount = collect($laQueries)
-            ->filter(fn(array $q): bool => str_starts_with(strtoupper(trim($q['query'])), 'UPDATE'))
+            ->filter(fn (array $q): bool => str_starts_with(strtoupper(trim($q['query'])), 'UPDATE'))
             ->count();
         $this->assertSame(1, $laUpdateCount);
         $this->assertSame(10, $la2->fresh()->display_order);

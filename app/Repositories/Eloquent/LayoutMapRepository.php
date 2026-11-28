@@ -10,6 +10,7 @@ use App\Repositories\Contracts\LayoutMapRepositoryInterface;
 use App\Support\TableQueryOptions;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Override;
 
 class LayoutMapRepository implements LayoutMapRepositoryInterface
@@ -205,5 +206,32 @@ class LayoutMapRepository implements LayoutMapRepositoryInterface
     public function deleteItem(LayoutItem $item): void
     {
         $item->delete();
+    }
+
+    /**
+     * グローバル検索用のクイック検索
+     */
+    #[Override]
+    public function searchQuick(string $keyword, ?int $timetableId = null, int $limit = 5): Collection
+    {
+        $kw = '%'.trim($keyword).'%';
+
+        return LayoutItem::query()
+            ->with(['area', 'vendor', 'layoutMap.timetable'])
+            ->when($timetableId !== null, function (Builder $q) use ($timetableId): void {
+                $q->whereHas('layoutMap', fn (Builder $mq) => $mq->where('timetable_id', $timetableId));
+            })
+            ->where(function (Builder $q) use ($kw): void {
+                $q->where('code', 'like', $kw)
+                    ->orWhere('name', 'like', $kw)
+                    ->orWhere('location_description', 'like', $kw)
+                    ->orWhere('notes', 'like', $kw)
+                    ->orWhereHas('vendor', function (Builder $vq) use ($kw): void {
+                        $vq->where('name', 'like', $kw);
+                    });
+            })
+            ->orderBy('code')
+            ->limit($limit)
+            ->get();
     }
 }

@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\WorkspaceMode;
 use App\Services\GlobalDashboardService;
+use App\Services\WorkspaceContextService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -11,7 +13,8 @@ use Illuminate\View\View;
 class DashboardController extends Controller
 {
     public function __construct(
-        protected GlobalDashboardService $globalDashboardService
+        protected GlobalDashboardService $globalDashboardService,
+        protected WorkspaceContextService $workspaceContextService,
     ) {}
 
     /**
@@ -21,10 +24,12 @@ class DashboardController extends Controller
     {
         $now = Carbon::now('Asia/Tokyo');
         $nowDatetime = $now->translatedFormat('n月j日 (D) H:i:s');
-        $overview = $this->globalDashboardService->getOverview($now);
+        $context = $this->workspaceContextService->resolve($request, $now);
+        $overview = $this->globalDashboardService->getOverview($now, $context);
 
         return view('dashboard', [
             'overview' => $overview,
+            'workspaceContext' => $context,
             'nowDatetime' => $nowDatetime,
         ]);
     }
@@ -35,14 +40,23 @@ class DashboardController extends Controller
     public function realtime(Request $request): JsonResponse
     {
         $now = Carbon::now('Asia/Tokyo');
-        $metrics = $this->globalDashboardService->getRealtimeMetrics($now);
+        $sessionModeRaw = $request->hasSession()
+            ? $request->session()->get(WorkspaceContextService::SESSION_MODE)
+            : null;
+        $sessionTimetableId = $request->hasSession()
+            ? $request->session()->get(WorkspaceContextService::SESSION_TIMETABLE_ID)
+            : null;
+
+        $mode = is_string($sessionModeRaw) ? WorkspaceMode::tryFrom($sessionModeRaw) : null;
+        $timetableId = is_numeric($sessionTimetableId) ? (int) $sessionTimetableId : null;
+
+        $metrics = $this->globalDashboardService->getRealtimeMetrics($now, $mode, $timetableId);
 
         return response()->json([
             'server_time_ms' => $now->valueOf(),
             'updated_at_label' => $now->format('H:i:s'),
             'status' => 'ok',
-            'days_until_main_event' => $metrics['days_until_main_event'],
-            'schedule_completion_rate' => $metrics['schedule_completion_rate'],
+            ...$metrics,
         ]);
     }
 }

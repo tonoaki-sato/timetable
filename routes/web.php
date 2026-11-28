@@ -59,6 +59,7 @@ use App\Http\Controllers\VendorController;
 use App\Http\Controllers\VendorCsvController;
 use App\Http\Controllers\VendorEvaluationController;
 use App\Http\Controllers\VendorRelationController;
+use App\Http\Controllers\WorkspaceContextController;
 use Illuminate\Support\Facades\Route;
 
 // 1. トップページ
@@ -90,6 +91,9 @@ Route::post('/logout', [LoginController::class, 'logout'])->name('logout')->midd
 
 // 4. 認証必須ルート (ログイン時のみ)
 Route::middleware('auth')->group(function () {
+    // グローバルワークスペースコンテキスト切替（回次・運行日・準備/当日モード）
+    Route::post('/workspace-context', [WorkspaceContextController::class, 'update'])->name('workspace-context.update');
+
     // 本部ダッシュボード
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/dashboard/realtime', [DashboardController::class, 'realtime'])->name('dashboard.realtime');

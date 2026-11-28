@@ -7,6 +7,7 @@ use App\Models\LayoutItem;
 use App\Models\LayoutMap;
 use App\Models\Timetable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection;
 
 interface LayoutMapRepositoryInterface
 {
@@ -58,4 +59,11 @@ interface LayoutMapRepositoryInterface
      * 配置アイテムを削除
      */
     public function deleteItem(LayoutItem $item): void;
+
+    /**
+     * グローバル検索用のクイック検索
+     *
+     * @return Collection<int, LayoutItem>
+     */
+    public function searchQuick(string $keyword, ?int $timetableId = null, int $limit = 5): Collection;
 }

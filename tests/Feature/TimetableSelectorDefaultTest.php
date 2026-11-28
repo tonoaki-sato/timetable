@@ -76,16 +76,16 @@ class TimetableSelectorDefaultTest extends TestCase
 
         $content = $response->getContent();
 
-        // グローバルヘッダーナビゲーション内には運行完了が含まれないこと
-        $headerStart = strpos($content, '<header');
-        $headerEnd = strpos($content, '</header>');
-        $this->assertNotFalse($headerStart);
-        $this->assertNotFalse($headerEnd);
-        $headerHtml = substr($content, $headerStart, $headerEnd - $headerStart);
-        $this->assertStringNotContainsString('前月プレイベント', $headerHtml);
+        // 左サイドバーナビゲーション内には運行完了が含まれないこと
+        $sidebarStart = strpos($content, '<aside id="app-sidebar"');
+        $sidebarEnd = strpos($content, '</aside>');
+        $this->assertNotFalse($sidebarStart);
+        $this->assertNotFalse($sidebarEnd);
+        $sidebarHtml = substr($content, $sidebarStart, $sidebarEnd - $sidebarStart);
+        $this->assertStringNotContainsString('前月プレイベント', $sidebarHtml);
 
-        // セレクタ内は optgroup で分離され、未完了は昇順、完了はアーカイブグループに並ぶこと
-        $selectStart = strpos($content, '<select data-action="navigate-on-change"');
+        // 上部コンテキストバーの運行日セレクタ内は optgroup で分離され、未完了は昇順、完了はアーカイブグループに並ぶこと
+        $selectStart = strpos($content, '<select id="global-timetable-select"');
         $this->assertNotFalse($selectStart);
         $selectEnd = strpos($content, '</select>', $selectStart);
         $this->assertNotFalse($selectEnd);
@@ -253,7 +253,7 @@ class TimetableSelectorDefaultTest extends TestCase
         $response->assertSee('近未来運行日');
 
         $content = $response->getContent();
-        $selectStart = strpos($content, '<select data-action="navigate-on-change"');
+        $selectStart = strpos($content, '<select id="global-timetable-select"');
         $this->assertNotFalse($selectStart);
         $selectEnd = strpos($content, '</select>', $selectStart);
         $this->assertNotFalse($selectEnd);

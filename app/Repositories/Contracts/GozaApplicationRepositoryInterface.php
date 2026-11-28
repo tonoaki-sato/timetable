@@ -6,10 +6,18 @@ use App\DTOs\GozaApplicationFilterDTO;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection;
 
 interface GozaApplicationRepositoryInterface
 {
     public function paginate(GozaApplicationFilterDTO $filter): LengthAwarePaginator;
+
+    /**
+     * グローバル検索用のクイック検索
+     *
+     * @return Collection<int, GozaApplication>
+     */
+    public function searchQuick(string $keyword, ?int $festivalEditionId = null, int $limit = 5): Collection;
 
     /**
      * @return array<string, int>

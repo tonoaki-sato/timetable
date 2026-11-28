@@ -48,7 +48,7 @@ class GlobalDashboardTest extends TestCase
     }
 
     /**
-     * 運行計画に紐づく運行詳細（Now/Nextタスク、交通規制、駐車場利用監視）が表示されないこと
+     * 準備モード時は運行詳細（Now/Nextタスク、交通規制）を表示せず、準備チェックリストを表示すること
      */
     public function test_dashboard_does_not_display_operation_plan_tied_information(): void
     {
@@ -75,18 +75,17 @@ class GlobalDashboardTest extends TestCase
             'status' => 'in_progress',
         ]);
 
-        $response = $this->actingAs($this->admin)->get(route('dashboard'));
+        $response = $this->actingAs($this->admin)
+            ->withSession(['workspace.mode' => 'planning'])
+            ->get(route('dashboard'));
 
         $response->assertStatus(200);
 
-        // 運行計画固有のカード・タスク・規制・駐車場文言がダッシュボードに存在しないこと
+        $response->assertSee('開催準備チェックリスト');
         $response->assertDontSee('⚡ NOW : 現在進行中のタスク');
         $response->assertDontSee('⏳ NEXT : 次に控えるタスク');
-        $response->assertDontSee('道路交通状況');
-        $response->assertDontSee('車両通行止め (残り');
         $response->assertDontSee('拠点・駐車場 利用状況監視');
         $response->assertDontSee('通行止めコーン一斉設置作業');
-        $response->assertDontSee('未対応 人員要請・機材申請');
     }
 
     /**

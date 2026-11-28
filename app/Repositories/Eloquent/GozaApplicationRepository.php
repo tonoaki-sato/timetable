@@ -11,6 +11,7 @@ use App\Repositories\Contracts\GozaApplicationRepositoryInterface;
 use App\Support\TableQueryOptions;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Override;
 
 class GozaApplicationRepository implements GozaApplicationRepositoryInterface
@@ -168,5 +169,27 @@ class GozaApplicationRepository implements GozaApplicationRepositoryInterface
     public function delete(GozaApplication $application): bool
     {
         return (bool) $application->delete();
+    }
+
+    #[Override]
+    public function searchQuick(string $keyword, ?int $festivalEditionId = null, int $limit = 5): Collection
+    {
+        $kw = '%'.trim($keyword).'%';
+
+        return GozaApplication::query()
+            ->with(['vendor', 'festivalEdition'])
+            ->when($festivalEditionId, fn (Builder $q) => $q->where('festival_edition_id', $festivalEditionId))
+            ->where(function (Builder $sub) use ($kw): void {
+                $sub->where('application_code', 'like', $kw)
+                    ->orWhere('external_csv_id', 'like', $kw)
+                    ->orWhere('items_summary', 'like', $kw)
+                    ->orWhereHas('vendor', function (Builder $vq) use ($kw): void {
+                        $vq->where('name', 'like', $kw)
+                            ->orWhere('name_kana', 'like', $kw);
+                    });
+            })
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get();
     }
 }

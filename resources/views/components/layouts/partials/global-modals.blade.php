@@ -15,7 +15,7 @@
                 <input type="text"
                     id="quick-search-input"
                     autocomplete="off"
-                    placeholder="スタッフ名、出展者、機材、スケジュール、タスクを検索..."
+                    placeholder="画面名、スタッフ、出展者、ござ市申込、コマ番号、機材を検索..."
                     class="flex-1 bg-transparent border-0 text-sm text-slate-900 placeholder-slate-400 focus:outline-none">
                 <button type="button" data-close-quick-search
                     class="px-2 py-1 text-[11px] font-mono text-slate-500 hover:text-slate-800 bg-slate-100 rounded-md cursor-pointer shrink-0">
@@ -25,7 +25,7 @@
 
             <div id="quick-search-results" class="max-h-[60vh] overflow-y-auto divide-y divide-slate-100 p-2">
                 <div class="py-8 text-center text-xs text-slate-400">
-                    検索キーワードを入力してください（スタッフ・出展者・機材・予定・タスク）
+                    検索キーワードを入力、または表示された画面ショートカットを選択してください
                 </div>
             </div>
 

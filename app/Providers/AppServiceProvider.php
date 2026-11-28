@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\FeatureSetting;
+use App\Models\FestivalEdition;
 use App\Models\GozaFeeMaster;
 use App\Models\GozaPricingSetting;
 use App\Models\GozaRentalItem;
@@ -13,6 +14,7 @@ use App\Presenters\NavigationPresenter;
 use App\Repositories\Contracts\LaneRequestRepositoryInterface;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
 use App\Services\FeatureSettingService;
+use App\Services\WorkspaceContextService;
 use App\Support\NavigationCache;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\Auth;
@@ -28,6 +30,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(NavigationCache::class);
+        $this->app->scoped(WorkspaceContextService::class);
     }
 
     /**
@@ -41,9 +44,19 @@ class AppServiceProvider extends ServiceProvider
 
         Timetable::saved(static function (Timetable $timetable): void {
             app(NavigationCache::class)->forgetForModel($timetable);
+            app(WorkspaceContextService::class)->clearMemoized();
         });
         Timetable::deleted(static function (Timetable $timetable): void {
             app(NavigationCache::class)->forgetForModel($timetable);
+            app(WorkspaceContextService::class)->clearMemoized();
+        });
+        FestivalEdition::saved(static function (FestivalEdition $edition): void {
+            app(NavigationCache::class)->forgetForModel($edition);
+            app(WorkspaceContextService::class)->clearMemoized();
+        });
+        FestivalEdition::deleted(static function (FestivalEdition $edition): void {
+            app(NavigationCache::class)->forgetForModel($edition);
+            app(WorkspaceContextService::class)->clearMemoized();
         });
         FeatureSetting::saved(static function (FeatureSetting $setting): void {
             app(NavigationCache::class)->forgetForModel($setting);
@@ -70,6 +83,8 @@ class AppServiceProvider extends ServiceProvider
             $featureService = app(FeatureSettingService::class);
             $selfRegistrationStatus = $featureService->getFeatureStatus(FeatureSetting::FEATURE_STAFF_SELF_REGISTRATION);
             $selfRegistrationSetting = $selfRegistrationStatus['feature'];
+
+            $workspaceContext = app(WorkspaceContextService::class)->resolve(request());
 
             $headerPendingRequestsCount = 0;
             $headerPendingRequests = collect();
@@ -98,7 +113,8 @@ class AppServiceProvider extends ServiceProvider
                 'selfRegistrationStatus' => $selfRegistrationStatus,
                 'headerPendingRequestsCount' => $headerPendingRequestsCount,
                 'headerPendingRequests' => $headerPendingRequests,
-                'nav' => new NavigationPresenter($navTimetables),
+                'workspaceContext' => $workspaceContext,
+                'nav' => new NavigationPresenter($navTimetables, $workspaceContext->timetable, $workspaceContext),
             ]);
         });
     }
