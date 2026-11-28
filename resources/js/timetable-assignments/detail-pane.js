@@ -84,7 +84,7 @@ export function initDetailPane({ timetableId, onTaskMutated } = {}) {
         });
     };
 
-    const renderCurrentAssignments = (assignments) => {
+    const renderCurrentAssignments = (assignments, canUpdate = true) => {
         const countBadge = document.getElementById('current-assignments-count-badge');
         if (countBadge) countBadge.textContent = `${assignments.length}名`;
         if (!currentAssignmentsList) return;
@@ -92,6 +92,7 @@ export function initDetailPane({ timetableId, onTaskMutated } = {}) {
         currentAssignmentsList.innerHTML = renderCurrentAssignmentsHtml(assignments, {
             emptyMessage: 'まだスタッフが配置されていません。下の一覧から選択してアサインしてください。',
             wrapInGrid: false,
+            canUpdate,
         });
     };
 
@@ -148,7 +149,7 @@ export function initDetailPane({ timetableId, onTaskMutated } = {}) {
             taskLink.href = `/timetable-tasks?timetable_id=${timetableId}#task-${task.id}`;
         }
 
-        renderCurrentAssignments(assignments);
+        renderCurrentAssignments(assignments, task.can_update !== false);
         renderCandidateStaff();
         updateSelectionCounters();
     };
@@ -215,14 +216,31 @@ export function initDetailPane({ timetableId, onTaskMutated } = {}) {
         }
     });
 
-    // 現在配置スタッフの解除ボタン委譲
+    // 現在配置スタッフの解除・空き候補表示ボタン委譲
     currentAssignmentsList?.addEventListener('click', (e) => {
+        if (e.target.closest('[data-action="focus-available-candidates"]')) {
+            const availTab = document.querySelector('[data-staff-tab="available"]');
+            availTab?.click();
+            document.getElementById('staff-search-input')?.focus();
+            return;
+        }
+
         const btn = e.target.closest('[data-action="remove-staff"]');
         if (!btn) return;
         const staffId = parseInt(btn.getAttribute('data-staff-id'), 10);
         const staffName = btn.getAttribute('data-staff-name') || '';
         if (staffId) {
             controller.executeRemoveStaff(staffId, staffName);
+        }
+    });
+
+    // 現在配置スタッフの出欠ステータス即時変更
+    currentAssignmentsList?.addEventListener('change', (e) => {
+        const select = e.target.closest('select[data-action="change-attendance"]');
+        if (!select) return;
+        const assignmentId = parseInt(select.getAttribute('data-assignment-id'), 10);
+        if (assignmentId && select.value) {
+            controller.changeAttendance(assignmentId, select.value);
         }
     });
 

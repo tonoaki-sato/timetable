@@ -1,9 +1,10 @@
-import { confirmDialog } from '../utils/ui.js';
+import { confirmDialog, showToast } from '../utils/ui.js';
 import {
     assignLanePool,
     bulkAssignStaff,
     fetchAssignModalData,
     removeAssignedStaff,
+    updateAssignmentAttendance,
 } from './api.js';
 import {
     createAssignmentState,
@@ -254,6 +255,36 @@ export function createTaskAssignmentController(callbacks = {}) {
         }
     };
 
+    const changeAttendance = async (assignmentId, attendanceStatus) => {
+        if (!state.taskId || !assignmentId || !attendanceStatus || isSubmitting) {
+            return;
+        }
+
+        isSubmitting = true;
+        callbacks.onSubmittingChanged?.(true);
+
+        try {
+            const res = await updateAssignmentAttendance(state.taskId, assignmentId, attendanceStatus);
+            if (!res.ok) {
+                callbacks.onAlert?.(res.message || '出欠ステータスの更新に失敗しました', 'error');
+                await reloadCurrentTask();
+                return;
+            }
+
+            await reloadCurrentTask();
+            showToast(res.message || '出欠ステータスを更新しました。', 'success');
+            if (state.taskData) {
+                callbacks.onMutated?.(state.taskData);
+            }
+        } catch (err) {
+            callbacks.onAlert?.(err.message || '出欠ステータスの更新に失敗しました', 'error');
+            await reloadCurrentTask().catch(() => {});
+        } finally {
+            isSubmitting = false;
+            callbacks.onSubmittingChanged?.(false);
+        }
+    };
+
     return {
         getState,
         isBusy,
@@ -271,5 +302,6 @@ export function createTaskAssignmentController(callbacks = {}) {
         submitBulkAssign,
         executeAssignLanePool,
         executeRemoveStaff,
+        changeAttendance,
     };
 }

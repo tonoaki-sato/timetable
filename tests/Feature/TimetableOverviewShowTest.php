@@ -127,7 +127,8 @@ class TimetableOverviewShowTest extends TestCase
         // 3. 当計画の現場要請表示確認
         $response->assertSee('当計画の現場要請（人員・機材申請）');
         $response->assertSee('東口コーン設置の補助要請');
-        $response->assertSee('未対応 1件');
+        $response->assertSee('未対応 <span data-lane-request-count="timetable">1</span>件', false);
+        $response->assertSee('data-lane-request-action="approved"', false);
 
         // 4. 通行止め規制中の表示
         $response->assertSee('車両通行止め中');

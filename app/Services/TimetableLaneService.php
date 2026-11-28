@@ -296,4 +296,17 @@ class TimetableLaneService
 
         return $laneRequest;
     }
+
+    /**
+     * 全体および対象運行日の未対応現場要請件数を取得
+     *
+     * @return array{global: int, timetable: int}
+     */
+    public function getPendingLaneRequestCounts(?int $timetableId): array
+    {
+        return [
+            'global' => $this->laneRequestRepository->countPendingGlobal(),
+            'timetable' => $timetableId ? $this->laneRequestRepository->countPendingForTimetable($timetableId) : 0,
+        ];
+    }
 }

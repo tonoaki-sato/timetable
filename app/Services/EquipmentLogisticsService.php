@@ -188,6 +188,37 @@ class EquipmentLogisticsService
     }
 
     /**
+     * 搬出入計画ステップの進捗ステータスのみを即時更新
+     */
+    public function updatePlanStatus(EquipmentLogisticsPlan $plan, string $status): EquipmentLogisticsPlan
+    {
+        $this->planRepository->update($plan, ['status' => $status]);
+
+        return $plan->fresh(['equipment', 'fromLocationModel', 'toLocationModel', 'witnessStaff']);
+    }
+
+    /**
+     * 指定運行日の搬出入計画ステータス別件数を集計
+     *
+     * @return array{planned: int, in_progress: int, completed: int, cancelled: int}
+     */
+    public function countPlanStatusesForTimetable(Timetable $timetable): array
+    {
+        $counts = EquipmentLogisticsPlan::query()
+            ->where('timetable_id', $timetable->id)
+            ->selectRaw('status, COUNT(*) as aggregate_count')
+            ->groupBy('status')
+            ->pluck('aggregate_count', 'status');
+
+        return [
+            'planned' => (int) ($counts['planned'] ?? 0),
+            'in_progress' => (int) ($counts['in_progress'] ?? 0),
+            'completed' => (int) ($counts['completed'] ?? 0),
+            'cancelled' => (int) ($counts['cancelled'] ?? 0),
+        ];
+    }
+
+    /**
      * 搬出入計画ステップを削除
      */
     public function deletePlan(EquipmentLogisticsPlan $plan): bool

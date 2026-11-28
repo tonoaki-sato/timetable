@@ -1,5 +1,5 @@
 /**
- * HTMLエスケープおよびCSRFトークン取得ユーティリティ
+ * HTMLエスケープユーティリティ
  * Strict CSP準拠（DOM操作・文字列サニタイズ用）
  */
 
@@ -19,13 +19,4 @@ export function escapeHtml(str) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
-}
-
-/**
- * メタタグからCSRFトークンを取得する
- *
- * @returns {string}
- */
-export function getCsrfToken() {
-    return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 }

@@ -745,4 +745,108 @@ class EquipmentLogisticsTest extends TestCase
         $this->get('/logistics')
             ->assertRedirect(route('timetables.index'));
     }
+
+    /**
+     * 搬出入計画ステータスを1タップAPIで更新でき、集計件数・認可・運行日境界・CSP・禁止色トークンを遵守すること
+     */
+    public function test_can_update_logistics_plan_status_via_json_and_renders_cycle_button(): void
+    {
+        $this->actingAs($this->operator);
+
+        $equipment = Equipment::factory()->committee()->create([
+            'name' => 'ワンタップ検証機材',
+        ]);
+        $plan1 = $equipment->plans()->create([
+            'timetable_id' => $this->timetable1->id,
+            'title' => '本部前搬入',
+            'day_phase' => 'day1_morning',
+            'action_type' => 'committee_set',
+            'status' => 'planned',
+        ]);
+        $plan2 = $equipment->plans()->create([
+            'timetable_id' => $this->timetable1->id,
+            'title' => 'ステージ横設置',
+            'day_phase' => 'day1_morning',
+            'action_type' => 'committee_set',
+            'status' => 'planned',
+        ]);
+
+        // 一覧画面に進捗サイクルボタンが描画され、CSP・禁止色トークンを遵守していること
+        $indexResponse = $this->get(route('timetables.logistics.index', $this->timetable1));
+        $indexResponse->assertOk();
+        $indexResponse->assertSee('data-action="cycle-plan-status"', false);
+        $indexResponse->assertDontSee('rose-');
+        $html = $indexResponse->getContent();
+        $this->assertStringNotContainsString('style="', $html);
+        $this->assertDoesNotMatchRegularExpression('/\son[a-z]+\s*=/i', $html);
+        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*src=)[^>]*>/i', $html);
+
+        // planned -> in_progress
+        $inProgressResponse = $this->patchJson(route('timetables.logistics.plans.update-status', [
+            'timetable' => $this->timetable1,
+            'plan' => $plan1,
+        ]), [
+            'status' => 'in_progress',
+        ]);
+
+        $inProgressResponse->assertOk()
+            ->assertJson([
+                'success' => true,
+                'status' => 'in_progress',
+                'status_label' => '進行中',
+                'status_counts' => [
+                    'planned' => 1,
+                    'in_progress' => 1,
+                    'completed' => 0,
+                    'cancelled' => 0,
+                ],
+            ]);
+        $this->assertDatabaseHas('equipment_logistics_plans', [
+            'id' => $plan1->id,
+            'status' => 'in_progress',
+        ]);
+
+        // in_progress -> completed
+        $completedResponse = $this->patchJson(route('timetables.logistics.plans.update-status', [
+            'timetable' => $this->timetable1,
+            'plan' => $plan1,
+        ]), [
+            'status' => 'completed',
+        ]);
+
+        $completedResponse->assertOk()
+            ->assertJson([
+                'success' => true,
+                'status' => 'completed',
+                'status_label' => '完了',
+                'status_counts' => [
+                    'planned' => 1,
+                    'in_progress' => 0,
+                    'completed' => 1,
+                    'cancelled' => 0,
+                ],
+            ]);
+
+        // 別運行日のURL経由で更新しようとした場合は 404
+        $this->patchJson(route('timetables.logistics.plans.update-status', [
+            'timetable' => $this->timetable2,
+            'plan' => $plan2,
+        ]), [
+            'status' => 'in_progress',
+        ])->assertNotFound();
+
+        // viewer は 403
+        $viewer = User::factory()->create([
+            'role' => 'viewer',
+            'is_active' => true,
+        ]);
+        $this->actingAs($viewer)
+            ->patchJson(route('timetables.logistics.plans.update-status', [
+                'timetable' => $this->timetable1,
+                'plan' => $plan2,
+            ]), [
+                'status' => 'in_progress',
+            ])
+            ->assertForbidden();
+    }
 }

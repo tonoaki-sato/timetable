@@ -79,6 +79,7 @@ class TimetablePhase2AssignmentTest extends TestCase
         $response->assertJsonPath('task.id', $this->task->id);
         $response->assertJsonPath('task.title', '給水タンク設置');
         $response->assertJsonPath('task.assigned_count', 1);
+        $response->assertJsonPath('task.can_update', true);
 
         // assignments 配列検証
         $this->assertCount(1, $response->json('assignments'));
@@ -116,10 +117,9 @@ class TimetablePhase2AssignmentTest extends TestCase
             'is_active' => true,
         ]);
 
-        $response = $this->post(route('timetable-tasks.assign-lane-pool', $this->task));
+        $response = $this->postJson(route('timetable-tasks.assign-lane-pool', $this->task));
 
-        $response->assertRedirect();
-        $response->assertSessionHas('success');
+        $response->assertOk()->assertJsonPath('success', true);
 
         // 不足2名分が自動配置されていること
         $this->assertDatabaseHas('task_staff_assignments', [

@@ -1,4 +1,4 @@
-import { getCsrfToken } from './state.js';
+import { getCsrfToken } from '../utils/api.js';
 import {
     applyLeaderLaneTab,
     applyLeaderReqTab,

@@ -287,14 +287,13 @@ class TimetablePhase3AssignmentTest extends TestCase
             'attendance_status' => 'absent',
         ]);
 
-        $response = $this->post(route('timetable-tasks.swap-staff', $this->task), [
+        $response = $this->postJson(route('timetable-tasks.swap-staff', $this->task), [
             'old_staff_id' => $oldStaff->id,
             'new_staff_id' => $newStaff->id,
             'role_description' => '誘導補佐（代替）',
         ]);
 
-        $response->assertRedirect();
-        $response->assertSessionHas('success');
+        $response->assertOk()->assertJsonPath('success', true);
 
         // 旧スタッフのアサインが削除され、新スタッフのアサインが作成されていること
         $this->assertDatabaseMissing('task_staff_assignments', [
@@ -350,24 +349,14 @@ class TimetablePhase3AssignmentTest extends TestCase
             'has_conflict' => true,
         ]);
 
-        // 2. forceなし（通常のWeb POST）: 重複警告セッション付きでリダイレクト
-        $responseWeb = $this->post(route('timetable-tasks.swap-staff', $this->task), [
-            'old_staff_id' => $oldStaff->id,
-            'new_staff_id' => $newStaff->id,
-        ]);
-
-        $responseWeb->assertRedirect();
-        $responseWeb->assertSessionHas('swap_conflict_warning');
-
-        // 3. force=1 指定: 重複を承認して交代完了
-        $responseForce = $this->post(route('timetable-tasks.swap-staff', $this->task), [
+        // 2. force=1 指定: 重複を承認して交代完了
+        $responseForce = $this->postJson(route('timetable-tasks.swap-staff', $this->task), [
             'old_staff_id' => $oldStaff->id,
             'new_staff_id' => $newStaff->id,
             'force' => 1,
         ]);
 
-        $responseForce->assertRedirect();
-        $responseForce->assertSessionHas('success');
+        $responseForce->assertOk()->assertJsonPath('success', true);
 
         $this->assertDatabaseMissing('task_staff_assignments', [
             'timetable_task_id' => $this->task->id,

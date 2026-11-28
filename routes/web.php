@@ -205,6 +205,7 @@ Route::middleware('auth')->group(function () {
     // 搬出入計画ステップ操作
     Route::post('timetables/{timetable}/logistics/plans', [EquipmentLogisticsPlanController::class, 'store'])->name('timetables.logistics.plans.store');
     Route::put('timetables/{timetable}/logistics/plans/{plan}', [EquipmentLogisticsPlanController::class, 'update'])->name('timetables.logistics.plans.update');
+    Route::patch('timetables/{timetable}/logistics/plans/{plan}/status', [EquipmentLogisticsPlanController::class, 'updateStatus'])->name('timetables.logistics.plans.update-status');
     Route::delete('timetables/{timetable}/logistics/plans/{plan}', [EquipmentLogisticsPlanController::class, 'destroy'])->name('timetables.logistics.plans.destroy');
 
     // 搬出入パターンマスター管理 (Equipment Logistics Pattern Master)

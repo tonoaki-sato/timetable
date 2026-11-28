@@ -46,6 +46,7 @@ class TimetableTaskAssignModalResource extends JsonResource
                 'assigned_count' => $task->assigned_count,
                 'is_satisfied' => $task->is_satisfied,
                 'shortage_count' => $task->shortage_count,
+                'can_update' => $request->user()?->can('update', $task) ?? false,
             ],
             'assignments' => $task->assignments->map(function ($a) use ($leadId) {
                 return [

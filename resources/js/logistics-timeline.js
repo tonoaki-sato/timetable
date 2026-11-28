@@ -1,8 +1,13 @@
+import { requestJson } from './utils/api.js';
+import { showToast } from './utils/ui.js';
+import { nextCycleStatus, timelineProgressInfo } from './logistics/status-helpers.js';
+
 /**
- * 搬出入タイムライン スクリプト (CSP完全準拠・バニラJS)
+ * 搬出入タイムライン スクリプト (CSP完全準拠・バニラJS・1タップ進捗更新)
  */
 document.addEventListener('DOMContentLoaded', () => {
-    initLogisticsTimelineFilter();
+    const applyFilter = initLogisticsTimelineFilter();
+    initLogisticsTimelineStatusToggle(applyFilter);
 });
 
 /**
@@ -15,7 +20,7 @@ function initLogisticsTimelineFilter() {
     const rows = document.querySelectorAll('tr.equipment-row');
 
     if (rows.length === 0) {
-        return;
+        return () => {};
     }
 
     let currentSearch = '';
@@ -45,11 +50,7 @@ function initLogisticsTimelineFilter() {
                 matchStatus = hasCompleted;
             }
 
-            if (matchSearch && matchType && matchStatus) {
-                row.classList.remove('hidden');
-            } else {
-                row.classList.add('hidden');
-            }
+            row.classList.toggle('hidden', !(matchSearch && matchType && matchStatus));
         });
     }
 
@@ -90,5 +91,77 @@ function initLogisticsTimelineFilter() {
 
             applyFilter();
         });
+    });
+
+    return applyFilter;
+}
+
+/**
+ * タイムライン上のステップカード 1タップ進捗更新
+ */
+function initLogisticsTimelineStatusToggle(applyFilter) {
+    document.addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[data-action="timeline-cycle-status"]');
+        if (!btn) return;
+
+        const card = btn.closest('[data-timeline-plan-card]');
+        const planId = card?.dataset.planId;
+        const url = card?.dataset.statusUrl;
+        const currentStatus = card?.dataset.status || 'planned';
+        const nextStatus = nextCycleStatus(currentStatus);
+
+        if (!card || !planId || !url) return;
+
+        btn.disabled = true;
+        try {
+            const data = await requestJson(url, {
+                method: 'PATCH',
+                body: { status: nextStatus },
+            });
+
+            const updatedStatus = String(data.status || nextStatus);
+
+            // 同一計画カードを更新
+            document.querySelectorAll(`[data-timeline-plan-card][data-plan-id="${planId}"]`).forEach((c) => {
+                c.dataset.status = updatedStatus;
+                const b = c.querySelector('[data-action="timeline-cycle-status"]');
+                if (b) {
+                    const info = timelineProgressInfo(updatedStatus, {
+                        witnessRequired: c.dataset.witnessRequired === '1',
+                        operatorFallback: c.dataset.operatorLabel || '委員会',
+                    });
+                    b.textContent = info.text;
+                    b.className = `${info.badgeClass} cursor-pointer hover:opacity-80 transition shrink-0`;
+                }
+
+                // 親資材行の所持ステータス属性を再計算
+                const row = c.closest('tr.equipment-row');
+                if (row) {
+                    const rowCards = Array.from(row.querySelectorAll('[data-timeline-plan-card]'));
+                    row.dataset.hasPlanned = rowCards.some((rc) => rc.dataset.status === 'planned') ? '1' : '0';
+                    row.dataset.hasInProgress = rowCards.some((rc) => rc.dataset.status === 'in_progress') ? '1' : '0';
+                    row.dataset.hasCompleted = rowCards.some((rc) => rc.dataset.status === 'completed') ? '1' : '0';
+                }
+            });
+
+            // 上部フィルター件数を更新
+            if (data.status_counts) {
+                ['planned', 'in_progress', 'completed'].forEach((key) => {
+                    const el = document.querySelector(`[data-status-count="${key}"]`);
+                    if (el && typeof data.status_counts[key] === 'number') {
+                        el.textContent = String(data.status_counts[key]);
+                    }
+                });
+            }
+
+            applyFilter();
+            if (data.message) {
+                showToast(String(data.message), 'success');
+            }
+        } catch (err) {
+            showToast(err.message || '進捗ステータスの更新に失敗しました。', 'error');
+        } finally {
+            btn.disabled = false;
+        }
     });
 }

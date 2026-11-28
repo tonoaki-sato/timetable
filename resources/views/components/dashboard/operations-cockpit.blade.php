@@ -47,7 +47,7 @@
                     <span class="text-[10px] font-bold text-emerald-700">タイムライン →</span>
                 </div>
                 <div class="mt-1.5 w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
-                    <div class="progress-bar-fill h-full bg-emerald-500 rounded-full" data-percent="{{ $operations->staffCheckInRate }}"></div>
+                    <div id="ops-staff-checkin-bar" class="progress-bar-fill h-full bg-emerald-500 rounded-full" data-percent="{{ $operations->staffCheckInRate }}"></div>
                 </div>
             </a>
 
@@ -81,7 +81,7 @@
                 </div>
                 <div class="mt-1 flex items-baseline justify-between">
                     <div class="text-lg font-black font-mono {{ $operations->pendingLaneRequestsCount > 0 ? 'text-red-700' : 'text-slate-900' }}">
-                        <span id="ops-pending-requests-count">{{ $operations->pendingLaneRequestsCount }}</span>
+                        <span id="ops-pending-requests-count" data-lane-request-count="timetable">{{ $operations->pendingLaneRequestsCount }}</span>
                         <span class="text-xs font-normal text-slate-500">件</span>
                     </div>
                     <a href="{{ route('timetables.show', $tt) }}" class="text-[10px] font-bold text-indigo-700 hover:underline">運行詳細 →</a>
@@ -215,13 +215,13 @@
                             <span>班長現場要請（即時手配）</span>
                         </h3>
                         <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold {{ $operations->pendingLaneRequestsCount > 0 ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-slate-100 text-slate-600' }}">
-                            {{ $operations->pendingLaneRequestsCount }}件
+                            <span data-lane-request-count="timetable">{{ $operations->pendingLaneRequestsCount }}</span>件
                         </span>
                     </div>
 
-                    <div class="space-y-2 max-h-64 overflow-y-auto pr-0.5">
-                        @forelse($operations->pendingLaneRequests as $req)
-                            <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5 text-xs">
+                    <div data-lane-request-list class="{{ $operations->pendingLaneRequests->isNotEmpty() ? '' : 'hidden ' }}space-y-2 max-h-64 overflow-y-auto pr-0.5">
+                        @foreach($operations->pendingLaneRequests as $req)
+                            <div data-lane-request-card="{{ $req->id }}" class="p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5 text-xs">
                                 <div class="flex items-start justify-between gap-2">
                                     <div class="min-w-0">
                                         <div class="font-bold text-slate-900 truncate">
@@ -235,7 +235,9 @@
                                             @endif
                                         </div>
                                     </div>
-                                    <span class="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold border {{ $req->status === 'pending' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-sky-50 text-sky-800 border-sky-200' }}">
+                                    <span data-lane-request-status-badge
+                                        data-approved-classes="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold border bg-sky-50 text-sky-800 border-sky-200"
+                                        class="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold border {{ $req->status === 'pending' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-sky-50 text-sky-800 border-sky-200' }}">
                                         {{ $req->presenter()->statusLabel() }}
                                     </span>
                                 </div>
@@ -245,25 +247,26 @@
                                 @can('update', $req->timetableLane ?? App\Models\TimetableLane::class)
                                     <div class="flex items-center justify-end space-x-1.5 pt-1 border-t border-slate-200/70">
                                         @if($req->status === 'pending')
-                                            <form action="{{ route('lane-requests.update-status', $req) }}" method="POST" class="inline">
-                                                @csrf
-                                                @method('PATCH')
-                                                <input type="hidden" name="status" value="approved">
-                                                <button type="submit" class="px-2 py-0.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-[10px] font-bold cursor-pointer">手配中にする</button>
-                                            </form>
+                                            <button type="button"
+                                                data-lane-request-action="approved"
+                                                data-update-url="{{ route('lane-requests.update-status', $req) }}"
+                                                class="px-2 py-0.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-[10px] font-bold cursor-pointer">
+                                                手配中にする
+                                            </button>
                                         @endif
-                                        <form action="{{ route('lane-requests.update-status', $req) }}" method="POST" class="inline">
-                                            @csrf
-                                            @method('PATCH')
-                                            <input type="hidden" name="status" value="resolved">
-                                            <button type="submit" class="px-2 py-0.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[10px] font-bold cursor-pointer">対応完了</button>
-                                        </form>
+                                        <button type="button"
+                                            data-lane-request-action="resolved"
+                                            data-update-url="{{ route('lane-requests.update-status', $req) }}"
+                                            class="px-2 py-0.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[10px] font-bold cursor-pointer">
+                                            対応完了
+                                        </button>
                                     </div>
                                 @endcan
                             </div>
-                        @empty
-                            <div class="py-5 text-center text-xs text-slate-400">現在、未対応の班長現場要請はありません。</div>
-                        @endforelse
+                        @endforeach
+                    </div>
+                    <div data-lane-request-empty class="{{ $operations->pendingLaneRequests->isNotEmpty() ? 'hidden ' : '' }}py-5 text-center text-xs text-slate-400">
+                        現在、未対応の班長現場要請はありません。
                     </div>
                 </div>
 

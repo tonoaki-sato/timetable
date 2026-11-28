@@ -247,14 +247,29 @@ class LaneAndStaffSpecificationTest extends TestCase
         $equipmentRequest = LaneRequest::where('request_type', 'equipment')->firstOrFail();
         $this->assertSame('大型台車', $equipmentRequest->equipment_name);
 
-        // 4. 管理者が要請・申請を承認
+        // 4. 管理者が要請・申請を承認し、完了まで遷移させて件数同期も検証
         $approveResponse = $this->actingAs($admin)->patchJson(route('lane-requests.update-status', $equipmentRequest), [
             'status' => 'approved',
         ]);
 
         $approveResponse->assertOk()->assertJson([
             'success' => true,
+            'id' => $equipmentRequest->id,
             'status' => 'approved',
+            'pending_count' => 2,
+            'timetable_pending_count' => 2,
+        ]);
+
+        $resolveResponse = $this->actingAs($admin)->patchJson(route('lane-requests.update-status', $equipmentRequest), [
+            'status' => 'resolved',
+        ]);
+
+        $resolveResponse->assertOk()->assertJson([
+            'success' => true,
+            'id' => $equipmentRequest->id,
+            'status' => 'resolved',
+            'pending_count' => 1,
+            'timetable_pending_count' => 1,
         ]);
     }
 

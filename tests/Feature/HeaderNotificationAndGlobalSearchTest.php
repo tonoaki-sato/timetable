@@ -87,7 +87,8 @@ class HeaderNotificationAndGlobalSearchTest extends TestCase
         $response->assertStatus(200);
 
         $response->assertSee('id="header-notification-bell"', false);
-        $response->assertSee('未対応の現場要請 (2件)');
+        $response->assertSee('未対応の現場要請 (<span data-lane-request-count="global">2</span>件)', false);
+        $response->assertSee('data-lane-request-action="approved"', false);
         $response->assertSee('未対応メガホン');
         $response->assertSee('手配中テスト');
         $response->assertDontSee('完了済みカラーコーン');

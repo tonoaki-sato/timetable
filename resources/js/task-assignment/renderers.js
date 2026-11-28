@@ -18,14 +18,22 @@ export function renderTaskStatusBadgeHtml(task) {
     return `<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-amber-500/25 text-amber-200 border border-amber-400/50 font-mono">⚠️ ${task.assigned_count}/${escapeHtml(task.required_people_label)} (不足${task.shortage_count}名)</span>`;
 }
 
+const ATTENDANCE_OPTIONS = [
+    { value: 'assigned', label: '配置済' },
+    { value: 'checked_in', label: '現場着・受付済' },
+    { value: 'in_progress', label: '着手中' },
+    { value: 'completed', label: '完了' },
+    { value: 'absent', label: '欠席・キャンセル' },
+];
+
 /**
- * 現在配置中のスタッフ一覧HTMLを生成する（班長の解除不可ガード統一）
+ * 現在配置中のスタッフ一覧HTMLを生成する（班長の解除不可ガード・出欠即時更新UI対応）
  *
  * @param {Array<object>} assignments
- * @param {{ emptyMessage?: string, wrapInGrid?: boolean }} options
+ * @param {{ emptyMessage?: string, wrapInGrid?: boolean, canUpdate?: boolean }} options
  * @returns {string}
  */
-export function renderCurrentAssignmentsHtml(assignments, { emptyMessage, wrapInGrid = false } = {}) {
+export function renderCurrentAssignmentsHtml(assignments, { emptyMessage, wrapInGrid = false, canUpdate = true } = {}) {
     const list = Array.isArray(assignments) ? assignments : [];
 
     if (list.length === 0) {
@@ -34,31 +42,63 @@ export function renderCurrentAssignmentsHtml(assignments, { emptyMessage, wrapIn
         return `<div class="${spanClass}px-3 py-2.5 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-400">${escapeHtml(msg)}</div>`;
     }
 
-    const cardsHtml = list.map((a) => `
-        <div class="px-2.5 py-1.5 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between text-xs hover:border-slate-300 transition">
-            <div class="min-w-0 pr-1.5 flex items-center space-x-1.5">
-                <span class="font-bold text-slate-900 truncate">${escapeHtml(a.staff_name)}</span>
-                <span class="px-1.5 py-0.2 rounded text-[9px] font-medium bg-white text-slate-600 border border-slate-200 shrink-0">
-                    ${a.is_lane_lead ? '👑 班長' : escapeHtml(a.role_description)}
-                </span>
-                ${a.affiliation ? `<span class="text-[10px] text-slate-400 truncate hidden sm:inline">(${escapeHtml(a.affiliation)})</span>` : ''}
-            </div>
-            ${a.is_lane_lead ? `
-                <span class="px-1.5 py-0.5 text-slate-400 bg-slate-200/60 rounded text-[11px] font-medium shrink-0 cursor-not-allowed select-none" title="班長は解除できません">
-                    解除不可
-                </span>
-            ` : `
-                <button type="button" data-action="remove-staff" data-staff-id="${a.staff_id}" data-staff-name="${escapeHtml(a.staff_name)}"
-                    class="px-1.5 py-0.5 text-red-600 hover:text-red-800 hover:bg-red-50 rounded text-[11px] font-bold transition cursor-pointer shrink-0"
+    const cardsHtml = list.map((a) => {
+        const isAbsent = a.attendance_status === 'absent';
+        const cardColor = isAbsent
+            ? 'bg-red-50/50 border-red-200 hover:border-red-300'
+            : 'bg-slate-50 border-slate-200 hover:border-slate-300';
+
+        const selectClass = isAbsent
+            ? 'bg-red-50 text-red-700 border-red-300'
+            : (a.attendance_status === 'checked_in'
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-white text-slate-700 border-slate-300');
+
+        const attendanceControl = canUpdate
+            ? `<select data-action="change-attendance" data-assignment-id="${a.id}" aria-label="${escapeHtml(a.staff_name)} の出欠ステータス"
+                class="px-1.5 py-0.5 rounded border text-[10px] font-bold cursor-pointer ${selectClass}">
+                ${ATTENDANCE_OPTIONS.map((opt) => `<option value="${opt.value}" ${a.attendance_status === opt.value ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`).join('')}
+               </select>`
+            : `<span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${selectClass}">${escapeHtml(a.attendance_status_label || '配置済')}</span>`;
+
+        const swapHintBtn = (canUpdate && isAbsent)
+            ? `<button type="button" data-action="focus-available-candidates"
+                title="欠席者の代替となる空きスタッフ候補へ絞り込む"
+                class="px-1.5 py-0.5 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded text-[10px] font-bold transition cursor-pointer shrink-0">
+                🔄 空き候補
+               </button>`
+            : '';
+
+        const removeControl = !canUpdate
+            ? ''
+            : (a.is_lane_lead
+                ? `<span class="px-1.5 py-0.5 text-slate-400 bg-slate-200/60 rounded text-[10px] font-medium shrink-0 cursor-not-allowed select-none" title="班長は解除できません">解除不可</span>`
+                : `<button type="button" data-action="remove-staff" data-staff-id="${a.staff_id}" data-staff-name="${escapeHtml(a.staff_name)}"
+                    class="px-1.5 py-0.5 text-red-600 hover:text-red-800 hover:bg-red-50 rounded text-[10px] font-bold transition cursor-pointer shrink-0"
                     title="配置を解除">
                     解除
-                </button>
-            `}
-        </div>
-    `).join('');
+                   </button>`);
+
+        return `
+            <div class="px-2.5 py-1.5 rounded-lg border flex flex-wrap items-center justify-between gap-1.5 text-xs transition ${cardColor}">
+                <div class="min-w-0 flex items-center space-x-1.5 flex-1">
+                    <span class="font-bold text-slate-900 truncate">${escapeHtml(a.staff_name)}</span>
+                    <span class="px-1.5 py-0.2 rounded text-[9px] font-medium bg-white text-slate-600 border border-slate-200 shrink-0">
+                        ${a.is_lane_lead ? '👑 班長' : escapeHtml(a.role_description)}
+                    </span>
+                    ${a.affiliation ? `<span class="text-[10px] text-slate-400 truncate hidden sm:inline">(${escapeHtml(a.affiliation)})</span>` : ''}
+                </div>
+                <div class="flex items-center space-x-1 shrink-0">
+                    ${attendanceControl}
+                    ${swapHintBtn}
+                    ${removeControl}
+                </div>
+            </div>
+        `;
+    }).join('');
 
     if (wrapInGrid) {
-        return `<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-28 overflow-y-auto pr-0.5">${cardsHtml}</div>`;
+        return `<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-32 overflow-y-auto pr-0.5">${cardsHtml}</div>`;
     }
     return cardsHtml;
 }

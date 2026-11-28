@@ -60,6 +60,18 @@ class LaneRequestRepository implements LaneRequestRepositoryInterface
     }
 
     #[Override]
+    public function countPendingForTimetable(int $timetableId): int
+    {
+        return LaneRequest::query()
+            ->where(function ($query) use ($timetableId): void {
+                $query->where('timetable_id', $timetableId)
+                    ->orWhereHas('timetableLane', fn ($lq) => $lq->where('timetable_id', $timetableId));
+            })
+            ->whereIn('status', ['pending', 'approved'])
+            ->count();
+    }
+
+    #[Override]
     public function getRecentPendingGlobal(int $limit = 8): Collection
     {
         return LaneRequest::with(['timetable', 'timetableLane.lane', 'task', 'requestedByStaff'])

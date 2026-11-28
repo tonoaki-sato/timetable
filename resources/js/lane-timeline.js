@@ -6,7 +6,8 @@ import { layoutGanttRows } from './timeline-gantt/bar-layout.js';
 import { initGanttRangeSelector } from './timeline-gantt/range-selector.js';
 import { computePxPerMin, renderTimelineHeaderAndGuides } from './timeline-gantt/ruler.js';
 import { confirmDialog, showToast } from './utils/ui.js';
-import { escapeHtml, getCsrfToken } from './utils/html.js';
+import { getCsrfToken } from './utils/api.js';
+import { escapeHtml } from './utils/html.js';
 import { applyLaneTimelineFilters } from './lane-timeline/filters.js';
 
 document.addEventListener('DOMContentLoaded', () => {
