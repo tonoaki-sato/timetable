@@ -167,5 +167,20 @@ class GozaPricingMasterTest extends TestCase
             'id' => $bagSetting->id,
             'amount' => 120,
         ]);
+
+        // 4. タープテントとタープテント用三方幕の基本セット紐づけ確認と自己参照拒否
+        $tarp = GozaRentalItem::where('name', 'タープテント')->firstOrFail();
+        $screen = GozaRentalItem::where('name', 'タープテント用三方幕')->firstOrFail();
+        $this->assertSame($screen->id, $tarp->bundled_rental_item_id);
+
+        $this->actingAs($this->admin)->put(route('goza.pricing.rentals.update', $tarp), [
+            'equipment_id' => $tarp->equipment_id,
+            'bundled_rental_item_id' => $tarp->id,
+            'name' => $tarp->name,
+            'unit_price' => $tarp->unit_price,
+            'unit_pack_size' => $tarp->unit_pack_size,
+            'unit_label' => $tarp->unit_label,
+            'is_active' => '1',
+        ])->assertSessionHasErrors('bundled_rental_item_id');
     }
 }

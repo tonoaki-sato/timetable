@@ -32,7 +32,7 @@ class GozaMasterRepository implements GozaMasterRepositoryInterface
     public function getAllRentalItems(): Collection
     {
         return GozaRentalItem::query()
-            ->with(['equipment.storageLocation'])
+            ->with(['equipment.storageLocation', 'bundledRentalItem.equipment'])
             ->withCount('applicationEquipments')
             ->ordered()
             ->get();
@@ -51,7 +51,7 @@ class GozaMasterRepository implements GozaMasterRepositoryInterface
     #[Override]
     public function createRentalItem(array $data): GozaRentalItem
     {
-        return GozaRentalItem::create($data)->load(['equipment.storageLocation']);
+        return GozaRentalItem::create($data)->load(['equipment.storageLocation', 'bundledRentalItem.equipment']);
     }
 
     #[Override]
@@ -59,7 +59,7 @@ class GozaMasterRepository implements GozaMasterRepositoryInterface
     {
         $rentalItem->update($data);
 
-        return $rentalItem->fresh(['equipment.storageLocation']);
+        return $rentalItem->fresh(['equipment.storageLocation', 'bundledRentalItem.equipment']);
     }
 
     #[Override]

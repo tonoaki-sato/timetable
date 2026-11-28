@@ -34,7 +34,18 @@ class GozaApplicationPresenter
         }
 
         return $items
-            ->map(static fn (GozaApplicationEquipment $eq): string => ($eq->rentalItem?->name ?? '備品')."×{$eq->requested_qty}{$eq->unit_label}")
+            ->map(static function (GozaApplicationEquipment $eq): string {
+                $name = $eq->rentalItem?->name ?? '備品';
+                $bundled = (int) $eq->bundled_qty;
+                $suffix = '';
+                if ($bundled > 0) {
+                    $suffix = $bundled >= (int) $eq->requested_qty
+                        ? '（セット込）'
+                        : "（うちセット込{$bundled}{$eq->unit_label}）";
+                }
+
+                return "{$name}×{$eq->requested_qty}{$eq->unit_label}{$suffix}";
+            })
             ->implode(' / ');
     }
 
@@ -152,6 +163,7 @@ class GozaApplicationPresenter
                 'goza_rental_item_id' => $eq->goza_rental_item_id,
                 'name' => $eq->rentalItem?->name ?? '備品',
                 'requested_qty' => $eq->requested_qty,
+                'bundled_qty' => (int) $eq->bundled_qty,
                 'unit_price' => $eq->unit_price,
                 'unit_label' => $eq->unit_label,
                 'subtotal_fee' => $eq->subtotal_fee,

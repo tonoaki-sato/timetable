@@ -20,6 +20,8 @@ class UpdateGozaRentalItemRequest extends FormRequest
      */
     public function rules(): array
     {
+        $selfId = $this->route('rentalItem')?->id;
+
         return [
             'equipment_id' => [
                 'required',
@@ -28,6 +30,12 @@ class UpdateGozaRentalItemRequest extends FormRequest
                     $query->whereNotIn('category', EquipmentCategory::gozaDisallowedValues());
                 }),
             ],
+            'bundled_rental_item_id' => array_values(array_filter([
+                'nullable',
+                'integer',
+                Rule::exists('goza_rental_items', 'id'),
+                $selfId !== null ? Rule::notIn([$selfId]) : null,
+            ])),
             'name' => ['required', 'string', 'max:100'],
             'unit_price' => ['required', 'integer', 'min:0', 'max:1000000'],
             'unit_pack_size' => ['required', 'integer', 'min:1', 'max:100'],
@@ -44,6 +52,7 @@ class UpdateGozaRentalItemRequest extends FormRequest
     {
         $this->merge([
             'is_active' => $this->boolean('is_active'),
+            'bundled_rental_item_id' => $this->input('bundled_rental_item_id') ?: null,
         ]);
     }
 
@@ -64,6 +73,7 @@ class UpdateGozaRentalItemRequest extends FormRequest
     {
         return [
             'equipment_id' => '紐づく資機材マスター',
+            'bundled_rental_item_id' => '基本セット付属貸出品',
             'name' => '貸出品表示名',
             'unit_price' => '貸出単価（2日分込み）',
             'unit_pack_size' => '在庫換算係数',

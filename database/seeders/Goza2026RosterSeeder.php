@@ -58,11 +58,13 @@ class Goza2026RosterSeeder extends Seeder
         );
 
         $tentEquipment = Equipment::where('code', 'goza_tarp_tent')->firstOrFail();
+        $screenEquipment = Equipment::where('code', 'goza_screen')->firstOrFail();
         $weightEquipment = Equipment::where('code', 'goza_weight')->firstOrFail();
         $tableEquipment = Equipment::where('code', 'goza_table')->firstOrFail();
         $chairEquipment = Equipment::where('code', 'goza_chair')->firstOrFail();
 
         $rentalTent = GozaRentalItem::where('equipment_id', $tentEquipment->id)->firstOrFail();
+        $rentalScreen = GozaRentalItem::where('equipment_id', $screenEquipment->id)->firstOrFail();
         $rentalWeight4 = GozaRentalItem::where('equipment_id', $weightEquipment->id)
             ->where('unit_pack_size', 4)
             ->firstOrFail();
@@ -77,6 +79,7 @@ class Goza2026RosterSeeder extends Seeder
             $day1Timetable,
             $day2Timetable,
             $rentalTent,
+            $rentalScreen,
             $rentalWeight4,
             $rentalTable,
             $rentalChair,
@@ -106,11 +109,18 @@ class Goza2026RosterSeeder extends Seeder
                 }
 
                 $equipmentsInput = [];
+                $hasOnsiteCooking = collect($record['lines'])->contains('booth_category', 'food_onsite_cooking');
                 if ($record['equipments']['tent'] > 0) {
                     $equipmentsInput[] = [
                         'goza_rental_item_id' => $rentalTent->id,
                         'requested_qty' => $record['equipments']['tent'],
                     ];
+                    if ($hasOnsiteCooking) {
+                        $equipmentsInput[] = [
+                            'goza_rental_item_id' => $rentalScreen->id,
+                            'requested_qty' => $record['equipments']['tent'],
+                        ];
+                    }
                 }
                 if ($record['equipments']['weight'] > 0) {
                     $equipmentsInput[] = [
@@ -618,7 +628,7 @@ class Goza2026RosterSeeder extends Seeder
                     'is_own_storefront' => false,
                     'heating_equipment_details' => "バーベキューコンロ１台\nガスコンロ１台",
                     'needs_three_side_screen' => true,
-                    'brings_own_screen' => false,
+                    'brings_own_screen' => true,
                     'agreed_rules' => true,
                     'fee_adjustment' => 0,
                     'adjustment_reason' => null,
@@ -822,7 +832,7 @@ class Goza2026RosterSeeder extends Seeder
                     'is_own_storefront' => false,
                     'heating_equipment_details' => null,
                     'needs_three_side_screen' => true,
-                    'brings_own_screen' => false,
+                    'brings_own_screen' => true,
                     'agreed_rules' => true,
                     'fee_adjustment' => 0,
                     'adjustment_reason' => null,
@@ -1712,7 +1722,7 @@ class Goza2026RosterSeeder extends Seeder
                     'is_own_storefront' => false,
                     'heating_equipment_details' => null,
                     'needs_three_side_screen' => true,
-                    'brings_own_screen' => false,
+                    'brings_own_screen' => true,
                     'agreed_rules' => true,
                     'fee_adjustment' => 0,
                     'adjustment_reason' => null,
@@ -1921,7 +1931,7 @@ class Goza2026RosterSeeder extends Seeder
                     'is_own_storefront' => false,
                     'heating_equipment_details' => null,
                     'needs_three_side_screen' => true,
-                    'brings_own_screen' => false,
+                    'brings_own_screen' => true,
                     'agreed_rules' => true,
                     'fee_adjustment' => 0,
                     'adjustment_reason' => null,
@@ -2262,7 +2272,7 @@ class Goza2026RosterSeeder extends Seeder
                     'is_own_storefront' => false,
                     'heating_equipment_details' => "加熱機器:BBQコンロ\n台数:1台\n燃料:木炭",
                     'needs_three_side_screen' => true,
-                    'brings_own_screen' => false,
+                    'brings_own_screen' => true,
                     'agreed_rules' => true,
                     'fee_adjustment' => 0,
                     'adjustment_reason' => null,
@@ -2739,7 +2749,7 @@ class Goza2026RosterSeeder extends Seeder
                     'is_own_storefront' => false,
                     'heating_equipment_details' => 'ガス鉄板1台',
                     'needs_three_side_screen' => true,
-                    'brings_own_screen' => false,
+                    'brings_own_screen' => true,
                     'agreed_rules' => true,
                     'fee_adjustment' => 0,
                     'adjustment_reason' => null,
@@ -2944,7 +2954,7 @@ class Goza2026RosterSeeder extends Seeder
                     'is_own_storefront' => false,
                     'heating_equipment_details' => 'カセットコンロ2台',
                     'needs_three_side_screen' => true,
-                    'brings_own_screen' => false,
+                    'brings_own_screen' => true,
                     'agreed_rules' => true,
                     'fee_adjustment' => 0,
                     'adjustment_reason' => null,
@@ -3273,7 +3283,7 @@ class Goza2026RosterSeeder extends Seeder
                     'recommender_name' => null,
                     'items_summary' => null,
                     'item_details' => null,
-                    'food_hygiene_type' => 'onsite_cooking',
+                    'food_hygiene_type' => 'prepackaged',
                     'food_manager_name' => null,
                     'food_manager_phone' => null,
                     'cooking_process_notes' => null,
@@ -3283,7 +3293,7 @@ class Goza2026RosterSeeder extends Seeder
                     'fire_usage_type' => 'none',
                     'is_own_storefront' => false,
                     'heating_equipment_details' => null,
-                    'needs_three_side_screen' => true,
+                    'needs_three_side_screen' => false,
                     'brings_own_screen' => false,
                     'agreed_rules' => true,
                     'fee_adjustment' => 7000,
@@ -3897,7 +3907,7 @@ class Goza2026RosterSeeder extends Seeder
                     'is_own_storefront' => false,
                     'heating_equipment_details' => '綿菓子器、ポップコーンメーカーは家庭用電源にて熱を発して調理します。',
                     'needs_three_side_screen' => true,
-                    'brings_own_screen' => false,
+                    'brings_own_screen' => true,
                     'agreed_rules' => true,
                     'fee_adjustment' => 0,
                     'adjustment_reason' => null,
@@ -4450,7 +4460,7 @@ class Goza2026RosterSeeder extends Seeder
                     'is_own_storefront' => false,
                     'heating_equipment_details' => 'ワイズキッチン内厨房のフライヤーと鉄板(共にガス)、コンベクション(電気)を使用します。',
                     'needs_three_side_screen' => true,
-                    'brings_own_screen' => false,
+                    'brings_own_screen' => true,
                     'agreed_rules' => true,
                     'fee_adjustment' => -17500,
                     'adjustment_reason' => '2026ござ市名簿PDF記載の出店料6,500円（加盟店2区画相当特例）に準拠',

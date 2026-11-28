@@ -61,7 +61,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
                 (payload.equipments || []).forEach((eq) => {
                     const p = document.createElement('p');
-                    p.textContent = `貸出品: ${eq.name} × ${eq.requested_qty}${eq.unit_label} = ${Number(eq.subtotal_fee).toLocaleString()}円`;
+                    const bundled = Number(eq.bundled_qty || 0);
+                    const bundledNote = bundled > 0 ? `（うちセット込${bundled}${eq.unit_label} 0円）` : '';
+                    p.textContent = `貸出品: ${eq.name} × ${eq.requested_qty}${eq.unit_label}${bundledNote} = ${Number(eq.subtotal_fee).toLocaleString()}円`;
                     breakdownEl.appendChild(p);
                 });
             }
@@ -203,6 +205,59 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     vendorSelect?.addEventListener('change', toggleVendorBox);
 
+    // 2-b. 基本セット付属貸出品（現地調理ブースのタープテント → 三方幕）自動連動
+    const equipInputs = Array.from(document.querySelectorAll('.app-equip-qty'));
+    const bundledChildIds = new Set(
+        equipInputs
+            .map((inp) => inp.dataset.bundledRentalItemId || '')
+            .filter((id) => id !== ''),
+    );
+
+    const hasOnsiteCookingLine = () => {
+        if (!linesContainer) return false;
+        return Array.from(linesContainer.querySelectorAll('.app-line-row select')).some(
+            (sel) => sel.value === 'food_onsite_cooking',
+        );
+    };
+
+    const syncBundledEquipments = ({ forceIfZero = false } = {}) => {
+        if (!hasOnsiteCookingLine()) return;
+        equipInputs.forEach((parentInp) => {
+            const childId = parentInp.dataset.bundledRentalItemId || '';
+            if (!childId) return;
+            const childInp = equipInputs.find((i) => i.dataset.rentalItemId === childId);
+            if (!childInp || childInp.dataset.manualOverride === '1') return;
+
+            const parentQty = Math.max(0, Number(parentInp.value || 0));
+            if (forceIfZero) {
+                if (Number(childInp.value || 0) === 0 && parentQty > 0) {
+                    childInp.value = String(parentQty);
+                }
+                return;
+            }
+            childInp.value = String(parentQty);
+        });
+    };
+
+    equipInputs.forEach((inp) => {
+        if (inp.dataset.bundledRentalItemId) {
+            const onParentChange = () => syncBundledEquipments();
+            inp.addEventListener('input', onParentChange);
+            inp.addEventListener('change', onParentChange);
+        }
+        if (bundledChildIds.has(inp.dataset.rentalItemId || '')) {
+            const markOverride = () => {
+                inp.dataset.manualOverride = '1';
+            };
+            inp.addEventListener('input', markOverride);
+            inp.addEventListener('change', markOverride);
+        }
+    });
+
+    linesContainer?.addEventListener('change', () => {
+        syncBundledEquipments({ forceIfZero: true });
+    });
+
     // 3. 新規手動登録モーダル
     const btnCreate = document.getElementById('btn-open-create-goza-app');
     if (btnCreate && mutationForm) {
@@ -220,6 +275,7 @@ document.addEventListener('DOMContentLoaded', () => {
             renderLineRows([{ booth_category: 'general', booth_units: 1.0 }]);
             document.querySelectorAll('.app-equip-qty').forEach((inp) => {
                 inp.value = '0';
+                delete inp.dataset.manualOverride;
             });
 
             openModal(formModal);
@@ -282,7 +338,19 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             document.querySelectorAll('.app-equip-qty').forEach((inp) => {
                 inp.value = qtyByItemId[inp.dataset.rentalItemId] || '0';
+                delete inp.dataset.manualOverride;
             });
+            if (hasOnsiteCookingLine()) {
+                equipInputs.forEach((parentInp) => {
+                    const childId = parentInp.dataset.bundledRentalItemId || '';
+                    if (!childId) return;
+                    const childInp = equipInputs.find((i) => i.dataset.rentalItemId === childId);
+                    if (!childInp) return;
+                    if (Number(childInp.value || 0) !== Number(parentInp.value || 0)) {
+                        childInp.dataset.manualOverride = '1';
+                    }
+                });
+            }
 
             openModal(formModal);
         });

@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'equipment_id',
+    'bundled_rental_item_id',
     'name',
     'unit_price',
     'unit_pack_size',
@@ -34,6 +35,7 @@ class GozaRentalItem extends Model
     {
         return [
             'equipment_id' => 'integer',
+            'bundled_rental_item_id' => 'integer',
             'unit_price' => 'integer',
             'unit_pack_size' => 'integer',
             'is_active' => 'boolean',
@@ -45,6 +47,11 @@ class GozaRentalItem extends Model
     public function equipment(): BelongsTo
     {
         return $this->belongsTo(Equipment::class, 'equipment_id');
+    }
+
+    public function bundledRentalItem(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'bundled_rental_item_id');
     }
 
     public function applicationEquipments(): HasMany

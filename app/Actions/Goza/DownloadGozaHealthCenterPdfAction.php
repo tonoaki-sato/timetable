@@ -2,6 +2,7 @@
 
 namespace App\Actions\Goza;
 
+use App\Enums\BoothCategory;
 use App\Enums\EquipmentCategory;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaBoothCategory;
@@ -60,6 +61,12 @@ class DownloadGozaHealthCenterPdfAction
                     if (! $app) {
                         return false;
                     }
+                    if ($item->category !== null && $item->category !== '') {
+                        return in_array($item->category, [
+                            BoothCategory::GozaOutdoorCooking->value,
+                            BoothCategory::GozaCookedFood->value,
+                        ], true);
+                    }
                     if ($app->food_hygiene_type !== GozaFoodHygieneType::None->value) {
                         return true;
                     }
@@ -75,6 +82,8 @@ class DownloadGozaHealthCenterPdfAction
                         fn ($eq): bool => (int) $eq->requested_qty > 0
                             && $eq->rentalItem?->equipment?->category === EquipmentCategory::GozaScreen->value
                     );
+                    $boothNeedsScreen = $item->category === BoothCategory::GozaOutdoorCooking->value
+                        || (($item->category === null || $item->category === '') && (bool) $app->needs_three_side_screen);
 
                     return [
                         'code' => $item->code,
@@ -91,7 +100,7 @@ class DownloadGozaHealthCenterPdfAction
                             : '会場手洗い設備(20m圏内)',
                         'screen_status' => $app->brings_own_screen
                             ? '自前持参'
-                            : ($rentedScreen ? '委員会三方幕貸出' : ($app->needs_three_side_screen ? '要三方幕確認' : '不要')),
+                            : ($rentedScreen ? '委員会三方幕貸出' : ($boothNeedsScreen ? '要三方幕確認' : '不要')),
                     ];
                 })
                 ->values()

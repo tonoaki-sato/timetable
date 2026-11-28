@@ -48,6 +48,7 @@ return new class extends Migration
         Schema::create('goza_rental_items', function (Blueprint $table) {
             $table->id();
             $table->foreignId('equipment_id')->constrained('equipments')->cascadeOnDelete()->comment('資機材マスターID（非UNIQUE: 1:N可）');
+            $table->foreignId('bundled_rental_item_id')->nullable()->constrained('goza_rental_items')->nullOnDelete()->comment('基本セット付属貸出品ID（例: タープテント→タープテント用三方幕）');
             $table->string('name', 100)->comment('貸出品表示名');
             $table->unsignedInteger('unit_price')->comment('現行: 1単位あたり貸出単価（2日分込み）');
             $table->unsignedSmallInteger('unit_pack_size')->default(1)->comment('在庫換算係数（1貸出単位あたりの実数・デフォルト1）');
@@ -169,6 +170,7 @@ return new class extends Migration
             $table->foreignId('goza_application_id')->constrained('goza_applications')->cascadeOnDelete();
             $table->foreignId('goza_rental_item_id')->constrained('goza_rental_items')->restrictOnDelete();
             $table->unsignedSmallInteger('requested_qty')->default(0)->comment('希望数量');
+            $table->unsignedSmallInteger('bundled_qty')->default(0)->comment('親品目セット包含無料数量スナップショット');
             $table->unsignedInteger('unit_price')->default(0)->comment('申込時単価（2日分込みスナップショット）');
             $table->unsignedSmallInteger('unit_pack_size')->default(1)->comment('申込時在庫換算係数スナップショット');
             $table->string('unit_label', 20)->default('個')->comment('申込時表示単位スナップショット');

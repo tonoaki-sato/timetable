@@ -201,6 +201,20 @@ class ImportGozaWebCsvAction
                 ];
             }
 
+            $bundledScreenQty = 0;
+            $tarpRentalItem = $rentalItemsByCategory[EquipmentCategory::GozaTarpTent->value] ?? null;
+            if (
+                $boothCategory === GozaBoothCategory::FoodOnsiteCooking
+                && $tarpQty > 0
+                && $tarpRentalItem?->bundled_rental_item_id !== null
+            ) {
+                $equipmentRequests[] = [
+                    'goza_rental_item_id' => $tarpRentalItem->bundled_rental_item_id,
+                    'requested_qty' => $tarpQty,
+                ];
+                $bundledScreenQty = $tarpQty;
+            }
+
             $feeCalc = $this->feeCalculator->calculate(
                 $memberType,
                 [['booth_category' => $boothCategory->value, 'booth_units' => $boothUnits]],
@@ -273,6 +287,7 @@ class ImportGozaWebCsvAction
                 'item_details' => $itemDetails,
                 'booth_units' => $boothUnits,
                 'tarp_qty' => $tarpQty,
+                'bundled_screen_qty' => $bundledScreenQty,
                 'weight_qty' => $weightQty,
                 'weight_rental_item_id' => $weightItem?->id,
                 'weight_unit_label' => $weightItem?->unit_label ?? '個',

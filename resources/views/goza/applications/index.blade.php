@@ -400,11 +400,15 @@
                                     <div class="min-w-0 pr-2">
                                         <div class="font-bold text-slate-800 truncate">{{ $item->name }}</div>
                                         <div class="text-[10px] text-slate-500">{{ number_format($item->unit_price) }}円 / {{ $item->unit_label }}（1{{ $item->unit_label }}=実数{{ $item->unit_pack_size }}）</div>
+                                        @if($item->bundledRentalItem)
+                                            <div class="text-[10px] text-indigo-700 font-medium">※現地調理は{{ $item->bundledRentalItem->name }}同数セット込(0円)</div>
+                                        @endif
                                     </div>
                                     <input type="hidden" name="equipments[{{ $idx }}][goza_rental_item_id]" value="{{ $item->id }}">
                                     <input type="number"
                                         name="equipments[{{ $idx }}][requested_qty]"
                                         data-rental-item-id="{{ $item->id }}"
+                                        data-bundled-rental-item-id="{{ $item->bundled_rental_item_id ?? '' }}"
                                         value="0" min="0" max="100"
                                         class="app-equip-qty w-16 px-2 py-1 bg-white border border-slate-300 rounded text-xs font-mono text-right">
                                 </div>

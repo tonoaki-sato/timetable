@@ -299,8 +299,7 @@ class GozaPlacementValidationService
             return false;
         }
 
-        $needsScreen = (bool) $app->needs_three_side_screen
-            || $item->category === BoothCategory::GozaOutdoorCooking->value;
+        $needsScreen = $this->doesBoothItemNeedThreeSideScreen($item, $app);
 
         if (! $needsScreen) {
             return false;
@@ -310,6 +309,23 @@ class GozaPlacementValidationService
             return (int) $eq->requested_qty > 0
                 && $eq->rentalItem?->equipment?->category === EquipmentCategory::GozaScreen->value;
         });
+    }
+
+    /**
+     * 当該ブースコマが三方幕必須区分（現地屋外調理）に該当するか判定
+     */
+    protected function doesBoothItemNeedThreeSideScreen(LayoutItem $item, GozaApplication $app): bool
+    {
+        if ($item->category === BoothCategory::GozaOutdoorCooking->value) {
+            return true;
+        }
+
+        // 非調理区分（一般物販・調理済食品等）が明示されているコマは、混在申込でも三方幕対象外
+        if ($item->category !== null && $item->category !== '') {
+            return false;
+        }
+
+        return (bool) $app->needs_three_side_screen;
     }
 
     /**

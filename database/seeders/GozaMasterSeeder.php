@@ -68,7 +68,7 @@ class GozaMasterSeeder extends Seeder
                 'unit_price' => 5000,
                 'unit_pack_size' => 1,
                 'unit_label' => '張',
-                'description' => '実行委員会所有（番所地下倉庫保管）。1張単位で指定。',
+                'description' => '実行委員会所有（番所地下倉庫保管）。1張単位で指定。現地調理ブースではタープテント用三方幕が同数まで基本セット付属（0円・例外上書き可）。',
                 'is_active' => true,
                 'display_order' => 10,
                 'revised_at' => $today,
@@ -155,6 +155,17 @@ class GozaMasterSeeder extends Seeder
                     'revision_note' => $item['revision_note'],
                 ]
             );
+        }
+
+        // 基本セット付属連携（タープテント → タープテント用三方幕、マスターは別レコードとして維持）
+        $tarpEquipmentId = Equipment::where('code', 'goza_tarp_tent')->value('id');
+        $screenEquipmentId = Equipment::where('code', 'goza_screen')->value('id');
+        if ($tarpEquipmentId && $screenEquipmentId) {
+            $tarpRental = GozaRentalItem::where('equipment_id', $tarpEquipmentId)->where('name', 'タープテント')->first();
+            $screenRental = GozaRentalItem::where('equipment_id', $screenEquipmentId)->where('name', 'タープテント用三方幕')->first();
+            if ($tarpRental && $screenRental && $tarpRental->bundled_rental_item_id !== $screenRental->id) {
+                $tarpRental->update(['bundled_rental_item_id' => $screenRental->id]);
+            }
         }
 
         // 3. その他随時改定単価設定（追加ゴミ袋単価）

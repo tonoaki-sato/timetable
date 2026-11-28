@@ -12,6 +12,7 @@ use App\Models\LayoutItem;
 use App\Models\Timetable;
 use App\Models\Vendor;
 use App\Services\GozaEquipmentAggregationService;
+use App\Services\GozaPlacementValidationService;
 use App\Services\GozaSettlementService;
 use Database\Seeders\EquipmentSeeder;
 use Database\Seeders\FestivalEditionSeeder;
@@ -77,12 +78,16 @@ class Goza2026RosterSeederTest extends TestCase
             ->sum('total_booth_units');
         $this->assertEqualsWithDelta(78.5, $totalBoothUnits, 0.01);
 
-        // 貸出備品集計（タープ34張、ウエイト44セット=176個、机29台、椅子13脚）
+        // 貸出備品集計（タープ34張、現地調理セット三方幕15枚[在庫15と一致/0円]、ウエイト44セット=176個、机29台、椅子13脚）
         $aggregation = app(GozaEquipmentAggregationService::class)->aggregateForEdition($edition2026);
         $byCode = collect(array_merge($aggregation['committee_items'], $aggregation['rental_items']))
             ->keyBy(static fn (array $item): string => (string) $item['equipment']->code);
 
         $this->assertSame(34, $byCode['goza_tarp_tent']['total_requested_qty']);
+        $this->assertSame(15, $byCode['goza_screen']['total_requested_qty']);
+        $this->assertSame(15, $byCode['goza_screen']['total_physical_qty']);
+        $this->assertSame(0, $byCode['goza_screen']['shortage_qty']);
+        $this->assertSame(0, $byCode['goza_screen']['total_fee']);
         $this->assertSame(44, $byCode['goza_weight']['total_requested_qty']);
         $this->assertSame(176, $byCode['goza_weight']['total_physical_qty']);
         $this->assertSame(29, $byCode['goza_table']['total_requested_qty']);
@@ -122,6 +127,10 @@ class Goza2026RosterSeederTest extends TestCase
         $this->assertSame(GozaApplicationStatus::Cancelled->value, $cancelled->status);
         $this->assertSame('高橋克明', $cancelled->vendor?->name);
 
+        $harapeko = GozaApplication::where('application_code', 'GZ-2026-0043')->firstOrFail();
+        $this->assertSame('prepackaged', $harapeko->food_hygiene_type);
+        $this->assertFalse($harapeko->needs_three_side_screen);
+
         // 現場配置コマ割り（2026-10-11, 2026-10-12 のみ各78コマ＝156件割当、他日程は0件）
         $timetables = Timetable::all();
         $day1 = $timetables->first(static fn (Timetable $t): bool => $t->target_date?->format('Y-m-d') === '2026-10-11');
@@ -160,6 +169,10 @@ class Goza2026RosterSeederTest extends TestCase
                 ->count()
         );
         $this->assertSame(120, GozaDayCheckin::count());
+
+        $validationService = app(GozaPlacementValidationService::class);
+        $this->assertSame(0, $validationService->validateForTimetable($day1)['summary']['screen_warning_count']);
+        $this->assertSame(0, $validationService->validateForTimetable($day2)['summary']['screen_warning_count']);
     }
 
     public function test_seeder_is_idempotent_when_executed_twice(): void
