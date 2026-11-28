@@ -9,32 +9,12 @@ use App\Services\LocationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 
 class LocationTypeController extends Controller
 {
     public function __construct(
         protected LocationService $locationService
     ) {}
-
-    /**
-     * タイプマスタ一覧表示
-     */
-    public function index(Request $request): View|JsonResponse
-    {
-        $this->authorize('viewAny', LocationType::class);
-
-        $types = $this->locationService->getAllLocationTypesWithCounts();
-
-        if ($request->wantsJson()) {
-            return response()->json([
-                'success' => true,
-                'types' => $types,
-            ]);
-        }
-
-        return view('locations.types.index', compact('types'));
-    }
 
     /**
      * タイプ新規登録
@@ -53,7 +33,7 @@ class LocationTypeController extends Controller
             ]);
         }
 
-        return redirect()->route('location-types.index')
+        return redirect()->route('locations.index', ['open_types' => 1])
             ->with('status', "拠点タイプ「{$type->label}」を追加しました。");
     }
 
@@ -74,7 +54,7 @@ class LocationTypeController extends Controller
             ]);
         }
 
-        return redirect()->route('location-types.index')
+        return redirect()->route('locations.index', ['open_types' => 1])
             ->with('status', "拠点タイプ「{$locationType->label}」を更新しました。");
     }
 
@@ -91,7 +71,7 @@ class LocationTypeController extends Controller
                 return response()->json(['success' => false, 'message' => $msg], 422);
             }
 
-            return redirect()->route('location-types.index')->withErrors(['error' => $msg]);
+            return redirect()->route('locations.index', ['open_types' => 1])->withErrors(['error' => $msg]);
         }
 
         $label = $locationType->label;
@@ -104,7 +84,7 @@ class LocationTypeController extends Controller
             ]);
         }
 
-        return redirect()->route('location-types.index')
+        return redirect()->route('locations.index', ['open_types' => 1])
             ->with('status', "拠点タイプ「{$label}」を削除しました。");
     }
 }

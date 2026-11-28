@@ -15,6 +15,14 @@
                 <span class="text-slate-700 font-bold truncate">📊 事後精算・評価確定</span>
             </x-slot:breadcrumbs>
 
+            @if($selectedEdition)
+            <x-slot:badges>
+                <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-orange-50 text-orange-800 border border-orange-200 whitespace-nowrap">
+                    🗓️ {{ $selectedEdition->name }}
+                </span>
+            </x-slot:badges>
+            @endif
+
             <x-slot:actions>
                 @if($selectedEdition)
                     <x-ui.button variant="header-action" :href="route('goza.settlement.export-csv', ['festival_edition_id' => $selectedEdition->id])">
@@ -42,24 +50,8 @@
                 ['key' => 'settlement', 'label' => '事後精算・年度評価', 'icon' => '💹', 'url' => route('goza.settlement.index', $tabEditionQuery)],
             ]" />
 
-        <!-- 開催回次切替バー -->
-        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-2xs flex flex-wrap items-center justify-between gap-2 text-xs">
-            <form method="GET" action="{{ route('goza.settlement.index') }}" id="settlementEditionForm" class="flex flex-wrap items-center gap-2">
-                <label for="selectSettlementEdition" class="font-bold text-slate-700">📅 対象開催回次:</label>
-                <select id="selectSettlementEdition" name="festival_edition_id" class="bg-white border border-slate-300 rounded-lg py-1.5 px-3 font-bold text-slate-800">
-                    @forelse($editions as $edition)
-                        <option value="{{ $edition->id }}" {{ $selectedEdition && $selectedEdition->id === $edition->id ? 'selected' : '' }}>
-                            {{ $edition->name }} ({{ $edition->year }}年)
-                        </option>
-                    @empty
-                        <option value="">開催回次未登録</option>
-                    @endforelse
-                </select>
-                <button type="submit" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold cursor-pointer">表示</button>
-            </form>
-            <div class="text-[11px] text-slate-500">
-                ※ ○良好・●普通・★要注意の評価はそのまま次回募集時の審査リストへ引き継がれます
-            </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 shadow-2xs text-[11px] text-slate-600">
+            ※ 上部グローバルバーで選択中の開催回次を集計中 ／ ○良好・●普通・★要注意の評価はそのまま次回募集時の審査リストへ引き継がれます
         </div>
 
         <x-ui.validation-errors title="入力内容をご確認ください" />
@@ -240,6 +232,4 @@
             </form>
         @endif
     </div>
-
-    @vite(['resources/js/goza-settlement.js'])
 </x-layouts.app>

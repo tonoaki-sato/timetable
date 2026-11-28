@@ -308,4 +308,22 @@ class ScheduleManagementTest extends TestCase
             'id' => $timetable->id,
         ]);
     }
+
+    /**
+     * スケジュール一覧に統合新規登録モーダル（#newEventModal）とスケジュール用JSが厳格なCSPの下で描画されること
+     */
+    public function test_index_renders_unified_create_modal_and_vite_script_with_strict_csp(): void
+    {
+        $response = $this->actingAs($this->user)->get(route('schedules.index'));
+        $response->assertStatus(200);
+
+        $response->assertSee('id="newEventModal"', false);
+        $response->assertSee('data-action="open-new-event-modal"', false);
+        $response->assertSee(route('schedules.store'), false);
+
+        $html = $response->getContent();
+        $this->assertMatchesRegularExpression('/schedules(?:-[a-zA-Z0-9_-]+)?\.js/', $html);
+        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*(?:\bsrc=|\bnonce=))[^>]*>/i', $html);
+        $this->assertDoesNotMatchRegularExpression('/\sstyle=/i', $html);
+    }
 }

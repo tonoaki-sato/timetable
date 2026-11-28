@@ -16,7 +16,6 @@ use App\Models\GozaIncident;
 use App\Models\Lane;
 use App\Models\LayoutArea;
 use App\Models\Location;
-use App\Models\LocationType;
 use App\Models\OrganizationUnit;
 use App\Models\Schedule;
 use App\Models\SiteBaseMap;
@@ -168,7 +167,7 @@ class GlobalSearchService
                         icon: '🗺️',
                         title: "[{$item->code}] ".$item->presenter()->displayName(),
                         subtitle: $subtitle !== '' ? $subtitle : '会場配置一覧',
-                        url: route('timetables.layouts.booths', [$targetTimetableId, 'search' => $item->code]),
+                        url: route('timetables.layouts.index', [$targetTimetableId, 'search' => $item->code]),
                         badge: $item->code,
                     ))->toArray();
                 })
@@ -523,7 +522,7 @@ class GlobalSearchService
                     'icon' => '🗺️',
                     'title' => '会場配置一覧・サマリー',
                     'subtitle' => "{$tt->name} ござ市コマ割り・設備配置",
-                    'url' => route('timetables.layouts.booths', $tt),
+                    'url' => route('timetables.layouts.index', $tt),
                     'badge' => '会場',
                     'keywords' => '配置 コマ割り ブース 設備 レイアウト',
                     'allowed' => $user->can('view', $tt),
@@ -730,24 +729,12 @@ class GlobalSearchService
                 'key' => 'locations',
                 'icon' => '📍',
                 'title' => '拠点マスター',
-                'subtitle' => '倉庫・駐車場・詰所台帳',
+                'subtitle' => '倉庫・駐車場・詰所台帳・拠点タイプ管理',
                 'url' => route('locations.index'),
                 'badge' => 'リソース',
-                'keywords' => '拠点 倉庫 駐車場 詰所',
+                'keywords' => '拠点 倉庫 駐車場 詰所 拠点タイプ 拠点区分 分類',
                 'allowed' => $user->can('viewAny', Location::class),
                 'ops_priority' => 65,
-                'plan_priority' => 31,
-            ],
-            [
-                'key' => 'location_types',
-                'icon' => '🏢',
-                'title' => '拠点タイプ管理',
-                'subtitle' => '倉庫・駐車場・詰所などの拠点区分定義',
-                'url' => route('location-types.index'),
-                'badge' => 'リソース',
-                'keywords' => '拠点タイプ 拠点 区分 分類 マスター',
-                'allowed' => $user->can('viewAny', LocationType::class),
-                'ops_priority' => 66,
                 'plan_priority' => 31,
             ],
             [

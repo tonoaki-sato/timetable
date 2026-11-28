@@ -13,7 +13,7 @@
         </span>
     </div>
 
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
         <!-- 1. 運行タイムテーブル (実装済み) -->
         <a href="{{ route('timetables.print-matrix', $timetable) }}" target="_blank"
             class="flex items-start space-x-2 p-2.5 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group">
@@ -65,18 +65,6 @@
                 <p class="text-[10px] text-slate-500 mt-0.5 truncate">班ごとのタスク割当一覧 (A4横)</p>
             </div>
         </a>
-
-        <!-- 5. スタッフ別タスク一覧 (未実装: テキストのみ表示) -->
-        <div class="flex items-start space-x-2 p-2.5 rounded-xl border border-dashed border-slate-200 bg-slate-50/60 opacity-75">
-            <span class="text-base shrink-0">👤</span>
-            <div class="min-w-0 flex-1">
-                <div class="text-xs font-bold text-slate-500 flex items-center justify-between">
-                    <span class="truncate">スタッフ別タスク一覧</span>
-                    <span class="text-[9px] bg-slate-200 text-slate-600 px-1 rounded font-mono">準備中</span>
-                </div>
-                <p class="text-[10px] text-slate-400 mt-0.5 truncate">個人別タイムラインシフト表</p>
-            </div>
-        </div>
     </div>
 
     <!-- 会場図面・ござ市 各種帳票 -->

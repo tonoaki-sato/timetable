@@ -10,6 +10,7 @@ use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\Timetable;
 use App\Services\GozaEquipmentAggregationService;
+use App\Services\WorkspaceContextService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -24,6 +25,7 @@ class GozaEquipmentSummaryController extends Controller
         protected ExportGozaRentalOrderCsvAction $exportRentalOrderCsvAction,
         protected DownloadGozaRentalOrderPdfAction $downloadRentalOrderPdfAction,
         protected SyncGozaLogisticsPlanAction $syncLogisticsPlanAction,
+        protected WorkspaceContextService $workspaceContextService,
     ) {}
 
     /**
@@ -34,7 +36,7 @@ class GozaEquipmentSummaryController extends Controller
         $this->authorize('viewAny', Equipment::class);
 
         $editions = FestivalEdition::orderedDesc()->get();
-        $selectedEdition = $this->resolveEdition($request->integer('festival_edition_id'), $editions);
+        $selectedEdition = $this->resolveEdition($request->integer('festival_edition_id'), $editions, $request);
         $aggregated = $this->aggregationService->aggregateForEdition($selectedEdition);
 
         $timetables = $selectedEdition
@@ -102,10 +104,18 @@ class GozaEquipmentSummaryController extends Controller
     /**
      * @param  Collection<int, FestivalEdition>  $editions
      */
-    protected function resolveEdition(int $editionId, $editions): ?FestivalEdition
+    protected function resolveEdition(int $editionId, $editions, ?Request $request = null): ?FestivalEdition
     {
         if ($editionId > 0) {
             $found = $editions->firstWhere('id', $editionId);
+            if ($found) {
+                return $found;
+            }
+        }
+
+        $contextEdition = $this->workspaceContextService->getSelectedEdition($request);
+        if ($contextEdition !== null) {
+            $found = $editions->firstWhere('id', $contextEdition->id);
             if ($found) {
                 return $found;
             }
@@ -122,6 +132,7 @@ class GozaEquipmentSummaryController extends Controller
             return FestivalEdition::findOrFail($editionId);
         }
 
-        return FestivalEdition::orderedDesc()->firstOrFail();
+        return $this->workspaceContextService->getSelectedEdition(request())
+            ?? FestivalEdition::orderedDesc()->firstOrFail();
     }
 }

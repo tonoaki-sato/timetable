@@ -25,6 +25,41 @@
 
         @include('components.layouts.partials.notification-bell')
 
+        <!-- ヘルプ・公開ページメニュー -->
+        <div class="nav-dropdown relative shrink-0">
+            <button type="button"
+                id="header-help-menu-trigger"
+                aria-label="ヘルプ・マニュアル"
+                title="操作マニュアル・幹事会プレゼン・公開フォーム"
+                class="dropdown-trigger inline-flex items-center justify-center p-1.5 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition cursor-pointer">
+                <span class="text-sm leading-none">❓</span>
+            </button>
+
+            <div class="dropdown-menu hidden absolute right-0 mt-1.5 w-60 max-h-[calc(100vh-4.5rem)] overflow-y-auto bg-slate-900 border border-slate-700/80 rounded-2xl shadow-xl p-1.5 z-50 space-y-0.5 text-xs">
+                <div class="px-2.5 py-1.5 border-b border-slate-800 text-[11px] font-bold text-slate-300">
+                    ヘルプ・資料・公開ページ
+                </div>
+                <a href="{{ route('manual.index') }}"
+                    class="flex items-center space-x-2 px-2.5 py-2 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition font-medium">
+                    <span>📖</span>
+                    <span>操作マニュアル</span>
+                </a>
+                <a href="{{ route('presentation.index') }}"
+                    class="flex items-center space-x-2 px-2.5 py-2 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition font-medium">
+                    <span>📽️</span>
+                    <span>幹事会プレゼン</span>
+                </a>
+                <a href="{{ route('staff.join') }}" target="_blank"
+                    class="flex items-center justify-between px-2.5 py-2 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition font-medium">
+                    <span class="flex items-center space-x-2">
+                        <span>🌐</span>
+                        <span>セルフ登録フォーム</span>
+                    </span>
+                    <span class="text-[10px] text-slate-400">↗</span>
+                </a>
+            </div>
+        </div>
+
         <div class="text-right hidden sm:block shrink-0">
             <div class="text-xs font-bold text-white flex items-center justify-end space-x-1.5 whitespace-nowrap">
                 <span class="text-[11px] text-slate-300 truncate max-w-[100px]">{{ $authUser->name }}</span>

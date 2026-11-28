@@ -325,25 +325,26 @@ class TimetableMatrixTest extends TestCase
 
         // トップバーコンテキストと運行・人員ワークスペース
         $response->assertSee('運行・人員');
-        $response->assertSee('当日進行表');
+        $response->assertSee('当日進行表・帳票');
         $response->assertSee('本祭1日目');
         $response->assertSee('運行中');
         $response->assertSee(route('timetable.index', ['timetable_id' => $activeTimetable->id]));
         $response->assertSee('本祭2日目');
 
-        // 運行日程管理 & 搬出入計画
-        $response->assertSee('運行日程管理');
-        $response->assertSee('搬出入計画');
-        $response->assertSee(route('timetables.index'));
+        // タスク・担当班 & 人員配置 & 搬出入管理
+        $response->assertSee('タスク・担当班');
+        $response->assertSee('人員配置');
+        $response->assertSee('搬出入管理');
+        $response->assertSee(route('timetables.assignments', $activeTimetable));
         $response->assertSee(route('timetables.logistics.index', $activeTimetable));
 
         // 全体日程・会議
-        $response->assertSee('総合カレンダー・スケジュール');
+        $response->assertSee('総合カレンダー・予定');
         $response->assertSee(route('calendar.index'));
     }
 
     /**
-     * リソース・設定ワークスペースが正しく整理・表示され、帳票・印刷メニューが削除されていること
+     * マスター・設定ワークスペースおよびヘッダーヘルプメニューが正しく整理・表示され、帳票・印刷メニューが削除されていること
      */
     public function test_navigation_displays_resource_and_system_menu_sections(): void
     {
@@ -362,25 +363,25 @@ class TimetableMatrixTest extends TestCase
         $response->assertDontSee('アカウント情報');
         $response->assertDontSee('帳票・印刷');
 
-        // リソース・設定グループ
-        $response->assertSee('リソース・設定');
-        $response->assertSee('スタッフ・組織・担当班');
+        // マスター・設定グループ (4統合項目)
+        $response->assertSee('マスター・設定');
+        $response->assertSee('スタッフ・組織・班');
         $response->assertSee(route('staff.index'));
-        $response->assertSee('機材・搬出入パターン');
+        $response->assertSee('出店者・料金設定');
+        $response->assertSee(route('vendors.index'));
+        $response->assertSee('機材・拠点・会場');
         $response->assertSee(route('equipments.index'));
-        $response->assertSee('拠点・拠点タイプ');
-        $response->assertSee(route('locations.index'));
+        $response->assertSee('開催回次・運行日程・権限');
+        $response->assertSee(route('festival-editions.index'));
 
-        // ガイド・設定リンク
+        // ヘッダーヘルプ・公開ページメニュー
+        $response->assertSee('id="header-help-menu-trigger"', false);
         $response->assertSee('操作マニュアル');
         $response->assertSee(route('manual.index'));
         $response->assertSee('幹事会プレゼン');
         $response->assertSee(route('presentation.index'));
-        $response->assertSee('ユーザー管理');
-        $response->assertSee(route('users.index'));
         $response->assertSee('セルフ登録フォーム');
         $response->assertSee(route('staff.join'));
-        $response->assertSee('Webセルフ登録受付');
 
         // 右上のプロフィールアイコンリンクは維持されていること
         $response->assertSee(route('profile'));

@@ -383,9 +383,9 @@
                                         </tr>
                                         <tr class="hover:bg-slate-50/70">
                                             <td class="py-2.5 px-3.5 font-bold">
-                                                <a href="{{ route('location-types.index') }}" class="text-indigo-600 hover:underline">🏷️ 拠点タイプ管理</a>
+                                                <a href="{{ route('locations.index', ['open_types' => 1]) }}" class="text-indigo-600 hover:underline">🏷️ 拠点タイプ管理</a>
                                             </td>
-                                            <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/location-types</td>
+                                            <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/locations (モーダル)</td>
                                             <td class="py-2.5 px-3.5"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">管理者 / 本部</span></td>
                                             <td class="py-2.5 px-3.5 text-slate-600">番所・駐車場・詰所・救護所などの拠点種別マスタ、表示アイコン・カラーテーマを設定。</td>
                                         </tr>
@@ -1060,7 +1060,7 @@
                                 <span>リアルタイム時計 &amp; リソース要約</span>
                             </div>
                             <p class="text-slate-600 text-xs leading-relaxed">
-                                サーバー時刻と同期したリアルタイム時計に加え、右カラムで組織・スタッフ・出展者・機材・拠点マスタの登録数とクイックランチャーを提供します。
+                                サーバー時刻と同期したリアルタイム時計に加え、右カラムで組織・スタッフ・出展者・機材・拠点マスタの登録数サマリーを提供します。
                             </p>
                         </div>
                     </div>
@@ -1809,7 +1809,7 @@
                                 <span class="font-mono text-indigo-600 bg-white px-1.5 py-0.5 rounded border border-slate-200 text-[10px]">/timetables/{id}/locations</span>
                             </div>
                             <p class="text-slate-600 leading-relaxed text-[11px]">
-                                本部テント、神輿番所（各町会詰所）、臨時駐車場、給水ポイント、救護所を住所や連絡先とともに登録します。拠点種別・アイコンは<a href="{{ route('location-types.index') }}" class="text-indigo-600 font-bold underline">拠点タイプ管理（/location-types）</a>で定義します。
+                                本部テント、神輿番所（各町会詰所）、臨時駐車場、給水ポイント、救護所を住所や連絡先とともに登録します。拠点種別・アイコンは<a href="{{ route('locations.index', ['open_types' => 1]) }}" class="text-indigo-600 font-bold underline">拠点マスター内の拠点タイプ管理モーダル</a>で定義します。
                             </p>
                             <div class="p-2.5 bg-white rounded-lg border border-slate-200 space-y-1">
                                 <span class="font-bold text-slate-900 text-[11px]">利用・交通規制・駐車場稼働連携:</span>

@@ -175,7 +175,7 @@ class TableSortingAndPaginationTest extends TestCase
             'display_order' => 2,
         ]);
 
-        $res = $this->actingAs($this->admin)->get(route('timetables.layouts.booths', [
+        $res = $this->actingAs($this->admin)->get(route('timetables.layouts.index', [
             'timetable' => $timetable,
             'sort' => 'code',
             'direction' => 'desc',

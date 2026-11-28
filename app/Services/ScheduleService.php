@@ -88,9 +88,15 @@ class ScheduleService
                 'icon' => '🏮',
             ],
         ];
+        $categoryOptions = [];
         foreach (ScheduleCategory::cases() as $categoryEnum) {
             $displayCategories[$categoryEnum->value] = [
                 'label' => $categoryEnum->label(),
+                'icon' => $categoryEnum->icon(),
+            ];
+            $categoryOptions[$categoryEnum->value] = [
+                'key' => $categoryEnum->value,
+                'name' => $categoryEnum->label(),
                 'icon' => $categoryEnum->icon(),
             ];
         }
@@ -100,6 +106,7 @@ class ScheduleService
             'statusSummary' => $statusSummary,
             'categories' => ScheduleCategory::options(),
             'displayCategories' => $displayCategories,
+            'categoryOptions' => $categoryOptions,
             'statuses' => ScheduleStatus::options(),
             'staffs' => $staffs,
             'selectedCategories' => $selectedCategories,

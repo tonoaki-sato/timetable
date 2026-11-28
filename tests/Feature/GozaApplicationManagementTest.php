@@ -295,4 +295,53 @@ class GozaApplicationManagementTest extends TestCase
         $this->actingAs($this->admin)->delete(route('goza.applications.destroy', $app))->assertRedirect();
         $this->assertDatabaseMissing('goza_applications', ['id' => $app->id]);
     }
+
+    public function test_goza_screens_sync_with_global_edition_context_without_duplicate_selectors(): void
+    {
+        $edition2035 = FestivalEdition::factory()->create([
+            'year' => 2035,
+            'edition_number' => 43,
+            'name' => '第43回 保土ケ谷宿場まつり（2035）',
+        ]);
+
+        $vendor2035 = Vendor::factory()->create(['name' => '2035年同期テスト商店']);
+        GozaApplication::factory()->create([
+            'festival_edition_id' => $edition2035->id,
+            'vendor_id' => $vendor2035->id,
+            'application_code' => 'GZ-2035-0099',
+            'source' => GozaApplicationSource::Manual->value,
+            'status' => GozaApplicationStatus::Approved->value,
+        ]);
+
+        // ヘッダーのグローバル回次切替（WorkspaceContextService）で 2035回次を選択
+        $this->actingAs($this->admin)
+            ->post(route('workspace-context.update'), [
+                'changed_field' => 'edition',
+                'festival_edition_id' => $edition2035->id,
+                'current_url' => '/goza/applications',
+            ])
+            ->assertRedirect('/goza/applications?festival_edition_id='.$edition2035->id);
+
+        // クエリ未指定でもセッションの選択回次が反映され、重複回次セレクトが出ないこと
+        $appRes = $this->actingAs($this->admin)->get(route('goza.applications.index'));
+        $appRes->assertOk()
+            ->assertSee('GZ-2035-0099')
+            ->assertSee('2035年同期テスト商店')
+            ->assertDontSee('id="selectApplicationEdition"', false)
+            ->assertSee('id="global-edition-select"', false);
+
+        $summaryRes = $this->actingAs($this->admin)->get(route('goza.equipments.summary'));
+        $summaryRes->assertOk()
+            ->assertSee('第43回 保土ケ谷宿場まつり（2035）')
+            ->assertDontSee('id="selectSummaryEdition"', false)
+            ->assertDontSee('id="gozaEquipmentFilterForm"', false)
+            ->assertSee('id="global-edition-select"', false);
+
+        $settleRes = $this->actingAs($this->admin)->get(route('goza.settlement.index'));
+        $settleRes->assertOk()
+            ->assertSee('第43回 保土ケ谷宿場まつり（2035）')
+            ->assertDontSee('id="selectSettlementEdition"', false)
+            ->assertDontSee('id="settlementEditionForm"', false)
+            ->assertSee('id="global-edition-select"', false);
+    }
 }

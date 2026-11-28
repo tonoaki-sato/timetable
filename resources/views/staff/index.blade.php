@@ -57,6 +57,59 @@
             ['key' => 'lanes', 'label' => '担当班マスター', 'icon' => '🏷️', 'url' => route('lanes.index')],
         ]" />
 
+    @if(isset($selfRegistrationSetting) && isset($selfRegistrationStatus))
+    <!-- Webセルフ登録受付管理バー -->
+    <div class="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 shadow-2xs flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+            <span class="font-bold text-slate-800 flex items-center space-x-1.5">
+                <span>🌐</span>
+                <span>Webセルフ登録受付</span>
+            </span>
+            @if($selfRegistrationStatus['status'] === 'open')
+                <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span>受付中</span>
+                </span>
+            @elseif($selfRegistrationStatus['status'] === 'upcoming')
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">受付前(予約)</span>
+            @elseif($selfRegistrationStatus['status'] === 'closed')
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">受付終了</span>
+            @else
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-50 text-red-700 border border-red-200">停止中(手動)</span>
+            @endif
+            @if(!empty($selfRegistrationStatus['periodText']))
+                <span class="text-[11px] text-slate-500 font-mono">{{ $selfRegistrationStatus['periodText'] }}</span>
+            @endif
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+            @if($selfRegistrationStatus['status'] !== 'closed')
+                <form action="{{ route('feature-settings.toggle', 'staff_self_registration') }}" method="POST" class="inline">
+                    @csrf
+                    @method('PATCH')
+                    @if($selfRegistrationSetting->is_enabled)
+                        <button type="submit" class="px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-lg text-[11px] font-bold transition cursor-pointer">
+                            ⏹️ {{ $selfRegistrationStatus['status'] === 'upcoming' ? '受付予約を停止' : '即時停止' }}
+                        </button>
+                    @else
+                        <button type="submit" class="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-[11px] font-bold transition cursor-pointer">
+                            ▶️ 即時再開
+                        </button>
+                    @endif
+                </form>
+            @endif
+            <button type="button" data-toggle-target="#registrationSettingModal"
+                class="px-2.5 py-1 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-[11px] font-bold transition cursor-pointer">
+                {{ $selfRegistrationStatus['status'] === 'closed' ? '📅 受付期間を再設定' : '⚙️ 受付設定' }}
+            </button>
+            <a href="{{ route('staff.join') }}" target="_blank"
+                class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-[11px] font-bold transition">
+                🌐 公開フォーム ↗
+            </a>
+        </div>
+    </div>
+    @endif
+
     <!-- 検索・絞り込みフォーム -->
     <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-2xs">
         <form method="GET" action="{{ route('staff.index') }}" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">

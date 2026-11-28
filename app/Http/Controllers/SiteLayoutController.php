@@ -26,28 +26,9 @@ class SiteLayoutController extends Controller
     ) {}
 
     /**
-     * 配置計画（メイン画面）
+     * 配置計画・一覧統合画面（サマリー集計＋出店ブース・インフラ設備統合一覧）
      */
-    public function index(Timetable $timetable): View
-    {
-        $this->authorize('viewAny', LayoutMap::class);
-
-        $map = $this->siteLayoutService->getLayoutMap($timetable);
-        $areas = $this->siteLayoutService->getAreasForMap($map, true);
-        $summary = $this->siteLayoutService->getSummary($map, $areas);
-
-        return view('site_layouts.index', [
-            'timetable' => $timetable,
-            'map' => $map,
-            'areas' => $areas,
-            'summary' => $summary,
-        ]);
-    }
-
-    /**
-     * 配置一覧画面（出店ブース・インフラ設備統合一覧）
-     */
-    public function booths(Request $request, Timetable $timetable): View
+    public function index(Request $request, Timetable $timetable): View
     {
         $this->authorize('viewAny', LayoutMap::class);
 
@@ -57,6 +38,7 @@ class SiteLayoutController extends Controller
         $items = $this->siteLayoutService->paginateItems($map, $filter);
         $vendors = $this->siteLayoutService->getVendorsForSelect($timetable);
         $areas = $this->siteLayoutService->getAreasForMap($map, false);
+        $summary = $this->siteLayoutService->getSummary($map, $areas);
         $areaCounts = $this->siteLayoutService->getAreaItemCounts($map);
         $gozaApplications = $this->siteLayoutService->getGozaApplicationsForSelect($timetable);
         $placementValidation = $this->placementValidationService->validateForTimetable($timetable);
@@ -66,9 +48,10 @@ class SiteLayoutController extends Controller
             ->orderBy('id')
             ->get();
 
-        return view('site_layouts.booths', [
+        return view('site_layouts.index', [
             'timetable' => $timetable,
             'map' => $map,
+            'summary' => $summary,
             'items' => $items,
             'vendors' => $vendors,
             'filter' => $filter,
@@ -137,7 +120,7 @@ class SiteLayoutController extends Controller
         $copiedCount = $this->siteLayoutService->copyFromTimetable($sourceTimetable, $timetable, $overwrite);
 
         return redirect()
-            ->route('timetables.layouts.booths', $timetable)
+            ->route('timetables.layouts.index', $timetable)
             ->with('success', "「{$sourceTimetable->name}」から {$copiedCount} 件の配置情報を複製しました。");
     }
 }

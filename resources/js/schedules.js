@@ -1,9 +1,11 @@
 import { showToast } from './utils/ui.js';
+import { initScheduleCreateModal } from './schedules/create-modal.js';
 
 /**
- * スケジュール管理（文面コピー & 区分トグルフィルター）スクリプト (CSP完全準拠・Vanilla JS)
+ * スケジュール管理（文面コピー & 区分トグルフィルター & 新規登録モーダル）スクリプト (CSP完全準拠・Vanilla JS)
  */
 document.addEventListener('DOMContentLoaded', () => {
+    initScheduleCreateModal();
     initScheduleCopyButtons();
     initCategoryFilters();
     initSchedulePdfButton();

@@ -20,7 +20,7 @@
                 <span>iCal (.ics)</span>
             </x-ui.button>
             @can('create', App\Models\Schedule::class)
-            <x-ui.button variant="header-action" :href="route('schedules.create')">
+            <x-ui.button variant="header-action" data-action="open-new-event-modal">
                 <span>➕</span>
                 <span>新規スケジュールを登録</span>
             </x-ui.button>
@@ -284,6 +284,10 @@
     </div>
 
 </div>
+
+@include('schedules._create_modal', [
+    'defaultDate' => now()->format('Y-m-d'),
+])
 
 @vite(['resources/js/schedules.js'])
 </x-layouts.app>

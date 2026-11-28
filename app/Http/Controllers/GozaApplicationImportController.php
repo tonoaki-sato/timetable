@@ -8,6 +8,7 @@ use App\Http\Requests\PreviewGozaWebCsvRequest;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Services\GozaApplicationService;
+use App\Services\WorkspaceContextService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -18,6 +19,7 @@ class GozaApplicationImportController extends Controller
     public function __construct(
         protected GozaApplicationService $applicationService,
         protected ImportGozaWebCsvAction $importAction,
+        protected WorkspaceContextService $workspaceContextService,
     ) {}
 
     public function index(Request $request): View
@@ -29,11 +31,15 @@ class GozaApplicationImportController extends Controller
         $previewPayload = is_string($previewToken)
             ? $request->session()->get("goza_csv_previews.{$previewToken}")
             : null;
+        $requestedEditionId = $request->filled('festival_edition_id') ? $request->integer('festival_edition_id') : null;
 
         return view('goza.applications.import', array_merge($viewData, [
             'previewToken' => is_array($previewPayload) ? $previewToken : null,
             'previewRows' => $previewPayload['rows'] ?? [],
-            'selectedEditionId' => $previewPayload['edition_id'] ?? $viewData['editions']->first()?->id,
+            'selectedEditionId' => $previewPayload['edition_id']
+                ?? $requestedEditionId
+                ?? $this->workspaceContextService->getSelectedEdition($request)?->id
+                ?? $viewData['editions']->first()?->id,
         ]));
     }
 

@@ -7,6 +7,7 @@ use App\Http\Requests\Goza\BulkSaveGozaEvaluationsRequest;
 use App\Models\FestivalEdition;
 use App\Models\Vendor;
 use App\Services\GozaSettlementService;
+use App\Services\WorkspaceContextService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -15,6 +16,7 @@ class GozaSettlementController extends Controller
 {
     public function __construct(
         protected GozaSettlementService $settlementService,
+        protected WorkspaceContextService $workspaceContextService,
     ) {}
 
     /**
@@ -26,9 +28,15 @@ class GozaSettlementController extends Controller
 
         $editions = FestivalEdition::orderedDesc()->get();
         $requestedId = $request->integer('festival_edition_id');
-        $selectedEdition = $requestedId > 0
-            ? ($editions->firstWhere('id', $requestedId) ?? $editions->first())
-            : ($editions->firstWhere('status', 'open') ?? $editions->firstWhere('status', 'active') ?? $editions->first());
+        if ($requestedId > 0) {
+            $selectedEdition = $editions->firstWhere('id', $requestedId) ?? $editions->first();
+        } else {
+            $contextEdition = $this->workspaceContextService->getSelectedEdition($request);
+            $selectedEdition = ($contextEdition ? $editions->firstWhere('id', $contextEdition->id) : null)
+                ?? $editions->firstWhere('status', 'open')
+                ?? $editions->firstWhere('status', 'active')
+                ?? $editions->first();
+        }
 
         $data = $this->settlementService->getSettlementData($selectedEdition);
 

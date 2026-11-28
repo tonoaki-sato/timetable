@@ -71,7 +71,7 @@ class DesignUnificationAndServiceUxTest extends TestCase
             route('locations.index'),
             route('timetables.lanes.index', $this->timetable),
             route('organizations.index'),
-            route('timetables.layouts.booths', $this->timetable),
+            route('timetables.layouts.index', $this->timetable),
         ];
 
         $message = '保存しました（重複テスト）';

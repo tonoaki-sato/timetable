@@ -1,22 +1,21 @@
 import { showToast as showAppToast } from './utils/ui.js';
+import { initScheduleCreateModal } from './schedules/create-modal.js';
 
 /**
  * 総合カレンダー 対話スクリプト
  */
 document.addEventListener('DOMContentLoaded', () => {
+    initScheduleCreateModal();
     initCalendar();
 });
 
 function initCalendar() {
     let currentDetailEvent = null;
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-    const newEventModal = document.getElementById('newEventModal');
     const eventDetailModal = document.getElementById('eventDetailModal');
-    const newEventForm = document.getElementById('newEventForm');
 
-    // 1. クリックイベント委任（イベント詳細、セルからの新規追加、モーダル開閉、クイック操作）
+    // 1. クリックイベント委任（イベント詳細・クイック操作）
     document.addEventListener('click', (e) => {
-        // イベントピルクリック -> 詳細モーダル
         const pill = e.target.closest('.event-pill');
         if (pill && pill.dataset.eventJson) {
             try {
@@ -28,153 +27,20 @@ function initCalendar() {
             return;
         }
 
-        // セル内「＋」ボタンクリック -> 新規予定モーダル
-        const addBtn = e.target.closest('.add-event-cell-btn');
-        if (addBtn && addBtn.dataset.date) {
-            openNewEventModal(addBtn.dataset.date);
-            return;
-        }
-
-        // 新規登録モーダルを開く
-        if (e.target.closest('[data-action="open-new-event-modal"]')) {
-            openNewEventModal();
-            return;
-        }
-
-        // 新規登録モーダルを閉じる
-        if (e.target.closest('[data-action="close-new-event-modal"]')) {
-            closeNewEventModal();
-            return;
-        }
-
-        // 詳細モーダルを閉じる
         if (e.target.closest('[data-action="close-event-detail-modal"]')) {
             closeEventDetailModal();
             return;
         }
 
-        // 単日／期間モード切り替え
-        const modeBtn = e.target.closest('[data-date-mode]');
-        if (modeBtn) {
-            switchDateMode(modeBtn.getAttribute('data-date-mode'));
-            return;
-        }
-
-        // 主催者クイック決定ボタン
         if (e.target.closest('[data-action="save-quick-assign-host"]')) {
             saveQuickAssignHost();
             return;
         }
 
-        // LINE告知文コピーボタン
         if (e.target.closest('[data-action="copy-detail-line-text"]')) {
             copyDetailLineText();
-            return;
         }
     });
-
-    // 2. カテゴリ変更の監視
-    if (newEventForm) {
-        newEventForm.addEventListener('change', (e) => {
-            if (e.target.name === 'category') {
-                handleCategoryChange(e.target.value);
-            }
-        });
-    }
-
-    // 3. モーダル操作関数
-    function openNewEventModal(date = null, category = 'committee') {
-        if (!newEventModal || !newEventForm) return;
-        newEventForm.reset();
-
-        const defaultDate = date || newEventModal.getAttribute('data-default-date') || '';
-        const eventDate = document.getElementById('eventDate');
-        const eventStartDate = document.getElementById('eventStartDate');
-        const eventEndDate = document.getElementById('eventEndDate');
-
-        if (eventDate) eventDate.value = defaultDate;
-        if (eventStartDate) eventStartDate.value = defaultDate;
-        if (eventEndDate) eventEndDate.value = defaultDate;
-
-        const categoryRadio = newEventForm.querySelector(`input[name="category"][value="${category}"]`);
-        if (categoryRadio) {
-            categoryRadio.checked = true;
-            handleCategoryChange(category);
-        }
-
-        newEventModal.classList.remove('hidden');
-    }
-
-    function closeNewEventModal() {
-        if (newEventModal) newEventModal.classList.add('hidden');
-    }
-
-    function switchDateMode(mode) {
-        const singleBox = document.getElementById('singleDateFields');
-        const periodBox = document.getElementById('periodDateFields');
-        const btnSingle = document.getElementById('btnModeSingle');
-        const btnPeriod = document.getElementById('btnModePeriod');
-        const eventDate = document.getElementById('eventDate');
-        const eventStartDate = document.getElementById('eventStartDate');
-        const eventEndDate = document.getElementById('eventEndDate');
-
-        if (mode === 'period') {
-            singleBox?.classList.add('hidden');
-            periodBox?.classList.remove('hidden');
-            eventDate?.removeAttribute('required');
-            eventStartDate?.setAttribute('required', 'required');
-            eventEndDate?.setAttribute('required', 'required');
-
-            btnPeriod?.classList.add('bg-white', 'text-indigo-700', 'shadow-xs');
-            btnPeriod?.classList.remove('text-slate-600');
-            btnSingle?.classList.remove('bg-white', 'text-indigo-700', 'shadow-xs');
-            btnSingle?.classList.add('text-slate-600');
-        } else {
-            singleBox?.classList.remove('hidden');
-            periodBox?.classList.add('hidden');
-            eventDate?.setAttribute('required', 'required');
-            eventStartDate?.removeAttribute('required');
-            eventEndDate?.removeAttribute('required');
-
-            btnSingle?.classList.add('bg-white', 'text-indigo-700', 'shadow-xs');
-            btnSingle?.classList.remove('text-slate-600');
-            btnPeriod?.classList.remove('bg-white', 'text-indigo-700', 'shadow-xs');
-            btnPeriod?.classList.add('text-slate-600');
-        }
-    }
-
-    function handleCategoryChange(category) {
-        if (!newEventForm || !newEventModal) return;
-        const timeFields = document.getElementById('timeFields');
-        const hostLabel = document.getElementById('hostFieldLabel');
-        const modalIcon = document.getElementById('modalCategoryIcon');
-        const modeSwitchContainer = document.getElementById('modeSwitchContainer');
-        const statusFieldContainer = document.getElementById('statusFieldContainer');
-        const eventStaffId = document.getElementById('eventStaffId');
-        const eventDate = document.getElementById('eventDate');
-
-        const icons = {
-            committee: '🤝',
-            permit: '📑',
-            briefing: '📢',
-            operation: '🎪',
-            other: '📌',
-        };
-        if (modalIcon) modalIcon.textContent = icons[category] || '📅';
-
-        const storeUrl = newEventModal.getAttribute('data-schedules-store-url');
-        if (storeUrl) newEventForm.action = storeUrl;
-
-        if (eventDate) eventDate.name = 'start_date';
-        if (eventStaffId) eventStaffId.name = 'staff_id';
-
-        if (category === 'committee') {
-            timeFields?.classList.remove('hidden');
-            if (hostLabel) hostLabel.innerHTML = '主催者（スタッフ） <span class="text-slate-400 font-normal">（任意・未定可）</span>';
-        } else {
-            if (hostLabel) hostLabel.innerHTML = '担当スタッフ <span class="text-slate-400 font-normal">（任意・未定可）</span>';
-        }
-    }
 
     function openEventDetailModal(event) {
         currentDetailEvent = event;
@@ -314,12 +180,4 @@ function initCalendar() {
             toast.classList.add('hidden', 'translate-y-2');
         }, 3000);
     }
-
-    // Escキーでモーダルを閉じる
-    window.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-            closeNewEventModal();
-            closeEventDetailModal();
-        }
-    });
 }

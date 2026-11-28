@@ -78,14 +78,16 @@ class LocationManagementTest extends TestCase
             ->assertDontSee('登録拠点総数')
             ->assertDontSee('終日利用可能（常設）')
             ->assertDontSee('時間枠指定（貸切等）')
-            // 表示順入力欄・管理画面リンク・枠管理ボタンが存在しないこと
-            ->assertDontSee('name="display_order"', false)
+            // 管理画面リンク・枠管理ボタンが存在しないこと
             ->assertDontSee('利用可能枠の管理画面を開く')
             ->assertDontSee('>枠管理<', false)
-            // モーダル・利用枠フォーム・Viteアセットの存在確認
+            // モーダル・統合拠点タイプ管理モーダル・利用枠フォーム・Viteアセットの存在確認
             ->assertSee('modal-location-detail')
             ->assertSee('modal-location-form')
             ->assertSee('btn-open-create-location')
+            ->assertSee('id="location-types-manager-modal"', false)
+            ->assertSee('id="type-modal"', false)
+            ->assertSee('data-action="open-type-modal"', false)
             ->assertSee('schedules-form-container')
             ->assertSee('add-schedule-row-btn')
             ->assertSee('detail-upcoming-list')
@@ -250,13 +252,13 @@ class LocationManagementTest extends TestCase
             'is_active' => true,
         ]);
 
-        $response->assertRedirect(route('location-types.index'));
+        $response->assertRedirect(route('locations.index', ['open_types' => 1]));
         $parkingType = LocationType::where('name', 'parking')->first();
         $this->assertNotNull($parkingType);
         $this->assertEquals('駐車場', $parkingType->label);
 
         // 2. タイプ更新
-        $this->actingAs($this->admin)->put(route('location-types.update', $parkingType), [
+        $updateResponse = $this->actingAs($this->admin)->put(route('location-types.update', $parkingType), [
             'name' => 'parking',
             'label' => '専用駐車場',
             'description' => '更新された説明',
@@ -264,11 +266,13 @@ class LocationManagementTest extends TestCase
             'display_order' => 25,
             'is_active' => true,
         ]);
+        $updateResponse->assertRedirect(route('locations.index', ['open_types' => 1]));
         $parkingType->refresh();
         $this->assertEquals('専用駐車場', $parkingType->label);
 
         // 3. タイプ削除
-        $this->actingAs($this->admin)->delete(route('location-types.destroy', $parkingType));
+        $deleteResponse = $this->actingAs($this->admin)->delete(route('location-types.destroy', $parkingType));
+        $deleteResponse->assertRedirect(route('locations.index', ['open_types' => 1]));
         $this->assertDatabaseMissing('location_types', ['id' => $parkingType->id]);
     }
 
@@ -349,13 +353,9 @@ class LocationManagementTest extends TestCase
         $this->actingAs($this->admin)
             ->get(route('locations.index'))
             ->assertOk()
-            ->assertSee('拠点タイプ（種別マスタ）がまだ登録されていません');
-
-        $this->actingAs($this->admin)
-            ->get(route('location-types.index'))
-            ->assertOk()
+            ->assertSee('拠点タイプ（種別マスタ）がまだ登録されていません')
             ->assertSee('登録されている拠点タイプがありません')
-            ->assertSee('location-types')
+            ->assertSee('id="location-types-manager-modal"', false)
             ->assertSee('id="type-modal"', false)
             ->assertSee('data-action="open-type-modal"', false);
     }
@@ -608,5 +608,24 @@ class LocationManagementTest extends TestCase
         $response->assertSee('利用可（確保済）');
         $response->assertSee('一部未確保');
         $response->assertSee('本日枠無し');
+    }
+
+    /**
+     * open_types=1 クエリ指定時に統合拠点タイプ管理モーダルが自動起動属性・Strict CSP付きで描画されること
+     */
+    public function test_locations_index_opens_types_modal_when_open_types_query_present(): void
+    {
+        $response = $this->actingAs($this->admin)->get(route('locations.index', ['open_types' => 1]));
+
+        $response->assertOk()
+            ->assertSee('id="location-types-manager-modal"', false)
+            ->assertSee('data-open-on-load="1"', false)
+            ->assertSee('id="type-modal"', false)
+            ->assertSee('data-action="open-type-modal"', false);
+
+        $html = $response->getContent();
+        $this->assertMatchesRegularExpression('/locations(?:-[a-zA-Z0-9_-]+)?\.js/', $html);
+        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*(?:\bsrc=|\bnonce=))[^>]*>/i', $html);
+        $this->assertDoesNotMatchRegularExpression('/\sstyle=/i', $html);
     }
 }
