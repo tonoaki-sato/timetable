@@ -68,13 +68,14 @@ class ConflictDetectionTest extends TestCase
             'end_time' => '11:00:00',
         ]);
 
-        $response = $this->post(route('timetable-tasks.assign', $task), [
+        $response = $this->postJson(route('timetable-tasks.assign', $task), [
             'staff_id' => $this->staff->id,
             'role_description' => '本部連絡係',
         ]);
 
-        $response->assertRedirect();
-        $response->assertSessionHas('success', 'スタッフをタスクに割り当てました。');
+        $response->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('message', 'スタッフをタスクに割り当てました。');
         $this->assertDatabaseHas('task_staff_assignments', [
             'timetable_task_id' => $task->id,
             'staff_id' => $this->staff->id,
@@ -112,25 +113,10 @@ class ConflictDetectionTest extends TestCase
             'end_time' => '12:00:00',
         ]);
 
-        // 通常HTMLフォーム送信
-        $response = $this->post(route('timetable-tasks.assign', $newTask), [
-            'staff_id' => $this->staff->id,
-            'role_description' => '巡回補助',
-        ]);
-
-        $response->assertRedirect();
-        $response->assertSessionHas('conflict_warning');
-        $response->assertSessionHas('conflict_staff_id', $this->staff->id);
-
-        // アサインされていないこと
-        $this->assertDatabaseMissing('task_staff_assignments', [
-            'timetable_task_id' => $newTask->id,
-            'staff_id' => $this->staff->id,
-        ]);
-
-        // JSONリクエストの場合409 Conflictとなること
+        // forceなしでは409 Conflictとなりアサインされないこと
         $jsonResponse = $this->postJson(route('timetable-tasks.assign', $newTask), [
             'staff_id' => $this->staff->id,
+            'role_description' => '巡回補助',
         ]);
 
         $jsonResponse->assertStatus(409)
@@ -141,6 +127,12 @@ class ConflictDetectionTest extends TestCase
                     'title' => '本部テント設営',
                 ],
             ]);
+
+        // アサインされていないこと
+        $this->assertDatabaseMissing('task_staff_assignments', [
+            'timetable_task_id' => $newTask->id,
+            'staff_id' => $this->staff->id,
+        ]);
     }
 
     /**
@@ -170,14 +162,15 @@ class ConflictDetectionTest extends TestCase
             'end_time' => '12:00:00',
         ]);
 
-        $response = $this->post(route('timetable-tasks.assign', $newTask), [
+        $response = $this->postJson(route('timetable-tasks.assign', $newTask), [
             'staff_id' => $this->staff->id,
             'role_description' => '兼務担当',
             'force' => '1',
         ]);
 
-        $response->assertRedirect();
-        $response->assertSessionHas('success', 'スタッフをタスクに割り当てました（重複を承認）。');
+        $response->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('message', 'スタッフをタスクに割り当てました（重複を承認）。');
         $this->assertDatabaseHas('task_staff_assignments', [
             'timetable_task_id' => $newTask->id,
             'staff_id' => $this->staff->id,
@@ -212,12 +205,13 @@ class ConflictDetectionTest extends TestCase
             'end_time' => '11:00:00',
         ]);
 
-        $response = $this->post(route('timetable-tasks.assign', $taskB), [
+        $response = $this->postJson(route('timetable-tasks.assign', $taskB), [
             'staff_id' => $this->staff->id,
         ]);
 
-        $response->assertRedirect();
-        $response->assertSessionHas('success', 'スタッフをタスクに割り当てました。');
+        $response->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('message', 'スタッフをタスクに割り当てました。');
         $this->assertDatabaseHas('task_staff_assignments', [
             'timetable_task_id' => $taskB->id,
             'staff_id' => $this->staff->id,
@@ -257,12 +251,13 @@ class ConflictDetectionTest extends TestCase
             'end_time' => '11:00:00',
         ]);
 
-        $response = $this->post(route('timetable-tasks.assign', $day1Task), [
+        $response = $this->postJson(route('timetable-tasks.assign', $day1Task), [
             'staff_id' => $this->staff->id,
         ]);
 
-        $response->assertRedirect();
-        $response->assertSessionHas('success', 'スタッフをタスクに割り当てました。');
+        $response->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('message', 'スタッフをタスクに割り当てました。');
     }
 
     /**
@@ -293,12 +288,13 @@ class ConflictDetectionTest extends TestCase
             'end_time' => '12:00:00',
         ]);
 
-        $response = $this->post(route('timetable-tasks.assign', $taskB), [
+        $response = $this->postJson(route('timetable-tasks.assign', $taskB), [
             'staff_id' => $this->staff->id,
         ]);
 
-        $response->assertRedirect();
-        $response->assertSessionHas('success', 'スタッフをタスクに割り当てました。');
+        $response->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('message', 'スタッフをタスクに割り当てました。');
     }
 
     /**
@@ -365,9 +361,9 @@ class ConflictDetectionTest extends TestCase
             'start_time' => '10:00:00',
             'end_time' => '11:00:00',
         ]);
-        $this->post(route('timetable-tasks.assign', $spotContained), [
+        $this->postJson(route('timetable-tasks.assign', $spotContained), [
             'staff_id' => $this->staff->id,
-        ])->assertRedirect()->assertSessionHas('success');
+        ])->assertOk()->assertJsonPath('success', true);
 
         // 2. スポットタスク (完全一致 09:00 - 17:00) -> 別スタッフにも同時間帯定常がある状態で force なしで成功
         $staffExact = Staff::factory()->create(['is_active' => true]);
@@ -413,21 +409,21 @@ class ConflictDetectionTest extends TestCase
             'force' => 0,
         ])->assertStatus(409);
 
-        // 4. 定常同士 (16:00 - 18:00 は既存定常 09:00-17:00 と一部重複) -> force なしで conflict_warning
+        // 4. 定常同士 (16:00 - 18:00 は既存定常 09:00-17:00 と一部重複) -> force なしで 409 重複エラー
         $routineOverlapSameType = TimetableTask::factory()->routine()->create([
             'timetable_id' => $this->timetable->id,
             'timetable_lane_id' => $this->lane->id,
             'start_time' => '16:00:00',
             'end_time' => '18:00:00',
         ]);
-        $this->post(route('timetable-tasks.assign', $routineOverlapSameType), [
+        $this->postJson(route('timetable-tasks.assign', $routineOverlapSameType), [
             'staff_id' => $this->staff->id,
-        ])->assertRedirect()->assertSessionHas('conflict_warning');
+        ])->assertStatus(409)->assertJsonPath('has_conflict', true);
 
         // 5. 同種別でも force=1 なら強制配置できる
-        $this->post(route('timetable-tasks.assign', $routineOverlapSameType), [
+        $this->postJson(route('timetable-tasks.assign', $routineOverlapSameType), [
             'staff_id' => $this->staff->id,
             'force' => 1,
-        ])->assertRedirect()->assertSessionHas('success');
+        ])->assertOk()->assertJsonPath('success', true);
     }
 }

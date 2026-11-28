@@ -218,7 +218,10 @@ class EquipmentLogisticsTimelineTest extends TestCase
         $otherResponse->assertDontSee('倉庫出し事前移動');
         $otherResponse->assertDontSee('業者受取・設置');
 
-        // CSP準拠チェック（インラインスタイル・イベントハンドラの不在）
+        // CSP準拠チェック（インラインスタイル・イベントハンドラの不在）＋ 1タップ進捗ボタン・禁止色トークン確認
+        $response->assertSee('data-action="timeline-cycle-status"', false);
+        $response->assertSee('data-status-count="planned"', false);
+        $response->assertDontSee('rose-');
         $content = $response->getContent();
         $this->assertStringNotContainsString('style="', $content);
         $this->assertStringNotContainsString('onclick="', $content);

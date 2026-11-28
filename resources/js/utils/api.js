@@ -1,5 +1,5 @@
 /**
- * アプリ共通 JSON API 通信ユーティリティ (Strict CSP準拠)
+ * アプリ共通 JSON API 通信ユーティリティ (Strict CSP準拠・CSRF取得一元化)
  */
 
 /**
@@ -12,13 +12,14 @@ export function getCsrfToken() {
 }
 
 /**
- * JSON リクエストを送信し、失敗時はわかりやすい日本語メッセージ付き Error を送出する
+ * JSON リクエストを送信し、ステータスコードと解析結果・メッセージを構造化して返す
+ * （409 競合確認など呼び出し側でステータス分岐したい場合に使用）
  *
  * @param {string} url
  * @param {{ method?: string, body?: unknown }} options
- * @returns {Promise<Record<string, unknown>>}
+ * @returns {Promise<{ ok: boolean, status: number, data: Record<string, any>, message: string }>}
  */
-export async function requestJson(url, { method = 'POST', body = null } = {}) {
+export async function requestJsonResult(url, { method = 'POST', body = null } = {}) {
     const upperMethod = String(method || 'POST').toUpperCase();
     const headers = {
         Accept: 'application/json',
@@ -45,32 +46,50 @@ export async function requestJson(url, { method = 'POST', body = null } = {}) {
         data = null;
     }
 
-    if (!response.ok) {
-        let message = '';
-        if (data?.errors && typeof data.errors === 'object') {
-            const firstKey = Object.keys(data.errors)[0];
-            const firstErrors = firstKey ? data.errors[firstKey] : null;
-            if (Array.isArray(firstErrors) && firstErrors.length > 0) {
-                message = String(firstErrors[0]);
-            }
+    let message = '';
+    if (data?.errors && typeof data.errors === 'object') {
+        const firstKey = Object.keys(data.errors)[0];
+        const firstErrors = firstKey ? data.errors[firstKey] : null;
+        if (Array.isArray(firstErrors) && firstErrors.length > 0) {
+            message = String(firstErrors[0]);
         }
-        if (!message && typeof data?.message === 'string' && data.message.trim() !== '') {
-            message = data.message.trim();
+    }
+    if (!message && typeof data?.message === 'string' && data.message.trim() !== '') {
+        message = data.message.trim();
+    }
+    if (!message && !response.ok) {
+        if (response.status === 403) {
+            message = 'この操作を実行する権限がありません。';
+        } else if (response.status === 419) {
+            message = 'セッションの有効期限が切れました。ページを再読み込みしてください。';
+        } else {
+            message = `通信エラーが発生しました (HTTP ${response.status})。`;
         }
-        if (!message) {
-            if (response.status === 403) {
-                message = 'この操作を実行する権限がありません。';
-            } else if (response.status === 419) {
-                message = 'セッションの有効期限が切れました。ページを再読み込みしてください。';
-            } else {
-                message = `通信エラーが発生しました (HTTP ${response.status})。`;
-            }
-        }
-        const error = new Error(message);
-        error.status = response.status;
-        error.data = data;
+    }
+
+    return {
+        ok: response.ok,
+        status: response.status,
+        data: data || {},
+        message,
+    };
+}
+
+/**
+ * JSON リクエストを送信し、失敗時はわかりやすい日本語メッセージ付き Error を送出する
+ *
+ * @param {string} url
+ * @param {{ method?: string, body?: unknown }} options
+ * @returns {Promise<Record<string, any>>}
+ */
+export async function requestJson(url, options = {}) {
+    const result = await requestJsonResult(url, options);
+    if (!result.ok) {
+        const error = new Error(result.message);
+        error.status = result.status;
+        error.data = result.data;
         throw error;
     }
 
-    return data || {};
+    return result.data;
 }

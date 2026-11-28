@@ -6,6 +6,7 @@ use App\DTOs\ApplyEquipmentPatternDTO;
 use App\Http\Requests\ApplyEquipmentTemplateRequest;
 use App\Http\Requests\StoreEquipmentLogisticsPlanRequest;
 use App\Http\Requests\UpdateEquipmentLogisticsPlanRequest;
+use App\Http\Requests\UpdateEquipmentLogisticsPlanStatusRequest;
 use App\Models\Equipment;
 use App\Models\EquipmentLogisticsPlan;
 use App\Models\Timetable;
@@ -59,6 +60,28 @@ class EquipmentLogisticsPlanController extends Controller
         }
 
         return back()->with('status', "ステップ「{$plan->title}」を更新しました。");
+    }
+
+    /**
+     * 搬出入計画ステップの進捗ステータスのみを1タップ即時更新（JsonResponse専用）
+     */
+    public function updateStatus(UpdateEquipmentLogisticsPlanStatusRequest $request, Timetable $timetable, EquipmentLogisticsPlan $plan): JsonResponse
+    {
+        abort_if((int) $plan->timetable_id !== (int) $timetable->id, 404);
+        $this->authorize('update', $plan);
+
+        $updated = $this->logisticsService->updatePlanStatus($plan, (string) $request->validated('status'));
+        $presenter = $updated->presenter();
+
+        return response()->json([
+            'success' => true,
+            'message' => "「{$updated->title}」を「{$presenter->statusLabel()}」に更新しました。",
+            'status' => $updated->status,
+            'status_label' => $presenter->statusLabel(),
+            'row_highlight_class' => $presenter->rowHighlightClass(),
+            'plan' => $presenter->toModalPayload($timetable),
+            'status_counts' => $this->logisticsService->countPlanStatusesForTimetable($timetable),
+        ]);
     }
 
     /**

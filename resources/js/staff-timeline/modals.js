@@ -1,4 +1,5 @@
-import { escapeHtml, getCsrfToken } from '../utils/html.js';
+import { getCsrfToken } from '../utils/api.js';
+import { escapeHtml } from '../utils/html.js';
 import { confirmDialog, showToast } from '../utils/ui.js';
 
 /**

@@ -122,7 +122,7 @@ class SecurityRemediationTest extends TestCase
         ]);
 
         // taskA の URL に対して taskB の assignment を指定して更新を試行
-        $response = $this->patch(route('timetable-tasks.update-attendance', [
+        $response = $this->patchJson(route('timetable-tasks.update-attendance', [
             'task' => $taskA->id,
             'assignment' => $assignmentOfTaskB->id,
         ]), [

@@ -18,8 +18,6 @@ use App\Services\StaffAllocationService;
 use App\Services\TimetableTaskAssignmentService;
 use DomainException;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 
 class TimetableTaskAssignmentController extends Controller
 {
@@ -33,9 +31,9 @@ class TimetableTaskAssignmentController extends Controller
     ) {}
 
     /**
-     * スタッフのタスク割り当て処理（重複検知および強制承認対応）
+     * スタッフのタスク割り当て処理（重複検知および強制承認対応・JsonResponse一本化）
      */
-    public function assignStaff(AssignStaffRequest $request, TimetableTask $task): RedirectResponse|JsonResponse
+    public function assignStaff(AssignStaffRequest $request, TimetableTask $task): JsonResponse
     {
         $this->authorize('update', $task);
 
@@ -51,42 +49,29 @@ class TimetableTaskAssignmentController extends Controller
             $startTime = substr($conflictingTask?->start_time ?? '', 0, 5);
             $endTime = substr($conflictingTask?->end_time ?? '', 0, 5);
 
-            if ($request->wantsJson()) {
-                return response()->json([
-                    'has_conflict' => true,
-                    'message' => $result['message'],
-                    'conflicting_task' => [
-                        'id' => $conflictingTask?->id,
-                        'title' => $conflictingTask?->title,
-                        'lane' => $conflictingLane,
-                        'start_time' => $startTime,
-                        'end_time' => $endTime,
-                    ],
-                ], 409);
-            }
-
-            return back()->with([
-                'conflict_warning' => $result['message'],
-                'conflict_staff_id' => $staffId,
-                'conflict_role_description' => $roleDescription,
-                'conflict_task_title' => $conflictingTask?->title,
-            ])->withInput();
-        }
-
-        if ($request->wantsJson()) {
             return response()->json([
-                'success' => true,
+                'has_conflict' => true,
                 'message' => $result['message'],
-            ]);
+                'conflicting_task' => [
+                    'id' => $conflictingTask?->id,
+                    'title' => $conflictingTask?->title,
+                    'lane' => $conflictingLane,
+                    'start_time' => $startTime,
+                    'end_time' => $endTime,
+                ],
+            ], 409);
         }
 
-        return back()->with('success', $result['message']);
+        return response()->json([
+            'success' => true,
+            'message' => $result['message'],
+        ]);
     }
 
     /**
-     * スタッフのタスク複数一括割り当て処理（重複検知および強制承認対応）
+     * スタッフのタスク複数一括割り当て処理（重複検知および強制承認対応・JsonResponse一本化）
      */
-    public function bulkAssignStaff(BulkAssignStaffRequest $request, TimetableTask $task): RedirectResponse|JsonResponse
+    public function bulkAssignStaff(BulkAssignStaffRequest $request, TimetableTask $task): JsonResponse
     {
         $this->authorize('update', $task);
 
@@ -97,62 +82,41 @@ class TimetableTaskAssignmentController extends Controller
         $result = $this->bulkAssignStaffAction->execute($task, $staffIds, $roleDescription, $isForced);
 
         if (! $result['success'] && $result['has_conflict']) {
-            if ($request->wantsJson()) {
-                return response()->json([
-                    'has_conflict' => true,
-                    'message' => $result['message'],
-                    'conflicts' => $result['conflicts'],
-                ], 409);
-            }
-
-            return back()->with([
-                'bulk_conflict_warning' => $result['message'],
-                'bulk_conflict_staff_ids' => $staffIds,
-                'bulk_conflict_role_description' => $roleDescription,
-                'bulk_conflict_list' => $result['conflicts'],
-            ])->withInput();
-        }
-
-        if ($request->wantsJson()) {
             return response()->json([
-                'success' => true,
+                'has_conflict' => true,
                 'message' => $result['message'],
-                'assigned_count' => $result['assigned_count'],
-            ]);
+                'conflicts' => $result['conflicts'],
+            ], 409);
         }
 
-        return back()->with('success', $result['message']);
+        return response()->json([
+            'success' => true,
+            'message' => $result['message'],
+            'assigned_count' => $result['assigned_count'],
+        ]);
     }
 
     /**
-     * 班（レーン）専属メンバーの自動一括割り当て処理
+     * 班（レーン）専属メンバーの自動一括割り当て処理（JsonResponse一本化）
      */
-    public function assignLanePool(Request $request, TimetableTask $task): RedirectResponse|JsonResponse
+    public function assignLanePool(TimetableTask $task): JsonResponse
     {
         $this->authorize('update', $task);
 
         $result = $this->autoAssignLanePoolAction->execute($task);
 
         if (! $result['success']) {
-            if ($request->wantsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => $result['message'],
-                ], $result['status_code']);
-            }
-
-            return back()->with($result['warning_type'] ?? 'error', $result['message']);
-        }
-
-        if ($request->wantsJson()) {
             return response()->json([
-                'success' => true,
+                'success' => false,
                 'message' => $result['message'],
-                'assigned_count' => $result['assigned_count'],
-            ]);
+            ], $result['status_code']);
         }
 
-        return back()->with($result['warning_type'] ?? 'success', $result['message']);
+        return response()->json([
+            'success' => true,
+            'message' => $result['message'],
+            'assigned_count' => $result['assigned_count'],
+        ]);
     }
 
     /**
@@ -170,9 +134,9 @@ class TimetableTaskAssignmentController extends Controller
     }
 
     /**
-     * スタッフの交代（ワンタップ代替補充）処理
+     * スタッフの交代（ワンタップ代替補充）処理（JsonResponse一本化）
      */
-    public function swapStaff(SwapStaffRequest $request, TimetableTask $task): RedirectResponse|JsonResponse
+    public function swapStaff(SwapStaffRequest $request, TimetableTask $task): JsonResponse
     {
         $this->authorize('update', $task);
 
@@ -185,81 +149,78 @@ class TimetableTaskAssignmentController extends Controller
 
         if (! $result['success']) {
             if ($result['has_conflict'] ?? false) {
-                if ($request->wantsJson()) {
-                    return response()->json([
-                        'success' => false,
-                        'has_conflict' => true,
-                        'conflict_task' => $result['conflict_task'],
-                        'message' => $result['message'],
-                    ], 409);
-                }
-
-                return back()->with('swap_conflict_warning', $result['message'])
-                    ->with('swap_old_staff_id', $result['old_staff']->id)
-                    ->with('swap_new_staff_id', $result['new_staff']->id)
-                    ->with('swap_role_description', $result['role_description']);
+                return response()->json([
+                    'success' => false,
+                    'has_conflict' => true,
+                    'conflict_task' => $result['conflict_task'],
+                    'message' => $result['message'],
+                ], 409);
             }
 
-            if ($request->wantsJson()) {
-                return response()->json(['success' => false, 'message' => $result['message']], $result['status_code'] ?? 422);
-            }
-
-            return back()->with('error', $result['message']);
+            return response()->json(['success' => false, 'message' => $result['message']], $result['status_code'] ?? 422);
         }
 
-        if ($request->wantsJson()) {
-            return response()->json([
-                'success' => true,
-                'message' => $result['message'],
-            ]);
-        }
-
-        return back()->with('success', $result['message']);
+        return response()->json([
+            'success' => true,
+            'message' => $result['message'],
+        ]);
     }
 
     /**
-     * スタッフの割り当て解除処理
+     * スタッフの割り当て解除処理（JsonResponse一本化）
      */
-    public function removeStaff(Request $request, TimetableTask $task, Staff $staff): RedirectResponse|JsonResponse
+    public function removeStaff(TimetableTask $task, Staff $staff): JsonResponse
     {
         $this->authorize('update', $task);
 
         try {
             $this->taskAssignmentService->removeStaff($task, $staff->id);
         } catch (DomainException $e) {
-            if ($request->wantsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => $e->getMessage(),
-                ], 422);
-            }
-
-            return back()->with('error', $e->getMessage());
-        }
-
-        if ($request->wantsJson()) {
             return response()->json([
-                'success' => true,
-                'message' => "スタッフ「{$staff->name}」の割り当てを解除しました。",
-            ]);
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
         }
 
-        return back()->with('success', "スタッフ「{$staff->name}」の割り当てを解除しました。");
+        return response()->json([
+            'success' => true,
+            'message' => "スタッフ「{$staff->name}」の割り当てを解除しました。",
+        ]);
     }
 
     /**
-     * 出欠ステータスの更新処理
+     * 出欠ステータスの更新処理（JsonResponse一本化）
      */
-    public function updateAttendance(UpdateAttendanceRequest $request, TimetableTask $task, TaskStaffAssignment $assignment): RedirectResponse
+    public function updateAttendance(UpdateAttendanceRequest $request, TimetableTask $task, TaskStaffAssignment $assignment): JsonResponse
     {
         $this->authorize('update', $task);
 
-        if ($assignment->timetable_task_id !== $task->id) {
+        if ((int) $assignment->timetable_task_id !== (int) $task->id) {
             abort(404, '指定されたタスクに該当するアサイン情報が見つかりません。');
         }
 
-        $this->taskAssignmentService->updateAttendanceStatus($assignment->id, $request->validated('attendance_status'));
+        $status = (string) $request->validated('attendance_status');
+        $this->taskAssignmentService->updateAttendanceStatus($assignment->id, $status);
 
-        return back()->with('success', '出欠ステータスを更新しました。');
+        $assignment->refresh();
+        $task->load('assignments');
+        $statusLabel = $assignment->presenter()->attendanceStatusLabel();
+
+        return response()->json([
+            'success' => true,
+            'message' => "出欠ステータスを「{$statusLabel}」に更新しました。",
+            'assignment' => [
+                'id' => $assignment->id,
+                'staff_id' => $assignment->staff_id,
+                'attendance_status' => $assignment->attendance_status,
+                'attendance_status_label' => $statusLabel,
+            ],
+            'task' => [
+                'id' => $task->id,
+                'assigned_count' => $task->assigned_count,
+                'is_satisfied' => $task->is_satisfied,
+                'shortage_count' => $task->shortage_count,
+            ],
+        ]);
     }
 }

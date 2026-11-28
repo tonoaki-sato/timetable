@@ -1,3 +1,5 @@
+import { statusBadgeInfo } from './status-helpers.js';
+
 /**
  * 搬出入計画 詳細・新規登録・編集・一括作成モーダル制御
  */
@@ -13,31 +15,6 @@ function setValue(id, value) {
     if (el) {
         el.value = value ?? '';
     }
-}
-
-function statusBadgeInfo(status, label) {
-    if (status === 'completed') {
-        return {
-            classes: 'inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border bg-emerald-100 text-emerald-800 border-emerald-200',
-            text: `✅ ${label || '完了'}`,
-        };
-    }
-    if (status === 'in_progress') {
-        return {
-            classes: 'inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border bg-amber-100 text-amber-800 border-amber-200',
-            text: `🏃 ${label || '進行中'}`,
-        };
-    }
-    if (status === 'cancelled') {
-        return {
-            classes: 'inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border bg-red-100 text-red-700 border-red-200',
-            text: `⛔ ${label || '中止'}`,
-        };
-    }
-    return {
-        classes: 'inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border bg-slate-100 text-slate-600 border-slate-200',
-        text: `⚪ ${label || '計画中'}`,
-    };
 }
 
 function getPlanFromTrigger(trigger) {

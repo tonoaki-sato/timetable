@@ -190,6 +190,7 @@
                                     <th scope="col" class="px-3.5 py-2.5 text-center whitespace-nowrap w-14">順序</th>
                                     <th scope="col" class="px-3.5 py-2.5 whitespace-nowrap w-40">フェーズ</th>
                                     <th scope="col" class="px-3.5 py-2.5 min-w-[160px]">ステップ表示名</th>
+                                    <th scope="col" class="px-3.5 py-2.5 whitespace-nowrap w-28">進捗</th>
                                     <th scope="col" class="px-3.5 py-2.5 whitespace-nowrap w-28">日付</th>
                                     <th scope="col" class="px-3.5 py-2.5 whitespace-nowrap w-28">時間</th>
                                     <th scope="col" class="px-3.5 py-2.5 min-w-[200px]">移動元 ➔ 移動先</th>
@@ -240,6 +241,32 @@
                                                     </span>
                                                 @endif
                                             </div>
+                                        </td>
+
+                                        <!-- 進捗ステータス (1タップ更新) -->
+                                        <td class="px-3.5 py-2.5 whitespace-nowrap">
+                                            @php
+                                                $planStatusBadge = match ($plan->status) {
+                                                    'completed' => ['classes' => 'bg-emerald-100 text-emerald-800 border-emerald-200', 'text' => '✅ '.$plan->presenter()->statusLabel()],
+                                                    'in_progress' => ['classes' => 'bg-amber-100 text-amber-800 border-amber-200', 'text' => '🏃 '.$plan->presenter()->statusLabel()],
+                                                    'cancelled' => ['classes' => 'bg-red-100 text-red-700 border-red-200', 'text' => '⛔ '.$plan->presenter()->statusLabel()],
+                                                    default => ['classes' => 'bg-slate-100 text-slate-600 border-slate-200', 'text' => '⚪ '.$plan->presenter()->statusLabel()],
+                                                };
+                                            @endphp
+                                            @can('update', $plan)
+                                                <button type="button"
+                                                    data-action="cycle-plan-status"
+                                                    data-status-url="{{ route('timetables.logistics.plans.update-status', [$timetable, $plan]) }}"
+                                                    data-current-status="{{ $plan->status }}"
+                                                    title="クリックで進捗を切替（計画中 → 進行中 → 完了）"
+                                                    class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border {{ $planStatusBadge['classes'] }} cursor-pointer hover:opacity-80 transition">
+                                                    {{ $planStatusBadge['text'] }}
+                                                </button>
+                                            @else
+                                                <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border {{ $planStatusBadge['classes'] }}">
+                                                    {{ $planStatusBadge['text'] }}
+                                                </span>
+                                            @endcan
                                         </td>
 
                                         <!-- 日付 -->

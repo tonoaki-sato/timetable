@@ -191,12 +191,12 @@ class TimetableTaskManagementTest extends TestCase
         $task = TimetableTask::factory()->create(['timetable_id' => $this->timetable->id]);
         $staff = Staff::factory()->create(['name' => 'アサイン被験者']);
 
-        $response = $this->post(route('timetable-tasks.assign', $task), [
+        $response = $this->postJson(route('timetable-tasks.assign', $task), [
             'staff_id' => $staff->id,
             'role_description' => '誘導リーダー',
         ]);
 
-        $response->assertSessionHas('success');
+        $response->assertOk()->assertJsonPath('success', true);
         $this->assertDatabaseHas('task_staff_assignments', [
             'timetable_task_id' => $task->id,
             'staff_id' => $staff->id,
@@ -220,18 +220,42 @@ class TimetableTaskManagementTest extends TestCase
             'attendance_status' => 'assigned',
         ]);
 
-        $response = $this->patch(route('timetable-tasks.update-attendance', [
+        $response = $this->patchJson(route('timetable-tasks.update-attendance', [
             'task' => $task,
             'assignment' => $assignment,
         ]), [
             'attendance_status' => 'checked_in',
         ]);
 
-        $response->assertSessionHas('success');
+        $response->assertOk()->assertJson([
+            'success' => true,
+            'assignment' => [
+                'id' => $assignment->id,
+                'staff_id' => $staff->id,
+                'attendance_status' => 'checked_in',
+            ],
+            'task' => [
+                'id' => $task->id,
+                'assigned_count' => 1,
+            ],
+        ]);
         $this->assertDatabaseHas('task_staff_assignments', [
             'id' => $assignment->id,
             'attendance_status' => 'checked_in',
         ]);
+
+        $viewer = User::factory()->create([
+            'role' => 'viewer',
+            'is_active' => true,
+        ]);
+        $this->actingAs($viewer)
+            ->patchJson(route('timetable-tasks.update-attendance', [
+                'task' => $task,
+                'assignment' => $assignment,
+            ]), [
+                'attendance_status' => 'absent',
+            ])
+            ->assertForbidden();
     }
 
     /**
@@ -248,12 +272,12 @@ class TimetableTaskManagementTest extends TestCase
             'staff_id' => $staff->id,
         ]);
 
-        $response = $this->delete(route('timetable-tasks.remove-staff', [
+        $response = $this->deleteJson(route('timetable-tasks.remove-staff', [
             'task' => $task,
             'staff' => $staff,
         ]));
 
-        $response->assertSessionHas('success');
+        $response->assertOk()->assertJsonPath('success', true);
         $this->assertDatabaseMissing('task_staff_assignments', [
             'timetable_task_id' => $task->id,
             'staff_id' => $staff->id,

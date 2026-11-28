@@ -1,3 +1,5 @@
+import { requestJson } from './utils/api.js';
+
 /**
  * 本部運行総合ダッシュボード専用スクリプト
  * (CSP完全準拠・Vanilla JS・グローバル変数非公開)
@@ -74,18 +76,7 @@ function initDashboardRealtime() {
         if (statusTextEl) statusTextEl.textContent = '同期中...';
 
         try {
-            const response = await fetch(realtimeUrl, {
-                method: 'GET',
-                headers: {
-                    Accept: 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                },
-                credentials: 'same-origin',
-            });
-
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-            const data = await response.json();
+            const data = await requestJson(realtimeUrl, { method: 'GET' });
             if (typeof data.server_time_ms === 'number') {
                 dashboardTimeOffset = data.server_time_ms - Date.now();
             }
@@ -103,6 +94,10 @@ function initDashboardRealtime() {
                     ? Math.min(100, Math.round((data.checked_in_staff_count / data.assigned_staff_count) * 100))
                     : 0;
                 setTextIfPresent('ops-staff-checkin-rate', rate);
+                const progressBar = document.getElementById('ops-staff-checkin-bar');
+                if (progressBar) {
+                    progressBar.style.width = `${rate}%`;
+                }
             }
 
             if (statusTextEl) {

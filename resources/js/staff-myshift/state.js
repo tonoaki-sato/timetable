@@ -1,11 +1,6 @@
 /**
- * 現場マイタイムテーブル 共通状態・CSRF・URLコピー・トースト通知
+ * 現場マイタイムテーブル 共通状態・URLコピー・トースト通知
  */
-export function getCsrfToken() {
-    const meta = document.querySelector('meta[name="csrf-token"]');
-    return meta ? meta.getAttribute('content') || '' : '';
-}
-
 export function initCopyUrlButton() {
     const copyUrlBtn = document.getElementById('copyUrlBtn');
     if (!copyUrlBtn) {

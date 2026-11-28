@@ -68,13 +68,14 @@ class TimetableTaskBulkAssignTest extends TestCase
         $staff2 = Staff::factory()->create(['name' => 'スタッフB', 'is_active' => true]);
         $staff3 = Staff::factory()->create(['name' => 'スタッフC', 'is_active' => true]);
 
-        $response = $this->post(route('timetable-tasks.assign-bulk', $this->task), [
+        $response = $this->postJson(route('timetable-tasks.assign-bulk', $this->task), [
             'staff_ids' => [$staff1->id, $staff2->id, $staff3->id],
             'role_description' => '巡回担当',
         ]);
 
-        $response->assertRedirect();
-        $response->assertSessionHas('success');
+        $response->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('assigned_count', 3);
 
         $this->assertDatabaseHas('task_staff_assignments', [
             'timetable_task_id' => $this->task->id,
@@ -121,13 +122,13 @@ class TimetableTaskBulkAssignTest extends TestCase
             'attendance_status' => 'assigned',
         ]);
 
-        $response = $this->post(route('timetable-tasks.assign-bulk', $this->task), [
+        $response = $this->postJson(route('timetable-tasks.assign-bulk', $this->task), [
             'staff_ids' => [$staffAvailable->id, $staffBusy->id],
             'role_description' => '巡回担当',
         ]);
 
-        $response->assertRedirect();
-        $response->assertSessionHas('bulk_conflict_warning');
+        $response->assertStatus(409)
+            ->assertJsonPath('has_conflict', true);
 
         // 未アサインであること
         $this->assertDatabaseMissing('task_staff_assignments', [
@@ -161,14 +162,15 @@ class TimetableTaskBulkAssignTest extends TestCase
             'attendance_status' => 'assigned',
         ]);
 
-        $response = $this->post(route('timetable-tasks.assign-bulk', $this->task), [
+        $response = $this->postJson(route('timetable-tasks.assign-bulk', $this->task), [
             'staff_ids' => [$staffBusy->id],
             'role_description' => '兼務担当',
             'force' => '1',
         ]);
 
-        $response->assertRedirect();
-        $response->assertSessionHas('success');
+        $response->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('assigned_count', 1);
 
         $this->assertDatabaseHas('task_staff_assignments', [
             'timetable_task_id' => $this->task->id,

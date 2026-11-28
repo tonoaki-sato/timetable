@@ -41,6 +41,11 @@ interface LaneRequestRepositoryInterface
     public function countPendingGlobal(): int;
 
     /**
+     * 指定運行日における未完了の現場要請総数を取得
+     */
+    public function countPendingForTimetable(int $timetableId): int;
+
+    /**
      * 全運行日における直近の未完了現場要請一覧を取得
      *
      * @return Collection<int, LaneRequest>

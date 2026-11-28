@@ -109,10 +109,11 @@ export function initQuickAssignModal() {
         }
         if (detailLink) detailLink.href = `/timetable-tasks/${task.id}`;
 
-        // 2. 現在配置中のスタッフ一覧（班長は解除不可）
+        // 2. 現在配置中のスタッフ一覧（班長は解除不可・出欠即時更新対応）
         const assignedListHtml = renderCurrentAssignmentsHtml(assignments, {
             emptyMessage: 'まだスタッフが配置されていません。下の一覧から選択して配置してください。',
             wrapInGrid: true,
+            canUpdate: task.can_update !== false,
         });
 
         const affiliationOptionsHtml = affiliations.map((aff) =>
@@ -258,6 +259,11 @@ export function initQuickAssignModal() {
             controller.setStatusFilter(e.target.value);
         } else if (e.target.id === 'quickAssignAffiliationSelect') {
             controller.setAffiliationFilter(e.target.value);
+        } else if (e.target.matches('select[data-action="change-attendance"]')) {
+            const assignmentId = parseInt(e.target.getAttribute('data-assignment-id'), 10);
+            if (assignmentId && e.target.value) {
+                controller.changeAttendance(assignmentId, e.target.value);
+            }
         }
     });
 
@@ -335,6 +341,17 @@ export function initQuickAssignModal() {
 
         if (e.target.closest('[data-action="assign-lane-pool"]')) {
             await controller.executeAssignLanePool();
+            return;
+        }
+
+        const focusBtn = e.target.closest('#quickAssignModal [data-action="focus-available-candidates"]');
+        if (focusBtn) {
+            const statusSelect = document.getElementById('quickAssignStatusSelect');
+            if (statusSelect) {
+                statusSelect.value = 'available';
+                controller.setStatusFilter('available');
+            }
+            document.getElementById('quickAssignSearchInput')?.focus();
             return;
         }
 

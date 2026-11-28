@@ -181,15 +181,19 @@ class OperationsDashboardTest extends TestCase
         $response->assertOk();
 
         $response->assertSee('id="dashboard-realtime-root"', false);
+        $response->assertSee('id="ops-staff-checkin-bar"', false);
         $response->assertSee('当日モード稼働中');
         $response->assertSee('歩行者天国');
         $response->assertSee('交差点コーン監視');
         $response->assertSee('昼交代ミーティング');
         $response->assertSee('東口に増員希望');
         $response->assertSee('通路はみ出し注意対応');
+        $response->assertSee('data-lane-request-action="approved"', false);
+        $response->assertDontSee('rose-');
 
-        // 厳格CSP検証
+        // 厳格CSP検証と旧要請フォーム撤去確認
         $html = $response->getContent();
+        $this->assertDoesNotMatchRegularExpression('/<form[^>]*lane-requests/i', $html);
         $this->assertStringNotContainsString('style="', $html);
         $this->assertDoesNotMatchRegularExpression('/\son[a-z]+\s*=/i', $html);
         $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*src=)[^>]*>/i', $html);

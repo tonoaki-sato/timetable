@@ -6,7 +6,6 @@ use App\Http\Requests\UpdateLaneRequestStatusRequest;
 use App\Models\LaneRequest;
 use App\Services\TimetableLaneService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\RedirectResponse;
 
 class LaneRequestController extends Controller
 {
@@ -15,9 +14,9 @@ class LaneRequestController extends Controller
     ) {}
 
     /**
-     * 班長からの人員応援要請・必要機材申請の対応ステータス更新（管理者・本部オペレーター用）
+     * 班長からの人員応援要請・必要機材申請の対応ステータス更新（JsonResponse一本化）
      */
-    public function updateStatus(UpdateLaneRequestStatusRequest $request, LaneRequest $laneRequest): JsonResponse|RedirectResponse
+    public function updateStatus(UpdateLaneRequestStatusRequest $request, LaneRequest $laneRequest): JsonResponse
     {
         $this->authorize('update', $laneRequest);
 
@@ -29,16 +28,19 @@ class LaneRequestController extends Controller
             $request->user()?->id
         );
 
+        $laneRequest->loadMissing('timetableLane');
+        $timetableId = $laneRequest->timetable_id ? (int) $laneRequest->timetable_id : ($laneRequest->timetableLane?->timetable_id ? (int) $laneRequest->timetableLane->timetable_id : null);
+        $counts = $this->timetableLaneService->getPendingLaneRequestCounts($timetableId);
         $presenter = $laneRequest->presenter();
 
-        if ($request->wantsJson()) {
-            return response()->json([
-                'success' => true,
-                'status' => $laneRequest->status,
-                'status_label' => $presenter->statusLabel(),
-            ]);
-        }
-
-        return back()->with('success', "班長からの「{$presenter->typeLabel()}」を「{$presenter->statusLabel()}」に更新しました。");
+        return response()->json([
+            'success' => true,
+            'id' => $laneRequest->id,
+            'status' => $laneRequest->status,
+            'status_label' => $presenter->statusLabel(),
+            'pending_count' => $counts['global'],
+            'timetable_pending_count' => $counts['timetable'],
+            'message' => "班長からの「{$presenter->typeLabel()}」を「{$presenter->statusLabel()}」に更新しました。",
+        ]);
     }
 }
