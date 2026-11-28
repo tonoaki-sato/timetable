@@ -50,7 +50,7 @@ class GozaIncidentService
      */
     public function store(Timetable $timetable, array $data, ?int $userId): GozaIncident
     {
-        return GozaIncident::create([
+        $incident = GozaIncident::create([
             'timetable_id' => $timetable->id,
             'goza_application_id' => $data['goza_application_id'],
             'category' => $data['category'],
@@ -59,6 +59,8 @@ class GozaIncidentService
             'occurred_at' => $data['occurred_at'] ?? now(),
             'reported_by' => $userId,
         ]);
+
+        return $incident->load(['application.vendor', 'reporter']);
     }
 
     /**
@@ -67,5 +69,36 @@ class GozaIncidentService
     public function delete(GozaIncident $incident): void
     {
         $incident->delete();
+    }
+
+    public function countForTimetable(Timetable $timetable): int
+    {
+        return GozaIncident::query()
+            ->where('timetable_id', $timetable->id)
+            ->count();
+    }
+
+    /**
+     * インシデント1件をJSONレスポンス用に整形
+     *
+     * @return array<string, mixed>
+     */
+    public function formatIncidentPayload(GozaIncident $incident, Timetable $timetable, bool $canDelete): array
+    {
+        return [
+            'id' => $incident->id,
+            'occurred_at_label' => $incident->occurred_at?->format('m/d H:i') ?? '—',
+            'severity' => (string) $incident->severity,
+            'severity_label' => $incident->severity_enum->label(),
+            'severity_badge_classes' => $incident->severity_enum->badgeClasses(),
+            'category' => (string) $incident->category,
+            'category_label' => $incident->category_enum->label(),
+            'vendor_name' => $incident->application?->vendor?->name,
+            'application_code' => $incident->application?->application_code,
+            'description' => $incident->description,
+            'reporter_name' => $incident->reporter?->name ?? '—',
+            'can_delete' => $canDelete,
+            'delete_url' => route('timetables.goza.incidents.destroy', [$timetable, $incident]),
+        ];
     }
 }

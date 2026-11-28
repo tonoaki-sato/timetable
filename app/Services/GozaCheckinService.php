@@ -47,7 +47,7 @@ class GozaCheckinService
      *   edition_id: ?int
      * }
      */
-    public function getReceptionData(Timetable $timetable, ?string $search = null, ?string $filter = null): array
+    public function getReceptionData(Timetable $timetable): array
     {
         $editionId = $timetable->festival_edition_id ?? FestivalEdition::orderedDesc()->value('id');
         $bagPrices = $this->getCurrentBagPrices();
@@ -206,44 +206,82 @@ class GozaCheckinService
                 ?: strcmp($a['application']->application_code, $b['application']->application_code);
         });
 
-        $filteredRows = array_values(array_filter($allRows, function (array $row) use ($search, $filter): bool {
-            if ($filter === 'unpaid' && $row['paid_anywhere']) {
-                return false;
-            }
-            if ($filter === 'expected' && $row['attendance_status'] !== GozaAttendanceStatus::Expected->value) {
-                return false;
-            }
-            if ($filter === 'checked_in' && $row['attendance_status'] !== GozaAttendanceStatus::CheckedIn->value) {
-                return false;
-            }
-            if ($filter === 'absent' && ! $row['attendance_enum']->isAbsent()) {
-                return false;
-            }
-            if ($filter === 'unreturned' && $row['unreturned_qty'] <= 0) {
-                return false;
-            }
-
-            $kw = mb_strtolower(trim((string) $search));
-            if ($kw !== '') {
-                $haystack = mb_strtolower(implode(' ', [
-                    $row['application']->application_code,
-                    $row['application']->vendor?->name ?? '',
-                    $row['application']->vendor?->contact_person ?? '',
-                    $row['application']->items_summary ?? '',
-                    implode(' ', $row['booth_codes']),
-                ]));
-
-                return str_contains($haystack, $kw);
-            }
-
-            return true;
-        }));
-
         return [
-            'rows' => $filteredRows,
+            'rows' => $allRows,
             'bag_prices' => $bagPrices,
             'summary' => $summary,
             'edition_id' => $editionId,
+        ];
+    }
+
+    /**
+     * 本陣受付の更新後JSONペイロード（単一店舗＋当日KPIサマリー）を構築
+     *
+     * @return array{row: array<string, mixed>, summary: array<string, int>}
+     */
+    public function buildReceptionJsonPayload(Timetable $timetable, GozaApplication $application): array
+    {
+        $data = $this->getReceptionData($timetable);
+        $matchedRow = collect($data['rows'])->first(
+            static fn (array $row): bool => $row['application']->id === $application->id
+        );
+
+        return [
+            'row' => $matchedRow ? $this->formatReceptionRowPayload($matchedRow) : [],
+            'summary' => $data['summary'],
+        ];
+    }
+
+    /**
+     * 1店舗分の受付行データをJSONレスポンス用に整形
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    public function formatReceptionRowPayload(array $row): array
+    {
+        /** @var GozaApplication $app */
+        $app = $row['application'];
+        /** @var GozaDayCheckin|null $ci */
+        $ci = $row['checkin'];
+        /** @var GozaAttendanceStatus $attEnum */
+        $attEnum = $row['attendance_enum'];
+
+        return [
+            'application_id' => $app->id,
+            'application_code' => $app->application_code,
+            'vendor_name' => $app->vendor?->name ?? '(名称未設定)',
+            'items_summary' => $app->items_summary ?? '',
+            'booth_codes' => $row['booth_codes'],
+            'total_fee' => (int) $app->total_fee,
+            'due_amount_today' => (int) $row['due_amount_today'],
+            'attendance_status' => $row['attendance_status'],
+            'attendance_label' => $attEnum->label(),
+            'attendance_badge_classes' => $attEnum->badgeClasses(),
+            'is_absent' => $attEnum->isAbsent(),
+            'checked_in_at' => $ci?->checked_in_at?->format('H:i'),
+            'paid_today' => (bool) $row['paid_today'],
+            'paid_other_day' => (bool) $row['paid_other_day'],
+            'paid_other_day_label' => (string) $row['paid_other_day_label'],
+            'paid_anywhere' => (bool) $row['paid_anywhere'],
+            'collected_amount' => (int) ($ci?->collected_amount ?? 0),
+            'permit_today' => (bool) $row['permit_today'],
+            'permit_other_day' => (bool) $row['permit_other_day'],
+            'permit_other_day_label' => (string) $row['permit_other_day_label'],
+            'permit_anywhere' => (bool) $row['permit_anywhere'],
+            'bags_today' => (bool) $row['bags_today'],
+            'bags_other_day' => (bool) $row['bags_other_day'],
+            'bags_other_day_label' => (string) $row['bags_other_day_label'],
+            'bags_anywhere' => (bool) $row['bags_anywhere'],
+            'extra_bag_45l_qty' => (int) ($ci?->extra_bag_45l_qty ?? 0),
+            'extra_bag_70l_qty' => (int) ($ci?->extra_bag_70l_qty ?? 0),
+            'extra_bag_sales_amount' => (int) ($ci?->extra_bag_sales_amount ?? 0),
+            'notes' => (string) ($ci?->notes ?? ''),
+            'handovers' => $row['handovers'],
+            'requested_equip_total' => (int) $row['requested_equip_total'],
+            'delivered_equip_total' => (int) $row['delivered_equip_total'],
+            'returned_equip_total' => (int) $row['returned_equip_total'],
+            'unreturned_qty' => (int) $row['unreturned_qty'],
         ];
     }
 
@@ -419,6 +457,12 @@ class GozaCheckinService
             $attendanceStatus = $checkin?->attendance_status ?? GozaAttendanceStatus::Expected->value;
             $attendanceEnum = GozaAttendanceStatus::tryFrom($attendanceStatus) ?? GozaAttendanceStatus::Expected;
 
+            $needsScreen = (bool) $app->needs_three_side_screen || $primary->category === 'goza_outdoor_cooking';
+            $weightChecked = (bool) ($checkin?->weight_checked ?? false);
+            $screenChecked = (bool) ($checkin?->screen_checked ?? false);
+            $permitDisplayed = (bool) ($checkin?->permit_displayed ?? false);
+            $isCompleted = $weightChecked && $permitDisplayed && (! $needsScreen || $screenChecked);
+
             $patrolBooths[] = [
                 'application' => $app,
                 'checkin' => $checkin,
@@ -427,10 +471,12 @@ class GozaCheckinService
                 'area_name' => $primary->area?->name ?? '通り',
                 'attendance_enum' => $attendanceEnum,
                 'is_absent' => $attendanceEnum->isAbsent(),
-                'needs_screen' => (bool) $app->needs_three_side_screen || $primary->category === 'goza_outdoor_cooking',
-                'weight_checked' => (bool) ($checkin?->weight_checked ?? false),
-                'screen_checked' => (bool) ($checkin?->screen_checked ?? false),
-                'permit_displayed' => (bool) ($checkin?->permit_displayed ?? false),
+                'needs_screen' => $needsScreen,
+                'weight_checked' => $weightChecked,
+                'screen_checked' => $screenChecked,
+                'permit_displayed' => $permitDisplayed,
+                'is_completed' => $isCompleted,
+                'checked_at' => $isCompleted ? $checkin?->updated_at?->format('H:i') : null,
             ];
         }
 
@@ -495,12 +541,77 @@ class GozaCheckinService
             'extinguisher_tasks' => $extinguisherTasks,
             'summary' => [
                 'patrol_total' => count($patrolBooths),
-                'patrol_completed' => collect($patrolBooths)->filter(fn (array $r): bool => $r['weight_checked'] && $r['permit_displayed'] && (! $r['needs_screen'] || $r['screen_checked']))->count(),
+                'patrol_completed' => collect($patrolBooths)->filter(fn (array $r): bool => $r['is_completed'])->count(),
                 'extinguisher_total' => $allocations->count(),
                 'extinguisher_distributed' => $allocations->whereIn('distribution_status', [GozaExtinguisherStatus::Distributed->value, GozaExtinguisherStatus::Collected->value])->count(),
                 'extinguisher_collected' => $allocations->where('distribution_status', GozaExtinguisherStatus::Collected->value)->count(),
                 'extinguisher_absent_skip' => $absentSkipCount,
             ],
+        ];
+    }
+
+    /**
+     * 設営チェック更新後のJSONペイロードを構築
+     *
+     * @return array{booth: array<string, mixed>, summary: array<string, int>}
+     */
+    public function buildSetupCheckJsonPayload(Timetable $timetable, GozaApplication $application): array
+    {
+        $data = $this->getSetupPatrolData($timetable);
+        $matched = collect($data['patrol_booths'])->first(
+            static fn (array $r): bool => $r['application']->id === $application->id
+        );
+
+        return [
+            'booth' => $matched ? [
+                'application_id' => $application->id,
+                'weight_checked' => (bool) $matched['weight_checked'],
+                'screen_checked' => (bool) $matched['screen_checked'],
+                'permit_displayed' => (bool) $matched['permit_displayed'],
+                'needs_screen' => (bool) $matched['needs_screen'],
+                'is_completed' => (bool) $matched['is_completed'],
+                'checked_at' => $matched['checked_at'],
+            ] : [
+                'application_id' => $application->id,
+                'weight_checked' => false,
+                'screen_checked' => false,
+                'permit_displayed' => false,
+                'needs_screen' => (bool) $application->needs_three_side_screen,
+                'is_completed' => false,
+                'checked_at' => null,
+            ],
+            'summary' => $data['summary'],
+        ];
+    }
+
+    /**
+     * 消火器配布・回収更新後のJSONペイロードを構築
+     *
+     * @return array{extinguisher: array<string, mixed>, summary: array<string, int>}
+     */
+    public function buildExtinguisherJsonPayload(Timetable $timetable, GozaExtinguisherAllocation $allocation): array
+    {
+        $data = $this->getSetupPatrolData($timetable);
+        $matched = collect($data['extinguisher_tasks'])->first(
+            static fn (array $t): bool => $t['allocation']->id === $allocation->id
+        );
+
+        /** @var GozaExtinguisherAllocation $alloc */
+        $alloc = $matched ? $matched['allocation'] : $allocation;
+
+        return [
+            'extinguisher' => [
+                'id' => $alloc->id,
+                'extinguisher_code' => $alloc->extinguisher_code,
+                'distribution_status' => (string) $alloc->distribution_status,
+                'distribution_label' => $alloc->distribution_status_enum->label(),
+                'distribution_badge_classes' => $alloc->distribution_status_enum->badgeClasses(),
+                'distributed_at' => $alloc->distributed_at?->format('H:i'),
+                'collected_at' => $alloc->collected_at?->format('H:i'),
+                'delivery_state' => $matched ? (string) $matched['delivery_state'] : 'normal',
+                'delivery_label' => $matched ? (string) $matched['delivery_label'] : '通常持参配布対象',
+            ],
+            'summary' => $data['summary'],
         ];
     }
 

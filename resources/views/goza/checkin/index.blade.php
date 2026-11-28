@@ -1,7 +1,7 @@
 <x-layouts.app :title="$timetable->name . ' 本陣受付（9:00〜）'">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 space-y-4">
 
-        <!-- ページヘッダー -->
+        <!-- ページヘッダー（重複ナビを排除し帳票出力のみ配置） -->
         <x-page-header
             :title="$timetable->name . ' 本陣受付・集金・備品引渡（9:00〜）'"
             icon="📋"
@@ -28,14 +28,6 @@
                     <span>📄</span>
                     <span>受付集金CSV</span>
                 </x-ui.button>
-                <x-ui.button variant="header-action" :href="route('timetables.goza.setup-patrol.index', $timetable)">
-                    <span>🧯</span>
-                    <span>設営巡回・消火器持参へ</span>
-                </x-ui.button>
-                <x-ui.button variant="header-action" :href="route('timetables.goza.incidents.index', $timetable)">
-                    <span>🚨</span>
-                    <span>インシデント記録</span>
-                </x-ui.button>
             </x-slot:actions>
         </x-page-header>
 
@@ -61,10 +53,10 @@
                     <span class="text-base">👥</span>
                 </div>
                 <div class="mt-1 flex items-baseline space-x-1.5 font-mono">
-                    <span class="text-2xl font-bold text-emerald-700">{{ $summary['checked_in_count'] }}</span>
-                    <span class="text-xs text-slate-500">/ 待 {{ $summary['expected_count'] }} / 休 {{ $summary['absent_count'] }}</span>
+                    <span data-kpi="checked_in" class="text-2xl font-bold text-emerald-700">{{ $summary['checked_in_count'] }}</span>
+                    <span class="text-xs text-slate-500">/ 待 <span data-kpi="expected">{{ $summary['expected_count'] }}</span> / 休 <span data-kpi="absent">{{ $summary['absent_count'] }}</span></span>
                 </div>
-                <div class="mt-1 text-[10px] text-slate-500">確定申込全 {{ $summary['approved_count'] }} 件</div>
+                <div class="mt-1 text-[10px] text-slate-500">確定申込全 <span data-kpi="approved">{{ $summary['approved_count'] }}</span> 件</div>
             </div>
 
             <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
@@ -73,9 +65,9 @@
                     <span class="text-base">💴</span>
                 </div>
                 <div class="mt-1 flex items-baseline space-x-1 font-mono">
-                    <span class="text-2xl font-bold text-indigo-700">¥{{ number_format($summary['collected_today_amount']) }}</span>
+                    <span data-kpi="collected_today" class="text-2xl font-bold text-indigo-700">¥{{ number_format($summary['collected_today_amount']) }}</span>
                 </div>
-                <div class="mt-1 text-[10px] {{ $summary['unpaid_all_count'] > 0 ? 'text-amber-700 font-bold' : 'text-emerald-700' }}">
+                <div data-kpi="unpaid_all" class="mt-1 text-[10px] {{ $summary['unpaid_all_count'] > 0 ? 'text-amber-700 font-bold' : 'text-emerald-700' }}">
                     申込横断 未集金残り {{ $summary['unpaid_all_count'] }} 件
                 </div>
             </div>
@@ -86,7 +78,7 @@
                     <span class="text-base">🛍️</span>
                 </div>
                 <div class="mt-1 flex items-baseline space-x-1 font-mono">
-                    <span class="text-2xl font-bold text-orange-700">¥{{ number_format($summary['extra_bag_sales_today_amount']) }}</span>
+                    <span data-kpi="extra_bag_sales" class="text-2xl font-bold text-orange-700">¥{{ number_format($summary['extra_bag_sales_today_amount']) }}</span>
                 </div>
                 <div class="mt-1 text-[10px] text-slate-500">45L: ¥{{ number_format($bagPrices['bag_45l_price']) }} ／ 70L: ¥{{ number_format($bagPrices['bag_70l_price']) }}</div>
             </div>
@@ -97,207 +89,248 @@
                     <span class="text-base">📦</span>
                 </div>
                 <div class="mt-1 flex items-baseline space-x-1 font-mono">
-                    <span class="text-2xl font-bold {{ $summary['unreturned_apps_count'] > 0 ? 'text-red-700' : 'text-emerald-700' }}">{{ $summary['unreturned_apps_count'] }}</span>
+                    <span data-kpi="unreturned_apps" class="text-2xl font-bold {{ $summary['unreturned_apps_count'] > 0 ? 'text-red-700' : 'text-emerald-700' }}">{{ $summary['unreturned_apps_count'] }}</span>
                     <span class="text-xs text-slate-500">件</span>
                 </div>
                 <div class="mt-1 text-[10px] text-slate-500">当日引渡済 ＞ 当日返却済の店舗</div>
             </div>
         </div>
 
-        <!-- 検索・絞り込みバー -->
-        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-2xs">
-            <form method="GET" action="{{ route('timetables.goza.checkin.index', $timetable) }}" id="checkinFilterForm" class="flex flex-wrap items-center gap-2 text-xs">
-                <div class="flex-1 min-w-[200px]">
-                    <input type="text" name="search" value="{{ $search }}" placeholder="コマ番号(A01)・出店者名・申込番号・出品内容で即時検索..."
+        <!-- ライブ検索・クイックフィルタバー -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-2xs space-y-2.5 text-xs">
+            <div class="flex flex-wrap items-center gap-2">
+                <div class="flex-1 min-w-[220px]">
+                    <input type="text" id="checkinSearchInput" value="{{ $search }}" placeholder="コマ番号・出店者名・申込番号・出品内容で即時絞り込み..."
                         class="w-full bg-white border border-slate-300 rounded-lg py-1.5 px-3 text-slate-800 focus:ring-1 focus:ring-indigo-500">
                 </div>
-                <select name="filter" id="checkinStatusFilter" class="bg-white border border-slate-300 rounded-lg py-1.5 px-2.5 text-slate-800 font-bold">
-                    <option value="">すべて表示</option>
-                    <option value="expected" {{ $filter === 'expected' ? 'selected' : '' }}>受付待ちのみ</option>
-                    <option value="checked_in" {{ $filter === 'checked_in' ? 'selected' : '' }}>受付済のみ</option>
-                    <option value="absent" {{ $filter === 'absent' ? 'selected' : '' }}>当日キャンセル・欠席</option>
-                    <option value="unpaid" {{ $filter === 'unpaid' ? 'selected' : '' }}>未集金（要集金）</option>
-                    <option value="unreturned" {{ $filter === 'unreturned' ? 'selected' : '' }}>備品未返却あり</option>
-                </select>
-                <button type="submit" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold transition cursor-pointer">
-                    絞り込み
+                <button type="button" id="checkinClearFilterBtn" class="hidden px-2.5 py-1.5 bg-white border border-slate-300 text-slate-600 rounded-lg hover:bg-slate-100 font-medium cursor-pointer">
+                    クリア
                 </button>
-                @if($search !== '' || $filter !== '')
-                    <a href="{{ route('timetables.goza.checkin.index', $timetable) }}" class="px-2.5 py-1.5 bg-white border border-slate-300 text-slate-600 rounded-lg hover:bg-slate-100">
-                        クリア
-                    </a>
-                @endif
-            </form>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" data-checkin-filter="" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white border border-indigo-600 transition cursor-pointer">すべて</button>
+                <button type="button" data-checkin-filter="expected" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 transition cursor-pointer">受付待ち</button>
+                <button type="button" data-checkin-filter="checked_in" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 transition cursor-pointer">受付済</button>
+                <button type="button" data-checkin-filter="unpaid" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 transition cursor-pointer">要集金</button>
+                <button type="button" data-checkin-filter="unreturned" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 transition cursor-pointer">備品未返却</button>
+                <button type="button" data-checkin-filter="absent" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 transition cursor-pointer">当日欠席</button>
+            </div>
         </div>
 
-        <!-- 受付台帳テーブル -->
+        <!-- 単一レスポンシブ受付台帳 -->
         <div class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
             <div class="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between text-xs">
-                <span class="font-bold text-slate-700">📋 当日受付対象（{{ count($rows) }}件）</span>
+                <span class="font-bold text-slate-700">📋 当日受付対象（表示 <span id="checkinVisibleCount">{{ count($rows) }}</span> / 全 {{ count($rows) }} 件）</span>
                 <span class="text-[11px] text-slate-500">{{ $timetable->target_date?->format('Y/m/d') }} {{ $timetable->name }}</span>
             </div>
 
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs border-collapse">
-                    <thead>
-                        <tr class="bg-slate-50/80 border-b border-slate-200 text-slate-600 font-semibold">
-                            <th class="py-2.5 px-3 whitespace-nowrap">コマ / 申込番号</th>
-                            <th class="py-2.5 px-3">出店者・屋号</th>
-                            <th class="py-2.5 px-3 whitespace-nowrap">当日出欠</th>
-                            <th class="py-2.5 px-3 whitespace-nowrap">集金（2日分込み）</th>
-                            <th class="py-2.5 px-3 whitespace-nowrap">許可証 / 基本ゴミ袋</th>
-                            <th class="py-2.5 px-3">貸出備品（本日引渡/返却）</th>
-                            <th class="py-2.5 px-3 text-right whitespace-nowrap">操作</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100">
-                        @forelse($rows as $row)
-                            @php
-                                /** @var App\Models\GozaApplication $app */
-                                $app = $row['application'];
-                                $ci = $row['checkin'];
-                            @endphp
-                            <tr class="hover:bg-slate-50/60 transition {{ $row['attendance_enum']->isAbsent() ? 'bg-slate-50/80 text-slate-500' : '' }}">
-                                <td class="py-2.5 px-3 font-mono whitespace-nowrap">
-                                    <div class="flex flex-wrap gap-1">
-                                        @foreach($row['booth_codes'] as $code)
-                                            <span class="px-1.5 py-0.2 rounded font-bold bg-slate-100 border border-slate-300 text-slate-800">{{ $code }}</span>
-                                        @endforeach
-                                        @if(empty($row['booth_codes']))
-                                            <span class="px-1.5 py-0.2 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[10px]">未配置</span>
-                                        @endif
-                                    </div>
-                                    <div class="text-[10px] text-slate-500 mt-0.5">{{ $app->application_code }}</div>
-                                </td>
+            <!-- デスクトップ向けカラムヘッダー -->
+            <div class="hidden md:grid md:grid-cols-12 md:gap-2 px-4 py-2 bg-slate-50/80 border-b border-slate-200 text-slate-600 font-semibold text-xs">
+                <div class="col-span-2">コマ / 申込番号</div>
+                <div class="col-span-2">出店者・屋号</div>
+                <div class="col-span-1">当日出欠</div>
+                <div class="col-span-2">集金（2日分込み）</div>
+                <div class="col-span-2">許可証 / 基本袋</div>
+                <div class="col-span-1">貸出備品</div>
+                <div class="col-span-2 text-right">操作</div>
+            </div>
 
-                                <td class="py-2.5 px-3">
-                                    <div class="font-bold text-slate-900">{{ $app->vendor?->name ?? '(名称未設定)' }}</div>
-                                    <div class="text-[10px] text-slate-500 truncate max-w-xs">{{ $app->items_summary }}</div>
-                                </td>
+            <div id="checkinRowList"
+                data-initial-search="{{ $search }}"
+                data-initial-filter="{{ $filter }}"
+                class="divide-y divide-slate-100">
+                @forelse($rows as $row)
+                    @php
+                        /** @var App\Models\GozaApplication $app */
+                        $app = $row['application'];
+                        $ci = $row['checkin'];
+                        $searchText = trim(implode(' ', [
+                            implode(' ', $row['booth_codes']),
+                            $app->application_code,
+                            $app->vendor?->name ?? '',
+                            $app->vendor?->contact_person ?? '',
+                            $app->items_summary ?? '',
+                        ]));
+                        $needsQuickCheckin = $row['attendance_status'] !== 'checked_in'
+                            || ! $row['paid_anywhere']
+                            || ! $row['permit_anywhere']
+                            || ! $row['bags_anywhere'];
+                    @endphp
+                    <article
+                        data-checkin-row
+                        data-application-id="{{ $app->id }}"
+                        data-search="{{ $searchText }}"
+                        data-attendance="{{ $row['attendance_status'] }}"
+                        data-unpaid="{{ $row['paid_anywhere'] ? '0' : '1' }}"
+                        data-unreturned="{{ $row['unreturned_qty'] > 0 ? '1' : '0' }}"
+                        class="p-3 md:px-4 md:py-2.5 md:grid md:grid-cols-12 md:gap-2 md:items-center space-y-2.5 md:space-y-0 text-xs transition {{ $row['attendance_enum']->isAbsent() ? 'bg-slate-50/80 text-slate-500' : 'bg-white hover:bg-slate-50/60' }}">
 
-                                <td class="py-2.5 px-3 whitespace-nowrap">
-                                    <span class="px-2 py-0.5 rounded text-[11px] font-bold border {{ $row['attendance_enum']->badgeClasses() }}">
-                                        {{ $row['attendance_enum']->label() }}
+                        <!-- コマ・申込番号 -->
+                        <div class="md:col-span-2 font-mono flex md:block items-center justify-between gap-2">
+                            <div class="flex flex-wrap gap-1">
+                                @foreach($row['booth_codes'] as $code)
+                                    <span class="px-1.5 py-0.2 rounded font-bold bg-slate-100 border border-slate-300 text-slate-800">{{ $code }}</span>
+                                @endforeach
+                                @if(empty($row['booth_codes']))
+                                    <span class="px-1.5 py-0.2 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[10px]">未配置</span>
+                                @endif
+                            </div>
+                            <div class="text-[10px] text-slate-500 md:mt-0.5">{{ $app->application_code }}</div>
+                        </div>
+
+                        <!-- 出店者・屋号 -->
+                        <div class="md:col-span-2 min-w-0">
+                            <div class="font-bold text-slate-900 text-sm md:text-xs truncate">{{ $app->vendor?->name ?? '(名称未設定)' }}</div>
+                            <div class="text-[10px] text-slate-500 truncate">{{ $app->items_summary }}</div>
+                        </div>
+
+                        <!-- 当日出欠 -->
+                        <div class="md:col-span-1">
+                            <span data-role="attendance-badge" class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold border {{ $row['attendance_enum']->badgeClasses() }}">
+                                {{ $row['attendance_enum']->label() }}
+                            </span>
+                            <div data-role="checked-in-at" class="text-[10px] text-slate-400 font-mono mt-0.5 {{ $ci?->checked_in_at ? '' : 'hidden' }}">
+                                {{ $ci?->checked_in_at ? $ci->checked_in_at->format('H:i').' 受付' : '' }}
+                            </div>
+                        </div>
+
+                        <!-- 集金（2日分込み） -->
+                        <div class="md:col-span-2">
+                            @if($row['paid_other_day'])
+                                <span data-role="payment-badge" class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                    ✓ {{ $row['paid_other_day_label'] }}で集金済
+                                </span>
+                            @elseif($row['paid_today'])
+                                <span data-role="payment-badge" class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                    ✓ 本日集金済 (¥{{ number_format($ci->collected_amount) }})
+                                </span>
+                            @else
+                                <span data-role="payment-badge" class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-red-50 text-red-800 border border-red-200">
+                                    要集金 ¥{{ number_format($app->total_fee) }}
+                                </span>
+                            @endif
+                            <div data-role="bag-sales" class="text-[10px] text-orange-700 font-mono mt-0.5 {{ ($ci?->extra_bag_sales_amount ?? 0) > 0 ? '' : 'hidden' }}">
+                                {{ ($ci?->extra_bag_sales_amount ?? 0) > 0 ? '+ゴミ袋 ¥'.number_format($ci->extra_bag_sales_amount) : '' }}
+                            </div>
+                        </div>
+
+                        <!-- 許可証 / 基本ゴミ袋 -->
+                        <div class="md:col-span-2 text-[11px] space-y-0.5">
+                            <div>
+                                @if($row['permit_other_day'])
+                                    <span data-role="permit-status" class="text-emerald-700 font-bold">✓ 許可証: {{ $row['permit_other_day_label'] }}済</span>
+                                @elseif($row['permit_today'])
+                                    <span data-role="permit-status" class="text-emerald-700 font-bold">✓ 許可証: 本日交付</span>
+                                @else
+                                    <span data-role="permit-status" class="text-amber-700 font-bold">□ 許可証: 未交付</span>
+                                @endif
+                            </div>
+                            <div>
+                                @if($row['bags_other_day'])
+                                    <span data-role="bags-status" class="text-emerald-700 font-bold">✓ 袋45L×2: {{ $row['bags_other_day_label'] }}済</span>
+                                @elseif($row['bags_today'])
+                                    <span data-role="bags-status" class="text-emerald-700 font-bold">✓ 袋45L×2: 本日交付</span>
+                                @else
+                                    <span data-role="bags-status" class="text-amber-700 font-bold">□ 袋45L×2: 未交付</span>
+                                @endif
+                            </div>
+                        </div>
+
+                        <!-- 貸出備品 -->
+                        <div class="md:col-span-1 text-[11px]" data-role="equip-summary">
+                            @if($row['requested_equip_total'] === 0)
+                                <span class="text-slate-400">貸出なし</span>
+                            @else
+                                <div class="font-mono">
+                                    契約 {{ $row['requested_equip_total'] }} ／ 引渡 {{ $row['delivered_equip_total'] }} ／ 返却 {{ $row['returned_equip_total'] }}
+                                </div>
+                                @if($row['unreturned_qty'] > 0)
+                                    <span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[10px] bg-red-50 text-red-700 border border-red-200 font-bold">
+                                        未返却 {{ $row['unreturned_qty'] }}
                                     </span>
-                                    @if($ci?->checked_in_at)
-                                        <div class="text-[10px] text-slate-400 font-mono mt-0.5">{{ $ci->checked_in_at->format('H:i') }} 受付</div>
-                                    @endif
-                                </td>
+                                @elseif($row['delivered_equip_total'] > 0 && $row['unreturned_qty'] === 0)
+                                    <span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">
+                                        本日返却完了
+                                    </span>
+                                @elseif($row['attendance_enum']->isAbsent())
+                                    <span class="text-[10px] text-slate-400">欠席（引渡なし）</span>
+                                @endif
+                            @endif
+                        </div>
 
-                                <td class="py-2.5 px-3 whitespace-nowrap">
-                                    @if($row['paid_other_day'])
-                                        <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                            ✓ {{ $row['paid_other_day_label'] }}で集金済
-                                        </span>
-                                    @elseif($row['paid_today'])
-                                        <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                            ✓ 本日集金済 (¥{{ number_format($ci->collected_amount) }})
-                                        </span>
-                                    @else
-                                        <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-red-50 text-red-800 border border-red-200">
-                                            要集金 ¥{{ number_format($app->total_fee) }}
-                                        </span>
-                                    @endif
-                                    @if(($ci?->extra_bag_sales_amount ?? 0) > 0)
-                                        <div class="text-[10px] text-orange-700 font-mono mt-0.5">+ゴミ袋 ¥{{ number_format($ci->extra_bag_sales_amount) }}</div>
-                                    @endif
-                                </td>
+                        <!-- 操作ボタン群 -->
+                        <div class="md:col-span-2 flex flex-wrap md:justify-end items-center gap-1.5 pt-1 md:pt-0 border-t border-slate-100 md:border-t-0">
+                            @can('update', App\Models\GozaDayCheckin::class)
+                                <button type="button"
+                                    data-action="quick-checkin"
+                                    class="{{ $needsQuickCheckin ? '' : 'hidden' }} inline-flex items-center px-2.5 py-1.5 md:py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition cursor-pointer shadow-2xs">
+                                    ⚡ 1タップ受付完了
+                                </button>
 
-                                <td class="py-2.5 px-3 whitespace-nowrap text-[11px] space-y-0.5">
-                                    <div>
-                                        @if($row['permit_other_day'])
-                                            <span class="text-emerald-700 font-bold">✓ 許可証: {{ $row['permit_other_day_label'] }}済</span>
-                                        @elseif($row['permit_today'])
-                                            <span class="text-emerald-700 font-bold">✓ 許可証: 本日交付</span>
-                                        @else
-                                            <span class="text-amber-700 font-bold">□ 許可証: 未交付</span>
-                                        @endif
-                                    </div>
-                                    <div>
-                                        @if($row['bags_other_day'])
-                                            <span class="text-emerald-700 font-bold">✓ 袋45L×2: {{ $row['bags_other_day_label'] }}済</span>
-                                        @elseif($row['bags_today'])
-                                            <span class="text-emerald-700 font-bold">✓ 袋45L×2: 本日交付</span>
-                                        @else
-                                            <span class="text-amber-700 font-bold">□ 袋45L×2: 未交付</span>
-                                        @endif
-                                    </div>
-                                </td>
+                                <button type="button"
+                                    data-action="open-checkin-modal"
+                                    data-update-url="{{ route('timetables.goza.checkin.update', [$timetable, $app]) }}"
+                                    data-app-code="{{ $app->application_code }}"
+                                    data-vendor-name="{{ $app->vendor?->name ?? '(名称未設定)' }}"
+                                    data-total-fee="{{ $app->total_fee }}"
+                                    data-attendance-status="{{ $row['attendance_status'] }}"
+                                    data-paid-other-day="{{ $row['paid_other_day'] ? '1' : '0' }}"
+                                    data-paid-other-label="{{ $row['paid_other_day_label'] }}"
+                                    data-paid-today="{{ $row['paid_today'] ? '1' : '0' }}"
+                                    data-collected-amount="{{ $ci?->collected_amount ?? $app->total_fee }}"
+                                    data-permit-other-day="{{ $row['permit_other_day'] ? '1' : '0' }}"
+                                    data-permit-other-label="{{ $row['permit_other_day_label'] }}"
+                                    data-permit-today="{{ $row['permit_today'] ? '1' : '0' }}"
+                                    data-bags-other-day="{{ $row['bags_other_day'] ? '1' : '0' }}"
+                                    data-bags-other-label="{{ $row['bags_other_day_label'] }}"
+                                    data-bags-today="{{ $row['bags_today'] ? '1' : '0' }}"
+                                    data-bag45-qty="{{ $ci?->extra_bag_45l_qty ?? 0 }}"
+                                    data-bag70-qty="{{ $ci?->extra_bag_70l_qty ?? 0 }}"
+                                    data-bag45-price="{{ $bagPrices['bag_45l_price'] }}"
+                                    data-bag70-price="{{ $bagPrices['bag_70l_price'] }}"
+                                    data-notes="{{ $ci?->notes ?? '' }}"
+                                    class="inline-flex items-center space-x-1 px-2.5 py-1.5 md:py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold transition cursor-pointer">
+                                    <span>📝</span>
+                                    <span>詳細</span>
+                                </button>
 
-                                <td class="py-2.5 px-3 text-[11px]">
-                                    @if($row['requested_equip_total'] === 0)
-                                        <span class="text-slate-400">貸出なし</span>
-                                    @else
-                                        <div class="font-mono">
-                                            契約 {{ $row['requested_equip_total'] }} ／
-                                            引渡 <strong>{{ $row['delivered_equip_total'] }}</strong> ／
-                                            返却 <strong class="{{ $row['unreturned_qty'] > 0 ? 'text-red-700' : 'text-emerald-700' }}">{{ $row['returned_equip_total'] }}</strong>
-                                        </div>
-                                        @if($row['unreturned_qty'] > 0)
-                                            <span class="inline-block px-1.5 py-0.2 rounded text-[10px] bg-red-50 text-red-700 border border-red-200 font-bold">
-                                                未返却 {{ $row['unreturned_qty'] }}
-                                            </span>
-                                        @elseif($row['delivered_equip_total'] > 0 && $row['unreturned_qty'] === 0)
-                                            <span class="inline-block px-1.5 py-0.2 rounded text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">
-                                                本日返却完了
-                                            </span>
-                                        @elseif($row['attendance_enum']->isAbsent())
-                                            <span class="text-[10px] text-slate-400">欠席（引渡なし）</span>
-                                        @endif
-                                    @endif
-                                </td>
+                                @if($row['requested_equip_total'] > 0)
+                                    <button type="button"
+                                        data-action="quick-deliver-all"
+                                        class="{{ $row['delivered_equip_total'] >= $row['requested_equip_total'] ? 'hidden' : '' }} inline-flex items-center px-2 py-1.5 md:py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-bold transition cursor-pointer">
+                                        📦 全数引渡
+                                    </button>
+                                    <button type="button"
+                                        data-action="quick-return-all"
+                                        class="{{ $row['unreturned_qty'] <= 0 ? 'hidden' : '' }} inline-flex items-center px-2 py-1.5 md:py-1 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-[11px] font-bold transition cursor-pointer">
+                                        ↩ 全数返却
+                                    </button>
+                                    <button type="button"
+                                        data-action="open-handover-modal"
+                                        data-handover-url="{{ route('timetables.goza.checkin.handovers', [$timetable, $app]) }}"
+                                        data-vendor-name="{{ $app->vendor?->name ?? '(名称未設定)' }}"
+                                        data-app-code="{{ $app->application_code }}"
+                                        data-handovers="{{ json_encode($row['handovers']) }}"
+                                        class="inline-flex items-center space-x-1 px-2 py-1.5 md:py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-xs font-bold transition cursor-pointer">
+                                        <span>備品</span>
+                                    </button>
+                                @endif
+                            @endcan
 
-                                <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
-                                    @can('update', App\Models\GozaDayCheckin::class)
-                                        <button type="button"
-                                            data-action="open-checkin-modal"
-                                            data-update-url="{{ route('timetables.goza.checkin.update', [$timetable, $app]) }}"
-                                            data-app-code="{{ $app->application_code }}"
-                                            data-vendor-name="{{ $app->vendor?->name ?? '(名称未設定)' }}"
-                                            data-total-fee="{{ $app->total_fee }}"
-                                            data-attendance-status="{{ $row['attendance_status'] }}"
-                                            data-paid-other-day="{{ $row['paid_other_day'] ? '1' : '0' }}"
-                                            data-paid-other-label="{{ $row['paid_other_day_label'] }}"
-                                            data-paid-today="{{ $row['paid_today'] ? '1' : '0' }}"
-                                            data-collected-amount="{{ $ci?->collected_amount ?? $app->total_fee }}"
-                                            data-permit-other-day="{{ $row['permit_other_day'] ? '1' : '0' }}"
-                                            data-permit-other-label="{{ $row['permit_other_day_label'] }}"
-                                            data-permit-today="{{ $row['permit_today'] ? '1' : '0' }}"
-                                            data-bags-other-day="{{ $row['bags_other_day'] ? '1' : '0' }}"
-                                            data-bags-other-label="{{ $row['bags_other_day_label'] }}"
-                                            data-bags-today="{{ $row['bags_today'] ? '1' : '0' }}"
-                                            data-bag45-qty="{{ $ci?->extra_bag_45l_qty ?? 0 }}"
-                                            data-bag70-qty="{{ $ci?->extra_bag_70l_qty ?? 0 }}"
-                                            data-bag45-price="{{ $bagPrices['bag_45l_price'] }}"
-                                            data-bag70-price="{{ $bagPrices['bag_70l_price'] }}"
-                                            data-notes="{{ $ci?->notes ?? '' }}"
-                                            class="inline-flex items-center space-x-1 px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold transition cursor-pointer">
-                                            <span>📝</span>
-                                            <span>受付・集金</span>
-                                        </button>
+                            <a href="{{ route('timetables.goza.incidents.index', [$timetable, 'goza_application_id' => $app->id]) }}"
+                                title="この店舗のインシデントを記録"
+                                class="inline-flex items-center px-2 py-1.5 md:py-1 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-lg text-xs font-bold transition">
+                                🚨
+                            </a>
+                        </div>
+                    </article>
+                @empty
+                    <div class="py-8 text-center text-xs text-slate-400">該当する確定出店申込がありません。</div>
+                @endforelse
 
-                                        @if($row['requested_equip_total'] > 0)
-                                            <button type="button"
-                                                data-action="open-handover-modal"
-                                                data-handover-url="{{ route('timetables.goza.checkin.handovers', [$timetable, $app]) }}"
-                                                data-vendor-name="{{ $app->vendor?->name ?? '(名称未設定)' }}"
-                                                data-app-code="{{ $app->application_code }}"
-                                                data-handovers="{{ json_encode($row['handovers']) }}"
-                                                class="inline-flex items-center space-x-1 px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-xs font-bold transition cursor-pointer">
-                                                <span>📦</span>
-                                                <span>備品引渡/返却</span>
-                                            </button>
-                                        @endif
-                                    @endcan
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="7" class="py-8 text-center text-slate-400">該当する確定出店申込がありません。</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
+                <div id="checkinEmptyFiltered" class="hidden py-8 text-center text-xs text-slate-400">
+                    検索・絞り込み条件に一致する店舗がありません。
+                </div>
             </div>
         </div>
 
@@ -312,7 +345,6 @@
                     <button type="button" class="btn-close-checkin-modal text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">✕</button>
                 </div>
                 <form id="gozaCheckinForm" method="POST" action="" class="space-y-3 text-xs">
-                    @csrf
                     <div>
                         <label for="checkinAttendanceSelect" class="block font-bold text-slate-700 mb-1">本日出欠ステータス</label>
                         <select id="checkinAttendanceSelect" name="attendance_status" class="w-full bg-slate-50 border border-slate-300 rounded-lg py-1.5 px-2.5 font-bold text-slate-800">
@@ -385,7 +417,7 @@
 
                     <div class="flex items-center justify-end space-x-2 pt-2 border-t border-slate-200">
                         <button type="button" class="btn-close-checkin-modal px-3.5 py-1.5 bg-white border border-slate-300 text-slate-700 rounded-lg font-bold cursor-pointer">キャンセル</button>
-                        <button type="submit" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold cursor-pointer">💾 受付情報を保存</button>
+                        <button type="submit" id="checkinModalSubmitBtn" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold cursor-pointer">💾 受付情報を保存</button>
                     </div>
                 </form>
             </div>
@@ -402,7 +434,6 @@
                     <button type="button" class="btn-close-handover-modal text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">✕</button>
                 </div>
                 <form id="gozaHandoverForm" method="POST" action="" class="space-y-3 text-xs">
-                    @csrf
                     <div class="flex justify-end space-x-2">
                         <button type="button" id="btnDeliverAllHandover" class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg font-bold cursor-pointer">
                             → 契約数を全数「引渡済」にセット
@@ -414,7 +445,7 @@
                     <div id="handoverModalList" class="space-y-2 max-h-80 overflow-y-auto"></div>
                     <div class="flex items-center justify-end space-x-2 pt-2 border-t border-slate-200">
                         <button type="button" class="btn-close-handover-modal px-3.5 py-1.5 bg-white border border-slate-300 text-slate-700 rounded-lg font-bold cursor-pointer">キャンセル</button>
-                        <button type="submit" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold cursor-pointer">💾 引渡・返却を保存</button>
+                        <button type="submit" id="handoverModalSubmitBtn" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold cursor-pointer">💾 引渡・返却を保存</button>
                     </div>
                 </form>
             </div>

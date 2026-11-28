@@ -171,18 +171,24 @@ class GozaDayOperationsTest extends TestCase
 
     public function test_two_day_reception_prevents_double_billing_and_supports_day1_cancel_to_day2_participation(): void
     {
-        // 1日目: 通常店舗が集金・許可証/基本袋交付・追加袋販売・備品2台引渡＆終了時2台返却
-        $this->actingAs($this->admin)
-            ->post(route('timetables.goza.checkin.update', [$this->day1, $this->appNormal]), [
+        // 1日目: 通常店舗が集金・許可証/基本袋交付・追加袋販売・備品2台引渡＆終了時2台返却 (JSON一本化)
+        $resDay1 = $this->actingAs($this->admin)
+            ->postJson(route('timetables.goza.checkin.update', [$this->day1, $this->appNormal]), [
                 'attendance_status' => GozaAttendanceStatus::CheckedIn->value,
-                'payment_completed' => '1',
+                'payment_completed' => true,
                 'collected_amount' => 14000,
-                'permit_issued' => '1',
-                'base_garbage_bags_issued' => '1',
+                'permit_issued' => true,
+                'base_garbage_bags_issued' => true,
                 'extra_bag_45l_qty' => 2,
                 'extra_bag_70l_qty' => 1,
             ])
-            ->assertRedirect(route('timetables.goza.checkin.index', $this->day1));
+            ->assertOk()
+            ->assertJsonPath('row.application_id', $this->appNormal->id)
+            ->assertJsonPath('row.collected_amount', 14000)
+            ->assertJsonPath('summary.collected_today_amount', 14000)
+            ->assertJsonPath('summary.extra_bag_sales_today_amount', 350);
+
+        $this->assertNotEmpty($resDay1->json('message'));
 
         $this->assertDatabaseHas('goza_day_checkins', [
             'goza_application_id' => $this->appNormal->id,
@@ -195,7 +201,7 @@ class GozaDayOperationsTest extends TestCase
 
         // 1日目備品引渡2 -> 返却2
         $this->actingAs($this->admin)
-            ->post(route('timetables.goza.checkin.handovers', [$this->day1, $this->appNormal]), [
+            ->postJson(route('timetables.goza.checkin.handovers', [$this->day1, $this->appNormal]), [
                 'items' => [
                     [
                         'goza_application_equipment_id' => $this->equipNormal->id,
@@ -205,20 +211,25 @@ class GozaDayOperationsTest extends TestCase
                     ],
                 ],
             ])
-            ->assertRedirect(route('timetables.goza.checkin.index', $this->day1));
+            ->assertOk()
+            ->assertJsonPath('row.delivered_equip_total', 2)
+            ->assertJsonPath('row.returned_equip_total', 2)
+            ->assertJsonPath('row.unreturned_qty', 0);
 
         // 1日目: 欠席店舗を当日キャンセル (未集金・未交付・引渡0)
         $this->actingAs($this->admin)
-            ->post(route('timetables.goza.checkin.update', [$this->day1, $this->appDay1Cancel]), [
+            ->postJson(route('timetables.goza.checkin.update', [$this->day1, $this->appDay1Cancel]), [
                 'attendance_status' => GozaAttendanceStatus::Cancelled->value,
             ])
-            ->assertRedirect(route('timetables.goza.checkin.index', $this->day1));
+            ->assertOk()
+            ->assertJsonPath('row.is_absent', true)
+            ->assertJsonPath('summary.absent_count', 1);
 
         // 申込全体の approved ステータスは維持されていること（2日目出店を可能にする）
         $this->assertSame(GozaApplicationStatus::Approved->value, $this->appDay1Cancel->fresh()->status);
 
         // 2日目受付画面表示確認:
-        // - 両日店舗は「本祭1日目で集金済」「本祭1日目済」
+        // - 両日店舗は「本祭1日目で集金済」
         // - 1日目キャンセル店舗は依然一覧に存在し「要集金 ¥6,000」と表示されること
         $day2View = $this->actingAs($this->admin)
             ->get(route('timetables.goza.checkin.index', $this->day2));
@@ -227,21 +238,28 @@ class GozaDayOperationsTest extends TestCase
         $day2View->assertSee('初日欠席商店');
         $day2View->assertSee('✓ 本祭1日目で集金済');
         $day2View->assertSee('要集金 ¥6,000');
+        $day2View->assertSee('id="gozaCheckinModal"', false);
+        $day2View->assertSee('id="gozaHandoverModal"', false);
 
         $content = $day2View->getContent();
         $this->assertStringNotContainsString('rose-', $content);
+        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*(?:\bsrc=|\bnonce=))[^>]*>/i', $content);
+        $this->assertDoesNotMatchRegularExpression('/\sstyle=/i', $content);
+        $this->assertDoesNotMatchRegularExpression('/\son[a-z]+=/i', $content);
         $this->assertTrue(str_contains($content, 'goza-checkin.js') || str_contains($content, 'goza-checkin-'));
 
         // 2日目: 仮にクライアントから二重集金・二重交付フラグを送ってもサーバー側で0円・false固定され二重防止される
         $this->actingAs($this->admin)
-            ->post(route('timetables.goza.checkin.update', [$this->day2, $this->appNormal]), [
+            ->postJson(route('timetables.goza.checkin.update', [$this->day2, $this->appNormal]), [
                 'attendance_status' => GozaAttendanceStatus::CheckedIn->value,
-                'payment_completed' => '1',
+                'payment_completed' => true,
                 'collected_amount' => 14000,
-                'permit_issued' => '1',
-                'base_garbage_bags_issued' => '1',
+                'permit_issued' => true,
+                'base_garbage_bags_issued' => true,
             ])
-            ->assertRedirect();
+            ->assertOk()
+            ->assertJsonPath('row.paid_other_day', true)
+            ->assertJsonPath('row.collected_amount', 0);
 
         $this->assertDatabaseHas('goza_day_checkins', [
             'goza_application_id' => $this->appNormal->id,
@@ -254,13 +272,14 @@ class GozaDayOperationsTest extends TestCase
 
         // 2日目: 1日目キャンセル店舗が出席し初回集金(2日分込み6,000円)・初回交付・備品初回引渡/返却を行う
         $this->actingAs($this->admin)
-            ->post(route('timetables.goza.checkin.update', [$this->day2, $this->appDay1Cancel]), [
+            ->postJson(route('timetables.goza.checkin.update', [$this->day2, $this->appDay1Cancel]), [
                 'attendance_status' => GozaAttendanceStatus::CheckedIn->value,
-                'payment_completed' => '1',
-                'permit_issued' => '1',
-                'base_garbage_bags_issued' => '1',
+                'payment_completed' => true,
+                'permit_issued' => true,
+                'base_garbage_bags_issued' => true,
             ])
-            ->assertRedirect();
+            ->assertOk()
+            ->assertJsonPath('row.collected_amount', 6000);
 
         $this->assertDatabaseHas('goza_day_checkins', [
             'goza_application_id' => $this->appDay1Cancel->id,
@@ -274,7 +293,7 @@ class GozaDayOperationsTest extends TestCase
 
         // 2日目に両日店舗へ備品再貸出記録（1日目返却履歴と独立して保存されること）
         $this->actingAs($this->admin)
-            ->post(route('timetables.goza.checkin.handovers', [$this->day2, $this->appNormal]), [
+            ->postJson(route('timetables.goza.checkin.handovers', [$this->day2, $this->appNormal]), [
                 'items' => [
                     [
                         'goza_application_equipment_id' => $this->equipNormal->id,
@@ -283,7 +302,7 @@ class GozaDayOperationsTest extends TestCase
                     ],
                 ],
             ])
-            ->assertRedirect();
+            ->assertOk();
 
         $this->assertSame(
             2,
@@ -309,16 +328,22 @@ class GozaDayOperationsTest extends TestCase
         $response->assertSee('片方欠席・出席ブースへ1本持参');
         $content = $response->getContent();
         $this->assertStringNotContainsString('rose-', $content);
+        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*(?:\bsrc=|\bnonce=))[^>]*>/i', $content);
+        $this->assertDoesNotMatchRegularExpression('/\sstyle=/i', $content);
+        $this->assertDoesNotMatchRegularExpression('/\son[a-z]+=/i', $content);
         $this->assertTrue(str_contains($content, 'goza-setup-patrol.js') || str_contains($content, 'goza-setup-patrol-'));
 
-        // 設営チェック保存
+        // 設営チェック保存 (JSON)
         $this->actingAs($this->admin)
-            ->post(route('timetables.goza.setup-patrol.check', [$this->day1, $this->appNormal]), [
-                'weight_checked' => '1',
-                'screen_checked' => '1',
-                'permit_displayed' => '1',
+            ->postJson(route('timetables.goza.setup-patrol.check', [$this->day1, $this->appNormal]), [
+                'weight_checked' => true,
+                'screen_checked' => true,
+                'permit_displayed' => true,
             ])
-            ->assertRedirect(route('timetables.goza.setup-patrol.index', $this->day1));
+            ->assertOk()
+            ->assertJsonPath('booth.application_id', $this->appNormal->id)
+            ->assertJsonPath('booth.is_completed', true)
+            ->assertJsonPath('summary.patrol_completed', 1);
 
         $this->assertDatabaseHas('goza_day_checkins', [
             'goza_application_id' => $this->appNormal->id,
@@ -328,54 +353,93 @@ class GozaDayOperationsTest extends TestCase
             'permit_displayed' => 1,
         ]);
 
-        // 消火器ブース持参配布 → 17時回収
+        // 消火器ブース持参配布 → 17時回収 → リセット (JSON)
         $this->actingAs($this->admin)
-            ->post(route('timetables.goza.setup-patrol.extinguishers', [$this->day1, $ex]), ['action' => 'distribute'])
-            ->assertRedirect();
+            ->postJson(route('timetables.goza.setup-patrol.extinguishers', [$this->day1, $ex]), ['action' => 'distribute'])
+            ->assertOk()
+            ->assertJsonPath('extinguisher.distribution_status', GozaExtinguisherStatus::Distributed->value)
+            ->assertJsonPath('summary.extinguisher_distributed', 1);
         $this->assertSame(GozaExtinguisherStatus::Distributed->value, $ex->fresh()->distribution_status);
         $this->assertNotNull($ex->fresh()->distributed_at);
 
         $this->actingAs($this->admin)
-            ->post(route('timetables.goza.setup-patrol.extinguishers', [$this->day1, $ex]), ['action' => 'collect'])
-            ->assertRedirect();
+            ->postJson(route('timetables.goza.setup-patrol.extinguishers', [$this->day1, $ex]), ['action' => 'collect'])
+            ->assertOk()
+            ->assertJsonPath('extinguisher.distribution_status', GozaExtinguisherStatus::Collected->value)
+            ->assertJsonPath('summary.extinguisher_collected', 1);
         $this->assertSame(GozaExtinguisherStatus::Collected->value, $ex->fresh()->distribution_status);
         $this->assertNotNull($ex->fresh()->collected_at);
+
+        $this->actingAs($this->admin)
+            ->postJson(route('timetables.goza.setup-patrol.extinguishers', [$this->day1, $ex]), ['action' => 'reset'])
+            ->assertOk()
+            ->assertJsonPath('extinguisher.distribution_status', GozaExtinguisherStatus::Planned->value)
+            ->assertJsonPath('summary.extinguisher_distributed', 0);
     }
 
     public function test_incidents_and_settlement_bulk_evaluations_and_rbac(): void
     {
-        // viewer は受付更新・インシデント登録・一括評価保存ともに 403
+        // viewer は受付更新・設営チェック・消火器更新・インシデント登録ともに 403
         $this->actingAs($this->viewer)
-            ->post(route('timetables.goza.checkin.update', [$this->day1, $this->appNormal]), [
+            ->postJson(route('timetables.goza.checkin.update', [$this->day1, $this->appNormal]), [
                 'attendance_status' => GozaAttendanceStatus::CheckedIn->value,
             ])
             ->assertStatus(403);
 
         $this->actingAs($this->viewer)
-            ->post(route('timetables.goza.incidents.store', $this->day1), [
+            ->postJson(route('timetables.goza.setup-patrol.check', [$this->day1, $this->appNormal]), [
+                'weight_checked' => true,
+            ])
+            ->assertStatus(403);
+
+        $ex = GozaExtinguisherAllocation::where('timetable_id', $this->day1->id)->firstOrFail();
+        $this->actingAs($this->viewer)
+            ->postJson(route('timetables.goza.setup-patrol.extinguishers', [$this->day1, $ex]), [
+                'action' => 'distribute',
+            ])
+            ->assertStatus(403);
+
+        $this->actingAs($this->viewer)
+            ->postJson(route('timetables.goza.incidents.store', $this->day1), [
                 'category' => GozaIncidentCategory::BoundaryViolation->value,
                 'severity' => GozaIncidentSeverity::Warning->value,
                 'description' => 'テスト',
             ])
             ->assertStatus(403);
 
-        // 管理者によるインシデント記録
+        // クエリパラメータ指定でインシデント画面を開くと対象出店者が初期選択されること
+        $presetRes = $this->actingAs($this->admin)->get(route('timetables.goza.incidents.index', [
+            $this->day1,
+            'goza_application_id' => $this->appNormal->id,
+        ]));
+        $presetRes->assertOk();
+        $presetContent = $presetRes->getContent();
+        $this->assertMatchesRegularExpression('/<option\s+value="'.$this->appNormal->id.'"\s+selected>/', $presetContent);
+        $this->assertTrue(str_contains($presetContent, 'goza-incidents.js') || str_contains($presetContent, 'goza-incidents-'));
+
+        // 管理者によるインシデント記録 (JSON 201)
         $this->actingAs($this->admin)
-            ->post(route('timetables.goza.incidents.store', $this->day1), [
+            ->postJson(route('timetables.goza.incidents.store', $this->day1), [
                 'goza_application_id' => $this->appNormal->id,
                 'category' => GozaIncidentCategory::NoiseSpeaker->value,
                 'severity' => GozaIncidentSeverity::Warning->value,
                 'description' => '拡声器音量超過のため改善依頼',
             ])
-            ->assertRedirect(route('timetables.goza.incidents.index', $this->day1));
+            ->assertCreated()
+            ->assertJsonPath('total_count', 1)
+            ->assertJsonPath('incident.description', '拡声器音量超過のため改善依頼');
 
         $incident = GozaIncident::where('goza_application_id', $this->appNormal->id)->firstOrFail();
 
-        // インシデント一覧確認
+        // インシデント一覧確認（子レコード描画状態での Strict CSP 検証）
         $incRes = $this->actingAs($this->admin)->get(route('timetables.goza.incidents.index', $this->day1));
         $incRes->assertStatus(200);
         $incRes->assertSee('拡声器音量超過のため改善依頼');
-        $this->assertStringNotContainsString('rose-', $incRes->getContent());
+        $incContent = $incRes->getContent();
+        $this->assertStringNotContainsString('rose-', $incContent);
+        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*(?:\bsrc=|\bnonce=))[^>]*>/i', $incContent);
+        $this->assertDoesNotMatchRegularExpression('/\sstyle=/i', $incContent);
+        $this->assertDoesNotMatchRegularExpression('/\son[a-z]+=/i', $incContent);
 
         // 精算サマリー表示 & 年度評価一括確定保存
         GozaDayCheckin::create([
@@ -417,10 +481,12 @@ class GozaDayOperationsTest extends TestCase
             'notes' => '注意後すぐに音量調整対応済み',
         ]);
 
-        // インシデント削除
+        // インシデント削除 (JSON 200)
         $this->actingAs($this->admin)
-            ->delete(route('timetables.goza.incidents.destroy', [$this->day1, $incident]))
-            ->assertRedirect(route('timetables.goza.incidents.index', $this->day1));
+            ->deleteJson(route('timetables.goza.incidents.destroy', [$this->day1, $incident]))
+            ->assertOk()
+            ->assertJsonPath('deleted_id', $incident->id)
+            ->assertJsonPath('total_count', 0);
         $this->assertDatabaseMissing('goza_incidents', ['id' => $incident->id]);
     }
 }

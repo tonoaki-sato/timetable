@@ -16,6 +16,7 @@ use App\Repositories\Contracts\FestivalEditionRepositoryInterface;
 use App\Repositories\Contracts\GozaApplicationRepositoryInterface;
 use App\Repositories\Contracts\GozaMasterRepositoryInterface;
 use App\Repositories\Contracts\VendorRepositoryInterface;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
 class GozaApplicationService
@@ -74,7 +75,7 @@ class GozaApplicationService
     {
         $rentalItems = $this->gozaMasterRepository->getAllRentalItems()->where('is_active', true)->values();
         $weightRentalItems = $rentalItems
-            ->filter(static fn(GozaRentalItem $item): bool => $item->equipment?->category === EquipmentCategory::GozaWeight->value)
+            ->filter(static fn (GozaRentalItem $item): bool => $item->equipment?->category === EquipmentCategory::GozaWeight->value)
             ->values();
 
         return [
@@ -269,25 +270,80 @@ class GozaApplicationService
     public function updateReview(GozaApplication $application, array $data): GozaApplication
     {
         $newNotificationStatus = (string) $data['notification_status'];
-        $notifiedAt = $application->notified_at;
-        if ($newNotificationStatus !== GozaNotificationStatus::Pending->value && $application->notified_at === null) {
-            $notifiedAt = now();
-        } elseif ($newNotificationStatus === GozaNotificationStatus::Pending->value) {
-            $notifiedAt = null;
-        }
 
         return $this->applicationRepository->update($application, [
             'priority_rank' => $data['priority_rank'] ?? null,
             'status' => $data['status'],
             'is_confirmed' => (bool) ($data['is_confirmed'] ?? false),
             'notification_status' => $newNotificationStatus,
-            'notified_at' => $notifiedAt,
+            'notified_at' => $this->resolveNotifiedAt($application, $newNotificationStatus),
             'consultation_memo' => $data['consultation_memo'] ?? $application->consultation_memo,
         ]);
+    }
+
+    /**
+     * 複数申込の審査・通知・確認状況・優先ランクを一括更新
+     *
+     * @param  array<int, int|string>  $applicationIds
+     * @param  array<string, mixed>  $data
+     */
+    public function bulkUpdateReview(array $applicationIds, array $data): int
+    {
+        $ids = array_values(array_unique(array_map('intval', $applicationIds)));
+        if ($ids === []) {
+            return 0;
+        }
+
+        return DB::transaction(function () use ($ids, $data): int {
+            $applications = GozaApplication::query()->whereIn('id', $ids)->get();
+            $updatedCount = 0;
+
+            foreach ($applications as $application) {
+                $updates = [];
+
+                if (! empty($data['apply_status'])) {
+                    $updates['status'] = (string) $data['status'];
+                }
+
+                if (! empty($data['apply_notification_status'])) {
+                    $newNotificationStatus = (string) $data['notification_status'];
+                    $updates['notification_status'] = $newNotificationStatus;
+                    $updates['notified_at'] = $this->resolveNotifiedAt($application, $newNotificationStatus);
+                }
+
+                if (! empty($data['apply_is_confirmed'])) {
+                    $updates['is_confirmed'] = (bool) ($data['is_confirmed'] ?? false);
+                }
+
+                if (! empty($data['apply_priority_rank'])) {
+                    $updates['priority_rank'] = $data['priority_rank'] ?? null;
+                }
+
+                if ($updates !== []) {
+                    $application->update($updates);
+                    $updatedCount++;
+                }
+            }
+
+            return $updatedCount;
+        });
     }
 
     public function deleteApplication(GozaApplication $application): bool
     {
         return $this->applicationRepository->delete($application);
+    }
+
+    protected function resolveNotifiedAt(GozaApplication $application, string $newNotificationStatus): ?CarbonInterface
+    {
+        if ($newNotificationStatus !== GozaNotificationStatus::Pending->value && $application->notified_at === null) {
+            return now();
+        }
+
+        if ($newNotificationStatus === GozaNotificationStatus::Pending->value) {
+            return null;
+        }
+
+        return $application->notified_at;
     }
 }
