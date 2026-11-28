@@ -13,15 +13,20 @@
         </x-slot:breadcrumbs>
 
         <x-slot:actions>
-            <x-ui.button variant="header-action" :href="route('locations.index')">
-                <span>← 拠点マスターに戻る</span>
-            </x-ui.button>
             <x-ui.button variant="header-action" data-action="open-type-modal" data-mode="create" data-store-url="{{ route('location-types.store') }}">
                 <span>➕</span>
                 <span>新しいタイプを追加</span>
             </x-ui.button>
         </x-slot:actions>
     </x-page-header>
+
+    <x-section-tabs
+        label="拠点管理セクション"
+        active="location-types"
+        :tabs="[
+            ['key' => 'locations', 'label' => '拠点マスター', 'icon' => '📍', 'url' => route('locations.index')],
+            ['key' => 'location-types', 'label' => '拠点タイプ管理', 'icon' => '🏢', 'url' => route('location-types.index')],
+        ]" />
 
     <x-ui.validation-errors title="入力内容を確認してください" />
 

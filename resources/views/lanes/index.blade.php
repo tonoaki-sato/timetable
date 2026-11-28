@@ -30,6 +30,15 @@
         </x-slot:actions>
     </x-page-header>
 
+    <x-section-tabs
+        label="人員・組織セクション"
+        active="lanes"
+        :tabs="[
+            ['key' => 'staff', 'label' => 'スタッフ名簿', 'icon' => '👷', 'url' => route('staff.index')],
+            ['key' => 'organizations', 'label' => '組織管理・組織図', 'icon' => '🏛️', 'url' => route('organizations.index')],
+            ['key' => 'lanes', 'label' => '担当班マスター', 'icon' => '🏷️', 'url' => route('lanes.index')],
+        ]" />
+
     <x-ui.validation-errors title="入力内容を確認してください" />
 
     <div id="lane-reorder-feedback" class="hidden px-3 py-2 rounded-xl text-xs font-bold border"></div>

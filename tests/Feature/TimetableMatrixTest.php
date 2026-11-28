@@ -338,10 +338,8 @@ class TimetableMatrixTest extends TestCase
         $response->assertSee(route('timetables.logistics.index', $activeTimetable));
 
         // 全体日程・会議
-        $response->assertSee('総合カレンダー');
+        $response->assertSee('総合カレンダー・スケジュール');
         $response->assertSee(route('calendar.index'));
-        $response->assertSee('スケジュール管理');
-        $response->assertSee(route('schedules.index'));
     }
 
     /**
@@ -366,12 +364,12 @@ class TimetableMatrixTest extends TestCase
 
         // リソース・設定グループ
         $response->assertSee('リソース・設定');
-        $response->assertSee('スタッフ名簿');
+        $response->assertSee('スタッフ・組織・担当班');
         $response->assertSee(route('staff.index'));
-        $response->assertSee('機材・備品一覧');
+        $response->assertSee('機材・搬出入パターン');
         $response->assertSee(route('equipments.index'));
-        $response->assertSee('拠点タイプ管理');
-        $response->assertSee(route('location-types.index'));
+        $response->assertSee('拠点・拠点タイプ');
+        $response->assertSee(route('locations.index'));
 
         // ガイド・設定リンク
         $response->assertSee('操作マニュアル');

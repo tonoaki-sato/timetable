@@ -30,6 +30,14 @@
         </x-slot:actions>
     </x-page-header>
 
+    <x-section-tabs
+        label="機材・搬出入パターンセクション"
+        active="equipments"
+        :tabs="[
+            ['key' => 'equipments', 'label' => '機材・備品一覧', 'icon' => '📦', 'url' => route('equipments.index')],
+            ['key' => 'equipment-patterns', 'label' => '搬出入パターン', 'icon' => '🧩', 'url' => route('equipment-patterns.index')],
+        ]" />
+
     <x-ui.validation-errors title="CSV取り込みまたは入力内容にエラーがあります。" />
 
     <!-- 2. 検索・絞り込みフィルターバー -->

@@ -11,10 +11,6 @@
         </x-slot:breadcrumbs>
 
         <x-slot:actions>
-            <x-ui.button variant="header-action" :href="route('calendar.index')">
-                <span>📅</span>
-                <span>カレンダー表示に切替</span>
-            </x-ui.button>
             <x-ui.button variant="header-action" id="btn-download-schedule-pdf" :href="route('schedules.pdf', request()->query())" title="現在の表示条件でスケジュール一覧をA4縦PDFダウンロード">
                 <span>📄</span>
                 <span>年間スケジュール一覧PDF</span>
@@ -31,6 +27,14 @@
             @endcan
         </x-slot:actions>
     </x-page-header>
+
+    <x-section-tabs
+        label="予定・カレンダーセクション"
+        active="schedules"
+        :tabs="[
+            ['key' => 'calendar', 'label' => '総合カレンダー', 'icon' => '📅', 'url' => route('calendar.index')],
+            ['key' => 'schedules', 'label' => 'スケジュール管理', 'icon' => '📋', 'url' => route('schedules.index')],
+        ]" />
 
     <!-- 2. タブ切り替え（今後の予定 / 過去ログ / すべての期間） -->
     <div class="flex items-center space-x-1.5 border-b border-slate-200 pb-1.5 overflow-x-auto scrollbar-none flex-nowrap">

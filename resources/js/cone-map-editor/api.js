@@ -1,3 +1,4 @@
+import { requestJsonResult } from '../utils/api.js';
 import { confirmDialog } from '../utils/ui.js';
 import { selectionKey, setSaveStatus, showToast } from './context.js';
 import { findNodeElement } from './svg-renderer.js';
@@ -16,14 +17,7 @@ export function createConeMapApi(ctx, deps) {
         barricadesUrl,
         barricadesBulkUrl,
         calloutsUrl,
-        csrfToken,
     } = ctx.config;
-
-    function headers(withJson = true) {
-        const h = { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken };
-        if (withJson) h['Content-Type'] = 'application/json';
-        return h;
-    }
 
     function applySummary(data) {
         if (data && data.summary) {
@@ -35,15 +29,10 @@ export function createConeMapApi(ctx, deps) {
 
     async function apiRequest(url, method, body = null) {
         setSaveStatus(ctx, 'saving');
-        const res = await fetch(url, {
-            method,
-            headers: headers(body !== null),
-            body: body !== null ? JSON.stringify(body) : undefined,
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
+        const { ok, data, message } = await requestJsonResult(url, { method, body });
+        if (!ok) {
             setSaveStatus(ctx, 'error');
-            const msg = data.message || '保存に失敗しました';
+            const msg = message || '保存に失敗しました';
             showToast(ctx, msg);
             throw new Error(msg);
         }

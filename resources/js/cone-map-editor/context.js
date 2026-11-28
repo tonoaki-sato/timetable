@@ -144,7 +144,6 @@ export function createConeMapContext(appEl) {
         barricadesUrl: appEl.dataset.barricadesUrl,
         barricadesBulkUrl: appEl.dataset.barricadesBulkUrl,
         calloutsUrl: appEl.dataset.calloutsUrl,
-        csrfToken: appEl.dataset.csrfToken,
     };
 
     const state = {

@@ -17,9 +17,9 @@
                     <span>{{ $timetable->name }}</span>
                 </a>
                 <span class="text-slate-300">/</span>
-                <a href="{{ route('timetables.layouts.booths', $timetable) }}" class="hover:text-indigo-600 transition flex items-center space-x-1 shrink-0">
-                    <span>📋</span>
-                    <span>配置一覧</span>
+                <a href="{{ route('timetables.layouts.index', $timetable) }}" class="hover:text-indigo-600 transition flex items-center space-x-1 shrink-0">
+                    <span>🗺️</span>
+                    <span>配置計画</span>
                 </a>
                 <span class="text-slate-300">/</span>
                 <span class="text-slate-700 font-bold truncate">🧯 消火器算定・チェック</span>
@@ -33,14 +33,6 @@
                 <x-ui.button variant="header-action" :href="route('timetables.goza.reports.health-center-pdf', $timetable)" target="_blank">
                     <span>🩺</span>
                     <span>保健所食品明細PDF</span>
-                </x-ui.button>
-                <x-ui.button variant="header-action" :href="route('timetables.layouts.booths', $timetable)">
-                    <span>📋</span>
-                    <span>配置一覧へ</span>
-                </x-ui.button>
-                <x-ui.button variant="header-action" :href="route('timetables.site-maps.editor', $timetable)">
-                    <span>🎨</span>
-                    <span>白地図エディタ</span>
                 </x-ui.button>
             </x-slot:actions>
         </x-page-header>

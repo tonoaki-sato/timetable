@@ -6,6 +6,7 @@ use App\DTOs\GlobalSearchResultDTO;
 use App\DTOs\WorkspaceContextDTO;
 use App\Enums\WorkspaceMode;
 use App\Models\Equipment;
+use App\Models\EquipmentLogisticsPattern;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
@@ -15,6 +16,7 @@ use App\Models\GozaIncident;
 use App\Models\Lane;
 use App\Models\LayoutArea;
 use App\Models\Location;
+use App\Models\LocationType;
 use App\Models\OrganizationUnit;
 use App\Models\Schedule;
 use App\Models\SiteBaseMap;
@@ -713,6 +715,18 @@ class GlobalSearchService
                 'plan_priority' => 19,
             ],
             [
+                'key' => 'equipment_patterns',
+                'icon' => '🧩',
+                'title' => '搬出入パターン',
+                'subtitle' => '機材セット・定型搬出入テンプレート管理',
+                'url' => route('equipment-patterns.index'),
+                'badge' => 'リソース',
+                'keywords' => '搬出入 パターン テンプレート セット 機材 備品',
+                'allowed' => $user->can('viewAny', EquipmentLogisticsPattern::class),
+                'ops_priority' => 64,
+                'plan_priority' => 24,
+            ],
+            [
                 'key' => 'locations',
                 'icon' => '📍',
                 'title' => '拠点マスター',
@@ -722,6 +736,18 @@ class GlobalSearchService
                 'keywords' => '拠点 倉庫 駐車場 詰所',
                 'allowed' => $user->can('viewAny', Location::class),
                 'ops_priority' => 65,
+                'plan_priority' => 31,
+            ],
+            [
+                'key' => 'location_types',
+                'icon' => '🏢',
+                'title' => '拠点タイプ管理',
+                'subtitle' => '倉庫・駐車場・詰所などの拠点区分定義',
+                'url' => route('location-types.index'),
+                'badge' => 'リソース',
+                'keywords' => '拠点タイプ 拠点 区分 分類 マスター',
+                'allowed' => $user->can('viewAny', LocationType::class),
+                'ops_priority' => 66,
                 'plan_priority' => 31,
             ],
             [

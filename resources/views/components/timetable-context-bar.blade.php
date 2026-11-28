@@ -1,6 +1,8 @@
 @if($timetable)
 @php
     $tabs = $subTabs();
+    $alertSummary = isset($placementAlertSummary) ? $placementAlertSummary() : null;
+    $alertTotal = (int) ($alertSummary['total'] ?? 0);
 @endphp
 <div class="space-y-2 print:hidden">
     @if($tabs !== [])
@@ -16,16 +18,39 @@
                 <span class="text-slate-300 text-xs px-0.5">|</span>
                 @foreach($tabs as $tab)
                     <a href="{{ $tab['url'] }}"
+                        @if($active === $tab['key']) aria-current="page" @endif
                         class="px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition flex items-center space-x-1 {{ $active === $tab['key'] ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}">
                         <span>{{ $tab['icon'] }}</span>
                         <span>{{ $tab['label'] }}</span>
+                        @if($tab['key'] === 'goza-extinguishers' && $alertSummary !== null)
+                            <span data-placement-alert-count
+                                class="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold font-mono {{ $active === $tab['key'] ? 'bg-white/25 text-white' : 'bg-red-100 text-red-700' }} {{ $alertTotal > 0 ? '' : 'hidden' }}">{{ $alertTotal }}</span>
+                        @endif
                     </a>
                 @endforeach
             </div>
 
-            <div class="hidden sm:flex items-center space-x-1.5 text-[11px] text-slate-500 font-mono shrink-0">
-                <span>📅</span>
-                <span>{{ $timetable->target_date?->format('m/d') ?? '未定' }} {{ $timetable->name }}</span>
+            <div class="flex items-center gap-2 shrink-0">
+                @if($alertSummary !== null)
+                    <a href="{{ route('timetables.goza.extinguishers.index', $timetable) }}"
+                        data-placement-alert-badge
+                        data-total="{{ $alertTotal }}"
+                        data-avoid-count="{{ $alertSummary['avoid_count'] }}"
+                        data-screen-warning-count="{{ $alertSummary['screen_warning_count'] }}"
+                        data-prefer-unmet-count="{{ $alertSummary['prefer_unmet_count'] }}"
+                        title="相性NG・三方幕不足・優先隣接未達の配置制約件数"
+                        class="px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition inline-flex items-center space-x-1 border {{ $alertTotal > 0 ? 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100' : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' }}">
+                        @if($alertTotal > 0)
+                            <span>⚠️ 制約 {{ $alertTotal }}件</span>
+                        @else
+                            <span>✓ 制約OK</span>
+                        @endif
+                    </a>
+                @endif
+                <div class="hidden sm:flex items-center space-x-1.5 text-[11px] text-slate-500 font-mono shrink-0">
+                    <span>📅</span>
+                    <span>{{ $timetable->target_date?->format('m/d') ?? '未定' }} {{ $timetable->name }}</span>
+                </div>
             </div>
         </nav>
     @endif

@@ -26,27 +26,15 @@
             </x-slot:breadcrumbs>
 
             <x-slot:actions>
-                <x-ui.button variant="header-action" :href="route('timetables.goza.extinguishers.index', $timetable)">
-                    <span>🧯</span>
-                    <span>消火器算定・チェック</span>
-                </x-ui.button>
                 @if($otherTimetables->isNotEmpty())
                 <x-ui.button variant="header-action" id="btnOpenCopyLayoutModal">
                     <span>📋</span>
                     <span>別日程から複製</span>
                 </x-ui.button>
                 @endif
-                <x-ui.button variant="header-action" :href="route('timetables.site-maps.editor', $timetable)">
-                    <span>🎨</span>
-                    <span>白地図エディタ</span>
-                </x-ui.button>
                 <x-ui.button variant="header-action" id="btnOpenCreateItemModal" data-store-url="{{ route('timetables.layouts.booths.store', $timetable) }}">
                     <span>➕</span>
                     <span>新規配置追加</span>
-                </x-ui.button>
-                <x-ui.button variant="header-action" :href="route('timetables.layouts.index', $timetable)">
-                    <span>←</span>
-                    <span>配置計画に戻る</span>
                 </x-ui.button>
             </x-slot:actions>
         </x-page-header>
@@ -62,10 +50,10 @@
                 <div class="font-bold">⚠️ 配置制約アラートが検知されています（相性NG: {{ $placementValidation['summary']['avoid_count'] }}件 ／ 三方幕不足: {{ $placementValidation['summary']['screen_warning_count'] }}件）</div>
                 <div class="text-[11px] text-red-800">
                     @foreach($placementValidation['avoid_warnings'] as $warn)
-                        <span class="mr-2">• 🚫 [{{ $warn['first_item']->code }}]×[{{ $warn['second_item']->code }}] {{ $warn['proximity_reason'] }}</span>
+                    <span class="mr-2">• 🚫 [{{ $warn['first_item']->code }}]×[{{ $warn['second_item']->code }}] {{ $warn['proximity_reason'] }}</span>
                     @endforeach
                     @foreach($placementValidation['screen_warnings'] as $sw)
-                        <span class="mr-2">• ⛺ [{{ $sw['item']->code }}] 三方幕未確保</span>
+                    <span class="mr-2">• ⛺ [{{ $sw['item']->code }}] 三方幕未確保</span>
                     @endforeach
                 </div>
             </div>
@@ -538,15 +526,15 @@
                                 <select id="selectGozaApplication" name="goza_application_id" class="w-full bg-white border border-slate-300 rounded-lg py-1.5 px-2 text-slate-800 focus:ring-1 focus:ring-indigo-500">
                                     <option value="">（未紐づけ・手動配置）</option>
                                     @foreach($gozaApplications as $app)
-                                        <option value="{{ $app->id }}"
-                                            data-vendor-id="{{ $app->vendor_id }}"
-                                            data-vendor-name="{{ $app->vendor?->name ?? '' }}"
-                                            data-booth-units="{{ $app->total_booth_units }}"
-                                            data-fire-usage-type="{{ $app->fire_usage_type }}"
-                                            data-is-own-storefront="{{ $app->is_own_storefront ? '1' : '0' }}"
-                                            data-has-in-store-handwash="{{ $app->has_in_store_handwash ? '1' : '0' }}">
-                                            {{ $app->application_code }}: {{ $app->vendor?->name ?? '(名称未設定)' }} ({{ number_format((float) $app->total_booth_units, 1) }}コマ)
-                                        </option>
+                                    <option value="{{ $app->id }}"
+                                        data-vendor-id="{{ $app->vendor_id }}"
+                                        data-vendor-name="{{ $app->vendor?->name ?? '' }}"
+                                        data-booth-units="{{ $app->total_booth_units }}"
+                                        data-fire-usage-type="{{ $app->fire_usage_type }}"
+                                        data-is-own-storefront="{{ $app->is_own_storefront ? '1' : '0' }}"
+                                        data-has-in-store-handwash="{{ $app->has_in_store_handwash ? '1' : '0' }}">
+                                        {{ $app->application_code }}: {{ $app->vendor?->name ?? '(名称未設定)' }} ({{ number_format((float) $app->total_booth_units, 1) }}コマ)
+                                    </option>
                                     @endforeach
                                 </select>
                             </div>
@@ -563,7 +551,7 @@
                                 <select id="selectFireUsageType" name="fire_usage_type" class="w-full bg-white border border-slate-300 rounded-lg py-1.5 px-2 text-slate-800 focus:ring-1 focus:ring-indigo-500">
                                     <option value="">（未指定 / 申込から継承）</option>
                                     @foreach($fireUsageTypes as $fireType)
-                                        <option value="{{ $fireType->value }}">{{ $fireType->shortLabel() }}</option>
+                                    <option value="{{ $fireType->value }}">{{ $fireType->shortLabel() }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -619,9 +607,9 @@
                         <label for="copySourceTimetable" class="block font-bold text-slate-700 mb-1">複製元の運行日程（例: 1日目）</label>
                         <select id="copySourceTimetable" name="source_timetable_id" required class="w-full bg-slate-50 border border-slate-300 rounded-lg py-1.5 px-2.5 text-slate-800">
                             @foreach($otherTimetables as $other)
-                                <option value="{{ $other->id }}">
-                                    {{ $other->target_date ? $other->target_date->format('Y/m/d') . ' ' : '' }}{{ $other->name }}
-                                </option>
+                            <option value="{{ $other->id }}">
+                                {{ $other->target_date ? $other->target_date->format('Y/m/d') . ' ' : '' }}{{ $other->name }}
+                            </option>
                             @endforeach
                         </select>
                     </div>

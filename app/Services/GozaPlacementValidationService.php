@@ -123,6 +123,27 @@ class GozaPlacementValidationService
     }
 
     /**
+     * 会場系タブバーおよび白地図エディタ向けの配置制約アラート件数サマリーを取得
+     *
+     * @return array{total: int, avoid_count: int, screen_warning_count: int, prefer_unmet_count: int}
+     */
+    public function getAlertBadgeSummary(Timetable $timetable): array
+    {
+        $result = $this->validateForTimetable($timetable);
+        $summary = $result['summary'];
+        $avoidCount = (int) ($summary['avoid_count'] ?? 0);
+        $screenWarningCount = (int) ($summary['screen_warning_count'] ?? 0);
+        $preferUnmetCount = (int) ($summary['prefer_unmet_count'] ?? 0);
+
+        return [
+            'total' => $avoidCount + $screenWarningCount + $preferUnmetCount,
+            'avoid_count' => $avoidCount,
+            'screen_warning_count' => $screenWarningCount,
+            'prefer_unmet_count' => $preferUnmetCount,
+        ];
+    }
+
+    /**
      * ブース一覧・白地図配置座標を用いた純粋検証
      *
      * @param  Collection<int, LayoutItem>  $boothItems

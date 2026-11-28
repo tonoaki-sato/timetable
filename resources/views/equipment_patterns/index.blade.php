@@ -25,6 +25,14 @@
             </x-slot:actions>
         </x-page-header>
 
+        <x-section-tabs
+            label="機材・搬出入パターンセクション"
+            active="equipment-patterns"
+            :tabs="[
+                ['key' => 'equipments', 'label' => '機材・備品一覧', 'icon' => '📦', 'url' => route('equipments.index')],
+                ['key' => 'equipment-patterns', 'label' => '搬出入パターン', 'icon' => '🧩', 'url' => route('equipment-patterns.index')],
+            ]" />
+
         <x-ui.validation-errors title="入力内容に不備があります" />
 
         <!-- セクションヘッダーバー (見出し + 折りたたみトグル) -->

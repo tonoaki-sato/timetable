@@ -8,6 +8,7 @@ use App\Http\Requests\UpdateSiteMapPlacementRequest;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
+use App\Services\GozaPlacementValidationService;
 use App\Services\SiteMapService;
 use Illuminate\Http\JsonResponse;
 
@@ -15,6 +16,7 @@ class SiteMapPlacementController extends Controller
 {
     public function __construct(
         protected SiteMapService $siteMapService,
+        protected GozaPlacementValidationService $placementValidationService,
     ) {}
 
     /**
@@ -51,6 +53,7 @@ class SiteMapPlacementController extends Controller
         return response()->json([
             'success' => true,
             'placement' => $placement,
+            'placement_alerts' => $this->placementValidationService->getAlertBadgeSummary($timetable),
         ], 201);
     }
 
@@ -66,6 +69,7 @@ class SiteMapPlacementController extends Controller
         return response()->json([
             'success' => true,
             'placement' => $updated,
+            'placement_alerts' => $this->placementValidationService->getAlertBadgeSummary($timetable),
         ]);
     }
 
@@ -86,6 +90,7 @@ class SiteMapPlacementController extends Controller
         return response()->json([
             'success' => true,
             'placements' => $placements,
+            'placement_alerts' => $this->placementValidationService->getAlertBadgeSummary($timetable),
         ]);
     }
 
@@ -100,6 +105,7 @@ class SiteMapPlacementController extends Controller
 
         return response()->json([
             'success' => true,
+            'placement_alerts' => $this->placementValidationService->getAlertBadgeSummary($timetable),
         ]);
     }
 
@@ -116,6 +122,7 @@ class SiteMapPlacementController extends Controller
         return response()->json([
             'success' => true,
             'placements' => $placements,
+            'placement_alerts' => $this->placementValidationService->getAlertBadgeSummary($timetable),
         ]);
     }
 
@@ -132,6 +139,7 @@ class SiteMapPlacementController extends Controller
         return response()->json([
             'success' => true,
             'placements' => [],
+            'placement_alerts' => $this->placementValidationService->getAlertBadgeSummary($timetable),
         ]);
     }
 }

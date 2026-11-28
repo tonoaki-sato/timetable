@@ -33,6 +33,19 @@
             </x-slot:actions>
         </x-page-header>
 
+        @php
+            $tabEditionQuery = isset($selectedEdition) && $selectedEdition
+                ? ['festival_edition_id' => $selectedEdition->id]
+                : (request('festival_edition_id') ? ['festival_edition_id' => request('festival_edition_id')] : []);
+        @endphp
+        <x-section-tabs
+            label="ござ市備品・精算セクション"
+            active="equipments-summary"
+            :tabs="[
+                ['key' => 'equipments-summary', 'label' => '貸出備品集計・発注', 'icon' => '🧮', 'url' => route('goza.equipments.summary', $tabEditionQuery)],
+                ['key' => 'settlement', 'label' => '事後精算・年度評価', 'icon' => '💹', 'url' => route('goza.settlement.index', $tabEditionQuery)],
+            ]" />
+
         <!-- 開催回次選択バー -->
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <form method="GET" action="{{ route('goza.equipments.summary') }}" id="gozaEquipmentFilterForm" class="flex flex-wrap items-center gap-2 text-xs">
