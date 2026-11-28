@@ -325,6 +325,7 @@ Route::middleware('auth')->group(function () {
         Route::post('import/commit', [GozaApplicationImportController::class, 'commit'])->name('import.commit');
         Route::get('/', [GozaApplicationController::class, 'index'])->name('index');
         Route::post('/', [GozaApplicationController::class, 'store'])->name('store');
+        Route::patch('bulk-review', [GozaApplicationController::class, 'bulkReview'])->name('bulk-review');
         Route::put('{application}', [GozaApplicationController::class, 'update'])->name('update');
         Route::patch('{application}/review', [GozaApplicationController::class, 'review'])->name('review');
         Route::delete('{application}', [GozaApplicationController::class, 'destroy'])->name('destroy');

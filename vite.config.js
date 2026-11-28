@@ -43,6 +43,7 @@ export default defineConfig({
                 'resources/js/goza-equipments.js',
                 'resources/js/goza-checkin.js',
                 'resources/js/goza-setup-patrol.js',
+                'resources/js/goza-incidents.js',
                 'resources/js/goza-settlement.js',
             ],
             refresh: true,

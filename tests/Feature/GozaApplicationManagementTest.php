@@ -87,18 +87,24 @@ class GozaApplicationManagementTest extends TestCase
             'subtotal_fee' => 12000,
         ]);
 
-        // operator/admin には詳細表示・スクリプト・モーダルDOMが描画されること
+        // operator/admin には詳細表示・スクリプト・一括審査バー・モーダルDOMが描画されること
         $adminRes = $this->actingAs($this->admin)->get(route('goza.applications.index', ['festival_edition_id' => $this->edition->id]));
         $adminRes->assertStatus(200);
         $adminRes->assertSee('GZ-2026-0001');
         $adminRes->assertSee('テストかき氷本舗');
         $adminRes->assertSee('★ 要注意');
+        $adminRes->assertSee('id="gozaBulkReviewBar"', false);
+        $adminRes->assertSee('class="bulk-review-checkbox', false);
         $adminRes->assertSee('id="modal-goza-app-detail"', false);
         $adminRes->assertSee('id="modal-goza-app-form"', false);
         $adminRes->assertSee('id="modal-goza-app-review"', false);
-        $this->assertMatchesRegularExpression('/goza-applications(?:-[a-zA-Z0-9_-]+)?\.js/', (string) $adminRes->getContent());
+        $adminContent = (string) $adminRes->getContent();
+        $this->assertMatchesRegularExpression('/goza-applications(?:-[a-zA-Z0-9_-]+)?\.js/', $adminContent);
+        $this->assertStringNotContainsString('rose-', $adminContent);
+        $this->assertDoesNotMatchRegularExpression('/\sstyle=/i', $adminContent);
+        $this->assertDoesNotMatchRegularExpression('/\son[a-z]+=/i', $adminContent);
 
-        // viewer には個人情報・評価詳細・要注意・相談メモがマスクされること
+        // viewer には個人情報・評価詳細・要注意・相談メモ・一括審査バーが非表示であること
         $viewerRes = $this->actingAs($this->viewer)->get(route('goza.applications.index', ['festival_edition_id' => $this->edition->id]));
         $viewerRes->assertStatus(200);
         $viewerRes->assertSee('テストかき氷本舗');
@@ -107,6 +113,93 @@ class GozaApplicationManagementTest extends TestCase
         $viewerRes->assertDontSee('保土ケ谷区秘密町1-1');
         $viewerRes->assertDontSee('評価詳細メモ非公開テスト');
         $viewerRes->assertDontSee('非公開相談メモ');
+        $viewerRes->assertDontSee('id="gozaBulkReviewBar"', false);
+        $viewerRes->assertDontSee('bulk-review-checkbox', false);
+    }
+
+    public function test_bulk_review_updates_selected_applications_respects_rbac_and_preserves_filter_query(): void
+    {
+        $v1 = Vendor::factory()->create(['name' => '一括テスト商店A']);
+        $v2 = Vendor::factory()->create(['name' => '一括テスト商店B']);
+
+        $app1 = GozaApplication::factory()->create([
+            'festival_edition_id' => $this->edition->id,
+            'vendor_id' => $v1->id,
+            'application_code' => 'GZ-2026-9001',
+            'status' => GozaApplicationStatus::Received->value,
+            'notification_status' => GozaNotificationStatus::Pending->value,
+            'is_confirmed' => false,
+            'notified_at' => null,
+        ]);
+        $app2 = GozaApplication::factory()->create([
+            'festival_edition_id' => $this->edition->id,
+            'vendor_id' => $v2->id,
+            'application_code' => 'GZ-2026-9002',
+            'status' => GozaApplicationStatus::Received->value,
+            'notification_status' => GozaNotificationStatus::Pending->value,
+            'is_confirmed' => false,
+            'notified_at' => null,
+        ]);
+
+        // viewer は 403
+        $this->actingAs($this->viewer)
+            ->patch(route('goza.applications.bulk-review'), [
+                'application_ids' => [$app1->id, $app2->id],
+                'apply_status' => '1',
+                'status' => GozaApplicationStatus::Approved->value,
+            ])
+            ->assertStatus(403);
+
+        // 適用項目ゼロはバリデーションエラー
+        $this->actingAs($this->operator)
+            ->patch(route('goza.applications.bulk-review'), [
+                'application_ids' => [$app1->id],
+            ])
+            ->assertSessionHasErrors('apply_status');
+
+        // operator による一括審査・通知・確認済・優先ランク更新＆フィルタ維持リダイレクト
+        $this->actingAs($this->operator)
+            ->patch(route('goza.applications.bulk-review'), [
+                'application_ids' => [$app1->id, $app2->id],
+                'apply_status' => '1',
+                'status' => GozaApplicationStatus::Approved->value,
+                'apply_notification_status' => '1',
+                'notification_status' => GozaNotificationStatus::Sent->value,
+                'apply_is_confirmed' => '1',
+                'is_confirmed' => '1',
+                'apply_priority_rank' => '1',
+                'priority_rank' => '2',
+                'return_query' => [
+                    'festival_edition_id' => (string) $this->edition->id,
+                    'search' => '一括テスト',
+                ],
+            ])
+            ->assertRedirect(route('goza.applications.index', [
+                'festival_edition_id' => $this->edition->id,
+                'search' => '一括テスト',
+            ]));
+
+        foreach ([$app1, $app2] as $app) {
+            $app->refresh();
+            $this->assertSame(GozaApplicationStatus::Approved->value, $app->status);
+            $this->assertSame(GozaNotificationStatus::Sent->value, $app->notification_status);
+            $this->assertTrue($app->is_confirmed);
+            $this->assertSame(2, $app->priority_rank);
+            $this->assertNotNull($app->notified_at);
+        }
+
+        // 未通知に戻すと notified_at が null にリセットされること
+        $this->actingAs($this->admin)
+            ->patch(route('goza.applications.bulk-review'), [
+                'application_ids' => [$app1->id],
+                'apply_notification_status' => '1',
+                'notification_status' => GozaNotificationStatus::Pending->value,
+            ])
+            ->assertRedirect();
+
+        $app1->refresh();
+        $this->assertSame(GozaNotificationStatus::Pending->value, $app1->notification_status);
+        $this->assertNull($app1->notified_at);
     }
 
     public function test_manual_registration_mixed_categories_update_review_and_fee_adjustment_rules(): void

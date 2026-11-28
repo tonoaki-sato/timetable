@@ -1,7 +1,10 @@
+import { initBulkReview } from './goza-applications/bulk-review.js';
+
 /**
  * ござ市 申込台帳・手動登録・補完編集・審査スクリプト (CSP準拠・外部ESモジュール)
  */
 document.addEventListener('DOMContentLoaded', () => {
+    initBulkReview();
     const detailModal = document.getElementById('modal-goza-app-detail');
     const formModal = document.getElementById('modal-goza-app-form');
     const reviewModal = document.getElementById('modal-goza-app-review');

@@ -8,7 +8,8 @@ use App\Http\Requests\Goza\StoreGozaIncidentRequest;
 use App\Models\GozaIncident;
 use App\Models\Timetable;
 use App\Services\GozaIncidentService;
-use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class GozaIncidentController extends Controller
@@ -17,38 +18,49 @@ class GozaIncidentController extends Controller
         protected GozaIncidentService $incidentService,
     ) {}
 
-    public function index(Timetable $timetable): View
+    public function index(Request $request, Timetable $timetable): View
     {
         $this->authorize('viewAny', GozaIncident::class);
 
         $data = $this->incidentService->getScreenData($timetable);
+        $requestedAppId = $request->integer('goza_application_id');
+        $selectedApplicationId = $requestedAppId > 0 && $data['applications']->contains('id', $requestedAppId)
+            ? $requestedAppId
+            : null;
 
         return view('goza.incidents.index', [
             'timetable' => $timetable,
             'incidents' => $data['incidents'],
             'applications' => $data['applications'],
+            'selectedApplicationId' => $selectedApplicationId,
             'categories' => GozaIncidentCategory::cases(),
             'severities' => GozaIncidentSeverity::cases(),
         ]);
     }
 
-    public function store(StoreGozaIncidentRequest $request, Timetable $timetable): RedirectResponse
+    public function store(StoreGozaIncidentRequest $request, Timetable $timetable): JsonResponse
     {
-        $this->incidentService->store($timetable, $request->validated(), $request->user()?->id);
+        $incident = $this->incidentService->store($timetable, $request->validated(), $request->user()?->id);
+        $canDelete = $request->user()?->can('delete', $incident) ?? false;
 
-        return redirect()
-            ->route('timetables.goza.incidents.index', $timetable)
-            ->with('success', '現場インシデント・ルール違反を記録しました。事後評価画面へ自動引き継がれます。');
+        return response()->json([
+            'message' => '現場インシデント・ルール違反を記録しました。事後評価画面へ自動引き継がれます。',
+            'incident' => $this->incidentService->formatIncidentPayload($incident, $timetable, $canDelete),
+            'total_count' => $this->incidentService->countForTimetable($timetable),
+        ], 201);
     }
 
-    public function destroy(Timetable $timetable, GozaIncident $gozaIncident): RedirectResponse
+    public function destroy(Timetable $timetable, GozaIncident $gozaIncident): JsonResponse
     {
         $this->authorize('delete', $gozaIncident);
 
+        $deletedId = $gozaIncident->id;
         $this->incidentService->delete($gozaIncident);
 
-        return redirect()
-            ->route('timetables.goza.incidents.index', $timetable)
-            ->with('success', 'インシデント記録を削除しました。');
+        return response()->json([
+            'message' => 'インシデント記録を削除しました。',
+            'deleted_id' => $deletedId,
+            'total_count' => $this->incidentService->countForTimetable($timetable),
+        ]);
     }
 }
