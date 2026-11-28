@@ -28,6 +28,15 @@
             </x-slot:actions>
         </x-page-header>
 
+        <x-section-tabs
+            label="人員・組織セクション"
+            active="organizations"
+            :tabs="[
+                ['key' => 'staff', 'label' => 'スタッフ名簿', 'icon' => '👷', 'url' => route('staff.index')],
+                ['key' => 'organizations', 'label' => '組織管理・組織図', 'icon' => '🏛️', 'url' => route('organizations.index')],
+                ['key' => 'lanes', 'label' => '担当班マスター', 'icon' => '🏷️', 'url' => route('lanes.index')],
+            ]" />
+
         <!-- タブナビゲーション -->
         <div class="flex items-center space-x-1 border-b border-slate-200">
             <button type="button" class="tab-button px-4 py-2 text-xs font-bold border-b-2 transition cursor-pointer border-indigo-600 text-indigo-600" data-tab-target="tab-list">

@@ -12,14 +12,21 @@
                 <span class="text-slate-300">/</span>
                 <span class="text-slate-700 font-bold truncate">📤 28項目CSV取込</span>
             </x-slot:breadcrumbs>
-
-            <x-slot:actions>
-                <x-ui.button variant="header-action" :href="route('goza.applications.index')">
-                    <span>📋</span>
-                    <span>申込一覧へ戻る</span>
-                </x-ui.button>
-            </x-slot:actions>
         </x-page-header>
+
+        @php
+            $tabEditionQuery = isset($selectedEditionId) && $selectedEditionId ? ['festival_edition_id' => $selectedEditionId] : [];
+            $applicationTabs = [
+                ['key' => 'applications', 'label' => '申込一覧・審査', 'icon' => '📝', 'url' => route('goza.applications.index', $tabEditionQuery)],
+            ];
+            if (auth()->user()?->can('import', App\Models\GozaApplication::class)) {
+                $applicationTabs[] = ['key' => 'import', 'label' => 'Web申込CSVインポート', 'icon' => '📤', 'url' => route('goza.applications.import', $tabEditionQuery)];
+            }
+        @endphp
+        <x-section-tabs
+            label="ござ市申込セクション"
+            active="import"
+            :tabs="$applicationTabs" />
 
         <x-ui.validation-errors title="CSV取り込み検証エラーがあります（セキュリティ検査により拒否された行または列を確認してください）。" />
 

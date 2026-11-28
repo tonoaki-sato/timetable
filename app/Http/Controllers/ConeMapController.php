@@ -10,7 +10,6 @@ use App\Services\ConeMapService;
 use App\Services\SiteMapService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
@@ -37,9 +36,9 @@ class ConeMapController extends Controller
     }
 
     /**
-     * 運行情報で使用する白地図マスターを切り替える
+     * 運行情報で使用する白地図マスターを切り替える API
      */
-    public function updateBaseMap(UpdateTimetableSiteBaseMapRequest $request, Timetable $timetable): RedirectResponse|JsonResponse
+    public function updateBaseMap(UpdateTimetableSiteBaseMapRequest $request, Timetable $timetable): JsonResponse
     {
         $this->authorize('update', SiteBaseMap::class);
 
@@ -49,26 +48,16 @@ class ConeMapController extends Controller
                 (int) $request->validated('site_base_map_id')
             );
 
-            if ($request->wantsJson()) {
-                return response()->json([
-                    'success' => true,
-                    'message' => "使用白地図を「{$updated->name}」に切り替えました。",
-                    'site_base_map' => $updated,
-                ]);
-            }
-
-            return redirect()->route('timetables.cone-maps.editor', $timetable)
-                ->with('status', "使用白地図を「{$updated->name}」に切り替えました。");
+            return response()->json([
+                'success' => true,
+                'message' => "使用白地図を「{$updated->name}」に切り替えました。",
+                'site_base_map' => $updated,
+            ]);
         } catch (\DomainException $e) {
-            if ($request->wantsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => $e->getMessage(),
-                ], 422);
-            }
-
-            return redirect()->route('timetables.cone-maps.editor', $timetable)
-                ->withErrors(['error' => $e->getMessage()]);
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
         }
     }
 

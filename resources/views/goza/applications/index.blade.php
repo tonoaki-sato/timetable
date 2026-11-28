@@ -33,12 +33,6 @@
         </x-slot:breadcrumbs>
 
         <x-slot:actions>
-            @can('import', App\Models\GozaApplication::class)
-                <x-ui.button variant="header-action" :href="route('goza.applications.import')">
-                    <span>📤</span>
-                    <span>28項目CSV取込</span>
-                </x-ui.button>
-            @endcan
             @can('create', App\Models\GozaApplication::class)
                 <x-ui.button variant="header-action" id="btn-open-create-goza-app" data-store-url="{{ route('goza.applications.store') }}">
                     <span>➕</span>
@@ -47,6 +41,19 @@
             @endcan
         </x-slot:actions>
     </x-page-header>
+
+    @php
+        $applicationTabs = [
+            ['key' => 'applications', 'label' => '申込一覧・審査', 'icon' => '📝', 'url' => route('goza.applications.index', $baseEditionQuery)],
+        ];
+        if (auth()->user()?->can('import', App\Models\GozaApplication::class)) {
+            $applicationTabs[] = ['key' => 'import', 'label' => 'Web申込CSVインポート', 'icon' => '📤', 'url' => route('goza.applications.import', $baseEditionQuery)];
+        }
+    @endphp
+    <x-section-tabs
+        label="ござ市申込セクション"
+        active="applications"
+        :tabs="$applicationTabs" />
 
     <x-ui.validation-errors title="申込入力内容にエラーがあります。" />
 

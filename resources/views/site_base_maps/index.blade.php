@@ -25,6 +25,14 @@
         </x-slot:actions>
     </x-page-header>
 
+    <x-section-tabs
+        label="会場マスターセクション"
+        active="site-base-maps"
+        :tabs="[
+            ['key' => 'layout-areas', 'label' => '会場エリアマスター', 'icon' => '📐', 'url' => route('layout-areas.index')],
+            ['key' => 'site-base-maps', 'label' => '白地図マスター', 'icon' => '🗾', 'url' => route('site-base-maps.index')],
+        ]" />
+
     <x-ui.validation-errors title="入力内容を確認してください" />
 
     <!-- 白地図マスター一覧テーブルカード -->

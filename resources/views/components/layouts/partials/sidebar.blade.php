@@ -43,15 +43,10 @@
                         <span class="sidebar-label w-2 h-2 rounded-full bg-emerald-400 shrink-0" title="当日司令塔"></span>
                     @endif
                 </a>
-                <a href="{{ route('calendar.index') }}" title="総合カレンダー"
-                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ request()->routeIs('calendar.*') ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                <a href="{{ route('calendar.index') }}" title="総合カレンダー・スケジュール"
+                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ request()->routeIs('calendar.*', 'schedules.*') ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                     <span class="text-base shrink-0">📅</span>
-                    <span class="sidebar-label truncate">総合カレンダー</span>
-                </a>
-                <a href="{{ route('schedules.index') }}" title="スケジュール管理"
-                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ request()->routeIs('schedules.*') ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                    <span class="text-base shrink-0">📋</span>
-                    <span class="sidebar-label truncate">スケジュール管理</span>
+                    <span class="sidebar-label truncate">総合カレンダー・スケジュール</span>
                 </a>
             </div>
         </div>
@@ -144,18 +139,11 @@
                 <span class="text-[9px] text-orange-300 font-mono">出店/図面</span>
             </div>
             <div class="space-y-0.5">
-                <a href="{{ route('goza.applications.index', $editionQuery) }}" title="申込一覧・審査・抽選"
-                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ request()->routeIs('goza.applications.index') ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                <a href="{{ route('goza.applications.index', $editionQuery) }}" title="申込一覧・審査・取込"
+                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ request()->routeIs('goza.applications.*') ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                     <span class="text-base shrink-0">📝</span>
-                    <span class="sidebar-label truncate">申込一覧・審査</span>
+                    <span class="sidebar-label truncate">申込一覧・審査・取込</span>
                 </a>
-                @can('import', App\Models\GozaApplication::class)
-                <a href="{{ route('goza.applications.import') }}" title="Web申込28項目CSVインポート"
-                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ request()->routeIs('goza.applications.import*') ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                    <span class="text-base shrink-0">📤</span>
-                    <span class="sidebar-label truncate">Web申込CSVインポート</span>
-                </a>
-                @endcan
 
                 @if($selectedTimetable)
                     <a href="{{ route('timetables.layouts.index', $selectedTimetable) }}" title="配置計画・コマ割り"
@@ -201,15 +189,10 @@
                     </a>
                 @endif
 
-                <a href="{{ route('goza.equipments.summary', $editionQuery) }}" title="貸出備品集計・発注・搬出"
-                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ request()->routeIs('goza.equipments.*') ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                <a href="{{ route('goza.equipments.summary', $editionQuery) }}" title="貸出備品集計・発注・事後精算"
+                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ request()->routeIs('goza.equipments.*', 'goza.settlement.*') ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                     <span class="text-base shrink-0">🧮</span>
-                    <span class="sidebar-label truncate">貸出備品集計・発注</span>
-                </a>
-                <a href="{{ route('goza.settlement.index', $editionQuery) }}" title="事後精算＆年度評価確定"
-                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ request()->routeIs('goza.settlement.*') ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                    <span class="text-base shrink-0">💹</span>
-                    <span class="sidebar-label truncate">事後精算・評価</span>
+                    <span class="sidebar-label truncate">貸出備品集計・精算</span>
                 </a>
             </div>
         </div>
@@ -221,55 +204,30 @@
                 <span class="text-[9px] text-amber-300 font-mono">基盤</span>
             </div>
             <div class="space-y-0.5">
-                <a href="{{ route('staff.index') }}" title="スタッフ名簿・QR名札"
-                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ request()->routeIs('staff.*') ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                <a href="{{ route('staff.index') }}" title="スタッフ・組織・担当班マスター"
+                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ request()->routeIs('staff.*', 'organizations.*', 'lanes.*') ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                     <span class="text-base shrink-0">👷</span>
-                    <span class="sidebar-label truncate">スタッフ名簿</span>
-                </a>
-                <a href="{{ route('organizations.index') }}" title="組織管理・組織図"
-                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ request()->routeIs('organizations.*') ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                    <span class="text-base shrink-0">🏛️</span>
-                    <span class="sidebar-label truncate">組織管理</span>
-                </a>
-                <a href="{{ route('lanes.index') }}" title="担当班マスター"
-                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ request()->routeIs('lanes.*') ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                    <span class="text-base shrink-0">🏷️</span>
-                    <span class="sidebar-label truncate">担当班マスター</span>
+                    <span class="sidebar-label truncate">スタッフ・組織・担当班</span>
                 </a>
                 <a href="{{ route('vendors.index') }}" title="出展・出店者マスター"
                     class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ request()->routeIs('vendors.*') ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                     <span class="text-base shrink-0">🏪</span>
                     <span class="sidebar-label truncate">出展・出店者マスター</span>
                 </a>
-                <a href="{{ route('equipments.index') }}" title="機材・備品一覧"
-                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ request()->routeIs('equipments.*') ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                <a href="{{ route('equipments.index') }}" title="機材・備品一覧／搬出入パターン"
+                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ request()->routeIs('equipments.*', 'equipment-patterns.*') ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                     <span class="text-base shrink-0">📦</span>
-                    <span class="sidebar-label truncate">機材・備品一覧</span>
+                    <span class="sidebar-label truncate">機材・搬出入パターン</span>
                 </a>
-                <a href="{{ route('equipment-patterns.index') }}" title="搬出入パターン"
-                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ request()->routeIs('equipment-patterns.*') ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                    <span class="text-base shrink-0">🧩</span>
-                    <span class="sidebar-label truncate">搬出入パターン</span>
-                </a>
-                <a href="{{ route('locations.index') }}" title="拠点マスター"
-                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ request()->routeIs('locations.*') ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                <a href="{{ route('locations.index') }}" title="拠点マスター／拠点タイプ管理"
+                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ request()->routeIs('locations.*', 'location-types.*') ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                     <span class="text-base shrink-0">📍</span>
-                    <span class="sidebar-label truncate">拠点マスター</span>
+                    <span class="sidebar-label truncate">拠点・拠点タイプ</span>
                 </a>
-                <a href="{{ route('location-types.index') }}" title="拠点タイプ管理"
-                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ request()->routeIs('location-types.*') ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                    <span class="text-base shrink-0">🏢</span>
-                    <span class="sidebar-label truncate">拠点タイプ管理</span>
-                </a>
-                <a href="{{ route('layout-areas.index') }}" title="会場エリアマスター"
-                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ request()->routeIs('layout-areas.*') ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                <a href="{{ route('layout-areas.index') }}" title="会場エリア・白地図マスター"
+                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ request()->routeIs('layout-areas.*', 'site-base-maps.*') ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                     <span class="text-base shrink-0">📐</span>
-                    <span class="sidebar-label truncate">会場エリアマスター</span>
-                </a>
-                <a href="{{ route('site-base-maps.index') }}" title="白地図マスター"
-                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ request()->routeIs('site-base-maps.*') ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                    <span class="text-base shrink-0">🗾</span>
-                    <span class="sidebar-label truncate">白地図マスター</span>
+                    <span class="sidebar-label truncate">会場エリア・白地図マスター</span>
                 </a>
 
                 <div class="border-t border-slate-800/90 my-1.5"></div>

@@ -1,3 +1,4 @@
+import { getCsrfToken, requestJsonResult } from '../utils/api.js';
 import { showToast } from './context.js';
 import { renderHygieneCirclesAndCheck } from './hygiene.js';
 import { findPlacementNodeElement, populatePlacementSvgGroup } from './svg-renderer.js';
@@ -6,7 +7,7 @@ import { findPlacementNodeElement, populatePlacementSvgGroup } from './svg-rende
  * カスタムPNGアイコン管理 (生成・編集・削除・パレット動的連携)
  */
 export function createCustomIcons(ctx, deps) {
-    const { scaleRatio, iconStoreUrl, iconBaseUrl, csrfToken } = ctx.config;
+    const { scaleRatio, iconStoreUrl, iconBaseUrl } = ctx.config;
 
     function normalizeAssetUrl(path) {
         if (!path) return '';
@@ -238,11 +239,8 @@ export function createCustomIcons(ctx, deps) {
         modalDeleteIcon?.classList.remove('hidden');
 
         try {
-            const res = await fetch(`${iconBaseUrl}/${def.id}/usage`, {
-                headers: { Accept: 'application/json' },
-            });
-            const data = await res.json();
-            if (res.ok && data.success && data.usage_count > 0) {
+            const { ok, data } = await requestJsonResult(`${iconBaseUrl}/${def.id}/usage`, { method: 'GET' });
+            if (ok && data.success && data.usage_count > 0) {
                 if (deleteIconUsageCount) deleteIconUsageCount.textContent = data.usage_count;
                 if (deleteIconUsageWarning) deleteIconUsageWarning.classList.remove('hidden');
             }
@@ -406,8 +404,10 @@ export function createCustomIcons(ctx, deps) {
                     const formData = new FormData(formCreateIcon);
                     const res = await fetch(iconStoreUrl, {
                         method: 'POST',
+                        credentials: 'same-origin',
                         headers: {
-                            'X-CSRF-TOKEN': csrfToken,
+                            'X-CSRF-TOKEN': getCsrfToken(),
+                            'X-Requested-With': 'XMLHttpRequest',
                             Accept: 'application/json',
                         },
                         body: formData,
@@ -452,8 +452,10 @@ export function createCustomIcons(ctx, deps) {
                     const formData = new FormData(formEditIcon);
                     const res = await fetch(`${iconBaseUrl}/${iconId}`, {
                         method: 'POST',
+                        credentials: 'same-origin',
                         headers: {
-                            'X-CSRF-TOKEN': csrfToken,
+                            'X-CSRF-TOKEN': getCsrfToken(),
+                            'X-Requested-With': 'XMLHttpRequest',
                             Accept: 'application/json',
                         },
                         body: formData,
@@ -493,16 +495,11 @@ export function createCustomIcons(ctx, deps) {
                 if (deleteIconErrorMsg) deleteIconErrorMsg.classList.add('hidden');
 
                 try {
-                    const res = await fetch(`${iconBaseUrl}/${iconId}?force=1`, {
+                    const { ok, data, message } = await requestJsonResult(`${iconBaseUrl}/${iconId}?force=1`, {
                         method: 'DELETE',
-                        headers: {
-                            'X-CSRF-TOKEN': csrfToken,
-                            Accept: 'application/json',
-                        },
                     });
-                    const data = await res.json();
-                    if (!res.ok || !data.success) {
-                        const msg = data.message || 'アイコンの削除に失敗しました。';
+                    if (!ok || !data.success) {
+                        const msg = message || 'アイコンの削除に失敗しました。';
                         if (deleteIconErrorMsg) {
                             deleteIconErrorMsg.textContent = msg;
                             deleteIconErrorMsg.classList.remove('hidden');

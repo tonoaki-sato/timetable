@@ -13,10 +13,6 @@
             </x-slot:breadcrumbs>
 
             <x-slot:actions>
-                <x-ui.button variant="header-action" :href="route('location-types.index')" title="拠点の分類・アイコン設定">
-                    <span>🏷️</span>
-                    <span>拠点タイプ管理</span>
-                </x-ui.button>
                 <x-ui.button
                     variant="header-action"
                     id="btn-open-create-location"
@@ -28,6 +24,14 @@
                 </x-ui.button>
             </x-slot:actions>
         </x-page-header>
+
+        <x-section-tabs
+            label="拠点管理セクション"
+            active="locations"
+            :tabs="[
+                ['key' => 'locations', 'label' => '拠点マスター', 'icon' => '📍', 'url' => route('locations.index')],
+                ['key' => 'location-types', 'label' => '拠点タイプ管理', 'icon' => '🏢', 'url' => route('location-types.index')],
+            ]" />
 
         <x-ui.validation-errors title="入力内容を確認してください" />
 

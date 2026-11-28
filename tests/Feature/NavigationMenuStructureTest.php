@@ -91,17 +91,19 @@ class NavigationMenuStructureTest extends TestCase
             'リソース・設定',
         ]);
 
-        // ござ市・会場の基本リンクが含まれていること
+        // ござ市・会場のスリム化後リンクが含まれていること
         $response->assertSee(route('festival-editions.index'));
         $response->assertSee(route('goza.pricing.index'));
         $response->assertSee(route('goza.applications.index'));
-        $response->assertSee(route('goza.applications.import'));
+        $response->assertSee('申込一覧・審査・取込');
         $response->assertSee(route('goza.equipments.summary'));
+        $response->assertSee('貸出備品集計・精算');
         $response->assertSee(route('timetables.goza.extinguishers.index', $this->timetable));
         $response->assertSee(route('timetables.goza.checkin.index', $this->timetable));
         $response->assertSee(route('timetables.goza.setup-patrol.index', $this->timetable));
         $response->assertSee(route('timetables.goza.incidents.index', $this->timetable));
-        $response->assertSee(route('goza.settlement.index'));
+        $response->assertDontSee(route('goza.applications.import'));
+        $response->assertDontSee(route('goza.settlement.index'));
 
         // 旧メニュー名称は存在しないこと
         $response->assertDontSee('帳票・印刷');
@@ -140,36 +142,45 @@ class NavigationMenuStructureTest extends TestCase
         $response->assertSee('搬出入計画');
 
         $response->assertSee(route('calendar.index'));
-        $response->assertSee(route('schedules.index'));
+        $response->assertSee('総合カレンダー・スケジュール');
+        preg_match('/<aside id="app-sidebar".*?<\/aside>/s', $response->getContent(), $sidebarMatches);
+        $this->assertNotEmpty($sidebarMatches);
+        $this->assertStringNotContainsString(route('schedules.index'), $sidebarMatches[0]);
         $response->assertSee(route('timetables.cone-maps.editor', $this->timetable));
         $response->assertSee('カラーコーン配置');
     }
 
     /**
-     * リソース・設定メニューに各マスターが重複なく1回ずつ（デスクトップ・モバイル各1箇所＝計2箇所）配置されていること
+     * リソース・設定メニューに統合された各マスター入口が重複なく1回ずつ（デスクトップ・モバイル各1箇所＝計2箇所）配置されていること
      */
     public function test_master_data_menu_does_not_contain_duplicate_lanes(): void
     {
         $response = $this->actingAs($this->admin)->get(route('dashboard'));
         $response->assertStatus(200);
 
-        $response->assertSee(route('organizations.index'));
         $response->assertSee(route('staff.index'));
+        $response->assertSee('スタッフ・組織・担当班');
         $response->assertSee(route('vendors.index'));
-        $response->assertSee(route('site-base-maps.index'));
-        $response->assertSee('白地図マスター');
-        $response->assertSee(route('layout-areas.index'));
-        $response->assertSee('会場エリアマスター');
         $response->assertSee(route('equipments.index'));
-        $response->assertSee(route('location-types.index'));
-        $response->assertSee(route('equipment-patterns.index'));
+        $response->assertSee('機材・搬出入パターン');
+        $response->assertSee(route('locations.index'));
+        $response->assertSee('拠点・拠点タイプ');
+        $response->assertSee(route('layout-areas.index'));
+        $response->assertSee('会場エリア・白地図マスター');
 
-        $response->assertSee(route('lanes.index'));
-        $response->assertSee('担当班マスター');
+        // 水平タブバー側へ統合したサブルートはサイドバーに重複出力されないこと
+        $response->assertDontSee(route('organizations.index'));
+        $response->assertDontSee(route('lanes.index'));
+        $response->assertDontSee(route('equipment-patterns.index'));
+        $response->assertDontSee(route('location-types.index'));
+        $response->assertDontSee(route('site-base-maps.index'));
+
         $html = $response->getContent();
-        $this->assertSame(2, substr_count($html, route('lanes.index')));
+        $this->assertSame(2, substr_count($html, route('staff.index')));
         $this->assertSame(2, substr_count($html, route('vendors.index')));
         $this->assertSame(2, substr_count($html, route('equipments.index')));
+        $this->assertSame(2, substr_count($html, route('locations.index')));
+        $this->assertSame(2, substr_count($html, route('layout-areas.index')));
     }
 
     /**
@@ -283,7 +294,7 @@ class NavigationMenuStructureTest extends TestCase
         $response = $this->actingAs($this->admin)->get(route('dashboard'));
         $response->assertStatus(200);
 
-        $response->assertSee(route('lanes.index'));
+        $response->assertSee(route('staff.index'));
         $response->assertDontSee(route('timetable-lanes.index'));
         $response->assertDontSee(route('timetable-tasks.index'));
         $response->assertDontSee(route('assignments.index'));

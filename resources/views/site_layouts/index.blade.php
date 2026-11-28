@@ -19,21 +19,6 @@
                 <span class="text-slate-300">/</span>
                 <span class="text-slate-700 font-bold truncate">🗺️ 配置計画</span>
             </x-slot:breadcrumbs>
-
-            <x-slot:actions>
-                <x-ui.button variant="header-action" :href="route('timetables.site-maps.editor', $timetable)">
-                    <span>🎨</span>
-                    <span>白地図エディタ</span>
-                </x-ui.button>
-                <x-ui.button variant="header-action" :href="route('timetables.cone-maps.editor', $timetable)">
-                    <span>🔺</span>
-                    <span>カラーコーン配置</span>
-                </x-ui.button>
-                <x-ui.button variant="header-action" :href="route('timetables.layouts.booths', $timetable)">
-                    <span>📋</span>
-                    <span>配置一覧</span>
-                </x-ui.button>
-            </x-slot:actions>
         </x-page-header>
 
         <!-- 運行日コンテキストバー -->

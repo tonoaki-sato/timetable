@@ -1,5 +1,6 @@
+import { requestJsonResult } from '../utils/api.js';
 import { confirmDialog } from '../utils/ui.js';
-import { setSaveStatus, showToast } from './context.js';
+import { setSaveStatus, showToast, syncPlacementAlertBadge } from './context.js';
 import { renderHygieneCirclesAndCheck } from './hygiene.js';
 import { findPlacementNodeElement } from './svg-renderer.js';
 
@@ -7,24 +8,23 @@ import { findPlacementNodeElement } from './svg-renderer.js';
  * 配置オブジェクトCRUD・一括更新・リセット・クリア・白地図切替 API通信層
  */
 export function createPlacementApi(ctx, deps) {
-    const { storeUrl, bulkUrl, resetUrl, clearUrl, baseMapUpdateUrl, csrfToken } = ctx.config;
+    const { storeUrl, bulkUrl, resetUrl, clearUrl, baseMapUpdateUrl } = ctx.config;
 
     async function apiCreatePlacement(payload, recordHistory = false) {
         setSaveStatus(ctx, 'saving');
         try {
-            const res = await fetch(storeUrl, {
+            const { ok, data, message } = await requestJsonResult(storeUrl, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken },
-                body: JSON.stringify(payload),
+                body: payload,
             });
-            if (!res.ok) throw new Error('作成に失敗しました');
-            const data = await res.json();
+            if (!ok) throw new Error(message || '作成に失敗しました');
             if (data.success && data.placement) {
                 ctx.state.placements.push(data.placement);
                 deps.renderer.renderPlacementNode(data.placement);
                 deps.inspector.setSingleSelection(data.placement.id);
                 renderHygieneCirclesAndCheck(ctx);
                 deps.inspector.syncSidebarLayoutItems();
+                if (data.placement_alerts) syncPlacementAlertBadge(ctx, data.placement_alerts);
                 if (recordHistory) deps.history.pushHistory({ type: 'create', created: { ...data.placement } });
                 setSaveStatus(ctx, 'saved');
                 return data.placement;
@@ -57,14 +57,13 @@ export function createPlacementApi(ctx, deps) {
 
         setSaveStatus(ctx, 'saving');
         try {
-            const res = await fetch(`${storeUrl}/${placement.id}`, {
+            const { ok, data, message } = await requestJsonResult(`${storeUrl}/${placement.id}`, {
                 method: 'PUT',
-                headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken },
-                body: JSON.stringify(patch),
+                body: patch,
             });
-            if (!res.ok) throw new Error('更新失敗');
-            const data = await res.json();
+            if (!ok) throw new Error(message || '更新失敗');
             if (data.placement) Object.assign(placement, data.placement);
+            if (data.placement_alerts) syncPlacementAlertBadge(ctx, data.placement_alerts);
             if (recordHistory) {
                 const after = [
                     {
@@ -94,16 +93,15 @@ export function createPlacementApi(ctx, deps) {
         if (!items || items.length === 0) return;
         setSaveStatus(ctx, 'saving');
         try {
-            const res = await fetch(bulkUrl, {
+            const { ok, data, message } = await requestJsonResult(bulkUrl, {
                 method: 'PUT',
-                headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken },
-                body: JSON.stringify({ items }),
+                body: { items },
             });
-            if (!res.ok) throw new Error('一括更新失敗');
-            const data = await res.json();
+            if (!ok) throw new Error(message || '一括更新失敗');
             if (data.success && Array.isArray(data.placements)) {
                 ctx.state.placements = data.placements;
                 deps.renderer.renderAllPlacements();
+                if (data.placement_alerts) syncPlacementAlertBadge(ctx, data.placement_alerts);
                 if (recordHistory && beforeSnapshot) {
                     deps.history.pushHistory({ type: 'update', before: beforeSnapshot, after: items });
                 }
@@ -122,11 +120,10 @@ export function createPlacementApi(ctx, deps) {
 
         setSaveStatus(ctx, 'saving');
         try {
-            const res = await fetch(`${storeUrl}/${id}`, {
+            const { ok, data, message } = await requestJsonResult(`${storeUrl}/${id}`, {
                 method: 'DELETE',
-                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken },
             });
-            if (!res.ok) throw new Error('削除失敗');
+            if (!ok) throw new Error(message || '削除失敗');
             ctx.state.placements = ctx.state.placements.filter((p) => p.id !== id);
             ctx.state.selectedIds.delete(id);
             const node = findPlacementNodeElement(ctx, id);
@@ -136,6 +133,7 @@ export function createPlacementApi(ctx, deps) {
                 deps.inspector.updateSummaryAndInspector();
                 deps.inspector.syncSidebarLayoutItems();
             }
+            if (data.placement_alerts) syncPlacementAlertBadge(ctx, data.placement_alerts);
             if (recordHistory) {
                 deps.history.pushHistory({ type: 'delete', snapshot });
                 showToast(ctx, `「${snapshot.display_text || 'オブジェクト'}」を削除しました`, deps.history.performUndo);
@@ -173,9 +171,8 @@ export function createPlacementApi(ctx, deps) {
                 }
                 setSaveStatus(ctx, 'saving');
                 try {
-                    const res = await fetch(resetUrl, { method: 'POST', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken } });
-                    if (!res.ok) throw new Error('復元に失敗しました');
-                    const data = await res.json();
+                    const { ok, data, message } = await requestJsonResult(resetUrl, { method: 'POST' });
+                    if (!ok) throw new Error(message || '復元に失敗しました');
                     if (data.success && Array.isArray(data.placements)) {
                         ctx.state.placements = data.placements;
                         ctx.state.selectedIds.clear();
@@ -183,6 +180,7 @@ export function createPlacementApi(ctx, deps) {
                         ctx.state.redoStack = [];
                         ctx.state.inspDisplayTextBefore = null;
                         deps.renderer.renderAllPlacements();
+                        if (data.placement_alerts) syncPlacementAlertBadge(ctx, data.placement_alerts);
                         showToast(ctx, '標準見本配置へ復元しました');
                     }
                     setSaveStatus(ctx, 'saved');
@@ -200,29 +198,23 @@ export function createPlacementApi(ctx, deps) {
                 if (!newId || newId === prevId) return;
 
                 const selectedLabel = selectTimetableBaseMap.options[selectTimetableBaseMap.selectedIndex]?.textContent?.trim() || '選択した白地図';
-                const ok = await confirmDialog(
+                const okConfirm = await confirmDialog(
                     `使用する白地図を「${selectedLabel}」に切り替えますか？\n切り替え後は白地図エディタを再読み込みします。`,
                     { variant: 'primary', icon: '🗺️', title: '使用白地図の切り替え', confirmText: '切り替える' },
                 );
-                if (!ok) {
+                if (!okConfirm) {
                     selectTimetableBaseMap.value = prevId;
                     return;
                 }
 
                 setSaveStatus(ctx, 'saving');
                 try {
-                    const res = await fetch(baseMapUpdateUrl, {
+                    const { ok, data, message } = await requestJsonResult(baseMapUpdateUrl, {
                         method: 'PATCH',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': csrfToken,
-                            Accept: 'application/json',
-                        },
-                        body: JSON.stringify({ site_base_map_id: parseInt(newId, 10) }),
+                        body: { site_base_map_id: parseInt(newId, 10) },
                     });
-                    const data = await res.json();
-                    if (!res.ok || !data.success) {
-                        showToast(ctx, data.message || '白地図の切り替えに失敗しました');
+                    if (!ok || !data.success) {
+                        showToast(ctx, message || '白地図の切り替えに失敗しました');
                         selectTimetableBaseMap.value = prevId;
                         setSaveStatus(ctx, 'error');
                         return;
@@ -253,9 +245,8 @@ export function createPlacementApi(ctx, deps) {
                 }
                 setSaveStatus(ctx, 'saving');
                 try {
-                    const res = await fetch(clearUrl, { method: 'POST', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken } });
-                    if (!res.ok) throw new Error('クリアに失敗しました');
-                    const data = await res.json();
+                    const { ok, data, message } = await requestJsonResult(clearUrl, { method: 'POST' });
+                    if (!ok) throw new Error(message || 'クリアに失敗しました');
                     if (data.success) {
                         ctx.state.placements = [];
                         ctx.state.selectedIds.clear();
@@ -263,6 +254,7 @@ export function createPlacementApi(ctx, deps) {
                         ctx.state.redoStack = [];
                         ctx.state.inspDisplayTextBefore = null;
                         deps.renderer.renderAllPlacements();
+                        if (data.placement_alerts) syncPlacementAlertBadge(ctx, data.placement_alerts);
                         showToast(ctx, 'すべての配置オブジェクトをクリアしました');
                     }
                     setSaveStatus(ctx, 'saved');
