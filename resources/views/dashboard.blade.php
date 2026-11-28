@@ -1,3 +1,9 @@
+@php
+    $user = Auth::user();
+    $roleLabel = $user?->role_enum?->label() ?? 'オペレーター';
+    $ctx = $workspaceContext ?? null;
+    $isOperations = $overview->mode === \App\Enums\WorkspaceMode::Operations;
+@endphp
 <x-layouts.app title="本部総合統括ポータル">
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 space-y-3">
 
@@ -8,13 +14,13 @@
                 <span>🏮</span>
                 <span>本部運行総合ダッシュボード</span>
             </h1>
-            <span class="inline-flex items-center space-x-1.5 text-[11px] text-emerald-400 font-mono bg-emerald-950/60 border border-emerald-500/30 px-2 py-0.5 rounded-full">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span>システム正常稼働中</span>
+            <span class="inline-flex items-center space-x-1.5 text-[11px] font-mono px-2 py-0.5 rounded-full border {{ $isOperations ? 'text-emerald-300 bg-emerald-950/60 border-emerald-500/40' : 'text-indigo-200 bg-indigo-950/60 border-indigo-400/40' }}">
+                <span class="w-1.5 h-1.5 rounded-full {{ $isOperations ? 'bg-emerald-400 animate-pulse' : 'bg-indigo-400' }}"></span>
+                <span>{{ $isOperations ? '当日モード稼働中' : 'システム正常稼働中' }}</span>
             </span>
             <span class="text-[11px] text-slate-300">
-                ログイン: <strong class="text-white">{{ Auth::user()->name ?? '本部スタッフ' }}</strong>
-                ({{ Auth::user()?->isAdmin() ? '管理者' : 'オペレーター' }})
+                ログイン: <strong class="text-white">{{ $user->name ?? '本部スタッフ' }}</strong>
+                ({{ $roleLabel }})
             </span>
         </div>
 
@@ -62,33 +68,35 @@
         </div>
     </div>
 
-    <!-- 3. 薄型 4大全体運営KPIストリップ -->
-    <x-dashboard.global-kpi-strip :overview="$overview" />
+    @if($isOperations && $overview->operations)
+        <!-- 3A. 当日モード: 司令塔コックピット -->
+        <x-dashboard.operations-cockpit :operations="$overview->operations" :overview="$overview" />
+    @else
+        <!-- 3B. 準備モード: 開催準備チェックリスト + 4大KPI + 3カラムゲートウェイ -->
+        <x-dashboard.readiness-checklist-card
+            :items="$overview->readinessItems"
+            :score-percent="$overview->readinessScorePercent"
+            :timetable="$ctx?->timetable"
+            :edition="$ctx?->edition" />
 
-    <!-- 4. 高密度 3カラム メインコックピット (ゼロスクロール最適化・カード内独立スクロール) -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        <x-dashboard.global-kpi-strip :overview="$overview" />
 
-        <!-- 左カラム (lg:col-span-4): 会議 & 許認可・申請スケジュール -->
-        <div class="lg:col-span-4 space-y-3">
-            <!-- 直近の会議・打合せ -->
-            <x-dashboard.upcoming-meetings-card :meetings="$overview->upcomingMeetings" :limit="3" />
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+            <div class="lg:col-span-4 space-y-3">
+                <x-dashboard.upcoming-meetings-card :meetings="$overview->upcomingMeetings" :limit="3" />
+                <x-dashboard.upcoming-permits-card :permits="$overview->upcomingPermits" />
+            </div>
 
-            <!-- 直近の許認可・申請・説明会 -->
-            <x-dashboard.upcoming-permits-card :permits="$overview->upcomingPermits" />
+            <div class="lg:col-span-4 space-y-3">
+                <x-dashboard.timetables-gateway-card :timetables="$overview->timetables" />
+                <x-dashboard.goza-operations-card />
+            </div>
+
+            <div class="lg:col-span-4 space-y-3">
+                <x-dashboard.resources-summary-card :overview="$overview" />
+            </div>
         </div>
-
-        <!-- 中央カラム (lg:col-span-4): 運行日程（運行計画）ゲートウェイ ＋ ござ市統合サマリー -->
-        <div class="lg:col-span-4 space-y-3">
-            <x-dashboard.timetables-gateway-card :timetables="$overview->timetables" />
-            <x-dashboard.goza-operations-card />
-        </div>
-
-        <!-- 右カラム (lg:col-span-4): 組織・資機材・拠点マスタ & クイックランチャー -->
-        <div class="lg:col-span-4 space-y-3">
-            <x-dashboard.resources-summary-card :overview="$overview" />
-        </div>
-
-    </div>
+    @endif
 
 </div>
 

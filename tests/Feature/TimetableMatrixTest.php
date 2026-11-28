@@ -285,8 +285,8 @@ class TimetableMatrixTest extends TestCase
             'required_people_count' => 4,
         ]);
 
-        // ダッシュボード側: 運行計画のゲートウェイとして機能し、個別のタスク詳細は非表示
-        $dashboardResponse = $this->get(route('dashboard'));
+        // 準備モードのダッシュボード側: 運行計画のゲートウェイとして機能し、個別のタスク詳細は非表示
+        $dashboardResponse = $this->withSession(['workspace.mode' => 'planning'])->get(route('dashboard'));
         $dashboardResponse->assertStatus(200);
         $dashboardResponse->assertSee('本祭運行');
         $dashboardResponse->assertDontSee('重要ゲート封鎖');
@@ -323,29 +323,21 @@ class TimetableMatrixTest extends TestCase
         $response = $this->get(route('dashboard'));
         $response->assertStatus(200);
 
-        // 計画グループ
-        $response->assertSee('計画');
-
-        // セクション1: 進行表・当日運行
-        $response->assertSee('進行表・当日運行');
+        // トップバーコンテキストと運行・人員ワークスペース
+        $response->assertSee('運行・人員');
+        $response->assertSee('当日進行表');
         $response->assertSee('本祭1日目');
         $response->assertSee('運行中');
         $response->assertSee(route('timetable.index', ['timetable_id' => $activeTimetable->id]));
         $response->assertSee('本祭2日目');
-        $response->assertSee(route('timetable.index', ['timetable_id' => $draftTimetable->id]));
 
-        // 運行完了（completed）はプルダウンメニューに表示されないこと
-        $response->assertDontSee(route('timetable.index', ['timetable_id' => $completedTimetable->id]));
-
-        // セクション2: 運行・人員編成
-        $response->assertSee('運行・人員編成');
+        // 運行日程管理 & 搬出入計画
         $response->assertSee('運行日程管理');
         $response->assertSee('搬出入計画');
         $response->assertSee(route('timetables.index'));
-        $response->assertSee(route('logistics.index'));
+        $response->assertSee(route('timetables.logistics.index', $activeTimetable));
 
-        // セクション3: 全体日程・会議
-        $response->assertSee('全体日程・会議');
+        // 全体日程・会議
         $response->assertSee('総合カレンダー');
         $response->assertSee(route('calendar.index'));
         $response->assertSee('スケジュール管理');
@@ -353,7 +345,7 @@ class TimetableMatrixTest extends TestCase
     }
 
     /**
-     * マスター管理、システム管理メニューが正しく整理・表示され、帳票・印刷メニューが削除されていること
+     * リソース・設定ワークスペースが正しく整理・表示され、帳票・印刷メニューが削除されていること
      */
     public function test_navigation_displays_resource_and_system_menu_sections(): void
     {
@@ -367,26 +359,21 @@ class TimetableMatrixTest extends TestCase
         $response = $this->get(route('dashboard'));
         $response->assertStatus(200);
 
-        // ナビゲーションバーから独立した「本部状況」ボタン、「その他」、「アカウント情報」、「帳票・印刷」が削除されていること
         $response->assertDontSee('<span>本部状況</span>', false);
         $response->assertDontSee('その他');
         $response->assertDontSee('アカウント情報');
         $response->assertDontSee('帳票・印刷');
 
-        // マスター管理グループ
-        $response->assertSee('マスター管理');
-        $response->assertSee('人員マスター');
+        // リソース・設定グループ
+        $response->assertSee('リソース・設定');
         $response->assertSee('スタッフ名簿');
         $response->assertSee(route('staff.index'));
-        $response->assertSee('資材・拠点マスター');
         $response->assertSee('機材・備品一覧');
         $response->assertSee(route('equipments.index'));
         $response->assertSee('拠点タイプ管理');
         $response->assertSee(route('location-types.index'));
 
-        // システム管理グループ（マニュアル・資料 ＆ システム設定）
-        $response->assertSee('システム・ガイド');
-        $response->assertSee('ガイド・広報資料');
+        // ガイド・設定リンク
         $response->assertSee('操作マニュアル');
         $response->assertSee(route('manual.index'));
         $response->assertSee('幹事会プレゼン');
@@ -395,8 +382,6 @@ class TimetableMatrixTest extends TestCase
         $response->assertSee(route('users.index'));
         $response->assertSee('セルフ登録フォーム');
         $response->assertSee(route('staff.join'));
-
-        $response->assertSee('システム設定');
         $response->assertSee('Webセルフ登録受付');
 
         // 右上のプロフィールアイコンリンクは維持されていること

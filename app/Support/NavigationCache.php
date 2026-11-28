@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\FeatureSetting;
+use App\Models\FestivalEdition;
 use App\Models\LaneRequest;
 use App\Models\Timetable;
 use Illuminate\Database\Eloquent\Collection;
@@ -14,6 +15,8 @@ class NavigationCache
     public const string KEY_NAV_TIMETABLES = 'nav.timetables';
 
     public const string KEY_COMPLETED_TIMETABLES = 'nav.timetables.completed';
+
+    public const string KEY_FESTIVAL_EDITIONS = 'nav.festival_editions';
 
     public const string KEY_FEATURE_SETTINGS = 'feature.settings';
 
@@ -30,6 +33,9 @@ class NavigationCache
 
     /** @var Collection<int, Timetable>|null */
     protected ?Collection $memoizedCompletedTimetables = null;
+
+    /** @var Collection<int, FestivalEdition>|null */
+    protected ?Collection $memoizedFestivalEditions = null;
 
     /** @var array<string, FeatureSetting> */
     protected array $memoizedFeatures = [];
@@ -234,6 +240,55 @@ class NavigationCache
     }
 
     /**
+     * グローバルコンテキスト用の開催回次一覧を取得（リクエスト内メモ化 + Cache）
+     *
+     * @param  callable(): Collection<int, FestivalEdition>  $loader
+     * @return Collection<int, FestivalEdition>
+     */
+    public function getFestivalEditions(callable $loader): Collection
+    {
+        if ($this->memoizedFestivalEditions !== null) {
+            return $this->memoizedFestivalEditions;
+        }
+
+        $cached = Cache::get(self::KEY_FESTIVAL_EDITIONS);
+
+        if (is_array($cached)) {
+            /** @var Collection<int, FestivalEdition> $editions */
+            $editions = FestivalEdition::hydrate($cached);
+            $this->memoizedFestivalEditions = $editions;
+
+            return $editions;
+        }
+
+        if ($cached !== null) {
+            Cache::forget(self::KEY_FESTIVAL_EDITIONS);
+        }
+
+        /** @var Collection<int, FestivalEdition> $editions */
+        $editions = $loader();
+
+        if (! $editions instanceof Collection) {
+            $editions = new Collection($editions);
+        }
+
+        $rawAttributes = $editions->map(
+            fn (FestivalEdition $e): array => $e->getRawOriginal() ?: $e->getAttributes()
+        )->all();
+
+        Cache::put(self::KEY_FESTIVAL_EDITIONS, $rawAttributes, self::TTL_NAV_TIMETABLES);
+        $this->memoizedFestivalEditions = $editions;
+
+        return $editions;
+    }
+
+    public function forgetFestivalEditions(): void
+    {
+        $this->memoizedFestivalEditions = null;
+        Cache::forget(self::KEY_FESTIVAL_EDITIONS);
+    }
+
+    /**
      * 対象モデルに対応するキャッシュをまとめて無効化
      */
     public function forgetForModel(Model $model): void
@@ -241,6 +296,12 @@ class NavigationCache
         if ($model instanceof Timetable) {
             $this->forgetTimetables();
             $this->forgetPendingLaneRequests();
+
+            return;
+        }
+
+        if ($model instanceof FestivalEdition) {
+            $this->forgetFestivalEditions();
 
             return;
         }
@@ -261,6 +322,7 @@ class NavigationCache
     {
         $this->memoizedTimetables = null;
         $this->memoizedCompletedTimetables = null;
+        $this->memoizedFestivalEditions = null;
         $this->memoizedFeatures = [];
         $this->memoizedPendingLaneRequests = null;
     }

@@ -350,12 +350,14 @@ class CompletedTimetableNavigationTest extends TestCase
             $this->assertStringContainsString('運行完了済みの記録（アーカイブ）を表示中', $content);
             $this->assertStringContainsString('<optgroup label="運行完了（アーカイブ）">', $content);
 
-            // セレクト内の別運行日への切り替え先が、同じ種類の画面になっていること
-            $selectStart = strpos($content, '<select data-action="navigate-on-change"');
-            $this->assertNotFalse($selectStart, "Context bar select missing on {$page['url']}");
-            $selectEnd = strpos($content, '</select>', $selectStart);
-            $selectHtml = substr($content, $selectStart, $selectEnd - $selectStart);
-            $this->assertStringContainsString('value="' . $page['active_switch_target'] . '"', $selectHtml, "Target switch route mismatch on {$page['url']}");
+            // 上部コンテキストバーに運行日切替セレクトが存在し、POST切替で別運行日の同一機能URLへ誘導されること
+            $this->assertStringContainsString('id="global-timetable-select"', $content);
+            $switchRes = $this->post(route('workspace-context.update'), [
+                'timetable_id' => $this->activeTimetable->id,
+                'changed_field' => 'timetable',
+                'current_url' => $page['url'],
+            ]);
+            $switchRes->assertRedirect($page['active_switch_target']);
         }
     }
 
@@ -406,7 +408,7 @@ class CompletedTimetableNavigationTest extends TestCase
     }
 
     /**
-     * グローバルヘッダーには引き続き未完了のみ表示され、NavigationCache::forgetTimetables() が完了済みキャッシュも無効化すること
+     * 左サイドバーには運行中/計画中が優先連携され、トップバーのアーカイブ区分と NavigationCache::forgetTimetables() が正常に機能すること
      */
     public function test_global_header_excludes_completed_and_navigation_cache_invalidates_completed_list(): void
     {
@@ -419,7 +421,7 @@ class CompletedTimetableNavigationTest extends TestCase
         $headerHtml = substr($html, (int) $headerStart, (int) $headerEnd - (int) $headerStart);
 
         $this->assertStringContainsString('2026年 1日目 本祭', $headerHtml);
-        $this->assertStringNotContainsString('2025年 1日目 本祭', $headerHtml);
+        $this->assertStringContainsString('<optgroup label="運行完了（アーカイブ）">', $headerHtml);
 
         $repo = app(TimetableRepositoryInterface::class);
         $this->assertCount(1, $repo->getCompletedTimetables());

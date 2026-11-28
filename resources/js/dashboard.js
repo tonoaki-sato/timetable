@@ -1,7 +1,11 @@
 /**
  * 本部運行総合ダッシュボード専用スクリプト
- * (CSP完全準拠・Vanilla JS)
+ * (CSP完全準拠・Vanilla JS・グローバル変数非公開)
  */
+
+let clockInitialized = false;
+let realtimeInitialized = false;
+let dashboardTimeOffset = 0;
 
 document.addEventListener('DOMContentLoaded', () => {
     initRealtimeClock();
@@ -13,17 +17,16 @@ document.addEventListener('DOMContentLoaded', () => {
  */
 function initRealtimeClock() {
     const clockElement = document.getElementById('realtime-clock');
-    if (!clockElement || window.__realtimeClockInitialized) return;
-    window.__realtimeClockInitialized = true;
+    if (!clockElement || clockInitialized) return;
+    clockInitialized = true;
 
     const serverTimeMs = parseInt(clockElement.dataset.serverTime, 10);
     const clientTimeMs = Date.now();
-    window.__dashboardTimeOffset = isNaN(serverTimeMs) ? 0 : serverTimeMs - clientTimeMs;
+    dashboardTimeOffset = Number.isNaN(serverTimeMs) ? 0 : serverTimeMs - clientTimeMs;
     const dayNames = ['日', '月', '火', '水', '木', '金', '土'];
 
     function updateClock() {
-        const offset = typeof window.__dashboardTimeOffset === 'number' ? window.__dashboardTimeOffset : 0;
-        const now = new Date(Date.now() + offset);
+        const now = new Date(Date.now() + dashboardTimeOffset);
         const month = now.getMonth() + 1;
         const date = now.getDate();
         const day = dayNames[now.getDay()];
@@ -39,12 +42,12 @@ function initRealtimeClock() {
 }
 
 /**
- * ダッシュボードのサーバー時刻・接続同期（軽量ハートビート）
+ * ダッシュボードのサーバー時刻・ライブメトリクス同期（当日モード対応）
  */
 function initDashboardRealtime() {
     const rootEl = document.getElementById('dashboard-realtime-root');
-    if (!rootEl || window.__dashboardRealtimeInitialized) return;
-    window.__dashboardRealtimeInitialized = true;
+    if (!rootEl || realtimeInitialized) return;
+    realtimeInitialized = true;
 
     const realtimeUrl = rootEl.dataset.realtimeUrl;
     if (!realtimeUrl) return;
@@ -54,6 +57,14 @@ function initDashboardRealtime() {
     const refreshIcon = document.getElementById('dashboard-refresh-icon');
 
     let isFetching = false;
+
+    const setTextIfPresent = (id, value) => {
+        if (value === undefined || value === null) return;
+        const el = document.getElementById(id);
+        if (el) {
+            el.textContent = String(value);
+        }
+    };
 
     async function fetchHeartbeat() {
         if (isFetching) return;
@@ -76,12 +87,28 @@ function initDashboardRealtime() {
 
             const data = await response.json();
             if (typeof data.server_time_ms === 'number') {
-                window.__dashboardTimeOffset = data.server_time_ms - Date.now();
+                dashboardTimeOffset = data.server_time_ms - Date.now();
             }
+
+            setTextIfPresent('ops-pending-requests-count', data.pending_requests_count);
+            setTextIfPresent('ops-staff-checkedin-count', data.checked_in_staff_count);
+            setTextIfPresent('ops-staff-assigned-count', data.assigned_staff_count);
+            setTextIfPresent('ops-now-tasks-count', data.now_tasks_count);
+            setTextIfPresent('ops-goza-checkedin-count', data.goza_checked_in_count);
+            setTextIfPresent('ops-goza-unpaid-count', data.goza_unpaid_count);
+            setTextIfPresent('ops-goza-incidents-count', data.goza_incidents_count);
+
+            if (typeof data.checked_in_staff_count === 'number' && typeof data.assigned_staff_count === 'number') {
+                const rate = data.assigned_staff_count > 0
+                    ? Math.min(100, Math.round((data.checked_in_staff_count / data.assigned_staff_count) * 100))
+                    : 0;
+                setTextIfPresent('ops-staff-checkin-rate', rate);
+            }
+
             if (statusTextEl) {
-                statusTextEl.textContent = data.updated_at_label ? `${data.updated_at_label} 同期済` : '正常稼働中';
+                statusTextEl.textContent = data.updated_at_label ? `${data.updated_at_label} 同期済` : 'オンライン';
             }
-        } catch (err) {
+        } catch {
             if (statusTextEl) statusTextEl.textContent = '再接続待機中';
         } finally {
             isFetching = false;
@@ -92,4 +119,6 @@ function initDashboardRealtime() {
     refreshBtn?.addEventListener('click', () => {
         fetchHeartbeat();
     });
+
+    setInterval(fetchHeartbeat, 60000);
 }

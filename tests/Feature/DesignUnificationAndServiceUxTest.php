@@ -50,7 +50,12 @@ class DesignUnificationAndServiceUxTest extends TestCase
 
             $html = (string) $response->getContent();
             $this->assertSame(1, substr_count($html, '<span>🏮</span><span>ホーム</span>'), "Duplicate root breadcrumb on {$url}");
-            $this->assertSame(1, substr_count($html, 'ホーム'), "Unexpected extra ホーム occurrence on {$url}");
+            $mainStart = strpos($html, '<main');
+            $mainEnd = strpos($html, '</main>');
+            $mainHtml = ($mainStart !== false && $mainEnd !== false)
+                ? substr($html, $mainStart, $mainEnd - $mainStart)
+                : $html;
+            $this->assertSame(1, substr_count($mainHtml, 'ホーム'), "Unexpected extra ホーム occurrence inside main on {$url}");
         }
     }
 

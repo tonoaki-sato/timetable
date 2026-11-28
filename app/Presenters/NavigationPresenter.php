@@ -2,6 +2,9 @@
 
 namespace App\Presenters;
 
+use App\DTOs\WorkspaceContextDTO;
+use App\Enums\WorkspaceMode;
+use App\Models\FestivalEdition;
 use App\Models\Timetable;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -14,87 +17,113 @@ class NavigationPresenter
     public function __construct(
         protected Collection $navTimetables,
         protected ?Timetable $activeTimetable = null,
+        protected ?WorkspaceContextDTO $workspaceContext = null,
     ) {}
 
-    /**
-     * 「ござ市」ドロップダウンがアクティブか判定
-     */
-    public function isGozaActive(): bool
+    public function workspaceContext(): ?WorkspaceContextDTO
     {
-        return request()->routeIs('festival-editions.*')
-            || request()->routeIs('goza.*')
-            || request()->routeIs('timetables.goza.*');
+        return $this->workspaceContext;
+    }
+
+    public function selectedTimetable(): ?Timetable
+    {
+        return $this->workspaceContext?->timetable ?? $this->targetPrintTimetable();
+    }
+
+    public function selectedEdition(): ?FestivalEdition
+    {
+        return $this->workspaceContext?->edition;
+    }
+
+    public function workspaceMode(): WorkspaceMode
+    {
+        return $this->workspaceContext?->mode ?? WorkspaceMode::Planning;
+    }
+
+    public function isOperationsMode(): bool
+    {
+        return $this->workspaceMode() === WorkspaceMode::Operations;
     }
 
     /**
-     * 「当日運行」ドロップダウンがアクティブか判定
+     * 幅広キャンバス画面（進行表・タイムライン・図面エディタ）では初期折りたたみとするか
      */
-    public function isDayActive(): bool
+    public function shouldDefaultCollapseSidebar(): bool
+    {
+        return request()->routeIs('timetable.index')
+            || request()->routeIs('timetables.lane-timeline')
+            || request()->routeIs('timetables.staff-timeline')
+            || request()->routeIs('timetables.logistics-timeline')
+            || request()->routeIs('timetables.site-maps.*')
+            || request()->routeIs('timetables.cone-maps.*');
+    }
+
+    /**
+     * 1. ホーム・司令塔ワークスペースがアクティブか判定
+     */
+    public function isHomeWorkspaceActive(): bool
     {
         return request()->routeIs('dashboard*')
-            || request()->routeIs('timetable.index')
+            || request()->routeIs('calendar.*')
+            || request()->routeIs('schedules.*');
+    }
+
+    /**
+     * 2. 運行・人員ワークスペースがアクティブか判定
+     */
+    public function isOperationsWorkspaceActive(): bool
+    {
+        return request()->routeIs('timetable.index')
+            || request()->routeIs('timetables.index')
+            || request()->routeIs('timetables.show')
             || request()->routeIs('timetables.lane-timeline')
             || request()->routeIs('lane-timeline.*')
             || request()->routeIs('timetables.staff-timeline')
             || request()->routeIs('timetables.logistics-timeline')
             || request()->routeIs('logistics-timeline.*')
+            || request()->routeIs('timetables.lanes.*')
+            || request()->routeIs('timetable-lanes.*')
+            || request()->routeIs('timetables.tasks.*')
+            || request()->routeIs('timetable-tasks.*')
+            || request()->routeIs('timetables.assignments')
+            || request()->routeIs('assignments.*')
+            || request()->routeIs('timetables.logistics.*')
+            || request()->routeIs('logistics.*')
             || request()->routeIs('lane-requests.*');
     }
 
     /**
-     * 「準備・計画」ドロップダウンがアクティブか判定
+     * 3. ござ市・会場ワークスペースがアクティブか判定
      */
-    public function isPlanActive(): bool
+    public function isGozaWorkspaceActive(): bool
     {
-        return (
-            request()->routeIs('timetables.*')
-            && ! request()->routeIs('timetables.goza.*')
-            && ! request()->routeIs('timetables.print*')
-            && ! request()->routeIs('timetables.lane-timeline')
-            && ! request()->routeIs('timetables.staff-timeline')
-            && ! request()->routeIs('timetables.logistics-timeline')
-            && ! request()->routeIs('timetables.logistics.print')
-        )
-            || request()->routeIs('timetable-tasks.*')
-            || request()->routeIs('timetable-lanes.*')
-            || request()->routeIs('calendar.*')
-            || request()->routeIs('schedules.*')
-            || (request()->routeIs('logistics.*'))
-            || request()->routeIs('timetables.logistics.index');
+        return request()->routeIs('goza.*')
+            || request()->routeIs('timetables.goza.*')
+            || request()->routeIs('timetables.layouts.*')
+            || request()->routeIs('timetables.site-maps.*')
+            || request()->routeIs('timetables.cone-maps.*');
     }
 
     /**
-     * 「マスター管理」ドロップダウンがアクティブか判定
+     * 4. リソース・設定ワークスペースがアクティブか判定
      */
-    public function isMasterActive(): bool
+    public function isResourceWorkspaceActive(): bool
     {
-        return (
-            request()->routeIs('staff.*')
-            && ! request()->routeIs('staff.print*')
-            && ! request()->routeIs('staff.export*')
-            && ! request()->routeIs('staff.import*')
-        )
-            || (request()->routeIs('organizations.*') && ! request()->routeIs('organizations.print*'))
+        return request()->routeIs('staff.*')
+            || request()->routeIs('organizations.*')
+            || request()->routeIs('vendors.*')
             || request()->routeIs('equipments.*')
+            || request()->routeIs('equipment-patterns.*')
             || request()->routeIs('locations.*')
             || request()->routeIs('location-types.*')
-            || request()->routeIs('equipment-patterns.*')
-            || request()->routeIs('vendors.*')
-            || request()->routeIs('site-base-maps.*')
+            || request()->routeIs('lanes.*')
             || request()->routeIs('layout-areas.*')
-            || request()->routeIs('lanes.*');
-    }
-
-    /**
-     * 「システム・ガイド」ドロップダウンがアクティブか判定
-     */
-    public function isGuideActive(): bool
-    {
-        return request()->routeIs('manual.*')
+            || request()->routeIs('site-base-maps.*')
+            || request()->routeIs('festival-editions.*')
+            || request()->routeIs('users.*')
+            || request()->routeIs('manual.*')
             || request()->routeIs('presentation.*')
-            || request()->routeIs('staff.join*')
-            || request()->routeIs('feature-settings.*')
-            || request()->routeIs('users.*');
+            || request()->routeIs('profile');
     }
 
     /**
@@ -102,16 +131,20 @@ class NavigationPresenter
      */
     public function hasTimetables(): bool
     {
-        return $this->navTimetables->isNotEmpty();
+        return $this->selectedTimetable() !== null || $this->navTimetables->isNotEmpty();
     }
 
     /**
-     * 印刷・当日配置対象のデフォルト運行計画を取得（アクティブ運行日または現在日時に最も近い運行日）
+     * 選択中またはデフォルト運行計画を取得
      */
     public function targetPrintTimetable(): ?Timetable
     {
         if ($this->activeTimetable) {
             return $this->activeTimetable;
+        }
+
+        if ($this->workspaceContext?->timetable) {
+            return $this->workspaceContext->timetable;
         }
 
         $active = $this->navTimetables->firstWhere('status', 'active');

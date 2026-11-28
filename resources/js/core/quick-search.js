@@ -22,6 +22,9 @@ export function initQuickSearch() {
             input.focus();
             input.select();
         }, 10);
+        if (input.value.trim() === '') {
+            runSearch('');
+        }
     };
 
     const closeModal = () => {
@@ -113,19 +116,17 @@ export function initQuickSearch() {
 
     const runSearch = async (query) => {
         const trimmed = query.trim();
-        if (trimmed === '') {
-            if (activeController) activeController.abort();
-            renderEmptyPrompt('検索キーワードを入力してください（スタッフ・出展者・機材・予定・タスク）');
-            return;
-        }
 
         if (activeController) activeController.abort();
         activeController = new AbortController();
 
-        if (statusEl) statusEl.textContent = '検索中...';
+        if (statusEl) {
+            statusEl.textContent = trimmed === '' ? 'おすすめショートカットを読み込み中...' : '検索中...';
+        }
 
         try {
-            const res = await fetch(`${searchUrl}?q=${encodeURIComponent(trimmed)}`, {
+            const url = trimmed === '' ? searchUrl : `${searchUrl}?q=${encodeURIComponent(trimmed)}`;
+            const res = await fetch(url, {
                 headers: {
                     Accept: 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',

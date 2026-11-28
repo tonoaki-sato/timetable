@@ -146,14 +146,12 @@ class HeaderNotificationAndGlobalSearchTest extends TestCase
             'title' => '横断ターゲット巡回タスク',
         ]);
 
-        // 空検索
+        // 空検索時はコマンドパレットの推奨画面ショートカット（screens）を返すこと
         $emptyRes = $this->actingAs($this->admin)->getJson(route('search.quick', ['q' => '   ']));
         $emptyRes->assertStatus(200);
-        $emptyRes->assertJson([
-            'query' => '',
-            'total' => 0,
-            'groups' => [],
-        ]);
+        $this->assertSame('', $emptyRes->json('query'));
+        $this->assertGreaterThan(0, $emptyRes->json('total'));
+        $this->assertSame(['screens'], collect($emptyRes->json('groups'))->pluck('key')->all());
 
         // キーワード一致検索
         $searchRes = $this->actingAs($this->admin)->getJson(route('search.quick', ['q' => '横断ターゲット']));

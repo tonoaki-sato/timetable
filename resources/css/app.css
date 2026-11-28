@@ -8,6 +8,24 @@
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
 
+/* 左スリムサイドバー（A案）展開・折りたたみ制御 */
+#app-sidebar.is-collapsed {
+    width: 4rem;
+}
+
+#app-sidebar.is-collapsed .sidebar-label,
+#app-sidebar.is-collapsed .sidebar-section-title,
+#app-sidebar.is-collapsed .sidebar-expanded-only {
+    display: none;
+}
+
+#app-sidebar.is-collapsed nav a,
+#app-sidebar.is-collapsed nav div[title] {
+    justify-content: center;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+}
+
 /* ダッシュボード NOW / NEXT カード切り替えアニメーション */
 @keyframes dashboardCardSwap {
     0% {

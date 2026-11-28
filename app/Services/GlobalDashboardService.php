@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\DTOs\GlobalDashboardDTO;
+use App\DTOs\WorkspaceContextDTO;
+use App\Enums\WorkspaceMode;
 use App\Repositories\Contracts\EquipmentRepositoryInterface;
 use App\Repositories\Contracts\LocationRepositoryInterface;
 use App\Repositories\Contracts\ScheduleRepositoryInterface;
@@ -19,14 +21,20 @@ class GlobalDashboardService
         protected StaffRepositoryInterface $staffRepository,
         protected EquipmentRepositoryInterface $equipmentRepository,
         protected LocationRepositoryInterface $locationRepository,
-    ) {}
+        protected ?ReadinessChecklistService $readinessChecklistService = null,
+        protected ?OperationsDashboardService $operationsDashboardService = null,
+    ) {
+        $this->readinessChecklistService ??= app(ReadinessChecklistService::class);
+        $this->operationsDashboardService ??= app(OperationsDashboardService::class);
+    }
 
     /**
      * 本部総合統括ダッシュボード表示用集約データを取得
      */
-    public function getOverview(?Carbon $now = null): GlobalDashboardDTO
+    public function getOverview(?Carbon $now = null, ?WorkspaceContextDTO $context = null): GlobalDashboardDTO
     {
         $now = $now ?? Carbon::now('Asia/Tokyo');
+        $context ??= app(WorkspaceContextService::class)->resolve(now: $now);
 
         // 1. 年間スケジュール進捗集計
         $statusSummary = $this->scheduleRepository->getStatusSummary();
@@ -71,6 +79,20 @@ class GlobalDashboardService
         // 7. 現在の年間フェーズ
         $phaseContext = $this->phaseService->getCurrentContext($now);
 
+        // 8. モード別データ（準備モード: 完了度チェックリスト / 当日モード: 司令塔コックピット）
+        $mode = $context->mode;
+        $readinessItems = [];
+        $readinessScorePercent = 100;
+        $operations = null;
+
+        if ($mode === WorkspaceMode::Operations) {
+            $operations = $this->operationsDashboardService->build($context->timetable, $now);
+        } else {
+            $readiness = $this->readinessChecklistService->evaluate($context);
+            $readinessItems = $readiness['items'];
+            $readinessScorePercent = $readiness['score_percent'];
+        }
+
         return new GlobalDashboardDTO(
             scheduleTotalCount: $totalSchedules,
             scheduleCompletedCount: $completedSchedules,
@@ -88,15 +110,30 @@ class GlobalDashboardService
             daysUntilMainEvent: $daysUntilMainEvent,
             nextEventName: $nextEventName,
             phaseContext: $phaseContext,
+            mode: $mode,
+            readinessItems: $readinessItems,
+            readinessScorePercent: $readinessScorePercent,
+            operations: $operations,
         );
     }
 
     /**
      * ダッシュボードのリアルタイム更新API向け軽量メトリクス取得
      *
-     * @return array{days_until_main_event: ?int, schedule_completion_rate: int}
+     * @return array{
+     *     days_until_main_event: ?int,
+     *     schedule_completion_rate: int,
+     *     mode: string,
+     *     pending_requests_count?: int,
+     *     checked_in_staff_count?: int,
+     *     assigned_staff_count?: int,
+     *     now_tasks_count?: int,
+     *     goza_checked_in_count?: int,
+     *     goza_unpaid_count?: int,
+     *     goza_incidents_count?: int
+     * }
      */
-    public function getRealtimeMetrics(?Carbon $now = null): array
+    public function getRealtimeMetrics(?Carbon $now = null, ?WorkspaceMode $mode = null, ?int $timetableId = null): array
     {
         $now = $now ?? Carbon::now('Asia/Tokyo');
 
@@ -118,9 +155,29 @@ class GlobalDashboardService
             $daysUntilMainEvent = max(0, $diffDays);
         }
 
-        return [
+        $result = [
             'days_until_main_event' => $daysUntilMainEvent,
             'schedule_completion_rate' => $completionRate,
+            'mode' => ($mode ?? WorkspaceMode::Planning)->value,
         ];
+
+        if ($mode === WorkspaceMode::Operations) {
+            $targetTimetable = ($timetableId !== null ? $timetables->firstWhere('id', $timetableId) : null)
+                ?? $timetables->firstWhere('status', 'active')
+                ?? $nextTimetable;
+
+            if ($targetTimetable !== null) {
+                $ops = $this->operationsDashboardService->build($targetTimetable, $now);
+                $result['pending_requests_count'] = $ops->pendingLaneRequestsCount;
+                $result['checked_in_staff_count'] = $ops->checkedInStaffCount;
+                $result['assigned_staff_count'] = $ops->assignedStaffCount;
+                $result['now_tasks_count'] = $ops->nowTasks->count();
+                $result['goza_checked_in_count'] = (int) ($ops->gozaReceptionSummary['checked_in_count'] ?? 0);
+                $result['goza_unpaid_count'] = (int) ($ops->gozaReceptionSummary['unpaid_all_count'] ?? 0);
+                $result['goza_incidents_count'] = $ops->recentGozaIncidents->count();
+            }
+        }
+
+        return $result;
     }
 }
