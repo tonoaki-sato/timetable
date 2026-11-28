@@ -73,23 +73,42 @@ class NavigationPresenter
      */
     public function isOperationsWorkspaceActive(): bool
     {
+        return $this->isMatrixGroupActive()
+            || $this->isTasksGroupActive()
+            || $this->isAssignmentsGroupActive()
+            || $this->isLogisticsGroupActive()
+            || request()->routeIs('lane-requests.*');
+    }
+
+    public function isMatrixGroupActive(): bool
+    {
         return request()->routeIs('timetable.index')
-            || request()->routeIs('timetables.index')
-            || request()->routeIs('timetables.show')
-            || request()->routeIs('timetables.lane-timeline')
+            || request()->routeIs('timetables.show');
+    }
+
+    public function isTasksGroupActive(): bool
+    {
+        return request()->routeIs('timetables.lane-timeline')
             || request()->routeIs('lane-timeline.*')
-            || request()->routeIs('timetables.staff-timeline')
-            || request()->routeIs('timetables.logistics-timeline')
-            || request()->routeIs('logistics-timeline.*')
-            || request()->routeIs('timetables.lanes.*')
-            || request()->routeIs('timetable-lanes.*')
             || request()->routeIs('timetables.tasks.*')
             || request()->routeIs('timetable-tasks.*')
-            || request()->routeIs('timetables.assignments')
+            || request()->routeIs('timetables.lanes.*')
+            || request()->routeIs('timetable-lanes.*');
+    }
+
+    public function isAssignmentsGroupActive(): bool
+    {
+        return request()->routeIs('timetables.assignments')
             || request()->routeIs('assignments.*')
-            || request()->routeIs('timetables.logistics.*')
+            || request()->routeIs('timetables.staff-timeline');
+    }
+
+    public function isLogisticsGroupActive(): bool
+    {
+        return request()->routeIs('timetables.logistics.*')
             || request()->routeIs('logistics.*')
-            || request()->routeIs('lane-requests.*');
+            || request()->routeIs('timetables.logistics-timeline')
+            || request()->routeIs('logistics-timeline.*');
     }
 
     /**
@@ -97,33 +116,79 @@ class NavigationPresenter
      */
     public function isGozaWorkspaceActive(): bool
     {
-        return request()->routeIs('goza.*')
-            || request()->routeIs('timetables.goza.*')
-            || request()->routeIs('timetables.layouts.*')
-            || request()->routeIs('timetables.site-maps.*')
+        return request()->routeIs('goza.applications.*')
+            || $this->isLayoutsGroupActive()
+            || $this->isMapsGroupActive()
+            || $this->isGozaOpsGroupActive()
+            || $this->isGozaSummaryGroupActive();
+    }
+
+    public function isLayoutsGroupActive(): bool
+    {
+        return request()->routeIs('timetables.layouts.*')
+            || request()->routeIs('timetables.goza.extinguishers.*');
+    }
+
+    public function isMapsGroupActive(): bool
+    {
+        return request()->routeIs('timetables.site-maps.*')
             || request()->routeIs('timetables.cone-maps.*');
     }
 
+    public function isGozaOpsGroupActive(): bool
+    {
+        return request()->routeIs('timetables.goza.checkin.*')
+            || request()->routeIs('timetables.goza.setup-patrol.*')
+            || request()->routeIs('timetables.goza.incidents.*');
+    }
+
+    public function isGozaSummaryGroupActive(): bool
+    {
+        return request()->routeIs('goza.equipments.*')
+            || request()->routeIs('goza.settlement.*');
+    }
+
     /**
-     * 4. リソース・設定ワークスペースがアクティブか判定
+     * 4. マスター・設定ワークスペースがアクティブか判定
      */
     public function isResourceWorkspaceActive(): bool
     {
-        return request()->routeIs('staff.*')
-            || request()->routeIs('organizations.*')
-            || request()->routeIs('vendors.*')
-            || request()->routeIs('equipments.*')
-            || request()->routeIs('equipment-patterns.*')
-            || request()->routeIs('locations.*')
-            || request()->routeIs('location-types.*')
-            || request()->routeIs('lanes.*')
-            || request()->routeIs('layout-areas.*')
-            || request()->routeIs('site-base-maps.*')
-            || request()->routeIs('festival-editions.*')
-            || request()->routeIs('users.*')
+        return $this->isStaffMasterGroupActive()
+            || $this->isVendorMasterGroupActive()
+            || $this->isAssetMasterGroupActive()
+            || $this->isSystemMasterGroupActive()
             || request()->routeIs('manual.*')
             || request()->routeIs('presentation.*')
             || request()->routeIs('profile');
+    }
+
+    public function isStaffMasterGroupActive(): bool
+    {
+        return request()->routeIs('staff.*')
+            || request()->routeIs('organizations.*')
+            || request()->routeIs('lanes.*');
+    }
+
+    public function isVendorMasterGroupActive(): bool
+    {
+        return request()->routeIs('vendors.*')
+            || request()->routeIs('goza.pricing.*');
+    }
+
+    public function isAssetMasterGroupActive(): bool
+    {
+        return request()->routeIs('equipments.*')
+            || request()->routeIs('equipment-patterns.*')
+            || request()->routeIs('locations.*')
+            || request()->routeIs('layout-areas.*')
+            || request()->routeIs('site-base-maps.*');
+    }
+
+    public function isSystemMasterGroupActive(): bool
+    {
+        return request()->routeIs('festival-editions.*')
+            || request()->routeIs('timetables.index')
+            || request()->routeIs('users.*');
     }
 
     /**

@@ -305,7 +305,7 @@ class ReadinessChecklistService
                 status: 'warning',
                 summary: "確定出店申込のうち {$unplacedApprovedCount}件がコマ未配置です。",
                 actionLabel: '配置一覧へ',
-                actionUrl: route('timetables.layouts.booths', $timetable),
+                actionUrl: route('timetables.layouts.index', $timetable),
                 issueCount: $unplacedApprovedCount,
             );
         }

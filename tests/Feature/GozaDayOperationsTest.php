@@ -458,7 +458,8 @@ class GozaDayOperationsTest extends TestCase
         $settleRes->assertSee('¥14,200');
         $settleContent = $settleRes->getContent();
         $this->assertStringNotContainsString('rose-', $settleContent);
-        $this->assertTrue(str_contains($settleContent, 'goza-settlement.js') || str_contains($settleContent, 'goza-settlement-'));
+        $this->assertStringNotContainsString('id="selectSettlementEdition"', $settleContent);
+        $this->assertStringContainsString('id="global-edition-select"', $settleContent);
 
         $this->actingAs($this->admin)
             ->post(route('goza.settlement.evaluations.bulk-save'), [

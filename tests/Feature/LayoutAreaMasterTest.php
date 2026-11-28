@@ -226,7 +226,7 @@ class LayoutAreaMasterTest extends TestCase
         $res->assertOk()->assertJson(['success' => true]);
 
         $updateCount = collect($queries)
-            ->filter(fn (array $q): bool => str_starts_with(strtoupper(trim($q['query'])), 'UPDATE'))
+            ->filter(fn(array $q): bool => str_starts_with(strtoupper(trim($q['query'])), 'UPDATE'))
             ->count();
         $this->assertSame(1, $updateCount);
 
@@ -302,7 +302,7 @@ class LayoutAreaMasterTest extends TestCase
             ->assertDontSee('2日目だけの出店')
             ->assertDontSee('廃止済み倉庫前');
 
-        $boothsA = $this->actingAs($this->operator)->get(route('timetables.layouts.booths', $ttA));
+        $boothsA = $this->actingAs($this->operator)->get(route('timetables.layouts.index', $ttA));
         $boothsA->assertOk()
             ->assertSee('1日目だけの出店')
             ->assertSee('旧エリア既存出店')
@@ -313,7 +313,7 @@ class LayoutAreaMasterTest extends TestCase
             ->assertDontSee('廃止済み倉庫前');
 
         // 2. 新規白紙運行日では全有効マスターエリアが即使え、未使用の無効エリアは除外されること
-        $blankBooths = $this->actingAs($this->operator)->get(route('timetables.layouts.booths', $ttBlank));
+        $blankBooths = $this->actingAs($this->operator)->get(route('timetables.layouts.index', $ttBlank));
         $blankBooths->assertOk()
             ->assertSee('メイン通りA列 (0)')
             ->assertSee('北川駐車場内 (0)')

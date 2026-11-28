@@ -15,6 +15,14 @@
                 <span class="text-slate-700 font-bold truncate">📦 貸出備品集計・発注・搬出</span>
             </x-slot:breadcrumbs>
 
+            @if($selectedEdition)
+            <x-slot:badges>
+                <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-orange-50 text-orange-800 border border-orange-200 whitespace-nowrap">
+                    🗓️ {{ $selectedEdition->name }}
+                </span>
+            </x-slot:badges>
+            @endif
+
             <x-slot:actions>
                 @if($selectedEdition)
                     <x-ui.button variant="header-action" :href="route('goza.equipments.rental-order.csv', ['festival_edition_id' => $selectedEdition->id])">
@@ -46,27 +54,8 @@
                 ['key' => 'settlement', 'label' => '事後精算・年度評価', 'icon' => '💹', 'url' => route('goza.settlement.index', $tabEditionQuery)],
             ]" />
 
-        <!-- 開催回次選択バー -->
-        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <form method="GET" action="{{ route('goza.equipments.summary') }}" id="gozaEquipmentFilterForm" class="flex flex-wrap items-center gap-2 text-xs">
-                <label for="selectSummaryEdition" class="font-bold text-slate-700 whitespace-nowrap">📅 集計対象の開催回次:</label>
-                <select id="selectSummaryEdition" name="festival_edition_id"
-                    class="bg-white border border-slate-300 rounded-lg py-1.5 px-3 font-bold text-slate-800 focus:ring-1 focus:ring-indigo-500">
-                    @forelse($editions as $edition)
-                        <option value="{{ $edition->id }}" {{ $selectedEdition && $selectedEdition->id === $edition->id ? 'selected' : '' }}>
-                            {{ $edition->name }} ({{ $edition->year }}年)
-                        </option>
-                    @empty
-                        <option value="">開催回次が未登録です</option>
-                    @endforelse
-                </select>
-                <button type="submit" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold transition cursor-pointer">
-                    再表示
-                </button>
-            </form>
-            <div class="text-[11px] text-slate-500">
-                ※ 集計対象はステータスが「出店決定（approved）」の申込のみ ／ パイプテント・パイプテント用三方幕は全体設備管理のため完全除外
-            </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 shadow-2xs flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+            <span>※ 上部グローバルバーで選択中の開催回次を集計中（ステータス「出店決定（approved）」のみ対象 ／ パイプテント類は全体管理のため除外）</span>
         </div>
 
         <x-ui.validation-errors title="入力・連携エラーをご確認ください" />
@@ -321,6 +310,4 @@
         @endif
 
     </div>
-
-    @vite(['resources/js/goza-equipments.js'])
 </x-layouts.app>

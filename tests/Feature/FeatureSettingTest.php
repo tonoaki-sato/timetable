@@ -307,7 +307,7 @@ class FeatureSettingTest extends TestCase
         $response = $this->get(route('staff.index'));
 
         $response->assertStatus(200);
-        $response->assertSee('Webセルフ登録機能');
+        $response->assertSee('Webセルフ登録受付');
         $response->assertSee('即時停止');
     }
 

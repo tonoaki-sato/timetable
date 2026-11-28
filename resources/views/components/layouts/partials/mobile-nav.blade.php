@@ -126,7 +126,7 @@ $currentUri = request()->getRequestUri();
         @endauth
 
         <div class="space-y-3.5">
-            <!-- 1. ホーム・司令塔 -->
+            <!-- 1. ホーム・司令塔 (2) -->
             <div>
                 <div class="text-[11px] font-bold text-indigo-300 mb-1.5">🏠 ホーム・司令塔</div>
                 <div class="grid grid-cols-2 gap-1.5 text-xs">
@@ -139,145 +139,89 @@ $currentUri = request()->getRequestUri();
                     </a>
                     <a href="{{ route('calendar.index') }}" class="col-span-2 p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">📅</span>
-                        <span class="font-bold truncate">総合カレンダー・スケジュール</span>
+                        <span class="font-bold truncate">総合カレンダー・予定</span>
                     </a>
                 </div>
             </div>
 
-            <!-- 2. 運行・人員 -->
+            <!-- 2. 運行・人員 (4) -->
             <div>
                 <div class="text-[11px] font-bold text-slate-300 mb-1.5">⏱️ 運行・人員</div>
                 <div class="grid grid-cols-2 gap-1.5 text-xs">
                     @if($selectedTimetable)
-                    <a href="{{ route('timetables.show', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
-                        <span class="text-base shrink-0">🎛️</span>
-                        <span class="font-bold truncate">運行詳細・帳票</span>
-                    </a>
                     <a href="{{ route('timetable.index', ['timetable_id' => $selectedTimetable->id]) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">⏱️</span>
-                        <span class="font-bold truncate">当日進行表</span>
-                    </a>
-                    <a href="{{ route('timetables.staff-timeline', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
-                        <span class="text-base shrink-0">👥</span>
-                        <span class="font-bold truncate">スタッフタイムライン</span>
+                        <span class="font-bold truncate">当日進行表・帳票</span>
                     </a>
                     <a href="{{ route('timetables.lane-timeline', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">📊</span>
-                        <span class="font-bold truncate">班別タイムライン</span>
-                    </a>
-                    <a href="{{ route('timetables.lanes.index', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
-                        <span class="text-base shrink-0">🏷️</span>
-                        <span class="font-bold truncate">担当班編成</span>
-                    </a>
-                    <a href="{{ route('timetables.tasks.index', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
-                        <span class="text-base shrink-0">📝</span>
-                        <span class="font-bold truncate">タスク計画</span>
+                        <span class="font-bold truncate">タスク・担当班</span>
                     </a>
                     <a href="{{ route('timetables.assignments', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">🧑‍🤝‍🧑</span>
-                        <span class="font-bold truncate">人員事前配置</span>
+                        <span class="font-bold truncate">人員配置</span>
                     </a>
                     <a href="{{ route('timetables.logistics.index', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">🚚</span>
-                        <span class="font-bold truncate">搬出入計画</span>
+                        <span class="font-bold truncate">搬出入管理</span>
                     </a>
                     @else
                     <div class="col-span-2 p-2 bg-slate-800/40 rounded-xl text-slate-500 opacity-60 cursor-not-allowed">
-                        運行日程の登録が必要です（下の「運行日程管理」から登録してください）
+                        運行日程の登録が必要です（下の「開催回次・運行日程・権限」から登録してください）
                     </div>
                     @endif
                 </div>
             </div>
 
-            <!-- 3. ござ市・会場 -->
+            <!-- 3. ござ市・会場 (5) -->
             <div>
                 <div class="text-[11px] font-bold text-orange-300 mb-1.5">🎪 ござ市・会場</div>
                 <div class="grid grid-cols-2 gap-1.5 text-xs">
-                    <a href="{{ route('goza.applications.index', $editionQuery) }}" class="col-span-2 p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
+                    <a href="{{ route('goza.applications.index', $editionQuery) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">📝</span>
-                        <span class="font-bold truncate">申込一覧・審査・取込</span>
+                        <span class="font-bold truncate">申込・審査</span>
                     </a>
                     @if($selectedTimetable)
                     <a href="{{ route('timetables.layouts.index', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">🗺️</span>
-                        <span class="font-bold truncate">配置計画・一覧</span>
+                        <span class="font-bold truncate">会場配置・消火器</span>
                     </a>
                     <a href="{{ route('timetables.site-maps.editor', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">🎨</span>
-                        <span class="font-bold truncate">白地図エディタ</span>
-                    </a>
-                    <a href="{{ route('timetables.cone-maps.editor', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
-                        <span class="text-base shrink-0">🔺</span>
-                        <span class="font-bold truncate">カラーコーン配置</span>
-                    </a>
-                    <a href="{{ route('timetables.goza.extinguishers.index', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
-                        <span class="text-base shrink-0">🧯</span>
-                        <span class="font-bold truncate">消火器算定・制約</span>
+                        <span class="font-bold truncate">会場図面エディタ</span>
                     </a>
                     <a href="{{ route('timetables.goza.checkin.index', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">🧾</span>
-                        <span class="font-bold truncate">当日受付・集金</span>
-                    </a>
-                    <a href="{{ route('timetables.goza.setup-patrol.index', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
-                        <span class="text-base shrink-0">🦺</span>
-                        <span class="font-bold truncate">設営巡回・消火器</span>
-                    </a>
-                    <a href="{{ route('timetables.goza.incidents.index', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
-                        <span class="text-base shrink-0">🚨</span>
-                        <span class="font-bold truncate">インシデント記録</span>
+                        <span class="font-bold truncate">当日受付・巡回・事案</span>
                     </a>
                     @endif
-                    <a href="{{ route('goza.equipments.summary', $editionQuery) }}" class="col-span-2 p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
+                    <a href="{{ route('goza.equipments.summary', $editionQuery) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0 {{ $selectedTimetable ? 'col-span-2' : '' }}">
                         <span class="text-base shrink-0">🧮</span>
-                        <span class="font-bold truncate">貸出備品集計・精算</span>
+                        <span class="font-bold truncate">備品集計・事後精算</span>
                     </a>
                 </div>
             </div>
 
-            <!-- 4. リソース・設定 -->
+            <!-- 4. マスター・設定 (4) + ヘルプ -->
             <div class="space-y-2 pt-2 border-t border-slate-800">
-                <div class="text-[11px] font-bold text-slate-400 mb-1.5">🗂️ リソース・設定</div>
+                <div class="text-[11px] font-bold text-slate-400 mb-1.5">🗂️ マスター・設定</div>
                 <div class="grid grid-cols-2 gap-1.5 text-xs">
                     <a href="{{ route('staff.index') }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">👷</span>
-                        <span class="font-bold truncate">スタッフ・組織・担当班</span>
+                        <span class="font-bold truncate">スタッフ・組織・班</span>
                     </a>
                     <a href="{{ route('vendors.index') }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">🏪</span>
-                        <span class="font-bold truncate">出展・出店者マスター</span>
+                        <span class="font-bold truncate">出店者・料金設定</span>
                     </a>
                     <a href="{{ route('equipments.index') }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">📦</span>
-                        <span class="font-bold truncate">機材・搬出入パターン</span>
-                    </a>
-                    <a href="{{ route('locations.index') }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
-                        <span class="text-base shrink-0">📍</span>
-                        <span class="font-bold truncate">拠点・拠点タイプ</span>
-                    </a>
-                    <a href="{{ route('layout-areas.index') }}" class="col-span-2 p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
-                        <span class="text-base shrink-0">📐</span>
-                        <span class="font-bold truncate">会場エリア・白地図マスター</span>
+                        <span class="font-bold truncate">機材・拠点・会場</span>
                     </a>
                     <a href="{{ route('festival-editions.index') }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">🗓️</span>
-                        <span class="font-bold truncate">開催回次管理</span>
+                        <span class="font-bold truncate">開催回次・運行日程・権限</span>
                     </a>
-                    <a href="{{ route('timetables.index') }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
-                        <span class="text-base shrink-0">📆</span>
-                        <span class="font-bold truncate">運行日程管理</span>
-                    </a>
-                    @can('viewAny', App\Models\GozaFeeMaster::class)
-                    <a href="{{ route('goza.pricing.index') }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
-                        <span class="text-base shrink-0">💴</span>
-                        <span class="font-bold truncate">料金・貸出単価設定</span>
-                    </a>
-                    @endcan
-                    @can('viewAny', App\Models\User::class)
-                    <a href="{{ route('users.index') }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
-                        <span class="text-base shrink-0">🔐</span>
-                        <span class="font-bold truncate">ユーザー管理</span>
-                    </a>
-                    @endcan
                     <a href="{{ route('manual.index') }}" class="p-2 bg-indigo-950/40 border border-indigo-700/50 rounded-xl flex items-center space-x-2 text-indigo-200 min-w-0">
                         <span class="text-base shrink-0">📖</span>
                         <span class="font-bold truncate">操作マニュアル</span>
@@ -290,10 +234,6 @@ $currentUri = request()->getRequestUri();
                         <span class="text-base shrink-0">🌐</span>
                         <span class="font-bold truncate">セルフ登録フォーム ↗</span>
                     </a>
-                    @include('components.layouts.partials.self-registration-card', [
-                    'cardTitle' => 'Webセルフ登録機能',
-                    'wrapperClass' => 'col-span-2',
-                    ])
                 </div>
 
                 <div class="pt-2">

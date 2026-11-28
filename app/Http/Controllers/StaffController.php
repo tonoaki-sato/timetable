@@ -6,7 +6,9 @@ use App\Actions\Staff\DownloadStaffListPdfAction;
 use App\Enums\StaffAttribute;
 use App\Http\Requests\StoreStaffRequest;
 use App\Http\Requests\UpdateStaffRequest;
+use App\Models\FeatureSetting;
 use App\Models\Staff;
+use App\Services\FeatureSettingService;
 use App\Services\StaffService;
 use App\Support\TableQueryOptions;
 use Illuminate\Http\RedirectResponse;
@@ -18,7 +20,8 @@ class StaffController extends Controller
 {
     public function __construct(
         protected StaffService $staffService,
-        protected DownloadStaffListPdfAction $downloadStaffListPdfAction
+        protected DownloadStaffListPdfAction $downloadStaffListPdfAction,
+        protected FeatureSettingService $featureSettingService,
     ) {}
 
     /**
@@ -37,6 +40,12 @@ class StaffController extends Controller
             sort: $request->filled('sort') ? (string) $request->query('sort') : null,
             direction: $request->filled('direction') ? (string) $request->query('direction') : null,
         );
+
+        $selfRegistrationStatus = $this->featureSettingService->getFeatureStatus(
+            FeatureSetting::FEATURE_STAFF_SELF_REGISTRATION
+        );
+        $viewData['selfRegistrationStatus'] = $selfRegistrationStatus;
+        $viewData['selfRegistrationSetting'] = $selfRegistrationStatus['feature'];
 
         return view('staff.index', $viewData);
     }

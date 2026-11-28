@@ -27,6 +27,8 @@ class LocationController extends Controller
 
         $viewData = $this->locationService->getIndexViewData();
         $viewData['types'] = $this->locationService->getActiveLocationTypes();
+        $viewData['allTypes'] = $this->locationService->getAllLocationTypesWithCounts();
+        $viewData['openTypesModal'] = $request->boolean('open_types');
 
         if ($request->wantsJson()) {
             return response()->json([

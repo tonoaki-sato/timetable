@@ -32,6 +32,16 @@
             </x-slot:actions>
         </x-page-header>
 
+        @php
+            $vendorMasterTabs = [
+                ['key' => 'vendors', 'label' => '出展・出店者マスター', 'icon' => '🏪', 'url' => route('vendors.index')],
+            ];
+            if (auth()->user()?->can('viewAny', App\Models\GozaFeeMaster::class)) {
+                $vendorMasterTabs[] = ['key' => 'goza-pricing', 'label' => '料金・貸出単価設定', 'icon' => '💴', 'url' => route('goza.pricing.index')];
+            }
+        @endphp
+        <x-section-tabs label="出店者・料金設定セクション" active="vendors" :tabs="$vendorMasterTabs" />
+
         <x-ui.validation-errors title="CSV取り込みまたは入力内容にエラーがあります。" />
 
         <!-- 検索・フィルターバー -->

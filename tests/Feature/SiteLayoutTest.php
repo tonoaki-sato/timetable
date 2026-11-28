@@ -157,13 +157,11 @@ class SiteLayoutTest extends TestCase
             ->get(route('timetables.layouts.index', $this->timetable));
 
         $response->assertStatus(200);
-        $response->assertSee($this->timetable->name.' 配置計画');
-        $response->assertSee('ござ市、インフラ設備などの配置情報を閲覧できます');
-        $response->assertSee('配置計画サマリー');
-        $response->assertSee('配置一覧（ブース・設備）');
-        $response->assertSee('白地図エディタ');
-        $response->assertSee('カラーコーン配置エディタ');
+        $response->assertSee($this->timetable->name.' 配置一覧・集計');
+        $response->assertSee('ござ市、インフラ設備などの配置集計とブース・設備一覧を管理します');
+        $response->assertSee('区分別・エリア別サマリー（クリックで展開・一覧絞り込み）');
         $response->assertSee('消火器算定・制約');
+        $response->assertSee('id="btnOpenCreateItemModal"', false);
         $response->assertDontSee('<span>出展・出店者マスター</span>', false);
         $response->assertDontSee('v1.0');
         $response->assertDontSee('ござ市・出店コマ割');
@@ -173,44 +171,42 @@ class SiteLayoutTest extends TestCase
         $response->assertDontSee('出展一覧 →');
         $response->assertDontSee('現場設備一覧 →');
 
-        // 1段目: 出展区分・設備区分
-        $response->assertSee('区分別内訳');
+        // 折りたたみサマリー: 出展区分・設備区分
+        $response->assertSee('出展ブース 2件');
+        $response->assertSee('現場設備 2箇所');
+        $response->assertSee('2エリア');
         $response->assertSee('出展区分 (全2件)');
         $response->assertSee('設備区分 (全2箇所)');
-        $response->assertSee(route('timetables.layouts.booths', [$this->timetable, 'item_type' => 'booth']));
-        $response->assertSee(route('timetables.layouts.booths', [$this->timetable, 'item_type' => 'facility']));
-        $response->assertSee(route('timetables.layouts.booths', [$this->timetable, 'item_type' => 'booth', 'category' => BoothCategory::GozaOutdoorCooking->value]));
-        $response->assertSee(route('timetables.layouts.booths', [$this->timetable, 'item_type' => 'facility', 'category' => FacilityType::WaterSupply->value]));
+        $response->assertSee(route('timetables.layouts.index', [$this->timetable, 'item_type' => 'booth']));
+        $response->assertSee(route('timetables.layouts.index', [$this->timetable, 'item_type' => 'facility']));
+        $response->assertSee(route('timetables.layouts.index', [$this->timetable, 'item_type' => 'booth', 'category' => BoothCategory::GozaOutdoorCooking->value]));
+        $response->assertSee(route('timetables.layouts.index', [$this->timetable, 'item_type' => 'facility', 'category' => FacilityType::WaterSupply->value]));
 
-        // 2段目: エリア別 ブース形態内訳
-        $response->assertSee('エリア別 ブース形態内訳');
-        $response->assertSee(route('timetables.layouts.booths', [$this->timetable, 'area_id' => $this->areaA->id]));
-        $response->assertSee(route('timetables.layouts.booths', [$this->timetable, 'area_id' => $this->areaPark->id]));
+        // エリア別内訳
+        $response->assertSee('エリア別内訳');
+        $response->assertSee(route('timetables.layouts.index', [$this->timetable, 'area_id' => $this->areaA->id]));
+        $response->assertSee(route('timetables.layouts.index', [$this->timetable, 'area_id' => $this->areaPark->id]));
 
-        // エリア別配置一覧
-        $response->assertSee('エリア別配置一覧 (全2エリア)');
+        // 一覧テーブルデータ
         $response->assertSee('メイン通りA列（東側歩道）');
         $response->assertSee('北川駐車場内');
         $response->assertSee('給水設備①');
     }
 
     /**
-     * 統合配置一覧画面が表示され、7列構成・詳細モーダル・丸アイコンが確認できること
+     * 統合配置一覧・集計画面が表示され、7列構成・詳細モーダル・丸アイコン・layoutsグループタブが確認できること
      */
     public function test_items_list_screen_can_be_rendered(): void
     {
         $response = $this->actingAs($this->user)
-            ->get(route('timetables.layouts.booths', $this->timetable));
+            ->get(route('timetables.layouts.index', $this->timetable));
 
         $response->assertStatus(200);
-        $response->assertSee('配置一覧');
-        $response->assertSee('ござ市、インフラ設備などの配置を管理します。');
+        $response->assertSee('配置一覧・集計');
+        $response->assertSee('ござ市、インフラ設備などの配置集計とブース・設備一覧を管理します。');
         $response->assertSee('新規配置追加');
         $response->assertSee('hover:bg-indigo-600 hover:text-white hover:border-indigo-600', false);
         $response->assertDontSee('配置計画に戻る');
-        $response->assertSee('配置計画サマリー');
-        $response->assertSee('白地図エディタ');
-        $response->assertSee('カラーコーン配置エディタ');
         $response->assertSee('消火器算定・制約');
         $response->assertSee('配置一覧（全4件）');
         $response->assertSee('A99');
@@ -253,7 +249,7 @@ class SiteLayoutTest extends TestCase
     public function test_items_list_screen_can_filter_by_area(): void
     {
         $response = $this->actingAs($this->user)
-            ->get(route('timetables.layouts.booths', [
+            ->get(route('timetables.layouts.index', [
                 $this->timetable,
                 'area_id' => $this->areaA->id,
             ]));
@@ -272,7 +268,7 @@ class SiteLayoutTest extends TestCase
     public function test_items_list_screen_can_filter_by_category(): void
     {
         $response = $this->actingAs($this->user)
-            ->get(route('timetables.layouts.booths', [
+            ->get(route('timetables.layouts.index', [
                 $this->timetable,
                 'item_type' => 'booth',
                 'category' => BoothCategory::GozaCookedFood->value,
@@ -287,7 +283,7 @@ class SiteLayoutTest extends TestCase
 
         // 設備区分での絞り込み
         $facilityResponse = $this->actingAs($this->user)
-            ->get(route('timetables.layouts.booths', [
+            ->get(route('timetables.layouts.index', [
                 $this->timetable,
                 'item_type' => 'facility',
                 'category' => FacilityType::WaterSupply->value,
@@ -423,7 +419,7 @@ class SiteLayoutTest extends TestCase
     {
         // 現場設備のみ表示
         $response = $this->actingAs($this->user)
-            ->get(route('timetables.layouts.booths', [$this->timetable, 'item_type' => 'facility']));
+            ->get(route('timetables.layouts.index', [$this->timetable, 'item_type' => 'facility']));
 
         $response->assertStatus(200);
         $response->assertSee('W-99');
@@ -433,7 +429,7 @@ class SiteLayoutTest extends TestCase
 
         // 出店ブースのみ表示
         $responseBooth = $this->actingAs($this->user)
-            ->get(route('timetables.layouts.booths', [$this->timetable, 'item_type' => 'booth']));
+            ->get(route('timetables.layouts.index', [$this->timetable, 'item_type' => 'booth']));
 
         $responseBooth->assertStatus(200);
         $responseBooth->assertSee('A99');

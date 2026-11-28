@@ -143,10 +143,8 @@ class GozaEquipmentSummaryTest extends TestCase
 
         $content = $response->getContent();
         $this->assertStringNotContainsString('rose-', $content);
-        $this->assertTrue(
-            str_contains($content, 'goza-equipments.js') || str_contains($content, 'goza-equipments-'),
-            'goza-equipments.js Vite asset must be rendered.'
-        );
+        $this->assertStringNotContainsString('id="selectSummaryEdition"', $content);
+        $this->assertStringContainsString('id="global-edition-select"', $content);
     }
 
     public function test_rental_order_csv_contains_utf8_bom_and_sanitizes_formula_injection(): void

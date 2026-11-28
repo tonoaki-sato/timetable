@@ -204,7 +204,7 @@ class CompletedTimetableNavigationTest extends TestCase
     }
 
     /**
-     * 運行完了済みの詳細画面（timetables.show）が全16画面ポータル・全帳票リンク・アーカイブバナー付きで表示されること
+     * 運行完了済みの詳細画面（timetables.show）がアーカイブバナー・全帳票リンク付きで表示され、重複ポータルが削除されていること
      */
     public function test_completed_timetable_show_acts_as_full_portal_with_counts_and_reports(): void
     {
@@ -215,28 +215,10 @@ class CompletedTimetableNavigationTest extends TestCase
         $response->assertSee('運行完了済みの記録（アーカイブ）を表示中');
         $response->assertSee('2025年10月12日');
 
-        // 全16画面ポータルへのリンク
-        $expectedPageLinks = [
-            route('timetable.index', ['timetable_id' => $this->completedTimetable->id]),
-            route('timetables.lane-timeline', $this->completedTimetable),
-            route('timetables.staff-timeline', $this->completedTimetable),
-            route('timetables.logistics-timeline', $this->completedTimetable),
-            route('timetables.lanes.index', $this->completedTimetable),
-            route('timetables.tasks.index', $this->completedTimetable),
-            route('timetables.assignments', $this->completedTimetable),
-            route('timetables.logistics.index', $this->completedTimetable),
-            route('timetables.layouts.index', $this->completedTimetable),
-            route('timetables.layouts.booths', $this->completedTimetable),
-            route('timetables.site-maps.editor', $this->completedTimetable),
-            route('timetables.cone-maps.editor', $this->completedTimetable),
-            route('timetables.goza.extinguishers.index', $this->completedTimetable),
-            route('timetables.goza.checkin.index', $this->completedTimetable),
-            route('timetables.goza.setup-patrol.index', $this->completedTimetable),
-            route('timetables.goza.incidents.index', $this->completedTimetable),
-        ];
-        foreach ($expectedPageLinks as $url) {
-            $response->assertSee($url, false);
-        }
+        // 重複ポータルカード（全16画面ポータル）が削除され、主要機能へはコンテキストバーで移動できること
+        $response->assertDontSee('全16画面');
+        $response->assertSee(route('timetables.layouts.index', $this->completedTimetable), false);
+        $response->assertDontSee(route('timetables.goza.extinguishers.index', $this->completedTimetable), false);
 
         // 全帳票PDF/CSVリンク（運行4種 + 図面2種 + ござ市5種）
         $expectedReportLinks = [
@@ -256,11 +238,6 @@ class CompletedTimetableNavigationTest extends TestCase
             $response->assertSee($url);
         }
 
-        // 件数バッジの表示確認（コーン2 + バー1 + バリケード1 + 吹出1 = 5件）
-        $response->assertSee('1配置');
-        $response->assertSee('5件');
-        $response->assertSee('1本');
-
         // Strict CSP 検証
         $html = $response->getContent();
         $this->assertStringNotContainsString('style="', $html);
@@ -269,7 +246,7 @@ class CompletedTimetableNavigationTest extends TestCase
     }
 
     /**
-     * 運行完了済み運行情報に紐づく全16画面が200 OKで閲覧でき、コンテキストバーの日程切替先が同一画面を維持すること（回帰テスト）
+     * 運行完了済み運行情報に紐づく全15画面が200 OKで閲覧でき、コンテキストバーの日程切替先が同一画面を維持すること（回帰テスト）
      */
     public function test_all_16_completed_timetable_pages_are_accessible_and_preserve_route_on_switch(): void
     {
@@ -311,10 +288,6 @@ class CompletedTimetableNavigationTest extends TestCase
             [
                 'url' => route('timetables.layouts.index', $this->completedTimetable),
                 'active_switch_target' => route('timetables.layouts.index', $this->activeTimetable),
-            ],
-            [
-                'url' => route('timetables.layouts.booths', $this->completedTimetable),
-                'active_switch_target' => route('timetables.layouts.booths', $this->activeTimetable),
             ],
             [
                 'url' => route('timetables.site-maps.editor', $this->completedTimetable),
@@ -375,7 +348,6 @@ class CompletedTimetableNavigationTest extends TestCase
 
         // 完了済み行の管理メニューに配置計画・図面・ござ市リンクが含まれること
         $response->assertSee(route('timetables.layouts.index', $this->completedTimetable), false);
-        $response->assertSee(route('timetables.layouts.booths', $this->completedTimetable), false);
         $response->assertSee(route('timetables.site-maps.editor', $this->completedTimetable), false);
         $response->assertSee(route('timetables.cone-maps.editor', $this->completedTimetable), false);
         $response->assertSee(route('timetables.goza.extinguishers.index', $this->completedTimetable), false);

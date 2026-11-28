@@ -68,35 +68,44 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
 
     public function test_venue_five_tabs_and_ok_alert_badge_render_on_all_venue_screens(): void
     {
-        $routes = [
+        $layoutsGroupRoutes = [
             route('timetables.layouts.index', $this->timetable),
-            route('timetables.layouts.booths', $this->timetable),
-            route('timetables.site-maps.editor', $this->timetable),
-            route('timetables.cone-maps.editor', $this->timetable),
             route('timetables.goza.extinguishers.index', $this->timetable),
         ];
-
-        $tabLabels = [
-            '配置計画サマリー',
-            '配置一覧（ブース・設備）',
-            '白地図エディタ',
-            'カラーコーン配置エディタ',
+        $layoutsTabLabels = [
+            '配置一覧・集計',
             '消火器算定・制約',
         ];
 
-        foreach ($routes as $url) {
-            $response = $this->actingAs($this->admin)->get($url);
-            $response->assertStatus(200);
+        $mapsGroupRoutes = [
+            route('timetables.site-maps.editor', $this->timetable),
+            route('timetables.cone-maps.editor', $this->timetable),
+        ];
+        $mapsTabLabels = [
+            '白地図エディタ',
+            'カラーコーン配置',
+        ];
 
-            foreach ($tabLabels as $label) {
-                $response->assertSee($label);
+        foreach ([
+            [$layoutsGroupRoutes, $layoutsTabLabels],
+            [$mapsGroupRoutes, $mapsTabLabels],
+        ] as [$routes, $tabLabels]) {
+            foreach ($routes as $url) {
+                $response = $this->actingAs($this->admin)->get($url);
+                $response->assertStatus(200);
+
+                foreach ($tabLabels as $label) {
+                    $response->assertSee($label);
+                }
+
+                $response->assertSee('data-placement-alert-badge', false);
+                if ($tabLabels === $layoutsTabLabels) {
+                    $response->assertSee('data-placement-alert-count', false);
+                }
+                $response->assertSee('✓ 制約OK');
+                $response->assertSee('bg-emerald-50', false);
+                $this->assertStringNotContainsString('rose-', $response->getContent());
             }
-
-            $response->assertSee('data-placement-alert-badge', false);
-            $response->assertSee('data-placement-alert-count', false);
-            $response->assertSee('✓ 制約OK');
-            $response->assertSee('bg-emerald-50', false);
-            $this->assertStringNotContainsString('rose-', $response->getContent());
         }
 
         // マップエディタから data-csrf-token 属性が撤去されていること
@@ -127,9 +136,9 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
             $this->assertNotEmpty($navMatches);
             $subNavHtml = $navMatches[0];
 
-            $this->assertStringContainsString('本陣受付・集金・貸出返却', $subNavHtml);
-            $this->assertStringContainsString('設営巡回＆消火器持参配布', $subNavHtml);
-            $this->assertStringContainsString('現場インシデント記録', $subNavHtml);
+            $this->assertStringContainsString('当日受付・集金', $subNavHtml);
+            $this->assertStringContainsString('設営巡回・消火器', $subNavHtml);
+            $this->assertStringContainsString('インシデント記録', $subNavHtml);
             $this->assertStringNotContainsString('消火器算定・制約', $subNavHtml);
             $this->assertStringNotContainsString('data-placement-alert-badge', $subNavHtml);
         }
@@ -284,16 +293,20 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
                 ['url' => route('lanes.index'), 'label' => '担当班マスター'],
             ],
             [
-                ['url' => route('equipments.index'), 'label' => '機材・備品一覧'],
+                ['url' => route('equipments.index'), 'label' => '機材・備品'],
                 ['url' => route('equipment-patterns.index'), 'label' => '搬出入パターン'],
-            ],
-            [
                 ['url' => route('locations.index'), 'label' => '拠点マスター'],
-                ['url' => route('location-types.index'), 'label' => '拠点タイプ管理'],
+                ['url' => route('layout-areas.index'), 'label' => '会場エリア'],
+                ['url' => route('site-base-maps.index'), 'label' => '白地図マスター'],
             ],
             [
-                ['url' => route('layout-areas.index'), 'label' => '会場エリアマスター'],
-                ['url' => route('site-base-maps.index'), 'label' => '白地図マスター'],
+                ['url' => route('vendors.index'), 'label' => '出展・出店者マスター'],
+                ['url' => route('goza.pricing.index'), 'label' => '料金・貸出単価設定'],
+            ],
+            [
+                ['url' => route('festival-editions.index'), 'label' => '開催回次'],
+                ['url' => route('timetables.index'), 'label' => '運行日程'],
+                ['url' => route('users.index'), 'label' => 'ユーザー管理'],
             ],
             [
                 ['url' => route('goza.applications.index', ['festival_edition_id' => $this->edition->id]), 'label' => '申込一覧・審査'],
@@ -338,6 +351,6 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
             ->getJson(route('search.quick', ['q' => '拠点タイプ']));
         $typeRes->assertOk();
         $typeUrls = collect($typeRes->json('groups'))->flatMap(fn (array $g): array => $g['items'])->pluck('url');
-        $this->assertTrue($typeUrls->contains(route('location-types.index')));
+        $this->assertTrue($typeUrls->contains(route('locations.index')));
     }
 }

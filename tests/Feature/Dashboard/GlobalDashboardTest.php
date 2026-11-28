@@ -157,16 +157,13 @@ class GlobalDashboardTest extends TestCase
         $response->assertSee(route('timetables.show', $timetable));
         $response->assertSee('運行詳細コックピットを開く');
 
-        // 組織・マスタ & クイックランチャー
+        // 組織・マスタ（司令塔クイックランチャーはサイドバー整理に伴い削除）
         $response->assertSee('組織・資機材・拠点マスタ');
-        $response->assertSee('司令塔クイックランチャー');
+        $response->assertDontSee('司令塔クイックランチャー');
         $response->assertDontSee('運行準備ナビ');
-        $response->assertSee(route('timetables.index'));
-        $response->assertSee('運行日程管理');
-        $response->assertSee(route('schedules.index'));
         $response->assertSee(route('staff.index'));
         $response->assertSee(route('equipments.index'));
-        $response->assertSee(route('location-types.index'));
+        $response->assertSee(route('staff.join'));
     }
 
     /**

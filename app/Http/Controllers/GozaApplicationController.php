@@ -9,6 +9,7 @@ use App\Http\Requests\StoreGozaApplicationRequest;
 use App\Http\Requests\UpdateGozaApplicationRequest;
 use App\Models\GozaApplication;
 use App\Services\GozaApplicationService;
+use App\Services\WorkspaceContextService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -35,14 +36,23 @@ class GozaApplicationController extends Controller
     ];
 
     public function __construct(
-        protected GozaApplicationService $applicationService
+        protected GozaApplicationService $applicationService,
+        protected WorkspaceContextService $workspaceContextService,
     ) {}
 
     public function index(Request $request): View
     {
         $this->authorize('viewAny', GozaApplication::class);
 
-        $filter = GozaApplicationFilterDTO::fromArray($request->query());
+        $query = $request->query();
+        if (! $request->filled('festival_edition_id')) {
+            $selectedEditionId = $this->workspaceContextService->getSelectedEdition($request)?->id;
+            if ($selectedEditionId !== null) {
+                $query['festival_edition_id'] = $selectedEditionId;
+            }
+        }
+
+        $filter = GozaApplicationFilterDTO::fromArray($query);
         $canViewSensitive = $request->user()?->can('viewSensitive', GozaApplication::class) ?? false;
 
         return view(

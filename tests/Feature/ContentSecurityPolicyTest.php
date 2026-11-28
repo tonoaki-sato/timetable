@@ -293,7 +293,6 @@ class ContentSecurityPolicyTest extends TestCase
             route('site-base-maps.index'),
             route('layout-areas.index'),
             route('timetables.layouts.index', $timetable),
-            route('timetables.layouts.booths', $timetable),
             route('timetables.goza.extinguishers.index', $timetable),
             route('timetables.logistics.index', $timetable),
             route('timetables.site-maps.editor', $timetable),

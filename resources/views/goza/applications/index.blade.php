@@ -1,5 +1,6 @@
 @php
     $canReviewApps = auth()->user()?->can('review', App\Models\GozaApplication::class) ?? false;
+    $activeEdition = $editions->firstWhere('id', (int) $filter->festivalEditionId);
     $returnQuery = array_filter([
         'festival_edition_id' => $filter->festivalEditionId,
         'source' => $filter->source,
@@ -31,6 +32,14 @@
             <span class="text-slate-300">/</span>
             <span class="text-slate-700 font-bold truncate">📝 申込一覧・審査</span>
         </x-slot:breadcrumbs>
+
+        @if($activeEdition)
+        <x-slot:badges>
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-orange-50 text-orange-800 border border-orange-200 whitespace-nowrap">
+                🗓️ {{ $activeEdition->name }}
+            </span>
+        </x-slot:badges>
+        @endif
 
         <x-slot:actions>
             @can('create', App\Models\GozaApplication::class)
@@ -94,13 +103,9 @@
     <!-- 3. 検索・多軸フィルターバー -->
     <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-2xs">
         <form method="GET" action="{{ route('goza.applications.index') }}" class="flex flex-wrap items-center gap-2">
-            <select name="festival_edition_id" class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800">
-                @foreach($editions as $ed)
-                    <option value="{{ $ed->id }}" {{ (int) $filter->festivalEditionId === (int) $ed->id ? 'selected' : '' }}>
-                        {{ $ed->name }}
-                    </option>
-                @endforeach
-            </select>
+            @if($filter->festivalEditionId)
+                <input type="hidden" name="festival_edition_id" value="{{ $filter->festivalEditionId }}">
+            @endif
 
             <select name="source" class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-700">
                 <option value="">経路: すべて</option>

@@ -54,29 +54,39 @@ class NavigationMenuStructureTest extends TestCase
     }
 
     /**
-     * 「運行・人員」ワークスペースに当日進行表・スタッフタイムライン・搬出入タイムラインが含まれ、当日スタッフ登録が含まれないこと
+     * 「運行・人員」ワークスペースに統合4項目が含まれ、当日スタッフ登録が含まれず、各詳細画面のコンテキストバーからタイムライン等へ遷移できること
      */
     public function test_day_operations_menu_contains_expected_items(): void
     {
         $response = $this->actingAs($this->admin)->get(route('dashboard'));
         $response->assertStatus(200);
 
-        $response->assertSee(route('timetable.index', ['timetable_id' => $this->timetable->id]));
+        preg_match('/<aside id="app-sidebar".*?<\/aside>/s', $response->getContent(), $sidebarMatches);
+        $this->assertNotEmpty($sidebarMatches);
+        $sidebarHtml = $sidebarMatches[0];
 
-        $response->assertSee(route('timetables.staff-timeline', $this->timetable));
-        $response->assertSee('スタッフタイムライン');
-        $response->assertDontSee('人員当日配置');
+        $this->assertStringContainsString(route('timetable.index', ['timetable_id' => $this->timetable->id]), $sidebarHtml);
+        $this->assertStringContainsString('当日進行表・帳票', $sidebarHtml);
+        $this->assertStringContainsString(route('timetables.lane-timeline', $this->timetable), $sidebarHtml);
+        $this->assertStringContainsString('タスク・担当班', $sidebarHtml);
+        $this->assertStringContainsString(route('timetables.assignments', $this->timetable), $sidebarHtml);
+        $this->assertStringContainsString('人員配置', $sidebarHtml);
+        $this->assertStringContainsString(route('timetables.logistics.index', $this->timetable), $sidebarHtml);
+        $this->assertStringContainsString('搬出入管理', $sidebarHtml);
 
-        $response->assertDontSee('当日スタッフ登録');
-        $response->assertDontSee(route('staff.create'));
+        $this->assertStringNotContainsString('当日スタッフ登録', $sidebarHtml);
+        $this->assertStringNotContainsString(route('staff.create'), $sidebarHtml);
 
-        $response->assertSee(route('timetables.logistics-timeline', $this->timetable));
-        $response->assertSee('搬出入タイムライン');
-        $response->assertDontSee('搬出入チェック');
+        // ドメイングループ化されたコンテキストバー経由でスタッフタイムライン・搬出入タイムラインへアクセスできること
+        $assignRes = $this->actingAs($this->admin)->get(route('timetables.assignments', $this->timetable));
+        $assignRes->assertOk()->assertSee(route('timetables.staff-timeline', $this->timetable))->assertSee('スタッフタイムライン');
+
+        $logisticsRes = $this->actingAs($this->admin)->get(route('timetables.logistics.index', $this->timetable));
+        $logisticsRes->assertOk()->assertSee(route('timetables.logistics-timeline', $this->timetable))->assertSee('搬出入タイムライン');
     }
 
     /**
-     * 左サイドバーが4ワークスペース（「ホーム・司令塔」「運行・人員」「ござ市・会場」「リソース・設定」）順に並び、旧5ドロップダウンが廃止されていること
+     * 左サイドバーが4ワークスペース（「ホーム・司令塔」「運行・人員」「ござ市・会場」「マスター・設定」）順に並び、重複サブメニューやヘッダー移動済み項目が整理されていること
      */
     public function test_global_navigation_order_and_print_menu_removal(): void
     {
@@ -88,22 +98,40 @@ class NavigationMenuStructureTest extends TestCase
             'ホーム・司令塔',
             '運行・人員',
             'ござ市・会場',
-            'リソース・設定',
+            'マスター・設定',
         ]);
 
-        // ござ市・会場のスリム化後リンクが含まれていること
-        $response->assertSee(route('festival-editions.index'));
-        $response->assertSee(route('goza.pricing.index'));
-        $response->assertSee(route('goza.applications.index'));
-        $response->assertSee('申込一覧・審査・取込');
-        $response->assertSee(route('goza.equipments.summary'));
-        $response->assertSee('貸出備品集計・精算');
-        $response->assertSee(route('timetables.goza.extinguishers.index', $this->timetable));
-        $response->assertSee(route('timetables.goza.checkin.index', $this->timetable));
-        $response->assertSee(route('timetables.goza.setup-patrol.index', $this->timetable));
-        $response->assertSee(route('timetables.goza.incidents.index', $this->timetable));
-        $response->assertDontSee(route('goza.applications.import'));
-        $response->assertDontSee(route('goza.settlement.index'));
+        preg_match('/<aside id="app-sidebar".*?<\/aside>/s', $response->getContent(), $sidebarMatches);
+        $this->assertNotEmpty($sidebarMatches);
+        $sidebarHtml = $sidebarMatches[0];
+
+        // ござ市・会場のスリム化後4リンクと開催回次設定入口が含まれていること
+        $this->assertStringContainsString(route('goza.applications.index'), $sidebarHtml);
+        $this->assertStringContainsString('申込・審査', $sidebarHtml);
+        $this->assertStringContainsString(route('timetables.layouts.index', $this->timetable), $sidebarHtml);
+        $this->assertStringContainsString('会場配置・消火器', $sidebarHtml);
+        $this->assertStringContainsString(route('timetables.site-maps.editor', $this->timetable), $sidebarHtml);
+        $this->assertStringContainsString('会場図面エディタ', $sidebarHtml);
+        $this->assertStringContainsString(route('timetables.goza.checkin.index', $this->timetable), $sidebarHtml);
+        $this->assertStringContainsString('当日受付・巡回・事案', $sidebarHtml);
+        $this->assertStringContainsString(route('goza.equipments.summary'), $sidebarHtml);
+        $this->assertStringContainsString('備品集計・事後精算', $sidebarHtml);
+        $this->assertStringContainsString(route('festival-editions.index'), $sidebarHtml);
+
+        // タブ・コンテキストバーへ統合されたサブルートはサイドバーに重複出力されないこと
+        $this->assertStringNotContainsString(route('goza.applications.import'), $sidebarHtml);
+        $this->assertStringNotContainsString(route('goza.settlement.index'), $sidebarHtml);
+        $this->assertStringNotContainsString(route('goza.pricing.index'), $sidebarHtml);
+        $this->assertStringNotContainsString(route('timetables.goza.extinguishers.index', $this->timetable), $sidebarHtml);
+        $this->assertStringNotContainsString(route('timetables.goza.setup-patrol.index', $this->timetable), $sidebarHtml);
+        $this->assertStringNotContainsString(route('timetables.goza.incidents.index', $this->timetable), $sidebarHtml);
+
+        // ヘッダーヘルプドロップダウンにマニュアル・プレゼン・セルフ登録フォームが集約され、ダッシュボードにセルフ登録受付バーが出ないこと
+        $response->assertSee('id="header-help-menu-trigger"', false);
+        $response->assertSee(route('manual.index'));
+        $response->assertSee(route('presentation.index'));
+        $response->assertSee(route('staff.join'));
+        $response->assertDontSee('Webセルフ登録受付');
 
         // 旧メニュー名称は存在しないこと
         $response->assertDontSee('帳票・印刷');
@@ -116,7 +144,7 @@ class NavigationMenuStructureTest extends TestCase
     }
 
     /**
-     * 「運行・人員」ワークスペースに担当班編成・タスク計画・人員事前配置・搬出入計画が含まれ、運行準備ナビが削除されていること
+     * 「運行・人員」ワークスペースに担当班・タスク・人員配置・搬出入管理・総合カレンダーが含まれ、コンテキストバーで担当班編成・タスク一覧へ遷移できること
      */
     public function test_planning_menu_contains_task_plan_and_advance_assignment(): void
     {
@@ -125,66 +153,68 @@ class NavigationMenuStructureTest extends TestCase
 
         $response->assertDontSee('運行準備ナビ');
 
-        $response->assertSee(route('timetables.index'));
-        $response->assertSee('運行日程管理');
+        $response->assertSee(route('timetable.index', ['timetable_id' => $this->timetable->id]));
+        $response->assertSee('当日進行表・帳票');
 
-        $response->assertSee(route('timetables.lanes.index', $this->timetable));
-        $response->assertSee('担当班編成');
-
-        $response->assertSee(route('timetables.tasks.index', $this->timetable));
-        $response->assertSee('タスク計画');
-        $response->assertDontSee('作業タスク台帳');
+        $response->assertSee(route('timetables.lane-timeline', $this->timetable));
+        $response->assertSee('タスク・担当班');
 
         $response->assertSee(route('timetables.assignments', $this->timetable));
-        $response->assertSee('人員事前配置');
+        $response->assertSee('人員配置');
 
         $response->assertSee(route('timetables.logistics.index', $this->timetable));
-        $response->assertSee('搬出入計画');
+        $response->assertSee('搬出入管理');
 
         $response->assertSee(route('calendar.index'));
-        $response->assertSee('総合カレンダー・スケジュール');
+        $response->assertSee('総合カレンダー・予定');
         preg_match('/<aside id="app-sidebar".*?<\/aside>/s', $response->getContent(), $sidebarMatches);
         $this->assertNotEmpty($sidebarMatches);
         $this->assertStringNotContainsString(route('schedules.index'), $sidebarMatches[0]);
-        $response->assertSee(route('timetables.cone-maps.editor', $this->timetable));
-        $response->assertSee('カラーコーン配置');
+        $this->assertStringNotContainsString('作業タスク台帳', $sidebarMatches[0]);
+
+        $laneTimelineRes = $this->actingAs($this->admin)->get(route('timetables.lane-timeline', $this->timetable));
+        $laneTimelineRes->assertOk()
+            ->assertSee(route('timetables.lanes.index', $this->timetable))
+            ->assertSee('担当班編成')
+            ->assertSee(route('timetables.tasks.index', $this->timetable))
+            ->assertSee('タスク一覧');
     }
 
     /**
-     * リソース・設定メニューに統合された各マスター入口が重複なく1回ずつ（デスクトップ・モバイル各1箇所＝計2箇所）配置されていること
+     * マスター・設定メニューに統合された4つのマスター入口がサイドバー内に重複なく1回ずつ配置され、サブルートがサイドバーに重複出力されないこと
      */
     public function test_master_data_menu_does_not_contain_duplicate_lanes(): void
     {
         $response = $this->actingAs($this->admin)->get(route('dashboard'));
         $response->assertStatus(200);
 
-        $response->assertSee(route('staff.index'));
-        $response->assertSee('スタッフ・組織・担当班');
-        $response->assertSee(route('vendors.index'));
-        $response->assertSee(route('equipments.index'));
-        $response->assertSee('機材・搬出入パターン');
-        $response->assertSee(route('locations.index'));
-        $response->assertSee('拠点・拠点タイプ');
-        $response->assertSee(route('layout-areas.index'));
-        $response->assertSee('会場エリア・白地図マスター');
+        preg_match('/<aside id="app-sidebar".*?<\/aside>/s', $response->getContent(), $sidebarMatches);
+        $this->assertNotEmpty($sidebarMatches);
+        $sidebarHtml = $sidebarMatches[0];
+
+        $this->assertSame(1, substr_count($sidebarHtml, route('staff.index')));
+        $this->assertStringContainsString('スタッフ・組織・班', $sidebarHtml);
+        $this->assertSame(1, substr_count($sidebarHtml, route('vendors.index')));
+        $this->assertStringContainsString('出店者・料金設定', $sidebarHtml);
+        $this->assertSame(1, substr_count($sidebarHtml, route('equipments.index')));
+        $this->assertStringContainsString('機材・拠点・会場', $sidebarHtml);
+        $this->assertSame(1, substr_count($sidebarHtml, route('festival-editions.index')));
+        $this->assertStringContainsString('開催回次・運行日程・権限', $sidebarHtml);
 
         // 水平タブバー側へ統合したサブルートはサイドバーに重複出力されないこと
-        $response->assertDontSee(route('organizations.index'));
-        $response->assertDontSee(route('lanes.index'));
-        $response->assertDontSee(route('equipment-patterns.index'));
-        $response->assertDontSee(route('location-types.index'));
-        $response->assertDontSee(route('site-base-maps.index'));
-
-        $html = $response->getContent();
-        $this->assertSame(2, substr_count($html, route('staff.index')));
-        $this->assertSame(2, substr_count($html, route('vendors.index')));
-        $this->assertSame(2, substr_count($html, route('equipments.index')));
-        $this->assertSame(2, substr_count($html, route('locations.index')));
-        $this->assertSame(2, substr_count($html, route('layout-areas.index')));
+        $this->assertStringNotContainsString(route('organizations.index'), $sidebarHtml);
+        $this->assertStringNotContainsString(route('lanes.index'), $sidebarHtml);
+        $this->assertStringNotContainsString(route('goza.pricing.index'), $sidebarHtml);
+        $this->assertStringNotContainsString(route('equipment-patterns.index'), $sidebarHtml);
+        $this->assertStringNotContainsString(route('locations.index'), $sidebarHtml);
+        $this->assertStringNotContainsString(route('layout-areas.index'), $sidebarHtml);
+        $this->assertStringNotContainsString(route('site-base-maps.index'), $sidebarHtml);
+        $this->assertStringNotContainsString('href="'.route('timetables.index').'"', $sidebarHtml);
+        $this->assertStringNotContainsString(route('users.index'), $sidebarHtml);
     }
 
     /**
-     * グローバルメニューから帳票・印刷が削除され、運行詳細画面側の区分B専用カードおよび個別帳票ルートは維持されていること
+     * グローバルメニューから帳票・印刷が削除され、運行詳細画面側の区分B専用カードおよび個別帳票ルートは維持されていること（未実装ダミーカードは除外）
      */
     public function test_reports_menu_removed_from_global_nav_while_detail_reports_remain(): void
     {
@@ -204,17 +234,25 @@ class NavigationMenuStructureTest extends TestCase
         $timetableResponse->assertSee(route('timetables.lanes.print', $this->timetable));
         $timetableResponse->assertSee(route('timetables.logistics.print', $this->timetable));
         $timetableResponse->assertSee(route('timetables.print-assignments', $this->timetable));
-        $timetableResponse->assertSee('スタッフ別タスク一覧');
+        $timetableResponse->assertDontSee('スタッフ別タスク一覧');
     }
 
     /**
-     * ユーザー管理がリソース・設定メニューに配置され、非アクティブユーザーには非表示であること
+     * ユーザー管理が「開催・システム管理」セクションタブに配置され、非管理者による新規登録や非アクティブユーザーのアクセスが制限されること
      */
     public function test_user_management_is_in_system_menu_and_role_restricted(): void
     {
-        $adminRes = $this->actingAs($this->admin)->get(route('dashboard'));
-        $adminRes->assertSee(route('users.index'));
-        $adminRes->assertSee('ユーザー管理');
+        $adminRes = $this->actingAs($this->admin)->get(route('festival-editions.index'));
+        $adminRes->assertOk()
+            ->assertSee(route('users.index'))
+            ->assertSee('ユーザー管理');
+
+        $adminUsersRes = $this->actingAs($this->admin)->get(route('users.index'));
+        $adminUsersRes->assertOk()->assertSee('新規ユーザー登録');
+
+        $viewer = User::factory()->create(['role' => 'viewer', 'is_active' => true]);
+        $viewerUsersRes = $this->actingAs($viewer)->get(route('users.index'));
+        $viewerUsersRes->assertOk()->assertDontSee('新規ユーザー登録');
 
         $inactive = User::factory()->create(['is_active' => false]);
         $inactiveRes = $this->actingAs($inactive)->get(route('dashboard'));
@@ -260,7 +298,6 @@ class NavigationMenuStructureTest extends TestCase
             route('staff.index'),
             route('equipments.index'),
             route('locations.index'),
-            route('location-types.index'),
             route('site-base-maps.index'),
             route('layout-areas.index'),
             route('timetables.print-assignments', $this->timetable),
@@ -301,11 +338,13 @@ class NavigationMenuStructureTest extends TestCase
         $response->assertDontSee(route('logistics.index'));
         $response->assertDontSee(route('logistics-timeline.index'));
 
-        $response->assertSee('担当班編成');
-        $response->assertSee('タスク計画');
-        $response->assertSee('人員事前配置');
-        $response->assertSee('搬出入計画');
-        $response->assertSee('搬出入タイムライン');
+        $response->assertSee('当日進行表・帳票');
+        $response->assertSee('タスク・担当班');
+        $response->assertSee('人員配置');
+        $response->assertSee('搬出入管理');
+        $response->assertDontSee('会場配置・消火器');
+        $response->assertDontSee('会場図面エディタ');
+        $response->assertDontSee('当日受付・巡回・事案');
 
         $response->assertSee('cursor-not-allowed');
         $response->assertSee('運行日程の登録が必要です');

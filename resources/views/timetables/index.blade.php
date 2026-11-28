@@ -20,6 +20,17 @@
             @endcan
         </x-page-header>
 
+        @php
+            $systemMasterTabs = [
+                ['key' => 'festival-editions', 'label' => '開催回次', 'icon' => '🗓️', 'url' => route('festival-editions.index')],
+                ['key' => 'timetables', 'label' => '運行日程', 'icon' => '📆', 'url' => route('timetables.index')],
+            ];
+            if (auth()->user()?->can('viewAny', App\Models\User::class)) {
+                $systemMasterTabs[] = ['key' => 'users', 'label' => 'ユーザー管理', 'icon' => '🔐', 'url' => route('users.index')];
+            }
+        @endphp
+        <x-section-tabs label="開催・システム管理セクション" active="timetables" :tabs="$systemMasterTabs" />
+
         <!-- ステータス絞り込みトグルフィルターバー -->
         @php
         $allTimetablesCount = $timetables->count();
@@ -225,12 +236,7 @@
                                                         <a href="{{ route('timetables.layouts.index', $timetable) }}"
                                                             class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
                                                             <span>🗺️</span>
-                                                            <span class="font-medium truncate">配置計画</span>
-                                                        </a>
-                                                        <a href="{{ route('timetables.layouts.booths', $timetable) }}"
-                                                            class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
-                                                            <span>📋</span>
-                                                            <span class="font-medium truncate">配置一覧</span>
+                                                            <span class="font-medium truncate">配置一覧・集計</span>
                                                         </a>
                                                         <a href="{{ route('timetables.site-maps.editor', $timetable) }}"
                                                             class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">

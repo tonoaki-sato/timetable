@@ -220,7 +220,7 @@ class GozaExtinguisherManagementTest extends TestCase
                 'source_timetable_id' => $this->day1->id,
                 'overwrite' => '1',
             ])
-            ->assertRedirect(route('timetables.layouts.booths', $this->day2));
+            ->assertRedirect(route('timetables.layouts.index', $this->day2));
 
         $day2Map = LayoutMap::where('timetable_id', $this->day2->id)->firstOrFail();
         $this->assertDatabaseHas('layout_items', [

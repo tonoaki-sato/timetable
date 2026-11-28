@@ -24,6 +24,17 @@
         @endcan
     </x-page-header>
 
+    @php
+        $systemMasterTabs = [
+            ['key' => 'festival-editions', 'label' => '開催回次', 'icon' => '🗓️', 'url' => route('festival-editions.index')],
+            ['key' => 'timetables', 'label' => '運行日程', 'icon' => '📆', 'url' => route('timetables.index')],
+        ];
+        if (auth()->user()?->can('viewAny', App\Models\User::class)) {
+            $systemMasterTabs[] = ['key' => 'users', 'label' => 'ユーザー管理', 'icon' => '🔐', 'url' => route('users.index')];
+        }
+    @endphp
+    <x-section-tabs label="開催・システム管理セクション" active="users" :tabs="$systemMasterTabs" />
+
     <!-- 検索・絞り込みフォーム -->
     <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-2xs">
         <form method="GET" action="{{ route('users.index') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">

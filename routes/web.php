@@ -225,9 +225,8 @@ Route::middleware('auth')->group(function () {
     Route::resource('locations', LocationController::class)->except(['create', 'show', 'edit']);
 
     Route::scopeBindings()->group(function () {
-        // 現場配置計画 (Site Layout)
+        // 現場配置計画・一覧統合画面 (Site Layout)
         Route::get('timetables/{timetable}/layouts', [SiteLayoutController::class, 'index'])->name('timetables.layouts.index');
-        Route::get('timetables/{timetable}/layouts/booths', [SiteLayoutController::class, 'booths'])->name('timetables.layouts.booths');
         Route::post('timetables/{timetable}/layouts/booths', [SiteLayoutController::class, 'storeBooth'])->name('timetables.layouts.booths.store');
         Route::put('timetables/{timetable}/layouts/booths/{item}', [SiteLayoutController::class, 'updateBooth'])->name('timetables.layouts.booths.update');
         Route::delete('timetables/{timetable}/layouts/booths/{item}', [SiteLayoutController::class, 'destroyBooth'])->name('timetables.layouts.booths.destroy');
@@ -347,7 +346,7 @@ Route::middleware('auth')->group(function () {
         Route::post('evaluations', [GozaSettlementController::class, 'bulkSaveEvaluations'])->name('evaluations.bulk-save');
     });
 
-    Route::resource('location-types', LocationTypeController::class)->except(['create', 'show', 'edit']);
+    Route::resource('location-types', LocationTypeController::class)->only(['store', 'update', 'destroy']);
 
     // 白地図マスター管理 (Site Base Maps)
     Route::resource('site-base-maps', SiteBaseMapController::class)->except(['create', 'show', 'edit']);
