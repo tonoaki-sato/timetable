@@ -108,7 +108,7 @@
                                 <td class="px-3 py-2.5">
                                     <div class="font-medium text-slate-800">{{ $row['member_type_label'] }} / {{ $row['booth_category_label'] }} ({{ $row['booth_units'] }}区画)</div>
                                     <div class="text-[10px] font-mono text-slate-500 mt-0.5">
-                                        テント{{ $row['tarp_qty'] }} / ウエイト{{ $row['weight_qty'] }}@if($row['weight_qty'] > 0){{ $row['weight_unit_label'] ?? '' }}@if(($row['weight_unit_pack_size'] ?? 1) > 1)(実数{{ $row['weight_qty'] * $row['weight_unit_pack_size'] }}個)@endif @endif / 机{{ $row['table_qty'] }} / 椅子{{ $row['chair_qty'] }}
+                                        テント{{ $row['tarp_qty'] }}@if(($row['bundled_screen_qty'] ?? 0) > 0) / 三方幕{{ $row['bundled_screen_qty'] }}（セット込0円）@endif / ウエイト{{ $row['weight_qty'] }}@if($row['weight_qty'] > 0){{ $row['weight_unit_label'] ?? '' }}@if(($row['weight_unit_pack_size'] ?? 1) > 1)(実数{{ $row['weight_qty'] * $row['weight_unit_pack_size'] }}個)@endif @endif / 机{{ $row['table_qty'] }} / 椅子{{ $row['chair_qty'] }}
                                     </div>
                                     <div class="text-[10px] font-mono text-slate-600 mt-0.5">
                                         再計算: 出店 {{ number_format($row['calculated_booth_fee']) }}円 ＋ 備品 {{ number_format($row['calculated_rental_fee']) }}円 ＝ 合計 {{ number_format($row['calculated_total_fee']) }}円

@@ -213,4 +213,29 @@ class GozaReportsAndDashboardTest extends TestCase
         $response->assertSee('1本');
         $this->assertStringNotContainsString('rose-', $response->getContent());
     }
+
+    public function test_health_center_pdf_excludes_general_goods_booths_of_mixed_applications(): void
+    {
+        $map = LayoutMap::where('timetable_id', $this->timetable->id)->firstOrFail();
+        $area = LayoutArea::firstOrFail();
+        $app = GozaApplication::firstOrFail();
+
+        LayoutItem::create([
+            'layout_map_id' => $map->id,
+            'layout_area_id' => $area->id,
+            'item_type' => LayoutItemType::Booth,
+            'code' => 'A02',
+            'vendor_id' => $app->vendor_id,
+            'goza_application_id' => $app->id,
+            'status' => LayoutItemStatus::Confirmed,
+            'category' => BoothCategory::GozaGeneralGoods->value,
+            'booth_type' => BoothType::Tent->value,
+        ]);
+
+        $viewData = app(DownloadGozaHealthCenterPdfAction::class)->buildViewData($this->timetable, true);
+        $codes = collect($viewData['foodItems'])->pluck('code')->all();
+
+        $this->assertContains('A01', $codes);
+        $this->assertNotContains('A02', $codes);
+    }
 }

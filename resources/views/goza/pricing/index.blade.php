@@ -111,6 +111,11 @@
                         <tr class="hover:bg-slate-50/60 transition">
                             <td class="px-4 py-3">
                                 <div class="font-bold text-slate-900">{{ $rentalItem->name }}</div>
+                                @if($rentalItem->bundledRentalItem)
+                                    <div class="inline-flex items-center mt-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                                        🎁 セット付属: {{ $rentalItem->bundledRentalItem->name }}（現地調理で自動連動・同数まで0円）
+                                    </div>
+                                @endif
                                 @if($rentalItem->description)
                                     <div class="text-[11px] text-slate-500 mt-0.5">{{ $rentalItem->description }}</div>
                                 @endif
@@ -302,6 +307,18 @@
                             @foreach($eligibleEquipments as $eq)
                                 <option value="{{ $eq->id }}">
                                     {{ $eq->type_enum->shortLabel() }} | {{ $eq->name }}@if($eq->specification)（{{ $eq->specification }}）@endif
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label for="rental_bundled_rental_item_id" class="block font-bold text-slate-700 mb-1">基本セット付属貸出品（任意・現地調理で同数まで0円連動）</label>
+                        <select id="rental_bundled_rental_item_id" name="bundled_rental_item_id"
+                            class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900">
+                            <option value="">（なし・単独貸出品）</option>
+                            @foreach($rentalItems as $candidateItem)
+                                <option value="{{ $candidateItem->id }}">
+                                    {{ $candidateItem->name }}（{{ number_format($candidateItem->unit_price) }}円/{{ $candidateItem->unit_label }}）
                                 </option>
                             @endforeach
                         </select>

@@ -103,7 +103,9 @@ export function renderHygieneCirclesAndCheck(ctx) {
         const hasInStoreHandwash = Boolean(li?.has_in_store_handwash || app?.has_in_store_handwash);
 
         if (app) {
-            const needsScreen = Boolean(app.needs_three_side_screen) || li?.category === 'goza_outdoor_cooking';
+            const itemCategory = li?.category || '';
+            const needsScreen = itemCategory === 'goza_outdoor_cooking'
+                || (itemCategory === '' && Boolean(app.needs_three_side_screen));
             const bringsOwnScreen = Boolean(app.brings_own_screen);
             const hasRentedScreen = Array.isArray(app.equipments)
                 && app.equipments.some(

@@ -48,6 +48,11 @@ class GozaPricingMasterService
     public function createRentalItem(array $data): GozaRentalItem
     {
         $this->assertAllowedGozaEquipment((int) $data['equipment_id']);
+        $bundledId = isset($data['bundled_rental_item_id']) && $data['bundled_rental_item_id'] !== ''
+            ? (int) $data['bundled_rental_item_id']
+            : null;
+        $this->assertValidBundledRentalItem($bundledId);
+        $data['bundled_rental_item_id'] = $bundledId;
 
         if (! isset($data['display_order'])) {
             $maxOrder = (int) $this->gozaMasterRepository->getAllRentalItems()->max('display_order');
@@ -65,6 +70,11 @@ class GozaPricingMasterService
     public function updateRentalItem(GozaRentalItem $rentalItem, array $data): GozaRentalItem
     {
         $this->assertAllowedGozaEquipment((int) $data['equipment_id']);
+        $bundledId = isset($data['bundled_rental_item_id']) && $data['bundled_rental_item_id'] !== ''
+            ? (int) $data['bundled_rental_item_id']
+            : null;
+        $this->assertValidBundledRentalItem($bundledId, $rentalItem->id);
+        $data['bundled_rental_item_id'] = $bundledId;
 
         return $this->gozaMasterRepository->updateRentalItem($rentalItem, $data);
     }
@@ -104,6 +114,37 @@ class GozaPricingMasterService
         if ($equipment === null || ! $equipment->category_enum->isAllowedForGozaRental()) {
             throw ValidationException::withMessages([
                 'equipment_id' => ['パイプテントおよびパイプテント用横幕・三方幕はござ市出店者への貸出対象外のため登録できません。'],
+            ]);
+        }
+    }
+
+    /**
+     * 基本セット付属貸出品の自己参照・循環参照を防止
+     *
+     * @throws ValidationException
+     */
+    protected function assertValidBundledRentalItem(?int $bundledRentalItemId, ?int $selfId = null): void
+    {
+        if ($bundledRentalItemId === null) {
+            return;
+        }
+
+        if ($selfId !== null && $bundledRentalItemId === $selfId) {
+            throw ValidationException::withMessages([
+                'bundled_rental_item_id' => ['基本セット付属貸出品に自分自身は指定できません。'],
+            ]);
+        }
+
+        $target = GozaRentalItem::find($bundledRentalItemId);
+        if ($target === null) {
+            throw ValidationException::withMessages([
+                'bundled_rental_item_id' => ['指定された基本セット付属貸出品が見つかりません。'],
+            ]);
+        }
+
+        if ($selfId !== null && $target->bundled_rental_item_id === $selfId) {
+            throw ValidationException::withMessages([
+                'bundled_rental_item_id' => ['基本セット付属貸出品の循環参照となるため指定できません。'],
             ]);
         }
     }

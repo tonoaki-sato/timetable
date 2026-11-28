@@ -75,6 +75,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (el) el.value = val;
             };
             resetVal('rental_equipment_id', '');
+            resetVal('rental_bundled_rental_item_id', '');
+            const bundledSel = document.getElementById('rental_bundled_rental_item_id');
+            if (bundledSel) {
+                Array.from(bundledSel.options).forEach((opt) => {
+                    opt.disabled = false;
+                });
+            }
             resetVal('rental_name', '');
             resetVal('rental_unit_price', '500');
             resetVal('rental_unit_label', '個');
@@ -113,6 +120,13 @@ document.addEventListener('DOMContentLoaded', () => {
             };
 
             setVal('rental_equipment_id', payload.equipment_id ?? '');
+            const bundledSel = document.getElementById('rental_bundled_rental_item_id');
+            if (bundledSel) {
+                Array.from(bundledSel.options).forEach((opt) => {
+                    opt.disabled = opt.value !== '' && String(opt.value) === String(payload.id ?? '');
+                });
+            }
+            setVal('rental_bundled_rental_item_id', payload.bundled_rental_item_id ?? '');
             setVal('rental_name', payload.name || '');
             setVal('rental_unit_price', payload.unit_price ?? 0);
             setVal('rental_unit_label', payload.unit_label || '個');

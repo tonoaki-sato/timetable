@@ -84,8 +84,8 @@ class GozaFeeCalculatorService
             $boothFeeSubtotal += $subtotal;
         }
 
-        $calculatedEquipments = [];
-        $rentalFeeSubtotal = 0;
+        $normalizedEquipments = [];
+        $bundledAllowanceByChildId = [];
 
         foreach ($equipments as $eq) {
             $rentalItemId = (int) ($eq['goza_rental_item_id'] ?? 0);
@@ -109,10 +109,35 @@ class GozaFeeCalculatorService
                 ]);
             }
 
-            $subtotal = $qty * (int) $item->unit_price;
+            $normalizedEquipments[] = [
+                'item' => $item,
+                'qty' => $qty,
+            ];
+
+            if ($item->bundled_rental_item_id !== null) {
+                $childId = (int) $item->bundled_rental_item_id;
+                $bundledAllowanceByChildId[$childId] = ($bundledAllowanceByChildId[$childId] ?? 0) + $qty;
+            }
+        }
+
+        $calculatedEquipments = [];
+        $rentalFeeSubtotal = 0;
+
+        foreach ($normalizedEquipments as $entry) {
+            /** @var GozaRentalItem $item */
+            $item = $entry['item'];
+            $qty = $entry['qty'];
+
+            $allowance = $bundledAllowanceByChildId[$item->id] ?? 0;
+            $bundledQty = min($qty, $allowance);
+            $bundledAllowanceByChildId[$item->id] = max(0, $allowance - $bundledQty);
+            $billableQty = max(0, $qty - $bundledQty);
+
+            $subtotal = $billableQty * (int) $item->unit_price;
             $calculatedEquipments[] = [
                 'goza_rental_item_id' => $item->id,
                 'requested_qty' => $qty,
+                'bundled_qty' => $bundledQty,
                 'unit_price' => (int) $item->unit_price,
                 'unit_pack_size' => (int) $item->unit_pack_size,
                 'unit_label' => (string) $item->unit_label,

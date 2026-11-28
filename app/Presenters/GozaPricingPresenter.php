@@ -41,6 +41,8 @@ class GozaPricingPresenter
         return [
             'id' => $rentalItem->id,
             'equipment_id' => $rentalItem->equipment_id,
+            'bundled_rental_item_id' => $rentalItem->bundled_rental_item_id,
+            'bundled_rental_item_name' => $rentalItem->bundledRentalItem?->name,
             'equipment_name' => $equipment?->name ?? '—',
             'equipment_type' => $equipment?->type ?? '',
             'equipment_type_label' => $equipment?->type_enum->shortLabel() ?? '—',

@@ -144,4 +144,61 @@ class GozaPlacementValidationServiceTest extends TestCase
         $this->assertSame(1, $result['summary']['in_store_handwash_count']);
         $this->assertSame(1, $result['summary']['roadside_count']);
     }
+
+    public function test_mixed_category_application_does_not_flag_non_cooking_booths_for_three_side_screen(): void
+    {
+        $vendor = Vendor::factory()->create(['name' => '混在店舗']);
+        $appMixed = GozaApplication::factory()->create([
+            'vendor_id' => $vendor->id,
+            'needs_three_side_screen' => true,
+            'brings_own_screen' => false,
+        ]);
+
+        // 現地調理コマと一般物販コマが混在する場合、警告対象は現地調理コマのみ
+        LayoutItem::create([
+            'layout_map_id' => $this->map->id,
+            'layout_area_id' => $this->area->id,
+            'item_type' => LayoutItemType::Booth,
+            'code' => 'B01',
+            'vendor_id' => $vendor->id,
+            'goza_application_id' => $appMixed->id,
+            'category' => BoothCategory::GozaOutdoorCooking->value,
+            'status' => 'confirmed',
+        ]);
+
+        LayoutItem::create([
+            'layout_map_id' => $this->map->id,
+            'layout_area_id' => $this->area->id,
+            'item_type' => LayoutItemType::Booth,
+            'code' => 'B02',
+            'vendor_id' => $vendor->id,
+            'goza_application_id' => $appMixed->id,
+            'category' => BoothCategory::GozaGeneralGoods->value,
+            'status' => 'confirmed',
+        ]);
+
+        $resMissing = $this->service->validateForTimetable($this->timetable);
+        $this->assertSame(1, $resMissing['summary']['screen_warning_count']);
+        $this->assertSame('B01', $resMissing['screen_warnings'][0]['item']->code);
+
+        // セット付属（subtotal_fee=0, bundled_qty=1）で三方幕明細が登録されると警告が解消すること
+        $screenEquip = Equipment::factory()->committee()->create([
+            'category' => EquipmentCategory::GozaScreen->value,
+        ]);
+        $screenRental = GozaRentalItem::factory()->create([
+            'equipment_id' => $screenEquip->id,
+        ]);
+        $appMixed->equipments()->create([
+            'goza_rental_item_id' => $screenRental->id,
+            'requested_qty' => 1,
+            'bundled_qty' => 1,
+            'unit_price' => 1000,
+            'unit_pack_size' => 1,
+            'unit_label' => '枚',
+            'subtotal_fee' => 0,
+        ]);
+
+        $resCovered = $this->service->validateForTimetable($this->timetable);
+        $this->assertSame(0, $resCovered['summary']['screen_warning_count']);
+    }
 }

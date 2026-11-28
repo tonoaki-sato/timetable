@@ -133,4 +133,63 @@ class GozaFeeCalculatorServiceTest extends TestCase
         $this->assertSame(12000, $line->fresh()->unit_fee);
         $this->assertSame(12000, $line->fresh()->subtotal_fee);
     }
+
+    public function test_bundled_rental_item_is_free_up_to_parent_qty_and_charged_for_standalone_or_excess(): void
+    {
+        $tarp = GozaRentalItem::where('name', 'タープテント')->firstOrFail();
+        $screen = GozaRentalItem::where('name', 'タープテント用三方幕')->firstOrFail();
+
+        $this->assertSame($screen->id, $tarp->bundled_rental_item_id);
+
+        // 1. テント1 + 三方幕1（セット包含0円）
+        $resBundled = $this->calculator->calculate(
+            GozaMemberType::General,
+            [['booth_category' => GozaBoothCategory::FoodOnsiteCooking->value, 'booth_units' => 1.0]],
+            [
+                ['goza_rental_item_id' => $tarp->id, 'requested_qty' => 1],
+                ['goza_rental_item_id' => $screen->id, 'requested_qty' => 1],
+            ]
+        );
+        $this->assertSame(5000, $resBundled->rentalFeeSubtotal);
+        $this->assertSame(1, $resBundled->equipments[1]['requested_qty']);
+        $this->assertSame(1, $resBundled->equipments[1]['bundled_qty']);
+        $this->assertSame(0, $resBundled->equipments[1]['subtotal_fee']);
+
+        // 2. テント0 + 三方幕1（自前テントで三方幕のみ単独貸出 → 1,000円課金）
+        $resStandalone = $this->calculator->calculate(
+            GozaMemberType::General,
+            [['booth_category' => GozaBoothCategory::FoodOnsiteCooking->value, 'booth_units' => 1.0]],
+            [
+                ['goza_rental_item_id' => $screen->id, 'requested_qty' => 1],
+            ]
+        );
+        $this->assertSame(1000, $resStandalone->rentalFeeSubtotal);
+        $this->assertSame(0, $resStandalone->equipments[0]['bundled_qty']);
+        $this->assertSame(1000, $resStandalone->equipments[0]['subtotal_fee']);
+
+        // 3. テント1 + 三方幕2（1枚セット込0円 + 超過1枚1,000円）
+        $resExcess = $this->calculator->calculate(
+            GozaMemberType::General,
+            [['booth_category' => GozaBoothCategory::FoodOnsiteCooking->value, 'booth_units' => 1.0]],
+            [
+                ['goza_rental_item_id' => $tarp->id, 'requested_qty' => 1],
+                ['goza_rental_item_id' => $screen->id, 'requested_qty' => 2],
+            ]
+        );
+        $this->assertSame(6000, $resExcess->rentalFeeSubtotal);
+        $this->assertSame(2, $resExcess->equipments[1]['requested_qty']);
+        $this->assertSame(1, $resExcess->equipments[1]['bundled_qty']);
+        $this->assertSame(1000, $resExcess->equipments[1]['subtotal_fee']);
+
+        // 4. テント1 + 三方幕0（例外でテントのみ貸出 → 三方幕明細なし、5,000円）
+        $resTentOnly = $this->calculator->calculate(
+            GozaMemberType::General,
+            [['booth_category' => GozaBoothCategory::FoodOnsiteCooking->value, 'booth_units' => 1.0]],
+            [
+                ['goza_rental_item_id' => $tarp->id, 'requested_qty' => 1],
+            ]
+        );
+        $this->assertSame(5000, $resTentOnly->rentalFeeSubtotal);
+        $this->assertCount(1, $resTentOnly->equipments);
+    }
 }
