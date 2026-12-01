@@ -66,6 +66,8 @@ class VisitorMapPdfExporterService
         if (! $font) {
             $font = $fontPath;
         }
+        $fallbackFont = $dompdf->getFontMetrics()->getFont('DejaVu Sans', 'normal') ?: null;
+        $fallbackBoldFont = $dompdf->getFontMetrics()->getFont('DejaVu Sans', 'bold') ?: $fallbackFont;
 
         foreach ($layout->pages as $pageIdx => $pageData) {
             if ($pageIdx > 0) {
@@ -80,6 +82,8 @@ class VisitorMapPdfExporterService
                 marginPt: $layout->marginPt,
                 pageW: $layout->pageWidthPt,
                 pageH: $layout->pageHeightPt,
+                fallbackFont: $fallbackFont,
+                fallbackBoldFont: $fallbackBoldFont,
             );
 
             $section = VisitorMapSection::from((string) ($pageData['section'] ?? 'north'));
@@ -121,6 +125,8 @@ class VisitorMapPdfExporterService
                 mapRect: $mapRect,
                 spots: $pageSpots,
                 facilities: $pageFacilities,
+                fallbackFont: $fallbackFont,
+                fallbackBoldFont: $fallbackBoldFont,
             );
 
             $this->cardRenderer->renderCards(
@@ -129,6 +135,8 @@ class VisitorMapPdfExporterService
                 cards: $pageData['cards'],
                 offsetX: $layout->marginPt,
                 offsetY: $layout->marginPt,
+                fallbackFont: $fallbackFont,
+                fallbackBoldFont: $fallbackBoldFont,
             );
         }
 

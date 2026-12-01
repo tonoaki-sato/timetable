@@ -11,15 +11,23 @@ class VisitorMapCardRenderer
     public function __construct(
         protected SvgGeometryParser $svgParser,
         protected PdfMixedTextRenderer $textRenderer,
+        protected VisitorMapPdfShapeHelper $shapeHelper,
     ) {}
 
     /**
-     * base.pdf スタイルのパステル背景スリムカード（2行＋番号・カテゴリ色枠）を描画
+     * プレビュー画面準拠のパステル角丸カード（角丸クリップ左アクセント帯＋2行幅計測切り詰め）を描画
      *
      * @param  list<array<string, mixed>>  $cards
      */
-    public function renderCards(CPDF $canvas, string $font, array $cards, float $offsetX, float $offsetY): void
-    {
+    public function renderCards(
+        CPDF $canvas,
+        string $font,
+        array $cards,
+        float $offsetX,
+        float $offsetY,
+        ?string $fallbackFont = null,
+        ?string $fallbackBoldFont = null,
+    ): void {
         foreach ($cards as $card) {
             $x = $offsetX + (float) $card['x'];
             $y = $offsetY + (float) $card['y'];
@@ -28,36 +36,37 @@ class VisitorMapCardRenderer
             $isCancelled = (bool) ($card['is_cancelled'] ?? false);
 
             $baseRgb = $isCancelled
-                ? [0.58, 0.64, 0.72]
+                ? $this->svgParser->hexToRgb('#94A3B8')
                 : $this->svgParser->hexToRgb((string) ($card['color_hex'] ?? '#D9532F'));
 
-            // パステル背景（カテゴリ色を薄く白に混ぜる）
-            $bgRgb = [
-                1.0 - (1.0 - $baseRgb[0]) * 0.12,
-                1.0 - (1.0 - $baseRgb[1]) * 0.12,
-                1.0 - (1.0 - $baseRgb[2]) * 0.12,
-            ];
+            $bgRgb = $isCancelled
+                ? $this->svgParser->hexToRgb('#F1F5F9')
+                : [
+                    1.0 - (1.0 - $baseRgb[0]) * 0.10,
+                    1.0 - (1.0 - $baseRgb[1]) * 0.10,
+                    1.0 - (1.0 - $baseRgb[2]) * 0.10,
+                ];
 
-            $canvas->filled_rectangle($x, $y, $w, $h, $bgRgb);
-            $canvas->rectangle($x, $y, $w, $h, $baseRgb, 0.85);
-            // 左アクセント帯
-            $canvas->filled_rectangle($x, $y, 3.0, $h, $baseRgb);
+            $this->shapeHelper->drawRoundedCardWithLeftAccent($canvas, $x, $y, $w, $h, 4.5, 3.2, $bgRgb, $baseRgb, 0.85);
 
-            $titleSize = max(6.4, min(8.2, $h * 0.27));
-            $descSize = max(5.6, min(6.9, $h * 0.22));
-            $maxTitleChars = max(10, (int) floor(($w - 12.0) / ($titleSize * 0.85)));
-            $maxDescChars = max(12, (int) floor(($w - 12.0) / ($descSize * 0.82)));
+            $titleSize = max(6.6, min(8.6, $h * 0.24));
+            $descSize = max(5.8, min(7.2, $h * 0.19));
+            $maxTextW = max(20.0, $w - 13.0);
 
             $pinNum = (int) $card['pin_number'];
-            $titleText = mb_strimwidth($pinNum.'. '.(string) $card['name'], 0, $maxTitleChars, '…', 'UTF-8');
-            $descText = mb_strimwidth((string) ($card['description'] ?? ''), 0, $maxDescChars, '…', 'UTF-8');
+            $titleText = $this->textRenderer->truncateMixedText($canvas, $pinNum.'. '.(string) $card['name'], $font, $titleSize, $maxTextW, $fallbackFont, '…', true, $fallbackBoldFont);
+            $descText = $this->textRenderer->truncateMixedText($canvas, (string) ($card['description'] ?? ''), $font, $descSize, $maxTextW, $fallbackFont, '…', false, $fallbackBoldFont);
 
-            $titleRgb = $isCancelled ? [0.40, 0.45, 0.52] : [0.18, 0.12, 0.08];
-            $descRgb = $isCancelled ? [0.68, 0.18, 0.18] : [0.28, 0.25, 0.22];
+            $titleRgb = $isCancelled ? $this->svgParser->hexToRgb('#475569') : $this->svgParser->hexToRgb('#3E2723');
+            $descRgb = $isCancelled ? $this->svgParser->hexToRgb('#B91C1C') : $this->svgParser->hexToRgb('#475569');
 
-            $this->textRenderer->drawMixedText($canvas, $x + 6.0, $y + max(3.5, $h * 0.14), $titleText, $font, $titleSize, $titleRgb);
+            $lineGap = max(3.0, min(5.5, $h * 0.12));
+            $blockH = $descText !== '' ? ($titleSize + $lineGap + $descSize) : $titleSize;
+            $titleTopY = $y + max(3.5, ($h - $blockH) / 2.0);
+
+            $this->textRenderer->drawMixedTextTopAligned($canvas, $x + 7.5, $titleTopY, $titleText, $font, $titleSize, $titleRgb, $fallbackFont, true, $fallbackBoldFont);
             if ($descText !== '') {
-                $this->textRenderer->drawMixedText($canvas, $x + 6.0, $y + max(13.0, $h * 0.56), $descText, $font, $descSize, $descRgb);
+                $this->textRenderer->drawMixedTextTopAligned($canvas, $x + 7.5, $titleTopY + $titleSize + $lineGap, $descText, $font, $descSize, $descRgb, $fallbackFont, false, $fallbackBoldFont);
             }
         }
     }
