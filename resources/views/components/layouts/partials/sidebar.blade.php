@@ -114,6 +114,15 @@
                         <span class="text-base shrink-0">🎨</span>
                         <span class="sidebar-label truncate">会場図面エディタ</span>
                     </a>
+                @endif
+
+                <a href="{{ route('visitor-maps.index', $editionQuery) }}" title="宿場まつり来場者向けマップ（PDF作成・編集・プレビュー）"
+                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isVisitorMapsGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                    <span class="text-base shrink-0">🗾</span>
+                    <span class="sidebar-label truncate">来場者マップ</span>
+                </a>
+
+                @if($selectedTimetable)
                     <a href="{{ route('timetables.goza.checkin.index', $selectedTimetable) }}" title="当日受付・巡回・事案"
                         class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isGozaOpsGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                         <span class="text-base shrink-0">🧾</span>

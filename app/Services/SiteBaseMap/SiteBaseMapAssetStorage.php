@@ -86,7 +86,7 @@ class SiteBaseMapAssetStorage
         $paths = [];
         foreach (File::allFiles($mapsRoot) as $file) {
             $relativeToMaps = str_replace('\\', '/', $file->getRelativePathname());
-            if (Str::startsWith($relativeToMaps, 'icons/')) {
+            if (Str::startsWith($relativeToMaps, ['icons/', 'visitor/'])) {
                 continue;
             }
             if (strtolower($file->getExtension()) !== strtolower($extension)) {

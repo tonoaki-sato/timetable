@@ -1,0 +1,193 @@
+<?php
+
+namespace App\Repositories\Eloquent;
+
+use App\Models\VisitorMap;
+use App\Models\VisitorMapCategory;
+use App\Models\VisitorMapFacility;
+use App\Models\VisitorMapSpot;
+use App\Repositories\Contracts\VisitorMapRepositoryInterface;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
+
+class VisitorMapRepository implements VisitorMapRepositoryInterface
+{
+    public function getFilteredWithCounts(?int $festivalEditionId = null, ?string $status = null): Collection
+    {
+        $query = VisitorMap::query()
+            ->with(['festivalEdition', 'sourceTimetable', 'creator'])
+            ->withCount(['spots', 'facilities', 'categories'])
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id');
+
+        if ($festivalEditionId !== null) {
+            $query->where('festival_edition_id', $festivalEditionId);
+        }
+
+        if ($status !== null && $status !== '') {
+            $query->where('status', $status);
+        }
+
+        return $query->get();
+    }
+
+    public function loadEditorAggregate(VisitorMap $visitorMap): VisitorMap
+    {
+        return $visitorMap->load([
+            'festivalEdition',
+            'sourceTimetable',
+            'categories' => fn ($q) => $q->orderBy('display_order')->orderBy('id'),
+            'spots' => fn ($q) => $q->with(['category', 'layoutItem', 'siteMapPlacement'])->orderBy('pin_number')->orderBy('display_order')->orderBy('id'),
+            'facilities' => fn ($q) => $q->with(['layoutItem', 'siteMapPlacement'])->orderBy('id'),
+        ]);
+    }
+
+    public function createMap(array $attributes): VisitorMap
+    {
+        return VisitorMap::create($attributes);
+    }
+
+    public function updateMap(VisitorMap $visitorMap, array $attributes): VisitorMap
+    {
+        $visitorMap->update($attributes);
+
+        return $visitorMap->refresh();
+    }
+
+    public function deleteMap(VisitorMap $visitorMap): void
+    {
+        $visitorMap->delete();
+    }
+
+    public function createCategory(VisitorMap $visitorMap, array $attributes): VisitorMapCategory
+    {
+        $attributes['visitor_map_id'] = $visitorMap->id;
+
+        return VisitorMapCategory::create($attributes);
+    }
+
+    public function updateCategory(VisitorMapCategory $category, array $attributes): VisitorMapCategory
+    {
+        $category->update($attributes);
+
+        return $category->refresh();
+    }
+
+    public function deleteCategory(VisitorMapCategory $category): void
+    {
+        $category->delete();
+    }
+
+    public function createSpot(VisitorMap $visitorMap, array $attributes): VisitorMapSpot
+    {
+        $attributes['visitor_map_id'] = $visitorMap->id;
+
+        return VisitorMapSpot::create($attributes);
+    }
+
+    public function updateSpot(VisitorMapSpot $spot, array $attributes): VisitorMapSpot
+    {
+        $spot->update($attributes);
+
+        return $spot->refresh();
+    }
+
+    public function deleteSpot(VisitorMapSpot $spot): void
+    {
+        $spot->delete();
+    }
+
+    public function swapSpotPositions(VisitorMapSpot $first, VisitorMapSpot $second): void
+    {
+        DB::transaction(function () use ($first, $second): void {
+            $firstSection = $first->map_section;
+            $firstPinX = $first->pin_x;
+            $firstPinY = $first->pin_y;
+            $firstLabelX = $first->label_x;
+            $firstLabelY = $first->label_y;
+
+            $first->update([
+                'map_section' => $second->map_section,
+                'pin_x' => $second->pin_x,
+                'pin_y' => $second->pin_y,
+                'label_x' => $second->label_x,
+                'label_y' => $second->label_y,
+            ]);
+
+            $second->update([
+                'map_section' => $firstSection,
+                'pin_x' => $firstPinX,
+                'pin_y' => $firstPinY,
+                'label_x' => $firstLabelX,
+                'label_y' => $firstLabelY,
+            ]);
+        });
+    }
+
+    public function reorderAndRenumberSpots(VisitorMap $visitorMap, array $orderedSpotIds, bool $renumber): void
+    {
+        DB::transaction(function () use ($visitorMap, $orderedSpotIds, $renumber): void {
+            $spots = $visitorMap->spots()->get()->keyBy('id');
+            $nextNumber = 1;
+            $order = 10;
+
+            foreach ($orderedSpotIds as $spotId) {
+                $spot = $spots->get($spotId);
+                if (! $spot instanceof VisitorMapSpot) {
+                    continue;
+                }
+
+                $payload = ['display_order' => $order];
+                if ($renumber) {
+                    $payload['pin_number'] = $nextNumber;
+                    $nextNumber++;
+                }
+
+                $spot->update($payload);
+                $order += 10;
+            }
+        });
+    }
+
+    public function getNextPinNumber(VisitorMap $visitorMap): int
+    {
+        $max = $visitorMap->spots()->max('pin_number');
+
+        return is_numeric($max) ? ((int) $max + 1) : 1;
+    }
+
+    public function createFacility(VisitorMap $visitorMap, array $attributes): VisitorMapFacility
+    {
+        $attributes['visitor_map_id'] = $visitorMap->id;
+
+        return VisitorMapFacility::create($attributes);
+    }
+
+    public function updateFacility(VisitorMapFacility $facility, array $attributes): VisitorMapFacility
+    {
+        $facility->update($attributes);
+
+        return $facility->refresh();
+    }
+
+    public function deleteFacility(VisitorMapFacility $facility): void
+    {
+        $facility->delete();
+    }
+
+    public function isAssetPathUsed(string $relativePath, ?int $ignoreMapId = null): bool
+    {
+        $query = VisitorMap::query()->where(function ($q) use ($relativePath): void {
+            $q->where('custom_base_map_path', $relativePath)
+                ->orWhere('custom_south_base_map_path', $relativePath)
+                ->orWhere('north_emblem_path', $relativePath)
+                ->orWhere('south_emblem_path', $relativePath);
+        });
+
+        if ($ignoreMapId !== null) {
+            $query->where('id', '!=', $ignoreMapId);
+        }
+
+        return $query->exists();
+    }
+}
