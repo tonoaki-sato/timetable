@@ -51,6 +51,8 @@ class VisitorMapManagementTest extends TestCase
             ->assertSee('来場者向けマップ一覧')
             ->assertSee('第34回 宿場まつりテストマップ')
             ->assertSee('id="modal-visitor-map-form"', false)
+            ->assertSee('印刷・デザイン設定')
+            ->assertDontSee('スポット・設備')
             ->assertSee('visitor-maps', false);
 
         // エディタ画面（2カラム＋SVG直下インスペクタ＋吸着・整列ボタン）
@@ -58,6 +60,11 @@ class VisitorMapManagementTest extends TestCase
         $editorRes->assertOk()
             ->assertSee('visitor-map-editor-root', false)
             ->assertSee('editor-inspector-panel', false)
+            ->assertSee('insp-spot-pin-dot', false)
+            ->assertSee('insp-fac-badge-dot', false)
+            ->assertSee('insp-card-preview-spec', false)
+            ->assertSee('whitespace-nowrap', false)
+            ->assertSee('has-[:checked]:border-indigo-400', false)
             ->assertSee('layer-guides', false)
             ->assertSee('btn-toggle-snap', false)
             ->assertSee('btn-auto-align', false)
@@ -71,6 +78,20 @@ class VisitorMapManagementTest extends TestCase
             ->assertSee('仕上がりプレビュー')
             ->assertSee('visitor-map-preview', false)
             ->assertDontSee('window.print');
+
+        foreach ([$indexRes, $editorRes] as $formRes) {
+            $formHtml = $formRes->getContent();
+            preg_match_all('/<(?:input|select|textarea)\b[^>]*class="([^"]*border-slate-300[^"]*)"/i', $formHtml, $controlMatches);
+            $this->assertNotEmpty($controlMatches[1]);
+            foreach ($controlMatches[1] as $classAttr) {
+                if (preg_match('/(?:^|\s)file:border-slate-300(?:\s|$)/', $classAttr) === 1) {
+                    $this->assertMatchesRegularExpression('/(?:^|\s)file:border(?:\s|$)/', $classAttr);
+                }
+                if (preg_match('/(?:^|\s)border-slate-300(?:\s|$)/', $classAttr) === 1) {
+                    $this->assertMatchesRegularExpression('/(?:^|\s)border(?:\s|$)/', $classAttr);
+                }
+            }
+        }
 
         foreach ([$indexRes, $editorRes, $previewRes] as $res) {
             $html = $res->getContent();

@@ -16,7 +16,7 @@ class VisitorMapRepository implements VisitorMapRepositoryInterface
     {
         $query = VisitorMap::query()
             ->with(['festivalEdition', 'sourceTimetable', 'creator'])
-            ->withCount(['spots', 'facilities', 'categories'])
+            ->withCount(['spots'])
             ->orderByDesc('updated_at')
             ->orderByDesc('id');
 
