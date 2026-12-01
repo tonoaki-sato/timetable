@@ -314,7 +314,7 @@ class VisitorMapVectorRenderer
                         $canvas->polygon($pts, $fill, null, [], true);
                     }
                     if ($stroke !== null) {
-                        $canvas->polygon($pts, $stroke, $strokeWidth, $dashStyle, false);
+                        $canvas->polygon($this->shapeHelper->closePolygonPoints($pts), $stroke, $strokeWidth, $dashStyle, false);
                     }
                 }
             } elseif ($tag === 'polygon') {
@@ -330,7 +330,7 @@ class VisitorMapVectorRenderer
                         $canvas->polygon($pts, $fill, null, [], true);
                     }
                     if ($stroke !== null) {
-                        $canvas->polygon($pts, $stroke, $strokeWidth, $dashStyle, false);
+                        $canvas->polygon($this->shapeHelper->closePolygonPoints($pts), $stroke, $strokeWidth, $dashStyle, false);
                     }
                 }
             } elseif ($tag === 'line' && $stroke !== null) {
@@ -492,7 +492,7 @@ class VisitorMapVectorRenderer
             $pts[] = $t[1];
         }
 
-        return $pts;
+        return $this->shapeHelper->closePolygonPoints($pts);
     }
 
     /**
