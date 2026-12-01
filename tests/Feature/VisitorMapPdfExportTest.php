@@ -215,4 +215,94 @@ class VisitorMapPdfExportTest extends TestCase
             $this->assertStringStartsWith('%PDF-', $res->getContent());
         }
     }
+
+    public function test_pdf_export_closes_all_polygon_stroke_paths_across_a4_and_a3(): void
+    {
+        $edition = FestivalEdition::factory()->create(['year' => 2026]);
+        $map = VisitorMap::factory()->create([
+            'festival_edition_id' => $edition->id,
+            'title' => '第34回 保土ケ谷宿場まつり 閉路検証マップ',
+            'layout_template' => VisitorMapLayoutTemplate::TwoSideSplit,
+            'paper_size' => VisitorMapPaperSize::A4,
+        ]);
+
+        $cat = VisitorMapCategory::factory()->create([
+            'visitor_map_id' => $map->id,
+            'color_hex' => '#D9532F',
+            'is_visible_in_legend' => true,
+        ]);
+
+        VisitorMapSpot::factory()->create([
+            'visitor_map_id' => $map->id,
+            'visitor_map_category_id' => $cat->id,
+            'map_section' => VisitorMapSection::North,
+            'pin_number' => 1,
+            'name' => '北側スポット',
+            'pin_x' => 240,
+            'pin_y' => 114,
+            'show_leader_line' => true,
+            'label_x' => 240,
+            'label_y' => 84,
+        ]);
+        VisitorMapSpot::factory()->create([
+            'visitor_map_id' => $map->id,
+            'visitor_map_category_id' => $cat->id,
+            'map_section' => VisitorMapSection::South,
+            'pin_number' => 39,
+            'name' => '南側スポット',
+            'pin_x' => 320,
+            'pin_y' => 188,
+            'show_leader_line' => true,
+            'label_x' => 320,
+            'label_y' => 156,
+        ]);
+        VisitorMapFacility::factory()->create([
+            'visitor_map_id' => $map->id,
+            'map_section' => VisitorMapSection::North,
+            'facility_kind' => VisitorFacilityKind::Headquarters,
+            'label' => '本陣・運営本部',
+            'pos_x' => 496,
+            'pos_y' => 188,
+            'show_in_legend' => true,
+        ]);
+
+        $exporter = app(VisitorMapPdfExporterService::class);
+
+        foreach ([VisitorMapPaperSize::A4, VisitorMapPaperSize::A3] as $paper) {
+            $map->update(['paper_size' => $paper]);
+            $dompdf = $exporter->buildDompdf($map->fresh(['categories', 'spots.category', 'facilities']));
+            $pageStyles = $dompdf->getCss()->get_page_styles();
+            $this->assertGreaterThan(0, $pageStyles['base']->margin_top);
+
+            $pdfBinary = (string) $dompdf->output();
+            preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdfBinary, $streamMatches);
+
+            $decodedStreams = '';
+            foreach ($streamMatches[1] as $rawStream) {
+                $uncompressed = @gzuncompress($rawStream);
+                $decodedStreams .= ($uncompressed !== false ? $uncompressed : $rawStream)."\n";
+            }
+
+            $polygonPaths = [];
+            preg_match_all(
+                '/(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+m\s+((?:-?\d+(?:\.\d+)?\s+-?\d+(?:\.\d+)?\s+l\s+){2,})S/',
+                $decodedStreams,
+                $polygonPaths,
+                PREG_SET_ORDER,
+            );
+
+            $this->assertGreaterThanOrEqual(20, count($polygonPaths));
+
+            foreach ($polygonPaths as $pathMatch) {
+                $startX = (float) $pathMatch[1];
+                $startY = (float) $pathMatch[2];
+                preg_match_all('/(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+l/', $pathMatch[3], $linePts, PREG_SET_ORDER);
+                $last = end($linePts);
+                $this->assertIsArray($last);
+
+                $this->assertEqualsWithDelta($startX, (float) $last[1], 0.02);
+                $this->assertEqualsWithDelta($startY, (float) $last[2], 0.02);
+            }
+        }
+    }
 }

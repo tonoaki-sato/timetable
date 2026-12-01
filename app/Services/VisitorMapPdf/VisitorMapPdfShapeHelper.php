@@ -24,18 +24,21 @@ class VisitorMapPdfShapeHelper
     ): array {
         $rx = max(0.0, min($rx, $w / 2.0));
         $ry = max(0.0, min($ry, $h / 2.0));
+        $midX = $x + $w / 2.0;
 
         if ($rx <= 0.01 || $ry <= 0.01) {
             return $this->transformPointList([
-                $x, $y,
+                $midX, $y,
                 $x + $w, $y,
                 $x + $w, $y + $h,
                 $x, $y + $h,
+                $x, $y,
+                $midX, $y,
             ], $matrix);
         }
 
         $arcSteps = max(2, $arcSteps);
-        $rawPts = [];
+        $rawPts = [$midX, $y];
 
         // Top-right corner (-PI/2 .. 0)
         $trCx = $x + $w - $rx;
@@ -73,7 +76,36 @@ class VisitorMapPdfShapeHelper
             $rawPts[] = $tlCy + $ry * sin($ang);
         }
 
+        $rawPts[] = $midX;
+        $rawPts[] = $y;
+
         return $this->transformPointList($rawPts, $matrix);
+    }
+
+    /**
+     * Cpdf::polygon($pts, false) が開パス 'S' で描画するため、3頂点以上のポリゴン末尾に始点を補完して閉じる
+     *
+     * @param  list<float>  $pts
+     * @return list<float>
+     */
+    public function closePolygonPoints(array $pts): array
+    {
+        $count = count($pts);
+        if ($count < 6) {
+            return $pts;
+        }
+
+        $firstX = $pts[0];
+        $firstY = $pts[1];
+        $lastX = $pts[$count - 2];
+        $lastY = $pts[$count - 1];
+
+        if (abs($firstX - $lastX) > 0.001 || abs($firstY - $lastY) > 0.001) {
+            $pts[] = $firstX;
+            $pts[] = $firstY;
+        }
+
+        return $pts;
     }
 
     /**
