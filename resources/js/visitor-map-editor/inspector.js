@@ -1,6 +1,87 @@
 import { requestJson } from './api.js';
 import { findOpenSpawnPosition } from './snapping.js';
 
+const PAPER_DIMENSIONS_PT = {
+    A3: { width: 1190.55, height: 841.89, label: 'A3横' },
+    B4: { width: 1031.81, height: 728.50, label: 'B4横' },
+    A4: { width: 841.89, height: 595.28, label: 'A4横' },
+};
+
+const PT_TO_PX = 96 / 72;
+const PT_TO_MM = 25.4 / 72;
+
+/**
+ * VisitorMapPrintLayoutCalculator / VisitorMapCardRenderer と同一の算出式で
+ * 印刷実寸相当（96dpi px・mm）のカードサイズを求める
+ */
+function computeActualCardPreviewMetrics(mapMeta, spots, section) {
+    const paperKey = mapMeta?.paper_size || 'A3';
+    const paper = PAPER_DIMENSIONS_PT[paperKey] || PAPER_DIMENSIONS_PT.A3;
+    const marginPt = 22.68;
+    const contentW = paper.width - marginPt * 2;
+    const contentH = paper.height - marginPt * 2;
+    const footerH = 20.0;
+    const template = mapMeta?.layout_template || 'two_side_split';
+
+    let cols = 5;
+    let gap = 6.0;
+    let cardHPt = 34.0;
+
+    const visibleSpots = (spots || []).filter((s) => {
+        if (!s.show_in_card_list) return false;
+        if (template === 'two_side_split') {
+            return (s.map_section || 'north') === section;
+        }
+        return true;
+    });
+    const spotCount = Math.max(1, visibleSpots.length);
+
+    if (template === 'surround_6col') {
+        cols = 6;
+        gap = 6.0;
+        cardHPt = 34.0;
+    } else if (template === 'bottom_grid_4col') {
+        cols = 4;
+        gap = 7.0;
+        const headerH = 44.0;
+        const mapTop = headerH + 6.0;
+        const mapH = Math.min(contentH * 0.40, contentW * (330.0 / 960.0));
+        const cardsTop = mapTop + mapH + 8.0;
+        const cardsAvailH = Math.max(80.0, contentH - cardsTop - footerH - 4.0);
+        const rows = Math.max(1, Math.ceil(spotCount / cols));
+        const rawRowH = (cardsAvailH - gap * Math.max(0, rows - 1)) / rows;
+        cardHPt = Math.max(20.0, Math.min(44.0, rawRowH));
+    } else {
+        cols = 5;
+        gap = 6.0;
+        const topBandH = Math.min(contentH * 0.44, 326.0);
+        const leftPanelW = contentW * 0.24;
+        const mapW = contentW - leftPanelW - 10.0;
+        const mapH = Math.min(topBandH, mapW * (330.0 / 960.0));
+        const headerH = Math.max(mapH, 160.0);
+        const cardsTop = headerH + 10.0;
+        const cardsAvailH = Math.max(80.0, contentH - cardsTop - footerH - 4.0);
+        const rows = Math.max(1, Math.ceil(spotCount / cols));
+        const rawRowH = (cardsAvailH - gap * Math.max(0, rows - 1)) / rows;
+        cardHPt = Math.max(20.0, Math.min(44.0, rawRowH));
+    }
+
+    const cardWPt = (contentW - gap * Math.max(0, cols - 1)) / cols;
+    const titlePt = Math.max(6.6, Math.min(8.6, cardHPt * 0.24));
+    const descPt = Math.max(5.8, Math.min(7.2, cardHPt * 0.19));
+
+    const widthMm = Math.round(cardWPt * PT_TO_MM);
+    const heightMm = Math.round(cardHPt * PT_TO_MM);
+
+    return {
+        widthPx: Math.round(cardWPt * PT_TO_PX),
+        heightPx: Math.round(cardHPt * PT_TO_PX),
+        titlePx: Number((titlePt * PT_TO_PX).toFixed(1)),
+        descPx: Number((descPt * PT_TO_PX).toFixed(1)),
+        specLabel: `${paper.label} ${cols}列・実寸約 ${widthMm}×${heightMm}mm`,
+    };
+}
+
 function applyPastelCardStyle(cardEl, colorHex, isCancelled) {
     if (!cardEl) {
         return;
@@ -25,6 +106,7 @@ export function initEditorInspector(state, setStatus) {
     const facForm = document.getElementById('inspector-facility-form');
 
     // スポットインスペクタ入力要素
+    const inspSpotPinDot = document.getElementById('insp-spot-pin-dot');
     const inspSpotBadge = document.getElementById('insp-spot-badge');
     const inspBoothBadge = document.getElementById('insp-booth-badge');
     const inspSpotCoords = document.getElementById('insp-spot-coords');
@@ -41,24 +123,45 @@ export function initEditorInspector(state, setStatus) {
     const cardPreviewEl = document.getElementById('insp-card-preview');
     const cardPreviewTitle = document.getElementById('insp-card-preview-title');
     const cardPreviewDesc = document.getElementById('insp-card-preview-desc');
+    const cardPreviewSpec = document.getElementById('insp-card-preview-spec');
 
     // 施設インスペクタ入力要素
+    const inspFacBadgeDot = document.getElementById('insp-fac-badge-dot');
     const inspFacKind = document.getElementById('insp-fac-kind');
     const inspFacLabel = document.getElementById('insp-fac-label');
     const inspFacSection = document.getElementById('insp-fac-section');
     const inspFacCoords = document.getElementById('insp-fac-coords');
 
     const updateLiveCardPreview = () => {
-        if (!cardPreviewTitle || !cardPreviewDesc || !cardPreviewEl) {
-            return;
-        }
         const catId = Number(inspCategoryId?.value || 0);
         const cat = (state.data.categories || []).find((c) => c.id === catId);
         const color = cat?.color_hex || '#D9532F';
         const cancelled = Boolean(inspIsCancelled?.checked);
         const num = inspPinNumber?.value || '?';
+
+        if (inspSpotPinDot) {
+            inspSpotPinDot.textContent = String(num);
+            inspSpotPinDot.style.backgroundColor = cancelled ? '#94A3B8' : color;
+        }
+        if (inspSpotBadge) {
+            inspSpotBadge.textContent = `#${num}`;
+        }
+
+        if (!cardPreviewTitle || !cardPreviewDesc || !cardPreviewEl) {
+            return;
+        }
         const name = inspName?.value || '';
         const desc = cancelled ? '【当日休止】' : (inspDescription?.value || inspSubCategory?.value || '出店・展示コーナー');
+        const targetSection = inspSection?.value || state.activeSection || 'north';
+        const metrics = computeActualCardPreviewMetrics(state.data.map, state.data.spots || [], targetSection);
+
+        cardPreviewEl.style.width = `${metrics.widthPx}px`;
+        cardPreviewEl.style.minHeight = `${metrics.heightPx}px`;
+        cardPreviewTitle.style.fontSize = `${metrics.titlePx}px`;
+        cardPreviewDesc.style.fontSize = `${metrics.descPx}px`;
+        if (cardPreviewSpec) {
+            cardPreviewSpec.textContent = metrics.specLabel;
+        }
 
         cardPreviewTitle.textContent = `${num}. ${name}`;
         cardPreviewDesc.textContent = desc;
@@ -193,7 +296,7 @@ export function initEditorInspector(state, setStatus) {
                     const colorInput = document.createElement('input');
                     colorInput.type = 'color';
                     colorInput.value = cat.color_hex;
-                    colorInput.className = 'w-7 h-6 rounded border border-slate-300 cursor-pointer';
+                    colorInput.className = 'w-8 h-7 p-0.5 rounded-md border border-slate-300 bg-white cursor-pointer';
                     colorInput.addEventListener('change', async () => {
                         try {
                             setStatus('カテゴリ更新中...');
@@ -270,6 +373,10 @@ export function initEditorInspector(state, setStatus) {
         if (fac) {
             spotForm?.classList.add('hidden');
             facForm?.classList.remove('hidden');
+            if (inspFacBadgeDot) {
+                inspFacBadgeDot.textContent = fac.short_badge || '施設';
+                inspFacBadgeDot.style.backgroundColor = fac.color_hex || '#0F766E';
+            }
             if (inspFacKind) inspFacKind.value = fac.facility_kind;
             if (inspFacLabel) inspFacLabel.value = fac.label || '';
             if (inspFacSection) inspFacSection.value = fac.map_section || 'north';
@@ -298,7 +405,7 @@ export function initEditorInspector(state, setStatus) {
     });
 
     searchInput?.addEventListener('input', renderLeftLists);
-    [inspCategoryId, inspPinNumber, inspName, inspSubCategory, inspDescription, inspIsCancelled].forEach((el) => {
+    [inspSection, inspCategoryId, inspPinNumber, inspName, inspSubCategory, inspDescription, inspIsCancelled].forEach((el) => {
         el?.addEventListener('input', updateLiveCardPreview);
         el?.addEventListener('change', updateLiveCardPreview);
     });

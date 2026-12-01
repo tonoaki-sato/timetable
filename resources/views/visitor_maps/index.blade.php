@@ -30,10 +30,10 @@
     <form method="GET" action="{{ route('visitor-maps.index') }}"
         class="bg-white rounded-xl border border-slate-200 px-4 py-2.5 shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs">
         <div class="flex flex-wrap items-center gap-3">
-            <label class="flex items-center gap-1.5 font-semibold text-slate-700">
+            <label for="filter-festival-edition" class="flex items-center gap-1.5 font-semibold text-slate-700">
                 <span>開催回次:</span>
                 <select name="festival_edition_id" id="filter-festival-edition"
-                    class="rounded-lg border-slate-300 text-xs py-1.5 px-2.5 focus:ring-indigo-500 focus:border-indigo-500">
+                    class="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition cursor-pointer">
                     <option value="">すべて</option>
                     @foreach($editions as $edition)
                         <option value="{{ $edition->id }}" @selected($selectedEditionId === $edition->id)>
@@ -43,10 +43,10 @@
                 </select>
             </label>
 
-            <label class="flex items-center gap-1.5 font-semibold text-slate-700">
+            <label for="filter-status" class="flex items-center gap-1.5 font-semibold text-slate-700">
                 <span>ステータス:</span>
                 <select name="status" id="filter-status"
-                    class="rounded-lg border-slate-300 text-xs py-1.5 px-2.5 focus:ring-indigo-500 focus:border-indigo-500">
+                    class="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition cursor-pointer">
                     <option value="">すべて</option>
                     @foreach($statuses as $statusEnum)
                         <option value="{{ $statusEnum->value }}" @selected($selectedStatus === $statusEnum->value)>
@@ -110,7 +110,6 @@
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap">ステータス</th>
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap">用紙 / レイアウト / 意匠</th>
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap">ベースマップ・キャラ</th>
-                        <th scope="col" class="px-4 py-2.5 whitespace-nowrap">スポット・設備</th>
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap text-right">操作</th>
                     </tr>
                 </thead>
@@ -148,16 +147,6 @@
                             <td class="px-4 py-3 whitespace-nowrap">
                                 <div class="font-semibold text-slate-700">{{ $presenter->baseMapSourceLabel() }}</div>
                                 <div class="text-[11px] text-slate-500">{{ $presenter->mascotSummaryLabel() }}</div>
-                            </td>
-                            <td class="px-4 py-3 whitespace-nowrap">
-                                <div class="flex items-center gap-1.5 font-mono">
-                                    <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 font-bold">
-                                        📍 {{ $map->spots_count ?? 0 }}件
-                                    </span>
-                                    <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                                        🏥 {{ $map->facilities_count ?? 0 }}設備
-                                    </span>
-                                </div>
                             </td>
                             <td class="px-4 py-3 whitespace-nowrap text-right">
                                 <div class="inline-flex flex-wrap items-center justify-end gap-1">
@@ -204,7 +193,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-4 py-10 text-center text-slate-500">
+                            <td colspan="5" class="px-4 py-10 text-center text-slate-500">
                                 登録されている来場者向けマップはありません。「➕ 新規マップ作成」から作成してください。
                             </td>
                         </tr>
@@ -223,106 +212,122 @@
                 <h3 id="modal-visitor-map-title" class="font-bold text-sm text-slate-900">新規来場者マップ作成</h3>
                 <button type="button" class="js-close-visitor-map-modal text-slate-400 hover:text-slate-700 font-bold text-lg cursor-pointer">✕</button>
             </div>
-            <form id="form-visitor-map" method="POST" action="{{ route('visitor-maps.store') }}" class="p-5 space-y-3.5 text-xs">
+            <form id="form-visitor-map" method="POST" action="{{ route('visitor-maps.store') }}" class="text-xs">
                 @csrf
                 <input type="hidden" name="_method" id="form-visitor-map-method" value="POST">
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">開催回次 <span class="text-red-500">*</span></label>
-                        <select name="festival_edition_id" id="field-festival-edition-id" required
-                            class="w-full rounded-lg border-slate-300 text-xs">
-                            @foreach($editions as $edition)
-                                <option value="{{ $edition->id }}" @selected($selectedEditionId === $edition->id)>
-                                    {{ $edition->name }} ({{ $edition->year }})
-                                </option>
-                            @endforeach
-                        </select>
+                <div class="p-5 space-y-3.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="field-festival-edition-id" class="block text-[11px] font-bold text-slate-700 mb-1">
+                                開催回次 <span class="text-red-500">*</span>
+                            </label>
+                            <select name="festival_edition_id" id="field-festival-edition-id" required
+                                class="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed transition cursor-pointer">
+                                @foreach($editions as $edition)
+                                    <option value="{{ $edition->id }}" @selected($selectedEditionId === $edition->id)>
+                                        {{ $edition->name }} ({{ $edition->year }})
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label for="field-source-timetable-id" class="block text-[11px] font-bold text-slate-700 mb-1">初期データ参照元の運行日程（任意）</label>
+                            <select name="source_timetable_id" id="field-source-timetable-id"
+                                class="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition cursor-pointer">
+                                <option value="">参照なし（空マップから作成）</option>
+                                @foreach($timetables as $tt)
+                                    <option value="{{ $tt->id }}">
+                                        {{ $tt->festivalEdition?->name }} - {{ $tt->name }} ({{ $tt->target_date?->format('Y-m-d') }})
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
                     </div>
+
                     <div>
-                        <label class="block font-bold text-slate-700 mb-1">初期データ参照元の運行日程（任意）</label>
-                        <select name="source_timetable_id" id="field-source-timetable-id"
-                            class="w-full rounded-lg border-slate-300 text-xs">
-                            <option value="">参照なし（空マップから作成）</option>
-                            @foreach($timetables as $tt)
-                                <option value="{{ $tt->id }}">
-                                    {{ $tt->festivalEdition?->name }} - {{ $tt->name }} ({{ $tt->target_date?->format('Y-m-d') }})
-                                </option>
-                            @endforeach
-                        </select>
+                        <label for="field-title" class="block text-[11px] font-bold text-slate-700 mb-1">
+                            マップタイトル <span class="text-red-500">*</span>
+                        </label>
+                        <input type="text" name="title" id="field-title" required maxlength="120"
+                            placeholder="例: 第34回 保土ケ谷宿場まつり 来場者ガイドマップ"
+                            class="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition">
+                    </div>
+
+                    <div>
+                        <label for="field-subtitle" class="block text-[11px] font-bold text-slate-700 mb-1">サブタイトル / 開催日時案内</label>
+                        <input type="text" name="subtitle" id="field-subtitle" maxlength="200"
+                            value="2026年10月11日(日)・12日(月・祝) 11:00〜17:00（通行止め 10:00〜18:00）"
+                            class="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition">
+                    </div>
+
+                    <div class="p-3 rounded-xl bg-slate-50/70 border border-slate-200/80 space-y-2">
+                        <div class="text-[11px] font-extrabold text-slate-600 flex items-center gap-1">
+                            <span>🖨️</span>
+                            <span>印刷・デザイン設定</span>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                            <div>
+                                <label for="field-status" class="block text-[11px] font-bold text-slate-700 mb-1">ステータス</label>
+                                <select name="status" id="field-status"
+                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition cursor-pointer">
+                                    @foreach($statuses as $st)
+                                        <option value="{{ $st->value }}">{{ $st->label() }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label for="field-paper-size" class="block text-[11px] font-bold text-slate-700 mb-1">用紙サイズ</label>
+                                <select name="paper_size" id="field-paper-size"
+                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition cursor-pointer">
+                                    @foreach($paperSizes as $ps)
+                                        <option value="{{ $ps->value }}">{{ $ps->label() }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label for="field-layout-template" class="block text-[11px] font-bold text-slate-700 mb-1">印刷レイアウト</label>
+                                <select name="layout_template" id="field-layout-template"
+                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition cursor-pointer">
+                                    @foreach($layouts as $lt)
+                                        <option value="{{ $lt->value }}">{{ $lt->label() }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label for="field-theme-style" class="block text-[11px] font-bold text-slate-700 mb-1">デザイン意匠</label>
+                                <select name="theme_style" id="field-theme-style"
+                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition cursor-pointer">
+                                    @foreach($themeStyles as $ts)
+                                        <option value="{{ $ts->value }}">{{ $ts->label() }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="field-credit-text" class="block text-[11px] font-bold text-slate-700 mb-1">主催クレジット表記</label>
+                            <input type="text" name="credit_text" id="field-credit-text" maxlength="150"
+                                value="主催：保土ケ谷宿場まつり実行委員会・保土ケ谷駅西口商店街"
+                                class="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition">
+                        </div>
+                        <div>
+                            <label for="field-footer-note" class="block text-[11px] font-bold text-slate-700 mb-1">右下フッター注記</label>
+                            <input type="text" name="footer_note" id="field-footer-note" maxlength="255"
+                                placeholder="例: ※内容は変更になる場合があります"
+                                class="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition">
+                        </div>
                     </div>
                 </div>
 
-                <div>
-                    <label class="block font-bold text-slate-700 mb-1">マップタイトル <span class="text-red-500">*</span></label>
-                    <input type="text" name="title" id="field-title" required maxlength="120"
-                        placeholder="例: 第34回 保土ケ谷宿場まつり 来場者ガイドマップ"
-                        class="w-full rounded-lg border-slate-300 text-xs">
-                </div>
-
-                <div>
-                    <label class="block font-bold text-slate-700 mb-1">サブタイトル / 開催日時案内</label>
-                    <input type="text" name="subtitle" id="field-subtitle" maxlength="200"
-                        value="2026年10月11日(日)・12日(月・祝) 11:00〜17:00（通行止め 10:00〜18:00）"
-                        class="w-full rounded-lg border-slate-300 text-xs">
-                </div>
-
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">ステータス</label>
-                        <select name="status" id="field-status" class="w-full rounded-lg border-slate-300 text-xs">
-                            @foreach($statuses as $st)
-                                <option value="{{ $st->value }}">{{ $st->label() }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">用紙サイズ</label>
-                        <select name="paper_size" id="field-paper-size" class="w-full rounded-lg border-slate-300 text-xs">
-                            @foreach($paperSizes as $ps)
-                                <option value="{{ $ps->value }}">{{ $ps->label() }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">印刷レイアウト</label>
-                        <select name="layout_template" id="field-layout-template" class="w-full rounded-lg border-slate-300 text-xs">
-                            @foreach($layouts as $lt)
-                                <option value="{{ $lt->value }}">{{ $lt->label() }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">デザイン意匠</label>
-                        <select name="theme_style" id="field-theme-style" class="w-full rounded-lg border-slate-300 text-xs">
-                            @foreach($themeStyles as $ts)
-                                <option value="{{ $ts->value }}">{{ $ts->label() }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">主催クレジット表記</label>
-                        <input type="text" name="credit_text" id="field-credit-text" maxlength="150"
-                            value="主催：保土ケ谷宿場まつり実行委員会・保土ケ谷駅西口商店街"
-                            class="w-full rounded-lg border-slate-300 text-xs">
-                    </div>
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">右下フッター注記</label>
-                        <input type="text" name="footer_note" id="field-footer-note" maxlength="255"
-                            placeholder="例: ※内容は変更になる場合があります"
-                            class="w-full rounded-lg border-slate-300 text-xs">
-                    </div>
-                </div>
-
-                <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                    <button type="button" class="js-close-visitor-map-modal px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 font-bold hover:bg-slate-50 cursor-pointer">
+                <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+                    <button type="button" class="js-close-visitor-map-modal px-3.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 font-bold hover:bg-slate-100 transition cursor-pointer">
                         キャンセル
                     </button>
                     <button type="submit" id="btn-submit-visitor-map"
-                        class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">
+                        class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs transition cursor-pointer">
                         保存して作成
                     </button>
                 </div>

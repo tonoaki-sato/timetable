@@ -54,7 +54,7 @@ export function initEditorModals(state, setStatus) {
                 cb.type = 'checkbox';
                 cb.checked = true;
                 cb.value = item.key;
-                cb.className = 'js-sync-diff-checkbox rounded border-slate-300';
+                cb.className = 'js-sync-diff-checkbox h-3.5 w-3.5 rounded border border-slate-300 accent-indigo-600 cursor-pointer';
 
                 const badge = document.createElement('span');
                 badge.className = 'px-1.5 py-0.5 rounded font-bold text-[10px] shrink-0 bg-indigo-50 text-indigo-700 border border-indigo-200';

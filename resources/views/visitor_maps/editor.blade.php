@@ -124,10 +124,10 @@
             <div id="left-panel-spots" class="space-y-2">
                 <div class="flex items-center gap-1.5">
                     <input type="text" id="spot-search-input" placeholder="🔍 店名・番号・ブース検索..."
-                        class="flex-1 rounded-lg border-slate-300 text-xs py-1 px-2">
+                        class="flex-1 min-w-0 px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition">
                     @if($canEdit)
                         <button type="button" id="btn-add-spot"
-                            class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shrink-0 cursor-pointer">
+                            class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shrink-0 transition cursor-pointer">
                             ＋追加
                         </button>
                     @endif
@@ -138,16 +138,17 @@
             <!-- タブ2: 施設一覧 -->
             <div id="left-panel-facilities" class="hidden space-y-2">
                 @if($canEdit)
-                    <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5">
-                        <div class="font-bold text-slate-700">施設ピンを追加（現在表示面）</div>
+                    <div class="p-2.5 rounded-xl bg-slate-50/80 border border-slate-200 space-y-2">
+                        <label for="new-facility-kind" class="block text-[11px] font-bold text-slate-700">施設ピンを追加（現在表示面）</label>
                         <div class="flex items-center gap-1.5">
-                            <select id="new-facility-kind" class="flex-1 rounded-lg border-slate-300 text-xs py-1">
+                            <select id="new-facility-kind"
+                                class="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition cursor-pointer">
                                 @foreach($editorData['options']['facility_kinds'] as $fk)
                                     <option value="{{ $fk['value'] }}">{{ $fk['badge'] }} {{ $fk['label'] }}</option>
                                 @endforeach
                             </select>
                             <button type="button" id="btn-add-facility"
-                                class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shrink-0 cursor-pointer">
+                                class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shrink-0 transition cursor-pointer">
                                 配置
                             </button>
                         </div>
@@ -160,13 +161,15 @@
             <div id="left-panel-categories" class="hidden space-y-2">
                 <div id="categories-list-container" class="space-y-1.5 max-h-[540px] overflow-y-auto"></div>
                 @if($canEdit)
-                    <form id="form-add-category" class="p-2 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5">
-                        <div class="font-bold text-slate-700">カテゴリ追加</div>
+                    <form id="form-add-category" class="p-2.5 rounded-xl bg-slate-50/80 border border-slate-200 space-y-2">
+                        <label for="new-cat-name" class="block text-[11px] font-bold text-slate-700">カテゴリ追加</label>
                         <div class="flex items-center gap-1.5">
-                            <input type="text" id="new-cat-name" placeholder="カテゴリ名" required class="flex-1 rounded-lg border-slate-300 text-xs py-1">
-                            <input type="color" id="new-cat-color" value="#0D9488" class="w-8 h-7 rounded border border-slate-300 cursor-pointer">
+                            <input type="text" id="new-cat-name" placeholder="カテゴリ名" required
+                                class="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition">
+                            <input type="color" id="new-cat-color" value="#0D9488" aria-label="カテゴリ色"
+                                class="w-9 h-8 p-0.5 rounded-lg border border-slate-300 bg-white cursor-pointer shrink-0">
                         </div>
-                        <button type="submit" class="w-full py-1 rounded-lg bg-slate-800 text-white font-bold cursor-pointer">追加する</button>
+                        <button type="submit" class="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-bold transition cursor-pointer">追加する</button>
                     </form>
                 @endif
             </div>
@@ -205,142 +208,200 @@
             </section>
 
             <!-- 下段：選択アイテム横長インスペクタ＋カードプレビュー -->
-            <section id="editor-inspector-panel" class="bg-white rounded-xl border border-slate-200 shadow-2xs p-3 text-xs">
-                <div id="inspector-empty" class="py-4 text-center text-slate-400">
-                    左の一覧または地図上のピン・施設をクリックすると、ここに詳細編集フォームが表示されます。
+            <section id="editor-inspector-panel" class="bg-white rounded-xl border border-slate-200 shadow-xs p-4 text-xs">
+                <div id="inspector-empty" class="py-6 px-4 text-center space-y-1.5">
+                    <div class="text-xl">📍</div>
+                    <div class="text-xs font-bold text-slate-600">
+                        左の一覧または地図上のピン・施設をクリックすると、ここに詳細編集フォームが表示されます。
+                    </div>
+                    <div class="text-[11px] text-slate-400">
+                        クリックで選択 ／ 矢印キーで微調整 ／ Alt押下で吸着解除
+                    </div>
                 </div>
 
                 <!-- スポットインスペクタ -->
-                <form id="inspector-spot-form" class="hidden space-y-2.5">
-                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                <form id="inspector-spot-form" class="hidden space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80">
                         <div class="flex items-center gap-2">
-                            <span class="font-extrabold text-slate-900">ピン <span id="insp-spot-badge" class="font-mono text-indigo-700">#1</span></span>
-                            <span id="insp-booth-badge" class="px-1.5 py-0.5 rounded bg-slate-100 font-mono text-[11px] text-slate-700">-</span>
+                            <span id="insp-spot-pin-dot"
+                                class="w-6 h-6 rounded-full bg-indigo-600 text-white font-extrabold text-[11px] inline-flex items-center justify-center shadow-2xs shrink-0">1</span>
+                            <span class="font-extrabold text-sm text-slate-900">ピン <span id="insp-spot-badge" class="font-mono text-indigo-700">#1</span></span>
+                            <span id="insp-booth-badge" class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 font-mono text-[11px] text-slate-700">-</span>
                         </div>
-                        <span id="insp-spot-coords" class="font-mono text-[11px] text-slate-500">X: - / Y: -</span>
+                        <span id="insp-spot-coords" class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 font-mono text-[11px] text-slate-600">X: - / Y: -</span>
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
-                        <!-- 左列：基本配置 -->
-                        <div class="md:col-span-4 space-y-2">
-                            <div class="grid grid-cols-2 gap-2">
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-stretch">
+                        <!-- 左列：基本配置・分類 -->
+                        <div class="md:col-span-5 rounded-xl bg-slate-50/70 border border-slate-200/80 p-3 space-y-2.5">
+                            <div class="text-[11px] font-extrabold text-slate-600 flex items-center gap-1">
+                                <span>📍</span>
+                                <span>基本配置・分類</span>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2.5">
                                 <div>
-                                    <label class="block font-bold text-slate-700 mb-0.5">掲載面</label>
-                                    <select id="insp-map-section" class="w-full rounded-lg border-slate-300 text-xs py-1">
+                                    <label for="insp-map-section" class="block text-[11px] font-bold text-slate-700 mb-1">掲載面</label>
+                                    <select id="insp-map-section"
+                                        class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition cursor-pointer">
                                         <option value="north">表面：北側</option>
                                         <option value="south">裏面：南側</option>
                                     </select>
                                 </div>
                                 <div>
-                                    <label class="block font-bold text-slate-700 mb-0.5">ピン番号</label>
-                                    <input type="number" id="insp-pin-number" min="1" max="999" class="w-full rounded-lg border-slate-300 text-xs py-1 font-mono">
+                                    <label for="insp-pin-number" class="block text-[11px] font-bold text-slate-700 mb-1">ピン番号</label>
+                                    <input type="number" id="insp-pin-number" min="1" max="999"
+                                        class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition">
                                 </div>
                             </div>
 
                             <div>
-                                <label class="block font-bold text-slate-700 mb-0.5">カテゴリ色分け</label>
-                                <select id="insp-category-id" class="w-full rounded-lg border-slate-300 text-xs py-1"></select>
+                                <label for="insp-category-id" class="block text-[11px] font-bold text-slate-700 mb-1">カテゴリ色分け</label>
+                                <select id="insp-category-id"
+                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition cursor-pointer"></select>
                             </div>
 
                             <div>
-                                <label class="block font-bold text-slate-700 mb-0.5">店舗・スポット名</label>
-                                <input type="text" id="insp-name" maxlength="100" required class="w-full rounded-lg border-slate-300 text-xs py-1">
+                                <label for="insp-name" class="block text-[11px] font-bold text-slate-700 mb-1">
+                                    店舗・スポット名 <span class="text-red-500">*</span>
+                                </label>
+                                <input type="text" id="insp-name" maxlength="100" required placeholder="例: 焼き鳥 ほづみ"
+                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition">
                             </div>
                         </div>
 
-                        <!-- 中央列：紹介文＆表示オプション -->
-                        <div class="md:col-span-5 space-y-2">
-                            <div>
-                                <label class="block font-bold text-slate-700 mb-0.5">小分類 / エリア（任意）</label>
-                                <input type="text" id="insp-sub-category" maxlength="60" class="w-full rounded-lg border-slate-300 text-xs py-1">
+                        <!-- 右列：掲載テキスト＆表示オプション -->
+                        <div class="md:col-span-7 rounded-xl bg-slate-50/70 border border-slate-200/80 p-3 space-y-2.5">
+                            <div class="text-[11px] font-extrabold text-slate-600 flex items-center gap-1">
+                                <span>📝</span>
+                                <span>掲載テキスト・表示オプション</span>
                             </div>
 
                             <div>
-                                <label class="block font-bold text-slate-700 mb-0.5">紹介文・取扱品目（カード2行目）</label>
-                                <textarea id="insp-description" rows="2" maxlength="500" class="w-full rounded-lg border-slate-300 text-xs py-1"></textarea>
+                                <label for="insp-sub-category" class="block text-[11px] font-bold text-slate-700 mb-1">小分類 / エリア（任意）</label>
+                                <input type="text" id="insp-sub-category" maxlength="60" placeholder="例: A列 東側歩道 / 飲食"
+                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition">
                             </div>
 
-                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-2 rounded-lg bg-slate-50 border border-slate-200">
-                                <label class="flex items-center gap-1 cursor-pointer">
-                                    <input type="checkbox" id="insp-show-on-map" class="rounded border-slate-300">
-                                    <span>ピン表示</span>
-                                </label>
-                                <label class="flex items-center gap-1 cursor-pointer">
-                                    <input type="checkbox" id="insp-show-in-cards" class="rounded border-slate-300">
-                                    <span>カード掲載</span>
-                                </label>
-                                <label class="flex items-center gap-1 cursor-pointer text-red-700 font-bold">
-                                    <input type="checkbox" id="insp-is-cancelled" class="rounded border-slate-300">
-                                    <span>当日休止</span>
-                                </label>
-                                <label class="flex items-center gap-1 cursor-pointer">
-                                    <input type="checkbox" id="insp-show-leader" class="rounded border-slate-300">
-                                    <span>引き出し線</span>
-                                </label>
-                            </div>
-                        </div>
-
-                        <!-- 右列：仕上がりプレビュー＆操作ボタン -->
-                        <div class="md:col-span-3 space-y-2.5 flex flex-col justify-between">
                             <div>
-                                <div class="text-[11px] font-bold text-slate-500 mb-1">カード仕上がりイメージ</div>
-                                <div id="insp-card-preview" class="rounded-lg border px-2.5 py-2">
-                                    <div id="insp-card-preview-title" class="font-extrabold text-xs truncate"></div>
-                                    <div id="insp-card-preview-desc" class="text-[11px] truncate mt-0.5"></div>
+                                <label for="insp-description" class="block text-[11px] font-bold text-slate-700 mb-1">紹介文・取扱品目（カード2行目）</label>
+                                <textarea id="insp-description" rows="2" maxlength="500" placeholder="例: 炭火やきとり・生ビール"
+                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition resize-y"></textarea>
+                            </div>
+
+                            <div>
+                                <div class="block text-[11px] font-bold text-slate-700 mb-1.5">表示オプション</div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <label for="insp-show-on-map"
+                                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold whitespace-nowrap shrink-0 cursor-pointer hover:border-indigo-300 hover:bg-indigo-50/40 has-[:checked]:border-indigo-400 has-[:checked]:bg-indigo-50 has-[:checked]:text-indigo-900 transition select-none">
+                                        <input type="checkbox" id="insp-show-on-map" class="h-3.5 w-3.5 rounded border border-slate-300 accent-indigo-600 shrink-0">
+                                        <span class="whitespace-nowrap">ピン表示</span>
+                                    </label>
+                                    <label for="insp-show-in-cards"
+                                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold whitespace-nowrap shrink-0 cursor-pointer hover:border-indigo-300 hover:bg-indigo-50/40 has-[:checked]:border-indigo-400 has-[:checked]:bg-indigo-50 has-[:checked]:text-indigo-900 transition select-none">
+                                        <input type="checkbox" id="insp-show-in-cards" class="h-3.5 w-3.5 rounded border border-slate-300 accent-indigo-600 shrink-0">
+                                        <span class="whitespace-nowrap">カード掲載</span>
+                                    </label>
+                                    <label for="insp-is-cancelled"
+                                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white text-red-700 font-bold whitespace-nowrap shrink-0 cursor-pointer hover:border-red-300 hover:bg-red-50/40 has-[:checked]:border-red-400 has-[:checked]:bg-red-50 has-[:checked]:text-red-800 transition select-none">
+                                        <input type="checkbox" id="insp-is-cancelled" class="h-3.5 w-3.5 rounded border border-red-300 accent-red-600 shrink-0">
+                                        <span class="whitespace-nowrap">当日休止</span>
+                                    </label>
+                                    <label for="insp-show-leader"
+                                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold whitespace-nowrap shrink-0 cursor-pointer hover:border-indigo-300 hover:bg-indigo-50/40 has-[:checked]:border-indigo-400 has-[:checked]:bg-indigo-50 has-[:checked]:text-indigo-900 transition select-none">
+                                        <input type="checkbox" id="insp-show-leader" class="h-3.5 w-3.5 rounded border border-slate-300 accent-indigo-600 shrink-0">
+                                        <span class="whitespace-nowrap">引き出し線</span>
+                                    </label>
                                 </div>
                             </div>
-
-                            @if($canEdit)
-                                <div class="flex items-center justify-between gap-2 pt-1">
-                                    <button type="button" id="btn-delete-spot"
-                                        class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold cursor-pointer">
-                                        削除
-                                    </button>
-                                    <button type="submit"
-                                        class="flex-1 px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">
-                                        変更を保存
-                                    </button>
-                                </div>
-                            @endif
                         </div>
+                    </div>
+
+                    <!-- 下段：印刷実寸相当のカード仕上がりイメージ＆操作ボタン -->
+                    <div class="rounded-xl bg-slate-50/70 border border-slate-200/80 p-3 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                        <div class="min-w-0 space-y-1.5">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-[11px] font-extrabold text-slate-600 inline-flex items-center gap-1">
+                                    <span>👁️</span>
+                                    <span>カード仕上がりイメージ</span>
+                                </span>
+                                <span id="insp-card-preview-spec"
+                                    class="px-2 py-0.5 rounded bg-amber-100/80 border border-amber-300/70 font-mono text-[10px] font-bold text-amber-900 whitespace-nowrap">
+                                    実寸目安
+                                </span>
+                            </div>
+                            <div class="inline-block max-w-full overflow-x-auto rounded-lg bg-[#FBF7EC] border border-[#DEC99B] p-2.5">
+                                <div id="insp-card-preview" class="rounded-[6px] border bg-white px-2.5 py-1.5 shadow-2xs flex flex-col justify-center box-border max-w-full">
+                                    <div id="insp-card-preview-title" class="font-extrabold truncate leading-tight"></div>
+                                    <div id="insp-card-preview-desc" class="truncate leading-tight mt-0.5"></div>
+                                </div>
+                            </div>
+                            <p class="text-[10px] text-slate-500">設定中の用紙サイズ・列数に応じた印刷実寸相当（96dpi基準）で表示します。</p>
+                        </div>
+
+                        @if($canEdit)
+                            <div class="flex items-center justify-end gap-2.5 shrink-0">
+                                <button type="button" id="btn-delete-spot"
+                                    class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold whitespace-nowrap shrink-0 transition cursor-pointer">
+                                    <span>🗑️</span>
+                                    <span>削除</span>
+                                </button>
+                                <button type="submit"
+                                    class="inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs whitespace-nowrap shrink-0 transition cursor-pointer">
+                                    <span>💾</span>
+                                    <span>変更を保存</span>
+                                </button>
+                            </div>
+                        @endif
                     </div>
                 </form>
 
                 <!-- 施設インスペクタ -->
-                <form id="inspector-facility-form" class="hidden space-y-2.5">
-                    <div class="flex items-center justify-between border-b border-slate-100 pb-2">
-                        <span class="font-extrabold text-slate-900">施設アイコン編集</span>
-                        <span id="insp-fac-coords" class="font-mono text-[11px] text-slate-500">X: - / Y: -</span>
+                <form id="inspector-facility-form" class="hidden space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80">
+                        <div class="flex items-center gap-2">
+                            <span id="insp-fac-badge-dot" class="px-2 py-0.5 rounded bg-teal-700 text-white font-extrabold text-[11px] shrink-0">施設</span>
+                            <span class="font-extrabold text-sm text-slate-900">施設アイコン編集</span>
+                        </div>
+                        <span id="insp-fac-coords" class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 font-mono text-[11px] text-slate-600">X: - / Y: -</span>
                     </div>
-                    <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-                        <div class="md:col-span-3">
-                            <label class="block font-bold text-slate-700 mb-0.5">施設種別</label>
-                            <select id="insp-fac-kind" class="w-full rounded-lg border-slate-300 text-xs py-1">
-                                @foreach($editorData['options']['facility_kinds'] as $fk)
-                                    <option value="{{ $fk['value'] }}">{{ $fk['badge'] }} {{ $fk['label'] }}</option>
-                                @endforeach
-                            </select>
+                    <div class="rounded-xl bg-slate-50/70 border border-slate-200/80 p-3 space-y-3">
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+                            <div class="md:col-span-4">
+                                <label for="insp-fac-kind" class="block text-[11px] font-bold text-slate-700 mb-1">施設種別</label>
+                                <select id="insp-fac-kind"
+                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition cursor-pointer">
+                                    @foreach($editorData['options']['facility_kinds'] as $fk)
+                                        <option value="{{ $fk['value'] }}">{{ $fk['badge'] }} {{ $fk['label'] }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="md:col-span-5">
+                                <label for="insp-fac-label" class="block text-[11px] font-bold text-slate-700 mb-1">表示ラベル</label>
+                                <input type="text" id="insp-fac-label" maxlength="80" placeholder="例: 運営本部・救護"
+                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition">
+                            </div>
+                            <div class="md:col-span-3">
+                                <label for="insp-fac-section" class="block text-[11px] font-bold text-slate-700 mb-1">掲載面</label>
+                                <select id="insp-fac-section"
+                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition cursor-pointer">
+                                    <option value="north">表面：北側</option>
+                                    <option value="south">裏面：南側</option>
+                                </select>
+                            </div>
                         </div>
-                        <div class="md:col-span-4">
-                            <label class="block font-bold text-slate-700 mb-0.5">表示ラベル</label>
-                            <input type="text" id="insp-fac-label" maxlength="80" class="w-full rounded-lg border-slate-300 text-xs py-1">
-                        </div>
-                        <div class="md:col-span-2">
-                            <label class="block font-bold text-slate-700 mb-0.5">掲載面</label>
-                            <select id="insp-fac-section" class="w-full rounded-lg border-slate-300 text-xs py-1">
-                                <option value="north">表面：北側</option>
-                                <option value="south">裏面：南側</option>
-                            </select>
-                        </div>
+
                         @if($canEdit)
-                            <div class="md:col-span-3 flex items-center justify-end gap-2">
+                            <div class="flex items-center justify-end gap-2.5 pt-2.5 border-t border-slate-200/80">
                                 <button type="button" id="btn-delete-facility"
-                                    class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold cursor-pointer">
-                                    削除
+                                    class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold whitespace-nowrap shrink-0 transition cursor-pointer">
+                                    <span>🗑️</span>
+                                    <span>削除</span>
                                 </button>
                                 <button type="submit"
-                                    class="flex-1 px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">
-                                    施設を保存
+                                    class="inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs whitespace-nowrap shrink-0 transition cursor-pointer">
+                                    <span>💾</span>
+                                    <span>施設を保存</span>
                                 </button>
                             </div>
                         @endif
@@ -361,8 +422,9 @@
             </div>
             <div class="p-5 space-y-3">
                 <div class="flex flex-wrap items-center gap-2">
-                    <label class="font-bold text-slate-700">参照元運行日程:</label>
-                    <select id="sync-timetable-select" class="flex-1 rounded-lg border-slate-300 text-xs">
+                    <label for="sync-timetable-select" class="font-bold text-slate-700">参照元運行日程:</label>
+                    <select id="sync-timetable-select"
+                        class="flex-1 min-w-0 px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition cursor-pointer">
                         @foreach($timetables as $tt)
                             <option value="{{ $tt->id }}" @selected($visitorMap->source_timetable_id === $tt->id)>
                                 {{ $tt->name }} ({{ $tt->target_date?->format('Y-m-d') }})
@@ -370,23 +432,23 @@
                         @endforeach
                     </select>
                     <button type="button" id="btn-refresh-sync-diff"
-                        class="px-3 py-1.5 rounded-lg bg-slate-800 text-white font-bold cursor-pointer">
+                        class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-bold transition cursor-pointer">
                         差分を再計算
                     </button>
                 </div>
 
-                <label class="flex items-center gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 font-semibold cursor-pointer">
-                    <input type="checkbox" id="sync-protect-manual" checked class="rounded border-amber-400">
+                <label for="sync-protect-manual" class="flex items-center gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 font-semibold cursor-pointer">
+                    <input type="checkbox" id="sync-protect-manual" checked class="h-3.5 w-3.5 rounded border border-amber-400 accent-amber-600 cursor-pointer">
                     <span>手動で編集した紹介文・ラベル表記を保護する（位置移動・キャンセルのみ反映）</span>
                 </label>
 
                 <div id="sync-diff-summary" class="text-slate-600 font-semibold">読み込み中...</div>
                 <div id="sync-diff-list" class="max-h-72 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100"></div>
 
-                <div class="flex items-center justify-end gap-2 pt-2">
-                    <button type="button" class="js-close-editor-modal px-3 py-1.5 rounded-lg border border-slate-300 font-bold cursor-pointer">閉じる</button>
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" class="js-close-editor-modal px-3.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold transition cursor-pointer">閉じる</button>
                     <button type="button" id="btn-apply-sync-diff"
-                        class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">
+                        class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs transition cursor-pointer">
                         チェックした変更を取り込む
                     </button>
                 </div>
@@ -405,8 +467,9 @@
             </div>
             <form id="form-base-map-upload" class="p-5 space-y-3">
                 <div>
-                    <label class="block font-bold text-slate-700 mb-1">ベースマップ方式</label>
-                    <select id="bm-source-select" name="base_map_source" class="w-full rounded-lg border-slate-300 text-xs">
+                    <label for="bm-source-select" class="block text-[11px] font-bold text-slate-700 mb-1">ベースマップ方式</label>
+                    <select id="bm-source-select" name="base_map_source"
+                        class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition cursor-pointer">
                         <option value="builtin">内蔵デフォルメSVG（旧東海道・宿場町デザイン）</option>
                         <option value="custom_upload">独自アップロード画像（SVG / PNG / JPEG）</option>
                     </select>
@@ -414,37 +477,41 @@
 
                 <div id="bm-custom-files-group" class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
                     <div>
-                        <label class="block font-bold text-slate-700 mb-1">表面（北側）独自マップ</label>
-                        <input type="file" name="north_base_map_file" accept=".svg,.png,.jpg,.jpeg" class="w-full text-[11px]">
+                        <label for="north-base-map-file" class="block text-[11px] font-bold text-slate-700 mb-1">表面（北側）独自マップ</label>
+                        <input id="north-base-map-file" type="file" name="north_base_map_file" accept=".svg,.png,.jpg,.jpeg"
+                            class="block w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1 file:px-2.5 file:rounded-md file:border file:border-slate-300 file:text-[11px] file:font-bold file:bg-white file:text-slate-700 hover:file:bg-slate-100 file:cursor-pointer cursor-pointer">
                     </div>
                     <div>
-                        <label class="block font-bold text-slate-700 mb-1">裏面（南側）独自マップ</label>
-                        <input type="file" name="south_base_map_file" accept=".svg,.png,.jpg,.jpeg" class="w-full text-[11px]">
+                        <label for="south-base-map-file" class="block text-[11px] font-bold text-slate-700 mb-1">裏面（南側）独自マップ</label>
+                        <input id="south-base-map-file" type="file" name="south_base_map_file" accept=".svg,.png,.jpg,.jpeg"
+                            class="block w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1 file:px-2.5 file:rounded-md file:border file:border-slate-300 file:text-[11px] file:font-bold file:bg-white file:text-slate-700 hover:file:bg-slate-100 file:cursor-pointer cursor-pointer">
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-amber-50/60 border border-amber-200">
                     <div>
-                        <label class="block font-bold text-slate-700 mb-1">北側「宿場ちゃん」画像差替</label>
-                        <input type="file" name="north_emblem_file" accept=".svg,.png,.jpg,.jpeg" class="w-full text-[11px]">
-                        <label class="flex items-center gap-1 mt-1 text-[11px] text-slate-600 cursor-pointer">
-                            <input type="checkbox" name="reset_north_emblem" value="1">
+                        <label for="north-emblem-file" class="block text-[11px] font-bold text-slate-700 mb-1">北側「宿場ちゃん」画像差替</label>
+                        <input id="north-emblem-file" type="file" name="north_emblem_file" accept=".svg,.png,.jpg,.jpeg"
+                            class="block w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1 file:px-2.5 file:rounded-md file:border file:border-slate-300 file:text-[11px] file:font-bold file:bg-white file:text-slate-700 hover:file:bg-slate-100 file:cursor-pointer cursor-pointer">
+                        <label class="flex items-center gap-1.5 mt-1.5 text-[11px] text-slate-700 cursor-pointer">
+                            <input type="checkbox" name="reset_north_emblem" value="1" class="h-3.5 w-3.5 rounded border border-slate-300 accent-indigo-600 cursor-pointer">
                             <span>内蔵ベクターに戻す</span>
                         </label>
                     </div>
                     <div>
-                        <label class="block font-bold text-slate-700 mb-1">南側「宿場くん」画像差替</label>
-                        <input type="file" name="south_emblem_file" accept=".svg,.png,.jpg,.jpeg" class="w-full text-[11px]">
-                        <label class="flex items-center gap-1 mt-1 text-[11px] text-slate-600 cursor-pointer">
-                            <input type="checkbox" name="reset_south_emblem" value="1">
+                        <label for="south-emblem-file" class="block text-[11px] font-bold text-slate-700 mb-1">南側「宿場くん」画像差替</label>
+                        <input id="south-emblem-file" type="file" name="south_emblem_file" accept=".svg,.png,.jpg,.jpeg"
+                            class="block w-full text-[11px] text-slate-600 file:mr-2.5 file:py-1 file:px-2.5 file:rounded-md file:border file:border-slate-300 file:text-[11px] file:font-bold file:bg-white file:text-slate-700 hover:file:bg-slate-100 file:cursor-pointer cursor-pointer">
+                        <label class="flex items-center gap-1.5 mt-1.5 text-[11px] text-slate-700 cursor-pointer">
+                            <input type="checkbox" name="reset_south_emblem" value="1" class="h-3.5 w-3.5 rounded border border-slate-300 accent-indigo-600 cursor-pointer">
                             <span>内蔵ベクターに戻す</span>
                         </label>
                     </div>
                 </div>
 
                 <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                    <button type="button" class="js-close-editor-modal px-3 py-1.5 rounded-lg border border-slate-300 font-bold cursor-pointer">キャンセル</button>
-                    <button type="submit" class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">反映して保存</button>
+                    <button type="button" class="js-close-editor-modal px-3.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold transition cursor-pointer">キャンセル</button>
+                    <button type="submit" class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs transition cursor-pointer">反映して保存</button>
                 </div>
             </form>
         </div>
