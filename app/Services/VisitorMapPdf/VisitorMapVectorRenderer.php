@@ -20,6 +20,7 @@ class VisitorMapVectorRenderer
     public function __construct(
         protected SvgGeometryParser $svgParser,
         protected PdfMixedTextRenderer $textRenderer,
+        protected VisitorMapPdfShapeHelper $shapeHelper,
     ) {}
 
     /**
@@ -37,6 +38,8 @@ class VisitorMapVectorRenderer
         array $mapRect,
         Collection $spots,
         Collection $facilities,
+        ?string $fallbackFont = null,
+        ?string $fallbackBoldFont = null,
     ): void {
         $ox = (float) $mapRect['x'];
         $oy = (float) $mapRect['y'];
@@ -49,7 +52,7 @@ class VisitorMapVectorRenderer
         $uniformScale = min($scaleX, $scaleY);
 
         // 1. ベースマップ描画（内蔵SVG / カスタムアップロードSVG / カスタムPNG・JPEG）
-        $this->renderBaseMapLayer($canvas, $font, $visitorMap, $section, $ox, $oy, $targetW, $targetH);
+        $this->renderBaseMapLayer($canvas, $font, $visitorMap, $section, $ox, $oy, $targetW, $targetH, $fallbackFont, $fallbackBoldFont);
 
         // 2. 引き出し線・スポット番号丸ピン・ラベル描画
         foreach ($spots as $spot) {
@@ -73,10 +76,11 @@ class VisitorMapVectorRenderer
 
                 $label = $spot->presenter()->effectiveLabel();
                 if ($label !== '') {
-                    $labelW = max(36.0, mb_strwidth($label, 'UTF-8') * 3.8 + 8.0);
-                    $canvas->filled_rectangle($lx - $labelW / 2.0, $ly - 6.0, $labelW, 12.0, $white);
-                    $canvas->rectangle($lx - $labelW / 2.0, $ly - 6.0, $labelW, 12.0, $pinRgb, 0.7);
-                    $this->textRenderer->drawMixedText($canvas, $lx - $labelW / 2.0 + 3.0, $ly - 4.0, mb_strimwidth($label, 0, 16, '…', 'UTF-8'), $font, 6.2, $pinRgb);
+                    $labelText = $this->textRenderer->truncateMixedText($canvas, $label, $font, 6.2, 86.0, $fallbackFont, '…', true, $fallbackBoldFont);
+                    $measuredLabelW = $this->textRenderer->measureMixedTextWidth($canvas, $labelText, $font, 6.2, $fallbackFont, true, $fallbackBoldFont);
+                    $labelW = max(32.0, $measuredLabelW + 8.0);
+                    $this->shapeHelper->drawRoundedRect($canvas, $lx - $labelW / 2.0, $ly - 6.0, $labelW, 12.0, 3.0, $white, $pinRgb, 0.7);
+                    $this->textRenderer->drawMixedTextCentered($canvas, $lx, $ly, $labelText, $font, 6.2, $pinRgb, $fallbackFont, true, $fallbackBoldFont);
                 }
             }
 
@@ -87,7 +91,9 @@ class VisitorMapVectorRenderer
             $numText = (string) $spot->pin_number;
             $fontSize = $spot->pin_number >= 10 ? ($pinRadius * 0.92) : ($pinRadius * 1.02);
             $textW = $canvas->get_text_width($numText, 'Helvetica-Bold', $fontSize);
-            $canvas->text($px - $textW / 2.0, $py - $fontSize * 0.42, $numText, 'Helvetica-Bold', $fontSize, $white);
+            $numBaseline = $canvas->get_font_baseline('Helvetica-Bold', $fontSize);
+            $numY = $py + ($fontSize * 0.718 / 2.0) - $numBaseline;
+            $canvas->text($px - $textW / 2.0, $numY, $numText, 'Helvetica-Bold', $fontSize, $white);
         }
 
         // 3. 施設アイコン（本陣・トイレ・授乳室・救護所など／水道は対象外）
@@ -99,14 +105,19 @@ class VisitorMapVectorRenderer
             $bgRgb = $this->svgParser->hexToRgb((string) ($facility->color_hex ?: $kind->defaultColor()));
             $badgeScale = max(0.7, (float) $facility->scale) * $uniformScale;
 
-            $w = max(18.0, (mb_strlen($badge, 'UTF-8') >= 2 ? 28.0 : 21.0) * $badgeScale);
-            $h = max(14.0, 20.0 * $badgeScale);
+            $w = max(20.0, (mb_strlen($badge, 'UTF-8') >= 2 ? 32.0 : 24.0) * $badgeScale);
+            $h = max(16.0, 24.0 * $badgeScale);
+            $rx = max(2.5, 5.0 * $badgeScale);
 
-            $canvas->filled_rectangle($fx - $w / 2.0 - 0.9, $fy - $h / 2.0 - 0.9, $w + 1.8, $h + 1.8, [1.0, 1.0, 1.0]);
-            $canvas->filled_rectangle($fx - $w / 2.0, $fy - $h / 2.0, $w, $h, $bgRgb);
+            $this->shapeHelper->drawRoundedRect($canvas, $fx - $w / 2.0 - 1.2, $fy - $h / 2.0 - 1.2, $w + 2.4, $h + 2.4, $rx + 0.8, [1.0, 1.0, 1.0], null, 0.0);
+            $this->shapeHelper->drawRoundedRect($canvas, $fx - $w / 2.0, $fy - $h / 2.0, $w, $h, $rx, $bgRgb, null, 0.0);
 
-            $fontSize = max(6.2, 8.2 * $badgeScale);
-            $this->textRenderer->drawMixedText($canvas, $fx - $w / 2.0 + 2.5, $fy - $fontSize * 0.48, $badge, $font, $fontSize, [1.0, 1.0, 1.0]);
+            $fontSize = max(6.8, (mb_strlen($badge, 'UTF-8') >= 2 ? 9.6 : 11.2) * $badgeScale);
+            $measuredBadgeW = $this->textRenderer->measureMixedTextWidth($canvas, $badge, $font, $fontSize, $fallbackFont, true, $fallbackBoldFont);
+            if ($measuredBadgeW > $w - 3.0 && $measuredBadgeW > 0.0) {
+                $fontSize = max(5.8, $fontSize * (($w - 3.0) / $measuredBadgeW));
+            }
+            $this->textRenderer->drawMixedTextCentered($canvas, $fx, $fy, $badge, $font, $fontSize, [1.0, 1.0, 1.0], $fallbackFont, true, $fallbackBoldFont);
         }
     }
 
@@ -115,8 +126,15 @@ class VisitorMapVectorRenderer
      *
      * @param  array{x: float, y: float, width: float, height: float}  $rect
      */
-    public function renderMascotInBox(CPDF $canvas, string $font, VisitorMap $visitorMap, VisitorMapSection $section, array $rect): void
-    {
+    public function renderMascotInBox(
+        CPDF $canvas,
+        string $font,
+        VisitorMap $visitorMap,
+        VisitorMapSection $section,
+        array $rect,
+        ?string $fallbackFont = null,
+        ?string $fallbackBoldFont = null,
+    ): void {
         $customPath = $section === VisitorMapSection::North
             ? $visitorMap->north_emblem_path
             : $visitorMap->south_emblem_path;
@@ -134,7 +152,7 @@ class VisitorMapVectorRenderer
 
         $ext = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION));
         if ($ext === 'svg') {
-            $this->renderSvgFileToRect($canvas, $font, $fullPath, $rect['x'], $rect['y'], $rect['width'], $rect['height']);
+            $this->renderSvgFileToRect($canvas, $font, $fullPath, $rect['x'], $rect['y'], $rect['width'], $rect['height'], $fallbackFont, $fallbackBoldFont);
 
             return;
         }
@@ -151,6 +169,8 @@ class VisitorMapVectorRenderer
         float $oy,
         float $w,
         float $h,
+        ?string $fallbackFont = null,
+        ?string $fallbackBoldFont = null,
     ): void {
         if ($visitorMap->base_map_source === VisitorBaseMapSource::CustomUpload) {
             $path = $section === VisitorMapSection::South && ! empty($visitorMap->custom_south_base_map_path)
@@ -163,7 +183,7 @@ class VisitorMapVectorRenderer
             if (! empty($path) && is_file(public_path($path))) {
                 $fullPath = public_path($path);
                 if (str_contains($mime, 'svg') || str_ends_with(strtolower($path), '.svg')) {
-                    $this->renderSvgFileToRect($canvas, $font, $fullPath, $ox, $oy, $w, $h);
+                    $this->renderSvgFileToRect($canvas, $font, $fullPath, $ox, $oy, $w, $h, $fallbackFont, $fallbackBoldFont);
                 } else {
                     $canvas->image($fullPath, $ox, $oy, $w, $h);
                 }
@@ -179,7 +199,7 @@ class VisitorMapVectorRenderer
         );
 
         if (is_file($builtinPath)) {
-            $this->renderSvgFileToRect($canvas, $font, $builtinPath, $ox, $oy, $w, $h);
+            $this->renderSvgFileToRect($canvas, $font, $builtinPath, $ox, $oy, $w, $h, $fallbackFont, $fallbackBoldFont);
         }
     }
 
@@ -194,6 +214,8 @@ class VisitorMapVectorRenderer
         float $targetY,
         float $targetW,
         float $targetH,
+        ?string $fallbackFont = null,
+        ?string $fallbackBoldFont = null,
     ): void {
         $xml = (string) file_get_contents($svgFullPath);
         if (trim($xml) === '') {
@@ -228,14 +250,20 @@ class VisitorMapVectorRenderer
         $sy = $targetH / $vbH;
         $matrix = [$sx, 0.0, 0.0, $sy, $targetX - $minX * $sx, $targetY - $minY * $sy];
 
-        $this->renderSvgChildren($canvas, $font, $root, $matrix);
+        $this->renderSvgChildren($canvas, $font, $root, $matrix, $fallbackFont, $fallbackBoldFont);
     }
 
     /**
      * @param  array{float, float, float, float, float, float}  $matrix  [a, b, c, d, e, f] 2Dアフィン変換
      */
-    protected function renderSvgChildren(CPDF $canvas, string $font, DOMElement $parent, array $matrix): void
-    {
+    protected function renderSvgChildren(
+        CPDF $canvas,
+        string $font,
+        DOMElement $parent,
+        array $matrix,
+        ?string $fallbackFont = null,
+        ?string $fallbackBoldFont = null,
+    ): void {
         foreach ($parent->childNodes as $child) {
             if (! $child instanceof DOMElement) {
                 continue;
@@ -245,31 +273,35 @@ class VisitorMapVectorRenderer
             $localMatrix = $this->multiplyMatrices($matrix, $this->parseTransform($child->getAttribute('transform')));
 
             if ($tag === 'g') {
-                $this->renderSvgChildren($canvas, $font, $child, $localMatrix);
+                $this->renderSvgChildren($canvas, $font, $child, $localMatrix, $fallbackFont, $fallbackBoldFont);
 
                 continue;
             }
 
             $fill = $this->svgParser->parseSvgColor($child->getAttribute('fill') ?: null);
             $stroke = $this->svgParser->parseSvgColor($child->getAttribute('stroke') ?: null);
-            $strokeWidth = max(0.3, (float) ($child->getAttribute('stroke-width') ?: 0.8)) * $this->approxScale($localMatrix);
+            $scale = $this->approxScale($localMatrix);
+            $strokeWidth = max(0.3, (float) ($child->getAttribute('stroke-width') ?: 0.8)) * $scale;
+            $dashAttr = trim($child->getAttribute('stroke-dasharray'));
+            $dashStyle = $dashAttr !== ''
+                ? array_values(array_map(fn (string $v): float => max(0.6, (float) $v * $scale), preg_split('/[\s,]+/', $dashAttr) ?: [6, 4]))
+                : [];
 
             if ($tag === 'rect') {
                 $x = (float) $child->getAttribute('x');
                 $y = (float) $child->getAttribute('y');
                 $w = (float) $child->getAttribute('width');
                 $h = (float) $child->getAttribute('height');
-                $pts = [
-                    ...$this->applyMatrix($localMatrix, $x, $y),
-                    ...$this->applyMatrix($localMatrix, $x + $w, $y),
-                    ...$this->applyMatrix($localMatrix, $x + $w, $y + $h),
-                    ...$this->applyMatrix($localMatrix, $x, $y + $h),
-                ];
+                $rawRx = (float) ($child->getAttribute('rx') ?: 0.0);
+                $rawRy = (float) ($child->getAttribute('ry') ?: 0.0);
+                $rx = $rawRx > 0.0 ? $rawRx : $rawRy;
+                $ry = $rawRy > 0.0 ? $rawRy : $rawRx;
+                $pts = $this->shapeHelper->roundedRectPoints($x, $y, $w, $h, $rx, $ry, $localMatrix, 5);
                 if ($fill !== null) {
                     $canvas->polygon($pts, $fill, null, [], true);
                 }
                 if ($stroke !== null) {
-                    $canvas->polygon($pts, $stroke, $strokeWidth, [], false);
+                    $canvas->polygon($pts, $stroke, $strokeWidth, $dashStyle, false);
                 }
             } elseif ($tag === 'circle' || $tag === 'ellipse') {
                 $cx = (float) $child->getAttribute('cx');
@@ -277,12 +309,12 @@ class VisitorMapVectorRenderer
                 $rx = $tag === 'circle' ? (float) $child->getAttribute('r') : (float) $child->getAttribute('rx');
                 $ry = $tag === 'circle' ? $rx : (float) $child->getAttribute('ry');
                 if ($rx > 0 && $ry > 0) {
-                    $pts = $this->ellipseToPolygon($localMatrix, $cx, $cy, $rx, $ry, 18);
+                    $pts = $this->ellipseToPolygon($localMatrix, $cx, $cy, $rx, $ry, 24);
                     if ($fill !== null) {
                         $canvas->polygon($pts, $fill, null, [], true);
                     }
                     if ($stroke !== null) {
-                        $canvas->polygon($pts, $stroke, $strokeWidth, [], false);
+                        $canvas->polygon($pts, $stroke, $strokeWidth, $dashStyle, false);
                     }
                 }
             } elseif ($tag === 'polygon') {
@@ -298,16 +330,15 @@ class VisitorMapVectorRenderer
                         $canvas->polygon($pts, $fill, null, [], true);
                     }
                     if ($stroke !== null) {
-                        $canvas->polygon($pts, $stroke, $strokeWidth, [], false);
+                        $canvas->polygon($pts, $stroke, $strokeWidth, $dashStyle, false);
                     }
                 }
             } elseif ($tag === 'line' && $stroke !== null) {
                 [$x1, $y1] = $this->applyMatrix($localMatrix, (float) $child->getAttribute('x1'), (float) $child->getAttribute('y1'));
                 [$x2, $y2] = $this->applyMatrix($localMatrix, (float) $child->getAttribute('x2'), (float) $child->getAttribute('y2'));
-                $dashAttr = trim($child->getAttribute('stroke-dasharray'));
-                $style = $dashAttr !== '' ? array_map('floatval', preg_split('/[\s,]+/', $dashAttr) ?: [6, 4]) : [];
-                $canvas->line($x1, $y1, $x2, $y2, $stroke, $strokeWidth, $style);
+                $canvas->line($x1, $y1, $x2, $y2, $stroke, $strokeWidth, $dashStyle);
             } elseif ($tag === 'path') {
+                $cap = strtolower(trim($child->getAttribute('stroke-linecap'))) === 'round' ? 'round' : 'butt';
                 $segments = $this->parseQuadraticSvgPath($child->getAttribute('d'));
                 foreach ($segments as $seg) {
                     if (count($seg) < 4) {
@@ -324,7 +355,7 @@ class VisitorMapVectorRenderer
                     }
                     if ($stroke !== null) {
                         for ($i = 0; $i + 3 < count($pts); $i += 2) {
-                            $canvas->line($pts[$i], $pts[$i + 1], $pts[$i + 2], $pts[$i + 3], $stroke, $strokeWidth);
+                            $canvas->line($pts[$i], $pts[$i + 1], $pts[$i + 2], $pts[$i + 3], $stroke, $strokeWidth, $dashStyle, $cap);
                         }
                     }
                 }
@@ -334,18 +365,20 @@ class VisitorMapVectorRenderer
                     $tx = (float) ($child->getAttribute('x') ?: 0.0);
                     $ty = (float) ($child->getAttribute('y') ?: 0.0);
                     $rawSize = max(5.0, (float) ($child->getAttribute('font-size') ?: 11.0));
-                    $fontSize = max(4.2, $rawSize * $this->approxScale($localMatrix));
+                    $fontSize = max(4.2, $rawSize * $scale);
+                    $weightAttr = strtolower(trim($child->getAttribute('font-weight')));
+                    $isBold = $weightAttr === 'bold' || (is_numeric($weightAttr) && (int) $weightAttr >= 700);
                     [$px, $py] = $this->applyMatrix($localMatrix, $tx, $ty);
                     $txtColor = $fill ?? [0.22, 0.25, 0.30];
                     $anchor = strtolower(trim($child->getAttribute('text-anchor')));
                     if ($anchor === 'middle') {
-                        $approxW = $canvas->get_text_width($txt, $font, $fontSize);
+                        $approxW = $this->textRenderer->measureMixedTextWidth($canvas, $txt, $font, $fontSize, $fallbackFont, $isBold, $fallbackBoldFont);
                         $px -= $approxW / 2.0;
                     } elseif ($anchor === 'end') {
-                        $approxW = $canvas->get_text_width($txt, $font, $fontSize);
+                        $approxW = $this->textRenderer->measureMixedTextWidth($canvas, $txt, $font, $fontSize, $fallbackFont, $isBold, $fallbackBoldFont);
                         $px -= $approxW;
                     }
-                    $this->textRenderer->drawMixedText($canvas, $px, $py - $fontSize * 0.85, $txt, $font, $fontSize, $txtColor);
+                    $this->textRenderer->drawMixedTextAtBaseline($canvas, $px, $py, $txt, $font, $fontSize, $txtColor, $fallbackFont, $isBold, $fallbackBoldFont);
                 }
             }
         }

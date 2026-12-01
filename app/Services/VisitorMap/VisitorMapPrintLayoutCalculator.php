@@ -68,7 +68,7 @@ class VisitorMapPrintLayoutCalculator
 
             $footerH = 20.0;
             $topBandH = min($contentH * 0.44, 326.0);
-            $leftPanelW = $contentW * 0.22;
+            $leftPanelW = $contentW * 0.24;
             $gap = 10.0;
             $mapW = $contentW - $leftPanelW - $gap;
 
@@ -95,7 +95,7 @@ class VisitorMapPrintLayoutCalculator
                 ],
                 'map_rect' => [
                     'x' => round($leftPanelW + $gap, 2),
-                    'y' => 0.0,
+                    'y' => round(max(0.0, ($headerH - $mapH) / 2.0), 2),
                     'width' => round($mapW, 2),
                     'height' => round($mapH, 2),
                 ],
@@ -239,7 +239,7 @@ class VisitorMapPrintLayoutCalculator
         $rows = max(1, (int) ceil($count / $cols));
         $cardW = ($width - $gap * max(0, $cols - 1)) / $cols;
         $rawRowH = ($height - $gap * max(0, $rows - 1)) / $rows;
-        $cardH = max(20.0, min(38.0, $rawRowH));
+        $cardH = max(20.0, min(44.0, $rawRowH));
 
         $cards = [];
         foreach ($spots->values() as $idx => $spot) {
