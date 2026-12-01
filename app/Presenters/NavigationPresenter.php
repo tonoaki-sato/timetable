@@ -55,7 +55,9 @@ class NavigationPresenter
             || request()->routeIs('timetables.staff-timeline')
             || request()->routeIs('timetables.logistics-timeline')
             || request()->routeIs('timetables.site-maps.*')
-            || request()->routeIs('timetables.cone-maps.*');
+            || request()->routeIs('timetables.cone-maps.*')
+            || request()->routeIs('visitor-maps.editor')
+            || request()->routeIs('visitor-maps.preview');
     }
 
     /**
@@ -119,8 +121,14 @@ class NavigationPresenter
         return request()->routeIs('goza.applications.*')
             || $this->isLayoutsGroupActive()
             || $this->isMapsGroupActive()
+            || $this->isVisitorMapsGroupActive()
             || $this->isGozaOpsGroupActive()
             || $this->isGozaSummaryGroupActive();
+    }
+
+    public function isVisitorMapsGroupActive(): bool
+    {
+        return request()->routeIs('visitor-maps.*');
     }
 
     public function isLayoutsGroupActive(): bool

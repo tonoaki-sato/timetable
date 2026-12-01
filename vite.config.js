@@ -42,6 +42,9 @@ export default defineConfig({
                 'resources/js/goza-checkin.js',
                 'resources/js/goza-setup-patrol.js',
                 'resources/js/goza-incidents.js',
+                'resources/js/visitor-maps.js',
+                'resources/js/visitor-map-editor.js',
+                'resources/js/visitor-map-preview.js',
             ],
             refresh: true,
             fonts: [

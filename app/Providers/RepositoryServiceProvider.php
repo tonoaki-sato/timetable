@@ -32,6 +32,7 @@ use App\Repositories\Contracts\UserRepositoryInterface;
 use App\Repositories\Contracts\VendorEvaluationRepositoryInterface;
 use App\Repositories\Contracts\VendorRelationRepositoryInterface;
 use App\Repositories\Contracts\VendorRepositoryInterface;
+use App\Repositories\Contracts\VisitorMapRepositoryInterface;
 use App\Repositories\Eloquent\ConeMapRepository;
 use App\Repositories\Eloquent\EquipmentLogisticsPatternRepository;
 use App\Repositories\Eloquent\EquipmentLogisticsPlanRepository;
@@ -62,6 +63,7 @@ use App\Repositories\Eloquent\UserRepository;
 use App\Repositories\Eloquent\VendorEvaluationRepository;
 use App\Repositories\Eloquent\VendorRelationRepository;
 use App\Repositories\Eloquent\VendorRepository;
+use App\Repositories\Eloquent\VisitorMapRepository;
 use Illuminate\Support\ServiceProvider;
 
 class RepositoryServiceProvider extends ServiceProvider
@@ -102,6 +104,7 @@ class RepositoryServiceProvider extends ServiceProvider
         GozaApplicationRepositoryInterface::class => GozaApplicationRepository::class,
         GozaExtinguisherRepositoryInterface::class => GozaExtinguisherRepository::class,
         GozaMasterRepositoryInterface::class => GozaMasterRepository::class,
+        VisitorMapRepositoryInterface::class => VisitorMapRepository::class,
     ];
 
     /**

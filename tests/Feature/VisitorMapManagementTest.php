@@ -1,0 +1,141 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\FestivalEdition;
+use App\Models\User;
+use App\Models\VisitorMap;
+use App\Models\VisitorMapCategory;
+use App\Models\VisitorMapFacility;
+use App\Models\VisitorMapSpot;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class VisitorMapManagementTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected User $operator;
+
+    protected User $viewer;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->operator = User::factory()->create(['role' => 'operator', 'is_active' => true]);
+        $this->viewer = User::factory()->create(['role' => 'viewer', 'is_active' => true]);
+    }
+
+    public function test_index_editor_and_preview_render_cleanly_without_inline_csp_violations_or_browser_print(): void
+    {
+        $edition = FestivalEdition::factory()->create(['year' => 2026, 'name' => '第34回 テスト回']);
+        $map = VisitorMap::factory()->create([
+            'festival_edition_id' => $edition->id,
+            'title' => '第34回 宿場まつりテストマップ',
+            'created_by' => $this->operator->id,
+        ]);
+        $cat = VisitorMapCategory::factory()->create(['visitor_map_id' => $map->id, 'name' => '屋外調理']);
+        VisitorMapSpot::factory()->create([
+            'visitor_map_id' => $map->id,
+            'visitor_map_category_id' => $cat->id,
+            'pin_number' => 1,
+            'name' => 'テスト焼き鳥屋',
+            'description' => '炭火やきとり',
+        ]);
+        VisitorMapFacility::factory()->create(['visitor_map_id' => $map->id, 'label' => '本陣・運営本部']);
+
+        // 一覧画面
+        $indexRes = $this->actingAs($this->viewer)->get(route('visitor-maps.index'));
+        $indexRes->assertOk()
+            ->assertSee('来場者向けマップ一覧')
+            ->assertSee('第34回 宿場まつりテストマップ')
+            ->assertSee('id="modal-visitor-map-form"', false)
+            ->assertSee('visitor-maps', false);
+
+        // エディタ画面（2カラム＋SVG直下インスペクタ＋吸着・整列ボタン）
+        $editorRes = $this->actingAs($this->operator)->get(route('visitor-maps.editor', $map));
+        $editorRes->assertOk()
+            ->assertSee('visitor-map-editor-root', false)
+            ->assertSee('editor-inspector-panel', false)
+            ->assertSee('layer-guides', false)
+            ->assertSee('btn-toggle-snap', false)
+            ->assertSee('btn-auto-align', false)
+            ->assertSee('modal-sync-diff', false)
+            ->assertSee('modal-base-map', false)
+            ->assertSee('visitor-map-editor', false);
+
+        // 仕上がりプレビュー画面（ブラウザ印刷ボタン・window.print 不在を検証）
+        $previewRes = $this->actingAs($this->viewer)->get(route('visitor-maps.preview', $map));
+        $previewRes->assertOk()
+            ->assertSee('仕上がりプレビュー')
+            ->assertSee('visitor-map-preview', false)
+            ->assertDontSee('window.print');
+
+        foreach ([$indexRes, $editorRes, $previewRes] as $res) {
+            $html = $res->getContent();
+            $this->assertDoesNotMatchRegularExpression('/\sstyle\s*=\s*["\']/i', $html);
+            $this->assertDoesNotMatchRegularExpression('/\son[a-z]+\s*=/i', $html);
+            $this->assertDoesNotMatchRegularExpression('/<script\b(?![^>]*\bsrc=)[^>]*>/i', $html);
+        }
+    }
+
+    public function test_viewer_cannot_create_update_or_delete_visitor_map(): void
+    {
+        $edition = FestivalEdition::factory()->create(['year' => 2026]);
+        $map = VisitorMap::factory()->create(['festival_edition_id' => $edition->id]);
+
+        $this->actingAs($this->viewer)
+            ->post(route('visitor-maps.store'), [
+                'festival_edition_id' => $edition->id,
+                'title' => '無権限作成',
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($this->viewer)
+            ->put(route('visitor-maps.update', $map), [
+                'title' => '無権限更新',
+                'status' => 'draft',
+                'layout_template' => 'two_side_split',
+                'paper_size' => 'A3',
+                'theme_style' => 'shukuba_edo',
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($this->viewer)
+            ->delete(route('visitor-maps.destroy', $map))
+            ->assertForbidden();
+    }
+
+    public function test_operator_can_create_clone_and_delete_visitor_map(): void
+    {
+        $edition = FestivalEdition::factory()->create(['year' => 2026]);
+
+        $createRes = $this->actingAs($this->operator)->post(route('visitor-maps.store'), [
+            'festival_edition_id' => $edition->id,
+            'title' => '前日確定版マップ',
+            'layout_template' => 'two_side_split',
+            'paper_size' => 'A3',
+            'theme_style' => 'shukuba_edo',
+        ]);
+
+        $map = VisitorMap::query()->where('title', '前日確定版マップ')->firstOrFail();
+        $createRes->assertRedirect(route('visitor-maps.editor', $map));
+
+        VisitorMapSpot::factory()->create(['visitor_map_id' => $map->id, 'pin_number' => 1, 'name' => '複製テスト店']);
+
+        $this->actingAs($this->operator)
+            ->post(route('visitor-maps.clone', $map))
+            ->assertRedirect();
+
+        $cloned = VisitorMap::query()->where('title', '前日確定版マップ（複製）')->first();
+        $this->assertNotNull($cloned);
+        $this->assertSame(1, $cloned->spots()->count());
+
+        $this->actingAs($this->operator)
+            ->delete(route('visitor-maps.destroy', $cloned))
+            ->assertRedirect(route('visitor-maps.index'));
+
+        $this->assertDatabaseMissing('visitor_maps', ['id' => $cloned->id]);
+    }
+}

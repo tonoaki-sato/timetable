@@ -1,0 +1,133 @@
+<svg viewBox="0 0 960 330" width="960" height="330" xmlns="http://www.w3.org/2000/svg">
+  <rect x="0" y="0" width="960" height="330" fill="#F9F2E2" />
+  <rect x="28" y="12" width="130" height="12" rx="6" fill="#EFE2C4" />
+  <rect x="64" y="24" width="92" height="10" rx="5" fill="#EFE2C4" />
+  <rect x="430" y="68" width="150" height="12" rx="6" fill="#EFE2C4" />
+  <rect x="720" y="66" width="130" height="11" rx="5.5" fill="#EFE2C4" />
+  <rect x="24" y="294" width="134" height="12" rx="6" fill="#EFE2C4" />
+  <rect x="826" y="286" width="110" height="12" rx="6" fill="#EFE2C4" />
+
+  <rect x="4" y="4" width="952" height="322" rx="6" fill="none" stroke="#8B2620" stroke-width="2.2" />
+  <rect x="9" y="9" width="942" height="312" rx="4" fill="none" stroke="#C59B48" stroke-width="1.2" />
+
+  <!-- 左上和額（旧東海道・南側） -->
+  <g transform="translate(84, 38)">
+    <rect x="-64" y="-17" width="128" height="34" rx="5" fill="#FFFDF7" stroke="#8B2620" stroke-width="1.6" />
+    <rect x="-60" y="-13" width="120" height="26" rx="3" fill="none" stroke="#C59B48" stroke-width="1" />
+    <text x="0" y="4.5" text-anchor="middle" font-size="12.5" font-weight="800" fill="#5C2217">旧東海道・南側</text>
+  </g>
+
+  <!-- 江戸松並木 -->
+  <g transform="translate(56, 304) scale(0.95)">
+    <rect x="-2.2" y="-6" width="4.4" height="14" fill="#7C4A2D" />
+    <ellipse cx="-5" cy="-8" rx="8.5" ry="4.8" fill="#2F6F4E" />
+    <ellipse cx="5" cy="-10" rx="8.5" ry="4.8" fill="#2F6F4E" />
+    <ellipse cx="0" cy="-16" rx="9.5" ry="5.5" fill="#3A825C" />
+  </g>
+  <g transform="translate(146, 304) scale(0.85)">
+    <rect x="-2.2" y="-6" width="4.4" height="14" fill="#7C4A2D" />
+    <ellipse cx="-5" cy="-8" rx="8.5" ry="4.8" fill="#2F6F4E" />
+    <ellipse cx="5" cy="-10" rx="8.5" ry="4.8" fill="#2F6F4E" />
+    <ellipse cx="0" cy="-16" rx="9.5" ry="5.5" fill="#3A825C" />
+  </g>
+  <g transform="translate(908, 304) scale(0.9)">
+    <rect x="-2.2" y="-6" width="4.4" height="14" fill="#7C4A2D" />
+    <ellipse cx="-5" cy="-8" rx="8.5" ry="4.8" fill="#2F6F4E" />
+    <ellipse cx="5" cy="-10" rx="8.5" ry="4.8" fill="#2F6F4E" />
+    <ellipse cx="0" cy="-16" rx="9.5" ry="5.5" fill="#3A825C" />
+  </g>
+
+  <!-- 吹き出し＋宿場くん（南側案内） -->
+  <g>
+    <rect x="364" y="24" width="134" height="34" rx="11" fill="#FFFDF8" stroke="#8B2620" stroke-width="1.5" />
+    <polygon points="496,38 507,43 496,48" fill="#FFFDF8" stroke="#8B2620" stroke-width="1.2" />
+    <line x1="497" y1="38" x2="497" y2="48" stroke="#FFFDF8" stroke-width="2.5" />
+    <text x="431" y="45.5" text-anchor="middle" font-size="11.5" font-weight="800" fill="#7C2D12">番所・国道1号へ！</text>
+  </g>
+  <g transform="translate(540, 48) scale(0.92)">
+    <rect x="-9.5" y="24" width="5.5" height="11" rx="2.5" fill="#FBF3E0" stroke="#D6C7AA" stroke-width="0.8" />
+    <rect x="4" y="24" width="5.5" height="11" rx="2.5" fill="#FBF3E0" stroke="#D6C7AA" stroke-width="0.8" />
+    <path d="M -9.2 33 L -6.7 31 L -4.2 33 M 4.2 33 L 6.7 31 L 9.2 33" fill="none" stroke="#3B2D23" stroke-width="1.3" stroke-linecap="round" />
+    <path d="M -10 12 Q -20 6 -21 -2 Q -17 -5 -13 2 L -8 9 Z" fill="#FBF3E0" stroke="#D6C7AA" stroke-width="0.8" />
+    <path d="M 10 13 Q 19 16 19 22 Q 15 24 12 18 L 8 15 Z" fill="#FBF3E0" stroke="#D6C7AA" stroke-width="0.8" />
+    <path d="M -10 7 L 10 7 L 14 26 Q 0 28.5 -14 26 Z" fill="#634935" />
+    <ellipse cx="0" cy="-2" rx="16" ry="11" fill="#FFFDF5" stroke="#E7DAC0" stroke-width="0.9" />
+    <circle cx="-10.5" cy="1.5" r="4" fill="#E24C34" />
+    <circle cx="10.5" cy="1.5" r="4" fill="#E24C34" />
+    <ellipse cx="-5.5" cy="-3.5" rx="2.5" ry="2.2" fill="#2E2925" />
+    <ellipse cx="5.5" cy="-3.5" rx="2.5" ry="2.2" fill="#2E2925" />
+    <path d="M -5 1.8 Q 0 5.5 5 1.8" fill="none" stroke="#2E2925" stroke-width="1.6" stroke-linecap="round" />
+    <path d="M -19 -8.5 Q 0 -30 19 -8.5 Q 0 -6 -19 -8.5 Z" fill="#C7A782" stroke="#A98863" stroke-width="0.9" />
+  </g>
+
+  <!-- ケントパレス近辺支道（上側へ分岐） -->
+  <rect x="214" y="38" width="28" height="102" fill="#E7E0D0" stroke="#9C8B74" stroke-width="1.1" />
+  <rect x="152" y="12" width="152" height="26" rx="13" fill="#1E40AF" stroke="#FBBF24" stroke-width="0.9" />
+  <text x="228" y="29" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">↑ 保土ケ谷駅西口方面</text>
+
+  <!-- 郵便局側の支道（NUCパーキング・郵便局の右側） -->
+  <rect x="354" y="164" width="26" height="154" fill="#E7E0D0" stroke="#9C8B74" stroke-width="1.1" />
+  <text x="367" y="304" text-anchor="middle" font-size="11" font-weight="700" fill="#5C4B3B">支道</text>
+
+  <!-- 右側縦道路（まいばすけっと・セブンイレブン右側で十字路構成） -->
+  <rect x="832" y="12" width="28" height="306" fill="#C84131" stroke="#8B2620" stroke-width="1" />
+
+  <!-- 上側ランドマーク -->
+  <rect x="252" y="46" width="98" height="38" rx="6" fill="#F3EFE6" stroke="#8C7B65" stroke-width="1.3" />
+  <text x="301" y="70" text-anchor="middle" font-size="12" font-weight="700" fill="#374151">ケントパレス</text>
+
+  <rect x="596" y="46" width="134" height="38" rx="6" fill="#F3EFE6" stroke="#8C7B65" stroke-width="1.3" />
+  <text x="663" y="70" text-anchor="middle" font-size="12" font-weight="700" fill="#374151">保土ヶ谷税務署</text>
+
+  <rect x="742" y="46" width="80" height="38" rx="6" fill="#FCE7F3" stroke="#DB2777" stroke-width="1.2" />
+  <text x="782" y="70" text-anchor="middle" font-size="11.5" font-weight="800" fill="#9D174D">まいばすけっと</text>
+
+  <!-- 番所（十字路右上角・江戸瓦屋根＋提灯） -->
+  <g>
+    <rect x="866" y="74" width="76" height="54" rx="6" fill="#FEF3C7" stroke="#78350F" stroke-width="1.5" />
+    <polygon points="873,96 904,78 935,96" fill="#4A3525" stroke="#C59B48" stroke-width="1.2" />
+    <rect x="882" y="97" width="44" height="10" fill="#78350F" />
+    <text x="904" y="121" text-anchor="middle" font-size="13" font-weight="800" fill="#78350F">番所</text>
+    <g transform="translate(876, 114) scale(0.6)">
+      <ellipse cx="0" cy="0" rx="8.5" ry="10.5" fill="#DC2626" stroke="#7F1D1D" stroke-width="1.2" />
+      <rect x="-5" y="-11.5" width="10" height="3" rx="1" fill="#2D1E17" />
+      <rect x="-5" y="8.5" width="10" height="3" rx="1" fill="#2D1E17" />
+    </g>
+    <g transform="translate(932, 114) scale(0.6)">
+      <ellipse cx="0" cy="0" rx="8.5" ry="10.5" fill="#DC2626" stroke="#7F1D1D" stroke-width="1.2" />
+      <rect x="-5" y="-11.5" width="10" height="3" rx="1" fill="#2D1E17" />
+      <rect x="-5" y="8.5" width="10" height="3" rx="1" fill="#2D1E17" />
+    </g>
+  </g>
+
+  <!-- 列ラベル -->
+  <text x="24" y="118" font-size="12" font-weight="800" fill="#7C2D12">東側 A列</text>
+  <text x="24" y="192" font-size="12" font-weight="800" fill="#7C2D12">西側 B列</text>
+
+  <!-- 旧東海道メイン通り（十字路へ直進） -->
+  <rect x="18" y="134" width="932" height="34" rx="17" fill="#C84131" stroke="#8B2620" stroke-width="1.2" />
+  <line x1="152" y1="151" x2="824" y2="151" stroke="#FFFDF8" stroke-width="2.2" stroke-dasharray="14 10" />
+  <line x1="868" y1="151" x2="938" y2="151" stroke="#FFFDF8" stroke-width="2.2" stroke-dasharray="14 10" />
+  <line x1="846" y1="18" x2="846" y2="126" stroke="#FFFDF8" stroke-width="2" stroke-dasharray="10 8" />
+  <line x1="846" y1="176" x2="846" y2="312" stroke="#FFFDF8" stroke-width="2" stroke-dasharray="10 8" />
+  <rect x="24" y="138" width="122" height="26" rx="13" fill="#7C2D12" stroke="#FBBF24" stroke-width="1" />
+  <text x="85" y="155" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">← 表面(北側)より</text>
+  <rect x="868" y="178" width="82" height="26" rx="13" fill="#92400E" stroke="#FBBF24" stroke-width="1" />
+  <text x="909" y="195" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">国道1号 →</text>
+
+  <!-- 下側：上段 NUCパーキング ／ 下段 〒 郵便局 -->
+  <rect x="214" y="218" width="128" height="46" rx="8" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.4" stroke-dasharray="5 3" />
+  <text x="278" y="239" text-anchor="middle" font-size="12" font-weight="800" fill="#075985">NUCﾊﾟｰｷﾝｸﾞ</text>
+  <text x="278" y="256" text-anchor="middle" font-size="11" font-weight="600" fill="#0369A1">(郵便局前)</text>
+  <rect x="214" y="270" width="128" height="42" rx="6" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.2" />
+  <text x="278" y="296" text-anchor="middle" font-size="12.5" font-weight="800" fill="#991B1B">〒 郵便局</text>
+
+  <!-- 税務署前駐車場 -->
+  <rect x="392" y="222" width="338" height="92" rx="10" fill="#E0E7FF" stroke="#4338CA" stroke-width="1.5" stroke-dasharray="6 3" />
+  <rect x="406" y="213" width="176" height="20" rx="10" fill="#4338CA" />
+  <text x="494" y="227" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">税務署前駐車場 (特設)</text>
+
+  <!-- セブンイレブン（まいばすけっと x=742..822 と縦位置一致） -->
+  <rect x="742" y="222" width="80" height="42" rx="6" fill="#DCFCE7" stroke="#16A34A" stroke-width="1.2" />
+  <text x="782" y="248" text-anchor="middle" font-size="11.5" font-weight="800" fill="#166534">ｾﾌﾞﾝｲﾚﾌﾞﾝ</text>
+</svg>
