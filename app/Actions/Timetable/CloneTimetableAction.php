@@ -3,7 +3,6 @@
 namespace App\Actions\Timetable;
 
 use App\Actions\Timetable\Cloners\TimetableLaneTaskCloner;
-use App\Actions\Timetable\Cloners\TimetableLogisticsCloner;
 use App\Actions\Timetable\Cloners\TimetableSiteLayoutCloner;
 use App\DTOs\Timetable\CloneTimetableOptionsDTO;
 use App\Models\Timetable;
@@ -18,7 +17,6 @@ class CloneTimetableAction
         protected TimetableRepositoryInterface $timetableRepository,
         protected ScheduleRepositoryInterface $scheduleRepository,
         protected TimetableLaneTaskCloner $laneTaskCloner,
-        protected TimetableLogisticsCloner $logisticsCloner,
         protected TimetableSiteLayoutCloner $siteLayoutCloner,
     ) {}
 
@@ -32,7 +30,6 @@ class CloneTimetableAction
      *         lanes: int,
      *         tasks: int,
      *         assignments: int,
-     *         logistics_plans: int,
      *         layout_items: int,
      *         placements: int
      *     }
@@ -58,8 +55,6 @@ class CloneTimetableAction
             $newTimetable = $this->timetableRepository->create($timetableData);
             $this->scheduleRepository->syncForTimetable($newTimetable);
 
-            $dayOffset = $this->calculateDayOffset($source, $newTimetable);
-
             $lanesCount = 0;
             $tasksCount = 0;
             $assignmentsCount = 0;
@@ -78,11 +73,6 @@ class CloneTimetableAction
                 }
             }
 
-            $logisticsPlansCount = 0;
-            if ($options->copyLogisticsPlans) {
-                $logisticsPlansCount = $this->logisticsCloner->cloneLogisticsPlans($source, $newTimetable, $dayOffset);
-            }
-
             $layoutItemsCount = 0;
             $placementsCount = 0;
             if ($options->copySiteLayouts) {
@@ -99,26 +89,10 @@ class CloneTimetableAction
                     'lanes' => $lanesCount,
                     'tasks' => $tasksCount,
                     'assignments' => $assignmentsCount,
-                    'logistics_plans' => $logisticsPlansCount,
                     'layout_items' => $layoutItemsCount,
                     'placements' => $placementsCount,
                 ],
             ];
         });
-    }
-
-    /**
-     * 複製元と新規作成先の開催日数の差（日数オフセット）を算出
-     */
-    protected function calculateDayOffset(Timetable $source, Timetable $target): int
-    {
-        if (! $source->target_date || ! $target->target_date) {
-            return 0;
-        }
-
-        $sourceDate = $source->target_date->copy()->startOfDay();
-        $targetDate = $target->target_date->copy()->startOfDay();
-
-        return (int) $sourceDate->diffInDays($targetDate, false);
     }
 }

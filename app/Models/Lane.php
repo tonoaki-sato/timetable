@@ -97,4 +97,14 @@ class Lane extends Model
     {
         return $this->hasManyThrough(TimetableTask::class, TimetableLane::class, 'lane_id', 'timetable_lane_id');
     }
+
+    /**
+     * 主担当として紐づく搬入出作業一覧とのリレーション
+     *
+     * @return HasMany<LogisticsOperation, $this>
+     */
+    public function logisticsOperations(): HasMany
+    {
+        return $this->hasMany(LogisticsOperation::class, 'lane_id')->ordered();
+    }
 }

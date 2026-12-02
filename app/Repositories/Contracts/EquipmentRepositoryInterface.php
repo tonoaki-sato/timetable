@@ -4,7 +4,6 @@ namespace App\Repositories\Contracts;
 
 use App\DTOs\EquipmentFilterDTO;
 use App\Models\Equipment;
-use App\Models\Timetable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -26,11 +25,6 @@ interface EquipmentRepositoryInterface
      * 資機材の総登録数を取得
      */
     public function getTotalCount(): int;
-
-    /**
-     * 指定運行日の搬出入計画リレーションを資機材へロード
-     */
-    public function loadPlansForTimetable(Equipment $equipment, Timetable $timetable): Equipment;
 
     /**
      * 全資機材一覧を取得（表示順）

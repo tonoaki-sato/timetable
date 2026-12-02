@@ -5,15 +5,17 @@ namespace Tests\Feature;
 use App\Actions\Goza\DownloadGozaRentalOrderPdfAction;
 use App\Actions\Goza\SyncGozaLogisticsPlanAction;
 use App\Enums\EquipmentCategory;
-use App\Enums\EquipmentDayPhase;
 use App\Enums\Goza\GozaApplicationStatus;
+use App\Enums\LogisticsDayPhase;
+use App\Enums\LogisticsOperationType;
 use App\Models\Equipment;
-use App\Models\EquipmentLogisticsPlan;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaExtinguisherAllocation;
 use App\Models\GozaRentalItem;
 use App\Models\Location;
+use App\Models\LogisticsOperation;
+use App\Models\LogisticsOperationItem;
 use App\Models\Timetable;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -178,70 +180,80 @@ class GozaEquipmentSummaryTest extends TestCase
         $this->assertGreaterThan(0, (float) $pageStyles['base']->margin_top);
     }
 
-    public function test_sync_logistics_creates_five_phases_preserves_manual_plans_and_is_idempotent(): void
+    public function test_sync_logistics_creates_five_operations_preserves_manual_operations_and_is_idempotent(): void
     {
         // viewer は 403
         $this->actingAs($this->viewer)
             ->post(route('goza.equipments.sync-logistics'), [
                 'festival_edition_id' => $this->edition->id,
-                'timetable_id' => $this->day1->id,
             ])
             ->assertStatus(403);
 
-        // 手動登録計画をあらかじめ作成（上書きされないことを確認）
-        $manualPlan = EquipmentLogisticsPlan::create([
-            'timetable_id' => $this->day1->id,
-            'equipment_id' => $this->tarpEquip->id,
-            'day_phase' => EquipmentDayPhase::Other->value,
-            'action_type' => 'other',
+        // 手動登録便をあらかじめ作成（上書きされないことを確認）
+        $manualOp = LogisticsOperation::factory()->create([
+            'festival_edition_id' => $this->edition->id,
+            'day_phase' => LogisticsDayPhase::Other->value,
+            'operation_type' => LogisticsOperationType::Other->value,
             'title' => '手動点検タスク',
-            'quantity' => 1,
+            'source_key' => null,
             'notes' => '本部手動登録メモ',
         ]);
+        LogisticsOperationItem::factory()->create([
+            'logistics_operation_id' => $manualOp->id,
+            'equipment_id' => $this->tarpEquip->id,
+            'item_name' => $this->tarpEquip->name,
+            'quantity' => 1,
+        ]);
 
-        // 初回同期: タープテント8張 + 消火器3本 = 2品目 × 5ステップ = 10件作成
+        // 初回同期: 5便（source_key = goza_*）に タープテント8張 + 消火器3本 がそれぞれ登録される
         $this->actingAs($this->admin)
             ->post(route('goza.equipments.sync-logistics'), [
                 'festival_edition_id' => $this->edition->id,
-                'timetable_id' => $this->day1->id,
             ])
             ->assertRedirect(route('goza.equipments.summary', ['festival_edition_id' => $this->edition->id]));
 
-        $this->assertDatabaseHas('equipment_logistics_plans', [
-            'id' => $manualPlan->id,
+        $this->assertDatabaseHas('logistics_operations', [
+            'id' => $manualOp->id,
             'title' => '手動点検タスク',
         ]);
         $this->assertSame(
-            10,
-            EquipmentLogisticsPlan::where('timetable_id', $this->day1->id)
-                ->where('notes', 'like', SyncGozaLogisticsPlanAction::AUTO_NOTE_PREFIX.'%')
+            5,
+            LogisticsOperation::where('festival_edition_id', $this->edition->id)
+                ->whereIn('source_key', SyncGozaLogisticsPlanAction::SOURCE_KEYS)
                 ->count()
         );
-        $this->assertDatabaseHas('equipment_logistics_plans', [
-            'timetable_id' => $this->day1->id,
+
+        $eveningOp = LogisticsOperation::where('festival_edition_id', $this->edition->id)
+            ->where('source_key', 'goza_day1_evening')
+            ->firstOrFail();
+        $this->assertSame(LogisticsDayPhase::Day1Evening->value, $eveningOp->day_phase);
+        $this->assertDatabaseHas('logistics_operation_items', [
+            'logistics_operation_id' => $eveningOp->id,
             'equipment_id' => $this->tarpEquip->id,
-            'day_phase' => EquipmentDayPhase::Day1Evening->value,
             'quantity' => 8,
         ]);
-        $this->assertDatabaseHas('equipment_logistics_plans', [
-            'timetable_id' => $this->day1->id,
+
+        $day2MorningOp = LogisticsOperation::where('festival_edition_id', $this->edition->id)
+            ->where('source_key', 'goza_day2_morning')
+            ->firstOrFail();
+        $this->assertSame(LogisticsDayPhase::Day2Morning->value, $day2MorningOp->day_phase);
+        $this->assertDatabaseHas('logistics_operation_items', [
+            'logistics_operation_id' => $day2MorningOp->id,
             'equipment_id' => $this->extinguisherEquip->id,
-            'day_phase' => EquipmentDayPhase::Day2Morning->value,
             'quantity' => 3,
         ]);
 
-        // 再実行しても自動連携行は重複せず10件のまま冪等
+        // 再実行しても自動連携便は重複せず5便のまま冪等
         $this->actingAs($this->admin)
             ->post(route('goza.equipments.sync-logistics'), [
                 'festival_edition_id' => $this->edition->id,
-                'timetable_id' => $this->day1->id,
             ])
             ->assertRedirect();
 
         $this->assertSame(
-            10,
-            EquipmentLogisticsPlan::where('timetable_id', $this->day1->id)
-                ->where('notes', 'like', SyncGozaLogisticsPlanAction::AUTO_NOTE_PREFIX.'%')
+            5,
+            LogisticsOperation::where('festival_edition_id', $this->edition->id)
+                ->whereIn('source_key', SyncGozaLogisticsPlanAction::SOURCE_KEYS)
                 ->count()
         );
     }

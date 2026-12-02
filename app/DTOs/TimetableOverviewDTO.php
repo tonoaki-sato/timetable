@@ -35,13 +35,13 @@ readonly class TimetableOverviewDTO
         public int $leadConfiguredCount,
         public int $fixedStaffCount,
 
-        // 資材搬出入・物流配備
+        // 資材搬入出・物流配備
         public int $uniqueEquipmentCount,
-        public int $totalLogisticsPlans,
-        public int $completedLogisticsPlans,
-        public int $inTransitLogisticsPlans,
+        public int $totalLogisticsOperations,
+        public int $completedLogisticsOperations,
+        public int $inProgressLogisticsOperations,
         public int $logisticsProgressPercent,
-        public int $witnessRequiredPlans,
+        public int $witnessRequiredOperations,
 
         // 道路規制・現場要請
         public int $roadPeriodsCount,

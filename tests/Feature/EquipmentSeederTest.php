@@ -3,13 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Equipment;
-use App\Models\EquipmentLogisticsPlan;
 use Database\Seeders\EquipmentSeeder;
 use Database\Seeders\LocationSeeder;
 use Database\Seeders\LocationTypeSeeder;
-use Database\Seeders\StaffSeeder;
-use Database\Seeders\TimetableSeeder;
-use Database\Seeders\UserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -21,26 +17,22 @@ class EquipmentSeederTest extends TestCase
     {
         parent::setUp();
 
-        $this->seed(UserSeeder::class);
-        $this->seed(StaffSeeder::class);
-        $this->seed(TimetableSeeder::class);
         $this->seed(LocationTypeSeeder::class);
         $this->seed(LocationSeeder::class);
     }
 
     /**
-     * EquipmentSeederが機材および搬出入計画を正常に投入できること
+     * EquipmentSeederが機材マスターを正常に投入でき、冪等であること
      */
-    public function test_equipment_seeder_creates_equipment_and_logistics_plans(): void
+    public function test_equipment_seeder_creates_equipment_idempotently(): void
     {
         $this->seed(EquipmentSeeder::class);
 
         $this->assertSame(21, Equipment::count());
         $this->assertSame(4, Equipment::committee()->count());
         $this->assertSame(17, Equipment::rental()->count());
-        $this->assertSame(64, EquipmentLogisticsPlan::count());
 
-        $cone = Equipment::with(['plans', 'storageLocation'])->where('name', 'カラーコーン')->first();
+        $cone = Equipment::with('storageLocation')->where('name', 'カラーコーン')->first();
         $this->assertNotNull($cone);
         $this->assertNull($cone->specification);
         $this->assertSame('committee', $cone->type);
@@ -50,25 +42,6 @@ class EquipmentSeederTest extends TestCase
         $this->assertNotNull($cone->storage_location_id);
         $this->assertSame('番所地下倉庫', $cone->storageLocation?->name);
         $this->assertSame(10, $cone->display_order);
-        $this->assertCount(36, $cone->plans);
-
-        $firstConePlan2026 = $cone->plans
-            ->where('title', '前日倉庫出し')
-            ->sortBy('target_date')
-            ->first();
-        $this->assertNotNull($firstConePlan2026);
-        $this->assertSame('2026-10-10', $firstConePlan2026->target_date?->format('Y-m-d'));
-        $this->assertSame('13:00', $firstConePlan2026->start_time);
-        $this->assertSame('15:00', $firstConePlan2026->end_time);
-
-        $lastConePlan2027 = $cone->plans
-            ->where('title', '撤去・格納完了')
-            ->sortByDesc('target_date')
-            ->first();
-        $this->assertNotNull($lastConePlan2027);
-        $this->assertSame('2027-10-12', $lastConePlan2027->target_date?->format('Y-m-d'));
-        $this->assertSame('18:00', $lastConePlan2027->start_time);
-        $this->assertSame('19:00', $lastConePlan2027->end_time);
 
         // レンタル資機材17品目の検証（数量はnull・単価カラムは持たず規格と単位を管理）
         $expectedRentals = [
@@ -109,24 +82,16 @@ class EquipmentSeederTest extends TestCase
             $this->assertDatabaseMissing('equipments', ['name' => $excludedName]);
         }
 
-        $equipment = Equipment::with('plans')->where('name', '足踏み式給水設備')->first();
+        $equipment = Equipment::where('name', '足踏み式給水設備')->first();
         $this->assertNotNull($equipment);
         $this->assertSame('rental', $equipment->type);
         $this->assertNull($equipment->quantity);
         $this->assertSame('台', $equipment->unit);
         $this->assertSame('給水用と排水用でポリタンク（20リットル）が４個付属', $equipment->description);
 
-        $this->assertCount(28, $equipment->plans);
-
-        // 立会必須ステップが8件（4運行日 × 2件）あること
-        $witnessSteps = $equipment->plans->where('witness_required', true);
-        $this->assertCount(8, $witnessSteps);
-        $this->assertCount(0, $witnessSteps->whereNotNull('witness_staff_id'));
-
-        // 冪等性チェック: 2回目実行でも件数・計画件数が変わらないこと
+        // 冪等性チェック: 2回目実行でも件数が変わらないこと
         $this->seed(EquipmentSeeder::class);
         $this->assertSame(21, Equipment::count());
-        $this->assertSame(64, EquipmentLogisticsPlan::count());
 
         // ござ市向け委員会所有資材（タープテント・タープテント用三方幕・ウエイト）が番所地下倉庫で登録され、パイプテント用横幕と分離されていること
         foreach (['goza_tarp_tent', 'goza_screen', 'goza_weight'] as $code) {

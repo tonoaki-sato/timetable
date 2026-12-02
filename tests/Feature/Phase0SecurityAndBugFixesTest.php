@@ -8,12 +8,14 @@ use App\Enums\BoothCategory;
 use App\Enums\BoothType;
 use App\Enums\LocationCurrentStatus;
 use App\Enums\LocationDailyAvailabilityStatus;
-use App\Models\EquipmentLogisticsPattern;
+use App\Models\FestivalEdition;
 use App\Models\LaneRequest;
 use App\Models\LayoutArea;
 use App\Models\LayoutMap;
 use App\Models\Location;
 use App\Models\LocationSchedule;
+use App\Models\LogisticsOperation;
+use App\Models\LogisticsOperationItem;
 use App\Models\OrganizationUnit;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMapPlacement;
@@ -99,44 +101,35 @@ class Phase0SecurityAndBugFixesTest extends TestCase
         $this->assertStringContainsString('secret_token_should_never_leak_12', $staff->presenter()->myShiftUrl());
     }
 
-    public function test_equipment_pattern_step_routes_enforce_scoped_bindings(): void
+    public function test_logistics_operation_item_routes_enforce_scoped_bindings(): void
     {
         $operator = User::factory()->create(['role' => 'operator', 'is_active' => true]);
+        $edition = FestivalEdition::factory()->create();
 
-        $patternA = EquipmentLogisticsPattern::create([
-            'name' => 'パターンA',
-            'target_type' => 'committee',
-            'display_order' => 10,
+        $operationA = LogisticsOperation::factory()->create([
+            'festival_edition_id' => $edition->id,
+            'title' => '便A',
         ]);
-        $patternB = EquipmentLogisticsPattern::create([
-            'name' => 'パターンB',
-            'target_type' => 'committee',
-            'display_order' => 20,
+        $operationB = LogisticsOperation::factory()->create([
+            'festival_edition_id' => $edition->id,
+            'title' => '便B',
         ]);
 
-        $stepOfB = $patternB->steps()->create([
-            'day_phase' => 'pre_day',
-            'action_type' => 'storage_out',
-            'title' => 'パターンBのステップ',
-            'operator_type' => 'committee',
-            'display_order' => 10,
+        $itemOfB = LogisticsOperationItem::factory()->create([
+            'logistics_operation_id' => $operationB->id,
+            'item_name' => '便Bの機材',
+            'is_checked' => false,
         ]);
 
         $this->actingAs($operator);
 
-        $this->putJson(route('equipment-patterns.steps.update', [$patternA, $stepOfB]), [
-            'day_phase' => 'pre_day',
-            'action_type' => 'storage_out',
-            'title' => '改ざん',
-            'operator_type' => 'committee',
+        $this->patchJson(route('logistics.operations.items.toggle', [$operationA, $itemOfB]), [
+            'is_checked' => true,
         ])->assertStatus(404);
 
-        $this->deleteJson(route('equipment-patterns.steps.destroy', [$patternA, $stepOfB]))
-            ->assertStatus(404);
-
-        $this->assertDatabaseHas('equipment_logistics_pattern_steps', [
-            'id' => $stepOfB->id,
-            'title' => 'パターンBのステップ',
+        $this->assertDatabaseHas('logistics_operation_items', [
+            'id' => $itemOfB->id,
+            'is_checked' => false,
         ]);
     }
 

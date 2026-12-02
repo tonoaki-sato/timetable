@@ -353,9 +353,9 @@
                             <span>🦺 設営巡回・消火器持参</span>
                             <span>→</span>
                         </a>
-                        <a href="{{ route('timetables.logistics-timeline', $tt) }}"
+                        <a href="{{ route('logistics.timeline', ['festival_edition_id' => $tt->festival_edition_id]) }}"
                             class="flex items-center justify-between p-2 rounded-lg bg-slate-50 hover:bg-amber-50 border border-slate-200 font-bold text-slate-800 transition">
-                            <span>🚚 搬出入タイムライン</span>
+                            <span>🚚 搬入出タイムライン</span>
                             <span>→</span>
                         </a>
                         <a href="{{ route('timetables.show', $tt) }}"

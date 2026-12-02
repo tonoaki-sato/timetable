@@ -221,11 +221,11 @@
                                         </tr>
                                         <tr class="hover:bg-slate-50/70">
                                             <td class="py-2.5 px-3.5 font-bold">
-                                                <a href="{{ route('logistics.index') }}" class="text-indigo-600 hover:underline">🚚 搬出入計画</a>
+                                                <a href="{{ route('logistics.index') }}" class="text-indigo-600 hover:underline">🚚 搬入出計画ボード</a>
                                             </td>
                                             <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/logistics</td>
                                             <td class="py-2.5 px-3.5"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">管理者 / 本部</span></td>
-                                            <td class="py-2.5 px-3.5 text-slate-600">資材ごとに事前準備・前日・1日目朝/夜・2日目朝/夜・翌日回収のステップを管理。定番パターンのワンクリック適用も対応。</td>
+                                            <td class="py-2.5 px-3.5 text-slate-600">開催回次単位で「いつ・誰が・どこからどこへ・何を運ぶか」の搬入出作業（便）と対象機材チェックリストを管理。標準プラン13便一括作成や過去回次複製に対応。</td>
                                         </tr>
                                         <tr class="hover:bg-slate-50/70">
                                             <td class="py-2.5 px-3.5 font-bold">
@@ -318,11 +318,19 @@
                                         </tr>
                                         <tr class="hover:bg-slate-50/70">
                                             <td class="py-2.5 px-3.5 font-bold">
-                                                <a href="{{ route('logistics-timeline.index') }}" class="text-indigo-600 hover:underline">🚚 搬出入タイムライン</a>
+                                                <a href="{{ route('logistics.timeline') }}" class="text-indigo-600 hover:underline">🕒 搬入出タイムライン</a>
                                             </td>
-                                            <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/logistics-timeline</td>
+                                            <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/logistics/timeline</td>
                                             <td class="py-2.5 px-3.5"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">管理者 / 本部</span></td>
-                                            <td class="py-2.5 px-3.5 text-slate-600">資材・機材の搬入・中継・夜間保管・撤収ステップを日付別ガントチャートで一覧表示。所有区分・進捗・キーワードで絞り込み可能。</td>
+                                            <td class="py-2.5 px-3.5 text-slate-600">搬入出作業（便）の移動時間帯を日付・担当班/業者軸のガントチャートで一覧表示。経路や機材別の重複確認に対応。</td>
+                                        </tr>
+                                        <tr class="hover:bg-slate-50/70">
+                                            <td class="py-2.5 px-3.5 font-bold">
+                                                <a href="{{ route('logistics.lookup') }}" class="text-indigo-600 hover:underline">🔍 機材・拠点別逆引き</a>
+                                            </td>
+                                            <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/logistics/lookup</td>
+                                            <td class="py-2.5 px-3.5"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">管理者 / 本部</span></td>
+                                            <td class="py-2.5 px-3.5 text-slate-600">拠点ごとの搬入・搬出一覧と機材ごとの移動履歴を横断検索して確認できます。</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -388,14 +396,6 @@
                                             <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/locations (モーダル)</td>
                                             <td class="py-2.5 px-3.5"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">管理者 / 本部</span></td>
                                             <td class="py-2.5 px-3.5 text-slate-600">番所・駐車場・詰所・救護所などの拠点種別マスタ、表示アイコン・カラーテーマを設定。</td>
-                                        </tr>
-                                        <tr class="hover:bg-slate-50/70">
-                                            <td class="py-2.5 px-3.5 font-bold">
-                                                <a href="{{ route('equipment-patterns.index') }}" class="text-indigo-600 hover:underline">🧩 搬出入パターン</a>
-                                            </td>
-                                            <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/equipment-patterns</td>
-                                            <td class="py-2.5 px-3.5"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">管理者 / 本部</span></td>
-                                            <td class="py-2.5 px-3.5 text-slate-600">全運行日で再利用できる「前日倉庫出し→会場設置→夜間保管→翌日回収」等の標準ステップテンプレートを作成・編集。</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -702,9 +702,9 @@
                             </div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
                                 <div class="p-3 bg-white rounded-xl border border-emerald-200 space-y-1">
-                                    <div class="font-bold text-emerald-800">Step 1. 機材＆搬出入パターン登録</div>
+                                    <div class="font-bold text-emerald-800">Step 1. 機材台帳登録</div>
                                     <p class="text-[11px] text-slate-600 leading-relaxed">
-                                        <a href="{{ route('equipments.index') }}" class="text-indigo-600 font-bold hover:underline">機材・備品一覧</a>に保有/レンタル/私物を登録し、<a href="{{ route('equipment-patterns.index') }}" class="text-indigo-600 font-bold hover:underline">搬出入パターン</a>で標準工程を作ります。
+                                        <a href="{{ route('equipments.index') }}" class="text-indigo-600 font-bold hover:underline">機材・備品一覧</a>に保有/レンタル/私物の資材・保管場所・数量を登録します。
                                     </p>
                                 </div>
                                 <div class="p-3 bg-white rounded-xl border border-emerald-200 space-y-1">
@@ -714,15 +714,15 @@
                                     </p>
                                 </div>
                                 <div class="p-3 bg-white rounded-xl border border-emerald-200 space-y-1">
-                                    <div class="font-bold text-emerald-800">Step 3. 搬出入計画へテンプレート適用</div>
+                                    <div class="font-bold text-emerald-800">Step 3. 搬入出計画ボードで便を作成</div>
                                     <p class="text-[11px] text-slate-600 leading-relaxed">
-                                        <a href="{{ route('logistics.index') }}" class="text-indigo-600 font-bold hover:underline">搬出入計画</a>で資材にパターンを一括適用し、前日〜翌日回収までの各移動元→移動先・立会要否を調整します。
+                                        <a href="{{ route('logistics.index') }}" class="text-indigo-600 font-bold hover:underline">搬入出計画</a>で「標準プラン（13便）を一括作成」または「過去回次から複製」を実行し、便ごとに対象機材チェックリストや立会要否を調整します。
                                     </p>
                                 </div>
                                 <div class="p-3 bg-white rounded-xl border border-emerald-200 space-y-1">
                                     <div class="font-bold text-emerald-800">Step 4. タイムライン確認＆指示書PDF</div>
                                     <p class="text-[11px] text-slate-600 leading-relaxed">
-                                        <a href="{{ route('logistics-timeline.index') }}" class="text-indigo-600 font-bold hover:underline">搬出入タイムライン</a>で車両混雑を点検し、「搬出入指示書PDF」を印刷して運転班へ渡します。
+                                        <a href="{{ route('logistics.timeline') }}" class="text-indigo-600 font-bold hover:underline">搬入出タイムライン</a>や<a href="{{ route('logistics.lookup') }}" class="text-indigo-600 font-bold hover:underline">機材・拠点別逆引き</a>で経路や重複を点検し、「搬入出計画表PDF」を印刷して現場へ渡します。
                                     </p>
                                 </div>
                             </div>
@@ -1731,11 +1731,11 @@
                         </div>
                         <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">第7章 資材・機材物流管理 &amp; 拠点・会場管理（出展者・配置計画・A3白地図エディタ）</h2>
                         <p class="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
-                            パイプ椅子・テント・バリケード等の機材台帳、搬出入パターンマスター、6大フェーズ搬出入計画とタイムライン、神輿番所・駐車場・交通規制時間管理に加え、出展・出店者マスター、屋台・設備の配置計画、およびA3 1/400 白地図配置エディタまでを一元管理します。
+                            パイプ椅子・テント・バリケード等の機材台帳、開催回次単位の6大フェーズ搬入出計画（便×対象機材チェックリスト）とタイムライン・逆引き、神輿番所・駐車場・交通規制時間管理に加え、出展・出店者マスター、屋台・設備の配置計画、およびA3 1/400 白地図配置エディタまでを一元管理します。
                         </p>
                     </div>
 
-                    <!-- 機材物流の4大管理フロー + パターン & タイムライン -->
+                    <!-- 機材物流の4大管理フロー + タイムライン・逆引き -->
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                         <!-- 1. 機材台帳と所有区分 -->
                         <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
@@ -1750,24 +1750,24 @@
                                 実行委員会管理（自前保有）、イベント会社提携レンタル、私物（個人持ち込み）の3区分で資材を登録。管理番号、保管場所、総数量を管理し、CSV一括インポート・エクスポートや並び順変更も可能です。
                             </p>
                             <div class="p-2.5 bg-white rounded-lg border border-slate-200 space-y-1">
-                                <span class="font-bold text-slate-900 text-[11px]">💡 定番セットテンプレート適用 &amp; 搬出入パターン:</span>
+                                <span class="font-bold text-slate-900 text-[11px]">💡 標準プラン一括作成 &amp; 過去回次からの複製:</span>
                                 <p class="text-slate-500 text-[10px] leading-relaxed">
-                                    <a href="{{ route('equipment-patterns.index') }}" class="text-indigo-600 underline font-bold">搬出入パターン（/equipment-patterns）</a>で「倉庫出し→会場設置→夜間保管→回収」等の手順を定義しておき、各資材へワンクリック適用できます。
+                                    <a href="{{ route('logistics.index') }}" class="text-indigo-600 underline font-bold">搬入出計画（/logistics）</a>から「標準プラン（13便）を一括作成」や「過去回次から複製」を実行でき、便ごとに複数機材をまとめて選択できます。
                                 </p>
                             </div>
                         </div>
 
-                        <!-- 2. 搬出入計画・夜間保管 & タイムライン -->
+                        <!-- 2. 搬入出計画・タイムライン & 逆引き -->
                         <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
                             <div class="flex items-center justify-between">
                                 <h4 class="font-bold text-slate-900 flex items-center space-x-1.5 text-sm">
                                     <span>🚚</span>
-                                    <span>日別・拠点別の搬出入 &amp; 搬出入タイムライン</span>
+                                    <span>搬入出計画ボード &amp; タイムライン／逆引き</span>
                                 </h4>
                                 <a href="{{ route('logistics.index') }}" class="font-mono text-indigo-600 bg-white px-1.5 py-0.5 rounded border border-slate-200 text-[10px] hover:underline">/logistics ↗</a>
                             </div>
                             <p class="text-slate-600 leading-relaxed text-[11px]">
-                                「前日・1日目朝/夜・2日目朝/夜・翌日回収・事前準備」の時系列フェーズごとに「いつ、誰が（委員会スタッフ／イベント会社）、どの拠点からどの拠点へ運ぶか（立会要否含む）」を計画し、<a href="{{ route('logistics-timeline.index') }}" class="text-indigo-600 font-bold underline">搬出入タイムライン（/logistics-timeline）</a>でガントチャート確認します。
+                                「前日・1日目朝/夜・2日目朝/夜・翌日回収・事前準備」の時系列フェーズごとに「いつ、誰が（担当班・役員／業者委託）、どの拠点からどの拠点へ何を運ぶか（対象機材チェックリスト・立会要否含む）」を計画し、<a href="{{ route('logistics.timeline') }}" class="text-indigo-600 font-bold underline">搬入出タイムライン（/logistics/timeline）</a>や<a href="{{ route('logistics.lookup') }}" class="text-indigo-600 font-bold underline">機材・拠点別逆引き（/logistics/lookup）</a>で確認します。
                             </p>
                             <div class="p-2.5 bg-white rounded-lg border border-slate-200 space-y-1">
                                 <span class="font-bold text-slate-900 text-[11px]">進捗ステータス管理:</span>
@@ -1787,9 +1787,9 @@
                             <div class="flex items-center justify-between">
                                 <h4 class="font-bold text-indigo-950 flex items-center space-x-1.5 text-sm">
                                     <span>🖨️</span>
-                                    <span>資材搬出入計画書・チェックリストのA4印刷</span>
+                                    <span>搬入出計画書・機材チェックリストのA4印刷</span>
                                 </h4>
-                                <span class="font-mono text-indigo-600 bg-white px-1.5 py-0.5 rounded border border-indigo-200 text-[10px]">/timetables/{id}/logistics/print</span>
+                                <span class="font-mono text-indigo-600 bg-white px-1.5 py-0.5 rounded border border-indigo-200 text-[10px]">/logistics/print</span>
                             </div>
                             <p class="text-indigo-900 leading-relaxed text-[11px]">
                                 運搬トラックの運転手や各神輿番所の資材受け取り担当者向けに、表示フィルターで選択した資材を反映した指示書兼チェックリストをA4縦向きでPDFダウンロードできます。
@@ -2133,10 +2133,10 @@
                                     </div>
                                     <div class="p-2.5 flex items-center justify-between gap-2">
                                         <div>
-                                            <span class="font-bold text-slate-900">🚚 機材搬出入計画表 (A4縦)</span>
-                                            <p class="text-[10px] text-slate-500">選択資材の搬出入指示書兼チェックリストPDF</p>
+                                            <span class="font-bold text-slate-900">🚚 搬入出計画表（開催回次） (A4縦)</span>
+                                            <p class="text-[10px] text-slate-500">フェーズ別作業（便）・機材チェックリストPDF</p>
                                         </div>
-                                        <span class="font-mono text-[10px] text-slate-400">/timetables/{id}/logistics/print</span>
+                                        <span class="font-mono text-[10px] text-slate-400">/logistics/print</span>
                                     </div>
                                     <div class="p-2.5 flex items-center justify-between gap-2">
                                         <div>

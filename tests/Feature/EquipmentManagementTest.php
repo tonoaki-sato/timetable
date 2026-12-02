@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\Equipment;
+use App\Models\FestivalEdition;
 use App\Models\Location;
 use App\Models\LocationType;
+use App\Models\LogisticsOperation;
 use App\Models\Timetable;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -346,30 +348,41 @@ class EquipmentManagementTest extends TestCase
     }
 
     /**
-     * 資材を削除した際、紐づく搬出入計画ステップがカスケード削除されること
+     * 資材を削除した際、紐づく搬入出明細の equipment_id が NULL になり品目名は保持されること
      */
-    public function test_equipment_deletion_cascades_to_plans(): void
+    public function test_equipment_deletion_nullifies_logistics_item_reference_and_preserves_item_name(): void
     {
         $this->actingAs($this->operator);
 
-        $timetable = Timetable::first();
+        $edition = FestivalEdition::factory()->create();
 
-        $equipment = Equipment::factory()->committee()->create(['name' => 'カスケード削除検証用資材']);
-        $plan = $equipment->plans()->create([
-            'timetable_id' => $timetable->id,
-            'title' => 'テスト搬出ステップ',
-            'day_phase' => 'pre_day',
-            'action_type' => 'storage_out',
+        $equipment = Equipment::factory()->committee()->create(['name' => '削除検証用資材']);
+        $operation = LogisticsOperation::factory()->create([
+            'festival_edition_id' => $edition->id,
+            'title' => 'テスト搬出便',
+        ]);
+        $item = $operation->items()->create([
+            'equipment_id' => $equipment->id,
+            'item_name' => $equipment->name,
+            'quantity' => 3,
+            'unit' => '個',
         ]);
 
         $this->assertDatabaseHas('equipments', ['id' => $equipment->id]);
-        $this->assertDatabaseHas('equipment_logistics_plans', ['id' => $plan->id]);
+        $this->assertDatabaseHas('logistics_operation_items', [
+            'id' => $item->id,
+            'equipment_id' => $equipment->id,
+        ]);
 
         $response = $this->delete(route('equipments.destroy', $equipment));
         $response->assertRedirect(route('equipments.index'));
 
         $this->assertDatabaseMissing('equipments', ['id' => $equipment->id]);
-        $this->assertDatabaseMissing('equipment_logistics_plans', ['id' => $plan->id]);
+        $this->assertDatabaseHas('logistics_operation_items', [
+            'id' => $item->id,
+            'equipment_id' => null,
+            'item_name' => '削除検証用資材',
+        ]);
     }
 
     /**

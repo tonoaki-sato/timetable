@@ -4,7 +4,6 @@ namespace App\Repositories\Eloquent;
 
 use App\DTOs\EquipmentFilterDTO;
 use App\Models\Equipment;
-use App\Models\Timetable;
 use App\Repositories\Contracts\EquipmentRepositoryInterface;
 use App\Support\TableQueryOptions;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -80,20 +79,6 @@ class EquipmentRepository implements EquipmentRepositoryInterface
     public function getTotalCount(): int
     {
         return Equipment::count();
-    }
-
-    #[Override]
-    public function loadPlansForTimetable(Equipment $equipment, Timetable $timetable): Equipment
-    {
-        return $equipment->load([
-            'creator',
-            'plans' => fn ($q) => $q->where('timetable_id', $timetable->id)->with([
-                'equipment',
-                'fromLocationModel.schedules',
-                'toLocationModel.schedules',
-                'witnessStaff',
-            ])->ordered(),
-        ]);
     }
 
     #[Override]

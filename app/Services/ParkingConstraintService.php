@@ -5,13 +5,13 @@ namespace App\Services;
 use App\DTOs\ParkingLocationStatus;
 use App\DTOs\ParkingMonitoringContext;
 use App\Enums\ParkingConstraintStatus;
-use App\Models\EquipmentLogisticsPlan;
 use App\Models\Location;
 use App\Models\LocationSchedule;
+use App\Models\LogisticsOperation;
 use App\Models\Timetable;
-use App\Repositories\Contracts\EquipmentLogisticsPlanRepositoryInterface;
 use App\Repositories\Contracts\LocationRepositoryInterface;
 use App\Repositories\Contracts\LocationScheduleRepositoryInterface;
+use App\Repositories\Contracts\LogisticsOperationRepositoryInterface;
 use Carbon\Carbon;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -20,7 +20,7 @@ class ParkingConstraintService
 {
     public function __construct(
         protected LocationRepositoryInterface $locationRepository,
-        protected EquipmentLogisticsPlanRepositoryInterface $logisticsPlanRepository,
+        protected LogisticsOperationRepositoryInterface $logisticsOperationRepository,
         protected LocationScheduleRepositoryInterface $locationScheduleRepository,
     ) {}
 
@@ -39,8 +39,8 @@ class ParkingConstraintService
         $locations = $this->locationRepository->getActiveWithTypeAndSchedules($parkingOnly);
         $locationIds = $locations->pluck('id')->all();
 
-        $allPlansTo = $this->logisticsPlanRepository->getPlansForLocations($locationIds, 'to', $timetable)->groupBy('to_location_id');
-        $allPlansFrom = $this->logisticsPlanRepository->getPlansForLocations($locationIds, 'from', $timetable)->groupBy('from_location_id');
+        $allOpsTo = $this->logisticsOperationRepository->getOperationsForLocations($locationIds, 'to', $timetable)->groupBy('to_location_id');
+        $allOpsFrom = $this->logisticsOperationRepository->getOperationsForLocations($locationIds, 'from', $timetable)->groupBy('from_location_id');
 
         $locationStatuses = collect();
         $violationCount = 0;
@@ -48,9 +48,9 @@ class ParkingConstraintService
         $inUseCount = 0;
 
         foreach ($locations as $location) {
-            $plansTo = $allPlansTo->get($location->id, new EloquentCollection);
-            $plansFrom = $allPlansFrom->get($location->id, new EloquentCollection);
-            $status = $this->evaluateLocationStatus($location, $now, $plansTo, $plansFrom);
+            $opsTo = $allOpsTo->get($location->id, new EloquentCollection);
+            $opsFrom = $allOpsFrom->get($location->id, new EloquentCollection);
+            $status = $this->evaluateLocationStatus($location, $now, $opsTo, $opsFrom);
             $locationStatuses->push($status);
 
             if ($status->status === ParkingConstraintStatus::Violation) {
@@ -77,15 +77,13 @@ class ParkingConstraintService
     public function evaluateLocationStatus(
         Location $location,
         Carbon $now,
-        ?EloquentCollection $prefetchedPlansTo = null,
-        ?EloquentCollection $prefetchedPlansFrom = null
+        ?EloquentCollection $prefetchedOpsTo = null,
+        ?EloquentCollection $prefetchedOpsFrom = null
     ): ParkingLocationStatus {
         $now = $this->normalizeToTokyo($now);
 
-        // 当該拠点に関わる資材計画（搬入・保管先、または搬出元）を取得
-        $plansToLocation = $prefetchedPlansTo ?? $this->logisticsPlanRepository->getPlansForLocations([$location->id], 'to');
-
-        $plansFromLocation = $prefetchedPlansFrom ?? $this->logisticsPlanRepository->getPlansForLocations([$location->id], 'from');
+        $opsToLocation = $prefetchedOpsTo ?? $this->logisticsOperationRepository->getOperationsForLocations([$location->id], 'to');
+        $opsFromLocation = $prefetchedOpsFrom ?? $this->logisticsOperationRepository->getOperationsForLocations([$location->id], 'from');
 
         $periodLabel = $this->formatPeriodLabel($location);
         $violations = [];
@@ -93,7 +91,7 @@ class ParkingConstraintService
 
         // 終日利用可能拠点は時間制約なし
         if ($location->is_all_day) {
-            $storedCount = $this->countStoredEquipments($plansToLocation);
+            $storedCount = $this->countStoredEquipments($opsToLocation);
 
             return new ParkingLocationStatus(
                 location: $location,
@@ -101,7 +99,7 @@ class ParkingConstraintService
                 statusDetail: $storedCount > 0 ? '保管・稼働中' : '常時利用可',
                 periodLabel: $periodLabel,
                 countdownText: null,
-                activePlans: $plansToLocation,
+                activeOperations: $opsToLocation,
                 storedEquipmentCount: $storedCount,
                 violations: [],
                 warnings: []
@@ -116,8 +114,8 @@ class ParkingConstraintService
         $to = $this->normalizeToTokyo($location->available_to);
 
         // 1. スケジュール上の計画違反チェック（個別スロット包含判定）
-        foreach ($plansToLocation as $plan) {
-            $scheduledTime = $this->resolvePlanDateTime($plan);
+        foreach ($opsToLocation as $operation) {
+            $scheduledTime = $this->resolveOperationDateTime($operation);
             if (! $scheduledTime) {
                 continue;
             }
@@ -131,24 +129,23 @@ class ParkingConstraintService
 
             if (! $matchedSlot) {
                 if ($from && $scheduledTime < $from) {
-                    $violations[] = "{$plan->equipment?->name}: 貸切開始（{$from->format('n/j H:i')}）前の搬入計画（{$scheduledTime->format('n/j H:i')}）";
+                    $violations[] = "{$operation->title}: 貸切開始（{$from->format('n/j H:i')}）前の搬入計画（{$scheduledTime->format('n/j H:i')}）";
                 } elseif ($to && $scheduledTime > $to) {
-                    $violations[] = "{$plan->equipment?->name}: 貸切終了（{$to->format('n/j H:i')}）超過の配置計画（{$scheduledTime->format('n/j H:i')}）";
+                    $violations[] = "{$operation->title}: 貸切終了（{$to->format('n/j H:i')}）超過の配置計画（{$scheduledTime->format('n/j H:i')}）";
                 } else {
-                    $violations[] = "{$plan->equipment?->name}: 利用可能時間外（中抜け時間帯）の搬入計画（{$scheduledTime->format('n/j H:i')}）";
+                    $violations[] = "{$operation->title}: 利用可能時間外（中抜け時間帯）の搬入計画（{$scheduledTime->format('n/j H:i')}）";
                 }
             } elseif (! $matchedSlot->isAvailable()) {
-                $violations[] = "{$plan->equipment?->name}: 未確保枠への搬入計画（{$scheduledTime->format('n/j H:i')}）";
+                $violations[] = "{$operation->title}: 未確保枠への搬入計画（{$scheduledTime->format('n/j H:i')}）";
             }
         }
 
         // 2. 実時間・進行状況の判定
-        $hasRemainingEquipment = $this->checkRemainingEquipment($plansToLocation, $plansFromLocation, $now);
+        $hasRemainingEquipment = $this->checkRemainingEquipment($opsToLocation, $opsFromLocation, $now);
         $countdownText = null;
         $status = ParkingConstraintStatus::Standby;
         $statusDetail = '待機中';
 
-        // 現在時刻がどのスロットに含まれるか確認
         $activeSlot = $schedules->first(function (LocationSchedule $slot) use ($now) {
             $slotStart = $this->normalizeToTokyo($slot->start_at);
             $slotEnd = $this->normalizeToTokyo($slot->end_at);
@@ -157,11 +154,10 @@ class ParkingConstraintService
         });
 
         if ($from && $now < $from) {
-            // 貸切開始前
             $minutesToStart = (int) $now->diffInMinutes($from, false);
             $countdownText = '利用開始まで '.$this->formatDuration($minutesToStart);
 
-            if ($this->hasEarlyArrival($plansToLocation)) {
+            if ($this->hasEarlyArrival($opsToLocation)) {
                 $violations[] = '貸切開始前ですが、すでに搬入・配置作業が着手されています。';
                 $status = ParkingConstraintStatus::Violation;
                 $statusDetail = '時間外フライング搬入';
@@ -173,7 +169,6 @@ class ParkingConstraintService
                 $statusDetail = '貸切前 (待機)';
             }
         } elseif ($to && $now > $to) {
-            // 全貸切終了時刻超過後
             $minutesOver = (int) $to->diffInMinutes($now, false);
             $countdownText = '返却期限超過 (+'.$this->formatDuration($minutesOver).')';
 
@@ -189,7 +184,6 @@ class ParkingConstraintService
                 $statusDetail = '返還完了 (原状復帰済)';
             }
         } elseif ($activeSlot) {
-            // 利用可能枠内
             $slotEnd = $this->normalizeToTokyo($activeSlot->end_at);
             $minutesRemaining = $slotEnd ? (int) $now->diffInMinutes($slotEnd, false) : 9999;
             if ($slotEnd) {
@@ -208,7 +202,6 @@ class ParkingConstraintService
                 $statusDetail = '利用中 (適正)';
             }
         } else {
-            // 中抜け時間帯（複数スロット間）または未確保枠
             if (! empty($violations)) {
                 $status = ParkingConstraintStatus::Violation;
                 $statusDetail = '制約違反あり';
@@ -224,8 +217,8 @@ class ParkingConstraintService
             statusDetail: $statusDetail,
             periodLabel: $periodLabel,
             countdownText: $countdownText,
-            activePlans: $plansToLocation,
-            storedEquipmentCount: $this->countStoredEquipments($plansToLocation),
+            activeOperations: $opsToLocation,
+            storedEquipmentCount: $this->countStoredEquipments($opsToLocation),
             violations: $violations,
             warnings: $warnings
         );
@@ -261,17 +254,17 @@ class ParkingConstraintService
     }
 
     /**
-     * 計画の予定日時を算出 (Asia/Tokyo)
+     * 搬入出作業の予定日時を算出 (Asia/Tokyo)
      */
-    protected function resolvePlanDateTime(EquipmentLogisticsPlan $plan): ?Carbon
+    protected function resolveOperationDateTime(LogisticsOperation $operation): ?Carbon
     {
-        if (! $plan->target_date) {
+        if (! $operation->target_date) {
             return null;
         }
 
-        $timeStr = $plan->start_time ?: '12:00';
+        $timeStr = $operation->start_time ?: '12:00';
         try {
-            return Carbon::parse($plan->target_date->format('Y-m-d').' '.$timeStr, 'Asia/Tokyo');
+            return Carbon::parse($operation->target_date->format('Y-m-d').' '.$timeStr, 'Asia/Tokyo');
         } catch (\Throwable) {
             return null;
         }
@@ -292,50 +285,57 @@ class ParkingConstraintService
     /**
      * 貸切開始前にすでに搬入・進行されているか判定
      *
-     * @param  EloquentCollection<int, EquipmentLogisticsPlan>  $plansToLocation
+     * @param  EloquentCollection<int, LogisticsOperation>  $opsToLocation
      */
-    protected function hasEarlyArrival(EloquentCollection $plansToLocation): bool
+    protected function hasEarlyArrival(EloquentCollection $opsToLocation): bool
     {
-        return $plansToLocation->contains(function (EquipmentLogisticsPlan $plan) {
-            return in_array($plan->status, ['in_progress', 'completed'], true);
+        return $opsToLocation->contains(function (LogisticsOperation $op): bool {
+            return in_array($op->status, ['in_progress', 'completed'], true);
         });
     }
 
     /**
      * 該当拠点に資材が残存している（または現在保管対象である）か判定
      *
-     * @param  EloquentCollection<int, EquipmentLogisticsPlan>  $plansToLocation
-     * @param  EloquentCollection<int, EquipmentLogisticsPlan>  $plansFromLocation
+     * @param  EloquentCollection<int, LogisticsOperation>  $opsToLocation
+     * @param  EloquentCollection<int, LogisticsOperation>  $opsFromLocation
      */
     protected function checkRemainingEquipment(
-        EloquentCollection $plansToLocation,
-        EloquentCollection $plansFromLocation,
+        EloquentCollection $opsToLocation,
+        EloquentCollection $opsFromLocation,
         Carbon $now
     ): bool {
-        if ($plansToLocation->isEmpty()) {
+        if ($opsToLocation->isEmpty()) {
             return false;
         }
 
-        // 搬出元としての計画がすべて完了していれば残存なし
-        if ($plansFromLocation->isNotEmpty()) {
-            $allDispatched = $plansFromLocation->every(fn (EquipmentLogisticsPlan $p) => $p->status === 'completed');
+        if ($opsFromLocation->isNotEmpty()) {
+            $allDispatched = $opsFromLocation->every(fn (LogisticsOperation $op): bool => $op->status === 'completed');
             if ($allDispatched) {
                 return false;
             }
         }
 
-        // 搬入計画のうち、中止（cancelled）以外の計画が存在する場合は資材ありとみなす
-        return $plansToLocation->contains(fn (EquipmentLogisticsPlan $p) => $p->status !== 'cancelled');
+        return $opsToLocation->contains(fn (LogisticsOperation $op): bool => $op->status !== 'cancelled');
     }
 
     /**
      * 保管機材品目数をカウント
      *
-     * @param  EloquentCollection<int, EquipmentLogisticsPlan>  $plansToLocation
+     * @param  EloquentCollection<int, LogisticsOperation>  $opsToLocation
      */
-    protected function countStoredEquipments(EloquentCollection $plansToLocation): int
+    protected function countStoredEquipments(EloquentCollection $opsToLocation): int
     {
-        return $plansToLocation->pluck('equipment_id')->unique()->count();
+        $activeOps = $opsToLocation->filter(fn (LogisticsOperation $op): bool => $op->status !== 'cancelled');
+        $itemKeys = $activeOps->flatMap(function (LogisticsOperation $op) {
+            return $op->items->map(fn ($item): string => $item->equipment_id !== null ? 'eq:'.$item->equipment_id : 'name:'.$item->item_name);
+        })->unique()->filter();
+
+        if ($itemKeys->isNotEmpty()) {
+            return $itemKeys->count();
+        }
+
+        return $activeOps->count();
     }
 
     /**

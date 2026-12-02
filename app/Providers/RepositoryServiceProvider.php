@@ -3,8 +3,6 @@
 namespace App\Providers;
 
 use App\Repositories\Contracts\ConeMapRepositoryInterface;
-use App\Repositories\Contracts\EquipmentLogisticsPatternRepositoryInterface;
-use App\Repositories\Contracts\EquipmentLogisticsPlanRepositoryInterface;
 use App\Repositories\Contracts\EquipmentRepositoryInterface;
 use App\Repositories\Contracts\FeatureSettingRepositoryInterface;
 use App\Repositories\Contracts\FestivalEditionRepositoryInterface;
@@ -18,6 +16,7 @@ use App\Repositories\Contracts\LayoutMapRepositoryInterface;
 use App\Repositories\Contracts\LocationRepositoryInterface;
 use App\Repositories\Contracts\LocationScheduleRepositoryInterface;
 use App\Repositories\Contracts\LocationTypeRepositoryInterface;
+use App\Repositories\Contracts\LogisticsOperationRepositoryInterface;
 use App\Repositories\Contracts\OrganizationUnitRepositoryInterface;
 use App\Repositories\Contracts\ScheduleRepositoryInterface;
 use App\Repositories\Contracts\SiteMapRepositoryInterface;
@@ -34,8 +33,6 @@ use App\Repositories\Contracts\VendorRelationRepositoryInterface;
 use App\Repositories\Contracts\VendorRepositoryInterface;
 use App\Repositories\Contracts\VisitorMapRepositoryInterface;
 use App\Repositories\Eloquent\ConeMapRepository;
-use App\Repositories\Eloquent\EquipmentLogisticsPatternRepository;
-use App\Repositories\Eloquent\EquipmentLogisticsPlanRepository;
 use App\Repositories\Eloquent\EquipmentRepository;
 use App\Repositories\Eloquent\FeatureSettingRepository;
 use App\Repositories\Eloquent\FestivalEditionRepository;
@@ -49,6 +46,7 @@ use App\Repositories\Eloquent\LayoutMapRepository;
 use App\Repositories\Eloquent\LocationRepository;
 use App\Repositories\Eloquent\LocationScheduleRepository;
 use App\Repositories\Eloquent\LocationTypeRepository;
+use App\Repositories\Eloquent\LogisticsOperationRepository;
 use App\Repositories\Eloquent\OrganizationUnitRepository;
 use App\Repositories\Eloquent\ScheduleRepository;
 use App\Repositories\Eloquent\SiteMapRepository;
@@ -86,8 +84,7 @@ class RepositoryServiceProvider extends ServiceProvider
         LaneRepositoryInterface::class => LaneRepository::class,
         LocationRepositoryInterface::class => LocationRepository::class,
         EquipmentRepositoryInterface::class => EquipmentRepository::class,
-        EquipmentLogisticsPlanRepositoryInterface::class => EquipmentLogisticsPlanRepository::class,
-        EquipmentLogisticsPatternRepositoryInterface::class => EquipmentLogisticsPatternRepository::class,
+        LogisticsOperationRepositoryInterface::class => LogisticsOperationRepository::class,
         UserRepositoryInterface::class => UserRepository::class,
         LaneRequestRepositoryInterface::class => LaneRequestRepository::class,
         LocationTypeRepositoryInterface::class => LocationTypeRepository::class,

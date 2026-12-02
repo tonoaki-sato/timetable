@@ -220,14 +220,6 @@ class Timetable extends Model
     }
 
     /**
-     * 紐づく資機材搬出入計画一覧とのリレーション
-     */
-    public function logisticsPlans(): HasMany
-    {
-        return $this->hasMany(EquipmentLogisticsPlan::class)->ordered();
-    }
-
-    /**
      * 運行完了状態かどうか
      */
     public function isCompleted(): bool

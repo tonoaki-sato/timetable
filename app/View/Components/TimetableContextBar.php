@@ -31,7 +31,6 @@ class TimetableContextBar extends Component
             in_array($this->active, ['matrix', 'show'], true) => 'matrix',
             in_array($this->active, ['lane-timeline', 'tasks', 'lanes'], true) => 'tasks',
             in_array($this->active, ['assignments', 'timeline'], true) => 'assignments',
-            in_array($this->active, ['logistics', 'logistics-timeline'], true) => 'logistics',
             in_array($this->active, ['layouts', 'layouts-booths', 'goza-extinguishers'], true) => 'layouts',
             in_array($this->active, ['site-maps', 'cone-maps'], true) => 'maps',
             in_array($this->active, ['goza-checkin', 'goza-setup-patrol', 'goza-incidents'], true) => 'goza',
@@ -63,10 +62,6 @@ class TimetableContextBar extends Component
             'assignments' => [
                 ['key' => 'assignments', 'label' => 'タスク別配置', 'icon' => '🧩', 'url' => route('timetables.assignments', $this->timetable)],
                 ['key' => 'timeline', 'label' => 'スタッフタイムライン', 'icon' => '👥', 'url' => route('timetables.staff-timeline', $this->timetable)],
-            ],
-            'logistics' => [
-                ['key' => 'logistics', 'label' => '搬出入ステップ一覧', 'icon' => '📋', 'url' => route('timetables.logistics.index', $this->timetable)],
-                ['key' => 'logistics-timeline', 'label' => '搬出入タイムライン', 'icon' => '📊', 'url' => route('timetables.logistics-timeline', $this->timetable)],
             ],
             'layouts' => [
                 ['key' => 'layouts', 'label' => '配置一覧・集計', 'icon' => '📋', 'url' => route('timetables.layouts.index', $this->timetable)],

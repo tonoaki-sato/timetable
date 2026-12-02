@@ -2,10 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Enums\LogisticsOperationStatus;
+use App\Enums\LogisticsOperationType;
 use App\Models\Equipment;
-use App\Models\EquipmentLogisticsPlan;
+use App\Models\FestivalEdition;
 use App\Models\Lane;
 use App\Models\LaneRequest;
+use App\Models\LogisticsOperation;
+use App\Models\LogisticsOperationItem;
 use App\Models\Staff;
 use App\Models\TaskStaffAssignment;
 use App\Models\Timetable;
@@ -45,7 +49,10 @@ class TimetableOverviewShowTest extends TestCase
     {
         Carbon::setTestNow(Carbon::create(2026, 10, 11, 10, 30, 0, 'Asia/Tokyo'));
 
+        $edition = FestivalEdition::factory()->create(['year' => 2026]);
+
         $timetable = Timetable::factory()->create([
+            'festival_edition_id' => $edition->id,
             'name' => '宿場まつり 1日目 本祭',
             'target_date' => '2026-10-11',
             'start_time' => '09:00:00',
@@ -89,14 +96,19 @@ class TimetableOverviewShowTest extends TestCase
             'attendance_status' => 'assigned',
         ]);
 
-        // 資材搬出入計画
+        // 搬入出計画（当該開催回次＋実施日に一致）
         $equipment = Equipment::factory()->create(['name' => 'カラーコーンセット']);
-        EquipmentLogisticsPlan::factory()->create([
-            'timetable_id' => $timetable->id,
-            'equipment_id' => $equipment->id,
-            'action_type' => 'deploy',
-            'status' => 'completed',
+        $operation = LogisticsOperation::factory()->create([
+            'festival_edition_id' => $edition->id,
+            'target_date' => '2026-10-11',
+            'operation_type' => LogisticsOperationType::Move->value,
+            'status' => LogisticsOperationStatus::Completed->value,
             'witness_required' => true,
+        ]);
+        LogisticsOperationItem::factory()->create([
+            'logistics_operation_id' => $operation->id,
+            'equipment_id' => $equipment->id,
+            'item_name' => $equipment->name,
         ]);
 
         // 現場要請（当該計画のレーンに紐づく）

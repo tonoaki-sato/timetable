@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Enums\LogisticsOperationStatus;
+use App\Enums\LogisticsOperationType;
 use App\Models\Equipment;
-use App\Models\EquipmentLogisticsPlan;
 use App\Models\Location;
 use App\Models\LocationSchedule;
 use App\Models\LocationType;
+use App\Models\LogisticsOperation;
+use App\Models\LogisticsOperationItem;
 use App\Services\ParkingConstraintService;
 use App\View\Components\Dashboard\ParkingMonitoringCard;
 use Carbon\Carbon;
@@ -80,13 +83,17 @@ class ParkingConstraintMonitoringTest extends TestCase
         $parking = $this->createParkingLocation(['name' => '北川駐車場']);
 
         $equipment = Equipment::factory()->create(['name' => 'カラーコーン']);
-        EquipmentLogisticsPlan::factory()->create([
-            'equipment_id' => $equipment->id,
+        $operation = LogisticsOperation::factory()->create([
             'to_location_id' => $parking->id,
             'target_date' => '2026-10-10',
             'start_time' => '15:00',
-            'action_type' => 'staging_move',
-            'status' => 'completed',
+            'operation_type' => LogisticsOperationType::Move->value,
+            'status' => LogisticsOperationStatus::Completed->value,
+        ]);
+        LogisticsOperationItem::factory()->create([
+            'logistics_operation_id' => $operation->id,
+            'equipment_id' => $equipment->id,
+            'item_name' => $equipment->name,
         ]);
 
         $html = $this->renderMonitoringCard();
@@ -120,12 +127,16 @@ class ParkingConstraintMonitoringTest extends TestCase
         $parking = $this->createParkingLocation(['name' => '北川駐車場']);
 
         $equipment = Equipment::factory()->create(['name' => 'カラーコーン']);
-        EquipmentLogisticsPlan::factory()->create([
-            'equipment_id' => $equipment->id,
+        $operation = LogisticsOperation::factory()->create([
             'to_location_id' => $parking->id,
             'target_date' => '2026-10-10',
             'start_time' => '15:00',
-            'status' => 'completed',
+            'status' => LogisticsOperationStatus::Completed->value,
+        ]);
+        LogisticsOperationItem::factory()->create([
+            'logistics_operation_id' => $operation->id,
+            'equipment_id' => $equipment->id,
+            'item_name' => $equipment->name,
         ]);
 
         $html = $this->renderMonitoringCard();
@@ -143,12 +154,16 @@ class ParkingConstraintMonitoringTest extends TestCase
         $parking = $this->createParkingLocation(['name' => '北川駐車場']);
 
         $equipment = Equipment::factory()->create(['name' => '大型テント']);
-        EquipmentLogisticsPlan::factory()->create([
-            'equipment_id' => $equipment->id,
+        $operation = LogisticsOperation::factory()->create([
             'to_location_id' => $parking->id,
             'target_date' => '2026-10-10',
             'start_time' => '15:00',
-            'status' => 'completed',
+            'status' => LogisticsOperationStatus::Completed->value,
+        ]);
+        LogisticsOperationItem::factory()->create([
+            'logistics_operation_id' => $operation->id,
+            'equipment_id' => $equipment->id,
+            'item_name' => $equipment->name,
         ]);
 
         $html = $this->renderMonitoringCard();
@@ -168,12 +183,17 @@ class ParkingConstraintMonitoringTest extends TestCase
         $parking = $this->createParkingLocation(['name' => '北川駐車場']);
 
         $equipment = Equipment::factory()->create(['name' => '給水タンク']);
-        EquipmentLogisticsPlan::factory()->create([
-            'equipment_id' => $equipment->id,
+        $operation = LogisticsOperation::factory()->create([
             'to_location_id' => $parking->id,
+            'title' => '給水タンク事前搬入便',
             'target_date' => '2026-10-10',
             'start_time' => '09:00',
-            'status' => 'planned',
+            'status' => LogisticsOperationStatus::Planned->value,
+        ]);
+        LogisticsOperationItem::factory()->create([
+            'logistics_operation_id' => $operation->id,
+            'equipment_id' => $equipment->id,
+            'item_name' => $equipment->name,
         ]);
 
         $html = $this->renderMonitoringCard();
@@ -181,7 +201,7 @@ class ParkingConstraintMonitoringTest extends TestCase
         $this->assertStringContainsString('北川駐車場', $html);
         $this->assertStringContainsString('スケジュール制約違反あり', $html);
         $this->assertStringContainsString('🚨 違反あり (1件)', $html);
-        $this->assertStringContainsString('給水タンク: 貸切開始（10/10 13:00）前の搬入計画', $html);
+        $this->assertStringContainsString('給水タンク事前搬入便: 貸切開始（10/10 13:00）前の搬入計画', $html);
     }
 
     public function test_monitoring_includes_all_day_storage_locations(): void
@@ -198,12 +218,16 @@ class ParkingConstraintMonitoringTest extends TestCase
         ]);
 
         $equipment = Equipment::factory()->create(['name' => 'ござ']);
-        EquipmentLogisticsPlan::factory()->create([
-            'equipment_id' => $equipment->id,
+        $operation = LogisticsOperation::factory()->create([
             'to_location_id' => $storage->id,
             'target_date' => '2026-10-10',
             'start_time' => '09:00',
-            'status' => 'completed',
+            'status' => LogisticsOperationStatus::Completed->value,
+        ]);
+        LogisticsOperationItem::factory()->create([
+            'logistics_operation_id' => $operation->id,
+            'equipment_id' => $equipment->id,
+            'item_name' => $equipment->name,
         ]);
 
         $html = $this->renderMonitoringCard();

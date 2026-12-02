@@ -7,11 +7,6 @@ use App\Http\Controllers\ConeMapPlacementController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\EquipmentCsvController;
-use App\Http\Controllers\EquipmentLogisticsController;
-use App\Http\Controllers\EquipmentLogisticsPatternController;
-use App\Http\Controllers\EquipmentLogisticsPatternStepController;
-use App\Http\Controllers\EquipmentLogisticsPlanController;
-use App\Http\Controllers\EquipmentLogisticsTimelineController;
 use App\Http\Controllers\FeatureSettingController;
 use App\Http\Controllers\FestivalEditionController;
 use App\Http\Controllers\GlobalSearchController;
@@ -32,6 +27,9 @@ use App\Http\Controllers\LaneTimelineController;
 use App\Http\Controllers\LayoutAreaController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\LocationTypeController;
+use App\Http\Controllers\LogisticsLookupController;
+use App\Http\Controllers\LogisticsOperationController;
+use App\Http\Controllers\LogisticsTimelineController;
 use App\Http\Controllers\ManualController;
 use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\PresentationController;
@@ -197,32 +195,24 @@ Route::middleware('auth')->group(function () {
     Route::post('equipments/reorder', [EquipmentController::class, 'reorder'])->name('equipments.reorder');
     Route::resource('equipments', EquipmentController::class)->except(['create', 'show', 'edit']);
 
-    // 搬出入タイムライン (Logistics Timeline)
-    Route::get('/logistics-timeline', [EquipmentLogisticsTimelineController::class, 'redirect'])->name('logistics-timeline.index');
-    Route::get('timetables/{timetable}/logistics-timeline', [EquipmentLogisticsTimelineController::class, 'index'])->name('timetables.logistics-timeline');
+    // 搬入出計画・タイムライン・逆引き・PDF (Logistics)
+    Route::prefix('logistics')->name('logistics.')->group(function () {
+        Route::get('/', [LogisticsOperationController::class, 'index'])->name('index');
+        Route::get('/timeline', [LogisticsTimelineController::class, 'index'])->name('timeline');
+        Route::get('/lookup', [LogisticsLookupController::class, 'index'])->name('lookup');
+        Route::get('/print', [LogisticsOperationController::class, 'print'])->name('print');
+        Route::post('/clone-edition', [LogisticsOperationController::class, 'cloneFromEdition'])->name('clone-edition');
+        Route::post('/generate-standard', [LogisticsOperationController::class, 'generateStandard'])->name('generate-standard');
 
-    // 2. 搬出入計画・カスタムパターン管理 (Logistics & Operations)
-    Route::get('/logistics', [EquipmentLogisticsController::class, 'redirect'])->name('logistics.index');
-    Route::get('timetables/{timetable}/logistics', [EquipmentLogisticsController::class, 'index'])->name('timetables.logistics.index');
-    Route::get('timetables/{timetable}/logistics/print', [EquipmentLogisticsController::class, 'print'])->name('timetables.logistics.print');
-    Route::post('timetables/{timetable}/logistics/{equipment}/apply-template', [EquipmentLogisticsPlanController::class, 'applyTemplate'])->name('timetables.logistics.apply-template');
+        Route::post('/operations', [LogisticsOperationController::class, 'store'])->name('operations.store');
+        Route::put('/operations/{operation}', [LogisticsOperationController::class, 'update'])->name('operations.update');
+        Route::patch('/operations/{operation}/status', [LogisticsOperationController::class, 'updateStatus'])->name('operations.update-status');
+        Route::post('/operations/{operation}/check-all', [LogisticsOperationController::class, 'checkAllItems'])->name('operations.check-all');
+        Route::delete('/operations/{operation}', [LogisticsOperationController::class, 'destroy'])->name('operations.destroy');
 
-    // 搬出入計画ステップ操作
-    Route::post('timetables/{timetable}/logistics/plans', [EquipmentLogisticsPlanController::class, 'store'])->name('timetables.logistics.plans.store');
-    Route::put('timetables/{timetable}/logistics/plans/{plan}', [EquipmentLogisticsPlanController::class, 'update'])->name('timetables.logistics.plans.update');
-    Route::patch('timetables/{timetable}/logistics/plans/{plan}/status', [EquipmentLogisticsPlanController::class, 'updateStatus'])->name('timetables.logistics.plans.update-status');
-    Route::delete('timetables/{timetable}/logistics/plans/{plan}', [EquipmentLogisticsPlanController::class, 'destroy'])->name('timetables.logistics.plans.destroy');
-
-    // 搬出入パターンマスター管理 (Equipment Logistics Pattern Master)
-    Route::resource('equipment-patterns', EquipmentLogisticsPatternController::class)
-        ->parameters(['equipment-patterns' => 'pattern'])
-        ->only(['index', 'store', 'update', 'destroy']);
-
-    Route::post('equipment-patterns/{pattern}/steps', [EquipmentLogisticsPatternStepController::class, 'store'])->name('equipment-patterns.steps.store');
-    Route::post('equipment-patterns/{pattern}/steps/reorder', [EquipmentLogisticsPatternStepController::class, 'reorder'])->name('equipment-patterns.steps.reorder');
-    Route::scopeBindings()->group(function () {
-        Route::put('equipment-patterns/{pattern}/steps/{step}', [EquipmentLogisticsPatternStepController::class, 'update'])->name('equipment-patterns.steps.update');
-        Route::delete('equipment-patterns/{pattern}/steps/{step}', [EquipmentLogisticsPatternStepController::class, 'destroy'])->name('equipment-patterns.steps.destroy');
+        Route::patch('/operations/{operation}/items/{item}/toggle', [LogisticsOperationController::class, 'toggleItemCheck'])
+            ->scopeBindings()
+            ->name('operations.items.toggle');
     });
 
     // 拠点マスター管理 (Locations)

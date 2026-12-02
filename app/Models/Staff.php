@@ -235,11 +235,11 @@ class Staff extends Model
     }
 
     /**
-     * 立会を担当する資機材搬出入計画一覧とのリレーション
+     * 立会・責任者を担当する搬入出作業一覧とのリレーション
      */
-    public function witnessedLogisticsPlans(): HasMany
+    public function witnessedLogisticsOperations(): HasMany
     {
-        return $this->hasMany(EquipmentLogisticsPlan::class, 'witness_staff_id');
+        return $this->hasMany(LogisticsOperation::class, 'witness_staff_id');
     }
 
     /**

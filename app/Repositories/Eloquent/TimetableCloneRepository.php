@@ -6,7 +6,6 @@ use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
 use App\Models\ConeMapCallout;
 use App\Models\ConeMapCone;
-use App\Models\EquipmentLogisticsPlan;
 use App\Models\LayoutItem;
 use App\Models\LayoutMap;
 use App\Models\SiteMapPlacement;
@@ -63,20 +62,6 @@ class TimetableCloneRepository implements TimetableCloneRepositoryInterface
     public function insertTaskAssignments(array $rows): void
     {
         $this->chunkInsert(TaskStaffAssignment::class, $rows);
-    }
-
-    #[Override]
-    public function getLogisticsPlans(int $timetableId): Collection
-    {
-        return EquipmentLogisticsPlan::where('timetable_id', $timetableId)
-            ->orderBy('id')
-            ->get();
-    }
-
-    #[Override]
-    public function insertLogisticsPlans(array $rows): void
-    {
-        $this->chunkInsert(EquipmentLogisticsPlan::class, $rows);
     }
 
     #[Override]

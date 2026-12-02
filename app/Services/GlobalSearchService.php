@@ -6,7 +6,6 @@ use App\DTOs\GlobalSearchResultDTO;
 use App\DTOs\WorkspaceContextDTO;
 use App\Enums\WorkspaceMode;
 use App\Models\Equipment;
-use App\Models\EquipmentLogisticsPattern;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
@@ -506,18 +505,6 @@ class GlobalSearchService
                     'plan_priority' => 11,
                 ],
                 [
-                    'key' => 'logistics',
-                    'icon' => '🚚',
-                    'title' => '搬出入計画',
-                    'subtitle' => "{$tt->name} 資材物流ステップ管理",
-                    'url' => route('timetables.logistics.index', $tt),
-                    'badge' => '運行',
-                    'keywords' => '搬出入 物流 資材 配送',
-                    'allowed' => $user->can('view', $tt),
-                    'ops_priority' => 35,
-                    'plan_priority' => 12,
-                ],
-                [
                     'key' => 'layouts_booths',
                     'icon' => '🗺️',
                     'title' => '会場配置一覧・サマリー',
@@ -702,6 +689,18 @@ class GlobalSearchService
                 'plan_priority' => 18,
             ],
             [
+                'key' => 'logistics',
+                'icon' => '🚚',
+                'title' => '搬入出計画',
+                'subtitle' => '便単位の搬入出管理・班別タイムライン・検品',
+                'url' => route('logistics.index', $edQuery),
+                'badge' => '運行',
+                'keywords' => '搬出入 搬入出 物流 資材 配送 検品',
+                'allowed' => true,
+                'ops_priority' => 35,
+                'plan_priority' => 12,
+            ],
+            [
                 'key' => 'equipments',
                 'icon' => '📦',
                 'title' => '機材・備品一覧',
@@ -712,18 +711,6 @@ class GlobalSearchService
                 'allowed' => $user->can('viewAny', Equipment::class),
                 'ops_priority' => 62,
                 'plan_priority' => 19,
-            ],
-            [
-                'key' => 'equipment_patterns',
-                'icon' => '🧩',
-                'title' => '搬出入パターン',
-                'subtitle' => '機材セット・定型搬出入テンプレート管理',
-                'url' => route('equipment-patterns.index'),
-                'badge' => 'リソース',
-                'keywords' => '搬出入 パターン テンプレート セット 機材 備品',
-                'allowed' => $user->can('viewAny', EquipmentLogisticsPattern::class),
-                'ops_priority' => 64,
-                'plan_priority' => 24,
             ],
             [
                 'key' => 'locations',
