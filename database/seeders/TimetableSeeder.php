@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use App\Models\FestivalEdition;
 use App\Models\Lane;
-use App\Models\LaneRequest;
 use App\Models\Staff;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
@@ -33,1259 +32,28 @@ class TimetableSeeder extends Seeder
 
         $admin = User::where('role', 'admin')->first() ?? User::factory()->create(['role' => 'admin']);
 
-        $routineTitles = ['巡回', '定期巡回', '巡回・見回り', 'ゴミ箱チェック', '点検', '本陣業務', '管理・イベント運営'];
-        $resolveTaskType = static fn (string $title): string => in_array($title, $routineTitles, true) ? 'routine' : 'spot';
-
-        // =========================================================================
-        // 1. 宿場まつり 1日目 - 2026-10-11
-        // =========================================================================
-        $timetableDay1 = Timetable::updateOrCreate(
-            ['target_date' => '2026-10-11'],
+        $standardRoadPeriods = [
             [
-                'festival_edition_id' => $edition2026?->id,
-                'name' => '宿場まつり 1日目',
-                'description' => 'テスト',
-                'start_time' => '07:00:00',
-                'end_time' => '20:00:00',
-                'goza_reception_start_time' => '09:00:00',
-                'status' => 'completed',
-                'road_periods' => [
-                    [
-                        'label' => '通行止め',
-                        'status' => 'closed',
-                        'end_time' => '18:00',
-                        'start_time' => '10:00',
-                    ],
-                ],
-                'festival_periods' => [
-                    [
-                        'label' => '受付開始',
-                        'status' => 'active',
-                        'end_time' => '09:30',
-                        'start_time' => '09:00',
-                    ],
-                    [
-                        'label' => '開催中',
-                        'status' => 'active',
-                        'end_time' => '17:00',
-                        'start_time' => '11:00',
-                    ],
-                ],
-                'created_by' => $admin->id,
-            ]
-        );
-
-        $lanesDay1Data = [
-            [
-                'name' => '衛生',
-                'color' => 'emerald',
-                'icon' => '🚻',
-                'display_order' => 20,
-                'lead_staff_id' => 27,
-                'fixed_staff_ids' => [],
-                'description' => '仮設トイレ・ごみステーション設置・回収袋交換',
-            ],
-            [
-                'name' => 'カラーコーン',
-                'color' => 'amber',
-                'icon' => '🔺',
-                'display_order' => 40,
-                'lead_staff_id' => 35,
-                'fixed_staff_ids' => [],
-                'description' => '路上規制バー・コーン搬入・本設置・撤去',
-            ],
-            [
-                'name' => '給水設備',
-                'color' => 'sky',
-                'icon' => '🚰',
-                'display_order' => 50,
-                'lead_staff_id' => 6,
-                'fixed_staff_ids' => [6, 18, 28],
-                'description' => '給水タンク・仮設手洗い場・配管ホース設置',
-            ],
-            [
-                'name' => '巡回',
-                'color' => 'purple',
-                'icon' => '🚨',
-                'display_order' => 60,
-                'lead_staff_id' => 1,
-                'fixed_staff_ids' => [],
-                'description' => '会場警備・迷子対応・防犯パトロール・動線監視',
-            ],
-            [
-                'name' => 'キッズ村',
-                'color' => 'pink',
-                'icon' => '🎈',
-                'display_order' => 70,
-                'lead_staff_id' => 5,
-                'fixed_staff_ids' => [],
-                'description' => 'こども体験ブース設営・運営・安全管理',
-            ],
-            [
-                'name' => 'ちょうちん',
-                'color' => 'red',
-                'icon' => '🏮',
-                'display_order' => 80,
-                'lead_staff_id' => 35,
-                'fixed_staff_ids' => [],
-                'description' => '提灯取付・配線点検・点灯確認・翌日回収',
-            ],
-            [
-                'name' => 'ござ市',
-                'color' => 'orange',
-                'icon' => '🧺',
-                'display_order' => 90,
-                'lead_staff_id' => 23,
-                'fixed_staff_ids' => [],
-                'description' => 'ござ敷設・出店区画案内・境界管理・漆原さん連携',
-            ],
-            [
-                'name' => '本陣',
-                'color' => 'indigo',
-                'icon' => '🏛️',
-                'display_order' => 100,
-                'lead_staff_id' => 19,
-                'fixed_staff_ids' => [],
-                'description' => '本部運営・来賓応接・放送アナウンス・総合案内',
-            ],
-            [
-                'name' => '道路清掃',
-                'color' => 'teal',
-                'icon' => '🧹',
-                'display_order' => 110,
-                'lead_staff_id' => null,
-                'fixed_staff_ids' => [],
-                'description' => '開催前清掃・巡回清掃・規制解除前の最終路面清掃',
-            ],
-            [
-                'name' => 'ステカン',
-                'color' => 'yellow',
-                'icon' => '🪧',
-                'display_order' => 120,
-                'lead_staff_id' => 1,
-                'fixed_staff_ids' => [],
-                'description' => '捨て看板（案内標識）の電柱・フェンス設置および完全回収',
+                'label' => '通行止め',
+                'status' => 'closed',
+                'end_time' => '18:00',
+                'start_time' => '10:00',
             ],
         ];
 
-        $lanesDay1 = [];
-        foreach ($lanesDay1Data as $laneItem) {
-            if (isset($laneItem['lead_staff_id']) && ! Staff::where('id', $laneItem['lead_staff_id'])->exists()) {
-                $laneItem['lead_staff_id'] = null;
-            }
-
-            $master = Lane::where('name', $laneItem['name'])->firstOrFail();
-
-            $timetableLane = TimetableLane::updateOrCreate(
-                [
-                    'timetable_id' => $timetableDay1->id,
-                    'lane_id' => $master->id,
-                ],
-                [
-                    'lead_staff_id' => $laneItem['lead_staff_id'],
-                    'display_order' => $laneItem['display_order'],
-                    'notes' => null,
-                ]
-            );
-
-            $timetableLane->fixedStaff()->sync($laneItem['fixed_staff_ids']);
-
-            $lanesDay1[$laneItem['name']] = $timetableLane;
-        }
-
-        $tasksDay1 = [
+        $standardFestivalPeriods = [
             [
-                'lane_name' => '衛生',
-                'title' => '集合/全体ミーティング',
-                'start_time' => '07:00:00',
-                'end_time' => '07:30:00',
-                'location' => '本陣',
-                'content' => null,
-                'required_people_count' => 0,
-                'is_at_least' => false,
-                'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 27,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
-            ],
-            [
-                'lane_name' => 'キッズ村',
-                'title' => '集合/全体ミーティング',
-                'start_time' => '07:00:00',
-                'end_time' => '07:30:00',
-                'location' => '本陣',
-                'content' => null,
-                'required_people_count' => 0,
-                'is_at_least' => false,
-                'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 5,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
-            ],
-            [
-                'lane_name' => 'カラーコーン',
-                'title' => '集合/全体ミーティング',
-                'start_time' => '07:00:00',
-                'end_time' => '07:30:00',
-                'location' => '本陣',
-                'content' => 'ほげほが',
-                'required_people_count' => 0,
-                'is_at_least' => false,
-                'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 35,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
-            ],
-            [
-                'lane_name' => '給水設備',
-                'title' => '集合/全体ミーティング',
-                'start_time' => '07:00:00',
-                'end_time' => '07:30:00',
-                'location' => '本陣',
-                'content' => null,
-                'required_people_count' => 0,
-                'is_at_least' => false,
-                'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 6,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 18,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 28,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
-            ],
-            [
-                'lane_name' => 'カラーコーン',
-                'title' => '仮設置開始',
-                'start_time' => '07:30:00',
-                'end_time' => '10:00:00',
-                'location' => null,
-                'content' => 'カラーコーン配置マップを参考にカラーコーンを設置位置近辺に仮設置していきます。
-カラーコーンは税務署前駐車場にあります。',
-                'required_people_count' => 3,
-                'is_at_least' => false,
-                'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 35,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
-            ],
-            [
-                'lane_name' => '衛生',
-                'title' => '事前準備',
-                'start_time' => '07:30:00',
-                'end_time' => '10:00:00',
-                'location' => '北川製粉所横',
-                'content' => 'ゴミ箱を準備します。
-① 名札設置
-② 袋設置
-③ ブルーシート設置',
-                'required_people_count' => 4,
-                'is_at_least' => true,
-                'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 27,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
-            ],
-            [
-                'lane_name' => 'キッズ村',
-                'title' => '設営',
-                'start_time' => '08:00:00',
-                'end_time' => '09:00:00',
-                'location' => 'キッズ村',
-                'content' => null,
-                'required_people_count' => 3,
-                'is_at_least' => false,
-                'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 5,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
-            ],
-            [
-                'lane_name' => '巡回',
-                'title' => '巡回',
-                'start_time' => '09:00:00',
-                'end_time' => '11:00:00',
-                'location' => null,
-                'content' => '本陣受付開始直後の混雑対応（2名）
-通行止め前の巡回（2名）',
-                'required_people_count' => 4,
-                'is_at_least' => false,
-                'is_critical' => true,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 1,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
-            ],
-            [
-                'lane_name' => '給水設備',
-                'title' => '設置',
-                'start_time' => '10:00:00',
-                'end_time' => '11:00:00',
-                'location' => null,
-                'content' => '税務署前駐車場から各設置ポイントへ',
-                'required_people_count' => 6,
-                'is_at_least' => false,
-                'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 6,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 18,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 28,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
-            ],
-            [
-                'lane_name' => '衛生',
-                'title' => 'ゴミ箱配置',
-                'start_time' => '10:00:00',
-                'end_time' => '11:00:00',
-                'location' => '北川製粉所横',
-                'content' => null,
-                'required_people_count' => 4,
-                'is_at_least' => false,
-                'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 27,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
-            ],
-            [
-                'lane_name' => 'ちょうちん',
-                'title' => 'ちょうちん掲揚',
-                'start_time' => '10:00:00',
-                'end_time' => '11:00:00',
-                'location' => 'ココカラファイン前',
-                'content' => null,
-                'required_people_count' => 3,
-                'is_at_least' => false,
-                'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 35,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
-            ],
-            [
-                'lane_name' => 'カラーコーン',
-                'title' => '本設置',
-                'start_time' => '10:00:00',
-                'end_time' => '11:00:00',
-                'location' => null,
-                'content' => '通行止め開始後、支道の進入口を優先的にカラーコーンを本設置していきます。
-設置後余ったカラーコーンはS&S駐車場にまとめておいておきます。',
-                'required_people_count' => 3,
-                'is_at_least' => false,
-                'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 35,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
-            ],
-            [
-                'lane_name' => 'キッズ村',
-                'title' => 'アテンド',
-                'start_time' => '10:30:00',
-                'end_time' => '12:00:00',
-                'location' => 'ココカラファイン前',
-                'content' => null,
-                'required_people_count' => 1,
-                'is_at_least' => true,
-                'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 5,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
-            ],
-            [
-                'lane_name' => '給水設備',
-                'title' => '点検',
-                'start_time' => '11:00:00',
-                'end_time' => '17:00:00',
-                'location' => null,
-                'content' => '給排水タンクの管理',
-                'required_people_count' => 2,
-                'is_at_least' => false,
-                'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 6,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 18,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 28,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
-            ],
-            [
-                'lane_name' => '衛生',
-                'title' => 'ゴミ箱チェック',
-                'start_time' => '11:00:00',
-                'end_time' => '17:00:00',
-                'location' => null,
-                'content' => 'ゴミ箱をチェックします。
-① ゴミ圧縮、箸串回収
-② ゴミ袋交換',
-                'required_people_count' => 3,
-                'is_at_least' => true,
-                'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 27,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
-            ],
-            [
-                'lane_name' => '巡回',
-                'title' => '定期巡回',
-                'start_time' => '12:00:00',
-                'end_time' => '14:00:00',
-                'location' => null,
-                'content' => null,
-                'required_people_count' => 2,
-                'is_at_least' => false,
-                'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 1,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
-            ],
-            [
-                'lane_name' => '巡回',
-                'title' => '定期巡回',
-                'start_time' => '15:00:00',
-                'end_time' => '17:00:00',
-                'location' => null,
-                'content' => null,
-                'required_people_count' => 2,
-                'is_at_least' => false,
-                'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 1,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
-            ],
-            [
-                'lane_name' => '給水設備',
-                'title' => '撤去',
-                'start_time' => '17:00:00',
-                'end_time' => '18:00:00',
-                'location' => null,
-                'content' => '翌日の配置を考慮して撤去',
-                'required_people_count' => 3,
-                'is_at_least' => false,
-                'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 6,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 18,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 28,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
-            ],
-            [
-                'lane_name' => '衛生',
-                'title' => '撤収作業',
-                'start_time' => '17:00:00',
-                'end_time' => '18:00:00',
-                'location' => null,
-                'content' => '撤収作業
-① ゴミ箱回収（段階的に）
-② ゴミ袋収集',
-                'required_people_count' => 4,
-                'is_at_least' => true,
-                'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 27,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
-            ],
-            [
-                'lane_name' => 'カラーコーン',
-                'title' => '撤去開始',
-                'start_time' => '17:00:00',
-                'end_time' => '18:00:00',
-                'location' => null,
-                'content' => 'あまり重要ではない設置位置のカラーコーンを撤去していきます。
-翌日の設置も考慮して保管位置を決めます。',
-                'required_people_count' => 3,
-                'is_at_least' => false,
-                'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 35,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
-            ],
-            [
-                'lane_name' => '巡回',
-                'title' => '巡回',
-                'start_time' => '17:30:00',
-                'end_time' => '18:30:00',
-                'location' => null,
-                'content' => '通行止め解除前後の巡回',
-                'required_people_count' => 2,
-                'is_at_least' => false,
-                'is_critical' => true,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 1,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
-            ],
-            [
-                'lane_name' => 'カラーコーン',
-                'title' => '完全撤去',
-                'start_time' => '18:00:00',
-                'end_time' => '18:30:00',
-                'location' => null,
-                'content' => '通行止め解除と同時に支道の出入り口を塞いでいたカラーコーンを撤去します。',
-                'required_people_count' => 3,
-                'is_at_least' => false,
-                'is_critical' => true,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 35,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
-            ],
-            [
-                'lane_name' => '衛生',
-                'title' => '清掃',
-                'start_time' => '18:00:00',
-                'end_time' => '18:30:00',
-                'location' => null,
-                'content' => null,
-                'required_people_count' => 2,
-                'is_at_least' => false,
-                'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 27,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
-            ],
-            [
-                'lane_name' => '衛生',
-                'title' => '業者のごみ回収',
-                'start_time' => '19:00:00',
-                'end_time' => '19:30:00',
-                'location' => '北川製粉所横',
-                'content' => '業者のごみ回収を待ちます。
-回収後はブルーシートを洗浄します。',
-                'required_people_count' => 6,
-                'is_at_least' => false,
-                'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 27,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
+                'label' => '開催中',
+                'status' => 'active',
+                'end_time' => '17:00',
+                'start_time' => '11:00',
             ],
         ];
 
-        foreach ($tasksDay1 as $taskData) {
-            $timetableLane = $lanesDay1[$taskData['lane_name']];
-
-            $task = TimetableTask::updateOrCreate(
-                [
-                    'timetable_id' => $timetableDay1->id,
-                    'timetable_lane_id' => $timetableLane->id,
-                    'title' => $taskData['title'],
-                    'start_time' => $taskData['start_time'],
-                ],
-                [
-                    'task_type' => $taskData['task_type'] ?? $resolveTaskType($taskData['title']),
-                    'end_time' => $taskData['end_time'],
-                    'location' => $taskData['location'],
-                    'content' => $taskData['content'],
-                    'required_people_count' => $taskData['required_people_count'],
-                    'is_at_least' => $taskData['is_at_least'],
-                    'is_critical' => $taskData['is_critical'],
-                    'status' => $taskData['status'],
-                ]
-            );
-
-            if (! empty($taskData['assignments'])) {
-                foreach ($taskData['assignments'] as $assignData) {
-                    if (Staff::where('id', $assignData['staff_id'])->exists()) {
-                        $task->assignments()->updateOrCreate(
-                            ['staff_id' => $assignData['staff_id']],
-                            [
-                                'role_description' => $assignData['role_description'],
-                                'attendance_status' => $assignData['attendance_status'],
-                            ]
-                        );
-                    }
-                }
-            } elseif ($lane->lead_staff_id && Staff::where('id', $lane->lead_staff_id)->exists()) {
-                $task->assignments()->firstOrCreate(
-                    ['staff_id' => $lane->lead_staff_id],
-                    [
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ]
-                );
-            }
-        }
-
         // =========================================================================
-        // 2. 宿場まつり 2日目 - 2026-10-12
+        // 1日目（第34回・第35回共通）担当班＆タスクテンプレート
         // =========================================================================
-        $timetableDay2 = Timetable::updateOrCreate(
-            ['target_date' => '2026-10-12'],
-            [
-                'festival_edition_id' => $edition2026?->id,
-                'name' => '宿場まつり 2日目',
-                'description' => null,
-                'start_time' => '08:00:00',
-                'end_time' => '20:00:00',
-                'goza_reception_start_time' => '09:00:00',
-                'status' => 'completed',
-                'road_periods' => [
-                    [
-                        'label' => '通行止め',
-                        'status' => 'closed',
-                        'end_time' => '18:00',
-                        'start_time' => '10:00',
-                    ],
-                ],
-                'festival_periods' => [
-                    [
-                        'label' => 'ござ市受付開始',
-                        'status' => 'active',
-                        'end_time' => '11:00',
-                        'start_time' => '09:00',
-                    ],
-                    [
-                        'label' => '開催中',
-                        'status' => 'active',
-                        'end_time' => '17:00',
-                        'start_time' => '11:00',
-                    ],
-                ],
-                'created_by' => $admin->id,
-            ]
-        );
-
-        $lanesDay2Data = [
-            [
-                'name' => 'カラーコーン',
-                'color' => 'amber',
-                'icon' => '🔺',
-                'display_order' => 10,
-                'lead_staff_id' => null,
-                'fixed_staff_ids' => [],
-                'description' => '路上規制バー・コーン搬入・本設置・撤去',
-            ],
-            [
-                'name' => '給水設備',
-                'color' => 'sky',
-                'icon' => '🚰',
-                'display_order' => 20,
-                'lead_staff_id' => null,
-                'fixed_staff_ids' => [],
-                'description' => '給水タンク・仮設手洗い場・配管ホース設置',
-            ],
-            [
-                'name' => '衛生',
-                'color' => 'emerald',
-                'icon' => '🚻',
-                'display_order' => 30,
-                'lead_staff_id' => null,
-                'fixed_staff_ids' => [],
-                'description' => '仮設トイレ・ごみステーション設置・回収袋交換',
-            ],
-            [
-                'name' => '巡回',
-                'color' => 'purple',
-                'icon' => '🚨',
-                'display_order' => 40,
-                'lead_staff_id' => null,
-                'fixed_staff_ids' => [],
-                'description' => '会場警備・迷子対応・防犯パトロール・動線監視',
-            ],
-            [
-                'name' => 'キッズ村',
-                'color' => 'pink',
-                'icon' => '🎈',
-                'display_order' => 50,
-                'lead_staff_id' => null,
-                'fixed_staff_ids' => [],
-                'description' => 'こども体験ブース設営・運営・安全管理',
-            ],
-            [
-                'name' => 'ちょうちん',
-                'color' => 'red',
-                'icon' => '🏮',
-                'display_order' => 60,
-                'lead_staff_id' => null,
-                'fixed_staff_ids' => [],
-                'description' => '提灯取付・配線点検・点灯確認・翌日回収',
-            ],
-            [
-                'name' => 'ござ市',
-                'color' => 'orange',
-                'icon' => '🧺',
-                'display_order' => 70,
-                'lead_staff_id' => null,
-                'fixed_staff_ids' => [],
-                'description' => 'ござ敷設・出店区画案内・境界管理・漆原さん連携',
-            ],
-            [
-                'name' => '本陣',
-                'color' => 'indigo',
-                'icon' => '🏛️',
-                'display_order' => 80,
-                'lead_staff_id' => null,
-                'fixed_staff_ids' => [],
-                'description' => '本部運営・来賓応接・放送アナウンス・総合案内',
-            ],
-            [
-                'name' => '道路清掃',
-                'color' => 'teal',
-                'icon' => '🧹',
-                'display_order' => 90,
-                'lead_staff_id' => null,
-                'fixed_staff_ids' => [],
-                'description' => '開催前清掃・巡回清掃・規制解除前の最終路面清掃',
-            ],
-            [
-                'name' => 'ステカン',
-                'color' => 'yellow',
-                'icon' => '🪧',
-                'display_order' => 100,
-                'lead_staff_id' => null,
-                'fixed_staff_ids' => [],
-                'description' => '捨て看板（案内標識）の電柱・フェンス設置および完全回収',
-            ],
-        ];
-
-        $lanesDay2 = [];
-        foreach ($lanesDay2Data as $laneItem) {
-            if (isset($laneItem['lead_staff_id']) && ! Staff::where('id', $laneItem['lead_staff_id'])->exists()) {
-                $laneItem['lead_staff_id'] = null;
-            }
-
-            $master = Lane::where('name', $laneItem['name'])->firstOrFail();
-
-            $timetableLane = TimetableLane::updateOrCreate(
-                [
-                    'timetable_id' => $timetableDay2->id,
-                    'lane_id' => $master->id,
-                ],
-                [
-                    'lead_staff_id' => $laneItem['lead_staff_id'],
-                    'display_order' => $laneItem['display_order'],
-                    'notes' => null,
-                ]
-            );
-
-            $timetableLane->fixedStaff()->sync($laneItem['fixed_staff_ids']);
-
-            $lanesDay2[$laneItem['name']] = $timetableLane;
-        }
-
-        $tasksDay2 = [
-        ];
-
-        foreach ($tasksDay2 as $taskData) {
-            $timetableLane = $lanesDay2[$taskData['lane_name']];
-
-            $task = TimetableTask::updateOrCreate(
-                [
-                    'timetable_id' => $timetableDay2->id,
-                    'timetable_lane_id' => $timetableLane->id,
-                    'title' => $taskData['title'],
-                    'start_time' => $taskData['start_time'],
-                ],
-                [
-                    'task_type' => $taskData['task_type'] ?? $resolveTaskType($taskData['title']),
-                    'end_time' => $taskData['end_time'],
-                    'location' => $taskData['location'],
-                    'content' => $taskData['content'],
-                    'required_people_count' => $taskData['required_people_count'],
-                    'is_at_least' => $taskData['is_at_least'],
-                    'is_critical' => $taskData['is_critical'],
-                    'status' => $taskData['status'],
-                ]
-            );
-
-            if (! empty($taskData['assignments'])) {
-                foreach ($taskData['assignments'] as $assignData) {
-                    if (Staff::where('id', $assignData['staff_id'])->exists()) {
-                        $task->assignments()->updateOrCreate(
-                            ['staff_id' => $assignData['staff_id']],
-                            [
-                                'role_description' => $assignData['role_description'],
-                                'attendance_status' => $assignData['attendance_status'],
-                            ]
-                        );
-                    }
-                }
-            } elseif ($lane->lead_staff_id && Staff::where('id', $lane->lead_staff_id)->exists()) {
-                $task->assignments()->firstOrCreate(
-                    ['staff_id' => $lane->lead_staff_id],
-                    [
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ]
-                );
-            }
-        }
-
-        // =========================================================================
-        // 3. 幹事会反省会（デモ） - 2026-11-07
-        // =========================================================================
-        $timetableDay3 = Timetable::updateOrCreate(
-            ['target_date' => '2026-11-07'],
-            [
-                'festival_edition_id' => $edition2026?->id,
-                'name' => '幹事会反省会（デモ）',
-                'description' => '宿場まつりの反省会',
-                'start_time' => '19:00:00',
-                'end_time' => '23:00:00',
-                'goza_reception_start_time' => '09:00:00',
-                'status' => 'completed',
-                'road_periods' => [],
-                'festival_periods' => [],
-                'created_by' => $admin->id,
-            ]
-        );
-
-        $lanesDay3Data = [
-            [
-                'name' => '幹事会',
-                'color' => 'amber',
-                'icon' => '📋',
-                'display_order' => 10,
-                'lead_staff_id' => 24,
-                'fixed_staff_ids' => [
-                    1,
-                    2,
-                    5,
-                    7,
-                    8,
-                    13,
-                    15,
-                    17,
-                    22,
-                    24,
-                    26,
-                    29,
-                    30,
-                    35,
-                    36,
-                ],
-                'description' => null,
-            ],
-        ];
-
-        $lanesDay3 = [];
-        foreach ($lanesDay3Data as $laneItem) {
-            if (isset($laneItem['lead_staff_id']) && ! Staff::where('id', $laneItem['lead_staff_id'])->exists()) {
-                $laneItem['lead_staff_id'] = null;
-            }
-
-            $master = Lane::where('name', $laneItem['name'])->firstOrFail();
-
-            $timetableLane = TimetableLane::updateOrCreate(
-                [
-                    'timetable_id' => $timetableDay3->id,
-                    'lane_id' => $master->id,
-                ],
-                [
-                    'lead_staff_id' => $laneItem['lead_staff_id'],
-                    'display_order' => $laneItem['display_order'],
-                    'notes' => null,
-                ]
-            );
-
-            $timetableLane->fixedStaff()->sync($laneItem['fixed_staff_ids']);
-
-            $lanesDay3[$laneItem['name']] = $timetableLane;
-        }
-
-        $tasksDay3 = [
-            [
-                'lane_name' => '幹事会',
-                'title' => '反省会',
-                'start_time' => '19:00:00',
-                'end_time' => '21:00:00',
-                'location' => '番所',
-                'content' => '第34回保土ケ谷宿場まつりの反省まとめ',
-                'required_people_count' => 0,
-                'is_at_least' => false,
-                'is_critical' => true,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 1,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 2,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 5,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 7,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 8,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 13,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 15,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 17,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 22,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 24,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 26,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 29,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 30,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 35,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 36,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
-            ],
-            [
-                'lane_name' => '幹事会',
-                'title' => '飲み会',
-                'start_time' => '21:00:00',
-                'end_time' => '23:00:00',
-                'location' => null,
-                'content' => null,
-                'required_people_count' => 2,
-                'is_at_least' => true,
-                'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 1,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 2,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 5,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 7,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 8,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 13,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 15,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 17,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 22,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 24,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 26,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 29,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 30,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 35,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 36,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
-            ],
-        ];
-
-        foreach ($tasksDay3 as $taskData) {
-            $timetableLane = $lanesDay3[$taskData['lane_name']];
-
-            $task = TimetableTask::updateOrCreate(
-                [
-                    'timetable_id' => $timetableDay3->id,
-                    'timetable_lane_id' => $timetableLane->id,
-                    'title' => $taskData['title'],
-                    'start_time' => $taskData['start_time'],
-                ],
-                [
-                    'task_type' => $taskData['task_type'] ?? $resolveTaskType($taskData['title']),
-                    'end_time' => $taskData['end_time'],
-                    'location' => $taskData['location'],
-                    'content' => $taskData['content'],
-                    'required_people_count' => $taskData['required_people_count'],
-                    'is_at_least' => $taskData['is_at_least'],
-                    'is_critical' => $taskData['is_critical'],
-                    'status' => $taskData['status'],
-                ]
-            );
-
-            if (! empty($taskData['assignments'])) {
-                foreach ($taskData['assignments'] as $assignData) {
-                    if (Staff::where('id', $assignData['staff_id'])->exists()) {
-                        $task->assignments()->updateOrCreate(
-                            ['staff_id' => $assignData['staff_id']],
-                            [
-                                'role_description' => $assignData['role_description'],
-                                'attendance_status' => $assignData['attendance_status'],
-                            ]
-                        );
-                    }
-                }
-            } elseif ($lane->lead_staff_id && Staff::where('id', $lane->lead_staff_id)->exists()) {
-                $task->assignments()->firstOrCreate(
-                    ['staff_id' => $lane->lead_staff_id],
-                    [
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ]
-                );
-            }
-        }
-
-        // =========================================================================
-        // 4. 第35回保土ケ谷宿場まつり（1日目） - 2027-10-10
-        // =========================================================================
-        $timetableDay4 = Timetable::updateOrCreate(
-            ['target_date' => '2027-10-10'],
-            [
-                'festival_edition_id' => $edition2027?->id,
-                'name' => '第35回保土ケ谷宿場まつり（1日目）',
-                'description' => null,
-                'start_time' => '07:00:00',
-                'end_time' => '20:00:00',
-                'goza_reception_start_time' => '09:00:00',
-                'status' => 'draft',
-                'road_periods' => [
-                    [
-                        'label' => '通行止め',
-                        'status' => 'closed',
-                        'end_time' => '18:00',
-                        'start_time' => '10:00',
-                    ],
-                ],
-                'festival_periods' => [
-                    [
-                        'label' => '開催中',
-                        'status' => 'active',
-                        'end_time' => '17:00',
-                        'start_time' => '11:00',
-                    ],
-                ],
-                'created_by' => $admin->id,
-            ]
-        );
-
-        $lanesDay4Data = [
+        $lanesDay1Template = [
             [
                 'name' => 'カラーコーン',
                 'color' => 'amber',
@@ -1414,32 +182,7 @@ class TimetableSeeder extends Seeder
             ],
         ];
 
-        $lanesDay4 = [];
-        foreach ($lanesDay4Data as $laneItem) {
-            if (isset($laneItem['lead_staff_id']) && ! Staff::where('id', $laneItem['lead_staff_id'])->exists()) {
-                $laneItem['lead_staff_id'] = null;
-            }
-
-            $master = Lane::where('name', $laneItem['name'])->firstOrFail();
-
-            $timetableLane = TimetableLane::updateOrCreate(
-                [
-                    'timetable_id' => $timetableDay4->id,
-                    'lane_id' => $master->id,
-                ],
-                [
-                    'lead_staff_id' => $laneItem['lead_staff_id'],
-                    'display_order' => $laneItem['display_order'],
-                    'notes' => $laneItem['notes'],
-                ]
-            );
-
-            $timetableLane->fixedStaff()->sync($laneItem['fixed_staff_ids']);
-
-            $lanesDay4[$laneItem['name']] = $timetableLane;
-        }
-
-        $tasksDay4 = [
+        $tasksDay1Template = [
             [
                 'lane_name' => 'カラーコーン',
                 'task_type' => 'spot',
@@ -2767,85 +1510,10 @@ class TimetableSeeder extends Seeder
             ],
         ];
 
-        foreach ($tasksDay4 as $taskData) {
-            $timetableLane = $lanesDay4[$taskData['lane_name']];
-
-            $task = TimetableTask::updateOrCreate(
-                [
-                    'timetable_id' => $timetableDay4->id,
-                    'timetable_lane_id' => $timetableLane->id,
-                    'title' => $taskData['title'],
-                    'start_time' => $taskData['start_time'],
-                ],
-                [
-                    'task_type' => $taskData['task_type'] ?? $resolveTaskType($taskData['title']),
-                    'end_time' => $taskData['end_time'],
-                    'location' => $taskData['location'],
-                    'content' => $taskData['content'],
-                    'required_people_count' => $taskData['required_people_count'],
-                    'is_at_least' => $taskData['is_at_least'],
-                    'is_critical' => $taskData['is_critical'],
-                    'status' => $taskData['status'],
-                ]
-            );
-
-            if (! empty($taskData['assignments'])) {
-                foreach ($taskData['assignments'] as $assignData) {
-                    if (Staff::where('id', $assignData['staff_id'])->exists()) {
-                        $task->assignments()->updateOrCreate(
-                            ['staff_id' => $assignData['staff_id']],
-                            [
-                                'role_description' => $assignData['role_description'],
-                                'attendance_status' => $assignData['attendance_status'],
-                            ]
-                        );
-                    }
-                }
-            } elseif (! array_key_exists('assignments', $taskData) && $timetableLane->lead_staff_id && Staff::where('id', $timetableLane->lead_staff_id)->exists()) {
-                $task->assignments()->firstOrCreate(
-                    ['staff_id' => $timetableLane->lead_staff_id],
-                    [
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ]
-                );
-            }
-        }
-
         // =========================================================================
-        // 5. 第35回保土ケ谷宿場まつり（2日目） - 2027-10-11
+        // 2日目（第34回・第35回共通）担当班＆タスクテンプレート
         // =========================================================================
-        $timetableDay5 = Timetable::updateOrCreate(
-            ['target_date' => '2027-10-11'],
-            [
-                'festival_edition_id' => $edition2027?->id,
-                'name' => '第35回保土ケ谷宿場まつり（2日目）',
-                'description' => null,
-                'start_time' => '08:00:00',
-                'end_time' => '20:00:00',
-                'goza_reception_start_time' => '09:00:00',
-                'status' => 'draft',
-                'road_periods' => [
-                    [
-                        'label' => '通行止め',
-                        'status' => 'closed',
-                        'end_time' => '18:00',
-                        'start_time' => '10:00',
-                    ],
-                ],
-                'festival_periods' => [
-                    [
-                        'label' => '開催中',
-                        'status' => 'active',
-                        'end_time' => '17:00',
-                        'start_time' => '11:00',
-                    ],
-                ],
-                'created_by' => $admin->id,
-            ]
-        );
-
-        $lanesDay5Data = [
+        $lanesDay2Template = [
             [
                 'name' => 'カラーコーン',
                 'color' => 'amber',
@@ -2983,32 +1651,7 @@ class TimetableSeeder extends Seeder
             ],
         ];
 
-        $lanesDay5 = [];
-        foreach ($lanesDay5Data as $laneItem) {
-            if (isset($laneItem['lead_staff_id']) && ! Staff::where('id', $laneItem['lead_staff_id'])->exists()) {
-                $laneItem['lead_staff_id'] = null;
-            }
-
-            $master = Lane::where('name', $laneItem['name'])->firstOrFail();
-
-            $timetableLane = TimetableLane::updateOrCreate(
-                [
-                    'timetable_id' => $timetableDay5->id,
-                    'lane_id' => $master->id,
-                ],
-                [
-                    'lead_staff_id' => $laneItem['lead_staff_id'],
-                    'display_order' => $laneItem['display_order'],
-                    'notes' => $laneItem['notes'],
-                ]
-            );
-
-            $timetableLane->fixedStaff()->sync($laneItem['fixed_staff_ids']);
-
-            $lanesDay5[$laneItem['name']] = $timetableLane;
-        }
-
-        $tasksDay5 = [
+        $tasksDay2Template = [
             [
                 'lane_name' => 'カラーコーン',
                 'task_type' => 'spot',
@@ -4188,12 +2831,140 @@ class TimetableSeeder extends Seeder
             ],
         ];
 
-        foreach ($tasksDay5 as $taskData) {
-            $timetableLane = $lanesDay5[$taskData['lane_name']];
+        // =========================================================================
+        // 1. 第34回保土ケ谷宿場まつり（1日目） - 2026-10-11
+        // =========================================================================
+        $timetable2026Day1 = Timetable::updateOrCreate(
+            ['target_date' => '2026-10-11'],
+            [
+                'festival_edition_id' => $edition2026?->id,
+                'name' => '第34回保土ケ谷宿場まつり（1日目）',
+                'description' => null,
+                'start_time' => '07:00:00',
+                'end_time' => '20:00:00',
+                'goza_reception_start_time' => '09:00:00',
+                'status' => 'completed',
+                'road_periods' => $standardRoadPeriods,
+                'festival_periods' => $standardFestivalPeriods,
+                'created_by' => $admin->id,
+            ]
+        );
+        $this->seedTimetableWithLanesAndTasks($timetable2026Day1, $lanesDay1Template, $tasksDay1Template, false);
+
+        // =========================================================================
+        // 2. 第34回保土ケ谷宿場まつり（2日目） - 2026-10-12
+        // =========================================================================
+        $timetable2026Day2 = Timetable::updateOrCreate(
+            ['target_date' => '2026-10-12'],
+            [
+                'festival_edition_id' => $edition2026?->id,
+                'name' => '第34回保土ケ谷宿場まつり（2日目）',
+                'description' => null,
+                'start_time' => '08:00:00',
+                'end_time' => '20:00:00',
+                'goza_reception_start_time' => '09:00:00',
+                'status' => 'completed',
+                'road_periods' => $standardRoadPeriods,
+                'festival_periods' => $standardFestivalPeriods,
+                'created_by' => $admin->id,
+            ]
+        );
+        $this->seedTimetableWithLanesAndTasks($timetable2026Day2, $lanesDay2Template, $tasksDay2Template, false);
+
+        // =========================================================================
+        // 3. 第35回保土ケ谷宿場まつり（1日目） - 2027-10-10
+        // =========================================================================
+        $timetable2027Day1 = Timetable::updateOrCreate(
+            ['target_date' => '2027-10-10'],
+            [
+                'festival_edition_id' => $edition2027?->id,
+                'name' => '第35回保土ケ谷宿場まつり（1日目）',
+                'description' => null,
+                'start_time' => '07:00:00',
+                'end_time' => '20:00:00',
+                'goza_reception_start_time' => '09:00:00',
+                'status' => 'draft',
+                'road_periods' => $standardRoadPeriods,
+                'festival_periods' => $standardFestivalPeriods,
+                'created_by' => $admin->id,
+            ]
+        );
+        $this->seedTimetableWithLanesAndTasks($timetable2027Day1, $lanesDay1Template, $tasksDay1Template, true);
+
+        // =========================================================================
+        // 4. 第35回保土ケ谷宿場まつり（2日目） - 2027-10-11
+        // =========================================================================
+        $timetable2027Day2 = Timetable::updateOrCreate(
+            ['target_date' => '2027-10-11'],
+            [
+                'festival_edition_id' => $edition2027?->id,
+                'name' => '第35回保土ケ谷宿場まつり（2日目）',
+                'description' => null,
+                'start_time' => '08:00:00',
+                'end_time' => '20:00:00',
+                'goza_reception_start_time' => '09:00:00',
+                'status' => 'draft',
+                'road_periods' => $standardRoadPeriods,
+                'festival_periods' => $standardFestivalPeriods,
+                'created_by' => $admin->id,
+            ]
+        );
+        $this->seedTimetableWithLanesAndTasks($timetable2027Day2, $lanesDay2Template, $tasksDay2Template, true);
+
+        // シードされた全タイムテーブルをスケジュール管理（schedules）へ自動同期
+        $scheduleRepository = app(ScheduleRepositoryInterface::class);
+        foreach (Timetable::all() as $timetable) {
+            $scheduleRepository->syncForTimetable($timetable);
+        }
+    }
+
+    /**
+     * 指定されたタイムテーブルに担当班・固定スタッフ・タスク・アサインをシードする
+     *
+     * @param  array<int, array<string, mixed>>  $lanesData
+     * @param  array<int, array<string, mixed>>  $tasksData
+     */
+    private function seedTimetableWithLanesAndTasks(
+        Timetable $timetable,
+        array $lanesData,
+        array $tasksData,
+        bool $includeAssignments,
+    ): void {
+        $routineTitles = ['巡回', '定期巡回', '巡回・見回り', 'ゴミ箱チェック', '点検', '本陣業務', '管理・イベント運営'];
+        $resolveTaskType = static fn (string $title): string => in_array($title, $routineTitles, true) ? 'routine' : 'spot';
+
+        $lanes = [];
+        foreach ($lanesData as $laneItem) {
+            if (isset($laneItem['lead_staff_id']) && ! Staff::where('id', $laneItem['lead_staff_id'])->exists()) {
+                $laneItem['lead_staff_id'] = null;
+            }
+
+            $master = Lane::where('name', $laneItem['name'])->firstOrFail();
+
+            $timetableLane = TimetableLane::updateOrCreate(
+                [
+                    'timetable_id' => $timetable->id,
+                    'lane_id' => $master->id,
+                ],
+                [
+                    'lead_staff_id' => $laneItem['lead_staff_id'],
+                    'display_order' => $laneItem['display_order'],
+                    'notes' => $laneItem['notes'],
+                ]
+            );
+
+            $validFixedStaffIds = Staff::whereIn('id', $laneItem['fixed_staff_ids'])->pluck('id')->all();
+            $timetableLane->fixedStaff()->sync($validFixedStaffIds);
+
+            $lanes[$laneItem['name']] = $timetableLane;
+        }
+
+        foreach ($tasksData as $taskData) {
+            $timetableLane = $lanes[$taskData['lane_name']];
 
             $task = TimetableTask::updateOrCreate(
                 [
-                    'timetable_id' => $timetableDay5->id,
+                    'timetable_id' => $timetable->id,
                     'timetable_lane_id' => $timetableLane->id,
                     'title' => $taskData['title'],
                     'start_time' => $taskData['start_time'],
@@ -4209,6 +2980,10 @@ class TimetableSeeder extends Seeder
                     'status' => $taskData['status'],
                 ]
             );
+
+            if (! $includeAssignments) {
+                continue;
+            }
 
             if (! empty($taskData['assignments'])) {
                 foreach ($taskData['assignments'] as $assignData) {
@@ -4231,75 +3006,6 @@ class TimetableSeeder extends Seeder
                     ]
                 );
             }
-        }
-
-        // =========================================================================
-        // レーン間支援要請（LaneRequest）のシードデータ
-        // =========================================================================
-        $day1ColorConeLane = $lanesDay1['カラーコーン'] ?? null;
-        $day1HygieneLane = $lanesDay1['衛生'] ?? null;
-        $firstTask = $timetableDay1->tasks()->first();
-
-        if ($day1ColorConeLane) {
-            LaneRequest::updateOrCreate(
-                [
-                    'timetable_id' => $timetableDay1->id,
-                    'timetable_lane_id' => $day1ColorConeLane->id,
-                    'request_type' => 'staffing',
-                    'equipment_name' => null,
-                ],
-                [
-                    'timetable_task_id' => $firstTask?->id,
-                    'requested_by_staff_id' => $day1ColorConeLane->lead_staff_id,
-                    'requested_count' => 2,
-                    'reason' => '東口コーン設置の補助要請（通行止め直後の集中配置）',
-                    'status' => 'resolved',
-                    'resolved_by_user_id' => $admin->id,
-                    'resolved_at' => '2026-11-22 03:02:20',
-                ]
-            );
-
-            LaneRequest::updateOrCreate(
-                [
-                    'timetable_id' => $timetableDay1->id,
-                    'timetable_lane_id' => $day1ColorConeLane->id,
-                    'request_type' => 'equipment',
-                    'equipment_name' => 'トランシーバー',
-                ],
-                [
-                    'timetable_task_id' => $firstTask?->id,
-                    'requested_by_staff_id' => $day1ColorConeLane->lead_staff_id,
-                    'requested_count' => 3,
-                    'reason' => '東口と西口の連絡用に追加手配希望',
-                    'status' => 'resolved',
-                    'resolved_by_user_id' => $admin->id,
-                    'resolved_at' => '2026-11-22 03:02:08',
-                ]
-            );
-        }
-
-        if ($day1HygieneLane) {
-            LaneRequest::updateOrCreate(
-                [
-                    'timetable_id' => $timetableDay1->id,
-                    'timetable_lane_id' => $day1HygieneLane->id,
-                    'request_type' => 'equipment',
-                    'equipment_name' => 'ゴミ袋（特大）',
-                ],
-                [
-                    'timetable_task_id' => null,
-                    'requested_by_staff_id' => $day1HygieneLane->lead_staff_id,
-                    'requested_count' => 5,
-                    'reason' => '午後用の予備補充申請',
-                    'status' => 'resolved',
-                ]
-            );
-        }
-
-        // シードされた全タイムテーブルをスケジュール管理（schedules）へ自動同期
-        $scheduleRepository = app(ScheduleRepositoryInterface::class);
-        foreach (Timetable::all() as $timetable) {
-            $scheduleRepository->syncForTimetable($timetable);
         }
     }
 }

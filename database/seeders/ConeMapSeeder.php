@@ -8,6 +8,7 @@ use App\Models\ConeMapCone;
 use App\Models\SiteBaseMap;
 use App\Models\Timetable;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class ConeMapSeeder extends Seeder
 {
@@ -16,14 +17,19 @@ class ConeMapSeeder extends Seeder
      */
     public function run(): void
     {
-        $timetable = Timetable::where('target_date', '2027-10-10')
-            ->where('name', '第35回保土ケ谷宿場まつり（1日目）')
-            ->first();
         $baseMap = SiteBaseMap::where('cad_version', '260813')
             ->where('svg_path', 'maps/shopping_street_base_map_260813.svg')
             ->first();
 
-        if (! $timetable || ! $baseMap) {
+        if (! $baseMap) {
+            return;
+        }
+
+        $timetables = Timetable::whereIn('target_date', ['2026-10-11', '2027-10-10'])
+            ->orderBy('target_date')
+            ->get();
+
+        if ($timetables->isEmpty()) {
             return;
         }
 
@@ -1306,53 +1312,66 @@ class ConeMapSeeder extends Seeder
             ],
         ];
 
-        foreach ($cones as $data) {
-            $cone = ConeMapCone::find($data['id']) ?? new ConeMapCone;
-            $cone->id = $data['id'];
-            $cone->fill([
-                'timetable_id' => $timetable->id,
-                'site_base_map_id' => $baseMap->id,
-                'pos_x' => $data['pos_x'],
-                'pos_y' => $data['pos_y'],
-                'color' => $data['color'],
-                'label' => $data['label'],
-                'group_key' => $data['group_key'],
-                'notes' => $data['notes'],
-            ]);
-            $cone->save();
-        }
+        foreach ($timetables as $timetable) {
+            DB::transaction(function () use ($timetable, $baseMap, $cones, $bars, $barricades): void {
+                ConeMapBar::where('timetable_id', $timetable->id)
+                    ->where('site_base_map_id', $baseMap->id)
+                    ->delete();
+                ConeMapCone::where('timetable_id', $timetable->id)
+                    ->where('site_base_map_id', $baseMap->id)
+                    ->delete();
+                ConeMapBarricade::where('timetable_id', $timetable->id)
+                    ->where('site_base_map_id', $baseMap->id)
+                    ->delete();
 
-        foreach ($bars as $data) {
-            $bar = ConeMapBar::find($data['id']) ?? new ConeMapBar;
-            $bar->id = $data['id'];
-            $bar->fill([
-                'timetable_id' => $timetable->id,
-                'site_base_map_id' => $baseMap->id,
-                'start_cone_id' => $data['start_cone_id'],
-                'end_cone_id' => $data['end_cone_id'],
-                'bar_style' => $data['bar_style'],
-                'length_cm' => $data['length_cm'],
-                'diameter_cm' => $data['diameter_cm'],
-                'group_key' => $data['group_key'],
-                'notes' => $data['notes'],
-            ]);
-            $bar->save();
-        }
+                $coneIdMap = [];
+                foreach ($cones as $data) {
+                    $cone = ConeMapCone::create([
+                        'timetable_id' => $timetable->id,
+                        'site_base_map_id' => $baseMap->id,
+                        'pos_x' => $data['pos_x'],
+                        'pos_y' => $data['pos_y'],
+                        'color' => $data['color'],
+                        'label' => $data['label'],
+                        'group_key' => $data['group_key'],
+                        'notes' => $data['notes'],
+                    ]);
+                    $coneIdMap[(int) $data['id']] = $cone->id;
+                }
 
-        foreach ($barricades as $data) {
-            $barricade = ConeMapBarricade::find($data['id']) ?? new ConeMapBarricade;
-            $barricade->id = $data['id'];
-            $barricade->fill([
-                'timetable_id' => $timetable->id,
-                'site_base_map_id' => $baseMap->id,
-                'barricade_type' => $data['barricade_type'],
-                'pos_x' => $data['pos_x'],
-                'pos_y' => $data['pos_y'],
-                'rotation' => $data['rotation'],
-                'label' => $data['label'],
-                'notes' => $data['notes'],
-            ]);
-            $barricade->save();
+                foreach ($bars as $data) {
+                    $startConeId = $coneIdMap[(int) $data['start_cone_id']] ?? null;
+                    $endConeId = $coneIdMap[(int) $data['end_cone_id']] ?? null;
+                    if ($startConeId === null || $endConeId === null) {
+                        continue;
+                    }
+
+                    ConeMapBar::create([
+                        'timetable_id' => $timetable->id,
+                        'site_base_map_id' => $baseMap->id,
+                        'start_cone_id' => $startConeId,
+                        'end_cone_id' => $endConeId,
+                        'bar_style' => $data['bar_style'],
+                        'length_cm' => $data['length_cm'],
+                        'diameter_cm' => $data['diameter_cm'],
+                        'group_key' => $data['group_key'],
+                        'notes' => $data['notes'],
+                    ]);
+                }
+
+                foreach ($barricades as $data) {
+                    ConeMapBarricade::create([
+                        'timetable_id' => $timetable->id,
+                        'site_base_map_id' => $baseMap->id,
+                        'barricade_type' => $data['barricade_type'],
+                        'pos_x' => $data['pos_x'],
+                        'pos_y' => $data['pos_y'],
+                        'rotation' => $data['rotation'],
+                        'label' => $data['label'],
+                        'notes' => $data['notes'],
+                    ]);
+                }
+            });
         }
     }
 }

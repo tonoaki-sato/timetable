@@ -7,6 +7,7 @@ use App\Enums\Goza\GozaBoothCategory;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
+use App\Models\GozaExtinguisherAllocation;
 use App\Models\GozaRentalItem;
 use App\Models\LayoutItem;
 use App\Models\Timetable;
@@ -173,6 +174,26 @@ class Goza2026RosterSeederTest extends TestCase
         $validationService = app(GozaPlacementValidationService::class);
         $this->assertSame(0, $validationService->validateForTimetable($day1)['summary']['screen_warning_count']);
         $this->assertSame(0, $validationService->validateForTimetable($day2)['summary']['screen_warning_count']);
+
+        // 消火器配置計画（1日目17件＋2日目17件＝計34件・対象56区画）
+        $this->assertSame(34, GozaExtinguisherAllocation::count());
+        $this->assertSame(17, GozaExtinguisherAllocation::where('timetable_id', $day1->id)->count());
+        $this->assertSame(17, GozaExtinguisherAllocation::where('timetable_id', $day2->id)->count());
+        $this->assertSame(56, LayoutItem::whereNotNull('extinguisher_allocation_id')->count());
+
+        $day1Ex09 = GozaExtinguisherAllocation::with('layoutItems')
+            ->where('timetable_id', $day1->id)
+            ->where('extinguisher_code', 'EX-09')
+            ->firstOrFail();
+        $this->assertSame('single', $day1Ex09->allocation_type);
+        $this->assertSame(['A45'], $day1Ex09->layoutItems->pluck('code')->all());
+
+        $day2Ex09 = GozaExtinguisherAllocation::with('layoutItems')
+            ->where('timetable_id', $day2->id)
+            ->where('extinguisher_code', 'EX-09')
+            ->firstOrFail();
+        $this->assertSame('shared_pair', $day2Ex09->allocation_type);
+        $this->assertSame(['A45', 'A46'], $day2Ex09->layoutItems->pluck('code')->all());
     }
 
     public function test_seeder_is_idempotent_when_executed_twice(): void
@@ -187,6 +208,8 @@ class Goza2026RosterSeederTest extends TestCase
         $this->assertSame(61, GozaApplication::where('festival_edition_id', $edition2026->id)->count());
         $this->assertSame(120, GozaDayCheckin::count());
         $this->assertSame(156, LayoutItem::whereNotNull('goza_application_id')->count());
+        $this->assertSame(34, GozaExtinguisherAllocation::count());
+        $this->assertSame(56, LayoutItem::whereNotNull('extinguisher_allocation_id')->count());
 
         $settlement = app(GozaSettlementService::class)->getSettlementData($edition2026);
         $this->assertSame(786750, $settlement['summary']['total_cash_revenue']);

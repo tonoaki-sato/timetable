@@ -16,22 +16,119 @@ class SiteMapPlacementSeeder extends Seeder
      */
     public function run(): void
     {
-        $timetable = Timetable::where('target_date', '2027-10-10')
-            ->where('name', '第35回保土ケ谷宿場まつり（1日目）')
-            ->first();
         $baseMap = SiteBaseMap::where('cad_version', '260813')
             ->where('svg_path', 'maps/shopping_street_base_map_260813.svg')
             ->first();
 
-        if (! $timetable || ! $baseMap) {
+        if (! $baseMap) {
             return;
         }
 
+        $targetTimetableDates = ['2026-10-11', '2027-10-10'];
+        $timetables = Timetable::whereIn('target_date', $targetTimetableDates)
+            ->orderBy('target_date')
+            ->get();
+
+        if ($timetables->isEmpty()) {
+            return;
+        }
+
+        $basePlacements = $this->basePlacements();
+
+        foreach ($timetables as $timetable) {
+            $placements = $basePlacements;
+
+            // 第34回（2026-10-11）では id=109 枠を「保土ヶ谷宿 歴史展示②」（TAX-06）として配置
+            if ($timetable->target_date?->format('Y-m-d') === '2026-10-11') {
+                foreach ($placements as &$entry) {
+                    if ($entry['id'] === 109) {
+                        $entry['display_text'] = '保土ヶ谷宿 歴史展示②';
+                        $entry['pos_x'] = 137.35;
+                        $entry['show_hygiene_circle'] = false;
+                    }
+                }
+                unset($entry);
+            }
+
+            $this->seedForTimetable($timetable, $baseMap, $placements);
+        }
+    }
+
+    /**
+     * 指定運行日・白地図に対して107件の標準配置をべき等にシードする
+     *
+     * @param  array<int, array<string, mixed>>  $placements
+     */
+    private function seedForTimetable(Timetable $timetable, SiteBaseMap $baseMap, array $placements): void
+    {
         $layoutItems = app(SiteMapRepositoryInterface::class)->getLayoutItemsForTimetable($timetable);
         $resolver = app(SiteMapPlacementResolver::class);
         $usedItemIds = [];
 
-        $placements = [
+        foreach ($placements as $data) {
+            $matchedItem = $layoutItems->isNotEmpty()
+                ? $resolver->matchLayoutItemForPreset($data, $layoutItems, $usedItemIds)
+                : null;
+            $layoutItemId = $matchedItem?->id ?? $data['layout_item_id'];
+
+            $attributes = [
+                'timetable_id' => $timetable->id,
+                'site_base_map_id' => $baseMap->id,
+                'layout_item_id' => $layoutItemId,
+                'shape_type' => $data['shape_type'],
+                'display_text' => $data['display_text'],
+                'font_size' => $data['font_size'],
+                'color_theme' => $data['color_theme'],
+                'pos_x' => $data['pos_x'],
+                'pos_y' => $data['pos_y'],
+                'width' => $data['width'],
+                'height' => $data['height'],
+                'rotation' => $data['rotation'],
+                'is_rotation_locked' => $data['is_rotation_locked'],
+                'show_hygiene_circle' => $data['show_hygiene_circle'],
+                'arc_start_angle' => $data['arc_start_angle'],
+                'arc_end_angle' => $data['arc_end_angle'],
+                'z_index' => $data['z_index'],
+                'notes' => $data['notes'],
+                'meta_data' => $data['meta_data'],
+            ];
+
+            if ($layoutItemId !== null) {
+                SiteMapPlacement::updateOrCreate(
+                    [
+                        'timetable_id' => $timetable->id,
+                        'site_base_map_id' => $baseMap->id,
+                        'layout_item_id' => $layoutItemId,
+                    ],
+                    $attributes
+                );
+
+                continue;
+            }
+
+            $existing = SiteMapPlacement::where('timetable_id', $timetable->id)
+                ->where('site_base_map_id', $baseMap->id)
+                ->whereNull('layout_item_id')
+                ->where('shape_type', $data['shape_type'])
+                ->where('display_text', $data['display_text'])
+                ->where('pos_x', $data['pos_x'])
+                ->where('pos_y', $data['pos_y'])
+                ->first();
+
+            if ($existing instanceof SiteMapPlacement) {
+                $existing->update($attributes);
+            } else {
+                SiteMapPlacement::create($attributes);
+            }
+        }
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function basePlacements(): array
+    {
+        return [
             [
                 'id' => 2,
                 'layout_item_id' => null,
@@ -2173,36 +2270,5 @@ class SiteMapPlacementSeeder extends Seeder
                 'meta_data' => null,
             ],
         ];
-
-        foreach ($placements as $data) {
-            $matchedItem = $layoutItems->isNotEmpty()
-                ? $resolver->matchLayoutItemForPreset($data, $layoutItems, $usedItemIds)
-                : null;
-
-            $placement = SiteMapPlacement::find($data['id']) ?? new SiteMapPlacement;
-            $placement->id = $data['id'];
-            $placement->fill([
-                'timetable_id' => $timetable->id,
-                'site_base_map_id' => $baseMap->id,
-                'layout_item_id' => $matchedItem?->id ?? $data['layout_item_id'],
-                'shape_type' => $data['shape_type'],
-                'display_text' => $data['display_text'],
-                'font_size' => $data['font_size'],
-                'color_theme' => $data['color_theme'],
-                'pos_x' => $data['pos_x'],
-                'pos_y' => $data['pos_y'],
-                'width' => $data['width'],
-                'height' => $data['height'],
-                'rotation' => $data['rotation'],
-                'is_rotation_locked' => $data['is_rotation_locked'],
-                'show_hygiene_circle' => $data['show_hygiene_circle'],
-                'arc_start_angle' => $data['arc_start_angle'],
-                'arc_end_angle' => $data['arc_end_angle'],
-                'z_index' => $data['z_index'],
-                'notes' => $data['notes'],
-                'meta_data' => $data['meta_data'],
-            ]);
-            $placement->save();
-        }
     }
 }

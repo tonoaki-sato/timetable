@@ -22,7 +22,7 @@ class ConeMapSeederTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * ConeMapSeeder が全カラーコーン・コーンバー・バリケード配置データを正しく登録すること
+     * ConeMapSeeder が第34回・第35回1日目のカラーコーン・コーンバー・バリケード配置データを正しく登録すること
      */
     public function test_cone_map_seeder_seeds_all_records_correctly(): void
     {
@@ -35,26 +35,31 @@ class ConeMapSeederTest extends TestCase
             ConeMapSeeder::class,
         ]);
 
-        $this->assertSame(88, ConeMapCone::count());
-        $this->assertSame(46, ConeMapBar::count());
-        $this->assertSame(2, ConeMapBarricade::count());
+        $this->assertSame(176, ConeMapCone::count());
+        $this->assertSame(92, ConeMapBar::count());
+        $this->assertSame(4, ConeMapBarricade::count());
 
-        $timetable = Timetable::where('target_date', '2027-10-10')
+        $timetable2026 = Timetable::where('target_date', '2026-10-11')
+            ->where('name', '第34回保土ケ谷宿場まつり（1日目）')
+            ->firstOrFail();
+        $timetable2027 = Timetable::where('target_date', '2027-10-10')
             ->where('name', '第35回保土ケ谷宿場まつり（1日目）')
             ->firstOrFail();
         $baseMap = SiteBaseMap::where('cad_version', '260813')
             ->where('svg_path', 'maps/shopping_street_base_map_260813.svg')
             ->firstOrFail();
 
-        $this->assertSame(88, ConeMapCone::where('timetable_id', $timetable->id)
-            ->where('site_base_map_id', $baseMap->id)
-            ->count());
-        $this->assertSame(46, ConeMapBar::where('timetable_id', $timetable->id)
-            ->where('site_base_map_id', $baseMap->id)
-            ->count());
-        $this->assertSame(2, ConeMapBarricade::where('timetable_id', $timetable->id)
-            ->where('site_base_map_id', $baseMap->id)
-            ->count());
+        foreach ([$timetable2026, $timetable2027] as $timetable) {
+            $this->assertSame(88, ConeMapCone::where('timetable_id', $timetable->id)
+                ->where('site_base_map_id', $baseMap->id)
+                ->count());
+            $this->assertSame(46, ConeMapBar::where('timetable_id', $timetable->id)
+                ->where('site_base_map_id', $baseMap->id)
+                ->count());
+            $this->assertSame(2, ConeMapBarricade::where('timetable_id', $timetable->id)
+                ->where('site_base_map_id', $baseMap->id)
+                ->count());
+        }
 
         $coneIds = ConeMapCone::pluck('id')->all();
         foreach (ConeMapBar::all() as $bar) {
@@ -63,35 +68,31 @@ class ConeMapSeederTest extends TestCase
         }
 
         $this->assertDatabaseHas('cone_map_cones', [
-            'id' => 31,
+            'timetable_id' => $timetable2027->id,
+            'pos_x' => 370.04,
+            'pos_y' => 167.32,
             'color' => 'red',
             'group_key' => 'ea96dafd-62d4-416b-9988-abe64cc8e72f',
         ]);
         $this->assertDatabaseHas('cone_map_cones', [
-            'id' => 163,
+            'timetable_id' => $timetable2026->id,
+            'pos_x' => 370.04,
+            'pos_y' => 167.32,
             'color' => 'red',
-            'group_key' => null,
-        ]);
-        $this->assertDatabaseHas('cone_map_bars', [
-            'id' => 21,
-            'start_cone_id' => 31,
-            'end_cone_id' => 32,
-            'bar_style' => 'yellow_black',
-        ]);
-        $this->assertDatabaseHas('cone_map_bars', [
-            'id' => 92,
-            'start_cone_id' => 159,
-            'end_cone_id' => 160,
-            'bar_style' => 'yellow_black',
+            'group_key' => 'ea96dafd-62d4-416b-9988-abe64cc8e72f',
         ]);
         $this->assertDatabaseHas('cone_map_barricades', [
-            'id' => 5,
+            'timetable_id' => $timetable2027->id,
             'barricade_type' => 'resin_pipe',
+            'pos_x' => 711.45,
+            'pos_y' => 1073.56,
             'rotation' => 0,
         ]);
         $this->assertDatabaseHas('cone_map_barricades', [
-            'id' => 7,
+            'timetable_id' => $timetable2026->id,
             'barricade_type' => 'resin_pipe',
+            'pos_x' => 340.27,
+            'pos_y' => 64.73,
             'rotation' => 0,
         ]);
     }
@@ -110,15 +111,15 @@ class ConeMapSeederTest extends TestCase
             ConeMapSeeder::class,
         ]);
 
-        $this->assertSame(88, ConeMapCone::count());
-        $this->assertSame(46, ConeMapBar::count());
-        $this->assertSame(2, ConeMapBarricade::count());
+        $this->assertSame(176, ConeMapCone::count());
+        $this->assertSame(92, ConeMapBar::count());
+        $this->assertSame(4, ConeMapBarricade::count());
 
         $this->seed(ConeMapSeeder::class);
 
-        $this->assertSame(88, ConeMapCone::count());
-        $this->assertSame(46, ConeMapBar::count());
-        $this->assertSame(2, ConeMapBarricade::count());
+        $this->assertSame(176, ConeMapCone::count());
+        $this->assertSame(92, ConeMapBar::count());
+        $this->assertSame(4, ConeMapBarricade::count());
     }
 
     /**
@@ -128,8 +129,8 @@ class ConeMapSeederTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertSame(88, ConeMapCone::count());
-        $this->assertSame(46, ConeMapBar::count());
-        $this->assertSame(2, ConeMapBarricade::count());
+        $this->assertSame(176, ConeMapCone::count());
+        $this->assertSame(92, ConeMapBar::count());
+        $this->assertSame(4, ConeMapBarricade::count());
     }
 }

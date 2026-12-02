@@ -4,9 +4,9 @@ namespace Database\Seeders;
 
 use App\Models\Equipment;
 use App\Models\Location;
-use App\Models\Staff;
 use App\Models\Timetable;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 
 class EquipmentSeeder extends Seeder
@@ -19,24 +19,16 @@ class EquipmentSeeder extends Seeder
         $admin = User::where('role', 'admin')->first() ?? User::first();
         $adminId = $admin?->id;
 
-        // 立会スタッフ（佐藤 外亮）
-        $witnessStaff = Staff::where('name', '佐藤 外亮')->first();
-
-        $timetableDay1 = Timetable::where('target_date', '2026-10-11')->first() ?? Timetable::first();
-        $timetableDay2 = Timetable::where('target_date', '2026-10-12')->first() ?? $timetableDay1;
+        $timetableDay1 = Timetable::where('target_date', '2026-10-11')->first();
+        $timetableDay2 = Timetable::where('target_date', '2026-10-12')->first();
         $timetableDay4 = Timetable::where('target_date', '2027-10-10')->first()
             ?? Timetable::where('name', 'like', '%1日目%')->where('target_date', 'like', '2027-%')->first();
         $timetableDay5 = Timetable::where('target_date', '2027-10-11')->first();
 
         // 関連拠点 (マスター参照)
-        $banshoSpace1 = Location::where('name', '番所前スペース')->first();
-        $taxOfficeParking1 = Location::where('name', '税務署前駐車場')->first();
-        $banshoSpace2 = $banshoSpace1;
-
-        // 関連拠点 (Day 4)
         $banshoUnderground4 = Location::where('name', '番所地下倉庫')->first();
-        $banshoSpace4 = $banshoSpace1;
-        $taxOfficeParking4 = $taxOfficeParking1;
+        $banshoSpace4 = Location::where('name', '番所前スペース')->first();
+        $taxOfficeParking4 = Location::where('name', '税務署前駐車場')->first();
 
         // 1. 機材: カラーコーン
         $coneEquipment = Equipment::updateOrCreate(
@@ -295,151 +287,10 @@ class EquipmentSeeder extends Seeder
                 ]
             );
         }
-        // 2. 搬出入計画ステップ（足踏み式給水設備: 14ステップ）
-        $plans = [
+        // 2. 搬出入計画ステップテンプレート（第34回・第35回 1日目/2日目共通）
+        $waterPlanTemplates = [
             [
-                'timetable_id' => $timetableDay1?->id,
-                'target_date' => '2026-10-10',
-                'day_phase' => 'pre_day',
-                'action_type' => 'vendor_receive',
-                'title' => '業者納品受取・検品立会',
-                'quantity' => 5,
-                'quantity_note' => null,
-                'start_time' => '11:00',
-                'end_time' => '13:00',
-                'from_location' => '番所前スペース',
-                'to_location' => '番所前スペース',
-                'from_location_id' => $banshoSpace1?->id,
-                'to_location_id' => $banshoSpace1?->id,
-                'operator_type' => 'committee',
-                'witness_required' => true,
-                'witness_staff_id' => $witnessStaff?->id,
-                'status' => 'planned',
-                'notes' => 'ペダル動作・付属品員数等を確認',
-            ],
-            [
-                'timetable_id' => $timetableDay1?->id,
-                'target_date' => '2026-10-11',
-                'day_phase' => 'pre_day',
-                'action_type' => 'staging_move',
-                'title' => '貸切駐車場へ中継移動',
-                'quantity' => 5,
-                'quantity_note' => null,
-                'start_time' => '18:00',
-                'end_time' => '19:00',
-                'from_location' => '番所前スペース',
-                'to_location' => '税務署前駐車場',
-                'from_location_id' => $banshoSpace1?->id,
-                'to_location_id' => $taxOfficeParking1?->id,
-                'operator_type' => 'committee',
-                'witness_required' => false,
-                'witness_staff_id' => null,
-                'status' => 'planned',
-                'notes' => '番所前スペースが翌日ブース化するため、12:00以降駐車場へ移動',
-            ],
-            [
-                'timetable_id' => $timetableDay1?->id,
-                'target_date' => null,
-                'day_phase' => 'day1_morning',
-                'action_type' => 'setup',
-                'title' => '1日目 会場設置・通水テスト',
-                'quantity' => 5,
-                'quantity_note' => null,
-                'start_time' => null,
-                'end_time' => null,
-                'from_location' => '税務署前駐車場',
-                'to_location' => '設置点各所',
-                'from_location_id' => $taxOfficeParking1?->id,
-                'to_location_id' => null,
-                'operator_type' => 'committee',
-                'witness_required' => false,
-                'witness_staff_id' => null,
-                'status' => 'planned',
-                'notes' => '会場各ポイントへ配備し、水漏れ・ペダル動作確認を実施',
-            ],
-            [
-                'timetable_id' => $timetableDay1?->id,
-                'target_date' => null,
-                'day_phase' => 'day1_evening',
-                'action_type' => 'night_storage',
-                'title' => '1日目 夜間保管移動',
-                'quantity' => 5,
-                'quantity_note' => null,
-                'start_time' => null,
-                'end_time' => null,
-                'from_location' => '設置点各所',
-                'to_location' => '最寄り拠点',
-                'from_location_id' => null,
-                'to_location_id' => null,
-                'operator_type' => 'committee',
-                'witness_required' => false,
-                'witness_staff_id' => null,
-                'status' => 'planned',
-                'notes' => '2日目の再設置に近い近隣駐車場へ夜間保管',
-            ],
-            [
-                'timetable_id' => $timetableDay2?->id,
-                'target_date' => null,
-                'day_phase' => 'day2_morning',
-                'action_type' => 'setup',
-                'title' => '2日目 会場再設置・注水',
-                'quantity' => 5,
-                'quantity_note' => null,
-                'start_time' => null,
-                'end_time' => null,
-                'from_location' => '最寄り拠点',
-                'to_location' => '設置点各所',
-                'from_location_id' => null,
-                'to_location_id' => null,
-                'operator_type' => 'committee',
-                'witness_required' => false,
-                'witness_staff_id' => null,
-                'status' => 'planned',
-                'notes' => '各ポイントへ再配備し、注水・稼働準備',
-            ],
-            [
-                'timetable_id' => $timetableDay2?->id,
-                'target_date' => null,
-                'day_phase' => 'day2_evening',
-                'action_type' => 'collection_staging',
-                'title' => '番所前回収待ち集約',
-                'quantity' => 5,
-                'quantity_note' => null,
-                'start_time' => null,
-                'end_time' => null,
-                'from_location' => '設置点各所',
-                'to_location' => '番所前スペース',
-                'from_location_id' => null,
-                'to_location_id' => $banshoSpace2?->id,
-                'operator_type' => 'committee',
-                'witness_required' => false,
-                'witness_staff_id' => null,
-                'status' => 'planned',
-                'notes' => 'イベントブース終了後の番所前スペースへ集約',
-            ],
-            [
-                'timetable_id' => $timetableDay2?->id,
-                'target_date' => '2026-10-13',
-                'day_phase' => 'post_day',
-                'action_type' => 'vendor_pickup',
-                'title' => '業者回収・引渡立会',
-                'quantity' => 5,
-                'quantity_note' => null,
-                'start_time' => null,
-                'end_time' => null,
-                'from_location' => '番所前スペース',
-                'to_location' => '（未定）',
-                'from_location_id' => $banshoSpace2?->id,
-                'to_location_id' => null,
-                'operator_type' => 'committee',
-                'witness_required' => true,
-                'witness_staff_id' => $witnessStaff?->id,
-                'status' => 'planned',
-                'notes' => '業者トラック積み込みに立ち会い、員数確認の上で返却サイン（立会必須）',
-            ],
-            [
-                'timetable_id' => $timetableDay4?->id,
-                'target_date' => '2027-10-09',
+                'offset_days' => -1,
                 'day_phase' => 'pre_day',
                 'action_type' => 'vendor_receive',
                 'title' => '業者納品立会',
@@ -458,8 +309,7 @@ class EquipmentSeeder extends Seeder
                 'notes' => 'ペダル動作・付属品員数等を確認',
             ],
             [
-                'timetable_id' => $timetableDay4?->id,
-                'target_date' => '2027-10-09',
+                'offset_days' => -1,
                 'day_phase' => 'pre_day',
                 'action_type' => 'staging_move',
                 'title' => '中継待機移動',
@@ -478,8 +328,7 @@ class EquipmentSeeder extends Seeder
                 'notes' => '番所前スペースが翌日ブース化するため、12:00以降駐車場へ移動',
             ],
             [
-                'timetable_id' => $timetableDay4?->id,
-                'target_date' => '2027-10-10',
+                'offset_days' => 0,
                 'day_phase' => 'day1_morning',
                 'action_type' => 'setup',
                 'title' => '設置',
@@ -498,8 +347,7 @@ class EquipmentSeeder extends Seeder
                 'notes' => '会場各ポイントへ配備し、水漏れ・ペダル動作確認を実施',
             ],
             [
-                'timetable_id' => $timetableDay4?->id,
-                'target_date' => '2027-10-10',
+                'offset_days' => 0,
                 'day_phase' => 'day1_evening',
                 'action_type' => 'night_storage',
                 'title' => '撤去・夜間保管移動',
@@ -518,8 +366,7 @@ class EquipmentSeeder extends Seeder
                 'notes' => '2日目の再設置に近い近隣駐車場へ夜間保管',
             ],
             [
-                'timetable_id' => $timetableDay4?->id,
-                'target_date' => '2027-10-11',
+                'offset_days' => 1,
                 'day_phase' => 'day2_morning',
                 'action_type' => 'setup',
                 'title' => '設置',
@@ -538,8 +385,7 @@ class EquipmentSeeder extends Seeder
                 'notes' => '各ポイントへ再配備し、注水・稼働準備',
             ],
             [
-                'timetable_id' => $timetableDay4?->id,
-                'target_date' => '2027-10-11',
+                'offset_days' => 1,
                 'day_phase' => 'day2_evening',
                 'action_type' => 'collection_staging',
                 'title' => '段階的撤去',
@@ -558,148 +404,7 @@ class EquipmentSeeder extends Seeder
                 'notes' => 'イベントブース終了後の番所前スペースへ集約',
             ],
             [
-                'timetable_id' => $timetableDay4?->id,
-                'target_date' => '2027-10-12',
-                'day_phase' => 'post_day',
-                'action_type' => 'vendor_pickup',
-                'title' => '業者回収立会',
-                'quantity' => 5,
-                'quantity_note' => null,
-                'start_time' => '11:00',
-                'end_time' => '12:00',
-                'from_location' => '番所前スペース',
-                'to_location' => null,
-                'from_location_id' => $banshoSpace4?->id,
-                'to_location_id' => null,
-                'operator_type' => 'committee',
-                'witness_required' => true,
-                'witness_staff_id' => null,
-                'status' => 'planned',
-                'notes' => '業者トラック積み込みに立ち会い、員数確認の上で返却サイン（立会必須）',
-            ],
-            [
-                'timetable_id' => $timetableDay5?->id,
-                'target_date' => '2027-10-10',
-                'day_phase' => 'pre_day',
-                'action_type' => 'vendor_receive',
-                'title' => '業者納品立会',
-                'quantity' => 5,
-                'quantity_note' => null,
-                'start_time' => '11:00',
-                'end_time' => '13:00',
-                'from_location' => null,
-                'to_location' => '番所前スペース',
-                'from_location_id' => null,
-                'to_location_id' => $banshoSpace4?->id,
-                'operator_type' => 'committee',
-                'witness_required' => true,
-                'witness_staff_id' => null,
-                'status' => 'planned',
-                'notes' => 'ペダル動作・付属品員数等を確認',
-            ],
-            [
-                'timetable_id' => $timetableDay5?->id,
-                'target_date' => '2027-10-10',
-                'day_phase' => 'pre_day',
-                'action_type' => 'staging_move',
-                'title' => '中継待機移動',
-                'quantity' => 5,
-                'quantity_note' => null,
-                'start_time' => '18:00',
-                'end_time' => '19:00',
-                'from_location' => '番所前スペース',
-                'to_location' => '税務署前駐車場',
-                'from_location_id' => $banshoSpace4?->id,
-                'to_location_id' => $taxOfficeParking4?->id,
-                'operator_type' => 'committee',
-                'witness_required' => false,
-                'witness_staff_id' => null,
-                'status' => 'planned',
-                'notes' => '番所前スペースが翌日ブース化するため、12:00以降駐車場へ移動',
-            ],
-            [
-                'timetable_id' => $timetableDay5?->id,
-                'target_date' => '2027-10-11',
-                'day_phase' => 'day1_morning',
-                'action_type' => 'setup',
-                'title' => '設置',
-                'quantity' => 5,
-                'quantity_note' => null,
-                'start_time' => '10:00',
-                'end_time' => '11:00',
-                'from_location' => '税務署前駐車場',
-                'to_location' => '各設置ポイント',
-                'from_location_id' => $taxOfficeParking4?->id,
-                'to_location_id' => null,
-                'operator_type' => 'committee',
-                'witness_required' => false,
-                'witness_staff_id' => null,
-                'status' => 'planned',
-                'notes' => '会場各ポイントへ配備し、水漏れ・ペダル動作確認を実施',
-            ],
-            [
-                'timetable_id' => $timetableDay5?->id,
-                'target_date' => '2027-10-11',
-                'day_phase' => 'day1_evening',
-                'action_type' => 'night_storage',
-                'title' => '撤去・夜間保管移動',
-                'quantity' => 5,
-                'quantity_note' => null,
-                'start_time' => '17:00',
-                'end_time' => '18:00',
-                'from_location' => '各設置ポイント',
-                'to_location' => '最寄り拠点',
-                'from_location_id' => null,
-                'to_location_id' => null,
-                'operator_type' => 'committee',
-                'witness_required' => false,
-                'witness_staff_id' => null,
-                'status' => 'planned',
-                'notes' => '2日目の再設置に近い近隣駐車場へ夜間保管',
-            ],
-            [
-                'timetable_id' => $timetableDay5?->id,
-                'target_date' => '2027-10-12',
-                'day_phase' => 'day2_morning',
-                'action_type' => 'setup',
-                'title' => '設置',
-                'quantity' => 5,
-                'quantity_note' => null,
-                'start_time' => '10:00',
-                'end_time' => '11:00',
-                'from_location' => '最寄り拠点',
-                'to_location' => '各設置ポイント',
-                'from_location_id' => null,
-                'to_location_id' => null,
-                'operator_type' => 'committee',
-                'witness_required' => false,
-                'witness_staff_id' => null,
-                'status' => 'planned',
-                'notes' => '各ポイントへ再配備し、注水・稼働準備',
-            ],
-            [
-                'timetable_id' => $timetableDay5?->id,
-                'target_date' => '2027-10-12',
-                'day_phase' => 'day2_evening',
-                'action_type' => 'collection_staging',
-                'title' => '段階的撤去',
-                'quantity' => 5,
-                'quantity_note' => null,
-                'start_time' => '17:00',
-                'end_time' => '18:00',
-                'from_location' => '各設置ポイント',
-                'to_location' => '番所前スペース',
-                'from_location_id' => null,
-                'to_location_id' => $banshoSpace4?->id,
-                'operator_type' => 'committee',
-                'witness_required' => false,
-                'witness_staff_id' => null,
-                'status' => 'planned',
-                'notes' => 'イベントブース終了後の番所前スペースへ集約',
-            ],
-            [
-                'timetable_id' => $timetableDay5?->id,
-                'target_date' => '2027-10-13',
+                'offset_days' => 2,
                 'day_phase' => 'post_day',
                 'action_type' => 'vendor_pickup',
                 'title' => '業者回収立会',
@@ -719,11 +424,10 @@ class EquipmentSeeder extends Seeder
             ],
         ];
 
-        // 3. 搬出入計画ステップ（カラーコーン: 9ステップ）
-        $conePlans = [
+        // 3. 搬出入計画ステップテンプレート（カラーコーン: 各運行日9ステップ）
+        $conePlanTemplates = [
             [
-                'timetable_id' => $timetableDay4?->id,
-                'target_date' => '2027-10-09',
+                'offset_days' => -1,
                 'day_phase' => 'pre_day',
                 'action_type' => 'storage_out',
                 'title' => '前日倉庫出し',
@@ -742,8 +446,7 @@ class EquipmentSeeder extends Seeder
                 'notes' => '地下倉庫から地上の番所前スペースへ台車等で一旦すべて運び出す',
             ],
             [
-                'timetable_id' => $timetableDay4?->id,
-                'target_date' => '2027-10-09',
+                'offset_days' => -1,
                 'day_phase' => 'pre_day',
                 'action_type' => 'staging_move',
                 'title' => '中継待機移動',
@@ -762,8 +465,7 @@ class EquipmentSeeder extends Seeder
                 'notes' => '駐車場が12:00以降貸切利用可能になり次第、台車で番所前スペースから移動',
             ],
             [
-                'timetable_id' => $timetableDay4?->id,
-                'target_date' => '2027-10-10',
+                'offset_days' => 0,
                 'day_phase' => 'day1_morning',
                 'action_type' => 'staging_move',
                 'title' => '通行止め用仮設置',
@@ -782,8 +484,7 @@ class EquipmentSeeder extends Seeder
                 'notes' => '支道出入口等のクリティカルポイント用コーンを交通の妨げにならない場所へ仮置き',
             ],
             [
-                'timetable_id' => $timetableDay4?->id,
-                'target_date' => '2027-10-10',
+                'offset_days' => 0,
                 'day_phase' => 'day1_morning',
                 'action_type' => 'setup',
                 'title' => '設置',
@@ -802,8 +503,7 @@ class EquipmentSeeder extends Seeder
                 'notes' => '通行止め開始直後にクリティカルポイントを本配置し、私有地進入禁止用等も順次本設置',
             ],
             [
-                'timetable_id' => $timetableDay4?->id,
-                'target_date' => '2027-10-10',
+                'offset_days' => 0,
                 'day_phase' => 'day1_evening',
                 'action_type' => 'night_storage',
                 'title' => '撤去・夜間保管移動',
@@ -822,8 +522,7 @@ class EquipmentSeeder extends Seeder
                 'notes' => '支道の出入り口は通行止め解除前に人員を配置し、解除直後に速やかに撤去',
             ],
             [
-                'timetable_id' => $timetableDay4?->id,
-                'target_date' => '2027-10-11',
+                'offset_days' => 1,
                 'day_phase' => 'day2_morning',
                 'action_type' => 'staging_move',
                 'title' => '通行止め用仮設置',
@@ -842,8 +541,7 @@ class EquipmentSeeder extends Seeder
                 'notes' => '支道出入口等のクリティカルポイント用コーンを交通の妨げにならない場所へ仮置き',
             ],
             [
-                'timetable_id' => $timetableDay4?->id,
-                'target_date' => '2027-10-11',
+                'offset_days' => 1,
                 'day_phase' => 'day2_morning',
                 'action_type' => 'setup',
                 'title' => '設置',
@@ -862,8 +560,7 @@ class EquipmentSeeder extends Seeder
                 'notes' => '通行止め開始直後に支道出入り口から順に設置',
             ],
             [
-                'timetable_id' => $timetableDay4?->id,
-                'target_date' => '2027-10-11',
+                'offset_days' => 1,
                 'day_phase' => 'day2_evening',
                 'action_type' => 'staging_move',
                 'title' => '段階的撤去',
@@ -882,188 +579,7 @@ class EquipmentSeeder extends Seeder
                 'notes' => '支道の出入り口は通行止め解除前に人員を配置し、解除直後に速やかに撤去',
             ],
             [
-                'timetable_id' => $timetableDay4?->id,
-                'target_date' => '2027-10-11',
-                'day_phase' => 'day2_evening',
-                'action_type' => 'return_storage',
-                'title' => '撤去・格納完了',
-                'quantity' => 100,
-                'quantity_note' => null,
-                'start_time' => '18:00',
-                'end_time' => '19:00',
-                'from_location' => '番所前スペース',
-                'to_location' => '番所地下倉庫',
-                'from_location_id' => $banshoSpace4?->id,
-                'to_location_id' => $banshoUnderground4?->id,
-                'operator_type' => 'committee',
-                'witness_required' => false,
-                'witness_staff_id' => null,
-                'status' => 'planned',
-                'notes' => '清掃・数量確認の上、番所前スペースから番所地下倉庫の定位置へ格納して完了',
-            ],
-            [
-                'timetable_id' => $timetableDay5?->id,
-                'target_date' => '2027-10-10',
-                'day_phase' => 'pre_day',
-                'action_type' => 'storage_out',
-                'title' => '前日倉庫出し',
-                'quantity' => 100,
-                'quantity_note' => null,
-                'start_time' => '13:00',
-                'end_time' => '15:00',
-                'from_location' => '番所地下倉庫',
-                'to_location' => '番所前スペース',
-                'from_location_id' => $banshoUnderground4?->id,
-                'to_location_id' => $banshoSpace4?->id,
-                'operator_type' => 'committee',
-                'witness_required' => false,
-                'witness_staff_id' => null,
-                'status' => 'planned',
-                'notes' => '地下倉庫から地上の番所前スペースへ台車等で一旦すべて運び出す',
-            ],
-            [
-                'timetable_id' => $timetableDay5?->id,
-                'target_date' => '2027-10-10',
-                'day_phase' => 'pre_day',
-                'action_type' => 'staging_move',
-                'title' => '中継待機移動',
-                'quantity' => 100,
-                'quantity_note' => null,
-                'start_time' => '18:00',
-                'end_time' => '19:00',
-                'from_location' => '番所前スペース',
-                'to_location' => '税務署前駐車場',
-                'from_location_id' => $banshoSpace4?->id,
-                'to_location_id' => $taxOfficeParking4?->id,
-                'operator_type' => 'committee',
-                'witness_required' => false,
-                'witness_staff_id' => null,
-                'status' => 'planned',
-                'notes' => '駐車場が12:00以降貸切利用可能になり次第、台車で番所前スペースから移動',
-            ],
-            [
-                'timetable_id' => $timetableDay5?->id,
-                'target_date' => '2027-10-11',
-                'day_phase' => 'day1_morning',
-                'action_type' => 'staging_move',
-                'title' => '通行止め用仮設置',
-                'quantity' => 100,
-                'quantity_note' => null,
-                'start_time' => '07:30',
-                'end_time' => '10:00',
-                'from_location' => '税務署前駐車場',
-                'to_location' => '設置ポイント周辺',
-                'from_location_id' => $taxOfficeParking4?->id,
-                'to_location_id' => null,
-                'operator_type' => 'committee',
-                'witness_required' => false,
-                'witness_staff_id' => null,
-                'status' => 'planned',
-                'notes' => '支道出入口等のクリティカルポイント用コーンを交通の妨げにならない場所へ仮置き',
-            ],
-            [
-                'timetable_id' => $timetableDay5?->id,
-                'target_date' => '2027-10-11',
-                'day_phase' => 'day1_morning',
-                'action_type' => 'setup',
-                'title' => '設置',
-                'quantity' => 100,
-                'quantity_note' => null,
-                'start_time' => '10:00',
-                'end_time' => '11:00',
-                'from_location' => '設置ポイント周辺',
-                'to_location' => '設置ポイント',
-                'from_location_id' => null,
-                'to_location_id' => null,
-                'operator_type' => 'committee',
-                'witness_required' => false,
-                'witness_staff_id' => null,
-                'status' => 'planned',
-                'notes' => '通行止め開始直後にクリティカルポイントを本配置し、私有地進入禁止用等も順次本設置',
-            ],
-            [
-                'timetable_id' => $timetableDay5?->id,
-                'target_date' => '2027-10-11',
-                'day_phase' => 'day1_evening',
-                'action_type' => 'night_storage',
-                'title' => '撤去・夜間保管移動',
-                'quantity' => 100,
-                'quantity_note' => null,
-                'start_time' => '17:00',
-                'end_time' => '18:00',
-                'from_location' => '設置ポイント',
-                'to_location' => '最寄り拠点',
-                'from_location_id' => null,
-                'to_location_id' => $taxOfficeParking4?->id,
-                'operator_type' => 'committee',
-                'witness_required' => false,
-                'witness_staff_id' => null,
-                'status' => 'planned',
-                'notes' => '支道の出入り口は通行止め解除前に人員を配置し、解除直後に速やかに撤去',
-            ],
-            [
-                'timetable_id' => $timetableDay5?->id,
-                'target_date' => '2027-10-12',
-                'day_phase' => 'day2_morning',
-                'action_type' => 'staging_move',
-                'title' => '通行止め用仮設置',
-                'quantity' => 100,
-                'quantity_note' => null,
-                'start_time' => '08:30',
-                'end_time' => '10:00',
-                'from_location' => '最寄り拠点',
-                'to_location' => '設置ポイント周辺',
-                'from_location_id' => $taxOfficeParking4?->id,
-                'to_location_id' => null,
-                'operator_type' => 'committee',
-                'witness_required' => false,
-                'witness_staff_id' => null,
-                'status' => 'planned',
-                'notes' => '支道出入口等のクリティカルポイント用コーンを交通の妨げにならない場所へ仮置き',
-            ],
-            [
-                'timetable_id' => $timetableDay5?->id,
-                'target_date' => '2027-10-12',
-                'day_phase' => 'day2_morning',
-                'action_type' => 'setup',
-                'title' => '設置',
-                'quantity' => 100,
-                'quantity_note' => null,
-                'start_time' => '10:00',
-                'end_time' => '11:00',
-                'from_location' => '設置ポイント周辺',
-                'to_location' => '設置ポイント',
-                'from_location_id' => null,
-                'to_location_id' => null,
-                'operator_type' => 'committee',
-                'witness_required' => false,
-                'witness_staff_id' => null,
-                'status' => 'planned',
-                'notes' => '通行止め開始直後に支道出入り口から順に設置',
-            ],
-            [
-                'timetable_id' => $timetableDay5?->id,
-                'target_date' => '2027-10-12',
-                'day_phase' => 'day2_evening',
-                'action_type' => 'staging_move',
-                'title' => '段階的撤去',
-                'quantity' => 100,
-                'quantity_note' => null,
-                'start_time' => '17:00',
-                'end_time' => '18:00',
-                'from_location' => '設置ポイント',
-                'to_location' => '番所前スペース',
-                'from_location_id' => null,
-                'to_location_id' => $banshoSpace4?->id,
-                'operator_type' => 'committee',
-                'witness_required' => false,
-                'witness_staff_id' => null,
-                'status' => 'planned',
-                'notes' => '支道の出入り口は通行止め解除前に人員を配置し、解除直後に速やかに撤去',
-            ],
-            [
-                'timetable_id' => $timetableDay5?->id,
-                'target_date' => '2027-10-12',
+                'offset_days' => 1,
                 'day_phase' => 'day2_evening',
                 'action_type' => 'return_storage',
                 'title' => '撤去・格納完了',
@@ -1082,16 +598,44 @@ class EquipmentSeeder extends Seeder
                 'notes' => '清掃・数量確認の上、番所前スペースから番所地下倉庫の定位置へ格納して完了',
             ],
         ];
+
+        $targetTimetables = array_filter([$timetableDay1, $timetableDay2, $timetableDay4, $timetableDay5]);
 
         // 既存の計画ステップを再作成
         $equipment->plans()->delete();
-        foreach ($plans as $planData) {
-            $equipment->plans()->create($planData);
+        foreach ($targetTimetables as $targetTimetable) {
+            foreach ($this->expandPlanTemplates($targetTimetable, $waterPlanTemplates) as $planData) {
+                $equipment->plans()->create($planData);
+            }
         }
 
         $coneEquipment->plans()->delete();
-        foreach ($conePlans as $planData) {
-            $coneEquipment->plans()->create($planData);
+        foreach ($targetTimetables as $targetTimetable) {
+            foreach ($this->expandPlanTemplates($targetTimetable, $conePlanTemplates) as $planData) {
+                $coneEquipment->plans()->create($planData);
+            }
         }
+    }
+
+    /**
+     * 運行日の開催日を基準に搬出入計画テンプレートの日付を展開する
+     *
+     * @param  array<int, array<string, mixed>>  $templates
+     * @return array<int, array<string, mixed>>
+     */
+    private function expandPlanTemplates(Timetable $timetable, array $templates): array
+    {
+        $baseDate = Carbon::parse($timetable->target_date);
+        $plans = [];
+
+        foreach ($templates as $template) {
+            $offsetDays = (int) $template['offset_days'];
+            unset($template['offset_days']);
+            $template['timetable_id'] = $timetable->id;
+            $template['target_date'] = $baseDate->copy()->addDays($offsetDays)->format('Y-m-d');
+            $plans[] = $template;
+        }
+
+        return $plans;
     }
 }

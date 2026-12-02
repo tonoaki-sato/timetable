@@ -23,19 +23,6 @@ class ScheduleSeeder extends Seeder
             // 会議・打ち合わせ（旧 MeetingSeeder より統合）
             // =========================================================================
             [
-                'title' => '幹事会反省会 in居酒屋',
-                'category' => 'committee',
-                'start_date' => '2026-11-07',
-                'end_date' => null,
-                'start_time' => '19:00',
-                'end_time' => '20:00',
-                'location' => '番所',
-                'status' => 'completed',
-                'staff_id' => $yamamichi?->id,
-                'description' => null,
-                'created_by' => $admin->id,
-            ],
-            [
                 'title' => '総会／反省会・慰労会（打ち上げ）',
                 'category' => 'committee',
                 'start_date' => '2026-11-21',

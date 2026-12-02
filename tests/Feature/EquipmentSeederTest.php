@@ -38,7 +38,7 @@ class EquipmentSeederTest extends TestCase
         $this->assertSame(21, Equipment::count());
         $this->assertSame(4, Equipment::committee()->count());
         $this->assertSame(17, Equipment::rental()->count());
-        $this->assertSame(39, EquipmentLogisticsPlan::count());
+        $this->assertSame(64, EquipmentLogisticsPlan::count());
 
         $cone = Equipment::with(['plans', 'storageLocation'])->where('name', 'カラーコーン')->first();
         $this->assertNotNull($cone);
@@ -50,19 +50,25 @@ class EquipmentSeederTest extends TestCase
         $this->assertNotNull($cone->storage_location_id);
         $this->assertSame('番所地下倉庫', $cone->storageLocation?->name);
         $this->assertSame(10, $cone->display_order);
-        $this->assertCount(18, $cone->plans);
+        $this->assertCount(36, $cone->plans);
 
-        $firstConePlan = $cone->plans->firstWhere('title', '前日倉庫出し');
-        $this->assertNotNull($firstConePlan);
-        $this->assertSame('2027-10-09', $firstConePlan->target_date?->format('Y-m-d'));
-        $this->assertSame('13:00', $firstConePlan->start_time);
-        $this->assertSame('15:00', $firstConePlan->end_time);
+        $firstConePlan2026 = $cone->plans
+            ->where('title', '前日倉庫出し')
+            ->sortBy('target_date')
+            ->first();
+        $this->assertNotNull($firstConePlan2026);
+        $this->assertSame('2026-10-10', $firstConePlan2026->target_date?->format('Y-m-d'));
+        $this->assertSame('13:00', $firstConePlan2026->start_time);
+        $this->assertSame('15:00', $firstConePlan2026->end_time);
 
-        $lastConePlan = $cone->plans->firstWhere('title', '撤去・格納完了');
-        $this->assertNotNull($lastConePlan);
-        $this->assertSame('2027-10-11', $lastConePlan->target_date?->format('Y-m-d'));
-        $this->assertSame('18:00', $lastConePlan->start_time);
-        $this->assertSame('19:00', $lastConePlan->end_time);
+        $lastConePlan2027 = $cone->plans
+            ->where('title', '撤去・格納完了')
+            ->sortByDesc('target_date')
+            ->first();
+        $this->assertNotNull($lastConePlan2027);
+        $this->assertSame('2027-10-12', $lastConePlan2027->target_date?->format('Y-m-d'));
+        $this->assertSame('18:00', $lastConePlan2027->start_time);
+        $this->assertSame('19:00', $lastConePlan2027->end_time);
 
         // レンタル資機材17品目の検証（数量はnull・単価カラムは持たず規格と単位を管理）
         $expectedRentals = [
@@ -110,21 +116,17 @@ class EquipmentSeederTest extends TestCase
         $this->assertSame('台', $equipment->unit);
         $this->assertSame('給水用と排水用でポリタンク（20リットル）が４個付属', $equipment->description);
 
-        $this->assertCount(21, $equipment->plans);
+        $this->assertCount(28, $equipment->plans);
 
-        // 立会必須ステップが6件（TT1/2で2件、TT4で2件、TT5で2件）あること
+        // 立会必須ステップが8件（4運行日 × 2件）あること
         $witnessSteps = $equipment->plans->where('witness_required', true);
-        $this->assertCount(6, $witnessSteps);
-        $witnessWithStaff = $witnessSteps->whereNotNull('witness_staff_id');
-        $this->assertCount(2, $witnessWithStaff);
-        foreach ($witnessWithStaff as $step) {
-            $this->assertSame('佐藤 外亮', $step->witnessStaff?->name);
-        }
+        $this->assertCount(8, $witnessSteps);
+        $this->assertCount(0, $witnessSteps->whereNotNull('witness_staff_id'));
 
         // 冪等性チェック: 2回目実行でも件数・計画件数が変わらないこと
         $this->seed(EquipmentSeeder::class);
         $this->assertSame(21, Equipment::count());
-        $this->assertSame(39, EquipmentLogisticsPlan::count());
+        $this->assertSame(64, EquipmentLogisticsPlan::count());
 
         // ござ市向け委員会所有資材（タープテント・タープテント用三方幕・ウエイト）が番所地下倉庫で登録され、パイプテント用横幕と分離されていること
         foreach (['goza_tarp_tent', 'goza_screen', 'goza_weight'] as $code) {
