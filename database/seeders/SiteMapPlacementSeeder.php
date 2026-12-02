@@ -5,6 +5,8 @@ namespace Database\Seeders;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
+use App\Repositories\Contracts\SiteMapRepositoryInterface;
+use App\Services\SiteMap\SiteMapPlacementResolver;
 use Illuminate\Database\Seeder;
 
 class SiteMapPlacementSeeder extends Seeder
@@ -24,6 +26,10 @@ class SiteMapPlacementSeeder extends Seeder
         if (! $timetable || ! $baseMap) {
             return;
         }
+
+        $layoutItems = app(SiteMapRepositoryInterface::class)->getLayoutItemsForTimetable($timetable);
+        $resolver = app(SiteMapPlacementResolver::class);
+        $usedItemIds = [];
 
         $placements = [
             [
@@ -2169,12 +2175,16 @@ class SiteMapPlacementSeeder extends Seeder
         ];
 
         foreach ($placements as $data) {
+            $matchedItem = $layoutItems->isNotEmpty()
+                ? $resolver->matchLayoutItemForPreset($data, $layoutItems, $usedItemIds)
+                : null;
+
             $placement = SiteMapPlacement::find($data['id']) ?? new SiteMapPlacement;
             $placement->id = $data['id'];
             $placement->fill([
                 'timetable_id' => $timetable->id,
                 'site_base_map_id' => $baseMap->id,
-                'layout_item_id' => $data['layout_item_id'],
+                'layout_item_id' => $matchedItem?->id ?? $data['layout_item_id'],
                 'shape_type' => $data['shape_type'],
                 'display_text' => $data['display_text'],
                 'font_size' => $data['font_size'],

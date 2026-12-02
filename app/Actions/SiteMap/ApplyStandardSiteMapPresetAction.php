@@ -6,12 +6,14 @@ use App\Models\SiteBaseMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
 use App\Repositories\Contracts\SiteMapRepositoryInterface;
+use App\Services\SiteMap\SiteMapPlacementResolver;
 use Illuminate\Support\Facades\DB;
 
 class ApplyStandardSiteMapPresetAction
 {
     public function __construct(
-        protected SiteMapRepositoryInterface $siteMapRepository
+        protected SiteMapRepositoryInterface $siteMapRepository,
+        protected SiteMapPlacementResolver $placementResolver,
     ) {}
 
     /**
@@ -34,32 +36,32 @@ class ApplyStandardSiteMapPresetAction
         return DB::transaction(function () use ($timetable, $baseMap, $items): int {
             $this->siteMapRepository->clearPlacements($timetable, $baseMap);
 
-            $layoutItemsByCode = $this->siteMapRepository
-                ->getLayoutItemsForTimetable($timetable)
-                ->keyBy('code')
-                ->all();
+            $layoutItems = $this->siteMapRepository->getLayoutItemsForTimetable($timetable);
+            $usedItemIds = [];
 
             $now = now();
             $rows = [];
 
             foreach ($items as $item) {
-                $code = trim((string) ($item['display_text'] ?? ''));
-                $matchedLayoutItem = $layoutItemsByCode[$code] ?? null;
+                $matchedLayoutItem = $this->placementResolver->matchLayoutItemForPreset($item, $layoutItems, $usedItemIds);
+                $shapeType = (string) ($item['shape_type'] ?? 'booth_standard');
+                $displayText = (string) ($item['display_text'] ?? '');
+                $colorTheme = (string) ($item['color_theme'] ?? 'red');
 
-                $zIndex = match ($item['shape_type'] ?? '') {
-                    'free_area' => 5,
-                    'area_note' => 8,
-                    'water_supply', 'toilet_paid', 'toilet_free', 'nursing_room' => 30,
-                    default => 10,
-                };
+                if ($matchedLayoutItem !== null) {
+                    $colorTheme = $this->placementResolver->resolveColorTheme($matchedLayoutItem);
+                    if ($this->placementResolver->isDisplayTextLocked($matchedLayoutItem)) {
+                        $displayText = $this->placementResolver->resolveDefaultDisplayText($matchedLayoutItem);
+                    }
+                }
 
                 $rows[] = [
                     'timetable_id' => $timetable->id,
                     'site_base_map_id' => $baseMap->id,
                     'layout_item_id' => $matchedLayoutItem?->id,
-                    'shape_type' => (string) ($item['shape_type'] ?? 'booth_standard'),
-                    'display_text' => (string) ($item['display_text'] ?? ''),
-                    'color_theme' => (string) ($item['color_theme'] ?? 'red'),
+                    'shape_type' => $shapeType,
+                    'display_text' => $displayText,
+                    'color_theme' => $colorTheme,
                     'pos_x' => (float) ($item['pos_x'] ?? 0),
                     'pos_y' => (float) ($item['pos_y'] ?? 0),
                     'width' => (float) ($item['width'] ?? 13.86),
@@ -69,7 +71,7 @@ class ApplyStandardSiteMapPresetAction
                     'show_hygiene_circle' => (bool) ($item['show_hygiene_circle'] ?? true),
                     'arc_start_angle' => (int) ($item['arc_start_angle'] ?? 0),
                     'arc_end_angle' => (int) ($item['arc_end_angle'] ?? 360),
-                    'z_index' => $zIndex,
+                    'z_index' => $this->placementResolver->resolveZIndex($shapeType),
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];

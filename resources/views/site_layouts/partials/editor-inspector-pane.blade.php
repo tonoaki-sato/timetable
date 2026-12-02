@@ -10,8 +10,8 @@
         <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
             <div class="font-bold text-slate-700">📊 図面配置サマリー</div>
             <div class="flex justify-between text-slate-600"><span>総配置オブジェクト:</span><span id="summary-total-count" class="font-bold font-mono text-slate-900">0</span></div>
-            <div class="flex justify-between text-red-600"><span>🔴 赤枠 (調理・販売):</span><span id="summary-red-count" class="font-bold font-mono">0</span></div>
-            <div class="flex justify-between text-emerald-600"><span>🟢 緑枠 (販売のみ):</span><span id="summary-green-count" class="font-bold font-mono">0</span></div>
+            <div class="flex justify-between text-red-600"><span>🔴 赤枠 (屋外調理):</span><span id="summary-red-count" class="font-bold font-mono">0</span></div>
+            <div class="flex justify-between text-emerald-600"><span>🟢 緑枠 (調理済品):</span><span id="summary-green-count" class="font-bold font-mono">0</span></div>
             <div class="flex justify-between text-blue-600"><span>💧 手洗い・洗浄設備:</span><span id="summary-water-count" class="font-bold font-mono">0</span></div>
         </div>
 
@@ -22,26 +22,56 @@
         </div>
 
         <p class="text-[11px] text-slate-400 leading-relaxed">
-            白地図上のアイコンをクリックすると、文字・色・角度・サイズ・台帳連動をここから即時編集できます。
+            左の「📋 配置台帳」から未配置のブース・設備をクリックまたはドラッグして白地図へ配置できます。
         </p>
     </div>
 
     <!-- B. 単一選択時: インスペクタフォーム -->
     <div id="inspector-single-form" class="hidden space-y-3 text-xs">
+        <!-- 台帳連動情報カード (台帳アイテム選択時のみ表示) -->
+        <div id="insp-ledger-card" class="hidden p-2.5 bg-indigo-50/70 border border-indigo-200 rounded-xl space-y-1.5 text-[11px]">
+            <div class="flex items-center justify-between gap-1">
+                <span id="insp-ledger-code" class="font-mono font-bold px-1.5 py-0.5 bg-white border border-indigo-200 text-indigo-800 rounded">--</span>
+                <span id="insp-ledger-category" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-white border border-slate-200 text-slate-700 truncate">--</span>
+            </div>
+            <div id="insp-ledger-name" class="font-bold text-slate-900 text-xs leading-snug">--</div>
+            <div class="text-[10px] text-slate-600 space-y-0.5">
+                <div>📐 <span id="insp-ledger-area">--</span> / <span id="insp-ledger-booth-type">--</span></div>
+                <div id="insp-ledger-location-row" class="hidden">📍 <span id="insp-ledger-location"></span></div>
+                <div id="insp-ledger-notes-row" class="hidden text-slate-700">📝 <span id="insp-ledger-notes"></span></div>
+                <div id="insp-ledger-flags" class="flex flex-wrap gap-1 pt-0.5"></div>
+                <div id="insp-ledger-memo-row" class="hidden text-amber-800 bg-amber-50 border border-amber-200 rounded px-1.5 py-1 mt-1">💬 <span id="insp-ledger-memo"></span></div>
+            </div>
+            <div class="pt-1 border-t border-indigo-100 flex justify-end">
+                <a id="insp-ledger-edit-link" href="#" class="text-[10px] font-bold text-indigo-700 hover:underline">📋 配置一覧で確認 ↗</a>
+            </div>
+        </div>
+
+        <!-- シンボル種別 (台帳非ピクトグラム連動時は切替可能) -->
         <div>
             <div class="text-[10px] font-bold text-slate-400">シンボル種別</div>
             <div id="insp-shape-name" class="font-bold text-slate-800">--</div>
+            <div id="insp-shape-type-wrap" class="hidden mt-1">
+                <select id="insp-shape-type" class="w-full px-2 py-1 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:ring-1 focus:ring-indigo-500">
+                    @foreach($iconDefinitions->whereIn('icon_key', ['booth_with_tent', 'booth_standard', 'tent_2x15_horiz', 'tent_2x15_vert', 'tent_3m', 'tent_1x15_vert', 'kitchen_car']) as $def)
+                        <option value="{{ $def->icon_key }}">{{ $def->name }}</option>
+                    @endforeach
+                </select>
+            </div>
         </div>
 
         <!-- 表示テキスト -->
-        <div>
-            <label for="insp-display-text" class="block text-[11px] font-bold text-slate-700 mb-1">表示テキスト（改行可）</label>
+        <div id="insp-display-text-wrap">
+            <div class="flex items-center justify-between mb-1">
+                <label for="insp-display-text" class="block text-[11px] font-bold text-slate-700">表示テキスト（改行可）</label>
+                <span id="insp-display-text-lock-badge" class="hidden text-[9px] px-1.5 py-0.2 bg-slate-100 text-slate-500 border border-slate-200 rounded font-bold">台帳コード連動</span>
+            </div>
             <textarea id="insp-display-text" rows="2"
                 class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:bg-white"></textarea>
         </div>
 
-        <!-- カラーテーマ -->
-        <div>
+        <!-- カラーテーマ (補助図形のみ編集可能、台帳連動時は区分色に自動連動) -->
+        <div id="insp-color-wrap">
             <div class="flex items-center justify-between mb-1">
                 <span class="text-[11px] font-bold text-slate-700">カラーテーマ</span>
                 <span id="insp-color-note" class="text-[10px] text-slate-400"></span>
@@ -113,26 +143,18 @@
             </div>
         </div>
 
-        <!-- 台帳紐づけ -->
+        <!-- 図面備考 -->
         <div>
-            <label for="insp-layout-item-id" class="block text-[11px] font-bold text-slate-700 mb-1">台帳データ連動</label>
-            <select id="insp-layout-item-id" class="w-full px-2 py-1 text-xs bg-slate-50 border border-slate-300 rounded-lg">
-                <option value="">（未紐づけ）</option>
-                @foreach($layoutItems as $item)
-                    <option value="{{ $item->id }}"
-                        data-code="{{ $item->code }}"
-                        data-name="{{ $item->presenter()->displayName() }}"
-                        data-vendor="{{ $item->vendor?->name ?? '' }}">
-                        {{ $item->code }}: {{ $item->presenter()->displayName() }}
-                    </option>
-                @endforeach
-            </select>
+            <label for="insp-notes" class="block text-[11px] font-bold text-slate-700 mb-1">図面配置メモ</label>
+            <textarea id="insp-notes" rows="2" class="w-full px-2 py-1 text-xs bg-slate-50 border border-slate-300 rounded-lg" placeholder="配置上の申し送り事項等"></textarea>
         </div>
 
-        <!-- 備考 -->
-        <div>
-            <label for="insp-notes" class="block text-[11px] font-bold text-slate-700 mb-1">メモ・特記事項</label>
-            <textarea id="insp-notes" rows="2" class="w-full px-2 py-1 text-xs bg-slate-50 border border-slate-300 rounded-lg" placeholder="申し送り事項等"></textarea>
+        <!-- マップから外す / 削除 -->
+        <div class="pt-1 border-t border-slate-100">
+            <button type="button" id="btn-insp-remove"
+                class="w-full py-1.5 px-2 bg-red-50 hover:bg-red-600 hover:text-white text-red-700 border border-red-200 rounded-lg text-[11px] font-bold transition cursor-pointer">
+                ↩️ マップから外す（未配置に戻す）
+            </button>
         </div>
     </div>
 
@@ -141,8 +163,8 @@
         <p id="insp-multi-count" class="font-bold text-indigo-700 bg-indigo-50 p-2 rounded-lg border border-indigo-100">
             0件を選択中
         </p>
-        <div>
-            <span class="block text-[11px] font-bold text-slate-700 mb-1">一括カラー変更</span>
+        <div id="insp-multi-color-wrap">
+            <span class="block text-[11px] font-bold text-slate-700 mb-1">一括カラー変更（補助図形のみ適用）</span>
             <div class="grid grid-cols-5 gap-1.5">
                 <button type="button" data-bulk-color="red" class="bulk-color-btn h-6 rounded-md bg-red-600 cursor-pointer" title="すべて赤に"></button>
                 <button type="button" data-bulk-color="green" class="bulk-color-btn h-6 rounded-md bg-emerald-600 cursor-pointer" title="すべて緑に"></button>

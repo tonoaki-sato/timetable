@@ -45,7 +45,7 @@ class LayoutMapRepository implements LayoutMapRepositoryInterface
     }
 
     #[Override]
-    public function getSummaryAggregates(int $mapId): array
+    public function getSummaryAggregates(int $mapId, ?int $timetableId = null, ?int $siteBaseMapId = null): array
     {
         $categoryRows = LayoutItem::where('layout_map_id', $mapId)
             ->selectRaw('item_type, category, COUNT(*) as aggregate_count')
@@ -99,10 +99,24 @@ class LayoutMapRepository implements LayoutMapRepositoryInterface
             }
         }
 
+        $placedCount = 0;
+        if ($timetableId !== null) {
+            $placedCount = LayoutItem::where('layout_map_id', $mapId)
+                ->whereHas('placements', function (Builder $pq) use ($timetableId, $siteBaseMapId): void {
+                    $pq->where('timetable_id', $timetableId);
+                    if ($siteBaseMapId !== null) {
+                        $pq->where('site_base_map_id', $siteBaseMapId);
+                    }
+                })
+                ->count();
+        }
+
         return [
             'total_booths' => $totalBooths,
             'total_facilities' => $totalFacilities,
             'total_items' => $totalItems,
+            'placed_count' => $placedCount,
+            'unplaced_count' => max(0, $totalItems - $placedCount),
             'booth_categories' => $boothCategories,
             'facility_categories' => $facilityCategories,
             'area_totals' => $areaTotals,
@@ -114,9 +128,27 @@ class LayoutMapRepository implements LayoutMapRepositoryInterface
      * 配置アイテム一覧をページネーション取得
      */
     #[Override]
-    public function paginateItems(LayoutMap $map, LayoutItemFilterDTO $filter): LengthAwarePaginator
-    {
-        $query = LayoutItem::with(['area', 'vendor', 'gozaApplication.vendor', 'extinguisherAllocation'])
+    public function paginateItems(
+        LayoutMap $map,
+        LayoutItemFilterDTO $filter,
+        ?int $timetableId = null,
+        ?int $siteBaseMapId = null,
+    ): LengthAwarePaginator {
+        $query = LayoutItem::with([
+            'area',
+            'vendor',
+            'gozaApplication.vendor',
+            'extinguisherAllocation',
+            'placements' => function ($pq) use ($timetableId, $siteBaseMapId): void {
+                if ($timetableId !== null) {
+                    $pq->where('timetable_id', $timetableId);
+                }
+                if ($siteBaseMapId !== null) {
+                    $pq->where('site_base_map_id', $siteBaseMapId);
+                }
+                $pq->select(['id', 'layout_item_id', 'timetable_id', 'site_base_map_id', 'shape_type', 'pos_x', 'pos_y']);
+            },
+        ])
             ->leftJoin('layout_areas', 'layout_areas.id', '=', 'layout_items.layout_area_id')
             ->where('layout_items.layout_map_id', $map->id)
             ->select('layout_items.*');
@@ -131,6 +163,21 @@ class LayoutMapRepository implements LayoutMapRepositoryInterface
 
         if ($filter->category !== null && $filter->category !== '') {
             $query->where('layout_items.category', $filter->category);
+        }
+
+        if ($filter->placementStatus !== null && $timetableId !== null) {
+            $scopePlacement = function (Builder $pq) use ($timetableId, $siteBaseMapId): void {
+                $pq->where('timetable_id', $timetableId);
+                if ($siteBaseMapId !== null) {
+                    $pq->where('site_base_map_id', $siteBaseMapId);
+                }
+            };
+
+            if ($filter->placementStatus === 'placed') {
+                $query->whereHas('placements', $scopePlacement);
+            } elseif ($filter->placementStatus === 'unplaced') {
+                $query->whereDoesntHave('placements', $scopePlacement);
+            }
         }
 
         if ($filter->search !== null && $filter->search !== '') {

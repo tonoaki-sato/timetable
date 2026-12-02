@@ -15,6 +15,8 @@ document.addEventListener('DOMContentLoaded', () => {
 function initTypeFilter() {
     const filterGroup = document.getElementById('item-type-filter-group');
     const hiddenItemType = document.getElementById('hiddenItemType');
+    const placementFilterGroup = document.getElementById('placement-status-filter-group');
+    const hiddenPlacementStatus = document.getElementById('hiddenPlacementStatus');
     const filterForm = document.getElementById('filterForm');
 
     if (!filterForm) return;
@@ -24,6 +26,16 @@ function initTypeFilter() {
             btn.addEventListener('click', () => {
                 const typeFilter = btn.dataset.typeFilter || '';
                 hiddenItemType.value = typeFilter === 'all' ? '' : typeFilter;
+                filterForm.submit();
+            });
+        });
+    }
+
+    if (placementFilterGroup && hiddenPlacementStatus) {
+        placementFilterGroup.querySelectorAll('.placement-filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const statusFilter = btn.dataset.placementFilter || '';
+                hiddenPlacementStatus.value = statusFilter === 'all' ? '' : statusFilter;
                 filterForm.submit();
             });
         });
@@ -217,6 +229,45 @@ function initItemFormModal() {
     // ステータストグルボタン
     const statusBtnConfirmed = document.getElementById('statusBtnConfirmed');
     const statusBtnTentative = document.getElementById('statusBtnTentative');
+    const btnAutoSuggestCode = document.getElementById('btnAutoSuggestCode');
+
+    let nextCodes = { by_area: {}, by_facility_type: {}, default_booth: 'A01' };
+    try {
+        if (form.dataset.nextCodes) {
+            nextCodes = JSON.parse(form.dataset.nextCodes);
+        }
+    } catch {
+        // ignore parse errors
+    }
+
+    let isCreateMode = false;
+    let isCodeAutoFilled = false;
+
+    const resolveSuggestedCode = () => {
+        if (inputType.value === 'facility') {
+            const facType = selectFacilityType?.value || '';
+            return nextCodes.by_facility_type?.[facType] || 'EQ-01';
+        }
+        const areaId = selectArea?.value || '';
+        return (areaId && nextCodes.by_area?.[areaId]) || nextCodes.default_booth || 'A01';
+    };
+
+    const applyAutoSuggestedCode = (force = false) => {
+        if (!inputCode) return;
+        if (force || (isCreateMode && (inputCode.value.trim() === '' || isCodeAutoFilled))) {
+            inputCode.value = resolveSuggestedCode();
+            isCodeAutoFilled = true;
+        }
+    };
+
+    inputCode?.addEventListener('input', () => {
+        isCodeAutoFilled = false;
+    });
+
+    btnAutoSuggestCode?.addEventListener('click', () => {
+        applyAutoSuggestedCode(true);
+        inputCode?.focus();
+    });
 
     const updateTypeUI = (type) => {
         inputType.value = type;
@@ -249,8 +300,16 @@ function initItemFormModal() {
         }
     };
 
-    typeBtnBooth?.addEventListener('click', () => updateTypeUI('booth'));
-    typeBtnFacility?.addEventListener('click', () => updateTypeUI('facility'));
+    typeBtnBooth?.addEventListener('click', () => {
+        updateTypeUI('booth');
+        applyAutoSuggestedCode(false);
+    });
+    typeBtnFacility?.addEventListener('click', () => {
+        updateTypeUI('facility');
+        applyAutoSuggestedCode(false);
+    });
+    selectArea?.addEventListener('change', () => applyAutoSuggestedCode(false));
+    selectFacilityType?.addEventListener('change', () => applyAutoSuggestedCode(false));
 
     statusBtnConfirmed?.addEventListener('click', () => updateStatusUI('confirmed'));
     statusBtnTentative?.addEventListener('click', () => updateStatusUI('tentative'));
@@ -289,6 +348,8 @@ function initItemFormModal() {
     // 新規登録モーダル起動
     const btnCreate = document.getElementById('btnOpenCreateItemModal');
     btnCreate?.addEventListener('click', () => {
+        isCreateMode = true;
+        isCodeAutoFilled = false;
         form.action = form.dataset.storeUrl;
         formMethod.value = 'POST';
 
@@ -316,6 +377,7 @@ function initItemFormModal() {
 
         updateTypeUI('booth');
         updateStatusUI('confirmed');
+        applyAutoSuggestedCode(true);
 
         modal.classList.remove('hidden');
         setTimeout(() => inputCode.focus(), 50);
@@ -324,6 +386,8 @@ function initItemFormModal() {
     // 編集モーダル起動
     document.querySelectorAll('[data-action="open-edit-modal"]').forEach(btn => {
         btn.addEventListener('click', () => {
+            isCreateMode = false;
+            isCodeAutoFilled = false;
             const data = btn.dataset;
             form.action = `${form.dataset.baseUpdateUrl}/${data.id}`;
             formMethod.value = 'PUT';

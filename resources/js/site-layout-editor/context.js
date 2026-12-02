@@ -54,11 +54,19 @@ export function createEditorContext(appEl) {
         zoomText: document.getElementById('zoom-level-text'),
         saveStatusBadge: document.getElementById('save-status-badge'),
 
-        // 左ペイン
+        // 左ペイン（台帳主導）
         tabBtnShapes: document.getElementById('tab-btn-shapes'),
         tabBtnItems: document.getElementById('tab-btn-items'),
         tabPanelShapes: document.getElementById('tab-panel-shapes'),
         tabPanelItems: document.getElementById('tab-panel-items'),
+        ledgerProgressText: document.getElementById('ledger-progress-text'),
+        ledgerProgressBar: document.getElementById('ledger-progress-bar'),
+        btnToggleClickPlace: document.getElementById('btn-toggle-click-place'),
+        clickPlaceBanner: document.getElementById('click-place-banner'),
+        clickPlaceTargetLabel: document.getElementById('click-place-target-label'),
+        btnCancelClickPlace: document.getElementById('btn-cancel-click-place'),
+        sidebarTypeBtns: document.querySelectorAll('.sidebar-type-btn'),
+        sidebarAreaFilter: document.getElementById('sidebar-area-filter'),
         sidebarSearch: document.getElementById('sidebar-item-search'),
         sidebarUnplacedOnly: document.getElementById('sidebar-item-unplaced-only'),
         btnResetPreset: document.getElementById('btn-reset-preset'),
@@ -70,8 +78,26 @@ export function createEditorContext(appEl) {
         inspEmpty: document.getElementById('inspector-empty-state'),
         inspSingle: document.getElementById('inspector-single-form'),
         inspMulti: document.getElementById('inspector-multi-panel'),
+        inspLedgerCard: document.getElementById('insp-ledger-card'),
+        inspLedgerCode: document.getElementById('insp-ledger-code'),
+        inspLedgerCategory: document.getElementById('insp-ledger-category'),
+        inspLedgerName: document.getElementById('insp-ledger-name'),
+        inspLedgerArea: document.getElementById('insp-ledger-area'),
+        inspLedgerBoothType: document.getElementById('insp-ledger-booth-type'),
+        inspLedgerLocationRow: document.getElementById('insp-ledger-location-row'),
+        inspLedgerLocation: document.getElementById('insp-ledger-location'),
+        inspLedgerNotesRow: document.getElementById('insp-ledger-notes-row'),
+        inspLedgerNotes: document.getElementById('insp-ledger-notes'),
+        inspLedgerFlags: document.getElementById('insp-ledger-flags'),
+        inspLedgerMemoRow: document.getElementById('insp-ledger-memo-row'),
+        inspLedgerMemo: document.getElementById('insp-ledger-memo'),
+        inspLedgerEditLink: document.getElementById('insp-ledger-edit-link'),
         inspShapeName: document.getElementById('insp-shape-name'),
+        inspShapeTypeWrap: document.getElementById('insp-shape-type-wrap'),
+        inspShapeType: document.getElementById('insp-shape-type'),
         inspDisplayText: document.getElementById('insp-display-text'),
+        inspDisplayTextLockBadge: document.getElementById('insp-display-text-lock-badge'),
+        inspColorWrap: document.getElementById('insp-color-wrap'),
         inspColorNote: document.getElementById('insp-color-note'),
         inspColorBtns: document.querySelectorAll('.insp-color-btn'),
         inspRotation: document.getElementById('insp-rotation'),
@@ -82,9 +108,10 @@ export function createEditorContext(appEl) {
         inspWaterOptions: document.getElementById('insp-water-options'),
         inspShowHygieneCircle: document.getElementById('insp-show-hygiene-circle'),
         inspArcMode: document.getElementById('insp-arc-mode'),
-        inspLayoutItemId: document.getElementById('insp-layout-item-id'),
         inspNotes: document.getElementById('insp-notes'),
+        btnInspRemove: document.getElementById('btn-insp-remove'),
         inspMultiCount: document.getElementById('insp-multi-count'),
+        inspMultiColorWrap: document.getElementById('insp-multi-color-wrap'),
         bulkColorBtns: document.querySelectorAll('.bulk-color-btn'),
 
         // サマリー＆衛生チェック
@@ -146,6 +173,7 @@ export function createEditorContext(appEl) {
         svgUrl: appEl.dataset.svgUrl,
         viewboxStr: appEl.dataset.viewbox || '0 0 842 1191',
         scaleRatio: parseFloat(appEl.dataset.scaleRatio) || 7.0866,
+        layoutsIndexUrl: appEl.dataset.layoutsIndexUrl || '',
         storeUrl: appEl.dataset.storeUrl,
         bulkUrl: appEl.dataset.bulkUrl,
         resetUrl: appEl.dataset.resetUrl,
@@ -170,6 +198,7 @@ export function createEditorContext(appEl) {
     iconDefsList.forEach((d) => {
         iconDefinitions[d.icon_key] = d;
     });
+    const layoutItemsMeta = parseJsonAttr('layout-items-meta-data', {});
 
     const state = {
         scale: 1.0,
@@ -183,6 +212,11 @@ export function createEditorContext(appEl) {
         snapEnabled: true,
         placements: initialPlacements,
         selectedIds: new Set(),
+        // 台帳主導配置状態
+        clickPlaceMode: false,
+        pendingLayoutItemId: null,
+        sidebarTypeFilter: 'all',
+        sidebarAreaFilter: '',
         // インタラクション状態
         isPanning: false,
         panStartX: 0,
@@ -216,7 +250,7 @@ export function createEditorContext(appEl) {
         state.svgHeight = vbParts[3];
     }
 
-    return { dom, config, state, iconDefinitions };
+    return { dom, config, state, iconDefinitions, layoutItemsMeta };
 }
 
 /**

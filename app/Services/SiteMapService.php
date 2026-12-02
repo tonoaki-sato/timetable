@@ -3,12 +3,14 @@
 namespace App\Services;
 
 use App\Actions\SiteMap\ApplyStandardSiteMapPresetAction;
+use App\Models\LayoutArea;
 use App\Models\LayoutItem;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMapIconDefinition;
 use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
 use App\Repositories\Contracts\SiteMapRepositoryInterface;
+use App\Services\SiteMap\SiteMapPlacementResolver;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +20,7 @@ class SiteMapService
     public function __construct(
         protected SiteMapRepositoryInterface $repository,
         protected ApplyStandardSiteMapPresetAction $applyStandardPresetAction,
+        protected SiteMapPlacementResolver $placementResolver,
     ) {}
 
     /**
@@ -27,8 +30,11 @@ class SiteMapService
      *   siteBaseMap: SiteBaseMap,
      *   availableBaseMaps: Collection<int, SiteBaseMap>,
      *   iconDefinitions: Collection<int, SiteMapIconDefinition>,
+     *   auxiliaryIconDefinitions: Collection<int, SiteMapIconDefinition>,
      *   placements: Collection<int, SiteMapPlacement>,
-     *   layoutItems: Collection<int, LayoutItem>
+     *   layoutItems: Collection<int, LayoutItem>,
+     *   layoutAreas: Collection<int, LayoutArea>,
+     *   layoutItemsMeta: array<int, array<string, mixed>>
      * }
      */
     public function getEditorData(Timetable $timetable): array
@@ -40,12 +46,76 @@ class SiteMapService
             $availableBaseMaps = (new Collection([$siteBaseMap]))->merge($availableBaseMaps);
         }
 
+        $iconDefinitions = $this->repository->getAllIconDefinitions();
+        $iconDefsByKey = $iconDefinitions->keyBy('icon_key');
+
+        $auxiliaryIconDefinitions = $iconDefinitions
+            ->filter(fn (SiteMapIconDefinition $def): bool => $this->placementResolver->isAuxiliaryShape($def->icon_key, $def))
+            ->values();
+
+        $layoutItems = $this->repository->getLayoutItemsForTimetable($timetable);
+        $layoutAreas = LayoutArea::query()
+            ->where(function ($q) use ($layoutItems): void {
+                $q->where('is_active', true);
+                $usedAreaIds = $layoutItems->pluck('layout_area_id')->filter()->unique()->values()->all();
+                if ($usedAreaIds !== []) {
+                    $q->orWhereIn('id', $usedAreaIds);
+                }
+            })
+            ->orderBy('display_order')
+            ->orderBy('id')
+            ->get();
+
+        $layoutItemsMeta = [];
+        $layoutsIndexUrl = route('timetables.layouts.index', $timetable);
+
+        foreach ($layoutItems as $item) {
+            $defaults = $this->placementResolver->resolveDefaultsForLayoutItem($item, $iconDefsByKey);
+            $presenter = $item->presenter();
+
+            $layoutItemsMeta[$item->id] = [
+                'id' => $item->id,
+                'code' => (string) $item->code,
+                'display_name' => $presenter->displayName(),
+                'item_type' => $item->item_type?->value ?? 'booth',
+                'area_id' => $item->layout_area_id,
+                'area_name' => $item->area?->name ?? '通り',
+                'category' => $item->category,
+                'category_label' => $presenter->typeLabel(),
+                'category_icon' => $presenter->typeIcon(),
+                'category_badge' => $presenter->typeBadgeClasses(),
+                'booth_type' => $item->booth_type,
+                'booth_type_label' => $item->boothType()?->label() ?? '—',
+                'booth_units' => (float) ($item->booth_units ?? 1.0),
+                'vendor_name' => $item->vendor?->name,
+                'location_description' => $item->location_description,
+                'notes' => $item->notes,
+                'fire_usage_type' => (string) ($item->fire_usage_type ?? 'none'),
+                'is_own_storefront' => (bool) $item->is_own_storefront,
+                'has_in_store_handwash' => (bool) $item->has_in_store_handwash,
+                'extinguisher_code' => $item->extinguisherAllocation?->extinguisher_code,
+                'consultation_memo' => $item->gozaApplication?->consultation_memo,
+                'default_shape_type' => $defaults['shape_type'],
+                'default_color_theme' => $defaults['color_theme'],
+                'default_display_text' => $defaults['display_text'],
+                'default_width' => $defaults['width'],
+                'default_height' => $defaults['height'],
+                'is_display_text_locked' => $defaults['is_display_text_locked'],
+                'is_hygiene_target' => $defaults['is_hygiene_target'],
+                'is_pictogram' => $item->isFacility() && ($item->facilityType()?->isPictogramSymbol() ?? false),
+                'edit_url' => $layoutsIndexUrl.'?search='.urlencode((string) $item->code),
+            ];
+        }
+
         return [
             'siteBaseMap' => $siteBaseMap,
             'availableBaseMaps' => $availableBaseMaps,
-            'iconDefinitions' => $this->repository->getAllIconDefinitions(),
+            'iconDefinitions' => $iconDefinitions,
+            'auxiliaryIconDefinitions' => $auxiliaryIconDefinitions,
             'placements' => $this->repository->getPlacements($timetable, $siteBaseMap),
-            'layoutItems' => $this->repository->getLayoutItemsForTimetable($timetable),
+            'layoutItems' => $layoutItems,
+            'layoutAreas' => $layoutAreas,
+            'layoutItemsMeta' => $layoutItemsMeta,
         ];
     }
 
@@ -97,45 +167,58 @@ class SiteMapService
     }
 
     /**
-     * 新規配置を作成する (ドラッグ＆ドロップ配置・複製)
+     * 新規配置を作成する (台帳クリック配置・D&D配置・補助図形複製)
      *
      * @param  array<string, mixed>  $data
      */
     public function createPlacement(Timetable $timetable, SiteBaseMap $siteBaseMap, array $data): SiteMapPlacement
     {
-        $shapeType = $data['shape_type'] ?? 'booth_standard';
-        $iconDef = $this->repository->findIconDefinitionByKey($shapeType);
+        $layoutItemId = ! empty($data['layout_item_id']) ? (int) $data['layout_item_id'] : null;
 
-        $defaultWidth = $iconDef ? (float) $iconDef->default_width : 13.86;
-        $defaultHeight = $iconDef ? (float) $iconDef->default_height : 13.86;
-        $defaultColor = $iconDef ? ($iconDef->default_color ?: 'red') : 'red';
-        $defaultText = $this->resolveDefaultDisplayText($shapeType, $data['display_text'] ?? null);
+        if ($layoutItemId !== null) {
+            $layoutItem = LayoutItem::with(['vendor', 'area'])->findOrFail($layoutItemId);
+            $preferredShape = ! empty($data['shape_type']) ? (string) $data['shape_type'] : null;
+            $defaults = $this->placementResolver->resolveDefaultsForLayoutItem($layoutItem, null, $preferredShape);
 
-        $zIndex = match ($shapeType) {
-            'free_area' => 5,
-            'area_note' => 8,
-            'water_supply', 'toilet_paid', 'toilet_free', 'nursing_room' => 30,
-            default => 10,
-        };
+            $shapeType = $defaults['shape_type'];
+            $colorTheme = $defaults['color_theme'];
+            $displayText = $defaults['is_display_text_locked']
+                ? $defaults['display_text']
+                : (trim((string) ($data['display_text'] ?? '')) !== '' ? (string) $data['display_text'] : $defaults['display_text']);
+            $width = (float) ($data['width'] ?? $defaults['width']);
+            $height = (float) ($data['height'] ?? $defaults['height']);
+            $zIndex = (int) ($data['z_index'] ?? $defaults['z_index']);
+            $showHygieneCircle = (bool) ($data['show_hygiene_circle'] ?? $defaults['show_hygiene_circle']);
+        } else {
+            $shapeType = (string) ($data['shape_type'] ?? 'area_note');
+            $iconDef = $this->repository->findIconDefinitionByKey($shapeType);
+
+            $width = (float) ($data['width'] ?? ($iconDef ? (float) $iconDef->default_width : 80.0));
+            $height = (float) ($data['height'] ?? ($iconDef ? (float) $iconDef->default_height : 14.0));
+            $colorTheme = (string) ($data['color_theme'] ?? ($iconDef?->default_color ?: 'black'));
+            $displayText = $this->resolveDefaultDisplayText($shapeType, $data['display_text'] ?? null);
+            $zIndex = (int) ($data['z_index'] ?? $this->placementResolver->resolveZIndex($shapeType));
+            $showHygieneCircle = (bool) ($data['show_hygiene_circle'] ?? ($iconDef?->has_hygiene_circle ?? false));
+        }
 
         $placement = new SiteMapPlacement([
             'timetable_id' => $timetable->id,
             'site_base_map_id' => $siteBaseMap->id,
-            'layout_item_id' => $data['layout_item_id'] ?? null,
+            'layout_item_id' => $layoutItemId,
             'shape_type' => $shapeType,
-            'display_text' => $defaultText,
+            'display_text' => $displayText,
             'font_size' => isset($data['font_size']) ? (float) $data['font_size'] : null,
-            'color_theme' => $data['color_theme'] ?? $defaultColor,
+            'color_theme' => $colorTheme,
             'pos_x' => (float) ($data['pos_x'] ?? 0.0),
             'pos_y' => (float) ($data['pos_y'] ?? 0.0),
-            'width' => (float) ($data['width'] ?? $defaultWidth),
-            'height' => (float) ($data['height'] ?? $defaultHeight),
+            'width' => $width,
+            'height' => $height,
             'rotation' => (int) ($data['rotation'] ?? 0),
             'is_rotation_locked' => (bool) ($data['is_rotation_locked'] ?? false),
-            'show_hygiene_circle' => (bool) ($data['show_hygiene_circle'] ?? true),
+            'show_hygiene_circle' => $showHygieneCircle,
             'arc_start_angle' => (int) ($data['arc_start_angle'] ?? 0),
             'arc_end_angle' => (int) ($data['arc_end_angle'] ?? 360),
-            'z_index' => (int) ($data['z_index'] ?? $zIndex),
+            'z_index' => $zIndex,
             'notes' => $data['notes'] ?? null,
         ]);
 
@@ -149,6 +232,26 @@ class SiteMapService
      */
     public function updatePlacementGeometry(SiteMapPlacement $placement, array $data, bool $withRelations = true): SiteMapPlacement
     {
+        if ($placement->layout_item_id !== null) {
+            $placement->loadMissing('layoutItem.vendor');
+        }
+
+        if (isset($data['shape_type']) && $data['shape_type'] !== '' && $data['shape_type'] !== $placement->shape_type) {
+            $newShape = (string) $data['shape_type'];
+            $newIconDef = $this->repository->findIconDefinitionByKey($newShape);
+            $placement->shape_type = $newShape;
+
+            if (! isset($data['width']) && $newIconDef) {
+                $placement->width = (float) $newIconDef->default_width;
+            }
+            if (! isset($data['height']) && $newIconDef) {
+                $placement->height = (float) $newIconDef->default_height;
+            }
+            if (! isset($data['z_index'])) {
+                $placement->z_index = $this->placementResolver->resolveZIndex($newShape);
+            }
+        }
+
         if (isset($data['pos_x'])) {
             $placement->pos_x = (float) $data['pos_x'];
         }
@@ -167,17 +270,8 @@ class SiteMapService
         if (isset($data['is_rotation_locked'])) {
             $placement->is_rotation_locked = (bool) $data['is_rotation_locked'];
         }
-        if (array_key_exists('display_text', $data)) {
-            $placement->display_text = (string) ($data['display_text'] ?? '');
-        }
         if (array_key_exists('font_size', $data)) {
             $placement->font_size = $data['font_size'] !== null ? (float) $data['font_size'] : null;
-        }
-        if (isset($data['color_theme'])) {
-            $placement->color_theme = (string) $data['color_theme'];
-        }
-        if (array_key_exists('layout_item_id', $data)) {
-            $placement->layout_item_id = ! empty($data['layout_item_id']) ? (int) $data['layout_item_id'] : null;
         }
         if (isset($data['show_hygiene_circle'])) {
             $placement->show_hygiene_circle = (bool) $data['show_hygiene_circle'];
@@ -193,6 +287,23 @@ class SiteMapService
         }
         if (array_key_exists('notes', $data)) {
             $placement->notes = $data['notes'];
+        }
+
+        if ($placement->layoutItem !== null) {
+            // 台帳連動ノードは区分色およびロック対象のコードを台帳と完全一致させる
+            $placement->color_theme = $this->placementResolver->resolveColorTheme($placement->layoutItem);
+            if ($this->placementResolver->isDisplayTextLocked($placement->layoutItem)) {
+                $placement->display_text = $this->placementResolver->resolveDefaultDisplayText($placement->layoutItem);
+            } elseif (array_key_exists('display_text', $data)) {
+                $placement->display_text = (string) ($data['display_text'] ?? '');
+            }
+        } else {
+            if (array_key_exists('display_text', $data)) {
+                $placement->display_text = (string) ($data['display_text'] ?? '');
+            }
+            if (isset($data['color_theme'])) {
+                $placement->color_theme = (string) $data['color_theme'];
+            }
         }
 
         return $this->repository->savePlacement($placement, $withRelations);

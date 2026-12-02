@@ -6,6 +6,7 @@ use App\Enums\Goza\GozaFireUsageType;
 use App\Enums\LayoutItemStatus;
 use App\Enums\LayoutItemType;
 use App\Models\LayoutMap;
+use App\Models\Timetable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -25,6 +26,12 @@ class StoreLayoutItemRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
+        if ($this->has('code')) {
+            $this->merge([
+                'code' => strtoupper(trim((string) $this->input('code'))),
+            ]);
+        }
+
         if ($this->input('layout_area_id') === '') {
             $this->merge(['layout_area_id' => null]);
         }
@@ -58,9 +65,19 @@ class StoreLayoutItemRequest extends FormRequest
      */
     public function rules(): array
     {
+        $timetable = $this->route('timetable');
+        $layoutMapId = $timetable instanceof Timetable
+            ? LayoutMap::where('timetable_id', $timetable->id)->value('id')
+            : null;
+
+        $codeRules = ['required', 'string', 'max:30'];
+        if ($layoutMapId !== null) {
+            $codeRules[] = Rule::unique('layout_items', 'code')->where('layout_map_id', $layoutMapId);
+        }
+
         return [
             'item_type' => ['required', Rule::enum(LayoutItemType::class)],
-            'code' => ['required', 'string', 'max:30'],
+            'code' => $codeRules,
             'layout_area_id' => ['nullable', 'integer', Rule::exists('layout_areas', 'id')->where('is_active', true)],
             'name' => ['nullable', 'string', 'max:255'],
             'status' => ['required', Rule::enum(LayoutItemStatus::class)],

@@ -128,12 +128,13 @@ class SiteMapPlacementSeederTest extends TestCase
     }
 
     /**
-     * DatabaseSeeder 全体を実行した際に白地図配置データが正しくシードされること
+     * DatabaseSeeder 全体を実行した際に白地図配置データが正しくシードされ、台帳と1:1紐づけされること
      */
     public function test_database_seeder_runs_site_map_placement_seeder_successfully(): void
     {
         $this->seed(DatabaseSeeder::class);
 
         $this->assertSame(107, SiteMapPlacement::count());
+        $this->assertSame(99, SiteMapPlacement::whereNotNull('layout_item_id')->count());
     }
 }

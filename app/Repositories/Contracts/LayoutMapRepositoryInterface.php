@@ -22,24 +22,31 @@ interface LayoutMapRepositoryInterface
     public function findWithDetails(int $id): ?LayoutMap;
 
     /**
-     * 図面内の配置アイテム集計値（区分別・エリア×形態別）を DB 側で集計して取得
+     * 図面内の配置アイテム集計値（区分別・エリア×形態別・マップ配置件数）を DB 側で集計して取得
      *
      * @return array{
      *   total_booths: int,
      *   total_facilities: int,
      *   total_items: int,
+     *   placed_count: int,
+     *   unplaced_count: int,
      *   booth_categories: array<string, int>,
      *   facility_categories: array<string, int>,
      *   area_totals: array<int, int>,
      *   area_booth_types: array<int, array<string, int>>
      * }
      */
-    public function getSummaryAggregates(int $mapId): array;
+    public function getSummaryAggregates(int $mapId, ?int $timetableId = null, ?int $siteBaseMapId = null): array;
 
     /**
      * 配置アイテム一覧をページネーション取得（絞り込み・検索・ソート対応）
      */
-    public function paginateItems(LayoutMap $map, LayoutItemFilterDTO $filter): LengthAwarePaginator;
+    public function paginateItems(
+        LayoutMap $map,
+        LayoutItemFilterDTO $filter,
+        ?int $timetableId = null,
+        ?int $siteBaseMapId = null,
+    ): LengthAwarePaginator;
 
     /**
      * 配置アイテムを新規登録

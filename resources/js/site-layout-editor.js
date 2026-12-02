@@ -47,5 +47,8 @@ document.addEventListener('DOMContentLoaded', () => {
     deps.interactions.bindInteractionEvents();
     deps.customIcons.bindCustomIconEvents();
 
-    loadSvgMap(ctx, () => deps.renderer.renderAllPlacements());
+    loadSvgMap(ctx, () => {
+        deps.renderer.renderAllPlacements();
+        deps.interactions.handleInitialUrlIntent();
+    });
 });

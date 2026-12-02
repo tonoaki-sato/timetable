@@ -33,14 +33,17 @@ class SiteLayoutController extends Controller
         $this->authorize('viewAny', LayoutMap::class);
 
         $map = $this->siteLayoutService->getLayoutMap($timetable);
+        $baseMap = $this->siteLayoutService->resolveActiveBaseMap($timetable);
         $filter = LayoutItemFilterDTO::fromArray($request->query());
 
-        $items = $this->siteLayoutService->paginateItems($map, $filter);
+        $items = $this->siteLayoutService->paginateItems($map, $filter, $baseMap);
         $vendors = $this->siteLayoutService->getVendorsForSelect($timetable);
         $areas = $this->siteLayoutService->getAreasForMap($map, false);
-        $summary = $this->siteLayoutService->getSummary($map, $areas);
+        $summary = $this->siteLayoutService->getSummary($map, $areas, $baseMap);
         $areaCounts = $this->siteLayoutService->getAreaItemCounts($map);
         $gozaApplications = $this->siteLayoutService->getGozaApplicationsForSelect($timetable);
+        $nextCodeSuggestions = $this->siteLayoutService->getNextCodeSuggestions($map, $areas);
+        $unassignedApprovedAppsCount = $this->siteLayoutService->getUnassignedApprovedApplicationsCount($timetable, $map);
         $placementValidation = $this->placementValidationService->validateForTimetable($timetable);
         $otherTimetables = Timetable::query()
             ->where('id', '!=', $timetable->id)
@@ -62,6 +65,8 @@ class SiteLayoutController extends Controller
             'facilityTypes' => FacilityType::cases(),
             'fireUsageTypes' => GozaFireUsageType::cases(),
             'gozaApplications' => $gozaApplications,
+            'nextCodeSuggestions' => $nextCodeSuggestions,
+            'unassignedApprovedAppsCount' => $unassignedApprovedAppsCount,
             'placementValidation' => $placementValidation,
             'otherTimetables' => $otherTimetables,
         ]);
@@ -116,11 +121,13 @@ class SiteLayoutController extends Controller
         $validated = $request->validated();
         $sourceTimetable = Timetable::findOrFail((int) $validated['source_timetable_id']);
         $overwrite = (bool) ($validated['overwrite'] ?? false);
+        $copyMapPlacements = (bool) ($validated['copy_map_placements'] ?? false);
 
-        $copiedCount = $this->siteLayoutService->copyFromTimetable($sourceTimetable, $timetable, $overwrite);
+        $result = $this->siteLayoutService->copyFromTimetable($sourceTimetable, $timetable, $overwrite, $copyMapPlacements);
+        $placementNote = $result['placements'] > 0 ? "（白地図配置 {$result['placements']} 件を含む）" : '';
 
         return redirect()
             ->route('timetables.layouts.index', $timetable)
-            ->with('success', "「{$sourceTimetable->name}」から {$copiedCount} 件の配置情報を複製しました。");
+            ->with('success', "「{$sourceTimetable->name}」から {$result['items']} 件の配置情報を複製しました{$placementNote}。");
     }
 }

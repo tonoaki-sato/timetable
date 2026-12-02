@@ -85,4 +85,57 @@ enum FacilityType: string
 
         return $options;
     }
+
+    /**
+     * 白地図エディタ上の標準シンボルキーを取得
+     */
+    public function defaultShapeType(): string
+    {
+        return match ($this) {
+            self::WaterSupply => 'water_supply',
+            self::ToiletPaid => 'toilet_paid',
+            self::ToiletFree => 'toilet_free',
+            self::NursingRoom => 'nursing_room',
+            self::Headquarters => 'tent_1x15_vert',
+            self::FirstAid, self::StaffRoom => 'tent_2x15_horiz',
+        };
+    }
+
+    /**
+     * 白地図エディタ上の標準カラーテーマを取得
+     */
+    public function defaultMapColorTheme(): string
+    {
+        return match ($this) {
+            self::WaterSupply, self::ToiletPaid, self::ToiletFree => 'blue',
+            self::Headquarters => 'cyan',
+            self::NursingRoom, self::FirstAid, self::StaffRoom => 'black',
+        };
+    }
+
+    /**
+     * 図面上で専用ピクトグラム描画（ラベル文字非表示）となる設備か判定
+     */
+    public function isPictogramSymbol(): bool
+    {
+        return match ($this) {
+            self::WaterSupply, self::ToiletPaid, self::ToiletFree, self::NursingRoom => true,
+            self::FirstAid, self::Headquarters, self::StaffRoom => false,
+        };
+    }
+
+    /**
+     * 識別コード自動採番用プレフィックスを取得
+     */
+    public function codePrefix(): string
+    {
+        return match ($this) {
+            self::WaterSupply => 'W-',
+            self::ToiletPaid, self::ToiletFree => 'TOILET-',
+            self::NursingRoom => 'NURSE-',
+            self::FirstAid => 'FA-',
+            self::Headquarters => 'HQ-',
+            self::StaffRoom => 'STBY-',
+        };
+    }
 }

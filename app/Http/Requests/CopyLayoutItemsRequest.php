@@ -14,6 +14,14 @@ class CopyLayoutItemsRequest extends FormRequest
         return $this->user()?->can('create', LayoutMap::class) ?? false;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'overwrite' => $this->boolean('overwrite'),
+            'copy_map_placements' => $this->boolean('copy_map_placements'),
+        ]);
+    }
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -30,6 +38,7 @@ class CopyLayoutItemsRequest extends FormRequest
                 Rule::notIn([$targetId]),
             ],
             'overwrite' => ['nullable', 'boolean'],
+            'copy_map_placements' => ['nullable', 'boolean'],
         ];
     }
 
@@ -41,6 +50,7 @@ class CopyLayoutItemsRequest extends FormRequest
         return [
             'source_timetable_id' => '複製元の運行日程',
             'overwrite' => '既存配置の上書き',
+            'copy_map_placements' => '白地図配置座標の複製',
         ];
     }
 }

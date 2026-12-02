@@ -70,4 +70,27 @@ enum BoothCategory: string
             default => 'border border-slate-300 bg-white text-slate-800',
         };
     }
+
+    /**
+     * 白地図エディタ上の標準枠・文字カラーテーマを取得
+     */
+    public function mapColorTheme(): string
+    {
+        return match ($this) {
+            self::GozaOutdoorCooking => 'red',
+            self::GozaCookedFood => 'green',
+            self::GozaGeneralGoods => 'black',
+            self::CorporateBooth => 'orange',
+            self::SpecialEvent => 'black',
+            self::SpecialDirect => 'cyan',
+        };
+    }
+
+    /**
+     * 食品衛生（給水設備20m圏）チェック対象区分か判定
+     */
+    public function isHygieneTarget(): bool
+    {
+        return $this === self::GozaOutdoorCooking;
+    }
 }

@@ -156,6 +156,15 @@ class SiteLayoutSeeder extends Seeder
                 'order' => 70,
             ],
             [
+                'code' => 'HQ-02',
+                'name' => '本陣・運営本部②',
+                'type' => FacilityType::Headquarters,
+                'area_id' => $areaB->id,
+                'loc_desc' => 'おもちゃのうえの向かい・本陣スペース②',
+                'status' => 'confirmed',
+                'order' => 75,
+            ],
+            [
                 'code' => 'STBY-01',
                 'name' => 'スタッフ控室',
                 'type' => FacilityType::StaffRoom,

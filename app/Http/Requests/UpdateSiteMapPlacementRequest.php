@@ -19,6 +19,7 @@ class UpdateSiteMapPlacementRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'shape_type' => ['nullable', 'string', 'max:50'],
             'pos_x' => ['nullable', 'numeric'],
             'pos_y' => ['nullable', 'numeric'],
             'width' => ['nullable', 'numeric', 'min:1'],
@@ -32,7 +33,6 @@ class UpdateSiteMapPlacementRequest extends FormRequest
             'arc_start_angle' => ['nullable', 'integer'],
             'arc_end_angle' => ['nullable', 'integer'],
             'z_index' => ['nullable', 'integer'],
-            'layout_item_id' => ['nullable', 'integer', 'exists:layout_items,id'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];
     }
