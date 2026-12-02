@@ -40,8 +40,8 @@ class SiteLayoutSeederTest extends TestCase
         $timetablesCount = Timetable::count();
         $this->assertGreaterThan(0, $timetablesCount);
 
-        // 各タイムテーブルに施設12件、特設/駐車場枠13件、ござ市A/B空き枠81件（計106件）が作成されること
-        $this->assertSame(12 * $timetablesCount, LayoutItem::where('item_type', LayoutItemType::Facility->value)->count());
+        // 各タイムテーブルに施設13件、特設/駐車場枠13件、ござ市A/B空き枠81件（計107件）が作成されること
+        $this->assertSame(13 * $timetablesCount, LayoutItem::where('item_type', LayoutItemType::Facility->value)->count());
         $this->assertSame(
             13 * $timetablesCount,
             LayoutItem::where('item_type', LayoutItemType::Booth->value)

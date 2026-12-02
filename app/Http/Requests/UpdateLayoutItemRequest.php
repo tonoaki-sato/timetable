@@ -26,6 +26,12 @@ class UpdateLayoutItemRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
+        if ($this->has('code')) {
+            $this->merge([
+                'code' => strtoupper(trim((string) $this->input('code'))),
+            ]);
+        }
+
         if ($this->input('layout_area_id') === '') {
             $this->merge(['layout_area_id' => null]);
         }
@@ -61,10 +67,18 @@ class UpdateLayoutItemRequest extends FormRequest
     {
         $item = $this->route('item');
         $currentAreaId = $item instanceof LayoutItem ? $item->layout_area_id : null;
+        $layoutMapId = $item instanceof LayoutItem ? $item->layout_map_id : null;
+
+        $codeRules = ['sometimes', 'required', 'string', 'max:30'];
+        if ($layoutMapId !== null) {
+            $codeRules[] = Rule::unique('layout_items', 'code')
+                ->where('layout_map_id', $layoutMapId)
+                ->ignore($item->id);
+        }
 
         return [
             'item_type' => ['sometimes', 'required', Rule::enum(LayoutItemType::class)],
-            'code' => ['sometimes', 'required', 'string', 'max:30'],
+            'code' => $codeRules,
             'layout_area_id' => [
                 'nullable',
                 'integer',

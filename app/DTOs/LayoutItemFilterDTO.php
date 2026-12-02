@@ -10,6 +10,7 @@ readonly class LayoutItemFilterDTO
         public ?string $itemType = null,
         public ?int $areaId = null,
         public ?string $category = null,
+        public ?string $placementStatus = null,
         public ?string $search = null,
         public ?string $sort = null,
         public ?string $direction = null,
@@ -23,10 +24,15 @@ readonly class LayoutItemFilterDTO
      */
     public static function fromArray(array $data): self
     {
+        $placementStatus = isset($data['placement_status']) && in_array($data['placement_status'], ['placed', 'unplaced'], true)
+            ? (string) $data['placement_status']
+            : null;
+
         return new self(
             itemType: isset($data['item_type']) && $data['item_type'] !== '' ? (string) $data['item_type'] : null,
             areaId: isset($data['area_id']) && $data['area_id'] !== '' ? (int) $data['area_id'] : null,
             category: isset($data['category']) && $data['category'] !== '' ? (string) $data['category'] : null,
+            placementStatus: $placementStatus,
             search: isset($data['search']) && $data['search'] !== '' ? (string) $data['search'] : null,
             sort: isset($data['sort']) && $data['sort'] !== '' ? (string) $data['sort'] : null,
             direction: isset($data['direction']) && $data['direction'] !== '' ? (string) $data['direction'] : null,

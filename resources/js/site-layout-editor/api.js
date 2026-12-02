@@ -32,6 +32,7 @@ export function createPlacementApi(ctx, deps) {
         } catch (err) {
             console.error(err);
             setSaveStatus(ctx, 'error');
+            showToast(ctx, err.message || '配置の作成に失敗しました');
         }
         return null;
     }
@@ -81,6 +82,7 @@ export function createPlacementApi(ctx, deps) {
                 deps.history.pushHistory({ type: 'update', before, after });
             }
             deps.renderer.renderPlacementNode(placement);
+            deps.inspector.updateSummaryAndInspector();
             deps.inspector.syncSidebarLayoutItems();
             setSaveStatus(ctx, 'saved');
         } catch (err) {

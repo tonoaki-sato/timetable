@@ -66,7 +66,7 @@ return new class extends Migration
             $table->dateTime('updated_at')->nullable();
 
             $table->index(['layout_map_id', 'item_type']);
-            $table->index(['layout_map_id', 'code']);
+            $table->unique(['layout_map_id', 'code'], 'layout_items_map_code_unique');
             $table->index(['layout_map_id', 'layout_area_id', 'display_order', 'code'], 'layout_items_map_area_order_code_idx');
             $table->index(['vendor_id', 'item_type', 'code']);
             $table->index('goza_application_id');

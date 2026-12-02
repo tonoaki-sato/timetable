@@ -21,6 +21,10 @@
             </x-slot:breadcrumbs>
 
             <x-slot:actions>
+                <x-ui.button variant="header-action" :href="route('timetables.site-maps.editor', $timetable)">
+                    <span>🎨</span>
+                    <span>白地図エディタへ{{ $summary['unplaced_count'] > 0 ? '（未配置 ' . $summary['unplaced_count'] . '件）' : '（配置完了）' }}</span>
+                </x-ui.button>
                 @if($otherTimetables->isNotEmpty())
                 <x-ui.button variant="header-action" id="btnOpenCopyLayoutModal">
                     <span>📋</span>
@@ -67,6 +71,14 @@
                     <span>区分別・エリア別サマリー（クリックで展開・一覧絞り込み）</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono font-bold">
+                    <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        🗺️ マップ配置済 {{ $summary['placed_count'] }} / {{ $summary['total_items'] }}件
+                    </span>
+                    @if($unassignedApprovedAppsCount > 0)
+                    <span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
+                        🎪 未割当の承認済申込 {{ $unassignedApprovedAppsCount }}件
+                    </span>
+                    @endif
                     <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200">
                         🎪 出展ブース {{ $summary['total_booths'] }}件
                     </span>
@@ -179,28 +191,48 @@
 
         <!-- 検索・絞り込みバー -->
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-2xs space-y-3">
-            <!-- 表示種別クイックチップ (すべて / 出店ブース / 現場設備) -->
-            <div class="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-2.5">
-                <span class="text-xs font-bold text-slate-600 flex items-center mr-1">
-                    <span>🏷️ 表示種別:</span>
-                </span>
-                <div class="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs" id="item-type-filter-group">
-                    <button type="button" data-type-filter="all" class="type-filter-btn px-2.5 py-1 rounded-md font-bold transition {{ ($filter->itemType ?? '') === '' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900' }}">
-                        すべて表示 (全{{ $items->total() }})
-                    </button>
-                    <button type="button" data-type-filter="booth" class="type-filter-btn px-2.5 py-1 rounded-md font-bold transition flex items-center space-x-1 {{ ($filter->itemType ?? '') === 'booth' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900' }}">
-                        <span>🎪</span>
-                        <span>出店ブース</span>
-                    </button>
-                    <button type="button" data-type-filter="facility" class="type-filter-btn px-2.5 py-1 rounded-md font-bold transition flex items-center space-x-1 {{ ($filter->itemType ?? '') === 'facility' ? 'bg-white text-cyan-800 shadow-2xs' : 'text-slate-600 hover:text-slate-900' }}">
-                        <span>🚰</span>
-                        <span>現場設備</span>
-                    </button>
+            <!-- 表示種別 ＆ マップ配置状況クイックチップ -->
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-bold text-slate-600 flex items-center mr-1">
+                        <span>🏷️ 表示種別:</span>
+                    </span>
+                    <div class="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs" id="item-type-filter-group">
+                        <button type="button" data-type-filter="all" class="type-filter-btn px-2.5 py-1 rounded-md font-bold transition {{ ($filter->itemType ?? '') === '' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900' }}">
+                            すべて表示 (全{{ $items->total() }})
+                        </button>
+                        <button type="button" data-type-filter="booth" class="type-filter-btn px-2.5 py-1 rounded-md font-bold transition flex items-center space-x-1 {{ ($filter->itemType ?? '') === 'booth' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900' }}">
+                            <span>🎪</span>
+                            <span>出店ブース</span>
+                        </button>
+                        <button type="button" data-type-filter="facility" class="type-filter-btn px-2.5 py-1 rounded-md font-bold transition flex items-center space-x-1 {{ ($filter->itemType ?? '') === 'facility' ? 'bg-white text-cyan-800 shadow-2xs' : 'text-slate-600 hover:text-slate-900' }}">
+                            <span>🚰</span>
+                            <span>現場設備</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-bold text-slate-600 flex items-center">
+                        <span>🗺️ マップ配置:</span>
+                    </span>
+                    <div class="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs" id="placement-status-filter-group">
+                        <button type="button" data-placement-filter="all" class="placement-filter-btn px-2.5 py-1 rounded-md font-bold transition {{ ($filter->placementStatus ?? '') === '' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900' }}">
+                            すべて
+                        </button>
+                        <button type="button" data-placement-filter="placed" class="placement-filter-btn px-2.5 py-1 rounded-md font-bold transition {{ ($filter->placementStatus ?? '') === 'placed' ? 'bg-white text-emerald-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900' }}">
+                            🗺️ 配置済 ({{ $summary['placed_count'] }})
+                        </button>
+                        <button type="button" data-placement-filter="unplaced" class="placement-filter-btn px-2.5 py-1 rounded-md font-bold transition {{ ($filter->placementStatus ?? '') === 'unplaced' ? 'bg-white text-amber-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900' }}">
+                            ⬜ 未配置 ({{ $summary['unplaced_count'] }})
+                        </button>
+                    </div>
                 </div>
             </div>
 
             <form method="GET" action="{{ route('timetables.layouts.index', $timetable) }}" id="filterForm">
                 <input type="hidden" name="item_type" id="hiddenItemType" value="{{ $filter->itemType ?? '' }}">
+                <input type="hidden" name="placement_status" id="hiddenPlacementStatus" value="{{ $filter->placementStatus ?? '' }}">
                 @if(request('sort'))
                 <input type="hidden" name="sort" value="{{ request('sort') }}">
                 @endif
@@ -254,7 +286,7 @@
                         <button type="submit" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition shadow-2xs cursor-pointer">
                             絞り込み
                         </button>
-                        @if($filter->areaId !== null || $filter->itemType !== null || $filter->category !== null || $filter->search !== null)
+                        @if($filter->areaId !== null || $filter->itemType !== null || $filter->category !== null || $filter->placementStatus !== null || $filter->search !== null)
                         <a href="{{ route('timetables.layouts.index', $timetable) }}" class="px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-100 text-slate-600 rounded-lg text-xs font-medium transition">
                             クリア
                         </a>
@@ -293,16 +325,35 @@
                     <tbody class="divide-y divide-slate-100">
                         @forelse($items as $item)
                         <tr class="hover:bg-slate-50/60 transition item-row" data-item-type="{{ $item->item_type->value }}">
-                            <!-- コード (アイコンなしのシンプルなバッジ) -->
+                            <!-- コード & マップ配置状況 -->
                             <td class="py-2.5 px-3 font-mono font-bold whitespace-nowrap">
-                                <span class="px-1.5 py-0.5 rounded text-[11px] {{ $item->isBooth() ? 'bg-slate-100 border border-slate-300 text-slate-800' : 'bg-sky-50 border border-sky-300 text-sky-800' }}">
-                                    {{ $item->code }}
-                                </span>
-                                @if($item->extinguisherAllocation)
-                                <span class="ml-1 px-1.5 py-0.5 rounded text-[10px] bg-red-50 text-red-800 border border-red-200" title="消火器割当">
-                                    🧯 {{ $item->extinguisherAllocation->extinguisher_code }}
-                                </span>
-                                @endif
+                                <div class="flex items-center flex-wrap gap-1">
+                                    <span class="px-1.5 py-0.5 rounded text-[11px] {{ $item->isBooth() ? 'bg-slate-100 border border-slate-300 text-slate-800' : 'bg-sky-50 border border-sky-300 text-sky-800' }}">
+                                        {{ $item->code }}
+                                    </span>
+                                    @if($item->extinguisherAllocation)
+                                    <span class="px-1.5 py-0.5 rounded text-[10px] bg-red-50 text-red-800 border border-red-200" title="消火器割当">
+                                        🧯 {{ $item->extinguisherAllocation->extinguisher_code }}
+                                    </span>
+                                    @endif
+                                </div>
+                                <div class="mt-1 font-sans">
+                                    @if($item->placements->isNotEmpty())
+                                    <a href="{{ route('timetables.site-maps.editor', [$timetable, 'focus_item' => $item->id]) }}"
+                                        class="inline-flex items-center space-x-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition"
+                                        title="白地図エディタでこの位置へフォーカス">
+                                        <span>🗺️</span>
+                                        <span>配置済</span>
+                                    </a>
+                                    @else
+                                    <a href="{{ route('timetables.site-maps.editor', [$timetable, 'place_item' => $item->id]) }}"
+                                        class="inline-flex items-center space-x-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 transition"
+                                        title="白地図エディタで配置待機状態で開く">
+                                        <span>⬜</span>
+                                        <span>未配置</span>
+                                    </a>
+                                    @endif
+                                </div>
                             </td>
 
                             <!-- エリア -->
@@ -523,6 +574,7 @@
                     data-timetable-id="{{ $timetable->id }}"
                     data-store-url="{{ route('timetables.layouts.booths.store', $timetable) }}"
                     data-base-update-url="/timetables/{{ $timetable->id }}/layouts/booths"
+                    data-next-codes="{{ json_encode($nextCodeSuggestions) }}"
                     class="space-y-3 text-xs">
                     @csrf
                     <input type="hidden" name="_method" id="itemFormMethod" value="PUT">
@@ -566,7 +618,14 @@
                     <!-- 第2段: 識別コード ＆ 所属エリア -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label for="inputItemCode" class="block font-bold text-slate-700 mb-1">識別コード <span class="text-red-500">*</span></label>
+                            <div class="flex items-center justify-between mb-1">
+                                <label for="inputItemCode" class="block font-bold text-slate-700">識別コード（マップ表示） <span class="text-red-500">*</span></label>
+                                <button type="button" id="btnAutoSuggestCode"
+                                    class="px-1.5 py-0.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-[10px] font-bold transition cursor-pointer"
+                                    title="選択中のエリア・設備種別から次の空きコードを自動入力">
+                                    ✨ 自動採番
+                                </button>
+                            </div>
                             <input type="text" id="inputItemCode" name="code" required
                                 class="w-full bg-slate-50 border border-slate-300 rounded-lg py-1.5 px-2.5 font-mono uppercase text-slate-800 focus:bg-white focus:ring-1 focus:ring-indigo-500"
                                 placeholder="例: A01, B12, W-01, HQ-01">
@@ -725,6 +784,13 @@
                             @endforeach
                         </select>
                     </div>
+                    <label class="flex items-start space-x-2 text-slate-700 cursor-pointer p-2.5 bg-indigo-50/50 rounded-lg border border-indigo-200">
+                        <input type="checkbox" name="copy_map_placements" value="1" checked class="mt-0.5 rounded border-slate-300 text-indigo-600">
+                        <span>
+                            <span class="font-bold block">🗺️ 白地図上の配置座標も一緒に複製する（推奨）</span>
+                            <span class="text-[11px] text-slate-500">1日目の白地図レイアウト（座標・角度・注記）を新しい配置IDへ自動紐づけしてそのまま引き継ぎます。</span>
+                        </span>
+                    </label>
                     <label class="flex items-start space-x-2 text-slate-700 cursor-pointer p-2.5 bg-slate-50 rounded-lg border border-slate-200">
                         <input type="checkbox" name="overwrite" value="1" class="mt-0.5 rounded border-slate-300 text-indigo-600">
                         <span>

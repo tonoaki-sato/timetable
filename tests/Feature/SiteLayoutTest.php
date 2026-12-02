@@ -10,6 +10,8 @@ use App\Enums\LayoutItemType;
 use App\Models\LayoutArea;
 use App\Models\LayoutItem;
 use App\Models\LayoutMap;
+use App\Models\SiteBaseMap;
+use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
 use App\Models\User;
 use App\Models\Vendor;
@@ -436,5 +438,160 @@ class SiteLayoutTest extends TestCase
         $responseBooth->assertSee('B99');
         $responseBooth->assertDontSee('W-99');
         $responseBooth->assertDontSee('STAFF-99');
+    }
+
+    /**
+     * 同一配置図面内でのコード重複登録がエラーとなり、小文字コードは大文字正規化されること
+     */
+    public function test_duplicate_code_is_rejected_and_code_is_normalized_to_uppercase(): void
+    {
+        $this->actingAs($this->user)
+            ->post(route('timetables.layouts.booths.store', $this->timetable), [
+                'item_type' => 'booth',
+                'code' => 'a99',
+                'layout_area_id' => $this->areaA->id,
+                'category' => BoothCategory::GozaCookedFood->value,
+                'booth_type' => BoothType::Tent->value,
+                'status' => 'confirmed',
+            ])
+            ->assertSessionHasErrors('code');
+
+        $this->actingAs($this->user)
+            ->post(route('timetables.layouts.booths.store', $this->timetable), [
+                'item_type' => 'booth',
+                'code' => ' c01 ',
+                'layout_area_id' => $this->areaA->id,
+                'category' => BoothCategory::GozaCookedFood->value,
+                'booth_type' => BoothType::Tent->value,
+                'status' => 'confirmed',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('layout_items', [
+            'layout_map_id' => $this->map->id,
+            'code' => 'C01',
+        ]);
+    }
+
+    /**
+     * 台帳のコード・区分更新が白地図配置へ自動同期され、台帳削除時は白地図配置もカスケード削除されること
+     */
+    public function test_layout_item_update_syncs_placement_and_delete_cascades(): void
+    {
+        $baseMap = SiteBaseMap::factory()->asDefault()->create();
+        $this->timetable->update(['site_base_map_id' => $baseMap->id]);
+
+        $placement = SiteMapPlacement::create([
+            'timetable_id' => $this->timetable->id,
+            'site_base_map_id' => $baseMap->id,
+            'layout_item_id' => $this->itemBoothA->id,
+            'shape_type' => 'booth_with_tent',
+            'display_text' => 'A99',
+            'color_theme' => 'green',
+            'pos_x' => 725.58,
+            'pos_y' => 950.0,
+        ]);
+
+        // 配置一覧画面で配置済・未配置ステータスとエディタ遷移URLが表示されること
+        $indexRes = $this->actingAs($this->user)
+            ->get(route('timetables.layouts.index', $this->timetable));
+        $indexRes->assertOk();
+        $indexRes->assertSee('マップ配置済 1 / 4件');
+        $indexRes->assertSee(route('timetables.site-maps.editor', [$this->timetable, 'focus_item' => $this->itemBoothA->id]), false);
+        $indexRes->assertSee(route('timetables.site-maps.editor', [$this->timetable, 'place_item' => $this->itemBoothB->id]), false);
+
+        // placement_status フィルタ検証
+        $this->actingAs($this->user)
+            ->get(route('timetables.layouts.index', [$this->timetable, 'placement_status' => 'placed']))
+            ->assertOk()
+            ->assertSee('A99')
+            ->assertDontSee('B99');
+
+        // 台帳のコード・区分を変更 → 白地図配置へ自動同期
+        $this->actingAs($this->user)
+            ->put(route('timetables.layouts.booths.update', [$this->timetable, $this->itemBoothA]), [
+                'item_type' => 'booth',
+                'code' => 'A77',
+                'layout_area_id' => $this->areaA->id,
+                'name' => '水浅青果 本店',
+                'category' => BoothCategory::GozaOutdoorCooking->value,
+                'booth_type' => BoothType::Tent->value,
+                'status' => 'confirmed',
+            ])
+            ->assertRedirect();
+
+        $placement->refresh();
+        $this->assertSame('A77', $placement->display_text);
+        $this->assertSame('red', $placement->color_theme);
+
+        // 台帳削除 → 白地図配置もカスケード削除（幽霊オブジェクトなし）
+        $this->actingAs($this->user)
+            ->delete(route('timetables.layouts.booths.destroy', [$this->timetable, $this->itemBoothA]))
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('site_map_placements', ['id' => $placement->id]);
+    }
+
+    /**
+     * 別日程複製時に白地図配置座標も新しい layout_item_id へリマップして複製されること
+     */
+    public function test_copy_from_timetable_also_copies_site_map_placements(): void
+    {
+        $baseMap = SiteBaseMap::factory()->asDefault()->create();
+        $this->timetable->update(['site_base_map_id' => $baseMap->id]);
+
+        SiteMapPlacement::create([
+            'timetable_id' => $this->timetable->id,
+            'site_base_map_id' => $baseMap->id,
+            'layout_item_id' => $this->itemBoothA->id,
+            'shape_type' => 'booth_with_tent',
+            'display_text' => 'A99',
+            'color_theme' => 'green',
+            'pos_x' => 725.58,
+            'pos_y' => 950.0,
+        ]);
+        SiteMapPlacement::create([
+            'timetable_id' => $this->timetable->id,
+            'site_base_map_id' => $baseMap->id,
+            'layout_item_id' => null,
+            'shape_type' => 'area_note',
+            'display_text' => '注記メモ',
+            'color_theme' => 'black',
+            'pos_x' => 120.0,
+            'pos_y' => 140.0,
+        ]);
+
+        $day2 = Timetable::factory()->create([
+            'name' => '2026年本祭2日目',
+            'target_date' => '2026-10-19',
+            'site_base_map_id' => $baseMap->id,
+            'created_by' => $this->user->id,
+        ]);
+
+        $this->actingAs($this->user)
+            ->post(route('timetables.layouts.copy-from', $day2), [
+                'source_timetable_id' => $this->timetable->id,
+                'copy_map_placements' => '1',
+                'overwrite' => '1',
+            ])
+            ->assertRedirect(route('timetables.layouts.index', $day2));
+
+        $day2Map = LayoutMap::where('timetable_id', $day2->id)->firstOrFail();
+        $day2BoothA = LayoutItem::where('layout_map_id', $day2Map->id)->where('code', 'A99')->firstOrFail();
+
+        $this->assertDatabaseHas('site_map_placements', [
+            'timetable_id' => $day2->id,
+            'site_base_map_id' => $baseMap->id,
+            'layout_item_id' => $day2BoothA->id,
+            'display_text' => 'A99',
+            'pos_x' => 725.58,
+        ]);
+        $this->assertDatabaseHas('site_map_placements', [
+            'timetable_id' => $day2->id,
+            'site_base_map_id' => $baseMap->id,
+            'layout_item_id' => null,
+            'shape_type' => 'area_note',
+            'display_text' => '注記メモ',
+        ]);
     }
 }

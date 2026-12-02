@@ -18,6 +18,9 @@ export function renderHygieneCirclesAndCheck(ctx) {
         return p.shape_type === 'water_supply' || (def && def.has_hygiene_circle);
     });
     const redBooths = placements.filter((p) => {
+        if (p.layout_item) {
+            return p.layout_item.category === 'goza_outdoor_cooking';
+        }
         const def = iconDefinitions[p.shape_type];
         return p.color_theme === 'red' && p.shape_type !== 'area_note' && (!def || def.is_hygiene_target !== false);
     });

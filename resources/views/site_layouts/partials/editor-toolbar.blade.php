@@ -32,11 +32,11 @@
 
         <div class="h-4 w-px bg-slate-300"></div>
 
-        <!-- 複製 / 回転 / 削除 -->
+        <!-- 隣接配置 / 複製 / 回転 / 削除 -->
         <button type="button" id="btn-duplicate" disabled
             class="px-2 py-1 bg-white border border-slate-300 hover:bg-indigo-50 text-slate-700 rounded-lg font-bold disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
-            title="連番複製 (Ctrl+D)">
-            📄 複製
+            title="次の未配置コードを隣接配置 / 補助図形複製 (Ctrl+D)">
+            ⏭️ 次を隣接配置
         </button>
         <button type="button" id="btn-rotate-selected" disabled
             class="px-2 py-1 bg-white border border-slate-300 hover:bg-indigo-50 text-slate-700 rounded-lg font-bold disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"

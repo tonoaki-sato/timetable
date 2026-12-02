@@ -13,10 +13,14 @@ use App\Models\GozaApplication;
 use App\Models\LayoutArea;
 use App\Models\LayoutItem;
 use App\Models\LayoutMap;
+use App\Models\SiteBaseMap;
+use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
 use App\Repositories\Contracts\LayoutAreaRepositoryInterface;
 use App\Repositories\Contracts\LayoutMapRepositoryInterface;
+use App\Repositories\Contracts\SiteMapRepositoryInterface;
 use App\Repositories\Contracts\VendorRepositoryInterface;
+use App\Services\SiteMap\SiteMapPlacementResolver;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -27,7 +31,25 @@ class SiteLayoutService
         protected LayoutMapRepositoryInterface $layoutMapRepository,
         protected LayoutAreaRepositoryInterface $layoutAreaRepository,
         protected VendorRepositoryInterface $vendorRepository,
+        protected SiteMapRepositoryInterface $siteMapRepository,
+        protected SiteMapPlacementResolver $placementResolver,
     ) {}
+
+    /**
+     * タイムテーブルで使用中の白地図マスターを解決
+     */
+    public function resolveActiveBaseMap(Timetable $timetable): ?SiteBaseMap
+    {
+        if ($timetable->site_base_map_id !== null) {
+            return $timetable->siteBaseMap()->first();
+        }
+
+        return SiteBaseMap::query()
+            ->where('is_active', true)
+            ->orderByDesc('is_default')
+            ->orderBy('id')
+            ->first();
+    }
 
     /**
      * タイムテーブルに紐づく現場配置図面を取得（なければ作成）
@@ -70,14 +92,16 @@ class SiteLayoutService
      *   total_booths: int,
      *   total_facilities: int,
      *   total_items: int,
+     *   placed_count: int,
+     *   unplaced_count: int,
      *   categories: array<string, array{key: string, label: string, icon: string, count: int, badge: string}>,
      *   facilities: array<string, array{key: string, label: string, icon: string, count: int, badge: string}>,
      *   area_booth_types: array<int, array{area_id: int, area_name: string, is_active: bool, total_count: int, types: array<int, array{value: string, label: string, count: int}>}>
      * }
      */
-    public function getSummary(LayoutMap $map, Collection $areas): array
+    public function getSummary(LayoutMap $map, Collection $areas, ?SiteBaseMap $baseMap = null): array
     {
-        $aggregates = $this->layoutMapRepository->getSummaryAggregates($map->id);
+        $aggregates = $this->layoutMapRepository->getSummaryAggregates($map->id, $map->timetable_id, $baseMap?->id);
 
         $totalBooths = $aggregates['total_booths'];
         $totalFacilities = $aggregates['total_facilities'];
@@ -135,6 +159,8 @@ class SiteLayoutService
             'total_booths' => $totalBooths,
             'total_facilities' => $totalFacilities,
             'total_items' => $totalItems,
+            'placed_count' => $aggregates['placed_count'],
+            'unplaced_count' => $aggregates['unplaced_count'],
             'categories' => $categoryCounts,
             'facilities' => $facilityCounts,
             'area_booth_types' => $areaBoothTypes,
@@ -144,9 +170,47 @@ class SiteLayoutService
     /**
      * 配置アイテム一覧をページネーション取得
      */
-    public function paginateItems(LayoutMap $map, LayoutItemFilterDTO $filter): LengthAwarePaginator
+    public function paginateItems(LayoutMap $map, LayoutItemFilterDTO $filter, ?SiteBaseMap $baseMap = null): LengthAwarePaginator
     {
-        return $this->layoutMapRepository->paginateItems($map, $filter);
+        return $this->layoutMapRepository->paginateItems($map, $filter, $map->timetable_id, $baseMap?->id);
+    }
+
+    /**
+     * エリア・設備種別別の「次の空き識別コード」候補を取得
+     *
+     * @param  Collection<int, LayoutArea>  $areas
+     * @return array{
+     *   by_area: array<int, string>,
+     *   by_facility_type: array<string, string>,
+     *   default_booth: string
+     * }
+     */
+    public function getNextCodeSuggestions(LayoutMap $map, Collection $areas): array
+    {
+        return $this->placementResolver->suggestNextCodes($map, $areas);
+    }
+
+    /**
+     * 承認済みござ市申込のうち、この配置台帳へ未割当の件数を取得
+     */
+    public function getUnassignedApprovedApplicationsCount(Timetable $timetable, LayoutMap $map): int
+    {
+        $assignedIds = LayoutItem::query()
+            ->where('layout_map_id', $map->id)
+            ->whereNotNull('goza_application_id')
+            ->pluck('goza_application_id');
+
+        return GozaApplication::query()
+            ->where('status', GozaApplicationStatus::Approved->value)
+            ->when(
+                $timetable->festival_edition_id !== null,
+                fn ($q) => $q->where('festival_edition_id', $timetable->festival_edition_id)
+            )
+            ->when(
+                $assignedIds->isNotEmpty(),
+                fn ($q) => $q->whereNotIn('id', $assignedIds->all())
+            )
+            ->count();
     }
 
     /**
@@ -160,13 +224,22 @@ class SiteLayoutService
     }
 
     /**
-     * 配置アイテムの更新
+     * 配置アイテムの更新（白地図配置コード・区分色も自動同期）
      *
      * @param  array<string, mixed>  $data
      */
     public function updateItem(LayoutItem $item, array $data): LayoutItem
     {
-        return $this->layoutMapRepository->updateItem($item, $this->normalizeItemPayload($data));
+        $item->loadMissing('vendor');
+        $previousCode = (string) $item->code;
+        $previousName = $item->presenter()->displayName();
+
+        return DB::transaction(function () use ($item, $data, $previousCode, $previousName): LayoutItem {
+            $updated = $this->layoutMapRepository->updateItem($item, $this->normalizeItemPayload($data));
+            $this->placementResolver->syncPlacementsForLayoutItem($updated, $previousCode, $previousName);
+
+            return $updated;
+        });
     }
 
     /**
@@ -205,23 +278,28 @@ class SiteLayoutService
     }
 
     /**
-     * 別日程（例: 1日目→2日目）の配置一覧を複製する
+     * 別日程（例: 1日目→2日目）の配置一覧および白地図配置座標を複製する
+     *
+     * @return array{items: int, placements: int}
      */
-    public function copyFromTimetable(Timetable $sourceTimetable, Timetable $targetTimetable, bool $overwrite = false): int
-    {
+    public function copyFromTimetable(
+        Timetable $sourceTimetable,
+        Timetable $targetTimetable,
+        bool $overwrite = false,
+        bool $copyMapPlacements = true,
+    ): array {
         $sourceMap = $this->getLayoutMap($sourceTimetable);
         $targetMap = $this->getLayoutMap($targetTimetable);
 
-        return DB::transaction(function () use ($sourceMap, $targetMap, $overwrite): int {
+        return DB::transaction(function () use ($sourceTimetable, $targetTimetable, $sourceMap, $targetMap, $overwrite, $copyMapPlacements): array {
             if ($overwrite) {
                 LayoutItem::query()->where('layout_map_id', $targetMap->id)->delete();
             }
 
-            $existingCodes = LayoutItem::query()
+            $existingItemsByCode = LayoutItem::query()
                 ->where('layout_map_id', $targetMap->id)
-                ->pluck('code')
-                ->flip()
-                ->all();
+                ->get()
+                ->keyBy(static fn (LayoutItem $i): string => strtoupper(trim((string) $i->code)));
 
             $sourceItems = LayoutItem::query()
                 ->where('layout_map_id', $sourceMap->id)
@@ -229,17 +307,23 @@ class SiteLayoutService
                 ->orderBy('id')
                 ->get();
 
-            $copiedCount = 0;
+            $copiedItemsCount = 0;
+            /** @var array<int, int> $oldToNewItemId */
+            $oldToNewItemId = [];
+
             foreach ($sourceItems as $item) {
-                if (! $overwrite && isset($existingCodes[$item->code])) {
+                $normCode = strtoupper(trim((string) $item->code));
+                if (! $overwrite && $existingItemsByCode->has($normCode)) {
+                    $oldToNewItemId[$item->id] = $existingItemsByCode->get($normCode)->id;
+
                     continue;
                 }
 
-                LayoutItem::create([
+                $createdItem = LayoutItem::create([
                     'layout_map_id' => $targetMap->id,
                     'layout_area_id' => $item->layout_area_id,
                     'item_type' => $item->item_type,
-                    'code' => $item->code,
+                    'code' => $normCode,
                     'name' => $item->name,
                     'status' => $item->status,
                     'category' => $item->category,
@@ -255,10 +339,78 @@ class SiteLayoutService
                     'notes' => $item->notes,
                     'display_order' => $item->display_order,
                 ]);
-                $copiedCount++;
+                $oldToNewItemId[$item->id] = $createdItem->id;
+                $copiedItemsCount++;
             }
 
-            return $copiedCount;
+            $copiedPlacementsCount = 0;
+            if ($copyMapPlacements) {
+                $sourceBaseMap = $this->resolveActiveBaseMap($sourceTimetable);
+                $targetBaseMap = $this->resolveActiveBaseMap($targetTimetable) ?? $sourceBaseMap;
+
+                if ($sourceBaseMap !== null && $targetBaseMap !== null) {
+                    $sourcePlacements = SiteMapPlacement::query()
+                        ->where('timetable_id', $sourceTimetable->id)
+                        ->where('site_base_map_id', $sourceBaseMap->id)
+                        ->orderBy('z_index')
+                        ->orderBy('id')
+                        ->get();
+
+                    if ($overwrite) {
+                        SiteMapPlacement::query()
+                            ->where('timetable_id', $targetTimetable->id)
+                            ->where('site_base_map_id', $targetBaseMap->id)
+                            ->delete();
+                    }
+
+                    $alreadyPlacedItemIds = SiteMapPlacement::query()
+                        ->where('timetable_id', $targetTimetable->id)
+                        ->where('site_base_map_id', $targetBaseMap->id)
+                        ->whereNotNull('layout_item_id')
+                        ->pluck('layout_item_id')
+                        ->flip()
+                        ->all();
+
+                    foreach ($sourcePlacements as $sp) {
+                        $newLayoutItemId = null;
+                        if ($sp->layout_item_id !== null) {
+                            $newLayoutItemId = $oldToNewItemId[$sp->layout_item_id] ?? null;
+                            if ($newLayoutItemId === null || isset($alreadyPlacedItemIds[$newLayoutItemId])) {
+                                continue;
+                            }
+                            $alreadyPlacedItemIds[$newLayoutItemId] = true;
+                        }
+
+                        SiteMapPlacement::create([
+                            'timetable_id' => $targetTimetable->id,
+                            'site_base_map_id' => $targetBaseMap->id,
+                            'layout_item_id' => $newLayoutItemId,
+                            'shape_type' => $sp->shape_type,
+                            'display_text' => $sp->display_text,
+                            'font_size' => $sp->font_size,
+                            'color_theme' => $sp->color_theme,
+                            'pos_x' => $sp->pos_x,
+                            'pos_y' => $sp->pos_y,
+                            'width' => $sp->width,
+                            'height' => $sp->height,
+                            'rotation' => $sp->rotation,
+                            'is_rotation_locked' => $sp->is_rotation_locked,
+                            'show_hygiene_circle' => $sp->show_hygiene_circle,
+                            'arc_start_angle' => $sp->arc_start_angle,
+                            'arc_end_angle' => $sp->arc_end_angle,
+                            'z_index' => $sp->z_index,
+                            'notes' => $sp->notes,
+                            'meta_data' => $sp->meta_data,
+                        ]);
+                        $copiedPlacementsCount++;
+                    }
+                }
+            }
+
+            return [
+                'items' => $copiedItemsCount,
+                'placements' => $copiedPlacementsCount,
+            ];
         });
     }
 
@@ -270,6 +422,9 @@ class SiteLayoutService
      */
     protected function normalizeItemPayload(array $data): array
     {
+        if (isset($data['code'])) {
+            $data['code'] = strtoupper(trim((string) $data['code']));
+        }
         $itemType = $data['item_type'] ?? LayoutItemType::Booth->value;
         if ($itemType instanceof LayoutItemType) {
             $itemType = $itemType->value;

@@ -2,6 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Enums\BoothCategory;
+use App\Enums\BoothType;
+use App\Enums\LayoutItemStatus;
+use App\Enums\LayoutItemType;
+use App\Models\LayoutItem;
+use App\Models\LayoutMap;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
@@ -326,11 +332,30 @@ SVG;
         $customMap = SiteBaseMap::where('name', '特設別会場白地図')->firstOrFail();
 
         $timetable = Timetable::factory()->create(['site_base_map_id' => $defaultMap->id]);
+        $layoutMap = LayoutMap::create([
+            'timetable_id' => $timetable->id,
+            'name' => 'テスト配置台帳',
+        ]);
+        $itemA01 = LayoutItem::create([
+            'layout_map_id' => $layoutMap->id,
+            'item_type' => LayoutItemType::Booth,
+            'code' => 'A01',
+            'category' => BoothCategory::GozaCookedFood->value,
+            'booth_type' => BoothType::OpenStall->value,
+            'status' => LayoutItemStatus::Confirmed,
+        ]);
+        $itemX01 = LayoutItem::create([
+            'layout_map_id' => $layoutMap->id,
+            'item_type' => LayoutItemType::Booth,
+            'code' => 'X01',
+            'category' => BoothCategory::SpecialEvent->value,
+            'booth_type' => BoothType::OpenStall->value,
+            'status' => LayoutItemStatus::Confirmed,
+        ]);
 
         // 標準白地図上に配置を作成
         $this->actingAs($this->operator)->postJson(route('timetables.site-maps.placements.store', $timetable), [
-            'shape_type' => 'booth_standard',
-            'display_text' => 'A01',
+            'layout_item_id' => $itemA01->id,
             'pos_x' => 100.0,
             'pos_y' => 100.0,
         ])->assertStatus(201);
@@ -357,8 +382,7 @@ SVG;
 
         // 新白地図上へ配置して PDF 出力できること
         $this->actingAs($this->operator)->postJson(route('timetables.site-maps.placements.store', $timetable), [
-            'shape_type' => 'booth_standard',
-            'display_text' => 'X01',
+            'layout_item_id' => $itemX01->id,
             'pos_x' => 150.0,
             'pos_y' => 200.0,
         ])->assertStatus(201);

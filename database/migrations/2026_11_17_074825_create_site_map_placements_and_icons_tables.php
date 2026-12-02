@@ -41,7 +41,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('timetable_id')->constrained('timetables')->cascadeOnDelete();
             $table->foreignId('site_base_map_id')->constrained('site_base_maps')->restrictOnDelete();
-            $table->foreignId('layout_item_id')->nullable()->constrained('layout_items')->nullOnDelete();
+            $table->foreignId('layout_item_id')->nullable()->constrained('layout_items')->cascadeOnDelete();
             $table->string('shape_type', 50)->default('booth_standard')->comment('シンボル種別キー');
             $table->string('display_text', 255)->default('')->comment('中央表示テキスト (改行可)');
             $table->decimal('font_size', 5, 2)->nullable()->comment('文字サイズpt (null時は自動最適化)');
@@ -66,6 +66,7 @@ return new class extends Migration
             $table->index('site_base_map_id');
             $table->index('shape_type');
             $table->index('layout_item_id');
+            $table->unique(['timetable_id', 'site_base_map_id', 'layout_item_id'], 'site_map_placements_tt_map_item_unique');
         });
     }
 

@@ -1,19 +1,35 @@
+import { COLOR_MAP } from './constants.js';
 import { showToast } from './context.js';
 import { renderHygieneCirclesAndCheck } from './hygiene.js';
 import { clearGuideLines, computeSnap, isAlongStreet } from './snap.js';
+import { createSvgEl, ensureLayers } from './svg-renderer.js';
 import { fitToScreen, getSvgCoords, updateTransform, zoomAround } from './viewport.js';
 
 /**
- * キャンバス操作・マウス/rAF移動・範囲選択・リサイズ・ショートカット・整列・D&D配置
+ * キャンバス操作・連続クリック配置・スマート隣接配置・D&D・ショートカット・整列
  */
 export function createInteractions(ctx, deps) {
     const { scaleRatio } = ctx.config;
 
+    function updateCanvasCursor() {
+        const { canvasContainer } = ctx.dom;
+        if (!canvasContainer) return;
+        const { state } = ctx;
+        if (state.isPanning) {
+            canvasContainer.style.cursor = 'grabbing';
+        } else if (state.toolMode === 'pan' || state.spacePressed) {
+            canvasContainer.style.cursor = 'grab';
+        } else if (state.pendingLayoutItemId) {
+            canvasContainer.style.cursor = 'crosshair';
+        } else {
+            canvasContainer.style.cursor = 'default';
+        }
+    }
+
     function setToolMode(mode) {
-        const { canvasContainer, btnModeSelect, btnModePan } = ctx.dom;
+        const { btnModeSelect, btnModePan } = ctx.dom;
         ctx.state.toolMode = mode;
-        const isPan = mode === 'pan' || ctx.state.spacePressed;
-        canvasContainer.style.cursor = isPan ? 'grab' : 'default';
+        updateCanvasCursor();
         if (btnModeSelect && btnModePan) {
             btnModeSelect.className =
                 mode === 'select'
@@ -24,6 +40,112 @@ export function createInteractions(ctx, deps) {
                     ? 'px-2 py-1 rounded-md font-bold bg-indigo-600 text-white transition cursor-pointer'
                     : 'px-2 py-1 rounded-md font-bold text-slate-700 hover:bg-slate-200 transition cursor-pointer';
         }
+    }
+
+    function clearGhostPreview() {
+        clearGuideLines(ctx);
+    }
+
+    function renderGhostPreview(svgX, svgY, altKey = false) {
+        const lid = ctx.state.pendingLayoutItemId;
+        if (!lid) return;
+        const meta = ctx.layoutItemsMeta?.[String(lid)];
+        if (!meta) return;
+
+        const w = parseFloat(meta.default_width) || 13.86;
+        const h = parseFloat(meta.default_height) || 13.86;
+        let x = svgX - w / 2;
+        let y = svgY - h / 2;
+
+        if (ctx.state.snapEnabled && !altKey) {
+            const snapped = computeSnap(ctx, null, x, y, w, h);
+            x = snapped.x;
+            y = snapped.y;
+        } else {
+            clearGuideLines(ctx);
+        }
+
+        const layers = ensureLayers(ctx);
+        if (!layers) return;
+        const theme = COLOR_MAP[meta.default_color_theme] || COLOR_MAP.red;
+
+        layers.overlays.appendChild(
+            createSvgEl('rect', {
+                x,
+                y,
+                width: w,
+                height: h,
+                fill: 'rgba(99, 102, 241, 0.14)',
+                stroke: theme.stroke,
+                'stroke-width': '0.9',
+                'stroke-dasharray': '2.5 1.5',
+                'pointer-events': 'none',
+            }),
+        );
+        const label = createSvgEl('text', {
+            x: x + w / 2,
+            y: y + h / 2 + 2,
+            'text-anchor': 'middle',
+            'font-size': '5.5px',
+            'font-weight': 'bold',
+            fill: theme.text,
+            'pointer-events': 'none',
+        });
+        label.textContent = meta.code || '';
+        layers.overlays.appendChild(label);
+    }
+
+    function setPendingLayoutItem(layoutItemId) {
+        const { clickPlaceBanner, clickPlaceTargetLabel } = ctx.dom;
+        ctx.state.pendingLayoutItemId = layoutItemId ? Number(layoutItemId) : null;
+        if (!ctx.state.pendingLayoutItemId) {
+            if (clickPlaceBanner) clickPlaceBanner.classList.add('hidden');
+            clearGhostPreview();
+        } else {
+            const meta = ctx.layoutItemsMeta?.[String(ctx.state.pendingLayoutItemId)];
+            if (clickPlaceTargetLabel) {
+                clickPlaceTargetLabel.textContent = meta ? `${meta.code}: ${meta.display_name}` : `#${ctx.state.pendingLayoutItemId}`;
+            }
+            if (clickPlaceBanner) clickPlaceBanner.classList.remove('hidden');
+            if (ctx.state.toolMode === 'pan') setToolMode('select');
+        }
+        updateCanvasCursor();
+        deps.inspector.syncSidebarLayoutItems();
+    }
+
+    function setClickPlaceMode(enabled) {
+        const { btnToggleClickPlace } = ctx.dom;
+        ctx.state.clickPlaceMode = Boolean(enabled);
+        if (btnToggleClickPlace) {
+            btnToggleClickPlace.textContent = ctx.state.clickPlaceMode ? '🎯 連続クリック配置 ON' : '🎯 連続クリック配置 OFF';
+            btnToggleClickPlace.className = ctx.state.clickPlaceMode
+                ? 'w-full py-1 px-2 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+                : 'w-full py-1 px-2 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-white text-slate-700 border-slate-300 hover:bg-indigo-50 hover:border-indigo-300';
+        }
+        if (!ctx.state.clickPlaceMode) {
+            setPendingLayoutItem(null);
+        } else if (!ctx.state.pendingLayoutItemId) {
+            const nextId = findNextVisibleUnplacedId(null);
+            if (nextId) {
+                setPendingLayoutItem(nextId);
+            } else {
+                showToast(ctx, '配置可能な未配置アイテムがありません');
+            }
+        }
+    }
+
+    function findNextVisibleUnplacedId(currentId) {
+        const usedIds = new Set(ctx.state.placements.filter((p) => p.layout_item_id).map((p) => Number(p.layout_item_id)));
+        const candidates = [...document.querySelectorAll('.sidebar-layout-item')]
+            .filter((el) => !el.classList.contains('hidden'))
+            .map((el) => Number(el.dataset.layoutItemId))
+            .filter((id) => !usedIds.has(id));
+
+        if (candidates.length === 0) return null;
+        if (!currentId) return candidates[0];
+        const idx = candidates.indexOf(Number(currentId));
+        if (idx >= 0 && idx + 1 < candidates.length) return candidates[idx + 1];
+        return candidates[0] !== Number(currentId) ? candidates[0] : null;
     }
 
     function toggleToolMode() {
@@ -49,7 +171,7 @@ export function createInteractions(ctx, deps) {
 
     function handleNodeMouseDown(e, placement) {
         const { state } = ctx;
-        if (e.button !== 0 || state.toolMode === 'pan' || state.spacePressed) return;
+        if (e.button !== 0 || state.toolMode === 'pan' || state.spacePressed || state.pendingLayoutItemId) return;
         e.stopPropagation();
 
         const pid = placement.id;
@@ -86,11 +208,77 @@ export function createInteractions(ctx, deps) {
         return `${prefix}${nextNum}`;
     }
 
+    function parseCodeParts(code) {
+        const m = String(code || '').trim().toUpperCase().match(/^([A-Z-]+?)0*(\d+)(?:-(\d+))?$/);
+        if (!m) return null;
+        return { prefix: m[1], number: parseInt(m[2], 10), sub: m[3] ? parseInt(m[3], 10) : 0 };
+    }
+
+    function findNextUnplacedLedgerMeta(currentMeta) {
+        if (!currentMeta) return null;
+        const usedIds = new Set(ctx.state.placements.filter((p) => p.layout_item_id).map((p) => Number(p.layout_item_id)));
+        const curParsed = parseCodeParts(currentMeta.code);
+        const allMetas = Object.values(ctx.layoutItemsMeta || {}).filter((m) => !usedIds.has(Number(m.id)));
+        if (allMetas.length === 0) return null;
+
+        if (curParsed) {
+            const samePrefix = allMetas
+                .map((m) => ({ meta: m, parsed: parseCodeParts(m.code) }))
+                .filter((row) => row.parsed && row.parsed.prefix === curParsed.prefix)
+                .sort((a, b) => a.parsed.number - b.parsed.number || a.parsed.sub - b.parsed.sub);
+
+            const after = samePrefix.find(
+                (row) => row.parsed.number > curParsed.number || (row.parsed.number === curParsed.number && row.parsed.sub > curParsed.sub),
+            );
+            if (after) return after.meta;
+            if (samePrefix.length > 0) return samePrefix[0].meta;
+        }
+
+        return allMetas.find((m) => m.area_id === currentMeta.area_id) || null;
+    }
+
     async function duplicateSelected() {
         if (ctx.state.selectedIds.size !== 1) return;
         const src = ctx.state.placements.find((p) => p.id === [...ctx.state.selectedIds][0]);
         if (!src) return;
 
+        // 台帳連動ノード: 台帳内の次連番未配置アイテムを隣接配置
+        if (src.layout_item_id) {
+            const srcMeta = ctx.layoutItemsMeta?.[String(src.layout_item_id)];
+            const nextMeta = findNextUnplacedLedgerMeta(srcMeta);
+            if (!nextMeta) {
+                showToast(ctx, '隣接配置できる未配置コードが台帳に見つかりません');
+                return;
+            }
+
+            const srcW = parseFloat(src.width);
+            const srcH = parseFloat(src.height);
+            const nextW = parseFloat(nextMeta.default_width) || srcW;
+            const nextH = parseFloat(nextMeta.default_height) || srcH;
+            const isVerticalColumn = isAlongStreet(parseFloat(src.pos_x), parseFloat(src.pos_y), srcW);
+            const newX = isVerticalColumn ? parseFloat(src.pos_x) : parseFloat(src.pos_x) + srcW;
+            const newY = isVerticalColumn ? parseFloat(src.pos_y) + srcH : parseFloat(src.pos_y);
+            const inStreet = isAlongStreet(newX, newY, nextW);
+
+            const created = await deps.api.apiCreatePlacement(
+                {
+                    layout_item_id: nextMeta.id,
+                    pos_x: Math.round(newX * 100) / 100,
+                    pos_y: Math.round(newY * 100) / 100,
+                    width: nextW,
+                    height: nextH,
+                    rotation: src.rotation,
+                    is_rotation_locked: inStreet || src.is_rotation_locked,
+                },
+                true,
+            );
+            if (created) {
+                showToast(ctx, `「${nextMeta.code}」を隣接配置しました`);
+            }
+            return;
+        }
+
+        // 補助図形ノード: 通常複製
         const w = parseFloat(src.width);
         const h = parseFloat(src.height);
         const isVerticalColumn = isAlongStreet(parseFloat(src.pos_x), parseFloat(src.pos_y), w);
@@ -149,6 +337,46 @@ export function createInteractions(ctx, deps) {
         showToast(ctx, '整列を適用しました');
     }
 
+    function focusOnPlacement(placement) {
+        const { canvasContainer } = ctx.dom;
+        if (!placement || !canvasContainer) return;
+        deps.inspector.setSingleSelection(placement.id);
+        const rect = canvasContainer.getBoundingClientRect();
+        ctx.state.scale = 3.0;
+        ctx.state.x = rect.width / 2 - (parseFloat(placement.pos_x) + parseFloat(placement.width) / 2) * ctx.state.scale;
+        ctx.state.y = rect.height / 2 - (parseFloat(placement.pos_y) + parseFloat(placement.height) / 2) * ctx.state.scale;
+        updateTransform(ctx);
+    }
+
+    function handleInitialUrlIntent() {
+        const params = new URLSearchParams(window.location.search);
+        const focusItemId = params.get('focus_item');
+        const placeItemId = params.get('place_item');
+
+        if (focusItemId) {
+            const target = ctx.state.placements.find((p) => Number(p.layout_item_id) === Number(focusItemId));
+            if (target) {
+                focusOnPlacement(target);
+            }
+            return;
+        }
+
+        if (placeItemId) {
+            const lid = Number(placeItemId);
+            const existing = ctx.state.placements.find((p) => Number(p.layout_item_id) === lid);
+            if (existing) {
+                focusOnPlacement(existing);
+                return;
+            }
+            const meta = ctx.layoutItemsMeta?.[String(lid)];
+            if (meta) {
+                setClickPlaceMode(true);
+                setPendingLayoutItem(lid);
+                showToast(ctx, `「${meta.code}: ${meta.display_name}」の配置位置をクリックしてください`);
+            }
+        }
+    }
+
     function bindPaletteItem(item) {
         item.addEventListener('dragstart', (e) => {
             e.dataTransfer.setData(
@@ -156,9 +384,9 @@ export function createInteractions(ctx, deps) {
                 JSON.stringify({
                     kind: 'palette',
                     shape_type: item.dataset.shapeType,
-                    default_width: parseFloat(item.dataset.defaultWidth) || 13.86,
-                    default_height: parseFloat(item.dataset.defaultHeight) || 13.86,
-                    color_theme: item.dataset.defaultColor || 'red',
+                    default_width: parseFloat(item.dataset.defaultWidth) || 80.0,
+                    default_height: parseFloat(item.dataset.defaultHeight) || 14.0,
+                    color_theme: item.dataset.defaultColor || 'black',
                 }),
             );
             e.dataTransfer.effectAllowed = 'copy';
@@ -208,6 +436,10 @@ export function createInteractions(ctx, deps) {
             tabBtnItems,
             tabPanelShapes,
             tabPanelItems,
+            btnToggleClickPlace,
+            btnCancelClickPlace,
+            sidebarTypeBtns,
+            sidebarAreaFilter,
             sidebarSearch,
             sidebarUnplacedOnly,
         } = ctx.dom;
@@ -222,15 +454,61 @@ export function createInteractions(ctx, deps) {
         });
 
         // マウス押下
-        canvasContainer.addEventListener('mousedown', (e) => {
+        canvasContainer.addEventListener('mousedown', async (e) => {
             if (e.button !== 0) return;
             if (state.toolMode === 'pan' || state.spacePressed) {
                 state.isPanning = true;
                 state.panStartX = e.clientX - state.x;
                 state.panStartY = e.clientY - state.y;
-                canvasContainer.style.cursor = 'grabbing';
+                updateCanvasCursor();
                 return;
             }
+
+            // 連続/クリック配置モード
+            if (state.pendingLayoutItemId) {
+                const lid = state.pendingLayoutItemId;
+                const meta = ctx.layoutItemsMeta?.[String(lid)];
+                if (meta) {
+                    const sc = getSvgCoords(ctx, e.clientX, e.clientY);
+                    const w = parseFloat(meta.default_width) || 13.86;
+                    const h = parseFloat(meta.default_height) || 13.86;
+                    let posX = sc.x - w / 2;
+                    let posY = sc.y - h / 2;
+                    if (state.snapEnabled && !e.altKey) {
+                        const snapped = computeSnap(ctx, null, posX, posY, w, h);
+                        posX = snapped.x;
+                        posY = snapped.y;
+                    }
+                    clearGhostPreview();
+
+                    const inStreet = isAlongStreet(posX, posY, w);
+                    const created = await deps.api.apiCreatePlacement(
+                        {
+                            layout_item_id: lid,
+                            pos_x: Math.round(posX * 100) / 100,
+                            pos_y: Math.round(posY * 100) / 100,
+                            rotation: 0,
+                            is_rotation_locked: inStreet,
+                        },
+                        true,
+                    );
+                    if (created) {
+                        if (state.clickPlaceMode) {
+                            const nextId = findNextVisibleUnplacedId(lid);
+                            if (nextId) {
+                                setPendingLayoutItem(nextId);
+                            } else {
+                                setPendingLayoutItem(null);
+                                showToast(ctx, '表示中の未配置アイテムをすべて配置しました');
+                            }
+                        } else {
+                            setPendingLayoutItem(null);
+                        }
+                    }
+                    return;
+                }
+            }
+
             // 背景クリック -> 範囲選択(ラバーバンド)開始
             state.isMarquee = true;
             state.marqueeStartClientX = e.clientX;
@@ -265,7 +543,6 @@ export function createInteractions(ctx, deps) {
                 return;
             }
 
-            // リサイズ中 (回転考慮の逆行列変換)
             if (state.isResizing && state.resizeOrig) {
                 const sc = getSvgCoords(ctx, ev.clientX, ev.clientY);
                 const dx = sc.x - state.resizeStartSvgX;
@@ -302,7 +579,6 @@ export function createInteractions(ctx, deps) {
                 return;
             }
 
-            // ノード移動中
             if (state.isMoving) {
                 const sc = getSvgCoords(ctx, ev.clientX, ev.clientY);
                 const dx = sc.x - state.moveStartSvgX;
@@ -347,6 +623,17 @@ export function createInteractions(ctx, deps) {
             }
         }
 
+        canvasContainer.addEventListener('mousemove', (e) => {
+            if (state.pendingLayoutItemId && !state.isPanning && state.toolMode !== 'pan' && !state.spacePressed) {
+                const sc = getSvgCoords(ctx, e.clientX, e.clientY);
+                renderGhostPreview(sc.x, sc.y, e.altKey);
+            }
+        });
+
+        canvasContainer.addEventListener('mouseleave', () => {
+            if (state.pendingLayoutItemId) clearGhostPreview();
+        });
+
         window.addEventListener('mousemove', (e) => {
             if (!state.isPanning && !state.isMarquee && !state.isResizing && !state.isMoving) {
                 return;
@@ -369,7 +656,7 @@ export function createInteractions(ctx, deps) {
 
             if (state.isPanning) {
                 state.isPanning = false;
-                canvasContainer.style.cursor = state.toolMode === 'pan' || state.spacePressed ? 'grab' : 'default';
+                updateCanvasCursor();
                 return;
             }
 
@@ -475,7 +762,7 @@ export function createInteractions(ctx, deps) {
             if (e.code === 'Space' && !state.spacePressed) {
                 e.preventDefault();
                 state.spacePressed = true;
-                canvasContainer.style.cursor = 'grab';
+                updateCanvasCursor();
             } else if (e.key === 'v' || e.key === 'V') {
                 setToolMode('select');
             } else if (e.key === 'h' || e.key === 'H') {
@@ -528,18 +815,22 @@ export function createInteractions(ctx, deps) {
                     deps.api.apiBulkUpdate(items, false);
                 }, 350);
             } else if (e.key === 'Escape') {
-                deps.inspector.clearSelection();
+                if (state.pendingLayoutItemId || state.clickPlaceMode) {
+                    setClickPlaceMode(false);
+                } else {
+                    deps.inspector.clearSelection();
+                }
             }
         });
 
         window.addEventListener('keyup', (e) => {
             if (e.code === 'Space') {
                 state.spacePressed = false;
-                canvasContainer.style.cursor = state.toolMode === 'pan' ? 'grab' : 'default';
+                updateCanvasCursor();
             }
         });
 
-        // ツールバー & 左ペインバインド
+        // ツールバー
         if (btnModeSelect) btnModeSelect.addEventListener('click', () => setToolMode('select'));
         if (btnModePan) btnModePan.addEventListener('click', () => setToolMode('pan'));
         if (btnUndo) btnUndo.addEventListener('click', deps.history.performUndo);
@@ -602,55 +893,81 @@ export function createInteractions(ctx, deps) {
         }
         if (btnZoomFit) btnZoomFit.addEventListener('click', () => fitToScreen(ctx));
 
-        // 左ペインタブ切替
+        // 左ペインタブ切替（配置台帳 ⇄ 注記・補助図形）
         if (tabBtnShapes && tabBtnItems) {
+            tabBtnItems.addEventListener('click', () => {
+                tabPanelItems.classList.remove('hidden');
+                tabPanelItems.classList.add('flex');
+                tabPanelShapes.classList.add('hidden');
+                tabBtnItems.className = 'py-1 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-2xs transition cursor-pointer';
+                tabBtnShapes.className = 'py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+            });
             tabBtnShapes.addEventListener('click', () => {
                 tabPanelShapes.classList.remove('hidden');
                 tabPanelItems.classList.add('hidden');
                 tabPanelItems.classList.remove('flex');
                 tabBtnShapes.className = 'py-1 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-2xs transition cursor-pointer';
                 tabBtnItems.className = 'py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer';
-            });
-            tabBtnItems.addEventListener('click', () => {
-                tabPanelShapes.classList.add('hidden');
-                tabPanelItems.classList.remove('hidden');
-                tabPanelItems.classList.add('flex');
-                tabBtnItems.className = 'py-1 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-2xs transition cursor-pointer';
-                tabBtnShapes.className = 'py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+                setPendingLayoutItem(null);
             });
         }
 
+        // 左ペインフィルタ & 連続クリック配置
+        if (btnToggleClickPlace) {
+            btnToggleClickPlace.addEventListener('click', () => setClickPlaceMode(!state.clickPlaceMode));
+        }
+        if (btnCancelClickPlace) {
+            btnCancelClickPlace.addEventListener('click', () => setPendingLayoutItem(null));
+        }
+        sidebarTypeBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.sidebarTypeFilter = btn.dataset.sidebarType || 'all';
+                sidebarTypeBtns.forEach((b) => {
+                    const active = (b.dataset.sidebarType || 'all') === state.sidebarTypeFilter;
+                    b.className = active
+                        ? 'sidebar-type-btn py-1 rounded-md font-bold bg-white text-indigo-700 shadow-2xs transition cursor-pointer'
+                        : 'sidebar-type-btn py-1 rounded-md font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+                });
+                deps.inspector.syncSidebarLayoutItems();
+            });
+        });
+        if (sidebarAreaFilter) sidebarAreaFilter.addEventListener('change', deps.inspector.syncSidebarLayoutItems);
         if (sidebarSearch) sidebarSearch.addEventListener('input', deps.inspector.syncSidebarLayoutItems);
         if (sidebarUnplacedOnly) sidebarUnplacedOnly.addEventListener('change', deps.inspector.syncSidebarLayoutItems);
 
-        // パレット＆台帳からのドラッグ＆ドロップ配置
+        // 補助パレット＆台帳からのドラッグ＆ドロップ・クリック配置
         document.querySelectorAll('.palette-item').forEach((item) => bindPaletteItem(item));
 
         document.querySelectorAll('.sidebar-layout-item').forEach((item) => {
             item.addEventListener('dragstart', (e) => {
+                const lid = parseInt(item.dataset.layoutItemId, 10);
+                if (state.placements.some((p) => Number(p.layout_item_id) === lid)) {
+                    e.preventDefault();
+                    return;
+                }
                 e.dataTransfer.setData(
                     'application/json',
                     JSON.stringify({
                         kind: 'layout_item',
-                        layout_item_id: parseInt(item.dataset.layoutItemId, 10),
-                        code: item.dataset.code,
-                        item_type: item.dataset.itemType,
-                        category: item.dataset.category || '',
+                        layout_item_id: lid,
                     }),
                 );
                 e.dataTransfer.effectAllowed = 'copy';
             });
-            // 配置済アイテムをクリックするとその位置にズーム＆フォーカス
+
             item.addEventListener('click', () => {
                 const lid = parseInt(item.dataset.layoutItemId, 10);
-                const found = state.placements.find((p) => p.layout_item_id === lid);
-                if (!found) return;
-                deps.inspector.setSingleSelection(found.id);
-                const rect = canvasContainer.getBoundingClientRect();
-                state.scale = 3.0;
-                state.x = rect.width / 2 - (parseFloat(found.pos_x) + parseFloat(found.width) / 2) * state.scale;
-                state.y = rect.height / 2 - (parseFloat(found.pos_y) + parseFloat(found.height) / 2) * state.scale;
-                updateTransform(ctx);
+                const found = state.placements.find((p) => Number(p.layout_item_id) === lid);
+                if (found) {
+                    setPendingLayoutItem(null);
+                    focusOnPlacement(found);
+                    return;
+                }
+                if (state.pendingLayoutItemId === lid) {
+                    setPendingLayoutItem(null);
+                } else {
+                    setPendingLayoutItem(lid);
+                }
             });
         });
 
@@ -672,49 +989,69 @@ export function createInteractions(ctx, deps) {
             }
 
             const sc = getSvgCoords(ctx, e.clientX, e.clientY);
-            let shapeType = data.shape_type || 'booth_standard';
-            let w = data.default_width || 13.86;
-            let h = data.default_height || 13.86;
-            let color = data.color_theme || 'red';
-            let displayText = '';
-            let layoutItemId = null;
 
             if (data.kind === 'layout_item') {
-                layoutItemId = data.layout_item_id;
-                displayText = data.code || '';
-                if (data.item_type === 'facility') {
-                    const facilityKeys = ['water_supply', 'toilet_paid', 'toilet_free', 'nursing_room'];
-                    const targetKey = facilityKeys.includes(data.category) ? data.category : 'water_supply';
-                    const def = ctx.iconDefinitions[targetKey];
-                    shapeType = targetKey;
-                    w = def ? parseFloat(def.default_width) || 6.24 : 6.24;
-                    h = def ? parseFloat(def.default_height) || 6.24 : 6.24;
-                    color = def?.default_color || 'blue';
+                const lid = Number(data.layout_item_id);
+                if (state.placements.some((p) => Number(p.layout_item_id) === lid)) {
+                    showToast(ctx, 'この配置アイテムは既に白地図へ配置済みです');
+                    return;
                 }
+                const meta = ctx.layoutItemsMeta?.[String(lid)];
+                if (!meta) return;
+
+                const w = parseFloat(meta.default_width) || 13.86;
+                const h = parseFloat(meta.default_height) || 13.86;
+                let posX = sc.x - w / 2;
+                let posY = sc.y - h / 2;
+                if (state.snapEnabled && !e.altKey) {
+                    const snapped = computeSnap(ctx, null, posX, posY, w, h);
+                    posX = snapped.x;
+                    posY = snapped.y;
+                    clearGuideLines(ctx);
+                }
+                const inStreet = isAlongStreet(posX, posY, w);
+                const created = await deps.api.apiCreatePlacement(
+                    {
+                        layout_item_id: lid,
+                        pos_x: Math.round(posX * 100) / 100,
+                        pos_y: Math.round(posY * 100) / 100,
+                        rotation: 0,
+                        is_rotation_locked: inStreet,
+                    },
+                    true,
+                );
+                if (created && state.pendingLayoutItemId === lid) {
+                    setPendingLayoutItem(null);
+                }
+                return;
             }
+
+            // 補助図形パレットからの配置
+            const shapeType = data.shape_type || 'area_note';
+            const w = data.default_width || 80.0;
+            const h = data.default_height || 14.0;
+            const color = data.color_theme || 'black';
 
             let posX = sc.x - w / 2;
             let posY = sc.y - h / 2;
-            if (state.snapEnabled) {
+            if (state.snapEnabled && !e.altKey) {
                 const snapped = computeSnap(ctx, null, posX, posY, w, h);
                 posX = snapped.x;
                 posY = snapped.y;
                 clearGuideLines(ctx);
             }
 
-            const inStreet = isAlongStreet(posX, posY, w);
             await deps.api.apiCreatePlacement(
                 {
                     shape_type: shapeType,
-                    layout_item_id: layoutItemId,
-                    display_text: displayText,
+                    display_text: '',
                     color_theme: color,
                     pos_x: Math.round(posX * 100) / 100,
                     pos_y: Math.round(posY * 100) / 100,
                     width: w,
                     height: h,
                     rotation: 0,
-                    is_rotation_locked: inStreet,
+                    is_rotation_locked: false,
                 },
                 true,
             );
@@ -729,5 +1066,6 @@ export function createInteractions(ctx, deps) {
         alignSelected,
         bindPaletteItem,
         bindInteractionEvents,
+        handleInitialUrlIntent,
     };
 }

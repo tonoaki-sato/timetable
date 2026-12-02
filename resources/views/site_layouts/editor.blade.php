@@ -26,6 +26,10 @@
             </x-slot:breadcrumbs>
 
             <x-slot:actions>
+                <x-ui.button variant="header-action" :href="route('timetables.layouts.index', $timetable)">
+                    <span>📋</span>
+                    <span>配置一覧・集計</span>
+                </x-ui.button>
                 <x-ui.button variant="header-action" id="btn-export-pdf" :href="route('timetables.site-maps.pdf', $timetable)">
                     <span>📥</span>
                     <span>PDFダウンロード (A3 1/400)</span>
@@ -43,6 +47,7 @@
             data-svg-url="{{ asset($siteBaseMap->svg_path) }}"
             data-scale-ratio="{{ $siteBaseMap->scale_ratio }}"
             data-viewbox="{{ $siteBaseMap->viewbox }}"
+            data-layouts-index-url="{{ route('timetables.layouts.index', $timetable) }}"
             data-store-url="{{ route('timetables.site-maps.placements.store', $timetable) }}"
             data-bulk-url="{{ route('timetables.site-maps.placements.bulk-update', $timetable) }}"
             data-placements-url="{{ route('timetables.site-maps.placements.index', $timetable) }}"
@@ -62,7 +67,9 @@
 
                 @include('site_layouts.partials.editor-left-pane', [
                 'layoutItems' => $layoutItems,
-                'iconDefinitions' => $iconDefinitions,
+                'layoutAreas' => $layoutAreas,
+                'layoutItemsMeta' => $layoutItemsMeta,
+                'auxiliaryIconDefinitions' => $auxiliaryIconDefinitions,
                 'siteBaseMap' => $siteBaseMap,
                 ])
 
@@ -114,7 +121,7 @@
                 </main>
 
                 @include('site_layouts.partials.editor-inspector-pane', [
-                'layoutItems' => $layoutItems,
+                'iconDefinitions' => $iconDefinitions,
                 ])
             </div>
         </div>
@@ -125,7 +132,7 @@
     {{-- 初期配置データの安全な埋め込み (JSON) --}}
     <div id="initial-placements-data" class="hidden" data-json="{{ json_encode($placements) }}"></div>
     <div id="icon-definitions-data" class="hidden" data-json="{{ json_encode($iconDefinitions) }}"></div>
-    <div id="layout-items-data" class="hidden" data-json="{{ json_encode($layoutItems) }}"></div>
+    <div id="layout-items-meta-data" class="hidden" data-json="{{ json_encode($layoutItemsMeta) }}"></div>
 
     {{-- 厳格な CSP 対応: 専用スクリプトをスロット末尾で @vite 経由読み込み --}}
     @vite(['resources/js/site-layout-editor.js'])
