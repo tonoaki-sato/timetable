@@ -8,6 +8,7 @@ use App\Models\EquipmentRentalPrice;
 use App\Repositories\Contracts\EquipmentRepositoryInterface;
 use App\Repositories\Contracts\LocationRepositoryInterface;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class EquipmentService
 {
@@ -158,10 +159,30 @@ class EquipmentService
     }
 
     /**
-     * 資機材の削除
+     * 資機材の削除（現場配置・ござ市貸出品・システム算定連動対象は削除保護）
+     *
+     * @throws ValidationException
      */
     public function deleteEquipment(Equipment $equipment): bool
     {
+        if (in_array((string) $equipment->code, Equipment::systemCalculationCodes(), true)) {
+            throw ValidationException::withMessages([
+                'equipment' => ['カラーコーン配置図・消火器算定と連動する標準資機材のため削除できません。'],
+            ]);
+        }
+
+        if ($equipment->layoutItemEquipments()->exists()) {
+            throw ValidationException::withMessages([
+                'equipment' => ['この資機材は現場配置計画のブース・設備で使用中のため削除できません。先に配置計画から紐づけを解除してください。'],
+            ]);
+        }
+
+        if ($equipment->gozaRentalItems()->exists()) {
+            throw ValidationException::withMessages([
+                'equipment' => ['この資機材はござ市貸出品マスターで参照中のため削除できません。'],
+            ]);
+        }
+
         return $this->equipmentRepository->delete($equipment);
     }
 }

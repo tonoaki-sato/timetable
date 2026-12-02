@@ -116,6 +116,20 @@ class SiteMapPlacementSeederTest extends TestCase
             'shape_type' => 'tent_2x15_horiz',
             'color_theme' => 'black',
         ]);
+
+        // 給水設備表示ラベルの検証（2027-10-10 は W-01 が1件・水が4件、2026-10-11 は水が5件）
+        $this->assertSame(1, SiteMapPlacement::where('timetable_id', $timetable2027->id)
+            ->where('shape_type', 'water_supply')
+            ->where('display_text', 'W-01')
+            ->count());
+        $this->assertSame(4, SiteMapPlacement::where('timetable_id', $timetable2027->id)
+            ->where('shape_type', 'water_supply')
+            ->where('display_text', '水')
+            ->count());
+        $this->assertSame(5, SiteMapPlacement::where('timetable_id', $timetable2026->id)
+            ->where('shape_type', 'water_supply')
+            ->where('display_text', '水')
+            ->count());
     }
 
     /**

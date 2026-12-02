@@ -71,15 +71,14 @@ class LogisticsOperationItem extends Model
      */
     public function formattedQuantity(): string
     {
-        $prefix = $this->equipment?->is_approximate_quantity ? '約' : '';
         $unit = $this->unit ?? $this->equipment?->unit ?? '';
 
         if ($this->quantity !== null && filled($this->quantity_note)) {
-            return "{$prefix}{$this->quantity}{$unit}（{$this->quantity_note}）";
+            return "{$this->quantity}{$unit}（{$this->quantity_note}）";
         }
 
         if ($this->quantity !== null) {
-            return "{$prefix}{$this->quantity}{$unit}";
+            return "{$this->quantity}{$unit}";
         }
 
         if (filled($this->quantity_note)) {

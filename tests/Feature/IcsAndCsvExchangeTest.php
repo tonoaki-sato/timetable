@@ -159,7 +159,6 @@ class IcsAndCsvExchangeTest extends TestCase
             'specification' => '=SPEC_FORMULA',
             'type' => 'committee',
             'checkout_rule' => EquipmentCheckoutRule::PermissionRequired->value,
-            'quantity' => 12,
             'unit' => '個',
             'storage_location_id' => $banshoWarehouse->id,
             'created_by' => $this->admin->id,
@@ -169,17 +168,17 @@ class IcsAndCsvExchangeTest extends TestCase
         $exportRes->assertStatus(200);
         $csvOutput = $exportRes->streamedContent();
         $this->assertStringStartsWith("\xEF\xBB\xBF", $csvOutput);
-        $this->assertStringContainsString('ID,備品名,規格・寸法,区分,持ち出しルール,保有数量,単位,概数フラグ,定常保管場所,備考', $csvOutput);
+        $this->assertStringContainsString('ID,備品名,規格・寸法,区分,持ち出しルール,単位,定常保管場所,備考', $csvOutput);
         $this->assertStringContainsString("'@式テスト機材", $csvOutput);
         $this->assertStringContainsString("'=SPEC_FORMULA", $csvOutput);
         $this->assertStringContainsString('実行委員会管理（自前保有）', $csvOutput);
         $this->assertStringContainsString('本陣許可制', $csvOutput);
         $this->assertStringContainsString('番所倉庫', $csvOutput);
 
-        // 日本語表記・内部キー混在の正常CSVインポート（10列・レンタルは数量99指定でもnull正規化）
-        $validCsv = "ID,備品名,規格・寸法,区分,持ち出しルール,保有数量,単位,概数フラグ,定常保管場所,備考\n"
-            .",CSV登録テント,1.5k×2k,イベント会社レンタル,班長限定,,張,0,番所倉庫,業者搬入\n"
-            .",CSV登録コーン,,committee,free,30,本,1,番所地下倉庫,予備分\n";
+        // 日本語表記・内部キー混在の正常CSVインポート（8列）
+        $validCsv = "ID,備品名,規格・寸法,区分,持ち出しルール,単位,定常保管場所,備考\n"
+            .",CSV登録テント,1.5k×2k,イベント会社レンタル,班長限定,張,番所倉庫,業者搬入\n"
+            .",CSV登録コーン,,committee,free,本,番所地下倉庫,予備分\n";
         $validFile = UploadedFile::fake()->createWithContent('equipments.csv', $validCsv);
 
         // 一般ユーザー (userロール) には作成権限がないため 403
@@ -198,8 +197,6 @@ class IcsAndCsvExchangeTest extends TestCase
             'specification' => '1.5k×2k',
             'type' => 'rental',
             'checkout_rule' => 'leader_only',
-            'quantity' => null,
-            'is_approximate_quantity' => false,
             'storage_location_id' => null, // rentalは定常保管場所をnull正規化
         ]);
         $this->assertDatabaseHas('equipments', [
@@ -207,33 +204,31 @@ class IcsAndCsvExchangeTest extends TestCase
             'specification' => null,
             'type' => 'committee',
             'checkout_rule' => 'free',
-            'quantity' => 30,
-            'is_approximate_quantity' => true,
             'storage_location_id' => $banshoUnderground->id,
         ]);
 
-        // 列数不足（旧9列形式）はエラーとして拒否されること
-        $shortColCsv = "ID,備品名,区分,持ち出しルール,基準数量,単位,概数フラグ,定常保管場所,備考\n"
-            .",旧形式資材,committee,free,5,個,0,番所倉庫,\n";
+        // 列数不足（旧10列形式）はエラーとして拒否されること
+        $legacyColCsv = "ID,備品名,規格・寸法,区分,持ち出しルール,保有数量,単位,概数フラグ,定常保管場所,備考\n"
+            .",旧形式資材,,committee,free,5,個,0,番所倉庫,\n";
         $this->actingAs($this->admin)->post(route('equipments.import-csv'), [
-            'csv_file' => UploadedFile::fake()->createWithContent('equipments_short.csv', $shortColCsv),
+            'csv_file' => UploadedFile::fake()->createWithContent('equipments_short.csv', $legacyColCsv),
         ])->assertSessionHasErrors('csv_file');
         $this->assertDatabaseMissing('equipments', ['name' => '旧形式資材']);
 
         // 未登録の拠点名を含むCSVはバリデーションエラーとなり全体ロールバックされること
-        $unknownLocationCsv = "ID,備品名,規格・寸法,区分,持ち出しルール,保有数量,単位,概数フラグ,定常保管場所,備考\n"
-            .",ロールバック予定機材,,committee,free,10,個,0,番所倉庫,\n"
-            .",未登録拠点機材,,committee,free,5,個,0,存在しない倉庫,\n";
+        $unknownLocationCsv = "ID,備品名,規格・寸法,区分,持ち出しルール,単位,定常保管場所,備考\n"
+            .",ロールバック予定機材,,committee,free,個,番所倉庫,\n"
+            .",未登録拠点機材,,committee,free,個,存在しない倉庫,\n";
         $unknownLocationRes = $this->actingAs($this->admin)->post(route('equipments.import-csv'), [
             'csv_file' => UploadedFile::fake()->createWithContent('equipments_unknown_loc.csv', $unknownLocationCsv),
         ]);
         $unknownLocationRes->assertSessionHasErrors('csv_file');
         $this->assertDatabaseMissing('equipments', ['name' => 'ロールバック予定機材']);
 
-        // 自前保有の数量エラー行を含む場合は全体ロールバック
-        $invalidCsv = "ID,備品名,規格・寸法,区分,持ち出しルール,保有数量,単位,概数フラグ,定常保管場所,備考\n"
-            .",ロールバック予定機材,,committee,free,10,個,0,番所倉庫,\n"
-            .",数量不正機材,,committee,free,0,個,0,番所倉庫,\n";
+        // 区分不正行を含む場合は全体ロールバック
+        $invalidCsv = "ID,備品名,規格・寸法,区分,持ち出しルール,単位,定常保管場所,備考\n"
+            .",ロールバック予定機材,,committee,free,個,番所倉庫,\n"
+            .",区分不正機材,,invalid_type,free,個,番所倉庫,\n";
         $errorRes = $this->actingAs($this->admin)->post(route('equipments.import-csv'), [
             'csv_file' => UploadedFile::fake()->createWithContent('equipments_invalid.csv', $invalidCsv),
         ]);

@@ -17,7 +17,7 @@ function initEquipmentDetailModal() {
     const nameEl = document.getElementById('detail-equipment-name');
     const specEl = document.getElementById('detail-equipment-specification');
     const typeEl = document.getElementById('detail-equipment-type');
-    const quantityEl = document.getElementById('detail-equipment-quantity');
+    const unitEl = document.getElementById('detail-equipment-unit');
     const ruleEl = document.getElementById('detail-equipment-checkout-rule');
     const storageEl = document.getElementById('detail-equipment-storage');
     const descriptionEl = document.getElementById('detail-equipment-description');
@@ -44,8 +44,8 @@ function initEquipmentDetailModal() {
             typeEl.className = `inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border mt-0.5 ${payload.type_badge_classes || 'bg-slate-100 text-slate-700 border-slate-200'}`;
         }
 
-        if (quantityEl) {
-            quantityEl.textContent = payload.formatted_quantity || (payload.unit ? `—（単位: ${payload.unit}）` : '—');
+        if (unitEl) {
+            unitEl.textContent = payload.unit || '—';
         }
 
         if (ruleEl) {
@@ -177,15 +177,9 @@ function initEquipmentFormModal() {
     const nameInput = document.getElementById('equipment_name');
     const codeInput = document.getElementById('equipment_code');
     const categorySelect = document.getElementById('equipment_category');
-    const purchasableCheckbox = document.getElementById('equipment_is_purchasable_on_shortage');
     const specInput = document.getElementById('equipment_specification');
     const typeSelect = document.getElementById('equipment_type');
-    const quantityInput = document.getElementById('equipment_quantity');
-    const quantityWrapper = document.getElementById('quantity-input-wrapper');
     const unitInput = document.getElementById('equipment_unit');
-    const approxCheckbox = document.getElementById('equipment_is_approximate_quantity');
-    const approxWrapper = document.getElementById('approx-quantity-wrapper');
-    const rentalQuantityNotice = document.getElementById('rental-quantity-notice');
     const checkoutRuleSelect = document.getElementById('equipment_checkout_rule');
     const storageSelect = document.getElementById('storage_location_id');
     const storageField = document.getElementById('storage-location-field');
@@ -207,15 +201,6 @@ function initEquipmentFormModal() {
         if (storageSelect) {
             storageSelect.disabled = isRental;
         }
-        if (quantityWrapper) {
-            quantityWrapper.classList.toggle('hidden', isRental);
-        }
-        if (approxWrapper) {
-            approxWrapper.classList.toggle('hidden', isRental);
-        }
-        if (rentalQuantityNotice) {
-            rentalQuantityNotice.classList.toggle('hidden', !isRental);
-        }
         if (rentalPriceFields) {
             rentalPriceFields.classList.toggle('hidden', !isRental);
         }
@@ -227,19 +212,6 @@ function initEquipmentFormModal() {
         }
         if (rentalRevisionNoteInput) {
             rentalRevisionNoteInput.disabled = !isRental;
-        }
-        if (quantityInput) {
-            quantityInput.disabled = isRental;
-            quantityInput.required = !isRental;
-            if (!isRental && quantityInput.value === '') {
-                quantityInput.value = '1';
-            }
-        }
-        if (approxCheckbox) {
-            approxCheckbox.disabled = isRental;
-        }
-        if (purchasableCheckbox) {
-            purchasableCheckbox.disabled = isRental;
         }
     };
 
@@ -291,12 +263,9 @@ function initEquipmentFormModal() {
             if (nameInput) nameInput.value = '';
             if (codeInput) codeInput.value = '';
             if (categorySelect) categorySelect.value = 'other';
-            if (purchasableCheckbox) purchasableCheckbox.checked = false;
             if (specInput) specInput.value = '';
             if (typeSelect) typeSelect.value = 'committee';
-            if (quantityInput) quantityInput.value = '1';
             if (unitInput) unitInput.value = '個';
-            if (approxCheckbox) approxCheckbox.checked = false;
             if (checkoutRuleSelect) checkoutRuleSelect.value = 'free';
             if (storageSelect) storageSelect.value = '';
             if (rentalUnitPriceInput) rentalUnitPriceInput.value = '';
@@ -334,16 +303,9 @@ function initEquipmentFormModal() {
             if (nameInput) nameInput.value = payload.name || '';
             if (codeInput) codeInput.value = payload.code || '';
             if (categorySelect) categorySelect.value = payload.category || 'other';
-            if (purchasableCheckbox) purchasableCheckbox.checked = Boolean(payload.is_purchasable_on_shortage);
             if (specInput) specInput.value = payload.specification || '';
             if (typeSelect) typeSelect.value = equipmentType;
-            if (quantityInput) {
-                quantityInput.value = payload.quantity !== null && payload.quantity !== undefined
-                    ? String(payload.quantity)
-                    : '';
-            }
             if (unitInput) unitInput.value = payload.unit || '個';
-            if (approxCheckbox) approxCheckbox.checked = Boolean(payload.is_approximate_quantity);
             if (checkoutRuleSelect) checkoutRuleSelect.value = payload.checkout_rule || 'free';
             if (rentalUnitPriceInput) {
                 rentalUnitPriceInput.value = payload.rental_unit_price !== null && payload.rental_unit_price !== undefined

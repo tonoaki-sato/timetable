@@ -30,8 +30,6 @@ class UpdateEquipmentRequest extends FormRequest
     {
         $merged = [
             'category' => $this->input('category', EquipmentCategory::Other->value) ?: EquipmentCategory::Other->value,
-            'is_approximate_quantity' => $this->boolean('is_approximate_quantity'),
-            'is_purchasable_on_shortage' => $this->boolean('is_purchasable_on_shortage'),
             'checkout_rule' => $this->input('checkout_rule', 'free') ?: 'free',
         ];
 
@@ -47,14 +45,7 @@ class UpdateEquipmentRequest extends FormRequest
             $merged['specification'] = $trimmedSpecification === '' ? null : $trimmedSpecification;
         }
 
-        if ($this->input('quantity') === '') {
-            $merged['quantity'] = null;
-        }
-
         if ($this->input('type') === 'rental') {
-            $merged['quantity'] = null;
-            $merged['is_approximate_quantity'] = false;
-            $merged['is_purchasable_on_shortage'] = false;
             $merged['storage_location_id'] = null;
 
             $rawPrice = $this->input('rental_unit_price');

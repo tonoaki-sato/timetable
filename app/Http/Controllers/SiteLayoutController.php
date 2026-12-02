@@ -42,6 +42,7 @@ class SiteLayoutController extends Controller
         $summary = $this->siteLayoutService->getSummary($map, $areas, $baseMap);
         $areaCounts = $this->siteLayoutService->getAreaItemCounts($map);
         $gozaApplications = $this->siteLayoutService->getGozaApplicationsForSelect($timetable);
+        $masterEquipments = $this->siteLayoutService->getEquipmentsForSelect();
         $nextCodeSuggestions = $this->siteLayoutService->getNextCodeSuggestions($map, $areas);
         $unassignedApprovedAppsCount = $this->siteLayoutService->getUnassignedApprovedApplicationsCount($timetable, $map);
         $placementValidation = $this->placementValidationService->validateForTimetable($timetable);
@@ -65,6 +66,7 @@ class SiteLayoutController extends Controller
             'facilityTypes' => FacilityType::cases(),
             'fireUsageTypes' => GozaFireUsageType::cases(),
             'gozaApplications' => $gozaApplications,
+            'masterEquipments' => $masterEquipments,
             'nextCodeSuggestions' => $nextCodeSuggestions,
             'unassignedApprovedAppsCount' => $unassignedApprovedAppsCount,
             'placementValidation' => $placementValidation,

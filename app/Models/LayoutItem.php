@@ -103,6 +103,14 @@ class LayoutItem extends Model
     }
 
     /**
+     * 使用資機材明細とのリレーション（マスター資機材紐づけ）
+     */
+    public function equipments(): HasMany
+    {
+        return $this->hasMany(LayoutItemEquipment::class, 'layout_item_id')->orderBy('id');
+    }
+
+    /**
      * 出店ブースかどうかの判定
      */
     public function isBooth(): bool

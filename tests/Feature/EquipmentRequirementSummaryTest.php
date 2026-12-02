@@ -1,0 +1,496 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Actions\Equipment\DownloadEquipmentRequirementsPdfAction;
+use App\DTOs\WorkspaceContextDTO;
+use App\Enums\BoothCategory;
+use App\Enums\BoothType;
+use App\Enums\EquipmentCategory;
+use App\Enums\FacilityType;
+use App\Enums\Goza\GozaApplicationStatus;
+use App\Enums\LayoutItemStatus;
+use App\Enums\LayoutItemType;
+use App\Enums\WorkspaceMode;
+use App\Models\ConeMapBar;
+use App\Models\ConeMapBarricade;
+use App\Models\ConeMapCone;
+use App\Models\Equipment;
+use App\Models\EquipmentRentalPrice;
+use App\Models\FestivalEdition;
+use App\Models\GozaApplication;
+use App\Models\GozaExtinguisherAllocation;
+use App\Models\GozaRentalItem;
+use App\Models\LayoutArea;
+use App\Models\LayoutItem;
+use App\Models\LayoutItemEquipment;
+use App\Models\LayoutMap;
+use App\Models\Location;
+use App\Models\SiteBaseMap;
+use App\Models\Timetable;
+use App\Models\User;
+use App\Models\Vendor;
+use App\Services\EquipmentRequirementAggregationService;
+use App\Services\ReadinessChecklistService;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class EquipmentRequirementSummaryTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected User $admin;
+
+    protected User $viewer;
+
+    protected FestivalEdition $edition2026;
+
+    protected FestivalEdition $edition2027;
+
+    protected Timetable $day1;
+
+    protected Timetable $day2;
+
+    protected Timetable $edition2027Day1;
+
+    protected Equipment $pipeTent;
+
+    protected Equipment $foldingTable;
+
+    protected Equipment $gozaWeight;
+
+    protected Equipment $cone;
+
+    protected Equipment $coneWeight;
+
+    protected Equipment $coneBar;
+
+    protected Equipment $barricadeA;
+
+    protected Equipment $extinguisher;
+
+    protected Equipment $unusedEquip;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $this->viewer = User::factory()->create(['role' => 'viewer', 'is_active' => true]);
+
+        $this->edition2026 = FestivalEdition::factory()->create([
+            'year' => 2026,
+            'edition_number' => 10,
+            'name' => '2026年 宿場まつり',
+            'status' => 'open',
+        ]);
+        $this->edition2027 = FestivalEdition::factory()->create([
+            'year' => 2027,
+            'edition_number' => 11,
+            'name' => '2027年 宿場まつり',
+            'status' => 'draft',
+        ]);
+
+        $baseMap = SiteBaseMap::factory()->asDefault()->create();
+
+        $this->day1 = Timetable::factory()->create([
+            'festival_edition_id' => $this->edition2026->id,
+            'site_base_map_id' => $baseMap->id,
+            'name' => '本祭1日目',
+            'target_date' => '2026-10-17',
+        ]);
+        $this->day2 = Timetable::factory()->create([
+            'festival_edition_id' => $this->edition2026->id,
+            'site_base_map_id' => $baseMap->id,
+            'name' => '本祭2日目',
+            'target_date' => '2026-10-18',
+        ]);
+        $this->edition2027Day1 = Timetable::factory()->create([
+            'festival_edition_id' => $this->edition2027->id,
+            'site_base_map_id' => $baseMap->id,
+            'name' => '2027本祭1日目',
+            'target_date' => '2027-10-16',
+        ]);
+
+        $warehouse = Location::factory()->create(['name' => '番所地下倉庫']);
+
+        $this->pipeTent = Equipment::factory()->rental()->create([
+            'code' => 'EQ-TENT',
+            'name' => '=テスト大型テント',
+            'specification' => '2K×3K',
+            'category' => EquipmentCategory::PipeTent->value,
+            'unit' => '張',
+            'display_order' => 10,
+        ]);
+        EquipmentRentalPrice::create([
+            'equipment_id' => $this->pipeTent->id,
+            'unit_price' => 10000,
+            'revised_at' => '2026-06-01',
+            'created_by' => $this->admin->id,
+        ]);
+
+        $this->foldingTable = Equipment::factory()->rental()->create([
+            'code' => 'EQ-TABLE',
+            'name' => '折りたたみ長机',
+            'specification' => '1800x450',
+            'category' => EquipmentCategory::GozaTable->value,
+            'unit' => '台',
+            'display_order' => 20,
+        ]);
+        EquipmentRentalPrice::create([
+            'equipment_id' => $this->foldingTable->id,
+            'unit_price' => 1500,
+            'revised_at' => '2026-06-01',
+            'created_by' => $this->admin->id,
+        ]);
+
+        $this->gozaWeight = Equipment::factory()->committee()->create([
+            'code' => 'goza_weight',
+            'name' => 'タープ用ウエイト',
+            'category' => EquipmentCategory::GozaWeight->value,
+            'unit' => '個',
+            'storage_location_id' => $warehouse->id,
+            'display_order' => 30,
+        ]);
+
+        $this->cone = Equipment::factory()->committee()->create([
+            'code' => Equipment::CODE_SAFETY_CONE,
+            'name' => 'カラーコーン',
+            'category' => EquipmentCategory::Safety->value,
+            'unit' => '個',
+            'storage_location_id' => $warehouse->id,
+            'display_order' => 40,
+        ]);
+        $this->coneWeight = Equipment::factory()->committee()->create([
+            'code' => Equipment::CODE_SAFETY_CONE_WEIGHT,
+            'name' => 'カラーコーン用ウエイト',
+            'category' => EquipmentCategory::Safety->value,
+            'unit' => '個',
+            'storage_location_id' => $warehouse->id,
+            'display_order' => 50,
+        ]);
+        $this->coneBar = Equipment::factory()->committee()->create([
+            'code' => Equipment::CODE_SAFETY_CONE_BAR,
+            'name' => 'コーンバー',
+            'category' => EquipmentCategory::Safety->value,
+            'unit' => '本',
+            'storage_location_id' => $warehouse->id,
+            'display_order' => 60,
+        ]);
+        $this->barricadeA = Equipment::factory()->committee()->create([
+            'code' => Equipment::CODE_SAFETY_BARRICADE_A,
+            'name' => 'A型バリケード',
+            'category' => EquipmentCategory::Safety->value,
+            'unit' => '台',
+            'storage_location_id' => $warehouse->id,
+            'display_order' => 70,
+        ]);
+        $this->extinguisher = Equipment::factory()->committee()->create([
+            'code' => Equipment::CODE_SAFETY_EXTINGUISHER,
+            'name' => '消火器（業務用10型）',
+            'category' => EquipmentCategory::Safety->value,
+            'unit' => '本',
+            'storage_location_id' => $warehouse->id,
+            'display_order' => 80,
+        ]);
+        $this->unusedEquip = Equipment::factory()->committee()->create([
+            'code' => 'EQ-UNUSED',
+            'name' => '未使用予備資材',
+            'category' => EquipmentCategory::Other->value,
+            'unit' => '個',
+            'storage_location_id' => $warehouse->id,
+            'display_order' => 90,
+        ]);
+
+        // ござ市貸出マスタ
+        $rentalTableItem = GozaRentalItem::factory()->create([
+            'equipment_id' => $this->foldingTable->id,
+            'name' => '長机',
+            'unit_pack_size' => 1,
+        ]);
+        $rentalWeightItem = GozaRentalItem::factory()->create([
+            'equipment_id' => $this->gozaWeight->id,
+            'name' => 'ウエイト',
+            'unit_pack_size' => 1,
+        ]);
+
+        $vendor = Vendor::factory()->create(['name' => 'テスト宿場商店']);
+
+        // 2026 確定ござ市申込（長机3, ウエイト10）
+        $approvedApp = GozaApplication::factory()->create([
+            'festival_edition_id' => $this->edition2026->id,
+            'vendor_id' => $vendor->id,
+            'status' => GozaApplicationStatus::Approved->value,
+        ]);
+        $approvedApp->equipments()->create([
+            'goza_rental_item_id' => $rentalTableItem->id,
+            'requested_qty' => 3,
+            'unit_price' => 1000,
+            'unit_pack_size' => 1,
+            'unit_label' => '台',
+            'subtotal_fee' => 3000,
+        ]);
+        $approvedApp->equipments()->create([
+            'goza_rental_item_id' => $rentalWeightItem->id,
+            'requested_qty' => 10,
+            'unit_price' => 500,
+            'unit_pack_size' => 1,
+            'unit_label' => '個',
+            'subtotal_fee' => 5000,
+        ]);
+
+        // 2026 未承認ござ市申込（集計対象外）
+        $pendingApp = GozaApplication::factory()->create([
+            'festival_edition_id' => $this->edition2026->id,
+            'vendor_id' => $vendor->id,
+            'status' => GozaApplicationStatus::Reviewing->value,
+        ]);
+        $pendingApp->equipments()->create([
+            'goza_rental_item_id' => $rentalTableItem->id,
+            'requested_qty' => 99,
+            'unit_price' => 1000,
+            'unit_pack_size' => 1,
+            'unit_label' => '台',
+            'subtotal_fee' => 99000,
+        ]);
+
+        // 2027 確定ござ市申込（回次分離検証用：長机15）
+        $app2027 = GozaApplication::factory()->create([
+            'festival_edition_id' => $this->edition2027->id,
+            'vendor_id' => $vendor->id,
+            'status' => GozaApplicationStatus::Approved->value,
+        ]);
+        $app2027->equipments()->create([
+            'goza_rental_item_id' => $rentalTableItem->id,
+            'requested_qty' => 15,
+            'unit_price' => 1000,
+            'unit_pack_size' => 1,
+            'unit_label' => '台',
+            'subtotal_fee' => 15000,
+        ]);
+
+        // 現場配置マップ
+        $area = LayoutArea::create(['name' => '本部エリア', 'display_order' => 1, 'is_active' => true]);
+        $mapDay1 = LayoutMap::create(['timetable_id' => $this->day1->id, 'name' => '1日目配置図']);
+        $mapDay2 = LayoutMap::create(['timetable_id' => $this->day2->id, 'name' => '2日目配置図']);
+
+        // Day1: ござ市連動ブース（直接DBに紐付けても非ござ市集計から除外されること）
+        $gozaBoothDay1 = LayoutItem::create([
+            'layout_map_id' => $mapDay1->id,
+            'layout_area_id' => $area->id,
+            'item_type' => LayoutItemType::Booth,
+            'code' => 'GZ-01',
+            'vendor_id' => $vendor->id,
+            'goza_application_id' => $approvedApp->id,
+            'name' => 'ござ市連動コマ',
+            'status' => LayoutItemStatus::Confirmed,
+            'booth_type' => BoothType::Tent->value,
+            'category' => BoothCategory::GozaGeneralGoods->value,
+        ]);
+        LayoutItemEquipment::create([
+            'layout_item_id' => $gozaBoothDay1->id,
+            'equipment_id' => $this->foldingTable->id,
+            'quantity' => 50,
+            'notes' => 'ござ市ブースは集計対象外',
+        ]);
+
+        // Day1: 非ござ市設備 HQ-01（テント4, 長机6, コーン2）
+        $hqDay1 = LayoutItem::create([
+            'layout_map_id' => $mapDay1->id,
+            'layout_area_id' => $area->id,
+            'item_type' => LayoutItemType::Facility,
+            'code' => 'HQ-01',
+            'name' => '実行委員会本部',
+            'status' => LayoutItemStatus::Confirmed,
+            'category' => FacilityType::Headquarters->value,
+            'booth_type' => BoothType::Tent->value,
+        ]);
+        LayoutItemEquipment::create(['layout_item_id' => $hqDay1->id, 'equipment_id' => $this->pipeTent->id, 'quantity' => 4, 'notes' => '本部2基＋救護2基']);
+        LayoutItemEquipment::create(['layout_item_id' => $hqDay1->id, 'equipment_id' => $this->foldingTable->id, 'quantity' => 6]);
+        LayoutItemEquipment::create(['layout_item_id' => $hqDay1->id, 'equipment_id' => $this->cone->id, 'quantity' => 2, 'notes' => '本部搬入口分']);
+
+        // Day2: 非ござ市設備 HQ-02（テント1, 長机1）
+        $hqDay2 = LayoutItem::create([
+            'layout_map_id' => $mapDay2->id,
+            'layout_area_id' => $area->id,
+            'item_type' => LayoutItemType::Facility,
+            'code' => 'HQ-02',
+            'name' => '2日目本部縮小',
+            'status' => LayoutItemStatus::Confirmed,
+            'category' => FacilityType::Headquarters->value,
+            'booth_type' => BoothType::Tent->value,
+        ]);
+        LayoutItemEquipment::create(['layout_item_id' => $hqDay2->id, 'equipment_id' => $this->pipeTent->id, 'quantity' => 1]);
+        LayoutItemEquipment::create(['layout_item_id' => $hqDay2->id, 'equipment_id' => $this->foldingTable->id, 'quantity' => 1]);
+
+        // Day1 コーン配置図（コーン3・ウエイト3 + バー2 + A型バリケード1）=> Day1コーン計=ブース2+図面3=5, ウエイト=3
+        $d1c1 = ConeMapCone::create(['timetable_id' => $this->day1->id, 'site_base_map_id' => $baseMap->id, 'pos_x' => 100, 'pos_y' => 100]);
+        $d1c2 = ConeMapCone::create(['timetable_id' => $this->day1->id, 'site_base_map_id' => $baseMap->id, 'pos_x' => 120, 'pos_y' => 100]);
+        $d1c3 = ConeMapCone::create(['timetable_id' => $this->day1->id, 'site_base_map_id' => $baseMap->id, 'pos_x' => 140, 'pos_y' => 100]);
+        ConeMapBar::create(['timetable_id' => $this->day1->id, 'site_base_map_id' => $baseMap->id, 'start_cone_id' => $d1c1->id, 'end_cone_id' => $d1c2->id]);
+        ConeMapBar::create(['timetable_id' => $this->day1->id, 'site_base_map_id' => $baseMap->id, 'start_cone_id' => $d1c2->id, 'end_cone_id' => $d1c3->id]);
+        ConeMapBarricade::create(['timetable_id' => $this->day1->id, 'site_base_map_id' => $baseMap->id, 'barricade_type' => 'type_a', 'pos_x' => 200, 'pos_y' => 200]);
+
+        // Day2 コーン配置図（コーン6・ウエイト6）=> Day2コーン計=図面6 > Day1計5, ウエイト=6 > Day1の3
+        for ($i = 0; $i < 6; $i++) {
+            ConeMapCone::create(['timetable_id' => $this->day2->id, 'site_base_map_id' => $baseMap->id, 'pos_x' => 100 + $i * 10, 'pos_y' => 200]);
+        }
+
+        // 消火器（Day1=2本, Day2=5本 => ピーク5本）
+        for ($i = 1; $i <= 2; $i++) {
+            GozaExtinguisherAllocation::factory()->create(['timetable_id' => $this->day1->id, 'extinguisher_code' => "EX-D1-{$i}"]);
+        }
+        for ($i = 1; $i <= 5; $i++) {
+            GozaExtinguisherAllocation::factory()->create(['timetable_id' => $this->day2->id, 'extinguisher_code' => "EX-D2-{$i}"]);
+        }
+    }
+
+    public function test_aggregates_goza_booths_cone_map_and_extinguishers_across_editions_without_double_counting(): void
+    {
+        $service = app(EquipmentRequirementAggregationService::class);
+        $result2026 = $service->aggregateForEdition($this->edition2026);
+
+        $all2026 = collect(array_merge($result2026['committee_items'], $result2026['rental_items'], $result2026['personal_items']))
+            ->keyBy('equipmentId');
+
+        // 長机 = ござ市確定3 + max(Day1:6, Day2:1) = 9（未承認99・ござ市連動コマ50は除外）
+        $tableDto = $all2026->get($this->foldingTable->id);
+        $this->assertNotNull($tableDto);
+        $this->assertSame(3, $tableDto->gozaQuantity);
+        $this->assertSame(6, $tableDto->boothPeakQuantity);
+        $this->assertSame(9, $tableDto->totalRequiredQuantity);
+        $this->assertSame(9 * 1500, $tableDto->estimatedRentalSubtotal);
+
+        // パイプテント = 0 + max(Day1:4, Day2:1) = 4
+        $tentDto = $all2026->get($this->pipeTent->id);
+        $this->assertSame(4, $tentDto->totalRequiredQuantity);
+        $this->assertSame(4 * 10000, $tentDto->estimatedRentalSubtotal);
+
+        // タープウエイト = 10 + 0 = 10
+        $this->assertSame(10, $all2026->get($this->gozaWeight->id)->totalRequiredQuantity);
+
+        // カラーコーン = 0 + max(Day1: 2+3=5, Day2: 0+6=6) = 6（日別合計のピーク比較で重複合算しない）
+        $coneDto = $all2026->get($this->cone->id);
+        $this->assertSame(6, $coneDto->totalRequiredQuantity);
+
+        // カラーコーン用ウエイト = max(Day1: 3, Day2: 6) = 6
+        $this->assertSame(6, $all2026->get($this->coneWeight->id)->totalRequiredQuantity);
+        // コーンバー = max(Day1: 2, Day2: 0) = 2
+        $this->assertSame(2, $all2026->get($this->coneBar->id)->totalRequiredQuantity);
+        // A型バリケード = max(Day1: 1, Day2: 0) = 1
+        $this->assertSame(1, $all2026->get($this->barricadeA->id)->totalRequiredQuantity);
+        // 消火器 = max(Day1: 2, Day2: 5) = 5
+        $this->assertSame(5, $all2026->get($this->extinguisher->id)->totalRequiredQuantity);
+
+        // サマリー（2026）：実行委員会管理6品目(ウエイト10+コーン6+コーンウエイト6+バー2+A型1+消火器5=30点)、レンタル2品目(テント4+長机9=13点)
+        $this->assertSame(8, $result2026['summary']->totalRequiredItemCount);
+        $this->assertSame(43, $result2026['summary']->totalRequiredQuantity);
+        $this->assertSame(4 * 10000 + 9 * 1500, $result2026['summary']->rentalEstimatedSubtotalExclTax);
+
+        // 2027開催回次は独立集計（長机15のみ）
+        $result2027 = $service->aggregateForEdition($this->edition2027);
+        $all2027 = collect(array_merge($result2027['committee_items'], $result2027['rental_items'], $result2027['personal_items']))
+            ->keyBy('equipmentId');
+        $this->assertSame(15, $all2027->get($this->foldingTable->id)->totalRequiredQuantity);
+        $this->assertSame(0, $all2027->get($this->pipeTent->id)->totalRequiredQuantity);
+
+        // 画面表示・フィルタ（only_needed=1）・CSP検証
+        $res = $this->actingAs($this->viewer)
+            ->get(route('equipments.requirements.index', ['festival_edition_id' => $this->edition2026->id]));
+        $res->assertStatus(200);
+        $res->assertSee('年次 資機材必要数一覧');
+        $res->assertSee('=テスト大型テント');
+        $res->assertSee('未使用予備資材');
+        $res->assertSee('9 台');
+
+        $filteredRes = $this->actingAs($this->viewer)
+            ->get(route('equipments.requirements.index', [
+                'festival_edition_id' => $this->edition2026->id,
+                'only_needed' => 1,
+            ]));
+        $filteredRes->assertStatus(200);
+        $filteredRes->assertSee('=テスト大型テント');
+        $filteredRes->assertDontSee('未使用予備資材');
+
+        $content = (string) $filteredRes->getContent();
+        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*(?:\bsrc=|\bnonce=))[^>]*>/i', $content);
+        $this->assertDoesNotMatchRegularExpression('/\son[a-z]+=/i', $content);
+        $this->assertDoesNotMatchRegularExpression('/\sstyle=/i', $content);
+    }
+
+    public function test_requirements_csv_and_pdf_export_work_and_preserve_dompdf_margins(): void
+    {
+        // CSV エクスポート検証（BOM付き・数式インジェクション無害化・必要数量出力）
+        $csvRes = $this->actingAs($this->admin)
+            ->get(route('equipments.requirements.export-csv', ['festival_edition_id' => $this->edition2026->id]));
+        $csvRes->assertStatus(200);
+        $this->assertStringContainsString('text/csv', (string) $csvRes->headers->get('Content-Type'));
+        $csvBody = $csvRes->streamedContent();
+        $this->assertStringStartsWith("\xEF\xBB\xBF", $csvBody);
+        $this->assertStringContainsString("'=テスト大型テント", $csvBody);
+        $this->assertStringContainsString(',9,台,', $csvBody);
+
+        // PDF エクスポート検証
+        $pdfRes = $this->actingAs($this->admin)
+            ->get(route('equipments.requirements.export-pdf', ['festival_edition_id' => $this->edition2026->id]));
+        $pdfRes->assertStatus(200);
+        $this->assertSame('application/pdf', $pdfRes->headers->get('Content-Type'));
+        $this->assertStringStartsWith('%PDF-', (string) $pdfRes->getContent());
+
+        // DomPDF ページ余白（margin_top > 0）が保持されていること
+        $dompdf = app(DownloadEquipmentRequirementsPdfAction::class)->renderDompdf($this->edition2026);
+        $pageStyles = $dompdf->getCss()->get_page_styles();
+        $this->assertGreaterThan(0, (float) $pageStyles['base']->margin_top);
+    }
+
+    public function test_readiness_checklist_reflects_annual_equipment_requirements(): void
+    {
+        $checklistService = app(ReadinessChecklistService::class);
+
+        // 必要数ありの 2026 回次は ok
+        $ctx2026 = new WorkspaceContextDTO(
+            edition: $this->edition2026,
+            timetable: $this->day1,
+            mode: WorkspaceMode::Planning,
+            isAutoOperationsDay: false,
+            editions: new EloquentCollection([$this->edition2026]),
+            activeTimetables: new EloquentCollection([$this->day1, $this->day2]),
+            completedTimetables: new EloquentCollection,
+        );
+        $checklist2026 = $checklistService->evaluate($ctx2026);
+        $equipItem2026 = collect($checklist2026['items'])->firstWhere('key', 'equipments');
+        $this->assertNotNull($equipItem2026);
+        $this->assertSame('ok', $equipItem2026->status);
+        $this->assertSame(0, $equipItem2026->issueCount);
+        $this->assertStringContainsString('8品目・計 43点', $equipItem2026->summary);
+        $this->assertSame(
+            route('equipments.requirements.index', ['festival_edition_id' => $this->edition2026->id]),
+            $equipItem2026->actionUrl
+        );
+
+        // 資機材使用予定が0件の回次は warning
+        $emptyEdition = FestivalEdition::factory()->create(['year' => 2028, 'edition_number' => 12]);
+        $ctxEmpty = new WorkspaceContextDTO(
+            edition: $emptyEdition,
+            timetable: null,
+            mode: WorkspaceMode::Planning,
+            isAutoOperationsDay: false,
+            editions: new EloquentCollection([$emptyEdition]),
+            activeTimetables: new EloquentCollection,
+            completedTimetables: new EloquentCollection,
+        );
+        $checklistEmpty = $checklistService->evaluate($ctxEmpty);
+        $equipItemEmpty = collect($checklistEmpty['items'])->firstWhere('key', 'equipments');
+        $this->assertNotNull($equipItemEmpty);
+        $this->assertSame('warning', $equipItemEmpty->status);
+        $this->assertSame(1, $equipItemEmpty->issueCount);
+    }
+
+    public function test_unauthenticated_users_cannot_access_requirements_routes(): void
+    {
+        $this->get(route('equipments.requirements.index'))->assertRedirect(route('login'));
+        $this->get(route('equipments.requirements.export-csv', ['festival_edition_id' => $this->edition2026->id]))->assertRedirect(route('login'));
+        $this->get(route('equipments.requirements.export-pdf', ['festival_edition_id' => $this->edition2026->id]))->assertRedirect(route('login'));
+    }
+}

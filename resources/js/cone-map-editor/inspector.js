@@ -72,7 +72,6 @@ export function createConeMapInspector(ctx, deps) {
             sumBarricadesTypeA,
             sumBarricadesResinPipe,
             sumCalloutsCount,
-            inventoryList,
             colorBreakdown,
             leftCalloutCount,
         } = ctx.dom;
@@ -94,38 +93,6 @@ export function createConeMapInspector(ctx, deps) {
         if (sumBarricadesResinPipe) sumBarricadesResinPipe.textContent = `${resinCount}台`;
         if (sumCalloutsCount) sumCalloutsCount.textContent = `${calloutsCount}件`;
         if (leftCalloutCount) leftCalloutCount.textContent = String(calloutsCount);
-
-        if (inventoryList) {
-            inventoryList.innerHTML = '';
-            const inv = sum.inventory || {};
-            Object.values(inv).forEach((row) => {
-                const div = document.createElement('div');
-                div.className = row.is_over_stock
-                    ? 'flex items-center justify-between px-2 py-1 rounded bg-red-100 border border-red-300 text-red-900 font-bold'
-                    : 'flex items-center justify-between px-2 py-1 rounded bg-white border border-sky-100 text-slate-700';
-
-                const left = document.createElement('span');
-                left.className = 'truncate pr-1';
-                left.textContent = row.label;
-
-                const right = document.createElement('span');
-                right.className = 'font-mono shrink-0';
-                if (!row.registered) {
-                    right.textContent = `${row.used_quantity}${row.unit} (在庫未登録)`;
-                    right.className += ' text-slate-400';
-                } else {
-                    const approx = row.is_approximate ? '約' : '';
-                    const remText = row.is_over_stock
-                        ? `⚠️ ${Math.abs(row.remaining_quantity)}${row.unit}超過`
-                        : `残${row.remaining_quantity}${row.unit}`;
-                    right.textContent = `${row.used_quantity}/${approx}${row.stock_quantity}${row.unit} (${remText})`;
-                }
-
-                div.appendChild(left);
-                div.appendChild(right);
-                inventoryList.appendChild(div);
-            });
-        }
 
         if (colorBreakdown) {
             colorBreakdown.innerHTML = '';

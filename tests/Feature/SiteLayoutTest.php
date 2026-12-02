@@ -5,10 +5,15 @@ namespace Tests\Feature;
 use App\Enums\BoothCategory;
 use App\Enums\BoothType;
 use App\Enums\FacilityType;
+use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\LayoutItemStatus;
 use App\Enums\LayoutItemType;
+use App\Models\Equipment;
+use App\Models\FestivalEdition;
+use App\Models\GozaApplication;
 use App\Models\LayoutArea;
 use App\Models\LayoutItem;
+use App\Models\LayoutItemEquipment;
 use App\Models\LayoutMap;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMapPlacement;
@@ -592,6 +597,195 @@ class SiteLayoutTest extends TestCase
             'layout_item_id' => null,
             'shape_type' => 'area_note',
             'display_text' => '注記メモ',
+        ]);
+    }
+
+    /**
+     * 非ござ市のブース・設備でマスター資機材との紐付け登録・更新および一覧表示ができること
+     */
+    public function test_non_goza_item_equipments_can_be_stored_updated_and_rendered(): void
+    {
+        $tent = Equipment::factory()->rental()->create(['name' => '本部用パイプテント', 'unit' => '張']);
+        $table = Equipment::factory()->rental()->create(['name' => '会議用長机', 'unit' => '台']);
+
+        // 重複equipment_idはバリデーションエラーになること
+        $this->actingAs($this->user)
+            ->post(route('timetables.layouts.booths.store', $this->timetable), [
+                'item_type' => 'facility',
+                'code' => 'HQ-DUP',
+                'layout_area_id' => $this->areaPark->id,
+                'name' => '重複検証',
+                'category' => FacilityType::Headquarters->value,
+                'booth_type' => BoothType::Tent->value,
+                'status' => 'confirmed',
+                'equipments' => [
+                    ['equipment_id' => $tent->id, 'quantity' => 2],
+                    ['equipment_id' => $tent->id, 'quantity' => 1],
+                ],
+            ])
+            ->assertSessionHasErrors('equipments.1.equipment_id');
+
+        // 新規作成時に使用資機材を指定（空白行は自動除外）
+        $this->actingAs($this->user)
+            ->post(route('timetables.layouts.booths.store', $this->timetable), [
+                'item_type' => 'facility',
+                'code' => 'HQ-10',
+                'layout_area_id' => $this->areaPark->id,
+                'name' => '実行委員会本部テント',
+                'category' => FacilityType::Headquarters->value,
+                'booth_type' => BoothType::Tent->value,
+                'status' => 'confirmed',
+                'equipments' => [
+                    ['equipment_id' => $tent->id, 'quantity' => 3, 'notes' => '本部正面'],
+                    ['equipment_id' => '', 'quantity' => ''],
+                    ['equipment_id' => $table->id, 'quantity' => 4, 'notes' => ''],
+                ],
+            ])
+            ->assertRedirect();
+
+        $hq = LayoutItem::where('code', 'HQ-10')->firstOrFail();
+        $this->assertDatabaseHas('layout_item_equipments', [
+            'layout_item_id' => $hq->id,
+            'equipment_id' => $tent->id,
+            'quantity' => 3,
+        ]);
+        $this->assertDatabaseHas('layout_item_equipments', [
+            'layout_item_id' => $hq->id,
+            'equipment_id' => $table->id,
+            'quantity' => 4,
+        ]);
+
+        // 更新時に使用資機材を差し替え
+        $this->actingAs($this->user)
+            ->put(route('timetables.layouts.booths.update', [$this->timetable, $hq]), [
+                'item_type' => 'facility',
+                'code' => 'HQ-10',
+                'layout_area_id' => $this->areaPark->id,
+                'name' => '実行委員会本部テント',
+                'category' => FacilityType::Headquarters->value,
+                'booth_type' => BoothType::Tent->value,
+                'status' => 'confirmed',
+                'equipments' => [
+                    ['equipment_id' => $table->id, 'quantity' => 6, 'notes' => '増設'],
+                ],
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('layout_item_equipments', [
+            'layout_item_id' => $hq->id,
+            'equipment_id' => $tent->id,
+        ]);
+        $this->assertDatabaseHas('layout_item_equipments', [
+            'layout_item_id' => $hq->id,
+            'equipment_id' => $table->id,
+            'quantity' => 6,
+            'notes' => '増設',
+        ]);
+
+        // 一覧画面にマスター選択肢（masterEquipments）および使用資機材チップが描画されること
+        $indexRes = $this->actingAs($this->user)->get(route('timetables.layouts.index', $this->timetable));
+        $indexRes->assertStatus(200);
+        $indexRes->assertSee('本部用パイプテント');
+        $indexRes->assertSee('会議用長机');
+        $indexRes->assertSee('6台');
+    }
+
+    /**
+     * ござ市連動ブース（goza_application_id 設定時）は二重計上防止のため layout_item_equipments を保持しないこと
+     */
+    public function test_goza_linked_booth_never_stores_layout_item_equipments(): void
+    {
+        $edition = FestivalEdition::factory()->create();
+        $vendor = Vendor::factory()->create();
+        $app = GozaApplication::factory()->create([
+            'festival_edition_id' => $edition->id,
+            'vendor_id' => $vendor->id,
+            'status' => GozaApplicationStatus::Approved->value,
+        ]);
+        $equip = Equipment::factory()->rental()->create(['name' => '二重計上防止資材', 'unit' => '脚']);
+
+        // 1. 新規登録時に goza_application_id と同時に equipments を送っても保存されないこと
+        $this->actingAs($this->user)
+            ->post(route('timetables.layouts.booths.store', $this->timetable), [
+                'item_type' => 'booth',
+                'code' => 'GZ-01',
+                'layout_area_id' => $this->areaA->id,
+                'vendor_id' => $vendor->id,
+                'goza_application_id' => $app->id,
+                'name' => 'ござ市出店ブース',
+                'category' => BoothCategory::GozaGeneralGoods->value,
+                'booth_type' => BoothType::Tent->value,
+                'status' => 'confirmed',
+                'equipments' => [
+                    ['equipment_id' => $equip->id, 'quantity' => 5],
+                ],
+            ])
+            ->assertRedirect();
+
+        $gozaBooth = LayoutItem::where('code', 'GZ-01')->firstOrFail();
+        $this->assertSame(0, LayoutItemEquipment::where('layout_item_id', $gozaBooth->id)->count());
+
+        // 2. 既存非ござ市コマに資機材を登録後、goza_application_id を紐付けて更新すると既存資機材も削除されること
+        LayoutItemEquipment::create([
+            'layout_item_id' => $this->itemBoothB->id,
+            'equipment_id' => $equip->id,
+            'quantity' => 3,
+        ]);
+
+        $this->actingAs($this->user)
+            ->put(route('timetables.layouts.booths.update', [$this->timetable, $this->itemBoothB]), [
+                'item_type' => 'booth',
+                'code' => $this->itemBoothB->code,
+                'layout_area_id' => $this->areaA->id,
+                'vendor_id' => $vendor->id,
+                'goza_application_id' => $app->id,
+                'name' => '途中からござ市連動',
+                'category' => BoothCategory::GozaGeneralGoods->value,
+                'booth_type' => BoothType::Tent->value,
+                'status' => 'confirmed',
+                'equipments' => [
+                    ['equipment_id' => $equip->id, 'quantity' => 3],
+                ],
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(0, LayoutItemEquipment::where('layout_item_id', $this->itemBoothB->id)->count());
+    }
+
+    /**
+     * 別日程複製時に各コマの layout_item_equipments も新しい layout_item_id へ複製されること
+     */
+    public function test_copy_from_timetable_also_copies_layout_item_equipments(): void
+    {
+        $tank = Equipment::factory()->rental()->create(['name' => '給水設備一式', 'unit' => '台']);
+        LayoutItemEquipment::create([
+            'layout_item_id' => $this->itemFacilityWater->id,
+            'equipment_id' => $tank->id,
+            'quantity' => 2,
+            'notes' => 'ポリタンク付き',
+        ]);
+
+        $day2 = Timetable::factory()->create([
+            'name' => '2026年本祭2日目',
+            'target_date' => '2026-10-19',
+            'created_by' => $this->user->id,
+        ]);
+
+        $this->actingAs($this->user)
+            ->post(route('timetables.layouts.copy-from', $day2), [
+                'source_timetable_id' => $this->timetable->id,
+                'overwrite' => '1',
+            ])
+            ->assertRedirect(route('timetables.layouts.index', $day2));
+
+        $day2Map = LayoutMap::where('timetable_id', $day2->id)->firstOrFail();
+        $day2Water = LayoutItem::where('layout_map_id', $day2Map->id)->where('code', 'W-99')->firstOrFail();
+
+        $this->assertDatabaseHas('layout_item_equipments', [
+            'layout_item_id' => $day2Water->id,
+            'equipment_id' => $tank->id,
+            'quantity' => 2,
+            'notes' => 'ポリタンク付き',
         ]);
     }
 }

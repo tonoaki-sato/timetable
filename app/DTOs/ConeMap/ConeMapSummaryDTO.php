@@ -3,25 +3,13 @@
 namespace App\DTOs\ConeMap;
 
 /**
- * カラーコーン・バリケード配置集計および機材在庫比較サマリー DTO
+ * カラーコーン・バリケード配置集計サマリー DTO
  */
 readonly class ConeMapSummaryDTO
 {
     /**
      * @param  array<string, int>  $colorBreakdown
      * @param  array<string, int>  $barStyleBreakdown
-     * @param  array<string, array{
-     *     key: string,
-     *     label: string,
-     *     registered: bool,
-     *     equipment_name: string|null,
-     *     stock_quantity: int|null,
-     *     is_approximate: bool,
-     *     unit: string,
-     *     used_quantity: int,
-     *     remaining_quantity: int|null,
-     *     is_over_stock: bool
-     * }>  $inventory
      */
     public function __construct(
         public int $conesCount,
@@ -35,7 +23,6 @@ readonly class ConeMapSummaryDTO
         public int $calloutsCount,
         public array $colorBreakdown,
         public array $barStyleBreakdown,
-        public array $inventory,
     ) {}
 
     /**
@@ -57,7 +44,6 @@ readonly class ConeMapSummaryDTO
             'callouts_count' => $this->calloutsCount,
             'color_breakdown' => $this->colorBreakdown,
             'bar_style_breakdown' => $this->barStyleBreakdown,
-            'inventory' => $this->inventory,
         ];
     }
 }

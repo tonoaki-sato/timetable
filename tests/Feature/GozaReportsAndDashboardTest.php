@@ -63,7 +63,6 @@ class GozaReportsAndDashboardTest extends TestCase
 
         $tarpEquip = Equipment::factory()->committee()->create([
             'category' => EquipmentCategory::GozaTarpTent->value,
-            'quantity' => 1,
         ]);
         $tarpRental = GozaRentalItem::factory()->create([
             'equipment_id' => $tarpEquip->id,
@@ -209,9 +208,11 @@ class GozaReportsAndDashboardTest extends TestCase
         $response = $this->actingAs($this->admin)->get(route('dashboard'));
         $response->assertStatus(200);
         $response->assertSee('ござ市 募集・出店・資機材状況');
-        $response->assertSee('不足 1品目');
+        $response->assertSee('2');
         $response->assertSee('1本');
         $this->assertStringNotContainsString('rose-', $response->getContent());
+        $response->assertDontSee('不足 1品目');
+        $response->assertDontSee('要購入');
     }
 
     public function test_health_center_pdf_excludes_general_goods_booths_of_mixed_applications(): void

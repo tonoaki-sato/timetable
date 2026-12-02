@@ -363,6 +363,40 @@
 
                             <!-- 配置名称 (🟢/🟡 アイコン + 詳細モーダル起動) -->
                             <td class="py-2.5 px-3">
+                                @php
+                                    $itemEquipmentsPayload = $item->equipments->map(static fn ($le): array => [
+                                        'equipment_id' => $le->equipment_id,
+                                        'name' => $le->equipment?->name ?? '不明',
+                                        'specification' => $le->equipment?->specification ?? '',
+                                        'quantity' => $le->quantity,
+                                        'unit' => $le->equipment?->unit ?? '個',
+                                        'notes' => $le->notes ?? '',
+                                    ])->values()->all();
+
+                                    $gozaEquipmentsPayload = $item->gozaApplication
+                                        ? $item->gozaApplication->equipments
+                                            ->filter(static fn ($ge): bool => (int) $ge->requested_qty > 0)
+                                            ->map(static function ($ge): array {
+                                                $eq = $ge->rentalItem?->equipment;
+                                                $packSize = max(1, (int) ($ge->unit_pack_size ?: ($ge->rentalItem?->unit_pack_size ?? 1)));
+                                                $physicalQty = (int) $ge->requested_qty * $packSize;
+
+                                                return [
+                                                    'equipment_id' => $eq?->id,
+                                                    'name' => $eq?->name ?? ($ge->rentalItem?->name ?? '貸出品'),
+                                                    'specification' => $eq?->specification ?? '',
+                                                    'quantity' => $physicalQty,
+                                                    'unit' => $eq?->unit ?? ($ge->unit_label ?: '個'),
+                                                    'notes' => $packSize > 1 ? "{$ge->requested_qty}{$ge->unit_label}（{$packSize}換算）" : '',
+                                                ];
+                                            })
+                                            ->values()
+                                            ->all()
+                                        : [];
+
+                                    $itemEquipmentsJson = json_encode($itemEquipmentsPayload, JSON_UNESCAPED_UNICODE);
+                                    $gozaEquipmentsJson = json_encode($gozaEquipmentsPayload, JSON_UNESCAPED_UNICODE);
+                                @endphp
                                 <button type="button"
                                     class="btn-view-item font-bold text-slate-800 hover:text-indigo-600 hover:underline transition cursor-pointer text-left inline-flex items-center space-x-1.5"
                                     data-id="{{ $item->id }}"
@@ -380,7 +414,10 @@
                                     data-vendor-contact="{{ $item->vendor?->contact ?? '' }}"
                                     data-vendor-booths="{{ $item->vendor ? json_encode($item->vendor->presenter()->boothsDetailList()) : '[]' }}"
                                     data-location="{{ $item->location_description ?? '' }}"
-                                    data-notes="{{ $item->notes ?? '' }}">
+                                    data-notes="{{ $item->notes ?? '' }}"
+                                    data-goza-application-id="{{ $item->goza_application_id ?? '' }}"
+                                    data-equipments="{{ $itemEquipmentsJson }}"
+                                    data-goza-equipments="{{ $gozaEquipmentsJson }}">
                                     <span>{{ $item->status?->icon() ?? '🟢' }}</span>
                                     <span>{{ $item->presenter()->displayName() }}</span>
                                 </button>
@@ -422,6 +459,23 @@
                                     @endif
                                 </div>
                                 @endif
+                                @if($gozaEquipmentsPayload !== [])
+                                    <div class="flex flex-wrap gap-1 mt-1">
+                                        @foreach($gozaEquipmentsPayload as $eqBadge)
+                                            <span class="px-1.5 py-0.2 rounded text-[9px] bg-orange-50 text-orange-800 border border-orange-200 font-medium">
+                                                🎪 {{ $eqBadge['name'] }}×{{ $eqBadge['quantity'] }}{{ $eqBadge['unit'] }}
+                                            </span>
+                                        @endforeach
+                                    </div>
+                                @elseif($itemEquipmentsPayload !== [])
+                                    <div class="flex flex-wrap gap-1 mt-1">
+                                        @foreach($itemEquipmentsPayload as $eqBadge)
+                                            <span class="px-1.5 py-0.2 rounded text-[9px] bg-sky-50 text-sky-800 border border-sky-200 font-medium">
+                                                📦 {{ $eqBadge['name'] }}×{{ $eqBadge['quantity'] }}{{ $eqBadge['unit'] }}
+                                            </span>
+                                        @endforeach
+                                    </div>
+                                @endif
                             </td>
 
                             <!-- 操作 -->
@@ -444,6 +498,7 @@
                                     data-has-in-store-handwash="{{ $item->has_in_store_handwash ? '1' : '0' }}"
                                     data-location="{{ $item->location_description }}"
                                     data-notes="{{ $item->notes }}"
+                                    data-equipments="{{ $itemEquipmentsJson }}"
                                     class="inline-flex items-center space-x-1 px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-lg text-xs font-bold transition cursor-pointer"
                                     title="配置を編集">
                                     <span>✏️</span>
@@ -534,10 +589,16 @@
                         </div>
                     </div>
 
-                    <!-- 近接ランドマーク・設置場所目安 -->
+                    <!-- 近接店舗・設置場所目安 -->
                     <div>
                         <span class="text-slate-500 font-bold block mb-0.5">近接店舗・設置場所の目安</span>
                         <div class="p-2.5 bg-slate-50 rounded-lg border border-slate-200 text-slate-800" id="detail-location">—</div>
+                    </div>
+
+                    <!-- 使用資機材 -->
+                    <div id="detail-equipments-section" class="hidden">
+                        <span id="detail-equipments-title" class="text-slate-500 font-bold block mb-1">📦 使用資機材</span>
+                        <div id="detail-equipments-list" class="space-y-1"></div>
                     </div>
 
                     <!-- 内容・特記事項・メモ (notes) -->
@@ -570,11 +631,21 @@
                     </button>
                 </div>
 
+                @php
+                    $masterEquipmentsPayload = $masterEquipments->map(static fn ($eq): array => [
+                        'id' => $eq->id,
+                        'name' => $eq->name,
+                        'specification' => $eq->specification ?? '',
+                        'unit' => $eq->unit ?: '個',
+                        'type_label' => $eq->type_enum->shortLabel(),
+                    ])->values()->all();
+                @endphp
                 <form id="itemEditForm" method="POST" action=""
                     data-timetable-id="{{ $timetable->id }}"
                     data-store-url="{{ route('timetables.layouts.booths.store', $timetable) }}"
                     data-base-update-url="/timetables/{{ $timetable->id }}/layouts/booths"
                     data-next-codes="{{ json_encode($nextCodeSuggestions) }}"
+                    data-master-equipments="{{ json_encode($masterEquipmentsPayload, JSON_UNESCAPED_UNICODE) }}"
                     class="space-y-3 text-xs">
                     @csrf
                     <input type="hidden" name="_method" id="itemFormMethod" value="PUT">
@@ -737,7 +808,30 @@
                         </div>
                     </div>
 
-                    <!-- 第6段: 近接店舗・設置場所の目安 -->
+                    <!-- 第6段: 使用資機材（資機材マスター連動） -->
+                    <div id="boothEquipmentsSection" class="p-3 bg-sky-50/60 border border-sky-200 rounded-xl space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-bold text-sky-950 flex items-center space-x-1">
+                                <span>📦</span>
+                                <span>使用資機材（資機材マスター選択）</span>
+                            </span>
+                            <button type="button" id="btnAddBoothEquipmentRow"
+                                class="px-2 py-0.5 bg-white hover:bg-sky-100 text-sky-800 border border-sky-300 rounded-md text-[11px] font-bold transition cursor-pointer">
+                                ➕ 資機材を追加
+                            </button>
+                        </div>
+                        <div id="boothEquipmentsGozaNotice" class="hidden p-2 bg-orange-50 border border-orange-200 rounded-lg text-[11px] text-orange-900">
+                            🎪 ござ市申込に紐づくブースは、申込側の貸出備品が自動集計されます（重複計上を防ぐため個別登録は不要です）。
+                        </div>
+                        <div id="boothEquipmentsEditor" class="space-y-1.5">
+                            <div id="boothEquipmentsRows" class="space-y-1.5"></div>
+                            <p id="boothEquipmentsEmptyHint" class="text-[11px] text-slate-500">
+                                このブース・設備で使用する資機材がある場合は「資機材を追加」からマスター品目を選択してください。
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- 第7段: 近接店舗・設置場所の目安 -->
                     <div>
                         <label for="inputLocation" class="block font-bold text-slate-700 mb-1">近接店舗・設置場所の目安</label>
                         <input type="text" id="inputLocation" name="location_description" class="w-full bg-slate-50 border border-slate-300 rounded-lg py-1.5 px-2.5 text-slate-800 focus:bg-white focus:ring-1 focus:ring-indigo-500" placeholder="例: 川むら前、北川P水栓横">

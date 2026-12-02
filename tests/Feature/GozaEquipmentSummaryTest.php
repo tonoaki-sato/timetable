@@ -69,10 +69,8 @@ class GozaEquipmentSummaryTest extends TestCase
             'code' => 'EQ-TARP',
             'name' => 'タープテント',
             'category' => EquipmentCategory::GozaTarpTent->value,
-            'quantity' => 5,
             'unit' => '張',
             'storage_location_id' => $this->warehouse->id,
-            'is_purchasable_on_shortage' => true,
         ]);
         $tarpRental = GozaRentalItem::factory()->create([
             'equipment_id' => $this->tarpEquip->id,
@@ -101,7 +99,6 @@ class GozaEquipmentSummaryTest extends TestCase
             'code' => 'EQ-EXT',
             'name' => '消火器',
             'category' => EquipmentCategory::Safety->value,
-            'quantity' => 20,
             'unit' => '本',
             'storage_location_id' => $this->warehouse->id,
         ]);
@@ -139,7 +136,9 @@ class GozaEquipmentSummaryTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('貸出備品確定集計・発注・搬出連携');
-        $response->assertSee('不足 3張（要購入検討）');
+        $response->assertSee('8 張');
+        $response->assertSee('年次必要数一覧');
+        $response->assertDontSee('要購入検討');
         $response->assertSee('=ベニヤ長机');
         $response->assertSee('14 台');
 

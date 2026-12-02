@@ -6,7 +6,6 @@ use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
 use App\Models\ConeMapCallout;
 use App\Models\ConeMapCone;
-use App\Models\Equipment;
 use App\Models\SiteBaseMap;
 use App\Models\Timetable;
 use App\Repositories\Contracts\ConeMapRepositoryInterface;
@@ -231,11 +230,5 @@ class ConeMapRepository implements ConeMapRepositoryInterface
             + $siteBaseMap->coneMapBars()->count()
             + $siteBaseMap->coneMapBarricades()->count()
             + $siteBaseMap->coneMapCallouts()->count();
-    }
-
-    #[Override]
-    public function getInventoryEquipments(): Collection
-    {
-        return Equipment::query()->ordered()->get();
     }
 }

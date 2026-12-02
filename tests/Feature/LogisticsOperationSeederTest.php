@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\LogisticsOperationStatus;
 use App\Models\FestivalEdition;
 use App\Models\LogisticsOperation;
 use App\Models\LogisticsOperationItem;
@@ -43,10 +44,29 @@ class LogisticsOperationSeederTest extends TestCase
         $totalItemsBefore = LogisticsOperationItem::count();
         $this->assertGreaterThan(0, $totalItemsBefore);
 
+        $edition2027 = FestivalEdition::where('year', 2027)->firstOrFail();
+        $op2027VendorReceive = LogisticsOperation::where('festival_edition_id', $edition2027->id)
+            ->where('source_key', 'std_pre_vendor_receive')
+            ->firstOrFail();
+        $this->assertSame(LogisticsOperationStatus::Completed->value, $op2027VendorReceive->status);
+
+        $opVendorFull = LogisticsOperation::where('festival_edition_id', $edition2027->id)
+            ->where('source_key', 'std_d1m_vendor_full')
+            ->firstOrFail();
+        $ironWeightItem = LogisticsOperationItem::where('logistics_operation_id', $opVendorFull->id)
+            ->where('item_name', '鉄製ウエイト')
+            ->first();
+        $this->assertNotNull($ironWeightItem);
+        $this->assertNotNull($ironWeightItem->equipment_id);
+
         // Idempotency check
         $this->seed(LogisticsOperationSeeder::class);
         $this->assertSame($totalOpsBefore, LogisticsOperation::count());
         $this->assertSame($totalItemsBefore, LogisticsOperationItem::count());
+        $this->assertSame(
+            LogisticsOperationStatus::Completed->value,
+            $op2027VendorReceive->fresh()->status
+        );
     }
 
     public function test_database_seeder_populates_logistics_operations(): void
