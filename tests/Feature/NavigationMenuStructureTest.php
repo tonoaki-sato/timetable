@@ -88,7 +88,9 @@ class NavigationMenuStructureTest extends TestCase
             ->assertSee(route('logistics.timeline', ['festival_edition_id' => $edition->id]))
             ->assertSee('班別タイムライン')
             ->assertSee(route('logistics.lookup', ['festival_edition_id' => $edition->id]))
-            ->assertSee('拠点・機材から逆引き');
+            ->assertSee('拠点・機材から逆引き')
+            ->assertSee(route('logistics.rentals.index', ['festival_edition_id' => $edition->id]))
+            ->assertSee('レンタル数量・料金');
     }
 
     /**
@@ -294,6 +296,7 @@ class NavigationMenuStructureTest extends TestCase
             route('logistics.index'),
             route('logistics.timeline'),
             route('logistics.lookup'),
+            route('logistics.rentals.index'),
             route('timetables.index'),
             route('lanes.index'),
             route('timetables.lanes.index', $this->timetable),

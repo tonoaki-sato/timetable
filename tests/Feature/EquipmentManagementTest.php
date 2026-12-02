@@ -79,11 +79,12 @@ class EquipmentManagementTest extends TestCase
         $this->assertMatchesRegularExpression('/equipments(?:-[a-zA-Z0-9_-]+)?\.js/', $html);
         $response->assertSee('id="modal-equipment-detail"', false);
         $response->assertSee('id="detail-equipment-specification"', false);
-        $response->assertDontSee('id="detail-equipment-unit-price"', false);
+        $response->assertSee('id="detail-equipment-rental-price"', false);
+        $response->assertSee('id="detail-equipment-price-histories"', false);
         $response->assertSee('id="modal-equipment-form"', false);
         $response->assertSee('id="equipment_specification"', false);
         $response->assertSee('id="rental-quantity-notice"', false);
-        $response->assertDontSee('id="equipment_unit_price"', false);
+        $response->assertSee('id="equipment_rental_unit_price"', false);
         $response->assertSee('id="btn-open-create-equipment"', false);
         $response->assertSee('<select id="storage_location_id" name="storage_location_id"', false);
 
@@ -681,5 +682,85 @@ class EquipmentManagementTest extends TestCase
             'quantity' => '',
             'unit' => '個',
         ])->assertSessionHasErrors(['quantity']);
+    }
+
+    /**
+     * レンタル資機材の現行参考単価の登録・随時改定・改定履歴記録、および非レンタル区分での単価除外が機能すること
+     */
+    public function test_rental_unit_price_can_be_created_revised_with_history_and_ignored_for_non_rental(): void
+    {
+        $this->actingAs($this->operator);
+
+        // 1. レンタル資機材を初回単価付きで登録
+        $this->post(route('equipments.store'), [
+            'name' => 'パイプテント【単価テスト】',
+            'specification' => '1.5k×2k',
+            'type' => 'rental',
+            'checkout_rule' => 'leader_only',
+            'unit' => '張',
+            'rental_unit_price' => 8000,
+            'rental_price_revised_at' => '2026-06-01',
+            'rental_price_revision_note' => '初期契約単価',
+        ])->assertRedirect(route('equipments.index'));
+
+        $tent = Equipment::where('name', 'パイプテント【単価テスト】')->firstOrFail();
+        $this->assertSame(8000, $tent->presenter()->latestRentalUnitPrice());
+        $this->assertSame('¥8,000 / 張', $tent->presenter()->formattedRentalUnitPrice());
+        $this->assertDatabaseCount('equipment_rental_prices', 1);
+
+        // 2. 社会情勢変動により単価改定
+        $this->put(route('equipments.update', $tent), [
+            'name' => 'パイプテント【単価テスト】',
+            'specification' => '1.5k×2k',
+            'type' => 'rental',
+            'checkout_rule' => 'leader_only',
+            'unit' => '張',
+            'rental_unit_price' => 9500,
+            'rental_price_revised_at' => '2026-09-15',
+            'rental_price_revision_note' => '人件費・燃料費高騰による改定',
+        ])->assertRedirect(route('equipments.index'));
+
+        $tent->refresh();
+        $this->assertSame(9500, $tent->presenter()->latestRentalUnitPrice());
+        $this->assertSame('2026-09-15', $tent->presenter()->latestRentalPriceRevisedAt());
+        $this->assertDatabaseCount('equipment_rental_prices', 2);
+
+        $histories = $tent->presenter()->rentalPriceHistoryPayloads();
+        $this->assertCount(2, $histories);
+        $this->assertSame(9500, $histories[0]['unit_price']);
+        $this->assertSame(1500, $histories[0]['diff']);
+        $this->assertSame('人件費・燃料費高騰による改定', $histories[0]['note']);
+        $this->assertSame(8000, $histories[1]['unit_price']);
+
+        // 3. 単価やメモを変更せず名称のみ更新した場合は重複履歴が作られないこと
+        $this->put(route('equipments.update', $tent), [
+            'name' => 'パイプテント【改名テスト】',
+            'specification' => '1.5k×2k',
+            'type' => 'rental',
+            'checkout_rule' => 'leader_only',
+            'unit' => '張',
+            'rental_unit_price' => 9500,
+            'rental_price_revised_at' => '2026-09-15',
+            'rental_price_revision_note' => '人件費・燃料費高騰による改定',
+        ])->assertRedirect(route('equipments.index'));
+        $this->assertDatabaseCount('equipment_rental_prices', 2);
+
+        // 4. 自前保有資機材では単価が渡されても記録されないこと
+        $this->post(route('equipments.store'), [
+            'name' => '自前保有テスト備品',
+            'type' => 'committee',
+            'quantity' => 5,
+            'unit' => '個',
+            'rental_unit_price' => 5000,
+        ])->assertRedirect(route('equipments.index'));
+
+        $committee = Equipment::where('name', '自前保有テスト備品')->firstOrFail();
+        $this->assertSame(0, $committee->rentalPrices()->count());
+
+        // 5. 一覧画面に現行参考単価と改定日が表示されること
+        $indexRes = $this->get(route('equipments.index'));
+        $indexRes->assertStatus(200);
+        $indexRes->assertSee('¥9,500 / 張');
+        $indexRes->assertSee('2026-09-15');
     }
 }

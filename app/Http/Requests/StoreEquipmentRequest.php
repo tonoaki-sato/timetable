@@ -52,8 +52,26 @@ class StoreEquipmentRequest extends FormRequest
             $merged['is_approximate_quantity'] = false;
             $merged['is_purchasable_on_shortage'] = false;
             $merged['storage_location_id'] = null;
-        } elseif ($this->input('storage_location_id') === '') {
-            $merged['storage_location_id'] = null;
+
+            $rawPrice = $this->input('rental_unit_price');
+            $merged['rental_unit_price'] = ($rawPrice === '' || $rawPrice === null) ? null : $rawPrice;
+
+            $rawRevisedAt = $this->input('rental_price_revised_at');
+            $merged['rental_price_revised_at'] = is_string($rawRevisedAt) && trim($rawRevisedAt) !== ''
+                ? trim($rawRevisedAt)
+                : null;
+
+            $rawNote = $this->input('rental_price_revision_note');
+            $merged['rental_price_revision_note'] = is_string($rawNote) && trim($rawNote) !== ''
+                ? trim($rawNote)
+                : null;
+        } else {
+            if ($this->input('storage_location_id') === '') {
+                $merged['storage_location_id'] = null;
+            }
+            $merged['rental_unit_price'] = null;
+            $merged['rental_price_revised_at'] = null;
+            $merged['rental_price_revision_note'] = null;
         }
 
         $this->merge($merged);

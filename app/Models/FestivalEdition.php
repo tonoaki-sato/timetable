@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
     'year',
@@ -69,6 +70,11 @@ class FestivalEdition extends Model
     public function logisticsOperations(): HasMany
     {
         return $this->hasMany(LogisticsOperation::class, 'festival_edition_id')->ordered();
+    }
+
+    public function rentalOrder(): HasOne
+    {
+        return $this->hasOne(RentalOrder::class, 'festival_edition_id');
     }
 
     public function scopeOrderedDesc(Builder $query): Builder

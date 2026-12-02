@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
     'code',
@@ -178,6 +179,31 @@ class Equipment extends Model
     public function gozaRentalItems(): HasMany
     {
         return $this->hasMany(GozaRentalItem::class, 'equipment_id')->ordered();
+    }
+
+    /**
+     * レンタル参考単価・改定履歴とのリレーション（改定日降順）
+     */
+    public function rentalPrices(): HasMany
+    {
+        return $this->hasMany(EquipmentRentalPrice::class, 'equipment_id')->latestFirst();
+    }
+
+    /**
+     * 最新の現行レンタル参考単価とのリレーション
+     */
+    public function latestRentalPrice(): HasOne
+    {
+        return $this->hasOne(EquipmentRentalPrice::class, 'equipment_id')
+            ->ofMany(['revised_at' => 'max', 'id' => 'max']);
+    }
+
+    /**
+     * 開催回次別レンタル発注明細とのリレーション
+     */
+    public function rentalOrderLines(): HasMany
+    {
+        return $this->hasMany(RentalOrderLine::class, 'equipment_id');
     }
 
     /**

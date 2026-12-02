@@ -8,8 +8,10 @@ use App\Models\GozaFeeMaster;
 use App\Models\GozaPricingSetting;
 use App\Models\GozaRentalItem;
 use App\Models\LaneRequest;
+use App\Models\RentalOrder;
 use App\Models\Timetable;
 use App\Policies\GozaPricingMasterPolicy;
+use App\Policies\RentalOrderPolicy;
 use App\Presenters\NavigationPresenter;
 use App\Repositories\Contracts\LaneRequestRepositoryInterface;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
@@ -41,6 +43,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(GozaFeeMaster::class, GozaPricingMasterPolicy::class);
         Gate::policy(GozaRentalItem::class, GozaPricingMasterPolicy::class);
         Gate::policy(GozaPricingSetting::class, GozaPricingMasterPolicy::class);
+        Gate::policy(RentalOrder::class, RentalOrderPolicy::class);
 
         Timetable::saved(static function (Timetable $timetable): void {
             app(NavigationCache::class)->forgetForModel($timetable);
