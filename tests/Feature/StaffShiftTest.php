@@ -492,6 +492,7 @@ class StaffShiftTest extends TestCase
             $futurePriorityResponse->assertDontSee('来年のタスク');
 
             // 2. 本日のタスクが追加された場合は本日（$this->timetable）が最優先で初期選択されること
+            $this->timetable->update(['target_date' => '2026-11-11']);
             $todayTask = TimetableTask::factory()->create([
                 'timetable_id' => $this->timetable->id,
                 'timetable_lane_id' => $this->lane->id,

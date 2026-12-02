@@ -64,11 +64,6 @@
                         <span class="text-base shrink-0">🧑‍🤝‍🧑</span>
                         <span class="sidebar-label truncate">人員配置</span>
                     </a>
-                    <a href="{{ route('timetables.logistics.index', $selectedTimetable) }}" title="搬出入管理（ステップ一覧／タイムライン）"
-                        class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isLogisticsGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                        <span class="text-base shrink-0">🚚</span>
-                        <span class="sidebar-label truncate">搬出入管理</span>
-                    </a>
                 @else
                     <div class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-slate-500 opacity-50 cursor-not-allowed" title="運行日程の登録が必要です">
                         <span class="text-base shrink-0 grayscale">⏱️</span>
@@ -82,11 +77,12 @@
                         <span class="text-base shrink-0 grayscale">🧑‍🤝‍🧑</span>
                         <span class="sidebar-label truncate">人員配置</span>
                     </div>
-                    <div class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-slate-500 opacity-50 cursor-not-allowed" title="運行日程の登録が必要です">
-                        <span class="text-base shrink-0 grayscale">🚚</span>
-                        <span class="sidebar-label truncate">搬出入管理</span>
-                    </div>
                 @endif
+                <a href="{{ route('logistics.index', $editionQuery) }}" title="搬入出管理（ボード／タイムライン／機材・拠点別逆引き）"
+                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isLogisticsGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                    <span class="text-base shrink-0">🚚</span>
+                    <span class="sidebar-label truncate">搬入出管理</span>
+                </a>
             </div>
         </div>
 
@@ -158,7 +154,7 @@
                     <span class="text-base shrink-0">🏪</span>
                     <span class="sidebar-label truncate">出店者・料金設定</span>
                 </a>
-                <a href="{{ route('equipments.index') }}" title="機材・搬出入パターン・拠点・会場エリア・白地図マスター"
+                <a href="{{ route('equipments.index') }}" title="機材・拠点・会場エリア・白地図マスター"
                     class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isAssetMasterGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                     <span class="text-base shrink-0">📦</span>
                     <span class="sidebar-label truncate">機材・拠点・会場</span>

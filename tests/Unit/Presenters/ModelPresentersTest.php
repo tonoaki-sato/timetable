@@ -4,19 +4,18 @@ namespace Tests\Unit\Presenters;
 
 use App\Enums\BoothCategory;
 use App\Enums\BoothType;
-use App\Enums\EquipmentActionType;
-use App\Enums\EquipmentDayPhase;
-use App\Enums\EquipmentOperatorType;
-use App\Enums\EquipmentPlanStatus;
 use App\Enums\FacilityType;
 use App\Enums\LaneRequestStatus;
 use App\Enums\LaneRequestType;
 use App\Enums\LayoutItemStatus;
 use App\Enums\LayoutItemType;
+use App\Enums\LogisticsDayPhase;
+use App\Enums\LogisticsOperationStatus;
+use App\Enums\LogisticsOperationType;
+use App\Enums\LogisticsOperatorType;
 use App\Enums\TimetableStatus;
 use App\Models\Equipment;
-use App\Models\EquipmentLogisticsPattern;
-use App\Models\EquipmentLogisticsPlan;
+use App\Models\FestivalEdition;
 use App\Models\Lane;
 use App\Models\LaneRequest;
 use App\Models\LayoutArea;
@@ -25,6 +24,8 @@ use App\Models\LayoutMap;
 use App\Models\Location;
 use App\Models\LocationSchedule;
 use App\Models\LocationType;
+use App\Models\LogisticsOperation;
+use App\Models\LogisticsOperationItem;
 use App\Models\OrganizationUnit;
 use App\Models\SiteBaseMap;
 use App\Models\Staff;
@@ -175,54 +176,43 @@ class ModelPresentersTest extends TestCase
         $this->assertSame('', $rentalPayload['formatted_quantity']);
         $this->assertSame('3kVA', $rentalPayload['specification']);
 
-        $pattern = EquipmentLogisticsPattern::factory()->create(['name' => '標準パターン', 'target_type' => 'committee']);
-        $step = $pattern->steps()->create([
-            'display_order' => 10,
-            'day_phase' => EquipmentDayPhase::PreDay->value,
-            'action_type' => EquipmentActionType::StorageOut->value,
-            'title' => '倉庫出し',
-            'from_location_id' => $location->id,
-            'to_location' => '現地本部',
-            'operator_type' => EquipmentOperatorType::Committee->value,
-        ]);
-        $step->load('fromLocationModel');
-        $pattern->load('steps.fromLocationModel');
-
-        $this->assertSame('実行委員会管理（自前）', $pattern->presenter()->targetTypeLabel());
-        $this->assertSame('番所地下倉庫', $step->presenter()->fromLocationDisplay());
-        $this->assertSame('現地本部', $step->presenter()->toLocationDisplay());
-        $this->assertSame(route('equipment-patterns.update', $pattern), $pattern->presenter()->toModalPayload()['update_url']);
-        $this->assertSame(route('equipment-patterns.steps.update', [$pattern, $step]), $step->presenter()->toModalPayload($pattern)['update_url']);
-
-        $timetable = Timetable::factory()->create(['target_date' => '2026-10-17']);
-        $plan = EquipmentLogisticsPlan::factory()->create([
-            'timetable_id' => $timetable->id,
-            'equipment_id' => $committeeEq->id,
-            'day_phase' => EquipmentDayPhase::PreDay->value,
-            'action_type' => EquipmentActionType::StagingMove->value,
-            'status' => EquipmentPlanStatus::InProgress->value,
-            'operator_type' => EquipmentOperatorType::Committee->value,
+        $edition = FestivalEdition::factory()->create();
+        $operation = LogisticsOperation::factory()->create([
+            'festival_edition_id' => $edition->id,
+            'day_phase' => LogisticsDayPhase::PreDay->value,
+            'operation_type' => LogisticsOperationType::Move->value,
+            'status' => LogisticsOperationStatus::InProgress->value,
+            'operator_type' => LogisticsOperatorType::Committee->value,
             'target_date' => '2026-10-16',
             'start_time' => '09:00:00',
             'end_time' => '10:30:00',
             'from_location_id' => $location->id,
             'to_location_id' => null,
             'to_location' => '北川交差点',
-            'quantity' => 3,
-            'quantity_note' => '本部用',
         ]);
-        $plan->load(['equipment', 'fromLocationModel']);
+        LogisticsOperationItem::factory()->create([
+            'logistics_operation_id' => $operation->id,
+            'equipment_id' => $committeeEq->id,
+            'item_name' => $committeeEq->name,
+            'quantity' => 3,
+            'unit' => '張',
+            'quantity_note' => '本部用',
+            'is_checked' => true,
+        ]);
+        $operation->load(['items.equipment', 'fromLocationModel', 'toLocationModel', 'lane', 'witnessStaff']);
 
-        $this->assertSame('09:00〜10:30', $plan->presenter()->formattedTimeRange());
-        $this->assertSame('3張（本部用）', $plan->presenter()->formattedQuantity());
-        $this->assertSame('番所地下倉庫', $plan->presenter()->resolvedFromLocation());
-        $this->assertSame('北川交差点', $plan->presenter()->resolvedToLocation());
-        $this->assertStringContainsString('purple', $plan->presenter()->phaseBadgeClass());
-        $this->assertStringContainsString('indigo', $plan->presenter()->ganttBadgeClass());
-        $this->assertStringContainsString('bg-sky-50/25', $plan->presenter()->rowHighlightClass());
+        $this->assertSame('09:00〜10:30', $operation->presenter()->formattedTimeRange());
+        $this->assertSame('番所地下倉庫', $operation->presenter()->resolvedFromLocation());
+        $this->assertSame('北川交差点', $operation->presenter()->resolvedToLocation());
+        $this->assertSame(1, $operation->presenter()->checkedItemsCount());
+        $this->assertSame(1, $operation->presenter()->totalItemsCount());
+        $this->assertSame('1/1品目 検品済', $operation->presenter()->itemsProgressLabel());
+        $this->assertStringContainsString('amber', $operation->presenter()->phaseBadgeClass());
+        $this->assertNotSame('', $operation->presenter()->ganttBadgeClass());
+        $this->assertSame('border-indigo-300 bg-indigo-50/20', $operation->presenter()->cardHighlightClass());
         $this->assertSame(
-            route('timetables.logistics.plans.update', [$timetable, $plan]),
-            $plan->presenter()->toModalPayload($timetable)['update_url'],
+            route('logistics.operations.update', $operation),
+            $operation->presenter()->toModalPayload()['update_url'],
         );
     }
 

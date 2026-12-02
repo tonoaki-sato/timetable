@@ -282,7 +282,7 @@ class WorkspaceContextService
         }
 
         if ($changedField === 'edition' && $selectedEditionId !== null) {
-            $editionScopedPaths = ['/goza/applications', '/goza/applications/import', '/goza/equipments', '/goza/settlement'];
+            $editionScopedPaths = ['/goza/applications', '/goza/applications/import', '/goza/equipments', '/goza/settlement', '/logistics', '/logistics/timeline', '/logistics/lookup'];
             if (in_array($path, $editionScopedPaths, true)) {
                 $queryParams['festival_edition_id'] = $selectedEditionId;
 

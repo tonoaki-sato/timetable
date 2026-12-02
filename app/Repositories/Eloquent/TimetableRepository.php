@@ -150,7 +150,6 @@ class TimetableRepository implements TimetableRepositoryInterface
                 $q->orderBy('start_time', 'asc')
                     ->with(['timetableLane.lane', 'assignments.staff']);
             },
-            'logisticsPlans.equipment',
         ])->withCount([
             'layoutItems',
             'placements',
@@ -269,7 +268,6 @@ class TimetableRepository implements TimetableRepositoryInterface
         return Timetable::withCount([
             'timetableLanes',
             'tasks',
-            'logisticsPlans',
             'layoutItems',
             'placements',
         ])->find($id);

@@ -41,7 +41,7 @@ class DesignUnificationAndServiceUxTest extends TestCase
             route('vendors.index'),
             route('equipments.index'),
             route('organizations.index'),
-            route('equipment-patterns.index'),
+            route('logistics.index'),
         ];
 
         foreach ($routes as $url) {

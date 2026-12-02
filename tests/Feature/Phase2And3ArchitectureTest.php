@@ -19,7 +19,7 @@ use App\Enums\TimetableTaskStatus;
 use App\Enums\UserRole;
 use App\Http\Requests\PrintTimetableMatrixRequest;
 use App\Models\Equipment;
-use App\Models\EquipmentLogisticsPlan;
+use App\Models\FestivalEdition;
 use App\Models\Lane;
 use App\Models\LaneRequest;
 use App\Models\LayoutArea;
@@ -28,6 +28,8 @@ use App\Models\LayoutMap;
 use App\Models\Location;
 use App\Models\LocationSchedule;
 use App\Models\LocationType;
+use App\Models\LogisticsOperation;
+use App\Models\LogisticsOperationItem;
 use App\Models\OrganizationUnit;
 use App\Models\Schedule;
 use App\Models\SiteBaseMap;
@@ -40,8 +42,8 @@ use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
 use App\Models\User;
-use App\Presenters\EquipmentLogisticsPlanPresenter;
 use App\Presenters\LanePresenter;
+use App\Presenters\LogisticsOperationPresenter;
 use App\Presenters\TimetablePresenter;
 use App\Presenters\TimetableTaskPresenter;
 use App\Repositories\Contracts\SiteMapRepositoryInterface;
@@ -162,13 +164,18 @@ class Phase2And3ArchitectureTest extends TestCase
             'end_at' => '2026-10-18 17:00:00',
             'availability_status' => 'available',
         ]);
+        $edition = FestivalEdition::factory()->create();
         $equipment = Equipment::factory()->create(['created_by' => $user->id]);
-        EquipmentLogisticsPlan::factory()->create([
-            'timetable_id' => $timetable->id,
-            'equipment_id' => $equipment->id,
+        $operation = LogisticsOperation::factory()->create([
+            'festival_edition_id' => $edition->id,
             'from_location_id' => $location->id,
             'to_location_id' => $location->id,
             'witness_staff_id' => $staff->id,
+        ]);
+        LogisticsOperationItem::factory()->create([
+            'logistics_operation_id' => $operation->id,
+            'equipment_id' => $equipment->id,
+            'item_name' => $equipment->name,
         ]);
 
         $layoutMap = LayoutMap::create(['timetable_id' => $timetable->id, 'name' => '配置図']);
@@ -222,7 +229,7 @@ class Phase2And3ArchitectureTest extends TestCase
         $this->assertCount(1, $staff->organizationUnits);
         $this->assertCount(1, $staff->organizationUnitAssignments);
         $this->assertCount(1, $staff->laneRequests);
-        $this->assertCount(1, $staff->witnessedLogisticsPlans);
+        $this->assertCount(1, $staff->witnessedLogisticsOperations);
         $this->assertCount(1, $timetable->layoutMaps);
         $this->assertSame($layoutMap->id, $timetable->layoutMap?->id);
         $this->assertCount(1, $timetable->staffCheckIns);
@@ -245,7 +252,7 @@ class Phase2And3ArchitectureTest extends TestCase
         $this->assertDatabaseCount('lane_requests', 0);
         $this->assertDatabaseCount('locations', 1);
         $this->assertDatabaseCount('location_schedules', 1);
-        $this->assertDatabaseCount('equipment_logistics_plans', 0);
+        $this->assertDatabaseCount('logistics_operations', 1);
         $this->assertDatabaseCount('layout_maps', 0);
         $this->assertDatabaseCount('layout_areas', 1);
         $this->assertDatabaseCount('layout_items', 0);
@@ -290,14 +297,14 @@ class Phase2And3ArchitectureTest extends TestCase
         $this->assertSame('2026年10月17日(土) 〜 10月18日(日) 開催', TimetablePresenter::formatEventDateRange(new EloquentCollection([$t1, $t2])));
         $this->assertStringContainsString('emerald', (new TimetablePresenter($t1))->statusBadgeClass());
 
-        $plan = EquipmentLogisticsPlan::factory()->make([
+        $operation = LogisticsOperation::factory()->make([
             'day_phase' => 'pre_day',
             'status' => 'planned',
             'target_date' => '2026-10-16',
             'start_time' => '09:00',
         ]);
-        $planPresenter = new EquipmentLogisticsPlanPresenter($plan);
-        $this->assertStringContainsString('purple', $planPresenter->phaseBadgeClass());
+        $operationPresenter = new LogisticsOperationPresenter($operation);
+        $this->assertStringContainsString('amber', $operationPresenter->phaseBadgeClass());
 
         $lane = new Lane(['color' => 'sky']);
         $lanePresenter = new LanePresenter($lane);

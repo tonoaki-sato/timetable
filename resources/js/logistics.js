@@ -1,12 +1,14 @@
-import { initEquipmentFilters } from './logistics/equipment-filters.js';
-import { initLogisticsPlanModals } from './logistics/plan-modals.js';
-import { initLogisticsStatusToggle } from './logistics/status-toggle.js';
+import { initLogisticsFilters } from './logistics/filters.js';
+import { initLogisticsOperationModal } from './logistics/operation-modal.js';
+import { initLogisticsDetailModal } from './logistics/detail-modal.js';
+import { initLogisticsStatusAndCheck } from './logistics/status-and-check.js';
 
 /**
- * 搬出入計画一覧（/timetables/{timetable}/logistics）スクリプト (CSP完全準拠・Vanilla JS)
+ * 搬入出計画ボード（/logistics）エントリポイント (CSP完全準拠・Vanilla JS)
  */
 document.addEventListener('DOMContentLoaded', () => {
-    initEquipmentFilters();
-    initLogisticsPlanModals();
-    initLogisticsStatusToggle();
+    initLogisticsFilters();
+    initLogisticsOperationModal();
+    initLogisticsDetailModal();
+    initLogisticsStatusAndCheck();
 });

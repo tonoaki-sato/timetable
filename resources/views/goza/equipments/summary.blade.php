@@ -113,32 +113,25 @@
             </div>
         </div>
 
-        <!-- 搬出入計画 自動反映パネル -->
-        @if($selectedEdition && $timetables->isNotEmpty())
+        <!-- 搬入出計画 自動反映パネル -->
+        @if($selectedEdition)
             @can('create', App\Models\Equipment::class)
                 <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
                     <div class="space-y-0.5">
                         <div class="font-bold text-indigo-950 flex items-center space-x-1.5">
                             <span>🔄</span>
-                            <span>既存「搬出入計画」へ委員会資機材・消火器の確定数量を自動反映</span>
+                            <span>「搬入出計画」へ委員会資機材・消火器の確定数量を自動反映</span>
                         </div>
                         <p class="text-[11px] text-indigo-800">
-                            前日倉庫出し（番所地下倉庫→一次集積）→1日目朝受渡→1日目夕方返却回収→2日目朝再貸出→2日目終了倉庫格納の5ステップを自動更新します。
+                            前日倉庫出し（番所地下倉庫→一次集積）→1日目朝受渡→1日目夕方返却回収→2日目朝再貸出→2日目終了倉庫格納の5便を自動更新します。
                         </p>
                     </div>
                     <form method="POST" action="{{ route('goza.equipments.sync-logistics') }}" class="flex flex-wrap items-center gap-2 shrink-0"
-                        data-confirm="選択した運行日程の搬出入計画へ、ござ市確定集計の数量（自動連携分）を反映・上書きしますか？">
+                        data-confirm="開催回次「{{ $selectedEdition->name }}」の搬入出計画へ、ござ市確定集計の数量（自動連携5便）を反映・上書きしますか？">
                         @csrf
                         <input type="hidden" name="festival_edition_id" value="{{ $selectedEdition->id }}">
-                        <select name="timetable_id" class="bg-white border border-indigo-300 rounded-lg py-1.5 px-2.5 text-slate-800 font-bold">
-                            @foreach($timetables as $tt)
-                                <option value="{{ $tt->id }}">
-                                    {{ $tt->target_date ? $tt->target_date->format('m/d') . ' ' : '' }}{{ $tt->name }}
-                                </option>
-                            @endforeach
-                        </select>
                         <button type="submit" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold shadow-2xs transition cursor-pointer">
-                            🚚 搬出入計画に数量反映
+                            🚚 搬入出計画に数量反映
                         </button>
                     </form>
                 </div>

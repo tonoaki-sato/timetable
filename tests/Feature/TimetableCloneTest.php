@@ -6,8 +6,6 @@ use App\Enums\BoothCategory;
 use App\Enums\BoothType;
 use App\Enums\LayoutItemStatus;
 use App\Enums\LayoutItemType;
-use App\Models\Equipment;
-use App\Models\EquipmentLogisticsPlan;
 use App\Models\Lane;
 use App\Models\LaneRequest;
 use App\Models\LayoutArea;
@@ -135,26 +133,6 @@ class TimetableCloneTest extends TestCase
             'availability_status' => 'available',
         ]);
 
-        $equipment = Equipment::factory()->create(['name' => 'カラーコーン']);
-        EquipmentLogisticsPlan::create([
-            'timetable_id' => $sourceTimetable->id,
-            'equipment_id' => $equipment->id,
-            'target_date' => '2025-10-17',
-            'day_phase' => 'pre_day',
-            'action_type' => 'storage_out',
-            'title' => '前日倉庫出し',
-            'quantity' => 20,
-            'start_time' => '13:00:00',
-            'end_time' => '14:00:00',
-            'from_location' => '番所地下倉庫',
-            'to_location' => 'メイン通り本部',
-            'from_location_id' => $locationA->id,
-            'to_location_id' => $locationB->id,
-            'operator_type' => 'committee',
-            'witness_required' => false,
-            'status' => 'completed',
-        ]);
-
         $vendor = Vendor::create(['name' => '商店街カフェ']);
         $layoutMap = LayoutMap::create([
             'timetable_id' => $sourceTimetable->id,
@@ -242,7 +220,7 @@ class TimetableCloneTest extends TestCase
         $indexResponse = $this->actingAs($this->operator)->get(route('timetables.index'));
         $indexResponse->assertOk()
             ->assertSee('btn-clone-timetable')
-            ->assertSee('data-source-id="' . $source->id . '"', false)
+            ->assertSee('data-source-id="'.$source->id.'"', false)
             ->assertSee('modal-timetable-form')
             ->assertSee('id="modal_source_timetable_id"', false)
             ->assertSee('id="modal_copy_lanes"', false)
@@ -294,7 +272,6 @@ class TimetableCloneTest extends TestCase
             'copy_lane_staff' => '1',
             'copy_tasks' => '1',
             'copy_task_assignments' => '1',
-            'copy_logistics_plans' => '1',
             'copy_site_layouts' => '1',
         ]);
 
@@ -329,15 +306,7 @@ class TimetableCloneTest extends TestCase
         // 4. Location はマスター管理のため、運行情報複製時に重複作成されないこと
         $this->assertSame(2, Location::count());
 
-        // 5. EquipmentLogisticsPlan (マスター拠点IDをそのまま保持・日付+365日シフト・plannedリセット)
-        $newPlan = EquipmentLogisticsPlan::where('timetable_id', $newTimetable->id)->first();
-        $this->assertNotNull($newPlan);
-        $this->assertSame('2026-10-17', $newPlan->target_date->format('Y-m-d'));
-        $this->assertSame($dataset['locationA']->id, $newPlan->from_location_id);
-        $this->assertSame($dataset['locationB']->id, $newPlan->to_location_id);
-        $this->assertSame('planned', $newPlan->status);
-
-        // 6. LayoutMap / LayoutItem (マスターLayoutArea参照・vendor_id維持・tentativeリセット) & SiteMapPlacement (layout_item_id リマップ)
+        // 5. LayoutMap / LayoutItem (マスターLayoutArea参照・vendor_id維持・tentativeリセット) & SiteMapPlacement (layout_item_id リマップ)
         $newLayoutMap = LayoutMap::where('timetable_id', $newTimetable->id)->first();
         $this->assertNotNull($newLayoutMap);
         $this->assertSame(1, LayoutArea::count());
@@ -379,7 +348,6 @@ class TimetableCloneTest extends TestCase
             'copy_lane_staff' => '0',
             'copy_tasks' => '1',
             'copy_task_assignments' => '0',
-            'copy_logistics_plans' => '0',
             'copy_site_layouts' => '0',
         ])->assertRedirect();
 
@@ -396,8 +364,7 @@ class TimetableCloneTest extends TestCase
         $this->assertNotNull($newTask);
         $this->assertSame(0, $newTask->assignments()->count());
 
-        // 搬出入・配置計画・白地図配置はコピーされず、既存の白地図マスターも維持されること
-        $this->assertSame(0, EquipmentLogisticsPlan::where('timetable_id', $newTimetable->id)->count());
+        // 配置計画・白地図配置はコピーされず、既存の白地図マスターも維持されること
         $this->assertSame(0, LayoutMap::where('timetable_id', $newTimetable->id)->count());
         $this->assertSame(1, SiteBaseMap::count());
         $this->assertNull($newTimetable->site_base_map_id);

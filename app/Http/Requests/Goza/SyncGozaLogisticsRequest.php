@@ -20,7 +20,6 @@ class SyncGozaLogisticsRequest extends FormRequest
     {
         return [
             'festival_edition_id' => ['required', 'integer', 'exists:festival_editions,id'],
-            'timetable_id' => ['required', 'integer', 'exists:timetables,id'],
         ];
     }
 
@@ -31,7 +30,6 @@ class SyncGozaLogisticsRequest extends FormRequest
     {
         return [
             'festival_edition_id' => '開催回次',
-            'timetable_id' => '反映先運行日程',
         ];
     }
 }

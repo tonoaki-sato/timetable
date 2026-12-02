@@ -777,7 +777,6 @@ class ConeMapEditorTest extends TestCase
                 copyLaneStaff: false,
                 copyTasks: false,
                 copyTaskAssignments: false,
-                copyLogisticsPlans: false,
                 copySiteLayouts: true,
             ),
             $this->admin,

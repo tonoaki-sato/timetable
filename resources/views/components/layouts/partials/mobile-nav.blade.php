@@ -161,15 +161,15 @@ $currentUri = request()->getRequestUri();
                         <span class="text-base shrink-0">🧑‍🤝‍🧑</span>
                         <span class="font-bold truncate">人員配置</span>
                     </a>
-                    <a href="{{ route('timetables.logistics.index', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
-                        <span class="text-base shrink-0">🚚</span>
-                        <span class="font-bold truncate">搬出入管理</span>
-                    </a>
                     @else
                     <div class="col-span-2 p-2 bg-slate-800/40 rounded-xl text-slate-500 opacity-60 cursor-not-allowed">
                         運行日程の登録が必要です（下の「開催回次・運行日程・権限」から登録してください）
                     </div>
                     @endif
+                    <a href="{{ route('logistics.index', $editionQuery) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
+                        <span class="text-base shrink-0">🚚</span>
+                        <span class="font-bold truncate">搬入出管理</span>
+                    </a>
                 </div>
             </div>
 

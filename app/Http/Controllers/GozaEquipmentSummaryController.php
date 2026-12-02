@@ -8,7 +8,6 @@ use App\Actions\Goza\SyncGozaLogisticsPlanAction;
 use App\Http\Requests\Goza\SyncGozaLogisticsRequest;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
-use App\Models\Timetable;
 use App\Services\GozaEquipmentAggregationService;
 use App\Services\WorkspaceContextService;
 use Illuminate\Http\RedirectResponse;
@@ -39,17 +38,9 @@ class GozaEquipmentSummaryController extends Controller
         $selectedEdition = $this->resolveEdition($request->integer('festival_edition_id'), $editions, $request);
         $aggregated = $this->aggregationService->aggregateForEdition($selectedEdition);
 
-        $timetables = $selectedEdition
-            ? $selectedEdition->timetables()->get()
-            : collect();
-        if ($timetables->isEmpty()) {
-            $timetables = Timetable::query()->orderByDesc('target_date')->orderBy('id')->get();
-        }
-
         return view('goza.equipments.summary', [
             'editions' => $editions,
             'selectedEdition' => $selectedEdition,
-            'timetables' => $timetables,
             'committeeItems' => $aggregated['committee_items'],
             'rentalItems' => $aggregated['rental_items'],
             'otherItems' => $aggregated['other_items'],
@@ -83,21 +74,20 @@ class GozaEquipmentSummaryController extends Controller
     }
 
     /**
-     * 委員会用意資機材・消火器数量を搬出入計画へ自動反映
+     * 委員会用意資機材・消火器数量を搬入出計画へ自動反映
      */
     public function syncLogistics(SyncGozaLogisticsRequest $request): RedirectResponse
     {
         $validated = $request->validated();
         $edition = FestivalEdition::findOrFail((int) $validated['festival_edition_id']);
-        $timetable = Timetable::findOrFail((int) $validated['timetable_id']);
 
-        $result = $this->syncLogisticsPlanAction->execute($edition, $timetable);
+        $result = $this->syncLogisticsPlanAction->execute($edition);
 
         return redirect()
             ->route('goza.equipments.summary', ['festival_edition_id' => $edition->id])
             ->with(
                 'success',
-                "「{$timetable->name}」の搬出入計画へ {$result['synced_equipment_count']} 品目（計 {$result['plan_count']} ステップ）を自動反映しました。"
+                "「{$edition->name}」の搬入出計画へ {$result['synced_equipment_count']} 品目（計 {$result['operation_count']} 便）を自動反映しました。"
             );
     }
 

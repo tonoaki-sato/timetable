@@ -57,7 +57,7 @@
                 <span>資材物流配備</span>
             </span>
             <span class="font-mono font-bold text-xs text-sky-700">
-                {{ $overview->completedLogisticsPlans }}/{{ $overview->totalLogisticsPlans }} <span class="text-[10px]">完了</span> ({{ $overview->logisticsProgressPercent }}%)
+                {{ $overview->completedLogisticsOperations }}/{{ $overview->totalLogisticsOperations }} <span class="text-[10px]">完了</span> ({{ $overview->logisticsProgressPercent }}%)
             </span>
         </div>
         <!-- プログレスバー -->
@@ -66,12 +66,12 @@
                  data-percent="{{ $overview->logisticsProgressPercent }}"></div>
         </div>
         <div class="flex items-center justify-between text-[11px] text-slate-500 font-mono">
-            <span>配備資材: <strong class="text-slate-800">{{ $overview->uniqueEquipmentCount }}種</strong></span>
-            @if($overview->inTransitLogisticsPlans > 0)
-                <span>移動中: <strong class="text-sky-600">{{ $overview->inTransitLogisticsPlans }}</strong></span>
+            <span>対象機材: <strong class="text-slate-800">{{ $overview->uniqueEquipmentCount }}種</strong></span>
+            @if($overview->inProgressLogisticsOperations > 0)
+                <span>作業中: <strong class="text-sky-600">{{ $overview->inProgressLogisticsOperations }}</strong></span>
             @endif
-            @if($overview->witnessRequiredPlans > 0)
-                <span class="text-red-600 font-bold text-[10px] bg-red-50 px-1 rounded">立会必須: {{ $overview->witnessRequiredPlans }}</span>
+            @if($overview->witnessRequiredOperations > 0)
+                <span class="text-red-600 font-bold text-[10px] bg-red-50 px-1 rounded">立会必須: {{ $overview->witnessRequiredOperations }}</span>
             @endif
         </div>
     </div>

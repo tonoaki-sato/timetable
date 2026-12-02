@@ -35,7 +35,6 @@
         active="equipments"
         :tabs="[
             ['key' => 'equipments', 'label' => '機材・備品', 'icon' => '📦', 'url' => route('equipments.index')],
-            ['key' => 'equipment-patterns', 'label' => '搬出入パターン', 'icon' => '🧩', 'url' => route('equipment-patterns.index')],
             ['key' => 'locations', 'label' => '拠点マスター', 'icon' => '📍', 'url' => route('locations.index')],
             ['key' => 'layout-areas', 'label' => '会場エリア', 'icon' => '📐', 'url' => route('layout-areas.index')],
             ['key' => 'site-base-maps', 'label' => '白地図マスター', 'icon' => '🗾', 'url' => route('site-base-maps.index')],
@@ -213,7 +212,7 @@
                                     @endcan
                                     @can('delete', $item)
                                         <form method="POST" action="{{ route('equipments.destroy', $item) }}" class="inline"
-                                            data-confirm="備品「{{ $item->name }}」を削除しますか？&#10;紐づくすべての搬出入計画ステップも削除されます。">
+                                            data-confirm="備品「{{ $item->name }}」を削除しますか？&#10;搬入出作業に登録済みの品目名はそのまま保持されます。">
                                             @csrf
                                             @method('DELETE')
                                             <x-ui.button variant="delete" size="xs" type="submit">

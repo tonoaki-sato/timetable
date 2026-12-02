@@ -6,7 +6,6 @@ use App\Actions\Staff\DownloadStaffCardsPdfAction;
 use App\Actions\Timetable\CloneTimetableAction;
 use App\DTOs\Timetable\CloneTimetableOptionsDTO;
 use App\Models\Equipment;
-use App\Models\EquipmentLogisticsPlan;
 use App\Models\FeatureSetting;
 use App\Models\Lane;
 use App\Models\LaneRequest;
@@ -134,11 +133,7 @@ class Phase1PerformanceOptimizationTest extends TestCase
             'is_active' => true,
         ]);
         Location::factory()->create(['location_type_id' => $locationType->id]);
-        $equipment = Equipment::factory()->create();
-        EquipmentLogisticsPlan::factory()->create([
-            'timetable_id' => $timetable->id,
-            'equipment_id' => $equipment->id,
-        ]);
+        Equipment::factory()->create();
 
         $freshTimetable = Timetable::findOrFail($timetable->id);
         $component = new TimetableContextBar($freshTimetable, 'show');
@@ -152,10 +147,8 @@ class Phase1PerformanceOptimizationTest extends TestCase
         $this->assertStringNotContainsString('配置表PDF', $html);
         $this->assertFalse($freshTimetable->relationLoaded('timetableLanes'));
         $this->assertFalse($freshTimetable->relationLoaded('tasks'));
-        $this->assertFalse($freshTimetable->relationLoaded('logisticsPlans'));
         $this->assertArrayNotHasKey('timetable_lanes_count', $freshTimetable->getAttributes());
         $this->assertArrayNotHasKey('tasks_count', $freshTimetable->getAttributes());
-        $this->assertArrayNotHasKey('logistics_plans_count', $freshTimetable->getAttributes());
     }
 
     public function test_dashboard_realtime_runs_lightweight_queries_and_matches_overview(): void
@@ -327,12 +320,6 @@ class Phase1PerformanceOptimizationTest extends TestCase
             'end_at' => '2026-10-17 17:00:00',
             'availability_status' => 'available',
         ]);
-        EquipmentLogisticsPlan::factory()->create([
-            'timetable_id' => $timetable->id,
-            'equipment_id' => $eq1->id,
-            'from_location_id' => $loc->id,
-            'target_date' => '2026-10-17',
-        ]);
         $layoutMap = LayoutMap::create(['timetable_id' => $timetable->id, 'name' => '配置図']);
         $area = LayoutArea::create([
             'location_id' => $loc->id,
@@ -384,7 +371,6 @@ class Phase1PerformanceOptimizationTest extends TestCase
                 copyLaneStaff: true,
                 copyTasks: true,
                 copyTaskAssignments: true,
-                copyLogisticsPlans: true,
                 copySiteLayouts: true,
             ),
             $user
@@ -393,7 +379,6 @@ class Phase1PerformanceOptimizationTest extends TestCase
         $clonedPlacement = SiteMapPlacement::where('timetable_id', $result['timetable']->id)->firstOrFail();
         $this->assertSame(['note' => '角地', 'power' => true], $clonedPlacement->meta_data);
         $this->assertSame(1, $result['counts']['assignments']);
-        $this->assertSame(1, $result['counts']['logistics_plans']);
         $this->assertSame(1, $result['counts']['placements']);
     }
 

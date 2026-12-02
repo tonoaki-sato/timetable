@@ -53,7 +53,7 @@ class NavigationPresenter
         return request()->routeIs('timetable.index')
             || request()->routeIs('timetables.lane-timeline')
             || request()->routeIs('timetables.staff-timeline')
-            || request()->routeIs('timetables.logistics-timeline')
+            || request()->routeIs('logistics.timeline')
             || request()->routeIs('timetables.site-maps.*')
             || request()->routeIs('timetables.cone-maps.*')
             || request()->routeIs('visitor-maps.editor')
@@ -107,10 +107,7 @@ class NavigationPresenter
 
     public function isLogisticsGroupActive(): bool
     {
-        return request()->routeIs('timetables.logistics.*')
-            || request()->routeIs('logistics.*')
-            || request()->routeIs('timetables.logistics-timeline')
-            || request()->routeIs('logistics-timeline.*');
+        return request()->routeIs('logistics.*');
     }
 
     /**
@@ -186,7 +183,6 @@ class NavigationPresenter
     public function isAssetMasterGroupActive(): bool
     {
         return request()->routeIs('equipments.*')
-            || request()->routeIs('equipment-patterns.*')
             || request()->routeIs('locations.*')
             || request()->routeIs('layout-areas.*')
             || request()->routeIs('site-base-maps.*');
@@ -248,20 +244,19 @@ class NavigationPresenter
     }
 
     /**
-     * 搬出入計画メニューがアクティブか判定
+     * 搬入出計画メニューがアクティブか判定
      */
     public function isLogisticsPlansActive(): bool
     {
-        return (request()->routeIs('logistics.*') || request()->routeIs('timetables.logistics.*'))
-            && ! request()->routeIs('*print*');
+        return request()->routeIs('logistics.index') || request()->routeIs('logistics.lookup');
     }
 
     /**
-     * 搬出入タイムラインメニューがアクティブか判定
+     * 搬入出タイムラインメニューがアクティブか判定
      */
     public function isLogisticsTimelineActive(): bool
     {
-        return request()->routeIs('logistics-timeline.*') || request()->routeIs('timetables.logistics-timeline');
+        return request()->routeIs('logistics.timeline');
     }
 
     /**

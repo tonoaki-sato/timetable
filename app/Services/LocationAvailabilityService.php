@@ -5,9 +5,9 @@ namespace App\Services;
 use App\DTOs\LocationStatusEvaluation;
 use App\Enums\LocationCurrentStatus;
 use App\Enums\LocationDailyAvailabilityStatus;
-use App\Models\EquipmentLogisticsPlan;
 use App\Models\Location;
 use App\Models\LocationSchedule;
+use App\Models\LogisticsOperation;
 use App\Repositories\Contracts\LocationScheduleRepositoryInterface;
 use Carbon\Carbon;
 use DateTimeInterface;
@@ -27,10 +27,10 @@ class LocationAvailabilityService
      *
      * @return array{level: string, message: string}|null
      */
-    public function checkToLocationAvailability(EquipmentLogisticsPlan $plan): ?array
+    public function checkToLocationAvailability(LogisticsOperation $operation): ?array
     {
-        $location = $plan->toLocationModel;
-        if (! $location || $location->is_all_day || ! $plan->target_date) {
+        $location = $operation->toLocationModel;
+        if (! $location || $location->is_all_day || ! $operation->target_date) {
             return null;
         }
 
@@ -52,7 +52,7 @@ class LocationAvailabilityService
             ];
         }
 
-        [$startDateTime, $endDateTime] = $this->resolveStepDateTimeRange($plan);
+        [$startDateTime, $endDateTime] = $this->resolveOperationDateTimeRange($operation);
         if (! $startDateTime || ! $endDateTime) {
             return null;
         }
@@ -94,10 +94,10 @@ class LocationAvailabilityService
      *
      * @return array{level: string, message: string}|null
      */
-    public function checkFromLocationAvailability(EquipmentLogisticsPlan $plan): ?array
+    public function checkFromLocationAvailability(LogisticsOperation $operation): ?array
     {
-        $location = $plan->fromLocationModel;
-        if (! $location || $location->is_all_day || ! $plan->target_date) {
+        $location = $operation->fromLocationModel;
+        if (! $location || $location->is_all_day || ! $operation->target_date) {
             return null;
         }
 
@@ -119,7 +119,7 @@ class LocationAvailabilityService
             ];
         }
 
-        [$startDateTime, $endDateTime] = $this->resolveStepDateTimeRange($plan);
+        [$startDateTime, $endDateTime] = $this->resolveOperationDateTimeRange($operation);
         if (! $startDateTime || ! $endDateTime) {
             return null;
         }
@@ -146,19 +146,19 @@ class LocationAvailabilityService
     }
 
     /**
-     * ステップの開始・終了予定日時を解決
+     * 搬入出作業の開始・終了予定日時を解決
      *
      * @return array{0: ?Carbon, 1: ?Carbon}
      */
-    public function resolveStepDateTimeRange(EquipmentLogisticsPlan $plan): array
+    public function resolveOperationDateTimeRange(LogisticsOperation $operation): array
     {
-        if (! $plan->target_date) {
+        if (! $operation->target_date) {
             return [null, null];
         }
 
-        $dateStr = $plan->target_date->format('Y-m-d');
-        $startTimeStr = $plan->start_time ?: '12:00';
-        $endTimeStr = $plan->end_time ?: $startTimeStr;
+        $dateStr = $operation->target_date->format('Y-m-d');
+        $startTimeStr = $operation->start_time ?: '12:00';
+        $endTimeStr = $operation->end_time ?: $startTimeStr;
 
         try {
             $start = Carbon::parse($dateStr.' '.$startTimeStr);

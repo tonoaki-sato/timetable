@@ -9,7 +9,7 @@ use Illuminate\Support\Collection;
 readonly class ParkingLocationStatus
 {
     /**
-     * @param  Collection<int, mixed>  $activePlans
+     * @param  Collection<int, mixed>  $activeOperations
      * @param  array<string>  $violations
      * @param  array<string>  $warnings
      */
@@ -19,7 +19,7 @@ readonly class ParkingLocationStatus
         public string $statusDetail,
         public ?string $periodLabel,
         public ?string $countdownText,
-        public Collection $activePlans,
+        public Collection $activeOperations,
         public int $storedEquipmentCount,
         public array $violations = [],
         public array $warnings = [],

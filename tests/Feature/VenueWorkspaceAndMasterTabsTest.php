@@ -294,7 +294,6 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
             ],
             [
                 ['url' => route('equipments.index'), 'label' => '機材・備品'],
-                ['url' => route('equipment-patterns.index'), 'label' => '搬出入パターン'],
                 ['url' => route('locations.index'), 'label' => '拠点マスター'],
                 ['url' => route('layout-areas.index'), 'label' => '会場エリア'],
                 ['url' => route('site-base-maps.index'), 'label' => '白地図マスター'],
@@ -339,13 +338,13 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
         }
     }
 
-    public function test_global_search_includes_equipment_patterns_and_location_types_shortcuts(): void
+    public function test_global_search_includes_logistics_and_location_types_shortcuts(): void
     {
-        $patternRes = $this->actingAs($this->admin)
-            ->getJson(route('search.quick', ['q' => '搬出入パターン']));
-        $patternRes->assertOk();
-        $patternUrls = collect($patternRes->json('groups'))->flatMap(fn (array $g): array => $g['items'])->pluck('url');
-        $this->assertTrue($patternUrls->contains(route('equipment-patterns.index')));
+        $logisticsRes = $this->actingAs($this->admin)
+            ->getJson(route('search.quick', ['q' => '搬入出']));
+        $logisticsRes->assertOk();
+        $logisticsUrls = collect($logisticsRes->json('groups'))->flatMap(fn (array $g): array => $g['items'])->pluck('url');
+        $this->assertTrue($logisticsUrls->contains(route('logistics.index', ['festival_edition_id' => $this->edition->id])));
 
         $typeRes = $this->actingAs($this->admin)
             ->getJson(route('search.quick', ['q' => '拠点タイプ']));

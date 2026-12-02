@@ -40,16 +40,16 @@
             </div>
         </a>
 
-        <!-- 3. 機材搬出入計画表 (実装済み) -->
-        <a href="{{ route('timetables.logistics.print', $timetable) }}" target="_blank"
+        <!-- 3. 搬入出計画表 -->
+        <a href="{{ route('logistics.print', ['festival_edition_id' => $timetable->festival_edition_id]) }}" target="_blank"
             class="flex items-start space-x-2 p-2.5 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group">
             <span class="text-base shrink-0">🚚</span>
             <div class="min-w-0 flex-1">
                 <div class="text-xs font-bold text-slate-900 group-hover:text-indigo-600 flex items-center justify-between">
-                    <span class="truncate">機材搬出入計画表</span>
+                    <span class="truncate">搬入出計画表（開催回次）</span>
                     <span class="text-[10px] text-slate-400">↗</span>
                 </div>
-                <p class="text-[10px] text-slate-500 mt-0.5 truncate">6フェーズ資材移動指示書 (A4縦)</p>
+                <p class="text-[10px] text-slate-500 mt-0.5 truncate">フェーズ別作業・機材チェックリスト (A4縦)</p>
             </div>
         </a>
 

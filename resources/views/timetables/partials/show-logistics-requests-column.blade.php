@@ -9,16 +9,16 @@
                     <span>資材搬出入・物流配備サマリー</span>
                 </h3>
             </div>
-            <a href="{{ route('timetables.logistics.index', $timetable) }}"
+            <a href="{{ route('logistics.index', ['festival_edition_id' => $timetable->festival_edition_id]) }}"
                 class="px-2 py-0.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-[11px] font-bold transition flex items-center space-x-0.5 shadow-2xs">
-                <span>搬出入計画へ</span>
+                <span>搬入出計画へ</span>
                 <span>→</span>
             </a>
         </div>
 
         <div class="grid grid-cols-2 gap-2">
             <div class="p-2 bg-slate-50 rounded-lg border border-slate-100">
-                <span class="text-[10px] font-bold text-slate-500 block">配備資材数</span>
+                <span class="text-[10px] font-bold text-slate-500 block">対象機材アイテム数</span>
                 <div class="flex items-baseline space-x-1">
                     <strong class="text-base font-bold font-mono text-slate-900">{{ $overview->uniqueEquipmentCount }}</strong>
                     <span class="text-[10px] text-slate-500">種</span>
@@ -26,18 +26,18 @@
             </div>
 
             <div class="p-2 bg-slate-50 rounded-lg border border-slate-100">
-                <span class="text-[10px] font-bold text-slate-500 block">計画ステップ総数</span>
+                <span class="text-[10px] font-bold text-slate-500 block">搬入出便（作業）数</span>
                 <div class="flex items-baseline space-x-1">
-                    <strong class="text-base font-bold font-mono text-slate-900">{{ $overview->totalLogisticsPlans }}</strong>
-                    <span class="text-[10px] text-slate-500">件</span>
+                    <strong class="text-base font-bold font-mono text-slate-900">{{ $overview->totalLogisticsOperations }}</strong>
+                    <span class="text-[10px] text-slate-500">便</span>
                 </div>
             </div>
 
             <div class="p-2 bg-slate-50 rounded-lg border border-slate-100">
-                <span class="text-[10px] font-bold text-slate-500 block">完了ステップ</span>
+                <span class="text-[10px] font-bold text-slate-500 block">完了済みの便</span>
                 <div class="flex items-baseline space-x-1">
-                    <strong class="text-base font-bold font-mono {{ $overview->completedLogisticsPlans === $overview->totalLogisticsPlans && $overview->totalLogisticsPlans > 0 ? 'text-emerald-600' : 'text-indigo-600' }}">
-                        {{ $overview->completedLogisticsPlans }} / {{ $overview->totalLogisticsPlans }}
+                    <strong class="text-base font-bold font-mono {{ $overview->completedLogisticsOperations === $overview->totalLogisticsOperations && $overview->totalLogisticsOperations > 0 ? 'text-emerald-600' : 'text-indigo-600' }}">
+                        {{ $overview->completedLogisticsOperations }} / {{ $overview->totalLogisticsOperations }}
                     </strong>
                     <span class="text-[9px] text-slate-500 font-mono">({{ $overview->logisticsProgressPercent }}%)</span>
                 </div>
@@ -46,16 +46,16 @@
             <div class="p-2 bg-slate-50 rounded-lg border border-slate-100">
                 <span class="text-[10px] font-bold text-slate-500 block">スタッフ立会必須</span>
                 <div class="flex items-baseline space-x-1">
-                    <strong class="text-base font-bold font-mono {{ $overview->witnessRequiredPlans > 0 ? 'text-red-600' : 'text-slate-700' }}">{{ $overview->witnessRequiredPlans }}</strong>
-                    <span class="text-[10px] text-slate-500">件</span>
+                    <strong class="text-base font-bold font-mono {{ $overview->witnessRequiredOperations > 0 ? 'text-red-600' : 'text-slate-700' }}">{{ $overview->witnessRequiredOperations }}</strong>
+                    <span class="text-[10px] text-slate-500">便</span>
                 </div>
             </div>
         </div>
 
-        @if($overview->totalLogisticsPlans === 0)
+        @if($overview->totalLogisticsOperations === 0)
         <div class="p-2 bg-indigo-50/70 rounded-lg border border-indigo-100 text-[11px] text-indigo-900 flex items-center justify-between">
-            <span>💡 搬出入計画ステップが未作成です。</span>
-            <a href="{{ route('timetables.logistics.index', $timetable) }}" class="text-indigo-700 font-bold underline shrink-0 ml-1">
+            <span>💡 この実施日の搬入出作業が未作成です。</span>
+            <a href="{{ route('logistics.index', ['festival_edition_id' => $timetable->festival_edition_id]) }}" class="text-indigo-700 font-bold underline shrink-0 ml-1">
                 計画作成 →
             </a>
         </div>

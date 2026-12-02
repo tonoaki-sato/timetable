@@ -6,7 +6,6 @@ use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
 use App\Models\ConeMapCallout;
 use App\Models\ConeMapCone;
-use App\Models\EquipmentLogisticsPlan;
 use App\Models\LayoutItem;
 use App\Models\LayoutMap;
 use App\Models\SiteMapPlacement;
@@ -52,20 +51,6 @@ interface TimetableCloneRepositoryInterface
      * @param  array<int, array<string, mixed>>  $rows
      */
     public function insertTaskAssignments(array $rows): void;
-
-    /**
-     * 複製元の資材搬出入計画一覧を取得
-     *
-     * @return Collection<int, EquipmentLogisticsPlan>
-     */
-    public function getLogisticsPlans(int $timetableId): Collection;
-
-    /**
-     * 資材搬出入計画配列をチャンク単位で一括挿入
-     *
-     * @param  array<int, array<string, mixed>>  $rows
-     */
-    public function insertLogisticsPlans(array $rows): void;
 
     /**
      * 複製元の現場配置図面一覧をアイテム付きで取得

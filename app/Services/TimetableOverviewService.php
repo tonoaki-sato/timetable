@@ -3,18 +3,24 @@
 namespace App\Services;
 
 use App\DTOs\TimetableOverviewDTO;
+use App\Models\LogisticsOperation;
 use App\Models\Timetable;
 use App\Repositories\Contracts\LaneRequestRepositoryInterface;
+use App\Repositories\Contracts\LogisticsOperationRepositoryInterface;
 use Carbon\Carbon;
 
 class TimetableOverviewService
 {
     protected LaneRequestRepositoryInterface $laneRequestRepository;
 
+    protected LogisticsOperationRepositoryInterface $logisticsOperationRepository;
+
     public function __construct(
-        ?LaneRequestRepositoryInterface $laneRequestRepository = null
+        ?LaneRequestRepositoryInterface $laneRequestRepository = null,
+        ?LogisticsOperationRepositoryInterface $logisticsOperationRepository = null,
     ) {
         $this->laneRequestRepository = $laneRequestRepository ?? app(LaneRequestRepositoryInterface::class);
+        $this->logisticsOperationRepository = $logisticsOperationRepository ?? app(LogisticsOperationRepositoryInterface::class);
     }
 
     /**
@@ -73,16 +79,27 @@ class TimetableOverviewService
         $leadConfiguredCount = $lanes->filter(fn ($l): bool => $l->lead_staff_id !== null)->count();
         $fixedStaffCount = (int) $lanes->sum(fn ($l): int => $l->relationLoaded('fixedStaff') ? $l->fixedStaff->count() : 0);
 
-        // 4. 資材搬出入・物流配備集計
-        $logisticsPlans = $timetable->logisticsPlans;
-        $uniqueEquipmentCount = $logisticsPlans->pluck('equipment_id')->unique()->filter()->count();
-        $totalLogisticsPlans = $logisticsPlans->count();
-        $completedLogisticsPlans = $logisticsPlans->where('status', 'completed')->count();
-        $inTransitLogisticsPlans = $logisticsPlans->where('status', 'in_transit')->count();
-        $logisticsProgressPercent = $totalLogisticsPlans > 0
-            ? (int) round(($completedLogisticsPlans / $totalLogisticsPlans) * 100)
+        // 4. 資材搬入出・物流配備集計（当該開催回次 × 当該運行日の便）
+        $logisticsOperations = ($timetable->festival_edition_id !== null && $timetable->target_date !== null)
+            ? $this->logisticsOperationRepository->getForEditionAndDate(
+                (int) $timetable->festival_edition_id,
+                $timetable->target_date->format('Y-m-d')
+            )
+            : collect();
+
+        $activeLogisticsOps = $logisticsOperations->filter(fn (LogisticsOperation $op): bool => ! $op->isCancelled());
+        $uniqueEquipmentCount = $activeLogisticsOps
+            ->flatMap(fn (LogisticsOperation $op) => $op->items->pluck('item_name'))
+            ->unique()
+            ->filter()
+            ->count();
+        $totalLogisticsOperations = $activeLogisticsOps->count();
+        $completedLogisticsOperations = $activeLogisticsOps->where('status', 'completed')->count();
+        $inProgressLogisticsOperations = $activeLogisticsOps->where('status', 'in_progress')->count();
+        $logisticsProgressPercent = $totalLogisticsOperations > 0
+            ? (int) round(($completedLogisticsOperations / $totalLogisticsOperations) * 100)
             : 0;
-        $witnessRequiredPlans = $logisticsPlans->where('witness_required', true)->count();
+        $witnessRequiredOperations = $activeLogisticsOps->where('witness_required', true)->count();
 
         // 5. 道路規制 ＆ 現場要請（当計画に紐づくもの）
         $roadPeriods = $timetable->road_periods ?? [];
@@ -140,11 +157,11 @@ class TimetableOverviewService
             leadConfiguredCount: $leadConfiguredCount,
             fixedStaffCount: $fixedStaffCount,
             uniqueEquipmentCount: $uniqueEquipmentCount,
-            totalLogisticsPlans: $totalLogisticsPlans,
-            completedLogisticsPlans: $completedLogisticsPlans,
-            inTransitLogisticsPlans: $inTransitLogisticsPlans,
+            totalLogisticsOperations: $totalLogisticsOperations,
+            completedLogisticsOperations: $completedLogisticsOperations,
+            inProgressLogisticsOperations: $inProgressLogisticsOperations,
             logisticsProgressPercent: $logisticsProgressPercent,
-            witnessRequiredPlans: $witnessRequiredPlans,
+            witnessRequiredOperations: $witnessRequiredOperations,
             roadPeriodsCount: $roadPeriodsCount,
             festivalPeriodsCount: $festivalPeriodsCount,
             pendingLaneRequestsCount: count($pendingLaneRequests),

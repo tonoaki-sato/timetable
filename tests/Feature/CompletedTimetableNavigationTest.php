@@ -8,7 +8,6 @@ use App\Models\ConeMapBarricade;
 use App\Models\ConeMapCallout;
 use App\Models\ConeMapCone;
 use App\Models\Equipment;
-use App\Models\EquipmentLogisticsPlan;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
@@ -19,6 +18,8 @@ use App\Models\LayoutArea;
 use App\Models\LayoutItem;
 use App\Models\LayoutMap;
 use App\Models\Location;
+use App\Models\LogisticsOperation;
+use App\Models\LogisticsOperationItem;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Staff;
@@ -106,10 +107,15 @@ class CompletedTimetableNavigationTest extends TestCase
         ]);
 
         $equipment = Equipment::factory()->committee()->create(['name' => '本部テント']);
-        EquipmentLogisticsPlan::factory()->create([
-            'timetable_id' => $this->completedTimetable->id,
-            'equipment_id' => $equipment->id,
+        $operation = LogisticsOperation::factory()->create([
+            'festival_edition_id' => $this->edition->id,
+            'target_date' => $this->completedTimetable->target_date,
             'status' => 'completed',
+        ]);
+        LogisticsOperationItem::factory()->create([
+            'logistics_operation_id' => $operation->id,
+            'equipment_id' => $equipment->id,
+            'item_name' => $equipment->name,
         ]);
 
         $location = Location::factory()->create();
@@ -224,7 +230,7 @@ class CompletedTimetableNavigationTest extends TestCase
         $expectedReportLinks = [
             route('timetables.print-matrix', $this->completedTimetable),
             route('timetables.lanes.print', $this->completedTimetable),
-            route('timetables.logistics.print', $this->completedTimetable),
+            route('logistics.print', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
             route('timetables.print-assignments', $this->completedTimetable),
             route('timetables.site-maps.pdf', $this->completedTimetable),
             route('timetables.cone-maps.pdf', ['timetable' => $this->completedTimetable, 'emphasis' => 1, 'show_booths' => 0]),
@@ -246,9 +252,9 @@ class CompletedTimetableNavigationTest extends TestCase
     }
 
     /**
-     * 運行完了済み運行情報に紐づく全15画面が200 OKで閲覧でき、コンテキストバーの日程切替先が同一画面を維持すること（回帰テスト）
+     * 運行完了済み運行情報に紐づく運行別画面が200 OKで閲覧でき、コンテキストバーの日程切替先が同一画面を維持すること（回帰テスト）
      */
-    public function test_all_16_completed_timetable_pages_are_accessible_and_preserve_route_on_switch(): void
+    public function test_all_completed_timetable_pages_are_accessible_and_preserve_route_on_switch(): void
     {
         $this->actingAs($this->admin);
 
@@ -266,10 +272,6 @@ class CompletedTimetableNavigationTest extends TestCase
                 'active_switch_target' => route('timetables.staff-timeline', $this->activeTimetable),
             ],
             [
-                'url' => route('timetables.logistics-timeline', $this->completedTimetable),
-                'active_switch_target' => route('timetables.logistics-timeline', $this->activeTimetable),
-            ],
-            [
                 'url' => route('timetables.lanes.index', $this->completedTimetable),
                 'active_switch_target' => route('timetables.lanes.index', $this->activeTimetable),
             ],
@@ -280,10 +282,6 @@ class CompletedTimetableNavigationTest extends TestCase
             [
                 'url' => route('timetables.assignments', $this->completedTimetable),
                 'active_switch_target' => route('timetables.assignments', $this->activeTimetable),
-            ],
-            [
-                'url' => route('timetables.logistics.index', $this->completedTimetable),
-                'active_switch_target' => route('timetables.logistics.index', $this->activeTimetable),
             ],
             [
                 'url' => route('timetables.layouts.index', $this->completedTimetable),

@@ -77,19 +77,19 @@ class Location extends Model
     }
 
     /**
-     * この拠点へ搬入・保管される機材物流計画
+     * この拠点へ搬入・保管される搬入出作業
      */
-    public function plansTo(): HasMany
+    public function logisticsOperationsTo(): HasMany
     {
-        return $this->hasMany(EquipmentLogisticsPlan::class, 'to_location_id');
+        return $this->hasMany(LogisticsOperation::class, 'to_location_id');
     }
 
     /**
-     * この拠点から搬出される機材物流計画
+     * この拠点から搬出される搬入出作業
      */
-    public function plansFrom(): HasMany
+    public function logisticsOperationsFrom(): HasMany
     {
-        return $this->hasMany(EquipmentLogisticsPlan::class, 'from_location_id');
+        return $this->hasMany(LogisticsOperation::class, 'from_location_id');
     }
 
     /**

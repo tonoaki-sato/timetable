@@ -30,7 +30,6 @@
         active="layout-areas"
         :tabs="[
             ['key' => 'equipments', 'label' => '機材・備品', 'icon' => '📦', 'url' => route('equipments.index')],
-            ['key' => 'equipment-patterns', 'label' => '搬出入パターン', 'icon' => '🧩', 'url' => route('equipment-patterns.index')],
             ['key' => 'locations', 'label' => '拠点マスター', 'icon' => '📍', 'url' => route('locations.index')],
             ['key' => 'layout-areas', 'label' => '会場エリア', 'icon' => '📐', 'url' => route('layout-areas.index')],
             ['key' => 'site-base-maps', 'label' => '白地図マスター', 'icon' => '🗾', 'url' => route('site-base-maps.index')],

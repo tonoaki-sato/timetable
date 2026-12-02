@@ -125,11 +125,11 @@ class Equipment extends Model
     }
 
     /**
-     * 搬出入計画ステップ一覧とのリレーション
+     * 搬入出作業明細一覧とのリレーション
      */
-    public function plans(): HasMany
+    public function logisticsItems(): HasMany
     {
-        return $this->hasMany(EquipmentLogisticsPlan::class, 'equipment_id')->ordered();
+        return $this->hasMany(LogisticsOperationItem::class, 'equipment_id')->ordered();
     }
 
     /**

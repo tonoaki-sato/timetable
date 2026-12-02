@@ -156,25 +156,22 @@ class TimetableSelectorDefaultTest extends TestCase
         $matrixResponse->assertOk();
         $matrixResponse->assertSee('本祭1日目 進行表');
 
-        // 2. /logistics-timeline
-        $logisticsTimelineResponse = $this->get(route('logistics-timeline.index'));
-        $logisticsTimelineResponse->assertRedirect(route('timetables.logistics-timeline', $d2));
-
-        // 3. /timetable-lanes
+        // 2. /timetable-lanes
         $lanesResponse = $this->get(route('timetable-lanes.index'));
         $lanesResponse->assertRedirect(route('timetables.lanes.index', $d2));
 
-        // 4. /timetable-tasks
+        // 3. /timetable-tasks
         $tasksResponse = $this->get(route('timetable-tasks.index'));
         $tasksResponse->assertRedirect(route('timetables.tasks.index', $d2));
 
-        // 5. /assignments
+        // 4. /assignments
         $assignmentsResponse = $this->get(route('assignments.index'));
         $assignmentsResponse->assertRedirect(route('timetables.assignments', $d2));
 
-        // 6. /logistics
-        $logisticsResponse = $this->get(route('logistics.index'));
-        $logisticsResponse->assertRedirect(route('timetables.logistics.index', $d2));
+        // 5. /logistics & /logistics/timeline (開催回次スコープで 200 OK)
+        $this->get(route('logistics.index'))->assertOk();
+        $this->get(route('logistics.timeline'))->assertOk();
+        $this->get(route('logistics.lookup'))->assertOk();
     }
 
     /**
