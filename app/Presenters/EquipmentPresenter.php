@@ -69,6 +69,102 @@ class EquipmentPresenter
     }
 
     /**
+     * 現行レンタル参考単価（税抜）を取得
+     */
+    public function latestRentalUnitPrice(): ?int
+    {
+        if (! $this->equipment->isRental()) {
+            return null;
+        }
+
+        $latest = $this->equipment->relationLoaded('latestRentalPrice')
+            ? $this->equipment->latestRentalPrice
+            : $this->equipment->latestRentalPrice()->first();
+
+        return $latest !== null ? (int) $latest->unit_price : null;
+    }
+
+    /**
+     * フォーマット済みレンタル参考単価（例: "¥8,000 / 張"）を取得
+     */
+    public function formattedRentalUnitPrice(): ?string
+    {
+        $price = $this->latestRentalUnitPrice();
+        if ($price === null) {
+            return null;
+        }
+
+        return '¥'.number_format($price).' / '.$this->equipment->unit;
+    }
+
+    /**
+     * 最新単価改定日（YYYY-MM-DD）を取得
+     */
+    public function latestRentalPriceRevisedAt(): ?string
+    {
+        if (! $this->equipment->isRental()) {
+            return null;
+        }
+
+        $latest = $this->equipment->relationLoaded('latestRentalPrice')
+            ? $this->equipment->latestRentalPrice
+            : $this->equipment->latestRentalPrice()->first();
+
+        return $latest?->revised_at?->format('Y-m-d');
+    }
+
+    /**
+     * 最新単価改定メモを取得
+     */
+    public function latestRentalPriceNote(): ?string
+    {
+        if (! $this->equipment->isRental()) {
+            return null;
+        }
+
+        $latest = $this->equipment->relationLoaded('latestRentalPrice')
+            ? $this->equipment->latestRentalPrice
+            : $this->equipment->latestRentalPrice()->first();
+
+        return $latest?->note;
+    }
+
+    /**
+     * 単価改定履歴の配列を取得（改定日降順）
+     *
+     * @return array<int, array{unit_price: int, formatted_price: string, diff: ?int, revised_at: string, note: string, creator_name: string}>
+     */
+    public function rentalPriceHistoryPayloads(): array
+    {
+        if (! $this->equipment->isRental()) {
+            return [];
+        }
+
+        $histories = $this->equipment->relationLoaded('rentalPrices')
+            ? $this->equipment->rentalPrices
+            : $this->equipment->rentalPrices()->with('creator')->get();
+
+        $values = $histories->values();
+        $result = [];
+
+        foreach ($values as $idx => $history) {
+            $prev = $values->get($idx + 1);
+            $diff = $prev !== null ? (int) $history->unit_price - (int) $prev->unit_price : null;
+
+            $result[] = [
+                'unit_price' => (int) $history->unit_price,
+                'formatted_price' => '¥'.number_format((int) $history->unit_price),
+                'diff' => $diff,
+                'revised_at' => $history->revised_at?->format('Y-m-d') ?? '—',
+                'note' => (string) ($history->note ?? ''),
+                'creator_name' => (string) ($history->creator?->name ?? '—'),
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
      * モーダル表示・編集用のJSONペイロード配列を取得
      *
      * @return array<string, mixed>
@@ -104,6 +200,11 @@ class EquipmentPresenter
             'storage_location_is_active' => $this->equipment->storageLocation ? (bool) $this->equipment->storageLocation->is_active : true,
             'resolved_storage_location_label' => $this->resolvedStorageLocationLabel(),
             'description' => $this->equipment->description ?? '',
+            'rental_unit_price' => $this->latestRentalUnitPrice(),
+            'formatted_rental_unit_price' => $this->formattedRentalUnitPrice() ?? '',
+            'rental_price_revised_at' => $this->latestRentalPriceRevisedAt() ?? '',
+            'rental_price_revision_note' => $this->latestRentalPriceNote() ?? '',
+            'rental_price_histories' => $this->rentalPriceHistoryPayloads(),
             'update_url' => route('equipments.update', $this->equipment),
         ];
     }

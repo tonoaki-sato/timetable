@@ -29,6 +29,7 @@ use App\Http\Controllers\LocationController;
 use App\Http\Controllers\LocationTypeController;
 use App\Http\Controllers\LogisticsLookupController;
 use App\Http\Controllers\LogisticsOperationController;
+use App\Http\Controllers\LogisticsRentalController;
 use App\Http\Controllers\LogisticsTimelineController;
 use App\Http\Controllers\ManualController;
 use App\Http\Controllers\OrganizationController;
@@ -213,6 +214,22 @@ Route::middleware('auth')->group(function () {
         Route::patch('/operations/{operation}/items/{item}/toggle', [LogisticsOperationController::class, 'toggleItemCheck'])
             ->scopeBindings()
             ->name('operations.items.toggle');
+
+        // レンタル資機材 数量・レンタル料管理
+        Route::prefix('rentals')->name('rentals.')->group(function () {
+            Route::get('/', [LogisticsRentalController::class, 'index'])->name('index');
+            Route::put('/order', [LogisticsRentalController::class, 'updateOrder'])->name('order.update');
+            Route::post('/initialize', [LogisticsRentalController::class, 'initializeMaster'])->name('initialize');
+            Route::post('/lines', [LogisticsRentalController::class, 'storeLine'])->name('lines.store');
+            Route::put('/lines/{line}', [LogisticsRentalController::class, 'updateLine'])->name('lines.update');
+            Route::delete('/lines/{line}', [LogisticsRentalController::class, 'destroyLine'])->name('lines.destroy');
+            Route::post('/lines/bulk-save', [LogisticsRentalController::class, 'bulkSaveLines'])->name('lines.bulk-save');
+            Route::post('/sync-goza', [LogisticsRentalController::class, 'syncGoza'])->name('sync-goza');
+            Route::post('/apply-master-prices', [LogisticsRentalController::class, 'applyMasterPrices'])->name('apply-master-prices');
+            Route::post('/clone-edition', [LogisticsRentalController::class, 'cloneFromEdition'])->name('clone-edition');
+            Route::get('/export-csv', [LogisticsRentalController::class, 'exportCsv'])->name('export-csv');
+            Route::get('/export-pdf', [LogisticsRentalController::class, 'exportPdf'])->name('export-pdf');
+        });
     });
 
     // 拠点マスター管理 (Locations)

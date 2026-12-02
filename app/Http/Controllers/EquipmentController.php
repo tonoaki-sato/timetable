@@ -59,7 +59,7 @@ class EquipmentController extends Controller
         $equipment = $this->equipmentService->createEquipment(
             $request->validated(),
             $request->user()?->id
-        )->load('storageLocation');
+        )->load(['storageLocation', 'latestRentalPrice', 'rentalPrices.creator']);
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -80,8 +80,12 @@ class EquipmentController extends Controller
     {
         $this->authorize('update', $equipment);
 
-        $this->equipmentService->updateEquipment($equipment, $request->validated());
-        $equipment->load('storageLocation');
+        $this->equipmentService->updateEquipment(
+            $equipment,
+            $request->validated(),
+            $request->user()?->id
+        );
+        $equipment->load(['storageLocation', 'latestRentalPrice', 'rentalPrices.creator']);
 
         if ($request->wantsJson()) {
             return response()->json([

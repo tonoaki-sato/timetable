@@ -109,7 +109,7 @@
                         <x-ui.sortable-th column="name" label="備品名" defaultSort="display_order" class="px-4 py-2.5" />
                         <x-ui.sortable-th column="type" label="区分" defaultSort="display_order" class="px-4 py-2.5" />
                         <x-ui.sortable-th column="checkout_rule" label="持ち出しルール" defaultSort="display_order" class="px-4 py-2.5" />
-                        <x-ui.sortable-th column="quantity" label="保有数量 / 単位" defaultSort="display_order" class="px-4 py-2.5" />
+                        <x-ui.sortable-th column="quantity" label="保有数量 / 参考単価" defaultSort="display_order" class="px-4 py-2.5" />
                         <x-ui.sortable-th column="storage_location_id" label="定常保管場所 / 調達" defaultSort="display_order" class="px-4 py-2.5" />
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap text-right">操作</th>
                     </tr>
@@ -163,9 +163,19 @@
                                 </span>
                             </td>
 
-                            <!-- 保有数量・単位 -->
+                            <!-- 保有数量・単位 / レンタル参考単価 -->
                             <td class="px-4 py-3 whitespace-nowrap">
-                                @if($item->presenter()->formattedQuantity())
+                                @if($item->isRental())
+                                    @if($item->presenter()->formattedRentalUnitPrice())
+                                        <div class="font-bold font-mono text-sky-800 text-xs">{{ $item->presenter()->formattedRentalUnitPrice() }} <span class="text-[10px] font-sans font-normal text-slate-500">(税抜)</span></div>
+                                        @if($item->presenter()->latestRentalPriceRevisedAt())
+                                            <div class="text-[10px] font-mono text-slate-400">改定 {{ $item->presenter()->latestRentalPriceRevisedAt() }}</div>
+                                        @endif
+                                    @else
+                                        <span class="text-slate-400">単価未設定</span>
+                                        <span class="text-[11px] font-mono text-slate-500 ml-1">({{ $item->unit }})</span>
+                                    @endif
+                                @elseif($item->presenter()->formattedQuantity())
                                     <span class="font-bold font-mono text-slate-900 text-sm">{{ $item->presenter()->formattedQuantity() }}</span>
                                 @else
                                     <span class="text-slate-400">—</span>
@@ -287,6 +297,23 @@
                     <div class="sm:col-span-2">
                         <span class="text-slate-400 block text-[11px]">定常保管場所</span>
                         <span id="detail-equipment-storage" class="font-bold text-slate-800 block mt-0.5">—</span>
+                    </div>
+                </div>
+
+                <div id="detail-rental-price-section" class="hidden border border-sky-200 bg-sky-50/50 rounded-xl p-3.5 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <span class="text-sky-700 block text-[11px] font-bold">現行レンタル参考単価（税抜）</span>
+                            <span id="detail-equipment-rental-price" class="font-mono font-bold text-slate-900 text-sm block mt-0.5">—</span>
+                        </div>
+                        <div class="text-right">
+                            <span id="detail-equipment-rental-revised-at" class="text-[11px] font-mono text-slate-500 block"></span>
+                            <span id="detail-equipment-rental-note" class="text-[11px] text-slate-600 block"></span>
+                        </div>
+                    </div>
+                    <div class="border-t border-sky-200/70 pt-2">
+                        <span class="text-slate-600 block text-[11px] font-bold mb-1.5">📈 単価改定履歴（随時改定ログ）</span>
+                        <div id="detail-equipment-price-histories" class="space-y-1 max-h-36 overflow-y-auto text-[11px]"></div>
                     </div>
                 </div>
 
@@ -449,8 +476,40 @@
                                     <span class="text-[11px] font-bold text-slate-600">概数（約○個）で管理</span>
                                 </label>
                                 <p id="rental-quantity-notice" class="hidden text-[11px] text-sky-800 bg-sky-50 border border-sky-200 p-2 rounded-lg">
-                                    🏢 レンタル資機材は開催ごとに手配数が異なるため、数量は登録しません（単位のみ登録）。
+                                    🏢 レンタル資機材は開催ごとに手配数が異なるため、数量は登録しません（単位と参考単価を登録）。
                                 </p>
+                            </div>
+                        </div>
+
+                        <!-- レンタル時のみ: 現行レンタル参考単価・改定日・改定メモ -->
+                        <div id="rental-price-fields" class="hidden bg-sky-50/60 border border-sky-200 rounded-xl p-3 space-y-2.5">
+                            <div class="text-[11px] font-bold text-sky-900 flex items-center justify-between">
+                                <span>💴 現行レンタル参考単価（随時改定・税抜）</span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label for="equipment_rental_unit_price" class="block font-bold text-slate-700 mb-1">
+                                        参考単価（円・税抜）
+                                    </label>
+                                    <input type="number" id="equipment_rental_unit_price" name="rental_unit_price" value="{{ old('rental_unit_price') }}" min="0" max="99999999"
+                                        placeholder="未定時は空欄"
+                                        class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                </div>
+                                <div>
+                                    <label for="equipment_rental_price_revised_at" class="block font-bold text-slate-700 mb-1">
+                                        改定日
+                                    </label>
+                                    <input type="date" id="equipment_rental_price_revised_at" name="rental_price_revised_at" value="{{ old('rental_price_revised_at') }}"
+                                        class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                </div>
+                            </div>
+                            <div>
+                                <label for="equipment_rental_price_revision_note" class="block font-bold text-slate-700 mb-1">
+                                    改定理由・社会情勢メモ
+                                </label>
+                                <input type="text" id="equipment_rental_price_revision_note" name="rental_price_revision_note" value="{{ old('rental_price_revision_note') }}" maxlength="255"
+                                    placeholder="例: 燃料費・人件費高騰に伴う2026年8月見積改定"
+                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                             </div>
                         </div>
                     </div>

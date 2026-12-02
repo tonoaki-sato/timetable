@@ -21,6 +21,11 @@ function initEquipmentDetailModal() {
     const ruleEl = document.getElementById('detail-equipment-checkout-rule');
     const storageEl = document.getElementById('detail-equipment-storage');
     const descriptionEl = document.getElementById('detail-equipment-description');
+    const rentalPriceSection = document.getElementById('detail-rental-price-section');
+    const rentalPriceEl = document.getElementById('detail-equipment-rental-price');
+    const rentalRevisedAtEl = document.getElementById('detail-equipment-rental-revised-at');
+    const rentalNoteEl = document.getElementById('detail-equipment-rental-note');
+    const priceHistoriesEl = document.getElementById('detail-equipment-price-histories');
 
     const closeModal = () => {
         modal.classList.add('hidden');
@@ -61,6 +66,28 @@ function initEquipmentDetailModal() {
             descriptionEl.textContent = payload.description || '仕様メモ・注意事項は登録されていません。';
         }
 
+        if (rentalPriceSection) {
+            const isRental = payload.type === 'rental';
+            rentalPriceSection.classList.toggle('hidden', !isRental);
+
+            if (isRental) {
+                if (rentalPriceEl) {
+                    rentalPriceEl.textContent = payload.formatted_rental_unit_price || '単価未設定';
+                }
+                if (rentalRevisedAtEl) {
+                    rentalRevisedAtEl.textContent = payload.rental_price_revised_at
+                        ? `最終改定: ${payload.rental_price_revised_at}`
+                        : '';
+                }
+                if (rentalNoteEl) {
+                    rentalNoteEl.textContent = payload.rental_price_revision_note || '';
+                }
+                if (priceHistoriesEl) {
+                    renderPriceHistories(priceHistoriesEl, Array.isArray(payload.rental_price_histories) ? payload.rental_price_histories : []);
+                }
+            }
+        }
+
         modal.classList.remove('hidden');
         document.body.classList.add('overflow-hidden');
     };
@@ -84,6 +111,52 @@ function initEquipmentDetailModal() {
         if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
             closeModal();
         }
+    });
+}
+
+function renderPriceHistories(container, histories) {
+    container.replaceChildren();
+    if (!histories.length) {
+        const empty = document.createElement('p');
+        empty.className = 'text-slate-400';
+        empty.textContent = '単価改定履歴はまだ記録されていません。';
+        container.appendChild(empty);
+        return;
+    }
+
+    histories.forEach((h) => {
+        const row = document.createElement('div');
+        row.className = 'flex flex-wrap items-center justify-between gap-2 bg-white border border-sky-200/70 rounded-lg px-2.5 py-1.5';
+
+        const left = document.createElement('div');
+        left.className = 'flex items-center space-x-2';
+
+        const dateSpan = document.createElement('span');
+        dateSpan.className = 'font-mono text-slate-500';
+        dateSpan.textContent = h.revised_at || '—';
+
+        const priceSpan = document.createElement('span');
+        priceSpan.className = 'font-mono font-bold text-slate-900';
+        priceSpan.textContent = `${h.formatted_price || '¥0'} (税抜)`;
+
+        left.appendChild(dateSpan);
+        left.appendChild(priceSpan);
+
+        if (h.diff !== null && h.diff !== undefined && h.diff !== 0) {
+            const diffBadge = document.createElement('span');
+            const isUp = h.diff > 0;
+            diffBadge.className = `px-1.5 py-0.2 rounded text-[10px] font-mono font-bold border ${isUp ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`;
+            diffBadge.textContent = `${isUp ? '+' : ''}${Number(h.diff).toLocaleString('ja-JP')}円`;
+            left.appendChild(diffBadge);
+        }
+
+        const right = document.createElement('div');
+        right.className = 'text-slate-500 truncate max-w-xs';
+        right.textContent = h.note ? `${h.note}${h.creator_name && h.creator_name !== '—' ? ` (${h.creator_name})` : ''}` : (h.creator_name && h.creator_name !== '—' ? `記録: ${h.creator_name}` : '');
+
+        row.appendChild(left);
+        row.appendChild(right);
+        container.appendChild(row);
     });
 }
 
@@ -117,6 +190,10 @@ function initEquipmentFormModal() {
     const storageSelect = document.getElementById('storage_location_id');
     const storageField = document.getElementById('storage-location-field');
     const rentalNotice = document.getElementById('rental-notice');
+    const rentalPriceFields = document.getElementById('rental-price-fields');
+    const rentalUnitPriceInput = document.getElementById('equipment_rental_unit_price');
+    const rentalRevisedAtInput = document.getElementById('equipment_rental_price_revised_at');
+    const rentalRevisionNoteInput = document.getElementById('equipment_rental_price_revision_note');
     const descriptionTextarea = document.getElementById('equipment_description');
 
     const toggleEquipmentType = (type) => {
@@ -138,6 +215,18 @@ function initEquipmentFormModal() {
         }
         if (rentalQuantityNotice) {
             rentalQuantityNotice.classList.toggle('hidden', !isRental);
+        }
+        if (rentalPriceFields) {
+            rentalPriceFields.classList.toggle('hidden', !isRental);
+        }
+        if (rentalUnitPriceInput) {
+            rentalUnitPriceInput.disabled = !isRental;
+        }
+        if (rentalRevisedAtInput) {
+            rentalRevisedAtInput.disabled = !isRental;
+        }
+        if (rentalRevisionNoteInput) {
+            rentalRevisionNoteInput.disabled = !isRental;
         }
         if (quantityInput) {
             quantityInput.disabled = isRental;
@@ -210,6 +299,9 @@ function initEquipmentFormModal() {
             if (approxCheckbox) approxCheckbox.checked = false;
             if (checkoutRuleSelect) checkoutRuleSelect.value = 'free';
             if (storageSelect) storageSelect.value = '';
+            if (rentalUnitPriceInput) rentalUnitPriceInput.value = '';
+            if (rentalRevisedAtInput) rentalRevisedAtInput.value = new Date().toISOString().slice(0, 10);
+            if (rentalRevisionNoteInput) rentalRevisionNoteInput.value = '';
             if (descriptionTextarea) descriptionTextarea.value = '';
 
             toggleEquipmentType('committee');
@@ -253,6 +345,17 @@ function initEquipmentFormModal() {
             if (unitInput) unitInput.value = payload.unit || '個';
             if (approxCheckbox) approxCheckbox.checked = Boolean(payload.is_approximate_quantity);
             if (checkoutRuleSelect) checkoutRuleSelect.value = payload.checkout_rule || 'free';
+            if (rentalUnitPriceInput) {
+                rentalUnitPriceInput.value = payload.rental_unit_price !== null && payload.rental_unit_price !== undefined
+                    ? String(payload.rental_unit_price)
+                    : '';
+            }
+            if (rentalRevisedAtInput) {
+                rentalRevisedAtInput.value = payload.rental_price_revised_at || new Date().toISOString().slice(0, 10);
+            }
+            if (rentalRevisionNoteInput) {
+                rentalRevisionNoteInput.value = payload.rental_price_revision_note || '';
+            }
             if (descriptionTextarea) descriptionTextarea.value = payload.description || '';
 
             if (storageSelect) {

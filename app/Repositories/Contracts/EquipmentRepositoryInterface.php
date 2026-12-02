@@ -34,6 +34,13 @@ interface EquipmentRepositoryInterface
     public function getAllOrdered(): Collection;
 
     /**
+     * レンタル区分の全資機材一覧を取得（現行単価・改定履歴付き、表示順）
+     *
+     * @return Collection<int, Equipment>
+     */
+    public function getRentalOrdered(): Collection;
+
+    /**
      * グローバル検索用のクイック検索
      *
      * @return Collection<int, Equipment>

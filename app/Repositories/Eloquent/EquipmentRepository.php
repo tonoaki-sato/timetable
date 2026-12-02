@@ -17,7 +17,11 @@ class EquipmentRepository implements EquipmentRepositoryInterface
     public function getPaginated(EquipmentFilterDTO $filter, int $perPage = 20): LengthAwarePaginator
     {
         $query = Equipment::query()
-            ->with(['storageLocation.type'])
+            ->with([
+                'storageLocation.type',
+                'latestRentalPrice',
+                'rentalPrices' => fn ($q) => $q->with('creator')->latestFirst()->limit(20),
+            ])
             ->when($filter->type, fn ($q) => $q->where('equipments.type', $filter->type))
             ->when($filter->checkoutRule, fn ($q) => $q->where('equipments.checkout_rule', $filter->checkoutRule))
             ->when($filter->keyword, fn ($q) => $q->where(function ($sub) use ($filter): void {
@@ -84,7 +88,19 @@ class EquipmentRepository implements EquipmentRepositoryInterface
     #[Override]
     public function getAllOrdered(): Collection
     {
-        return Equipment::with(['storageLocation'])->ordered()->get();
+        return Equipment::with(['storageLocation', 'latestRentalPrice'])->ordered()->get();
+    }
+
+    #[Override]
+    public function getRentalOrdered(): Collection
+    {
+        return Equipment::rental()
+            ->with([
+                'latestRentalPrice',
+                'rentalPrices' => fn ($q) => $q->with('creator')->latestFirst()->limit(20),
+            ])
+            ->ordered()
+            ->get();
     }
 
     #[Override]

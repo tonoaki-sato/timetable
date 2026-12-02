@@ -36,6 +36,9 @@ class EquipmentValidationRules
             'storage_location_id' => ['nullable', 'integer', 'exists:locations,id'],
             'description' => ['nullable', 'string', 'max:2000'],
             'display_order' => ['nullable', 'integer', 'min:0'],
+            'rental_unit_price' => ['nullable', 'integer', 'min:0', 'max:99999999'],
+            'rental_price_revised_at' => ['nullable', 'date'],
+            'rental_price_revision_note' => ['nullable', 'string', 'max:255'],
         ];
     }
 
@@ -59,6 +62,9 @@ class EquipmentValidationRules
             'is_purchasable_on_shortage' => '不足時新規購入判定対象',
             'storage_location_id' => '定常保管場所',
             'description' => '備考',
+            'rental_unit_price' => '現行レンタル参考単価（税抜）',
+            'rental_price_revised_at' => '単価改定日',
+            'rental_price_revision_note' => '単価改定メモ',
         ];
     }
 }

@@ -18,6 +18,7 @@ use App\Repositories\Contracts\LocationScheduleRepositoryInterface;
 use App\Repositories\Contracts\LocationTypeRepositoryInterface;
 use App\Repositories\Contracts\LogisticsOperationRepositoryInterface;
 use App\Repositories\Contracts\OrganizationUnitRepositoryInterface;
+use App\Repositories\Contracts\RentalOrderRepositoryInterface;
 use App\Repositories\Contracts\ScheduleRepositoryInterface;
 use App\Repositories\Contracts\SiteMapRepositoryInterface;
 use App\Repositories\Contracts\StaffCheckInRepositoryInterface;
@@ -48,6 +49,7 @@ use App\Repositories\Eloquent\LocationScheduleRepository;
 use App\Repositories\Eloquent\LocationTypeRepository;
 use App\Repositories\Eloquent\LogisticsOperationRepository;
 use App\Repositories\Eloquent\OrganizationUnitRepository;
+use App\Repositories\Eloquent\RentalOrderRepository;
 use App\Repositories\Eloquent\ScheduleRepository;
 use App\Repositories\Eloquent\SiteMapRepository;
 use App\Repositories\Eloquent\StaffCheckInRepository;
@@ -85,6 +87,7 @@ class RepositoryServiceProvider extends ServiceProvider
         LocationRepositoryInterface::class => LocationRepository::class,
         EquipmentRepositoryInterface::class => EquipmentRepository::class,
         LogisticsOperationRepositoryInterface::class => LogisticsOperationRepository::class,
+        RentalOrderRepositoryInterface::class => RentalOrderRepository::class,
         UserRepositoryInterface::class => UserRepository::class,
         LaneRequestRepositoryInterface::class => LaneRequestRepository::class,
         LocationTypeRepositoryInterface::class => LocationTypeRepository::class,

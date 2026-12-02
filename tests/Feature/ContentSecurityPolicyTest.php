@@ -7,6 +7,7 @@ use App\Models\ConeMapBarricade;
 use App\Models\ConeMapCallout;
 use App\Models\ConeMapCone;
 use App\Models\Equipment;
+use App\Models\EquipmentRentalPrice;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
@@ -23,6 +24,8 @@ use App\Models\LayoutMap;
 use App\Models\Location;
 use App\Models\LocationSchedule;
 use App\Models\OrganizationUnit;
+use App\Models\RentalOrder;
+use App\Models\RentalOrderLine;
 use App\Models\SiteBaseMap;
 use App\Models\Staff;
 use App\Models\TaskStaffAssignment;
@@ -161,9 +164,16 @@ class ContentSecurityPolicyTest extends TestCase
             'name' => 'CSP検証用機材',
             'storage_location_id' => $location->id,
         ]);
-        Equipment::factory()->rental()->create([
+        $cspRentalEquip = Equipment::factory()->rental()->create([
             'name' => 'CSP検証用レンタル機材',
             'specification' => '1.5k×2k',
+        ]);
+        EquipmentRentalPrice::create([
+            'equipment_id' => $cspRentalEquip->id,
+            'unit_price' => 8000,
+            'revised_at' => '2026-09-01',
+            'note' => 'CSP検証用改定メモ',
+            'created_by' => $user->id,
         ]);
         $baseMap = SiteBaseMap::factory()->asDefault()->create([
             'name' => 'CSP検証用白地図',
@@ -218,6 +228,50 @@ class ContentSecurityPolicyTest extends TestCase
         ]);
         $edition = FestivalEdition::factory()->create(['year' => 2026]);
         $timetable->update(['festival_edition_id' => $edition->id]);
+        $cspRentalOrder = RentalOrder::create([
+            'festival_edition_id' => $edition->id,
+            'vendor_name' => '株式会社オーバーカム',
+            'status' => 'quoted',
+            'tax_rate' => 10.0,
+            'notes' => 'CSP検証メモ',
+            'updated_by' => $user->id,
+        ]);
+        RentalOrderLine::create([
+            'rental_order_id' => $cspRentalOrder->id,
+            'line_type' => 'equipment',
+            'equipment_id' => $cspRentalEquip->id,
+            'name' => $cspRentalEquip->name,
+            'unit' => $cspRentalEquip->unit,
+            'quantity' => 5,
+            'goza_quantity' => 2,
+            'unit_price' => 8000,
+            'notes' => 'CSP資機材行',
+            'display_order' => 10,
+        ]);
+        RentalOrderLine::create([
+            'rental_order_id' => $cspRentalOrder->id,
+            'line_type' => 'expense',
+            'equipment_id' => null,
+            'name' => '運搬費',
+            'unit' => '式',
+            'quantity' => 1,
+            'goza_quantity' => 0,
+            'unit_price' => 12000,
+            'notes' => 'CSP諸経費行',
+            'display_order' => 20,
+        ]);
+        RentalOrderLine::create([
+            'rental_order_id' => $cspRentalOrder->id,
+            'line_type' => 'discount',
+            'equipment_id' => null,
+            'name' => '特別値引き',
+            'unit' => '式',
+            'quantity' => 1,
+            'goza_quantity' => 0,
+            'unit_price' => -2000,
+            'notes' => 'CSP値引き行',
+            'display_order' => 30,
+        ]);
         GozaFeeMaster::factory()->create(['booth_category' => 'general']);
         $cspCommitteeEquip = Equipment::factory()->committee()->create(['category' => 'goza_weight']);
         $cspRentalItem = GozaRentalItem::factory()->create(['equipment_id' => $cspCommitteeEquip->id]);
@@ -297,6 +351,7 @@ class ContentSecurityPolicyTest extends TestCase
             route('logistics.index', ['festival_edition_id' => $edition->id]),
             route('logistics.timeline', ['festival_edition_id' => $edition->id]),
             route('logistics.lookup', ['festival_edition_id' => $edition->id]),
+            route('logistics.rentals.index', ['festival_edition_id' => $edition->id]),
             route('timetables.site-maps.editor', $timetable),
             route('timetables.cone-maps.editor', $timetable),
             route('timetables.lane-timeline', $timetable),
