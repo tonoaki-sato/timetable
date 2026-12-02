@@ -40,10 +40,8 @@ class ScheduleSeederTest extends TestCase
             'title' => '第1回幹事会（年間日程案策定）',
             'category' => 'committee',
         ]);
-        $this->assertDatabaseHas('schedules', [
+        $this->assertDatabaseMissing('schedules', [
             'title' => '幹事会反省会 in居酒屋',
-            'category' => 'committee',
-            'status' => 'completed',
         ]);
 
         $soukai2026 = Schedule::where('title', '総会／反省会・慰労会（打ち上げ）')
