@@ -72,6 +72,20 @@ return new class extends Migration
             $table->index('goza_application_id');
             $table->index('extinguisher_allocation_id');
         });
+
+        // 4. 現場配置アイテムの使用資機材（マスター資機材との紐づけ・非ござ市ブースおよび現場設備）
+        Schema::create('layout_item_equipments', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('layout_item_id')->constrained('layout_items')->cascadeOnDelete();
+            $table->foreignId('equipment_id')->constrained('equipments')->restrictOnDelete();
+            $table->unsignedSmallInteger('quantity')->default(1)->comment('使用数量（1以上）');
+            $table->string('notes', 255)->nullable()->comment('設置・用途補足メモ');
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
+
+            $table->unique(['layout_item_id', 'equipment_id'], 'layout_item_equipments_item_equip_unique');
+            $table->index('equipment_id');
+        });
     }
 
     /**
@@ -79,6 +93,7 @@ return new class extends Migration
      */
     public function down(): void
     {
+        Schema::dropIfExists('layout_item_equipments');
         Schema::dropIfExists('layout_items');
         Schema::dropIfExists('layout_areas');
         Schema::dropIfExists('layout_maps');

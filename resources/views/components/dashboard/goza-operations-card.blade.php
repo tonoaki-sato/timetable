@@ -24,9 +24,9 @@
             </div>
 
             <div class="p-2 bg-slate-50 rounded-lg border border-slate-200/70">
-                <div class="text-[10px] text-slate-500 font-bold">📦 在庫不足 ／ 消火器</div>
-                <div class="text-sm font-bold font-mono mt-0.5 {{ $shortageItemsCount > 0 ? 'text-red-700' : 'text-emerald-700' }}">
-                    {{ $shortageItemsCount > 0 ? "不足 {$shortageItemsCount}品目" : '在庫充足' }}
+                <div class="text-[10px] text-slate-500 font-bold">📦 貸出備品 ／ 消火器</div>
+                <div class="text-sm font-bold font-mono mt-0.5 text-slate-800">
+                    {{ number_format($committeeRequiredQty) }}<span class="text-[10px] text-slate-500 font-normal ml-0.5">点</span>
                 </div>
                 <div class="text-[10px] text-slate-500 mt-0.5">
                     消火器最大: <strong class="font-mono text-slate-800">{{ $maxExtinguisherCount }}本</strong>

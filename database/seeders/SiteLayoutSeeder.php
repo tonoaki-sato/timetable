@@ -5,8 +5,10 @@ namespace Database\Seeders;
 use App\Enums\BoothCategory;
 use App\Enums\FacilityType;
 use App\Enums\LayoutItemType;
+use App\Models\Equipment;
 use App\Models\LayoutArea;
 use App\Models\LayoutItem;
+use App\Models\LayoutItemEquipment;
 use App\Models\LayoutMap;
 use App\Models\Timetable;
 use Illuminate\Database\Seeder;
@@ -28,6 +30,32 @@ class SiteLayoutSeeder extends Seeder
         foreach ($timetables as $timetable) {
             $this->seedLayoutForTimetable($timetable);
         }
+
+        $this->applyEdition35Day1Adjustments();
+    }
+
+    /**
+     * 第35回1日目（2027-10-10）図面の個別調整を冪等に適用する（2日目複製後に実行）
+     */
+    private function applyEdition35Day1Adjustments(): void
+    {
+        $timetable = Timetable::whereDate('target_date', '2027-10-10')->first();
+        if ($timetable === null) {
+            return;
+        }
+
+        $map = LayoutMap::where('timetable_id', $timetable->id)->first();
+        if ($map === null) {
+            return;
+        }
+
+        LayoutItem::where('layout_map_id', $map->id)
+            ->where('code', 'W-01')
+            ->update(['booth_type' => 'open_stall']);
+
+        LayoutItem::where('layout_map_id', $map->id)
+            ->where('code', 'TOILET-01')
+            ->delete();
     }
 
     /**
@@ -40,10 +68,10 @@ class SiteLayoutSeeder extends Seeder
             return;
         }
 
-        // 第35回2日目（2027-10-11）は1日目（2027-10-10）の配置図面・出展者IDを共有して複製する
+        // 第35回2日目（2027-10-11）は1日目（2027-10-10）の配置図面・出展者ID・使用機材を共有して複製する
         if ($timetable->target_date?->format('Y-m-d') === '2027-10-11') {
             $sourceTimetable = Timetable::where('target_date', '2027-10-10')->first();
-            $sourceMap = $sourceTimetable ? LayoutMap::where('timetable_id', $sourceTimetable->id)->with('items')->first() : null;
+            $sourceMap = $sourceTimetable ? LayoutMap::where('timetable_id', $sourceTimetable->id)->with('items.equipments')->first() : null;
             if ($sourceMap) {
                 $clonedMap = LayoutMap::create([
                     'timetable_id' => $timetable->id,
@@ -53,7 +81,7 @@ class SiteLayoutSeeder extends Seeder
                     'created_by' => $timetable->created_by,
                 ]);
                 foreach ($sourceMap->items as $srcItem) {
-                    LayoutItem::create([
+                    $clonedItem = LayoutItem::create([
                         'layout_map_id' => $clonedMap->id,
                         'layout_area_id' => $srcItem->layout_area_id,
                         'item_type' => $srcItem->item_type,
@@ -67,6 +95,15 @@ class SiteLayoutSeeder extends Seeder
                         'location_description' => $srcItem->location_description,
                         'display_order' => $srcItem->display_order,
                     ]);
+
+                    foreach ($srcItem->equipments as $srcEquip) {
+                        LayoutItemEquipment::create([
+                            'layout_item_id' => $clonedItem->id,
+                            'equipment_id' => $srcEquip->equipment_id,
+                            'quantity' => $srcEquip->quantity,
+                            'notes' => $srcEquip->notes,
+                        ]);
+                    }
                 }
 
                 return;
@@ -211,8 +248,20 @@ class SiteLayoutSeeder extends Seeder
             ],
         ];
 
+        $equipmentsByCode = Equipment::query()
+            ->whereIn('code', [
+                'hygiene_handwash',
+                'rental_water_tank',
+                'pipe_tent_15x2',
+                'pipe_screen_3side',
+                'goza_table',
+                'goza_chair',
+            ])
+            ->get()
+            ->keyBy('code');
+
         foreach ($facilitiesData as $f) {
-            LayoutItem::create([
+            $facilityItem = LayoutItem::create([
                 'layout_map_id' => $map->id,
                 'layout_area_id' => $f['area_id'],
                 'item_type' => LayoutItemType::Facility,
@@ -224,6 +273,38 @@ class SiteLayoutSeeder extends Seeder
                 'status' => $f['status'],
                 'display_order' => $f['order'],
             ]);
+
+            $presetEquipments = match ($f['type']) {
+                FacilityType::WaterSupply => [
+                    'hygiene_handwash' => 1,
+                    'rental_water_tank' => 1,
+                ],
+                FacilityType::Headquarters => [
+                    'pipe_tent_15x2' => 1,
+                    'goza_table' => 2,
+                    'goza_chair' => 6,
+                ],
+                FacilityType::NursingRoom => [
+                    'pipe_tent_15x2' => 1,
+                    'pipe_screen_3side' => 1,
+                    'goza_chair' => 2,
+                ],
+                default => [],
+            };
+
+            foreach ($presetEquipments as $eqCode => $qty) {
+                $eq = $equipmentsByCode->get($eqCode);
+                if ($eq === null) {
+                    continue;
+                }
+
+                LayoutItemEquipment::create([
+                    'layout_item_id' => $facilityItem->id,
+                    'equipment_id' => $eq->id,
+                    'quantity' => $qty,
+                    'notes' => null,
+                ]);
+            }
         }
 
         // 4. 特設・企業ブース（出店者マスター未紐付の枠として作成）

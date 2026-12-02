@@ -15,7 +15,7 @@ class GozaEquipmentAggregationService
 {
     /**
      * 指定開催回次の確定申込（approved）から貸出備品を集計し、
-     * 実行委員会用意（在庫過不足・購入アラート）とレンタル会社発注リストを算出する。
+     * 実行委員会用意とレンタル会社発注リストを算出する。
      *
      * @return array{
      *   edition: ?FestivalEdition,
@@ -116,14 +116,6 @@ class GozaEquipmentAggregationService
         foreach ($buckets as $bucket) {
             /** @var Equipment $equipment */
             $equipment = $bucket['equipment'];
-            $stockQty = $equipment->quantity !== null ? (int) $equipment->quantity : 0;
-            $requiredPhysicalQty = (int) $bucket['total_physical_qty'];
-            $shortageQty = max(0, $requiredPhysicalQty - $stockQty);
-
-            $bucket['stock_qty'] = $stockQty;
-            $bucket['shortage_qty'] = $shortageQty;
-            $bucket['excess_qty'] = max(0, $stockQty - $requiredPhysicalQty);
-            $bucket['needs_purchase_alert'] = $equipment->type === EquipmentType::Committee->value && $shortageQty > 0;
             $bucket['breakdowns'] = array_values(array_filter(
                 $bucket['breakdowns'],
                 static fn (array $b): bool => $b['requested_qty'] > 0
@@ -146,7 +138,10 @@ class GozaEquipmentAggregationService
         $extinguisherByTimetable = $this->collectExtinguisherCounts($edition);
         $maxExtinguisherCount = collect($extinguisherByTimetable)->max('count') ?? 0;
 
-        $shortageItems = array_filter($committeeItems, static fn (array $item): bool => $item['needs_purchase_alert']);
+        $committeeActiveItemCount = count(array_filter(
+            $committeeItems,
+            static fn (array $item): bool => (int) $item['total_physical_qty'] > 0
+        ));
 
         return [
             'edition' => $edition,
@@ -156,9 +151,8 @@ class GozaEquipmentAggregationService
             'extinguisher_by_timetable' => $extinguisherByTimetable,
             'summary' => [
                 'approved_application_count' => $applications->count(),
+                'committee_active_item_count' => $committeeActiveItemCount,
                 'committee_total_physical_qty' => (int) collect($committeeItems)->sum('total_physical_qty'),
-                'committee_shortage_item_count' => count($shortageItems),
-                'committee_shortage_total_qty' => (int) collect($shortageItems)->sum('shortage_qty'),
                 'rental_total_physical_qty' => (int) collect($rentalItems)->sum('total_physical_qty'),
                 'committee_fee_total' => (int) collect($committeeItems)->sum('total_fee'),
                 'rental_fee_total' => (int) collect($rentalItems)->sum('total_fee'),
@@ -200,17 +194,11 @@ class GozaEquipmentAggregationService
             'category_label' => $equipment->category_enum->shortLabel(),
             'type' => $equipment->type,
             'stock_unit' => $equipment->unit ?: '個',
-            'is_purchasable_on_shortage' => (bool) $equipment->is_purchasable_on_shortage,
-            'is_approximate_quantity' => (bool) $equipment->is_approximate_quantity,
             'storage_location_name' => $equipment->storageLocation?->name ?? '番所地下倉庫',
             'display_order' => (int) $equipment->display_order,
             'total_requested_qty' => 0,
             'total_physical_qty' => 0,
             'total_fee' => 0,
-            'stock_qty' => 0,
-            'shortage_qty' => 0,
-            'excess_qty' => 0,
-            'needs_purchase_alert' => false,
             'breakdowns' => [],
         ];
     }
@@ -228,9 +216,8 @@ class GozaEquipmentAggregationService
             'extinguisher_by_timetable' => [],
             'summary' => [
                 'approved_application_count' => 0,
+                'committee_active_item_count' => 0,
                 'committee_total_physical_qty' => 0,
-                'committee_shortage_item_count' => 0,
-                'committee_shortage_total_qty' => 0,
                 'rental_total_physical_qty' => 0,
                 'committee_fee_total' => 0,
                 'rental_fee_total' => 0,

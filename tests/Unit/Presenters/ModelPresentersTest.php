@@ -151,29 +151,26 @@ class ModelPresentersTest extends TestCase
         $location = Location::factory()->create(['name' => '番所地下倉庫']);
         $committeeEq = Equipment::factory()->committee()->create([
             'name' => 'テント',
-            'quantity' => 5,
-            'is_approximate_quantity' => false,
             'unit' => '張',
             'storage_location_id' => $location->id,
         ]);
         $committeeEq->load('storageLocation');
 
-        $this->assertSame('5 張', $committeeEq->presenter()->formattedQuantity());
+        $this->assertSame('張', $committeeEq->unit);
         $this->assertSame('番所地下倉庫', $committeeEq->presenter()->storageLocationName());
         $this->assertSame('番所地下倉庫', $committeeEq->presenter()->resolvedStorageLocationLabel());
         $eqPayload = $committeeEq->presenter()->toModalPayload();
         $this->assertSame(route('equipments.update', $committeeEq), $eqPayload['update_url']);
-        $this->assertSame('5 張', $eqPayload['formatted_quantity']);
+        $this->assertSame('張', $eqPayload['unit']);
 
         $rentalEq = Equipment::factory()->rental()->create([
             'name' => 'レンタル発電機',
             'specification' => '3kVA',
             'unit' => '台',
         ]);
-        $this->assertNull($rentalEq->presenter()->formattedQuantity());
         $rentalPayload = $rentalEq->presenter()->toModalPayload();
-        $this->assertNull($rentalPayload['quantity']);
-        $this->assertSame('', $rentalPayload['formatted_quantity']);
+        $this->assertSame('台', $rentalPayload['unit']);
+        $this->assertArrayNotHasKey('quantity', $rentalPayload);
         $this->assertSame('3kVA', $rentalPayload['specification']);
 
         $edition = FestivalEdition::factory()->create();

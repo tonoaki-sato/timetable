@@ -25,7 +25,7 @@ class ImportEquipmentsCsvAction
     ) {}
 
     /**
-     * CSVファイルから資機材マスターを一括取り込み（共通セキュリティ検証＋全行検証＋トランザクション）
+     * CSVファイルから資機材マスターを一括取り込み（共通セキュリティ検証＋全行検証＋トランザクション・8列形式）
      *
      * @return array{created: int, updated: int, total: int}
      *
@@ -67,8 +67,8 @@ class ImportEquipmentsCsvAction
         foreach ($dataRows as $index => $row) {
             $lineNumber = $hasHeader ? $index + 2 : $index + 1;
 
-            if (count($row) < 10) {
-                $errors[] = "{$lineNumber}行目: 列数が不足しています（10列形式のCSVを指定してください）。";
+            if (count($row) < 8) {
+                $errors[] = "{$lineNumber}行目: 列数が不足しています（8列形式のCSVを指定してください）。";
 
                 continue;
             }
@@ -83,14 +83,10 @@ class ImportEquipmentsCsvAction
                 $normalizedType = $this->normalizeType($rawType);
                 $normalizedRule = $this->normalizeCheckoutRule($rawRule);
                 $isRental = $normalizedType === EquipmentType::Rental->value;
-                $rawQuantity = $isRental
-                    ? null
-                    : CsvCellSanitizer::sanitizeNumericForImport($row[5] ?? '', '保有数量', $lineNumber, allowDecimal: false, allowNegative: false);
-                $rawUnit = CsvCellSanitizer::sanitizeTextForImport($row[6] ?? '', '単位', $lineNumber);
+                $rawUnit = CsvCellSanitizer::sanitizeTextForImport($row[5] ?? '', '単位', $lineNumber);
                 $unit = $rawUnit !== '' ? $rawUnit : '個';
-                $approx = $this->normalizeBoolean((string) ($row[7] ?? ''));
-                $rawStorage = CsvCellSanitizer::sanitizeTextForImport($row[8] ?? '', '定常保管場所', $lineNumber);
-                $rawDescription = CsvCellSanitizer::sanitizeTextForImport($row[9] ?? '', '備考', $lineNumber);
+                $rawStorage = CsvCellSanitizer::sanitizeTextForImport($row[6] ?? '', '定常保管場所', $lineNumber);
+                $rawDescription = CsvCellSanitizer::sanitizeTextForImport($row[7] ?? '', '備考', $lineNumber);
                 $description = $rawDescription !== '' ? $rawDescription : null;
             } catch (ValidationException $e) {
                 foreach ($e->errors()['csv_file'] ?? [$e->getMessage()] as $msg) {
@@ -99,10 +95,6 @@ class ImportEquipmentsCsvAction
 
                 continue;
             }
-
-            $quantity = $isRental
-                ? null
-                : ($rawQuantity === null ? null : (int) $rawQuantity);
 
             $storageError = null;
             if ($isRental || $rawStorage === '') {
@@ -119,9 +111,7 @@ class ImportEquipmentsCsvAction
                 'specification' => $specification,
                 'type' => $normalizedType,
                 'checkout_rule' => $normalizedRule,
-                'quantity' => $quantity,
                 'unit' => $unit,
-                'is_approximate_quantity' => $isRental ? false : $approx,
                 'storage_location_id' => $storageLocationId,
                 'description' => $description,
             ];
@@ -232,15 +222,5 @@ class ImportEquipmentsCsvAction
             '許可制' => EquipmentCheckoutRule::PermissionRequired->value,
             default => $val,
         };
-    }
-
-    /**
-     * 概数フラグ文字列をboolへ変換
-     */
-    protected function normalizeBoolean(string $raw): bool
-    {
-        $val = mb_strtolower(trim($raw));
-
-        return in_array($val, ['1', 'true', 'yes', 'はい', '概数', '○'], true);
     }
 }

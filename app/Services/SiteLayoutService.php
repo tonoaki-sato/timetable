@@ -9,13 +9,16 @@ use App\Enums\FacilityType;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaFireUsageType;
 use App\Enums\LayoutItemType;
+use App\Models\Equipment;
 use App\Models\GozaApplication;
 use App\Models\LayoutArea;
 use App\Models\LayoutItem;
+use App\Models\LayoutItemEquipment;
 use App\Models\LayoutMap;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
+use App\Repositories\Contracts\EquipmentRepositoryInterface;
 use App\Repositories\Contracts\LayoutAreaRepositoryInterface;
 use App\Repositories\Contracts\LayoutMapRepositoryInterface;
 use App\Repositories\Contracts\SiteMapRepositoryInterface;
@@ -33,7 +36,10 @@ class SiteLayoutService
         protected VendorRepositoryInterface $vendorRepository,
         protected SiteMapRepositoryInterface $siteMapRepository,
         protected SiteMapPlacementResolver $placementResolver,
-    ) {}
+        protected ?EquipmentRepositoryInterface $equipmentRepository = null,
+    ) {
+        $this->equipmentRepository ??= app(EquipmentRepositoryInterface::class);
+    }
 
     /**
      * タイムテーブルで使用中の白地図マスターを解決
@@ -220,11 +226,19 @@ class SiteLayoutService
      */
     public function storeItem(LayoutMap $map, array $data): LayoutItem
     {
-        return $this->layoutMapRepository->storeItem($map, $this->normalizeItemPayload($data));
+        $equipmentsData = is_array($data['equipments'] ?? null) ? $data['equipments'] : [];
+        unset($data['equipments']);
+
+        return DB::transaction(function () use ($map, $data, $equipmentsData): LayoutItem {
+            $item = $this->layoutMapRepository->storeItem($map, $this->normalizeItemPayload($data));
+            $this->syncItemEquipments($item, $equipmentsData);
+
+            return $item->fresh(['area', 'vendor', 'gozaApplication', 'extinguisherAllocation', 'equipments.equipment']) ?? $item;
+        });
     }
 
     /**
-     * 配置アイテムの更新（白地図配置コード・区分色も自動同期）
+     * 配置アイテムの更新（白地図配置コード・区分色・使用資機材も自動同期）
      *
      * @param  array<string, mixed>  $data
      */
@@ -233,13 +247,29 @@ class SiteLayoutService
         $item->loadMissing('vendor');
         $previousCode = (string) $item->code;
         $previousName = $item->presenter()->displayName();
+        $hasEquipments = array_key_exists('equipments', $data);
+        $equipmentsData = is_array($data['equipments'] ?? null) ? $data['equipments'] : [];
+        unset($data['equipments']);
 
-        return DB::transaction(function () use ($item, $data, $previousCode, $previousName): LayoutItem {
+        return DB::transaction(function () use ($item, $data, $previousCode, $previousName, $hasEquipments, $equipmentsData): LayoutItem {
             $updated = $this->layoutMapRepository->updateItem($item, $this->normalizeItemPayload($data));
+            if ($hasEquipments || $updated->goza_application_id !== null) {
+                $this->syncItemEquipments($updated, $equipmentsData);
+            }
             $this->placementResolver->syncPlacementsForLayoutItem($updated, $previousCode, $previousName);
 
-            return $updated;
+            return $updated->fresh(['area', 'vendor', 'gozaApplication', 'extinguisherAllocation', 'equipments.equipment']) ?? $updated;
         });
+    }
+
+    /**
+     * セレクトボックス用の資機材マスター一覧を取得
+     *
+     * @return Collection<int, Equipment>
+     */
+    public function getEquipmentsForSelect(): Collection
+    {
+        return $this->equipmentRepository->getAllOrdered();
     }
 
     /**
@@ -302,6 +332,7 @@ class SiteLayoutService
                 ->keyBy(static fn (LayoutItem $i): string => strtoupper(trim((string) $i->code)));
 
             $sourceItems = LayoutItem::query()
+                ->with('equipments')
                 ->where('layout_map_id', $sourceMap->id)
                 ->orderBy('display_order')
                 ->orderBy('id')
@@ -339,6 +370,16 @@ class SiteLayoutService
                     'notes' => $item->notes,
                     'display_order' => $item->display_order,
                 ]);
+                if ($createdItem->goza_application_id === null) {
+                    foreach ($item->equipments as $equip) {
+                        LayoutItemEquipment::create([
+                            'layout_item_id' => $createdItem->id,
+                            'equipment_id' => $equip->equipment_id,
+                            'quantity' => $equip->quantity,
+                            'notes' => $equip->notes,
+                        ]);
+                    }
+                }
                 $oldToNewItemId[$item->id] = $createdItem->id;
                 $copiedItemsCount++;
             }
@@ -457,5 +498,42 @@ class SiteLayoutService
         $data['fire_usage_type'] ??= GozaFireUsageType::None->value;
 
         return $data;
+    }
+
+    /**
+     * 配置アイテムに紐づく使用資機材を同期（ござ市申込紐づき時は二重計上防止のため空にする）
+     *
+     * @param  array<int, array<string, mixed>>  $equipmentsData
+     */
+    protected function syncItemEquipments(LayoutItem $item, array $equipmentsData): void
+    {
+        $item->equipments()->delete();
+
+        if ($item->goza_application_id !== null) {
+            return;
+        }
+
+        $seenIds = [];
+        foreach ($equipmentsData as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $equipId = isset($row['equipment_id']) ? (int) $row['equipment_id'] : 0;
+            if ($equipId <= 0 || isset($seenIds[$equipId])) {
+                continue;
+            }
+            $seenIds[$equipId] = true;
+
+            $quantity = max(1, (int) ($row['quantity'] ?? 1));
+            $notes = isset($row['notes']) && trim((string) $row['notes']) !== ''
+                ? trim((string) $row['notes'])
+                : null;
+
+            $item->equipments()->create([
+                'equipment_id' => $equipId,
+                'quantity' => $quantity,
+                'notes' => $notes,
+            ]);
+        }
     }
 }

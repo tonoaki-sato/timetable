@@ -261,7 +261,7 @@ class GlobalSearchService
                         title: $equipment->name,
                         subtitle: $subtitle !== '' ? $subtitle : '機材・備品台帳',
                         url: route('equipments.index', ['keyword' => $equipment->name]),
-                        badge: $equipment->presenter()->formattedQuantity() ?? "単位: {$equipment->unit}",
+                        badge: $equipment->presenter()->formattedRentalUnitPrice() ?? "単位: {$equipment->unit}",
                     ))->toArray();
                 })
                 ->values()
@@ -701,13 +701,25 @@ class GlobalSearchService
                 'plan_priority' => 12,
             ],
             [
+                'key' => 'equipment_requirements',
+                'icon' => '🧮',
+                'title' => '年次 資機材必要数一覧',
+                'subtitle' => '開催回次別の資機材必要数・自動集計',
+                'url' => route('equipments.requirements.index', $edQuery),
+                'badge' => 'リソース',
+                'keywords' => '年次 必要数 資機材 機材 備品 集計',
+                'allowed' => $user->can('viewAny', Equipment::class),
+                'ops_priority' => 61,
+                'plan_priority' => 18,
+            ],
+            [
                 'key' => 'equipments',
                 'icon' => '📦',
                 'title' => '機材・備品一覧',
-                'subtitle' => '保有在庫・レンタル・三方幕規格管理',
+                'subtitle' => '資機材マスター・レンタル参考単価・三方幕規格管理',
                 'url' => route('equipments.index'),
                 'badge' => 'リソース',
-                'keywords' => '機材 備品 在庫 テント 三方幕',
+                'keywords' => '機材 備品 マスター テント 三方幕',
                 'allowed' => $user->can('viewAny', Equipment::class),
                 'ops_priority' => 62,
                 'plan_priority' => 19,

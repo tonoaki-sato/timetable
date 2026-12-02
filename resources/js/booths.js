@@ -71,6 +71,9 @@ function initBoothDetailModal() {
     const boothsCount = document.getElementById('detail-vendor-booths-count');
     const boothsList = document.getElementById('detail-vendor-booths-list');
     const location = document.getElementById('detail-location');
+    const detailEquipmentsSection = document.getElementById('detail-equipments-section');
+    const detailEquipmentsTitle = document.getElementById('detail-equipments-title');
+    const detailEquipmentsList = document.getElementById('detail-equipments-list');
     const notes = document.getElementById('detail-notes');
 
     const closeDetailModal = () => {
@@ -172,6 +175,61 @@ function initBoothDetailModal() {
             }
 
             if (location) location.textContent = data.location || '—';
+
+            if (detailEquipmentsSection && detailEquipmentsList) {
+                detailEquipmentsList.replaceChildren();
+                const hasGoza = Boolean(data.gozaApplicationId);
+                let equipRows = [];
+                try {
+                    equipRows = JSON.parse(hasGoza ? (data.gozaEquipments || '[]') : (data.equipments || '[]'));
+                } catch {
+                    equipRows = [];
+                }
+
+                if (Array.isArray(equipRows) && equipRows.length > 0) {
+                    if (detailEquipmentsTitle) {
+                        detailEquipmentsTitle.textContent = hasGoza
+                            ? '🎪 使用資機材（ござ市申込貸出備品・自動連動）'
+                            : '📦 使用資機材（資機材マスター紐づけ）';
+                    }
+                    equipRows.forEach((eq) => {
+                        const row = document.createElement('div');
+                        row.className = 'flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px]';
+
+                        const left = document.createElement('div');
+                        left.className = 'min-w-0';
+                        const nameEl = document.createElement('span');
+                        nameEl.className = 'font-bold text-slate-800';
+                        nameEl.textContent = eq.name || '—';
+                        left.appendChild(nameEl);
+
+                        if (eq.specification) {
+                            const specEl = document.createElement('span');
+                            specEl.className = 'ml-1.5 font-mono text-[10px] text-slate-500';
+                            specEl.textContent = eq.specification;
+                            left.appendChild(specEl);
+                        }
+                        if (eq.notes) {
+                            const noteEl = document.createElement('span');
+                            noteEl.className = 'ml-1.5 text-[10px] text-slate-500';
+                            noteEl.textContent = `(${eq.notes})`;
+                            left.appendChild(noteEl);
+                        }
+
+                        const right = document.createElement('span');
+                        right.className = 'font-mono font-bold text-indigo-700 shrink-0';
+                        right.textContent = `${eq.quantity || 1} ${eq.unit || '個'}`;
+
+                        row.appendChild(left);
+                        row.appendChild(right);
+                        detailEquipmentsList.appendChild(row);
+                    });
+                    detailEquipmentsSection.classList.remove('hidden');
+                } else {
+                    detailEquipmentsSection.classList.add('hidden');
+                }
+            }
+
             if (notes) notes.textContent = data.notes || '—';
 
             detailModal.classList.remove('hidden');
@@ -221,6 +279,11 @@ function initItemFormModal() {
     const chkInStoreHandwash = document.getElementById('chkInStoreHandwash');
     const inputLocation = document.getElementById('inputLocation');
     const textareaNotes = document.getElementById('textareaNotes');
+    const boothEquipmentsGozaNotice = document.getElementById('boothEquipmentsGozaNotice');
+    const boothEquipmentsEditor = document.getElementById('boothEquipmentsEditor');
+    const boothEquipmentsRows = document.getElementById('boothEquipmentsRows');
+    const boothEquipmentsEmptyHint = document.getElementById('boothEquipmentsEmptyHint');
+    const btnAddBoothEquipmentRow = document.getElementById('btnAddBoothEquipmentRow');
 
     // 種別トグルボタン
     const typeBtnBooth = document.getElementById('typeBtnBooth');
@@ -239,6 +302,123 @@ function initItemFormModal() {
     } catch {
         // ignore parse errors
     }
+
+    let masterEquipments = [];
+    try {
+        if (form.dataset.masterEquipments) {
+            masterEquipments = JSON.parse(form.dataset.masterEquipments);
+        }
+    } catch {
+        masterEquipments = [];
+    }
+
+    const updateEquipmentsEmptyHint = () => {
+        if (!boothEquipmentsEmptyHint || !boothEquipmentsRows) return;
+        const hasRows = boothEquipmentsRows.children.length > 0;
+        boothEquipmentsEmptyHint.classList.toggle('hidden', hasRows);
+    };
+
+    const reindexEquipmentRows = () => {
+        if (!boothEquipmentsRows) return;
+        Array.from(boothEquipmentsRows.children).forEach((rowEl, idx) => {
+            const selectEl = rowEl.querySelector('.booth-equip-select');
+            const qtyEl = rowEl.querySelector('.booth-equip-qty');
+            const noteEl = rowEl.querySelector('.booth-equip-note');
+            if (selectEl) selectEl.name = `equipments[${idx}][equipment_id]`;
+            if (qtyEl) qtyEl.name = `equipments[${idx}][quantity]`;
+            if (noteEl) noteEl.name = `equipments[${idx}][notes]`;
+        });
+    };
+
+    const appendEquipmentRow = (preset = null) => {
+        if (!boothEquipmentsRows) return;
+
+        const row = document.createElement('div');
+        row.className = 'flex flex-wrap sm:flex-nowrap items-center gap-1.5 bg-white border border-sky-200 rounded-lg p-1.5';
+
+        const selectEl = document.createElement('select');
+        selectEl.className = 'booth-equip-select flex-1 min-w-[180px] bg-slate-50 border border-slate-300 rounded-md py-1 px-2 text-xs text-slate-800 focus:bg-white focus:ring-1 focus:ring-indigo-500';
+        const placeholderOpt = document.createElement('option');
+        placeholderOpt.value = '';
+        placeholderOpt.textContent = '資機材を選択...';
+        selectEl.appendChild(placeholderOpt);
+
+        masterEquipments.forEach((eq) => {
+            const opt = document.createElement('option');
+            opt.value = String(eq.id);
+            const specPart = eq.specification ? ` (${eq.specification})` : '';
+            opt.textContent = `${eq.name}${specPart} [${eq.type_label}・${eq.unit}]`;
+            selectEl.appendChild(opt);
+        });
+        if (preset && preset.equipment_id) {
+            selectEl.value = String(preset.equipment_id);
+        }
+
+        const qtyEl = document.createElement('input');
+        qtyEl.type = 'number';
+        qtyEl.min = '1';
+        qtyEl.max = '999';
+        qtyEl.value = preset && preset.quantity ? String(preset.quantity) : '1';
+        qtyEl.className = 'booth-equip-qty w-16 bg-slate-50 border border-slate-300 rounded-md py-1 px-2 text-xs font-mono font-bold text-right text-slate-800 focus:bg-white focus:ring-1 focus:ring-indigo-500';
+        qtyEl.placeholder = '数量';
+
+        const noteEl = document.createElement('input');
+        noteEl.type = 'text';
+        noteEl.maxLength = 255;
+        noteEl.value = preset && preset.notes ? String(preset.notes) : '';
+        noteEl.className = 'booth-equip-note w-32 sm:w-36 bg-slate-50 border border-slate-300 rounded-md py-1 px-2 text-xs text-slate-700 focus:bg-white focus:ring-1 focus:ring-indigo-500';
+        noteEl.placeholder = '用途メモ';
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'px-2 py-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-md text-[11px] font-bold transition cursor-pointer shrink-0';
+        removeBtn.textContent = '✕';
+        removeBtn.title = '行を削除';
+        removeBtn.addEventListener('click', () => {
+            row.remove();
+            reindexEquipmentRows();
+            updateEquipmentsEmptyHint();
+        });
+
+        row.appendChild(selectEl);
+        row.appendChild(qtyEl);
+        row.appendChild(noteEl);
+        row.appendChild(removeBtn);
+        boothEquipmentsRows.appendChild(row);
+        reindexEquipmentRows();
+        updateEquipmentsEmptyHint();
+    };
+
+    const renderEquipmentRows = (items) => {
+        if (!boothEquipmentsRows) return;
+        boothEquipmentsRows.replaceChildren();
+        if (Array.isArray(items)) {
+            items.forEach((item) => appendEquipmentRow(item));
+        }
+        updateEquipmentsEmptyHint();
+    };
+
+    const syncGozaEquipmentLock = () => {
+        const isGozaLinked = inputType.value === 'booth' && Boolean(selectGozaApplication?.value);
+        if (boothEquipmentsGozaNotice) {
+            boothEquipmentsGozaNotice.classList.toggle('hidden', !isGozaLinked);
+        }
+        if (boothEquipmentsEditor) {
+            boothEquipmentsEditor.classList.toggle('hidden', isGozaLinked);
+        }
+        if (btnAddBoothEquipmentRow) {
+            btnAddBoothEquipmentRow.classList.toggle('hidden', isGozaLinked);
+        }
+        if (boothEquipmentsRows) {
+            boothEquipmentsRows.querySelectorAll('select, input').forEach((el) => {
+                el.disabled = isGozaLinked;
+            });
+        }
+    };
+
+    btnAddBoothEquipmentRow?.addEventListener('click', () => {
+        appendEquipmentRow();
+    });
 
     let isCreateMode = false;
     let isCodeAutoFilled = false;
@@ -287,6 +467,7 @@ function initItemFormModal() {
             if (selectFacilityType) selectFacilityType.classList.remove('hidden');
         }
         // ブース形態(selectBoothType)は出店・設備共通で常時有効
+        syncGozaEquipmentLock();
     };
 
     const updateStatusUI = (status) => {
@@ -374,10 +555,12 @@ function initItemFormModal() {
         if (selectBoothType) selectBoothType.selectedIndex = 0;
         inputLocation.value = '';
         textareaNotes.value = '';
+        renderEquipmentRows([]);
 
         updateTypeUI('booth');
         updateStatusUI('confirmed');
         applyAutoSuggestedCode(true);
+        syncGozaEquipmentLock();
 
         modal.classList.remove('hidden');
         setTimeout(() => inputCode.focus(), 50);
@@ -427,6 +610,15 @@ function initItemFormModal() {
                 if (chkInStoreHandwash) chkInStoreHandwash.checked = false;
             }
 
+            let parsedEquipments = [];
+            try {
+                parsedEquipments = JSON.parse(data.equipments || '[]');
+            } catch {
+                parsedEquipments = [];
+            }
+            renderEquipmentRows(parsedEquipments);
+            syncGozaEquipmentLock();
+
             modal.classList.remove('hidden');
             setTimeout(() => inputCode.focus(), 50);
         });
@@ -434,6 +626,7 @@ function initItemFormModal() {
 
     // ござ市申込セレクト変更時の自動補完
     selectGozaApplication?.addEventListener('change', () => {
+        syncGozaEquipmentLock();
         const opt = selectGozaApplication.options[selectGozaApplication.selectedIndex];
         if (!opt || !opt.value) return;
         const d = opt.dataset;
@@ -476,6 +669,8 @@ function initItemFormModal() {
         }
         // selectBoothType (booth_type) は常時送信
         if (selectBoothType) selectBoothType.name = 'booth_type';
+        reindexEquipmentRows();
+        syncGozaEquipmentLock();
     });
 }
 

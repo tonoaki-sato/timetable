@@ -13,7 +13,7 @@ class ExportEquipmentsCsvAction
     ) {}
 
     /**
-     * 資機材マスターのCSVエクスポート（UTF-8 with BOM）
+     * 資機材マスターのCSVエクスポート（UTF-8 with BOM・8列形式）
      */
     public function execute(): StreamedResponse
     {
@@ -41,9 +41,7 @@ class ExportEquipmentsCsvAction
                 '規格・寸法',
                 '区分',
                 '持ち出しルール',
-                '保有数量',
                 '単位',
-                '概数フラグ',
                 '定常保管場所',
                 '備考',
             ]);
@@ -58,9 +56,7 @@ class ExportEquipmentsCsvAction
                     CsvSanitizer::sanitizeForExport($equipment->specification),
                     CsvSanitizer::sanitizeForExport($typeLabel),
                     CsvSanitizer::sanitizeForExport($ruleLabel),
-                    $equipment->quantity ?? '',
                     CsvSanitizer::sanitizeForExport($equipment->unit),
-                    $equipment->is_approximate_quantity ? '1' : '0',
                     CsvSanitizer::sanitizeForExport($equipment->presenter()->storageLocationName()),
                     CsvSanitizer::sanitizeForExport($equipment->description),
                 ]);

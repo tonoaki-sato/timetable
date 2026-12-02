@@ -3,7 +3,9 @@
 namespace Database\Seeders;
 
 use App\Actions\Logistics\GenerateStandardLogisticsAction;
+use App\Enums\LogisticsOperationStatus;
 use App\Models\FestivalEdition;
+use App\Models\LogisticsOperation;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
@@ -21,6 +23,14 @@ class LogisticsOperationSeeder extends Seeder
 
         foreach ($editions as $edition) {
             $action->execute($edition, overwrite: false, createdBy: $adminId);
+        }
+
+        $edition2027 = $editions->firstWhere('year', 2027);
+        if ($edition2027 !== null) {
+            LogisticsOperation::query()
+                ->where('festival_edition_id', $edition2027->id)
+                ->where('source_key', 'std_pre_vendor_receive')
+                ->update(['status' => LogisticsOperationStatus::Completed->value]);
         }
     }
 }

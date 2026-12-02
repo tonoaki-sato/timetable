@@ -84,7 +84,6 @@ export function createConeMapContext(appEl) {
         sumBarricadesTypeA: document.getElementById('sum-barricades-type-a'),
         sumBarricadesResinPipe: document.getElementById('sum-barricades-resin-pipe'),
         sumCalloutsCount: document.getElementById('sum-callouts-count'),
-        inventoryList: document.getElementById('cone-inventory-list'),
         colorBreakdown: document.getElementById('cone-color-breakdown'),
 
         // コーンフォーム

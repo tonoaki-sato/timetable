@@ -87,7 +87,6 @@ class Goza2026RosterSeederTest extends TestCase
         $this->assertSame(34, $byCode['goza_tarp_tent']['total_requested_qty']);
         $this->assertSame(15, $byCode['goza_screen']['total_requested_qty']);
         $this->assertSame(15, $byCode['goza_screen']['total_physical_qty']);
-        $this->assertSame(0, $byCode['goza_screen']['shortage_qty']);
         $this->assertSame(0, $byCode['goza_screen']['total_fee']);
         $this->assertSame(44, $byCode['goza_weight']['total_requested_qty']);
         $this->assertSame(176, $byCode['goza_weight']['total_physical_qty']);

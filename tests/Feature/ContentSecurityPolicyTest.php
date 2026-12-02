@@ -20,6 +20,7 @@ use App\Models\Lane;
 use App\Models\LaneRequest;
 use App\Models\LayoutArea;
 use App\Models\LayoutItem;
+use App\Models\LayoutItemEquipment;
 use App\Models\LayoutMap;
 use App\Models\Location;
 use App\Models\LocationSchedule;
@@ -331,6 +332,22 @@ class ContentSecurityPolicyTest extends TestCase
             'fire_usage_type' => 'fire',
             'has_in_store_handwash' => true,
         ]);
+        $facilityCspItem = LayoutItem::create([
+            'layout_map_id' => $layoutMap->id,
+            'layout_area_id' => $layoutArea->id,
+            'item_type' => 'facility',
+            'code' => 'HQ-01',
+            'name' => 'CSP本部設備',
+            'status' => 'confirmed',
+            'category' => 'headquarters',
+            'booth_type' => 'tent',
+        ]);
+        LayoutItemEquipment::create([
+            'layout_item_id' => $facilityCspItem->id,
+            'equipment_id' => $cspRentalEquip->id,
+            'quantity' => 3,
+            'notes' => 'CSP施設備品テスト',
+        ]);
 
         $routesToTest = [
             route('dashboard'),
@@ -364,13 +381,14 @@ class ContentSecurityPolicyTest extends TestCase
             route('users.index'),
             route('presentation.index'),
             route('equipments.index'),
+            route('equipments.requirements.index', ['festival_edition_id' => $edition->id]),
             route('organizations.index'),
             route('vendors.index'),
             route('festival-editions.index'),
             route('goza.pricing.index'),
             route('goza.applications.index'),
             route('goza.applications.import'),
-            route('goza.equipments.summary'),
+            route('goza.equipments.summary', ['festival_edition_id' => $edition->id]),
             route('timetables.goza.checkin.index', $timetable),
             route('timetables.goza.setup-patrol.index', $timetable),
             route('timetables.goza.incidents.index', $timetable),

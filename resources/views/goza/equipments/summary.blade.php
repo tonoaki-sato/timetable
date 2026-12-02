@@ -5,7 +5,7 @@
         <x-page-header
             title="貸出備品確定集計・発注・搬出連携"
             icon="📦"
-            description="確定申込から委員会在庫過不足の購入判定、レンタル発注リスト出力、搬出入計画連携を行います。">
+            description="確定申込から委員会用意備品の必要実数集計、レンタル発注リスト出力、搬出入計画連携を行います。">
             <x-slot:breadcrumbs>
                 <a href="{{ route('goza.applications.index') }}" class="hover:text-indigo-600 transition flex items-center space-x-1 shrink-0">
                     <span>📝</span>
@@ -25,6 +25,10 @@
 
             <x-slot:actions>
                 @if($selectedEdition)
+                    <x-ui.button variant="header-action" :href="route('equipments.requirements.index', ['festival_edition_id' => $selectedEdition->id])">
+                        <span>🧮</span>
+                        <span>年次必要数一覧</span>
+                    </x-ui.button>
                     <x-ui.button variant="header-action" :href="route('goza.equipments.rental-order.csv', ['festival_edition_id' => $selectedEdition->id])">
                         <span>📄</span>
                         <span>レンタル発注CSV</span>
@@ -76,16 +80,14 @@
 
             <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
                 <div class="text-[11px] font-bold text-slate-500 flex items-center justify-between">
-                    <span>委員会用意 実数 ／ 不足</span>
+                    <span>委員会用意 確定必要実数</span>
                     <span class="text-base">🏛️</span>
                 </div>
                 <div class="mt-1 flex items-baseline space-x-1.5">
                     <span class="text-2xl font-bold font-mono text-slate-800">{{ $summary['committee_total_physical_qty'] }}</span>
-                    <span class="text-xs {{ $summary['committee_shortage_item_count'] > 0 ? 'font-bold text-red-700' : 'text-emerald-700 font-bold' }}">
-                        / {{ $summary['committee_shortage_item_count'] > 0 ? "不足 {$summary['committee_shortage_item_count']}品目" : '在庫充足' }}
-                    </span>
+                    <span class="text-xs text-slate-500">点（{{ $summary['committee_active_item_count'] }}品目）</span>
                 </div>
-                <div class="mt-1 text-[10px] text-slate-500">番所地下倉庫保有在庫と比較</div>
+                <div class="mt-1 text-[10px] text-slate-500">番所地下倉庫からの搬出対象</div>
             </div>
 
             <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
@@ -138,15 +140,15 @@
             @endcan
         @endif
 
-        <!-- セクション1: 実行委員会用意資機材（在庫過不足・購入アラート） -->
+        <!-- セクション1: 実行委員会用意資機材（確定必要実数） -->
         <div class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
             <div class="px-4 py-3 border-b border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs">
                 <span class="font-bold text-slate-800 flex items-center space-x-1.5">
                     <span>🏛️</span>
-                    <span>実行委員会用意資機材（在庫比較・新規購入要否判定）</span>
+                    <span>実行委員会用意資機材（ござ市貸出 確定必要実数）</span>
                 </span>
                 <span class="text-[11px] text-slate-500">
-                    必要実数 = ∑(申込数 × 換算実数 unit_pack_size) ／ 不足数 = max(0, 必要実数 - 保有在庫)
+                    必要実数 = ∑(申込数 × 換算実数 unit_pack_size)
                 </span>
             </div>
 
@@ -156,15 +158,13 @@
                         <tr class="bg-slate-50/80 border-b border-slate-200 text-slate-600 font-semibold">
                             <th class="py-2.5 px-3">資材コード / 品目名</th>
                             <th class="py-2.5 px-3">保管場所</th>
-                            <th class="py-2.5 px-3 text-right">保有在庫</th>
                             <th class="py-2.5 px-3 text-right">確定必要実数</th>
-                            <th class="py-2.5 px-3 text-right">不足 / 購入判定</th>
                             <th class="py-2.5 px-3">貸出プラン別内訳</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @forelse($committeeItems as $item)
-                            <tr class="hover:bg-slate-50/60 transition {{ $item['needs_purchase_alert'] ? 'bg-red-50/30' : '' }}">
+                            <tr class="hover:bg-slate-50/60 transition">
                                 <td class="py-2.5 px-3">
                                     <div class="flex items-center space-x-1.5">
                                         @if($item['code'])
@@ -179,25 +179,8 @@
                                 <td class="py-2.5 px-3 text-[11px] text-slate-600 whitespace-nowrap">
                                     {{ $item['storage_location_name'] }}
                                 </td>
-                                <td class="py-2.5 px-3 text-right font-mono text-slate-700 whitespace-nowrap">
-                                    {{ $item['stock_qty'] }} {{ $item['stock_unit'] }}
-                                    @if($item['is_approximate_quantity'])
-                                        <span class="text-[10px] text-slate-400">(概算)</span>
-                                    @endif
-                                </td>
                                 <td class="py-2.5 px-3 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
                                     {{ $item['total_physical_qty'] }} {{ $item['stock_unit'] }}
-                                </td>
-                                <td class="py-2.5 px-3 text-right whitespace-nowrap">
-                                    @if($item['needs_purchase_alert'])
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-red-50 text-red-800 border border-red-300">
-                                            ⚠️ 不足 {{ $item['shortage_qty'] }}{{ $item['stock_unit'] }}（要購入検討）
-                                        </span>
-                                    @else
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                            ✓ 充足（残 {{ $item['excess_qty'] }}{{ $item['stock_unit'] }}）
-                                        </span>
-                                    @endif
                                 </td>
                                 <td class="py-2.5 px-3 text-[11px] text-slate-600">
                                     @forelse($item['breakdowns'] as $b)
@@ -214,7 +197,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="py-6 text-center text-slate-400">実行委員会用意の貸出品は登録されていません。</td>
+                                <td colspan="4" class="py-6 text-center text-slate-400">実行委員会用意の貸出品は登録されていません。</td>
                             </tr>
                         @endforelse
                     </tbody>

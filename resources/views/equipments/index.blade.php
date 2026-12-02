@@ -34,6 +34,7 @@
         label="機材・拠点・会場セクション"
         active="equipments"
         :tabs="[
+            ['key' => 'requirements', 'label' => '年次必要数一覧', 'icon' => '🧮', 'url' => route('equipments.requirements.index')],
             ['key' => 'equipments', 'label' => '機材・備品', 'icon' => '📦', 'url' => route('equipments.index')],
             ['key' => 'locations', 'label' => '拠点マスター', 'icon' => '📍', 'url' => route('locations.index')],
             ['key' => 'layout-areas', 'label' => '会場エリア', 'icon' => '📐', 'url' => route('layout-areas.index')],
@@ -109,7 +110,7 @@
                         <x-ui.sortable-th column="name" label="備品名" defaultSort="display_order" class="px-4 py-2.5" />
                         <x-ui.sortable-th column="type" label="区分" defaultSort="display_order" class="px-4 py-2.5" />
                         <x-ui.sortable-th column="checkout_rule" label="持ち出しルール" defaultSort="display_order" class="px-4 py-2.5" />
-                        <x-ui.sortable-th column="quantity" label="保有数量 / 参考単価" defaultSort="display_order" class="px-4 py-2.5" />
+                        <x-ui.sortable-th column="unit" label="単位 / 参考単価" defaultSort="display_order" class="px-4 py-2.5" />
                         <x-ui.sortable-th column="storage_location_id" label="定常保管場所 / 調達" defaultSort="display_order" class="px-4 py-2.5" />
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap text-right">操作</th>
                     </tr>
@@ -163,7 +164,7 @@
                                 </span>
                             </td>
 
-                            <!-- 保有数量・単位 / レンタル参考単価 -->
+                            <!-- 単位 / レンタル参考単価 -->
                             <td class="px-4 py-3 whitespace-nowrap">
                                 @if($item->isRental())
                                     @if($item->presenter()->formattedRentalUnitPrice())
@@ -175,11 +176,8 @@
                                         <span class="text-slate-400">単価未設定</span>
                                         <span class="text-[11px] font-mono text-slate-500 ml-1">({{ $item->unit }})</span>
                                     @endif
-                                @elseif($item->presenter()->formattedQuantity())
-                                    <span class="font-bold font-mono text-slate-900 text-sm">{{ $item->presenter()->formattedQuantity() }}</span>
                                 @else
-                                    <span class="text-slate-400">—</span>
-                                    <span class="text-[11px] font-mono text-slate-500 ml-1">({{ $item->unit }})</span>
+                                    <span class="font-bold font-mono text-slate-800 text-xs">{{ $item->unit }}</span>
                                 @endif
                             </td>
 
@@ -287,8 +285,8 @@
                         <span id="detail-equipment-type" class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border bg-slate-100 text-slate-700 border-slate-200 mt-0.5">—</span>
                     </div>
                     <div>
-                        <span class="text-slate-400 block text-[11px]">保有数量 / 単位</span>
-                        <span id="detail-equipment-quantity" class="font-bold font-mono text-slate-900 text-sm block mt-0.5">—</span>
+                        <span class="text-slate-400 block text-[11px]">単位</span>
+                        <span id="detail-equipment-unit" class="font-bold font-mono text-slate-900 text-sm block mt-0.5">—</span>
                     </div>
                     <div>
                         <span class="text-slate-400 block text-[11px]">持出・利用ルール</span>
@@ -428,8 +426,8 @@
                         </div>
                     </div>
 
-                    <!-- 行2b: 持出ルール & 不足時新規購入 -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-center">
+                    <!-- 行2b: 持出ルール & 単位 -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                         <div>
                             <label for="equipment_checkout_rule" class="block font-bold text-slate-700 mb-1">
                                 持出・利用ルール <span class="text-red-500">*</span>
@@ -443,74 +441,48 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div class="pt-4">
-                            <label class="inline-flex items-center space-x-2 cursor-pointer">
-                                <input type="checkbox" id="equipment_is_purchasable_on_shortage" name="is_purchasable_on_shortage" value="1"
-                                    {{ old('is_purchasable_on_shortage') ? 'checked' : '' }}
-                                    class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                <span class="text-xs font-bold text-slate-700">在庫不足時に新規購入アラート判定対象とする</span>
+                        <div>
+                            <label for="equipment_unit" class="block font-bold text-slate-700 mb-1">
+                                単位 <span class="text-red-500">*</span>
                             </label>
+                            <input type="text" id="equipment_unit" name="unit" value="{{ old('unit', '個') }}" required maxlength="20"
+                                placeholder="個/本/台/張/枚/脚/組"
+                                class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <p class="text-[11px] text-slate-500 mt-1">
+                                必要数は各計画（ござ市・会場配置・配置図・レンタル発注）から自動集計されます。
+                            </p>
                         </div>
                     </div>
 
-                    <!-- 行3: 保有数量 & 単位 / 概数 -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                        <div>
-                            <label for="equipment_unit" class="block font-bold text-slate-700 mb-1">
-                                保有数量 &amp; 単位 <span class="text-red-500">*</span>
-                            </label>
-                            <div class="space-y-1.5">
-                                <div class="flex items-center space-x-1.5">
-                                    <div id="quantity-input-wrapper">
-                                        <input type="number" id="equipment_quantity" name="quantity" value="{{ old('quantity', 1) }}" min="1"
-                                            class="w-24 px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                                    </div>
-                                    <input type="text" id="equipment_unit" name="unit" value="{{ old('unit', '個') }}" required maxlength="20"
-                                        placeholder="個/台/張"
-                                        class="flex-1 min-w-0 px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                                </div>
-                                <label id="approx-quantity-wrapper" class="inline-flex items-center space-x-1.5 cursor-pointer select-none">
-                                    <input type="checkbox" id="equipment_is_approximate_quantity" name="is_approximate_quantity" value="1"
-                                        {{ old('is_approximate_quantity') ? 'checked' : '' }}
-                                        class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                    <span class="text-[11px] font-bold text-slate-600">概数（約○個）で管理</span>
-                                </label>
-                                <p id="rental-quantity-notice" class="hidden text-[11px] text-sky-800 bg-sky-50 border border-sky-200 p-2 rounded-lg">
-                                    🏢 レンタル資機材は開催ごとに手配数が異なるため、数量は登録しません（単位と参考単価を登録）。
-                                </p>
-                            </div>
+                    <!-- レンタル時のみ: 現行レンタル参考単価・改定日・改定メモ -->
+                    <div id="rental-price-fields" class="hidden bg-sky-50/60 border border-sky-200 rounded-xl p-3 space-y-2.5">
+                        <div class="text-[11px] font-bold text-sky-900 flex items-center justify-between">
+                            <span>💴 現行レンタル参考単価（随時改定・税抜）</span>
                         </div>
-
-                        <!-- レンタル時のみ: 現行レンタル参考単価・改定日・改定メモ -->
-                        <div id="rental-price-fields" class="hidden bg-sky-50/60 border border-sky-200 rounded-xl p-3 space-y-2.5">
-                            <div class="text-[11px] font-bold text-sky-900 flex items-center justify-between">
-                                <span>💴 現行レンタル参考単価（随時改定・税抜）</span>
-                            </div>
-                            <div class="grid grid-cols-2 gap-2">
-                                <div>
-                                    <label for="equipment_rental_unit_price" class="block font-bold text-slate-700 mb-1">
-                                        参考単価（円・税抜）
-                                    </label>
-                                    <input type="number" id="equipment_rental_unit_price" name="rental_unit_price" value="{{ old('rental_unit_price') }}" min="0" max="99999999"
-                                        placeholder="未定時は空欄"
-                                        class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                                </div>
-                                <div>
-                                    <label for="equipment_rental_price_revised_at" class="block font-bold text-slate-700 mb-1">
-                                        改定日
-                                    </label>
-                                    <input type="date" id="equipment_rental_price_revised_at" name="rental_price_revised_at" value="{{ old('rental_price_revised_at') }}"
-                                        class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                                </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label for="equipment_rental_unit_price" class="block font-bold text-slate-700 mb-1">
+                                    参考単価（円・税抜）
+                                </label>
+                                <input type="number" id="equipment_rental_unit_price" name="rental_unit_price" value="{{ old('rental_unit_price') }}" min="0" max="99999999"
+                                    placeholder="未定時は空欄"
+                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                             </div>
                             <div>
-                                <label for="equipment_rental_price_revision_note" class="block font-bold text-slate-700 mb-1">
-                                    改定理由・社会情勢メモ
+                                <label for="equipment_rental_price_revised_at" class="block font-bold text-slate-700 mb-1">
+                                    改定日
                                 </label>
-                                <input type="text" id="equipment_rental_price_revision_note" name="rental_price_revision_note" value="{{ old('rental_price_revision_note') }}" maxlength="255"
-                                    placeholder="例: 燃料費・人件費高騰に伴う2026年8月見積改定"
-                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <input type="date" id="equipment_rental_price_revised_at" name="rental_price_revised_at" value="{{ old('rental_price_revised_at') }}"
+                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                             </div>
+                        </div>
+                        <div>
+                            <label for="equipment_rental_price_revision_note" class="block font-bold text-slate-700 mb-1">
+                                改定理由・社会情勢メモ
+                            </label>
+                            <input type="text" id="equipment_rental_price_revision_note" name="rental_price_revision_note" value="{{ old('rental_price_revision_note') }}" maxlength="255"
+                                placeholder="例: 燃料費・人件費高騰に伴う2026年8月見積改定"
+                                class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                         </div>
                     </div>
 
@@ -591,10 +563,10 @@
             <form method="POST" action="{{ route('equipments.import-csv') }}" enctype="multipart/form-data" class="p-4 space-y-3 text-xs">
                 @csrf
                 <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-600 space-y-1">
-                    <p class="font-bold text-slate-700">対応列フォーマット (UTF-8 / Shift-JIS・10列形式):</p>
-                    <p class="font-mono text-[10px]">ID, 備品名(必須), 規格・寸法, 区分, 持ち出しルール, 保有数量, 単位, 概数フラグ, 定常保管場所, 備考</p>
+                    <p class="font-bold text-slate-700">対応列フォーマット (UTF-8 / Shift-JIS・8列形式):</p>
+                    <p class="font-mono text-[10px]">ID, 備品名(必須), 規格・寸法, 区分, 持ち出しルール, 単位, 定常保管場所, 備考</p>
                     <p>※区分・ルールは内部キー（committee/rental/personal）と日本語名称の双方に対応しています。</p>
-                    <p>※レンタル時は保有数量・定常保管場所は空欄（自動クリア）、自前・私物は保有数量1以上が必須です。</p>
+                    <p>※レンタル時は定常保管場所は空欄（自動クリア）で登録されます。</p>
                 </div>
 
                 <div>

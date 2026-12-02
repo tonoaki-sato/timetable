@@ -7,6 +7,7 @@ use App\Http\Controllers\ConeMapPlacementController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\EquipmentCsvController;
+use App\Http\Controllers\EquipmentRequirementController;
 use App\Http\Controllers\FeatureSettingController;
 use App\Http\Controllers\FestivalEditionController;
 use App\Http\Controllers\GlobalSearchController;
@@ -190,7 +191,10 @@ Route::middleware('auth')->group(function () {
     // タイムテーブル全体運行マトリクスビュー
     Route::get('/timetable', [TimetableMatrixController::class, 'index'])->name('timetable.index');
 
-    // 1. 資機材・備品管理 (Equipment Management)
+    // 1. 資機材・備品管理 (Equipment Management & Annual Requirement Summary)
+    Route::get('equipments/requirements', [EquipmentRequirementController::class, 'index'])->name('equipments.requirements.index');
+    Route::get('equipments/requirements/export-csv', [EquipmentRequirementController::class, 'exportCsv'])->name('equipments.requirements.export-csv');
+    Route::get('equipments/requirements/export-pdf', [EquipmentRequirementController::class, 'exportPdf'])->name('equipments.requirements.export-pdf');
     Route::get('equipments/export-csv', [EquipmentCsvController::class, 'export'])->name('equipments.export-csv');
     Route::post('equipments/import-csv', [EquipmentCsvController::class, 'import'])->name('equipments.import-csv');
     Route::post('equipments/reorder', [EquipmentController::class, 'reorder'])->name('equipments.reorder');

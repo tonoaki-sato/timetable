@@ -252,7 +252,7 @@
                                         <option value="">資材マスターから選択して追加...</option>
                                         @foreach($equipments as $eq)
                                             <option value="{{ $eq->id }}">
-                                                {{ $eq->type_enum->icon() }} {{ $eq->name }}@if($eq->presenter()->formattedQuantity())（{{ $eq->presenter()->formattedQuantity() }}）@endif
+                                                {{ $eq->type_enum->icon() }} {{ $eq->name }}（{{ $eq->unit }}）
                                             </option>
                                         @endforeach
                                     </select>

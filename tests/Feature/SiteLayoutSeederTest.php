@@ -40,8 +40,8 @@ class SiteLayoutSeederTest extends TestCase
         $timetablesCount = Timetable::count();
         $this->assertSame(4, $timetablesCount);
 
-        // 各タイムテーブルに施設13件、特設/駐車場枠13件、ござ市A/B空き枠81件（計107件）が作成されること
-        $this->assertSame(13 * $timetablesCount, LayoutItem::where('item_type', LayoutItemType::Facility->value)->count());
+        // 各タイムテーブルに施設13件（第35回1日目のみTOILET-01削除で12件）、特設/駐車場枠13件、ござ市A/B空き枠81件が作成されること
+        $this->assertSame(13 * $timetablesCount - 1, LayoutItem::where('item_type', LayoutItemType::Facility->value)->count());
         $this->assertSame(
             13 * $timetablesCount,
             LayoutItem::where('item_type', LayoutItemType::Booth->value)
@@ -73,6 +73,30 @@ class SiteLayoutSeederTest extends TestCase
         // 特設・駐車場ブース名と施設名は保持されること
         $this->assertDatabaseHas('layout_items', ['code' => 'W-01', 'name' => '給水設備①（手洗い）']);
         $this->assertDatabaseHas('layout_items', ['code' => 'KC-01', 'name' => 'ハングリータイガー', 'vendor_id' => null]);
+
+        // 第35回1日目（2027-10-10）は W-01 が open_stall・TOILET-01 なし、2日目（2027-10-11）は複製時の状態のままであること
+        $timetable2027Day1 = Timetable::whereDate('target_date', '2027-10-10')->firstOrFail();
+        $timetable2027Day2 = Timetable::whereDate('target_date', '2027-10-11')->firstOrFail();
+
+        $day1W01 = LayoutItem::whereHas('layoutMap', static fn ($q) => $q->where('timetable_id', $timetable2027Day1->id))
+            ->where('code', 'W-01')
+            ->firstOrFail();
+        $this->assertSame('open_stall', $day1W01->booth_type);
+        $this->assertFalse(
+            LayoutItem::whereHas('layoutMap', static fn ($q) => $q->where('timetable_id', $timetable2027Day1->id))
+                ->where('code', 'TOILET-01')
+                ->exists()
+        );
+
+        $day2W01 = LayoutItem::whereHas('layoutMap', static fn ($q) => $q->where('timetable_id', $timetable2027Day2->id))
+            ->where('code', 'W-01')
+            ->firstOrFail();
+        $this->assertSame('tent', $day2W01->booth_type);
+        $this->assertTrue(
+            LayoutItem::whereHas('layoutMap', static fn ($q) => $q->where('timetable_id', $timetable2027Day2->id))
+                ->where('code', 'TOILET-01')
+                ->exists()
+        );
     }
 
     public function test_database_seeder_seeds_2026_goza_roster_and_keeps_2027_slots_empty(): void

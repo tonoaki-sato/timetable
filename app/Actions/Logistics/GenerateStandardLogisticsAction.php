@@ -146,7 +146,7 @@ class GenerateStandardLogisticsAction
                 'items' => [
                     $this->buildEquipItem($equipments, 'パイプテント【天幕カラー】', null),
                     $this->buildEquipItem($equipments, '横幕(三方)', null),
-                    $this->buildEquipItem($equipments, 'ウエイト', null),
+                    $this->buildEquipItem($equipments, '鉄製ウエイト', null),
                     $this->buildEquipItem($equipments, '発電機', null),
                 ],
             ],

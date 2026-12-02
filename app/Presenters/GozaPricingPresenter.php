@@ -48,7 +48,6 @@ class GozaPricingPresenter
             'equipment_type_label' => $equipment?->type_enum->shortLabel() ?? '—',
             'equipment_type_badge_classes' => $equipment?->type_enum->badgeClasses() ?? 'bg-slate-100 text-slate-700 border-slate-200',
             'equipment_category_label' => $equipment?->category_enum->shortLabel() ?? '—',
-            'equipment_stock_quantity' => $equipment?->quantity,
             'equipment_stock_unit' => $equipment?->unit ?? '',
             'equipment_storage_name' => $equipment?->storageLocation?->name ?? ($equipment?->isRental() ? 'イベント会社発注' : '未指定'),
             'name' => $rentalItem->name,

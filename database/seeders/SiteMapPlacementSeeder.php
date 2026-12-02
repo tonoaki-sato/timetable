@@ -50,6 +50,16 @@ class SiteMapPlacementSeeder extends Seeder
                 unset($entry);
             }
 
+            // 第35回1日目（2027-10-10）では W-01（給水設備①）の表示ラベルを「W-01」として配置
+            if ($timetable->target_date?->format('Y-m-d') === '2027-10-10') {
+                foreach ($placements as &$entry) {
+                    if ($entry['id'] === 87) {
+                        $entry['display_text'] = 'W-01';
+                    }
+                }
+                unset($entry);
+            }
+
             $this->seedForTimetable($timetable, $baseMap, $placements);
         }
     }

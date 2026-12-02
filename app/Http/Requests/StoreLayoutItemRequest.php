@@ -52,6 +52,15 @@ class StoreLayoutItemRequest extends FormRequest
             $this->merge(['fire_usage_type' => null]);
         }
 
+        $rawEquipments = $this->input('equipments');
+        if (is_array($rawEquipments)) {
+            $filtered = array_values(array_filter(
+                $rawEquipments,
+                static fn (mixed $row): bool => is_array($row) && ($row['equipment_id'] ?? '') !== '' && $row['equipment_id'] !== null
+            ));
+            $this->merge(['equipments' => $filtered]);
+        }
+
         $this->merge([
             'is_own_storefront' => $this->boolean('is_own_storefront'),
             'has_in_store_handwash' => $this->boolean('has_in_store_handwash'),
@@ -91,6 +100,10 @@ class StoreLayoutItemRequest extends FormRequest
             'has_in_store_handwash' => ['boolean'],
             'location_description' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'equipments' => ['nullable', 'array'],
+            'equipments.*.equipment_id' => ['required', 'integer', 'distinct', 'exists:equipments,id'],
+            'equipments.*.quantity' => ['required', 'integer', 'min:1', 'max:999'],
+            'equipments.*.notes' => ['nullable', 'string', 'max:255'],
         ];
     }
 
@@ -117,6 +130,10 @@ class StoreLayoutItemRequest extends FormRequest
             'has_in_store_handwash' => '店内手洗い設備あり',
             'location_description' => '近接店舗・設置場所の目安',
             'notes' => '内容・特記事項・メモ',
+            'equipments' => '使用資機材',
+            'equipments.*.equipment_id' => '使用資機材',
+            'equipments.*.quantity' => '使用数量',
+            'equipments.*.notes' => '資機材メモ',
         ];
     }
 }

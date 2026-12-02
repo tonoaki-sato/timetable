@@ -13,6 +13,7 @@ use App\Models\ConeMapBarricade;
 use App\Models\ConeMapCallout;
 use App\Models\ConeMapCone;
 use App\Models\Equipment;
+use App\Models\FestivalEdition;
 use App\Models\SiteBaseMap;
 use App\Models\Timetable;
 use App\Repositories\Contracts\ConeMapRepositoryInterface;
@@ -177,14 +178,6 @@ class ConeMapService
         $typeACount = $barricades->where('barricade_type', BarricadeType::TypeA->value)->count();
         $resinPipeCount = $barricades->where('barricade_type', BarricadeType::ResinPipe->value)->count();
 
-        $inventory = $this->buildInventoryComparison(
-            conesCount: $conesCount,
-            weightsCount: $weightsCount,
-            barsCount: $barsCount,
-            typeACount: $typeACount,
-            resinPipeCount: $resinPipeCount,
-        );
-
         return new ConeMapSummaryDTO(
             conesCount: $conesCount,
             standaloneConesCount: $standaloneCount,
@@ -197,8 +190,90 @@ class ConeMapService
             calloutsCount: $callouts->count(),
             colorBreakdown: $colorBreakdown,
             barStyleBreakdown: $barStyleBreakdown,
-            inventory: $inventory,
         );
+    }
+
+    /**
+     * 開催回次内の全運行日におけるカラーコーン配置図の確定コード別集計を取得（年次必要数自動集計用・読取専用）
+     *
+     * @return array{
+     *     by_code_max: array<string, int>,
+     *     by_timetable: array<int, array{
+     *         timetable_id: int,
+     *         name: string,
+     *         target_date: ?string,
+     *         counts_by_code: array<string, int>
+     *     }>
+     * }
+     */
+    public function getEditionPlacementSummary(FestivalEdition $edition): array
+    {
+        $timetables = $edition->timetables()->orderBy('target_date')->orderBy('id')->get();
+        $defaultBaseMap = SiteBaseMap::query()
+            ->where('is_active', true)
+            ->orderByDesc('is_default')
+            ->orderBy('id')
+            ->first();
+
+        $byCodeMax = [
+            Equipment::CODE_SAFETY_CONE => 0,
+            Equipment::CODE_SAFETY_CONE_WEIGHT => 0,
+            Equipment::CODE_SAFETY_CONE_BAR => 0,
+            Equipment::CODE_SAFETY_BARRICADE_A => 0,
+            Equipment::CODE_SAFETY_BARRICADE_RESIN => 0,
+        ];
+        $byTimetable = [];
+
+        foreach ($timetables as $timetable) {
+            $baseMap = $timetable->site_base_map_id !== null
+                ? ($timetable->siteBaseMap()->first() ?? $defaultBaseMap)
+                : $defaultBaseMap;
+
+            if ($baseMap === null) {
+                $countsByCode = array_fill_keys(array_keys($byCodeMax), 0);
+            } else {
+                $conesCount = ConeMapCone::query()
+                    ->where('timetable_id', $timetable->id)
+                    ->where('site_base_map_id', $baseMap->id)
+                    ->count();
+                $barsCount = ConeMapBar::query()
+                    ->where('timetable_id', $timetable->id)
+                    ->where('site_base_map_id', $baseMap->id)
+                    ->count();
+                $barricadeCounts = ConeMapBarricade::query()
+                    ->where('timetable_id', $timetable->id)
+                    ->where('site_base_map_id', $baseMap->id)
+                    ->selectRaw('barricade_type, COUNT(*) as aggregate_count')
+                    ->groupBy('barricade_type')
+                    ->pluck('aggregate_count', 'barricade_type');
+
+                $countsByCode = [
+                    Equipment::CODE_SAFETY_CONE => $conesCount,
+                    Equipment::CODE_SAFETY_CONE_WEIGHT => $conesCount,
+                    Equipment::CODE_SAFETY_CONE_BAR => $barsCount,
+                    Equipment::CODE_SAFETY_BARRICADE_A => (int) ($barricadeCounts[BarricadeType::TypeA->value] ?? 0),
+                    Equipment::CODE_SAFETY_BARRICADE_RESIN => (int) ($barricadeCounts[BarricadeType::ResinPipe->value] ?? 0),
+                ];
+            }
+
+            foreach ($countsByCode as $code => $qty) {
+                if ($qty > $byCodeMax[$code]) {
+                    $byCodeMax[$code] = $qty;
+                }
+            }
+
+            $byTimetable[$timetable->id] = [
+                'timetable_id' => $timetable->id,
+                'name' => $timetable->name,
+                'target_date' => $timetable->target_date?->format('Y-m-d'),
+                'counts_by_code' => $countsByCode,
+            ];
+        }
+
+        return [
+            'by_code_max' => $byCodeMax,
+            'by_timetable' => $byTimetable,
+        ];
     }
 
     /**
@@ -804,119 +879,5 @@ class ConeMapService
         }
 
         return false;
-    }
-
-    /**
-     * 機材管理テーブル（equipments）の保有数と配置数量を比較する
-     *
-     * @return array<string, array{
-     *     key: string,
-     *     label: string,
-     *     registered: bool,
-     *     equipment_name: string|null,
-     *     stock_quantity: int|null,
-     *     is_approximate: bool,
-     *     unit: string,
-     *     used_quantity: int,
-     *     remaining_quantity: int|null,
-     *     is_over_stock: bool
-     * }>
-     */
-    protected function buildInventoryComparison(
-        int $conesCount,
-        int $weightsCount,
-        int $barsCount,
-        int $typeACount,
-        int $resinPipeCount,
-    ): array {
-        $equipments = $this->repository->getInventoryEquipments();
-
-        $matchEquipment = static function (callable $predicate) use ($equipments): array {
-            $matched = $equipments->filter(
-                static fn (Equipment $e): bool => $e->quantity !== null && $predicate($e)
-            );
-            if ($matched->isEmpty()) {
-                return [
-                    'registered' => false,
-                    'equipment_name' => null,
-                    'stock_quantity' => null,
-                    'is_approximate' => false,
-                ];
-            }
-
-            /** @var Equipment $first */
-            $first = $matched->first();
-            $totalStock = (int) $matched->sum('quantity');
-            $isApprox = $matched->contains(static fn (Equipment $e): bool => (bool) $e->is_approximate_quantity);
-            $names = $matched->pluck('name')->unique()->implode(' / ');
-
-            return [
-                'registered' => true,
-                'equipment_name' => $names !== '' ? $names : $first->name,
-                'stock_quantity' => $totalStock,
-                'is_approximate' => $isApprox,
-            ];
-        };
-
-        $specs = [
-            'cone' => [
-                'label' => 'カラーコーン',
-                'unit' => '個',
-                'used' => $conesCount,
-                'predicate' => static fn (Equipment $e): bool => str_contains((string) $e->name, 'カラーコーン')
-                    && ! str_contains((string) $e->name, 'ウェイト')
-                    && ! str_contains((string) $e->name, 'バー'),
-            ],
-            'weight' => [
-                'label' => 'コーンウェイト',
-                'unit' => '個',
-                'used' => $weightsCount,
-                'predicate' => static fn (Equipment $e): bool => str_contains((string) $e->name, 'ウェイト')
-                    || str_contains((string) $e->name, 'コーン重り'),
-            ],
-            'bar' => [
-                'label' => 'コーンバー',
-                'unit' => '本',
-                'used' => $barsCount,
-                'predicate' => static fn (Equipment $e): bool => str_contains((string) $e->name, 'コーンバー'),
-            ],
-            'barricade_type_a' => [
-                'label' => 'A型バリケード',
-                'unit' => '台',
-                'used' => $typeACount,
-                'predicate' => static fn (Equipment $e): bool => str_contains((string) $e->name, 'A型バリケード')
-                    || str_contains((string) $e->name, 'Ａ型バリケード'),
-            ],
-            'barricade_resin_pipe' => [
-                'label' => '樹脂製単管バリケード',
-                'unit' => '台',
-                'used' => $resinPipeCount,
-                'predicate' => static fn (Equipment $e): bool => str_contains((string) $e->name, '樹脂製単管バリケード')
-                    || str_contains((string) $e->name, '単管バリケード'),
-            ],
-        ];
-
-        $result = [];
-        foreach ($specs as $key => $spec) {
-            $stockInfo = $matchEquipment($spec['predicate']);
-            $stockQty = $stockInfo['stock_quantity'];
-            $used = $spec['used'];
-            $remaining = $stockQty !== null ? $stockQty - $used : null;
-
-            $result[$key] = [
-                'key' => $key,
-                'label' => $spec['label'],
-                'registered' => $stockInfo['registered'],
-                'equipment_name' => $stockInfo['equipment_name'],
-                'stock_quantity' => $stockQty,
-                'is_approximate' => $stockInfo['is_approximate'],
-                'unit' => $spec['unit'],
-                'used_quantity' => $used,
-                'remaining_quantity' => $remaining,
-                'is_over_stock' => $stockQty !== null && $used > $stockQty,
-            ];
-        }
-
-        return $result;
     }
 }

@@ -22,10 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'category',
     'type',
     'checkout_rule',
-    'quantity',
-    'is_approximate_quantity',
     'unit',
-    'is_purchasable_on_shortage',
     'storage_location_id',
     'description',
     'display_order',
@@ -36,6 +33,18 @@ class Equipment extends Model
     /** @use HasFactory<EquipmentFactory> */
     use HasFactory;
 
+    public const string CODE_SAFETY_CONE = 'safety_cone';
+
+    public const string CODE_SAFETY_CONE_WEIGHT = 'safety_cone_weight';
+
+    public const string CODE_SAFETY_CONE_BAR = 'safety_cone_bar';
+
+    public const string CODE_SAFETY_BARRICADE_A = 'safety_barricade_a';
+
+    public const string CODE_SAFETY_BARRICADE_RESIN = 'safety_barricade_resin';
+
+    public const string CODE_SAFETY_EXTINGUISHER = 'safety_extinguisher';
+
     /**
      * 資材テーブル名明示
      *
@@ -44,6 +53,23 @@ class Equipment extends Model
     protected $table = 'equipments';
 
     protected ?EquipmentPresenter $presenterInstance = null;
+
+    /**
+     * 自動算定（カラーコーン配置図・消火器算定）が参照する確定管理コード一覧
+     *
+     * @return array<int, string>
+     */
+    public static function systemCalculationCodes(): array
+    {
+        return [
+            self::CODE_SAFETY_CONE,
+            self::CODE_SAFETY_CONE_WEIGHT,
+            self::CODE_SAFETY_CONE_BAR,
+            self::CODE_SAFETY_BARRICADE_A,
+            self::CODE_SAFETY_BARRICADE_RESIN,
+            self::CODE_SAFETY_EXTINGUISHER,
+        ];
+    }
 
     /**
      * 表示用 Presenter インスタンスを取得
@@ -61,9 +87,6 @@ class Equipment extends Model
     protected function casts(): array
     {
         return [
-            'quantity' => 'integer',
-            'is_approximate_quantity' => 'boolean',
-            'is_purchasable_on_shortage' => 'boolean',
             'storage_location_id' => 'integer',
             'display_order' => 'integer',
         ];
@@ -204,6 +227,14 @@ class Equipment extends Model
     public function rentalOrderLines(): HasMany
     {
         return $this->hasMany(RentalOrderLine::class, 'equipment_id');
+    }
+
+    /**
+     * 現場配置ブース・設備使用機材とのリレーション
+     */
+    public function layoutItemEquipments(): HasMany
+    {
+        return $this->hasMany(LayoutItemEquipment::class, 'equipment_id');
     }
 
     /**

@@ -40,10 +40,17 @@
             </div>
         </div>
 
-        <!-- 機材在庫比較 -->
+        <!-- 年次資機材必要数一覧への連携導線 -->
         <div class="p-2.5 bg-sky-50/70 border border-sky-200 rounded-xl space-y-1.5">
-            <div class="font-bold text-sky-900">📦 機材保有数との比較</div>
-            <div id="cone-inventory-list" class="space-y-1 text-[11px]"></div>
+            <div class="font-bold text-sky-900">📦 年次資機材必要数連携</div>
+            <p class="text-[11px] text-sky-800 leading-relaxed">
+                配置したコーン・ウェイト・バー・バリケードの数量は「年次 資機材必要数一覧」へ自動集計されます。
+            </p>
+            <a href="{{ route('equipments.requirements.index', $timetable->festival_edition_id ? ['festival_edition_id' => $timetable->festival_edition_id] : []) }}"
+                class="inline-flex items-center space-x-1 text-[11px] font-bold text-indigo-700 hover:text-indigo-900 hover:underline">
+                <span>🧮 年次必要数一覧を確認</span>
+                <span>→</span>
+            </a>
         </div>
 
         <!-- 色別内訳 -->

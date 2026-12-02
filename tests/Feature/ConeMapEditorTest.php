@@ -450,17 +450,12 @@ class ConeMapEditorTest extends TestCase
     {
         Equipment::factory()->committee()->create([
             'name' => 'カラーコーン',
-            'quantity' => 2,
-            'is_approximate_quantity' => false,
             'unit' => '個',
         ]);
         Equipment::factory()->committee()->create([
             'name' => 'A型バリケード',
-            'quantity' => 1,
-            'is_approximate_quantity' => false,
             'unit' => '台',
         ]);
-        // 数量を持たないレンタル資材（ウエイト等）は在庫比較の0扱い警告に混入しないこと
         Equipment::factory()->rental()->create([
             'name' => 'ウエイト',
             'unit' => '個',
@@ -504,26 +499,9 @@ class ConeMapEditorTest extends TestCase
                     'weights_count' => 3,
                     'barricades_type_a_count' => 2,
                     'callouts_count' => 1,
-                    'inventory' => [
-                        'cone' => [
-                            'registered' => true,
-                            'stock_quantity' => 2,
-                            'used_quantity' => 3,
-                            'remaining_quantity' => -1,
-                            'is_over_stock' => true,
-                            'unit' => '個',
-                        ],
-                        'barricade_type_a' => [
-                            'registered' => true,
-                            'stock_quantity' => 1,
-                            'used_quantity' => 2,
-                            'remaining_quantity' => -1,
-                            'is_over_stock' => true,
-                            'unit' => '台',
-                        ],
-                    ],
                 ],
-            ]);
+            ])
+            ->assertJsonMissingPath('summary.inventory');
 
         $calloutId = (int) $calloutRes->json('callout.id');
 

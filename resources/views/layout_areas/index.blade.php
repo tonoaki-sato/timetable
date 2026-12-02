@@ -29,6 +29,7 @@
         label="機材・拠点・会場セクション"
         active="layout-areas"
         :tabs="[
+            ['key' => 'requirements', 'label' => '年次必要数一覧', 'icon' => '🧮', 'url' => route('equipments.requirements.index')],
             ['key' => 'equipments', 'label' => '機材・備品', 'icon' => '📦', 'url' => route('equipments.index')],
             ['key' => 'locations', 'label' => '拠点マスター', 'icon' => '📍', 'url' => route('locations.index')],
             ['key' => 'layout-areas', 'label' => '会場エリア', 'icon' => '📐', 'url' => route('layout-areas.index')],

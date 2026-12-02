@@ -31,10 +31,7 @@ class EquipmentFactory extends Factory
             'category' => EquipmentCategory::Other->value,
             'type' => $isCommittee ? 'committee' : 'rental',
             'checkout_rule' => 'free',
-            'quantity' => $isCommittee ? fake()->numberBetween(2, 60) : null,
-            'is_approximate_quantity' => false,
             'unit' => fake()->randomElement(['個', '本', '張', '台', '組', '式']),
-            'is_purchasable_on_shortage' => false,
             'storage_location_id' => null,
             'description' => fake()->optional()->sentence(),
             'display_order' => fake()->numberBetween(1, 100),
@@ -49,7 +46,6 @@ class EquipmentFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'type' => 'committee',
-            'quantity' => fake()->numberBetween(2, 60),
             'storage_location_id' => null,
         ]);
     }
@@ -61,8 +57,6 @@ class EquipmentFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'type' => 'rental',
-            'quantity' => null,
-            'is_approximate_quantity' => false,
             'storage_location_id' => null,
         ]);
     }
@@ -74,7 +68,6 @@ class EquipmentFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'type' => 'personal',
-            'quantity' => fake()->numberBetween(1, 20),
             'storage_location_id' => null,
             'checkout_rule' => 'leader_only',
         ]);
@@ -87,16 +80,6 @@ class EquipmentFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'storage_location_id' => $location !== null ? $location->id : Location::factory(),
-        ]);
-    }
-
-    /**
-     * 概数管理資材
-     */
-    public function approximate(): static
-    {
-        return $this->state(fn (array $attributes) => [
-            'is_approximate_quantity' => true,
         ]);
     }
 }

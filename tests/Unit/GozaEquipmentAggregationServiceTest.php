@@ -40,9 +40,7 @@ class GozaEquipmentAggregationServiceTest extends TestCase
         $weightEquip = Equipment::factory()->committee()->create([
             'name' => 'ウエイト',
             'category' => EquipmentCategory::GozaWeight->value,
-            'quantity' => 30,
             'unit' => '個',
-            'is_purchasable_on_shortage' => true,
             'storage_location_id' => $this->warehouse->id,
         ]);
         $weightSinglePlan = GozaRentalItem::factory()->create([
@@ -148,16 +146,15 @@ class GozaEquipmentAggregationServiceTest extends TestCase
 
         $this->assertSame(1, $result['summary']['approved_application_count']);
         $this->assertSame(36, $result['summary']['committee_total_physical_qty']);
-        $this->assertSame(1, $result['summary']['committee_shortage_item_count']);
-        $this->assertSame(6, $result['summary']['committee_shortage_total_qty']);
+        $this->assertSame(1, $result['summary']['committee_active_item_count']);
         $this->assertSame(3, $result['summary']['rental_total_physical_qty']);
         $this->assertSame(4, $result['summary']['max_extinguisher_count']);
 
         $weightRow = $result['committee_items'][0];
-        $this->assertSame(30, $weightRow['stock_qty']);
         $this->assertSame(36, $weightRow['total_physical_qty']);
-        $this->assertSame(6, $weightRow['shortage_qty']);
-        $this->assertTrue($weightRow['needs_purchase_alert']);
+        $this->assertArrayNotHasKey('stock_qty', $weightRow);
+        $this->assertArrayNotHasKey('shortage_qty', $weightRow);
+        $this->assertArrayNotHasKey('needs_purchase_alert', $weightRow);
         $this->assertCount(2, $weightRow['breakdowns']);
 
         $this->assertCount(1, $result['rental_items']);

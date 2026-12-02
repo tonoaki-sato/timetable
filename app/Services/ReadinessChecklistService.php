@@ -17,7 +17,7 @@ class ReadinessChecklistService
         protected GozaApplicationRepositoryInterface $gozaApplicationRepository,
         protected GozaPlacementValidationService $placementValidationService,
         protected GozaExtinguisherCalculatorService $extinguisherCalculatorService,
-        protected GozaEquipmentAggregationService $equipmentAggregationService,
+        protected EquipmentRequirementAggregationService $equipmentRequirementService,
     ) {}
 
     /**
@@ -379,7 +379,7 @@ class ReadinessChecklistService
                 key: 'equipments',
                 category: '資機材調達',
                 icon: '📦',
-                title: '貸出備品・在庫判定',
+                title: '年次 資機材必要数集計',
                 status: 'warning',
                 summary: '開催回次が未登録です。',
                 actionLabel: '回次管理へ',
@@ -388,22 +388,21 @@ class ReadinessChecklistService
             );
         }
 
-        $agg = $this->equipmentAggregationService->aggregateForEdition($edition);
-        $shortageItemCount = (int) ($agg['summary']['committee_shortage_item_count'] ?? 0);
-        $shortageTotalQty = (int) ($agg['summary']['committee_shortage_total_qty'] ?? 0);
-        $url = route('goza.equipments.summary', ['festival_edition_id' => $edition->id]);
+        $agg = $this->equipmentRequirementService->aggregateForEdition($edition);
+        $summary = $agg['summary'];
+        $url = route('equipments.requirements.index', ['festival_edition_id' => $edition->id]);
 
-        if ($shortageItemCount > 0) {
+        if ($summary->totalRequiredItemCount === 0) {
             return new ReadinessItemDTO(
                 key: 'equipments',
                 category: '資機材調達',
                 icon: '📦',
-                title: '貸出備品・在庫判定',
-                status: 'action',
-                summary: "委員会保有備品に {$shortageItemCount}品目（計 {$shortageTotalQty}点）の在庫不足があります。",
-                actionLabel: '不足・発注を確認',
+                title: '年次 資機材必要数集計',
+                status: 'warning',
+                summary: 'この開催回次で使用予定の資機材がまだ集計されていません。',
+                actionLabel: '必要数一覧を見る',
                 actionUrl: $url,
-                issueCount: $shortageItemCount,
+                issueCount: 1,
             );
         }
 
@@ -411,10 +410,10 @@ class ReadinessChecklistService
             key: 'equipments',
             category: '資機材調達',
             icon: '📦',
-            title: '貸出備品・在庫判定',
+            title: '年次 資機材必要数集計',
             status: 'ok',
-            summary: '貸出備品の委員会在庫はすべて充足しています。',
-            actionLabel: '備品集計を見る',
+            summary: "{$summary->totalRequiredItemCount}品目・計 {$summary->totalRequiredQuantity}点（自前 {$summary->committeeTotalQuantity} ／ レンタル {$summary->rentalTotalQuantity}）を集計済みです。",
+            actionLabel: '必要数一覧を見る',
             actionUrl: $url,
             issueCount: 0,
         );

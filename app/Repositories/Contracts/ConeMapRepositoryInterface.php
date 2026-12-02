@@ -6,7 +6,6 @@ use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
 use App\Models\ConeMapCallout;
 use App\Models\ConeMapCone;
-use App\Models\Equipment;
 use App\Models\SiteBaseMap;
 use App\Models\Timetable;
 use Illuminate\Database\Eloquent\Collection;
@@ -93,11 +92,4 @@ interface ConeMapRepositoryInterface
      * 指定白地図を使用しているカラーコーン・バリケード配置の総件数を取得
      */
     public function countItemsUsingBaseMap(SiteBaseMap $siteBaseMap): int;
-
-    /**
-     * 在庫比較用の資機材一覧を取得
-     *
-     * @return Collection<int, Equipment>
-     */
-    public function getInventoryEquipments(): Collection;
 }

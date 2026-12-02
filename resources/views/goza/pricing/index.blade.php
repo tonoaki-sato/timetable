@@ -139,8 +139,8 @@
                                         </span>
                                         @if($eq->isRental())
                                             <span class="text-[10px] text-sky-700">確定後発注</span>
-                                        @elseif($eq->quantity !== null)
-                                            <span class="text-[10px] font-mono text-slate-600">保有 {{ number_format($eq->quantity) }}{{ $eq->unit }}</span>
+                                        @else
+                                            <span class="text-[10px] font-mono text-slate-600">単位: {{ $eq->unit }}</span>
                                         @endif
                                     @endif
                                 </div>

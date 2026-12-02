@@ -68,13 +68,16 @@ class SyncGozaLogisticsPlanAction
         $maxExtinguisher = (int) ($aggregated['summary']['max_extinguisher_count'] ?? 0);
         if ($maxExtinguisher > 0) {
             $extinguisherEquip = Equipment::query()
-                ->where('type', 'committee')
-                ->where(function ($q): void {
-                    $q->where('name', 'like', '%消火器%')
-                        ->orWhere('code', 'like', '%EXT%');
-                })
-                ->orderBy('id')
+                ->where('code', Equipment::CODE_SAFETY_EXTINGUISHER)
                 ->first()
+                ?? Equipment::query()
+                    ->where('type', 'committee')
+                    ->where(function ($q): void {
+                        $q->where('name', 'like', '%消火器%')
+                            ->orWhere('code', 'like', '%EXT%');
+                    })
+                    ->orderBy('id')
+                    ->first()
                 ?? Equipment::query()
                     ->where(function ($q): void {
                         $q->where('name', 'like', '%消火器%')

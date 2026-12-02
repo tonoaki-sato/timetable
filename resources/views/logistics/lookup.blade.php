@@ -176,9 +176,7 @@
                                 <span class="px-2 py-0.5 rounded-full text-[11px] font-bold border {{ $eq->type_enum->badgeClasses() }}">
                                     {{ $eq->type_enum->shortLabel() }}
                                 </span>
-                                @if($eq->presenter()->formattedQuantity())
-                                    <span class="text-xs font-mono text-slate-600 font-bold">{{ $eq->presenter()->formattedQuantity() }}</span>
-                                @endif
+                                <span class="text-xs font-mono text-slate-500">({{ $eq->unit }})</span>
                             </div>
                             <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-mono font-bold shrink-0">
                                 {{ $rows->count() }} 便

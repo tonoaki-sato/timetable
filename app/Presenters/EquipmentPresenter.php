@@ -27,20 +27,6 @@ class EquipmentPresenter
     }
 
     /**
-     * フォーマット済み数量表示を取得（例: "約 60 本" または "5 台"、レンタルなど数量未管理時は null）
-     */
-    public function formattedQuantity(): ?string
-    {
-        if ($this->equipment->quantity === null) {
-            return null;
-        }
-
-        $prefix = $this->equipment->is_approximate_quantity ? '約 ' : '';
-
-        return $prefix.number_format((int) $this->equipment->quantity).' '.$this->equipment->unit;
-    }
-
-    /**
      * 定常保管場所の拠点名を取得
      */
     public function storageLocationName(): ?string
@@ -190,11 +176,7 @@ class EquipmentPresenter
             'checkout_rule_short_label' => $this->equipment->checkout_rule_enum->shortLabel(),
             'checkout_rule_icon' => $this->equipment->checkout_rule_enum->icon() ?? '',
             'checkout_rule_badge_classes' => $this->equipment->checkout_rule_enum->badgeClasses(),
-            'quantity' => $this->equipment->quantity !== null ? (int) $this->equipment->quantity : null,
-            'is_approximate_quantity' => (bool) $this->equipment->is_approximate_quantity,
-            'is_purchasable_on_shortage' => (bool) $this->equipment->is_purchasable_on_shortage,
             'unit' => $this->equipment->unit,
-            'formatted_quantity' => $this->formattedQuantity() ?? '',
             'storage_location_id' => $this->equipment->storage_location_id,
             'storage_location_name' => $this->storageLocationName() ?? '',
             'storage_location_is_active' => $this->equipment->storageLocation ? (bool) $this->equipment->storageLocation->is_active : true,

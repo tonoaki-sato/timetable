@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Equipment;
+use App\Models\EquipmentRentalPrice;
 use App\Models\Location;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -20,27 +21,69 @@ class EquipmentSeeder extends Seeder
         // 関連拠点 (マスター参照)
         $banshoUnderground4 = Location::where('name', '番所地下倉庫')->first();
 
-        // 1. 機材: カラーコーン
-        Equipment::updateOrCreate(
-            ['name' => 'カラーコーン'],
+        // 1. 機材: カラーコーン・バリケード類（交通規制・配置図算定用の確定コード品目）
+        $safetyConeItems = [
             [
-                'code' => 'safety_cone',
+                'code' => Equipment::CODE_SAFETY_CONE,
+                'name' => 'カラーコーン',
                 'specification' => null,
-                'category' => 'safety',
-                'type' => 'committee',
-                'checkout_rule' => 'permission_required',
-                'quantity' => 100,
-                'is_approximate_quantity' => true,
                 'unit' => '個',
-                'is_purchasable_on_shortage' => false,
-                'storage_location_id' => $banshoUnderground4?->id,
-                'description' => null,
+                'description' => '交通規制・立入禁止区画用カラーコーン。配置図面と連動して必要数を算定。',
                 'display_order' => 10,
-                'created_by' => $adminId,
-            ]
-        );
+            ],
+            [
+                'code' => Equipment::CODE_SAFETY_CONE_WEIGHT,
+                'name' => 'コーンウェイト',
+                'specification' => null,
+                'unit' => '個',
+                'description' => 'カラーコーン固定用重り（配置図上のカラーコーンと同数算定）。',
+                'display_order' => 12,
+            ],
+            [
+                'code' => Equipment::CODE_SAFETY_CONE_BAR,
+                'name' => 'コーンバー',
+                'specification' => '200cm',
+                'unit' => '本',
+                'description' => 'カラーコーン連結用バー（200cm）。配置図面と連動して必要数を算定。',
+                'display_order' => 14,
+            ],
+            [
+                'code' => Equipment::CODE_SAFETY_BARRICADE_A,
+                'name' => 'A型バリケード',
+                'specification' => null,
+                'unit' => '台',
+                'description' => '車両進入禁止ポイント用A型バリケード。配置図面と連動して必要数を算定。',
+                'display_order' => 16,
+            ],
+            [
+                'code' => Equipment::CODE_SAFETY_BARRICADE_RESIN,
+                'name' => '樹脂製単管バリケード',
+                'specification' => null,
+                'unit' => '台',
+                'description' => '歩行者誘導・規制境界用樹脂製単管バリケード。配置図面と連動して必要数を算定。',
+                'display_order' => 18,
+            ],
+        ];
 
-        // 2. レンタル資機材一覧（令和6年 保土ヶ谷宿場まつり 資機材レンタル料内訳表: 17品目。数量・単価は保持せず単位・規格のみ管理）
+        foreach ($safetyConeItems as $coneItem) {
+            Equipment::updateOrCreate(
+                ['name' => $coneItem['name']],
+                [
+                    'code' => $coneItem['code'],
+                    'specification' => $coneItem['specification'],
+                    'category' => 'safety',
+                    'type' => 'committee',
+                    'checkout_rule' => 'permission_required',
+                    'unit' => $coneItem['unit'],
+                    'storage_location_id' => $banshoUnderground4?->id,
+                    'description' => $coneItem['description'],
+                    'display_order' => $coneItem['display_order'],
+                    'created_by' => $adminId,
+                ]
+            );
+        }
+
+        // 2. レンタル資機材一覧（令和6年 保土ヶ谷宿場まつり 資機材レンタル料内訳表: 17品目。単位・規格のみ管理）
         $rentalItems = [
             [
                 'code' => 'pipe_tent_15x2',
@@ -71,9 +114,9 @@ class EquipmentSeeder extends Seeder
             ],
             [
                 'code' => 'rental_weight_20kg',
-                'name' => 'ウエイト',
+                'name' => '鉄製ウエイト',
                 'specification' => '20kg',
-                'category' => 'other',
+                'category' => 'pipe_tent',
                 'unit' => '個',
                 'description' => null,
                 'display_order' => 50,
@@ -169,7 +212,7 @@ class EquipmentSeeder extends Seeder
                 'display_order' => 150,
             ],
             [
-                'code' => 'safety_extinguisher',
+                'code' => Equipment::CODE_SAFETY_EXTINGUISHER,
                 'name' => '消火器',
                 'specification' => '10型',
                 'category' => 'safety',
@@ -199,17 +242,14 @@ class EquipmentSeeder extends Seeder
 
         foreach ($rentalItems as $item) {
             Equipment::updateOrCreate(
-                ['name' => $item['name']],
+                ['code' => $item['code']],
                 [
-                    'code' => $item['code'],
+                    'name' => $item['name'],
                     'specification' => $item['specification'],
                     'category' => $item['category'],
                     'type' => 'rental',
                     'checkout_rule' => 'leader_only',
-                    'quantity' => null,
-                    'is_approximate_quantity' => false,
                     'unit' => $item['unit'],
-                    'is_purchasable_on_shortage' => false,
                     'storage_location_id' => null,
                     'description' => $item['description'],
                     'display_order' => $item['display_order'],
@@ -218,14 +258,13 @@ class EquipmentSeeder extends Seeder
             );
         }
 
-        // 2-b. 実行委員会所有のござ市用資機材（3品目・番所地下倉庫保管・不足時新規購入判定対象）
+        // 2-b. 実行委員会所有のござ市用資機材（3品目・番所地下倉庫保管）
         $committeeGozaItems = [
             [
                 'code' => 'goza_tarp_tent',
                 'name' => 'タープテント',
                 'specification' => '2.5m×2.5m',
                 'category' => 'goza_tarp_tent',
-                'quantity' => 20,
                 'unit' => '張',
                 'description' => 'ござ市出店者貸出用の実行委員会保有タープテント。番所地下倉庫保管。',
                 'display_order' => 190,
@@ -235,7 +274,6 @@ class EquipmentSeeder extends Seeder
                 'name' => 'タープテント用三方幕',
                 'specification' => 'タープテント用（3面）',
                 'category' => 'goza_screen',
-                'quantity' => 15,
                 'unit' => '枚',
                 'description' => 'ござ市出店者（食品現地調理等）貸出用の三方幕。パイプテント用横幕とは別規格。',
                 'display_order' => 200,
@@ -245,9 +283,8 @@ class EquipmentSeeder extends Seeder
                 'name' => 'ウエイト（ござ市用）',
                 'specification' => 'タープテント・防風用',
                 'category' => 'goza_weight',
-                'quantity' => 60,
                 'unit' => '個',
-                'description' => 'ござ市貸出用の防風ウエイト。1個単位で在庫・不足判定を行う。',
+                'description' => 'ござ市貸出用の防風ウエイト。',
                 'display_order' => 210,
             ],
         ];
@@ -261,16 +298,38 @@ class EquipmentSeeder extends Seeder
                     'category' => $gozaItem['category'],
                     'type' => 'committee',
                     'checkout_rule' => 'leader_only',
-                    'quantity' => $gozaItem['quantity'],
-                    'is_approximate_quantity' => false,
                     'unit' => $gozaItem['unit'],
-                    'is_purchasable_on_shortage' => true,
                     'storage_location_id' => $banshoUnderground4?->id,
                     'description' => $gozaItem['description'],
                     'display_order' => $gozaItem['display_order'],
                     'created_by' => $adminId,
                 ]
             );
+        }
+
+        // 3. レンタル資機材単価履歴（equipment_rental_prices）
+        $pipeTent = Equipment::where('code', 'pipe_tent_15x2')->first();
+        if ($pipeTent !== null) {
+            $existingPrice = EquipmentRentalPrice::query()
+                ->where('equipment_id', $pipeTent->id)
+                ->whereDate('revised_at', '2026-12-02')
+                ->first();
+
+            if ($existingPrice !== null) {
+                $existingPrice->update([
+                    'unit_price' => 8000,
+                    'note' => null,
+                    'created_by' => $adminId,
+                ]);
+            } else {
+                EquipmentRentalPrice::create([
+                    'equipment_id' => $pipeTent->id,
+                    'unit_price' => 8000,
+                    'revised_at' => '2026-12-02',
+                    'note' => null,
+                    'created_by' => $adminId,
+                ]);
+            }
         }
     }
 }
