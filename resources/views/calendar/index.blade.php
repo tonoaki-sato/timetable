@@ -149,62 +149,72 @@
             </div>
 
             <!-- 5. カレンダーマス目グリッド -->
-            <div class="grid grid-cols-7 divide-x divide-y divide-slate-200 bg-slate-200">
+            <div class="divide-y divide-slate-200 bg-white">
                 @foreach($calendarWeeks as $week)
-                @foreach($week as $day)
-                <div data-date="{{ $day['date'] }}"
-                    class="calendar-cell min-h-[120px] sm:min-h-[140px] p-2 bg-white transition flex flex-col justify-between group relative {{ !$day['isCurrentMonth'] ? 'bg-slate-50/60 opacity-60' : '' }} {{ $day['isToday'] ? 'ring-2 ring-indigo-500 ring-inset bg-indigo-50/20' : '' }}">
-
-                    <!-- マス目上部: 日付番号 & ＋ボタン -->
-                    <div class="flex items-center justify-between mb-1.5">
-                        <span class="text-xs font-bold font-mono {{ $day['isToday'] ? 'w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold shadow-xs' : ($day['dayOfWeek'] === 0 ? 'text-red-600' : ($day['dayOfWeek'] === 6 ? 'text-blue-600' : 'text-slate-800')) }}">
-                            {{ $day['day'] }}
-                        </span>
-
-                        <button type="button"
-                            data-date="{{ $day['date'] }}"
-                            title="{{ $day['date'] }}に新しい予定を追加"
-                            class="add-event-cell-btn opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-indigo-600 hover:bg-slate-100 rounded text-[11px] transition cursor-pointer">
-                            ➕
-                        </button>
+                <div class="calendar-week relative min-h-[120px] sm:min-h-[140px] flex flex-col">
+                    <!-- 背面レイヤー（曜日縦罫線・当月外背景・本日ハイライト） -->
+                    <div class="pointer-events-none absolute inset-0 grid grid-cols-7 divide-x divide-slate-200">
+                        @foreach($week['days'] as $day)
+                        <div class="{{ !$day['isCurrentMonth'] ? 'bg-slate-50/70' : 'bg-white' }} {{ $day['isToday'] ? 'ring-2 ring-indigo-500 ring-inset bg-indigo-50/20' : '' }}"></div>
+                        @endforeach
                     </div>
 
-                    <!-- 予定ピル一覧 -->
-                    <div class="space-y-1.5 flex-1 overflow-y-auto max-h-[110px] pr-0.5">
-                        @foreach($day['events'] as $event)
-                        <div data-event-id="{{ $event['id'] }}"
-                            data-event-source="{{ $event['source'] }}"
-                            data-event-json="{{ json_encode($event) }}"
-                            class="event-pill cursor-pointer p-1.5 rounded-lg border text-[11px] transition shadow-xs hover:shadow-sm select-none leading-tight {{ $event['badge_class'] }}"
-                            title="クリックで詳細表示">
+                    <!-- 日付ヘッダー行 -->
+                    <div class="relative z-10 grid grid-cols-7">
+                        @foreach($week['days'] as $day)
+                        <div data-date="{{ $day['date'] }}"
+                            class="calendar-cell px-2 pt-1.5 pb-1 flex items-center justify-between group {{ !$day['isCurrentMonth'] ? 'opacity-60' : '' }}">
+                            <span class="text-xs font-bold font-mono {{ $day['isToday'] ? 'w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold shadow-xs' : ($day['dayOfWeek'] === 0 ? 'text-red-600' : ($day['dayOfWeek'] === 6 ? 'text-blue-600' : 'text-slate-800')) }}">
+                                {{ $day['day'] }}
+                            </span>
 
-                            <div class="flex items-center space-x-1 font-bold truncate">
-                                <span>{{ $event['icon'] }}</span>
-                                @if($event['time'])
-                                <span class="font-mono text-[10px]">{{ $event['start_time'] }}</span>
-                                @endif
-                                <span class="truncate">{{ $event['title'] }}</span>
-                            </div>
-
-                            <div class="flex items-center justify-between mt-0.5 text-[10px] opacity-80">
-                                @if($event['is_period'])
-                                <span class="text-[9px] bg-sky-100/80 text-sky-800 px-1 rounded font-mono">期間</span>
-                                @elseif($event['location'])
-                                <span class="truncate max-w-[80px]">📍 {{ $event['location'] }}</span>
-                                @endif
-
-                                @if($event['has_unassigned_host'])
-                                <span class="px-1 rounded bg-amber-200/80 text-amber-900 font-bold text-[9px]">主催未定</span>
-                                @elseif($event['staff_name'])
-                                <span class="truncate max-w-[65px]">👤 {{ $event['staff_name'] }}</span>
-                                @endif
-                            </div>
+                            <button type="button"
+                                data-date="{{ $day['date'] }}"
+                                title="{{ $day['date'] }}に新しい予定を追加"
+                                class="add-event-cell-btn opacity-40 group-hover:opacity-100 hover:opacity-100 p-1 text-slate-400 hover:text-indigo-600 hover:bg-slate-100 rounded text-[11px] transition cursor-pointer">
+                                ➕
+                            </button>
                         </div>
                         @endforeach
                     </div>
 
+                    <!-- 複数日期間バー層（日付を貫く連結スパンバー・タイトルのみ表示） -->
+                    @if(!empty($week['spanLanes']))
+                    <div class="relative z-10 space-y-1 pb-1">
+                        @foreach($week['spanLanes'] as $lane)
+                        <div class="calendar-span-lane grid grid-cols-7 items-center">
+                            @foreach($lane as $bar)
+                            <div data-event-id="{{ $bar['id'] }}"
+                                data-event-source="{{ $bar['source'] }}"
+                                data-event-json="{{ json_encode($bar['event'], JSON_UNESCAPED_UNICODE) }}"
+                                class="calendar-span-bar event-pill row-start-1 {{ $bar['col_start_class'] }} {{ $bar['col_span_class'] }} {{ $bar['rounding_class'] }} border-y cursor-pointer px-2 py-0.5 text-[11px] font-bold transition shadow-2xs hover:shadow-sm select-none leading-tight truncate {{ $bar['badge_class'] }}"
+                                title="{{ $bar['title'] }}">
+                                {{ $bar['title'] }}
+                            </div>
+                            @endforeach
+                        </div>
+                        @endforeach
+                    </div>
+                    @endif
+
+                    <!-- 単日イベント層（タイトルのみ表示） -->
+                    <div class="relative z-10 grid grid-cols-7 flex-1">
+                        @foreach($week['days'] as $day)
+                        <div data-date="{{ $day['date'] }}"
+                            class="px-1.5 pb-2 pt-0.5 space-y-1 min-w-0 {{ !$day['isCurrentMonth'] ? 'opacity-60' : '' }}">
+                            @foreach($day['events'] as $event)
+                            <div data-event-id="{{ $event['id'] }}"
+                                data-event-source="{{ $event['source'] }}"
+                                data-event-json="{{ json_encode($event, JSON_UNESCAPED_UNICODE) }}"
+                                class="event-pill cursor-pointer px-1.5 py-1 rounded-md border text-[11px] font-bold transition shadow-2xs hover:shadow-sm select-none leading-tight truncate {{ $event['badge_class'] }}"
+                                title="{{ $event['title'] }}">
+                                {{ $event['title'] }}
+                            </div>
+                            @endforeach
+                        </div>
+                        @endforeach
+                    </div>
                 </div>
-                @endforeach
                 @endforeach
             </div>
         </div>

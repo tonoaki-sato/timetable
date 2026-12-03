@@ -183,8 +183,10 @@ class SchedulePresenterTest extends TestCase
         $expected = [
             'committee' => '会議',
             'permit' => '申請',
-            'briefing' => '募集',
             'operation' => '準備作業',
+            'newspaper' => '新聞',
+            'goza' => 'ござ市',
+            'event' => 'イベント',
             'other' => 'その他',
         ];
 
@@ -194,5 +196,23 @@ class SchedulePresenterTest extends TestCase
             $presenter = new SchedulePresenter(new Schedule(['category' => $category]));
             $this->assertSame($label, $presenter->categoryLabel());
         }
+
+        foreach (ScheduleCategory::cases() as $case) {
+            $this->assertNotSame('', $case->icon());
+            $this->assertNotSame('', $case->badgeClasses());
+            $this->assertNotSame('', $case->hoverClasses());
+        }
+
+        $this->assertSame('📰', ScheduleCategory::Newspaper->icon());
+        $this->assertStringContainsString('cyan', ScheduleCategory::Newspaper->badgeClasses());
+        $this->assertSame('hover:bg-cyan-100', ScheduleCategory::Newspaper->hoverClasses());
+
+        $this->assertSame('⛺', ScheduleCategory::Goza->icon());
+        $this->assertStringContainsString('orange', ScheduleCategory::Goza->badgeClasses());
+        $this->assertSame('hover:bg-orange-100', ScheduleCategory::Goza->hoverClasses());
+
+        $this->assertSame('🎉', ScheduleCategory::Event->icon());
+        $this->assertStringContainsString('violet', ScheduleCategory::Event->badgeClasses());
+        $this->assertSame('hover:bg-violet-100', ScheduleCategory::Event->hoverClasses());
     }
 }

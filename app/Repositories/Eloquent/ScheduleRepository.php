@@ -2,6 +2,7 @@
 
 namespace App\Repositories\Eloquent;
 
+use App\Enums\ScheduleCategory;
 use App\Models\Schedule;
 use App\Models\Timetable;
 use App\Repositories\Contracts\ScheduleRepositoryInterface;
@@ -183,7 +184,7 @@ class ScheduleRepository implements ScheduleRepositoryInterface
     public function getUpcomingPermits(int $limit = 3): Collection
     {
         return Schedule::with(['assignee'])
-            ->whereIn('category', ['permit', 'briefing'])
+            ->where('category', ScheduleCategory::Permit->value)
             ->upcoming()
             ->limit($limit)
             ->get();

@@ -62,9 +62,12 @@ class ScheduleManagementTest extends TestCase
         $response->assertSee('data-action="deselect-all-categories"', false);
         $response->assertSee('data-category-name="会議"', false);
         $response->assertSee('data-category-name="申請"', false);
-        $response->assertSee('data-category-name="募集"', false);
         $response->assertSee('data-category-name="準備作業"', false);
+        $response->assertSee('data-category-name="新聞"', false);
+        $response->assertSee('data-category-name="ござ市"', false);
+        $response->assertSee('data-category-name="イベント"', false);
         $response->assertSee('data-category-name="その他"', false);
+        $response->assertDontSee('data-category-name="募集"', false);
         $response->assertDontSee('会議・打ち合わせ');
         $response->assertDontSee('申請・協議');
         $response->assertDontSee('募集・説明会');
@@ -242,7 +245,7 @@ class ScheduleManagementTest extends TestCase
 
         Schedule::factory()->withoutAnnouncement()->create([
             'title' => '中止になった説明会',
-            'category' => 'briefing',
+            'category' => 'event',
             'status' => 'cancelled',
             'start_date' => now()->addDays(6)->toDateString(),
             'location' => '第一公園',
@@ -288,7 +291,7 @@ class ScheduleManagementTest extends TestCase
 
         $response = $this->put(route('schedules.update', $schedule), [
             'title' => '変更後タイトル',
-            'category' => 'briefing',
+            'category' => 'event',
             'start_date' => '2027-05-05',
             'status' => 'in_progress',
             'has_announcement' => '1',
@@ -299,7 +302,7 @@ class ScheduleManagementTest extends TestCase
         $this->assertDatabaseHas('schedules', [
             'id' => $schedule->id,
             'title' => '変更後タイトル',
-            'category' => 'briefing',
+            'category' => 'event',
             'status' => 'in_progress',
             'has_announcement' => 1,
         ]);
@@ -416,5 +419,76 @@ class ScheduleManagementTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*(?:\bsrc=|\bnonce=))[^>]*>/i', $html);
         $this->assertDoesNotMatchRegularExpression('/\son[a-z]+\s*=/i', $html);
         $this->assertDoesNotMatchRegularExpression('/\sstyle=/i', $html);
+    }
+
+    /**
+     * 追加カテゴリ（新聞・ござ市・イベント）の登録・更新・絞り込みとモーダルレイアウト（折り返し防止）を検証する
+     */
+    public function test_new_categories_crud_filter_and_modal_nowrap_layouts(): void
+    {
+        $this->actingAs($this->user);
+
+        foreach ([
+            ['category' => 'newspaper', 'title' => '宿場まつり新聞入稿', 'start_date' => '2027-08-18'],
+            ['category' => 'goza', 'title' => 'ござ市出店者受付開始', 'start_date' => '2027-08-20'],
+            ['category' => 'event', 'title' => 'ステージ企画リハーサル', 'start_date' => '2027-09-10'],
+        ] as $item) {
+            $storeResponse = $this->post(route('schedules.store'), [
+                'title' => $item['title'],
+                'category' => $item['category'],
+                'start_date' => $item['start_date'],
+                'status' => 'planned',
+                'has_announcement' => '0',
+            ]);
+            $storeResponse->assertRedirect(route('schedules.index'));
+            $this->assertDatabaseHas('schedules', [
+                'title' => $item['title'],
+                'category' => $item['category'],
+            ]);
+        }
+
+        $newspaperSchedule = Schedule::where('category', 'newspaper')->firstOrFail();
+        $updateResponse = $this->putJson(route('schedules.update', $newspaperSchedule), [
+            'title' => '宿場まつり新聞校正完了',
+            'category' => 'goza',
+            'start_date' => '2027-08-19',
+            'status' => 'in_progress',
+            'has_announcement' => true,
+        ]);
+        $updateResponse->assertStatus(200)->assertJson(['success' => true]);
+        $this->assertDatabaseHas('schedules', [
+            'id' => $newspaperSchedule->id,
+            'title' => '宿場まつり新聞校正完了',
+            'category' => 'goza',
+        ]);
+
+        // 区分フィルタ（event のみ表示、他は hidden）
+        $filterResponse = $this->get(route('schedules.index', ['category' => 'event']));
+        $filterResponse->assertStatus(200);
+        $filterResponse->assertSee('ステージ企画リハーサル');
+        $filterResponse->assertSee('schedule-category-event border-l-4 border-l-blue-400 hover:bg-slate-50/70 transition ', false);
+        $filterResponse->assertSee('schedule-category-goza border-l-4 border-l-amber-400 bg-amber-50/40 hover:bg-slate-50/70 transition hidden', false);
+
+        // 登録・編集モーダル & 詳細モーダルのレイアウト要件確認
+        $pageResponse = $this->get(route('schedules.index'));
+        $pageResponse->assertStatus(200);
+        $pageResponse->assertSee('max-w-2xl', false);
+        $pageResponse->assertSee('grid-cols-2 sm:grid-cols-4 gap-2', false);
+        $pageResponse->assertSee('value="newspaper" data-icon="📰"', false);
+        $pageResponse->assertSee('value="goza" data-icon="⛺"', false);
+        $pageResponse->assertSee('value="event" data-icon="🎉"', false);
+        $pageResponse->assertSee('<dl class="bg-slate-50 rounded-xl border border-slate-200/80 divide-y divide-slate-200/70">', false);
+        $pageResponse->assertSee('id="detailFormattedDatetime" class="text-xs font-bold text-slate-900 font-mono sm:whitespace-nowrap"', false);
+        $pageResponse->assertSee('id="detailAssigneeName" class="text-xs font-bold text-slate-900 whitespace-nowrap"', false);
+
+        // 削除された「募集」(briefing) はバリデーションエラーになること
+        $invalidCategoryResponse = $this->from(route('schedules.index'))->post(route('schedules.store'), [
+            'title' => '無効カテゴリ予定',
+            'category' => 'briefing',
+            'start_date' => '2027-08-25',
+            'status' => 'planned',
+        ]);
+        $invalidCategoryResponse->assertRedirect(route('schedules.index'));
+        $invalidCategoryResponse->assertSessionHasErrors(['category']);
     }
 }

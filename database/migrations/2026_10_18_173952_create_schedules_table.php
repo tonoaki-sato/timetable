@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('schedules', function (Blueprint $table) {
             $table->id()->comment('ID');
             $table->string('title')->comment('タイトル（予定名・会議名）');
-            $table->string('category', 50)->default('other')->index()->comment('カテゴリ（committee, permit, briefing, operation, other）');
+            $table->string('category', 50)->default('other')->index()->comment('カテゴリ（committee, permit, operation, newspaper, goza, event, other）');
             $table->date('start_date')->index()->comment('開始日・開催日');
             $table->date('end_date')->nullable()->comment('終了日（複数日期間の場合）');
             $table->time('start_time')->nullable()->comment('開始時刻');

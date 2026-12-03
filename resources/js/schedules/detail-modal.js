@@ -55,12 +55,12 @@ export function initScheduleDetailModal({ onOpenShare } = {}) {
         if (scheduleIdEl) scheduleIdEl.textContent = payload.id ? `ID: #${payload.id}` : '';
 
         if (categoryBadge) {
-            categoryBadge.className = `px-2 py-0.5 rounded text-[11px] font-bold border inline-flex items-center space-x-1 ${payload.category_badge_class || 'bg-slate-100 text-slate-700 border-slate-200'}`;
+            categoryBadge.className = `px-2 py-0.5 rounded text-[11px] font-bold border inline-flex items-center space-x-1 whitespace-nowrap ${payload.category_badge_class || 'bg-slate-100 text-slate-700 border-slate-200'}`;
             categoryBadge.textContent = `${payload.category_badge_icon || '📌'} ${payload.category_label || ''}`.trim();
         }
 
         if (statusBadge) {
-            statusBadge.className = `px-2 py-0.5 rounded text-[11px] font-bold border inline-flex items-center space-x-1 ${payload.status_badge_class || 'bg-slate-100 text-slate-600 border-slate-200'}`;
+            statusBadge.className = `px-2 py-0.5 rounded text-[11px] font-bold border inline-flex items-center space-x-1 whitespace-nowrap ${payload.status_badge_class || 'bg-slate-100 text-slate-600 border-slate-200'}`;
             statusBadge.textContent = `${payload.status_icon || ''} ${payload.status_label || ''}`.trim();
         }
 

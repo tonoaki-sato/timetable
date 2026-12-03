@@ -6,8 +6,10 @@ enum ScheduleCategory: string
 {
     case Committee = 'committee';
     case Permit = 'permit';
-    case Briefing = 'briefing';
     case Operation = 'operation';
+    case Newspaper = 'newspaper';
+    case Goza = 'goza';
+    case Event = 'event';
     case Other = 'other';
 
     /**
@@ -18,8 +20,10 @@ enum ScheduleCategory: string
         return match ($this) {
             self::Committee => '会議',
             self::Permit => '申請',
-            self::Briefing => '募集',
             self::Operation => '準備作業',
+            self::Newspaper => '新聞',
+            self::Goza => 'ござ市',
+            self::Event => 'イベント',
             self::Other => 'その他',
         };
     }
@@ -32,8 +36,10 @@ enum ScheduleCategory: string
         return match ($this) {
             self::Committee => '🤝',
             self::Permit => '📑',
-            self::Briefing => '📢',
             self::Operation => '🎪',
+            self::Newspaper => '📰',
+            self::Goza => '⛺',
+            self::Event => '🎉',
             self::Other => '📌',
         };
     }
@@ -46,9 +52,27 @@ enum ScheduleCategory: string
         return match ($this) {
             self::Committee => 'bg-indigo-50 text-indigo-700 border-indigo-200',
             self::Permit => 'bg-amber-50 text-amber-700 border-amber-200',
-            self::Briefing => 'bg-sky-50 text-sky-700 border-sky-200',
             self::Operation => 'bg-emerald-50 text-emerald-700 border-emerald-200',
+            self::Newspaper => 'bg-cyan-50 text-cyan-700 border-cyan-200',
+            self::Goza => 'bg-orange-50 text-orange-700 border-orange-200',
+            self::Event => 'bg-violet-50 text-violet-700 border-violet-200',
             self::Other => 'bg-slate-100 text-slate-700 border-slate-200',
+        };
+    }
+
+    /**
+     * カレンダー表示用ホバーCSSクラスを取得
+     */
+    public function hoverClasses(): string
+    {
+        return match ($this) {
+            self::Committee => 'hover:bg-indigo-100',
+            self::Permit => 'hover:bg-amber-100',
+            self::Operation => 'hover:bg-emerald-100',
+            self::Newspaper => 'hover:bg-cyan-100',
+            self::Goza => 'hover:bg-orange-100',
+            self::Event => 'hover:bg-violet-100',
+            self::Other => 'hover:bg-slate-200',
         };
     }
 
