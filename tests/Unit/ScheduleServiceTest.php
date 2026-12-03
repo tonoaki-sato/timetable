@@ -50,6 +50,8 @@ class ScheduleServiceTest extends TestCase
 
         $this->assertSame($mockPaginator, $result['schedules']);
         $this->assertSame(5, $result['statusSummary']['total']);
+        $this->assertArrayHasKey('statusLegend', $result);
+        $this->assertCount(4, $result['statusLegend']);
         $this->assertArrayHasKey('committee', $result['categories']);
         $this->assertArrayHasKey('planned', $result['statuses']);
         $this->assertArrayHasKey('staffs', $result);

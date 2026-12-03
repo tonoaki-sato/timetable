@@ -36,6 +36,44 @@ enum ScheduleStatus: string
     }
 
     /**
+     * 状態アイコンを取得
+     */
+    public function icon(): string
+    {
+        return match ($this) {
+            self::Planned => '🔵',
+            self::InProgress => '🟠',
+            self::Completed => '✅',
+            self::Cancelled => '⛔',
+        };
+    }
+
+    /**
+     * 一覧行のスタイルクラスを取得
+     */
+    public function rowClasses(): string
+    {
+        return match ($this) {
+            self::Planned => 'border-l-4 border-l-blue-400',
+            self::InProgress => 'border-l-4 border-l-amber-400 bg-amber-50/40',
+            self::Completed => 'border-l-4 border-l-emerald-500 bg-slate-50/40 text-slate-500',
+            self::Cancelled => 'border-l-4 border-l-slate-300 bg-slate-50/60 opacity-65',
+        };
+    }
+
+    /**
+     * 一覧タイトルのスタイルクラスを取得
+     */
+    public function titleClasses(): string
+    {
+        return match ($this) {
+            self::Cancelled => 'line-through text-slate-400',
+            self::Completed => 'text-slate-600',
+            default => 'text-slate-800',
+        };
+    }
+
+    /**
      * 選択肢配列（value => label）を取得
      *
      * @return array<string, string>

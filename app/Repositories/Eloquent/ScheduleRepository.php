@@ -57,7 +57,7 @@ class ScheduleRepository implements ScheduleRepositoryInterface
             $resolved = TableQueryOptions::resolveSort(
                 $sort,
                 $direction,
-                ['start_date', 'title', 'location', 'status'],
+                ['start_date', 'title', 'location'],
                 'start_date',
                 $tab === 'past' ? 'desc' : 'asc',
             );

@@ -5,8 +5,6 @@ namespace App\Http\Controllers;
 use App\Actions\Schedule\DownloadSchedulesPdfAction;
 use App\Actions\Schedule\ExportScheduleIcsAction;
 use App\DTOs\ScheduleFilterDTO;
-use App\Enums\ScheduleCategory;
-use App\Enums\ScheduleStatus;
 use App\Http\Requests\StoreScheduleRequest;
 use App\Http\Requests\UpdateScheduleRequest;
 use App\Models\Schedule;
@@ -79,22 +77,6 @@ class ScheduleController extends Controller
     }
 
     /**
-     * スケジュール新規登録画面の表示
-     */
-    public function create(Request $request): View
-    {
-        $this->authorize('create', Schedule::class);
-
-        return view('schedules.create', [
-            'categories' => ScheduleCategory::options(),
-            'statuses' => ScheduleStatus::options(),
-            'staffs' => $this->scheduleService->getActiveStaffList(),
-            'defaultCategory' => $request->input('category', 'other'),
-            'defaultDate' => $request->input('date', now()->toDateString()),
-        ]);
-    }
-
-    /**
      * スケジュール新規登録処理
      */
     public function store(StoreScheduleRequest $request): RedirectResponse|JsonResponse
@@ -114,47 +96,28 @@ class ScheduleController extends Controller
             ], 201);
         }
 
-        return redirect()->route('schedules.show', $schedule)
+        return redirect()->route('schedules.index')
             ->with('success', "予定「{$schedule->title}」を登録しました。");
-    }
-
-    /**
-     * スケジュール詳細画面の表示
-     */
-    public function show(Schedule $schedule): View
-    {
-        $this->authorize('view', $schedule);
-
-        return view('schedules.show', [
-            'schedule' => $this->scheduleService->getScheduleDetails($schedule),
-        ]);
-    }
-
-    /**
-     * スケジュール編集画面の表示
-     */
-    public function edit(Schedule $schedule): View
-    {
-        $this->authorize('update', $schedule);
-
-        return view('schedules.edit', [
-            'schedule' => $schedule,
-            'categories' => ScheduleCategory::options(),
-            'statuses' => ScheduleStatus::options(),
-            'staffs' => $this->scheduleService->getActiveStaffList(),
-        ]);
     }
 
     /**
      * スケジュール更新処理
      */
-    public function update(UpdateScheduleRequest $request, Schedule $schedule): RedirectResponse
+    public function update(UpdateScheduleRequest $request, Schedule $schedule): RedirectResponse|JsonResponse
     {
         $this->authorize('update', $schedule);
 
         $this->scheduleService->updateSchedule($schedule, $request->validated());
 
-        return redirect()->route('schedules.show', $schedule)
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => "予定「{$schedule->title}」を更新しました。",
+                'schedule' => $this->scheduleService->loadAssignee($schedule->refresh()),
+            ]);
+        }
+
+        return redirect()->route('schedules.index')
             ->with('success', "予定「{$schedule->title}」を更新しました。");
     }
 

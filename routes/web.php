@@ -116,7 +116,7 @@ Route::middleware('auth')->group(function () {
     Route::get('schedules/pdf', [ScheduleController::class, 'pdf'])->name('schedules.pdf');
     Route::get('schedules/ics', [ScheduleController::class, 'exportAllIcs'])->name('schedules.ics.all');
     Route::get('schedules/{schedule}/ics', [ScheduleController::class, 'exportIcs'])->name('schedules.ics');
-    Route::resource('schedules', ScheduleController::class);
+    Route::resource('schedules', ScheduleController::class)->except(['create', 'show', 'edit']);
 
     // 現場スタッフ（ボランティア）管理・印刷・CSVルート
     Route::get('staff/export-csv', [StaffCsvController::class, 'export'])->name('staff.export-csv');

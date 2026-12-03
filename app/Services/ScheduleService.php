@@ -101,9 +101,20 @@ class ScheduleService
             ];
         }
 
+        $statusLegend = array_map(
+            static fn (ScheduleStatus $statusCase): array => [
+                'value' => $statusCase->value,
+                'label' => $statusCase->label(),
+                'icon' => $statusCase->icon(),
+                'badge_classes' => $statusCase->badgeClasses(),
+            ],
+            ScheduleStatus::cases()
+        );
+
         return [
             'schedules' => $schedules,
             'statusSummary' => $statusSummary,
+            'statusLegend' => $statusLegend,
             'categories' => ScheduleCategory::options(),
             'displayCategories' => $displayCategories,
             'categoryOptions' => $categoryOptions,
@@ -135,14 +146,6 @@ class ScheduleService
             sort: $filter->sort,
             direction: $filter->direction,
         );
-    }
-
-    /**
-     * 詳細画面表示用に関連リレーションをロード
-     */
-    public function getScheduleDetails(Schedule $schedule): Schedule
-    {
-        return $schedule->load(['creator', 'assignee', 'timetable']);
     }
 
     /**

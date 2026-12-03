@@ -1,15 +1,50 @@
-import { showToast } from './utils/ui.js';
-import { initScheduleCreateModal } from './schedules/create-modal.js';
+import { initScheduleFormModal } from './schedules/form-modal.js';
+import { initScheduleDetailModal } from './schedules/detail-modal.js';
+import { initScheduleShareModal } from './schedules/share-modal.js';
 
 /**
- * スケジュール管理（文面コピー & 区分トグルフィルター & 新規登録モーダル）スクリプト (CSP完全準拠・Vanilla JS)
+ * スケジュール管理（モーダル操作・区分トグルフィルター・PDFクエリ同期）スクリプト (CSP完全準拠・Vanilla JS)
  */
 document.addEventListener('DOMContentLoaded', () => {
-    initScheduleCreateModal();
-    initScheduleCopyButtons();
+    const shareModal = initScheduleShareModal();
+    const formModal = initScheduleFormModal();
+    const detailModal = initScheduleDetailModal({
+        onOpenShare: (payload) => shareModal.openShare(payload),
+    });
+
     initCategoryFilters();
     initSchedulePdfButton();
+    handleInitialQueryModal(detailModal, formModal);
 });
+
+/**
+ * クエリパラメータ（?detail={id} / ?create={category}）による初期モーダル起動
+ */
+function handleInitialQueryModal(detailModal, formModal) {
+    const url = new URL(window.location.href);
+    const detailId = url.searchParams.get('detail');
+    const createCategory = url.searchParams.get('create');
+
+    if (detailId) {
+        const targetRow = document.querySelector(`tr[data-schedule-id="${CSS.escape(detailId)}"]`);
+        if (targetRow && targetRow.dataset.schedule) {
+            try {
+                detailModal.openDetail(JSON.parse(targetRow.dataset.schedule));
+            } catch (err) {
+                console.error('Failed to open initial detail modal', err);
+            }
+        }
+        url.searchParams.delete('detail');
+        window.history.replaceState({}, '', url.toString());
+        return;
+    }
+
+    if (createCategory) {
+        formModal.openCreate({ category: createCategory });
+        url.searchParams.delete('create');
+        window.history.replaceState({}, '', url.toString());
+    }
+}
 
 /**
  * 区分チップによる一覧表示切り替え（トグル方式）
@@ -151,57 +186,5 @@ function initSchedulePdfButton() {
             pdfUrl.searchParams.set(key, value);
         });
         pdfButton.href = pdfUrl.pathname + (pdfUrl.search ? pdfUrl.search : '');
-    });
-}
-
-/**
- * 文面コピーボタン（一覧画面 & 詳細画面）
- */
-function initScheduleCopyButtons() {
-    // 一覧画面でのコピーボタン (data-action="copy-schedule-line")
-    document.addEventListener('click', (e) => {
-        const button = e.target.closest('[data-action="copy-schedule-line"]');
-        if (!button) return;
-
-        const text = button.getAttribute('data-line-text');
-        if (!text) return;
-
-        navigator.clipboard.writeText(text).then(() => {
-            const originalHtml = button.innerHTML;
-            button.innerHTML = '<span>✔</span><span class="text-emerald-800">コピー完了!</span>';
-            button.classList.add('bg-emerald-200');
-            setTimeout(() => {
-                button.innerHTML = originalHtml;
-                button.classList.remove('bg-emerald-200');
-            }, 2000);
-        }).catch(() => {
-            showToast('クリップボードへのコピーに失敗しました。手動でコピーしてください。', 'error');
-        });
-    });
-
-    // 詳細画面での文面コピー (data-action="copy-current-line")
-    document.addEventListener('click', (e) => {
-        const button = e.target.closest('[data-action="copy-current-line"]');
-        if (!button) return;
-
-        const textBox = document.getElementById('lineTextBox');
-        const text = textBox ? textBox.textContent : '';
-        if (!text) return;
-
-        navigator.clipboard.writeText(text).then(() => {
-            const label = document.getElementById('copyBtnLabel');
-            const originalText = label ? label.textContent : '';
-            if (label) label.textContent = 'コピーしました！';
-            button.classList.remove('bg-emerald-600', 'hover:bg-emerald-500');
-            button.classList.add('bg-white', 'text-slate-900');
-
-            setTimeout(() => {
-                if (label) label.textContent = originalText;
-                button.classList.remove('bg-white', 'text-slate-900');
-                button.classList.add('bg-emerald-600', 'hover:bg-emerald-500');
-            }, 2000);
-        }).catch(() => {
-            showToast('クリップボードへのコピーに失敗しました。', 'error');
-        });
     });
 }

@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'end_time',
     'location',
     'status',
+    'has_announcement',
     'description',
     'staff_id',
     'created_by',
@@ -71,6 +72,7 @@ class Schedule extends Model
             'created_by' => 'integer',
             'start_date' => 'date',
             'end_date' => 'date',
+            'has_announcement' => 'boolean',
         ];
     }
 

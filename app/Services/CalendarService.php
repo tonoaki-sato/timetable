@@ -82,6 +82,7 @@ class CalendarService
                         'status' => $timetable->status,
                         'status_label' => $timetable->presenter()->statusLabel(),
                         'description' => $timetable->description,
+                        'has_announcement' => false,
                         'share_text' => null,
                         'show_url' => route('timetables.show', $timetable),
                         'edit_url' => route('timetables.show', $timetable),
@@ -133,9 +134,17 @@ class CalendarService
                         'status' => $schedule->status,
                         'status_label' => $schedule->presenter()->statusLabel(),
                         'description' => $schedule->description,
-                        'share_text' => $schedule->presenter()->shareText(),
-                        'show_url' => route('schedules.show', $schedule),
-                        'edit_url' => route('schedules.edit', $schedule),
+                        'has_announcement' => (bool) $schedule->has_announcement,
+                        'share_text' => $schedule->has_announcement ? $schedule->presenter()->shareText() : null,
+                        'update_url' => route('schedules.update', $schedule),
+                        'ics_url' => route('schedules.ics', $schedule),
+                        'index_url' => route('schedules.index', [
+                            'tab' => 'all',
+                            'search' => $schedule->title,
+                            'detail' => $schedule->id,
+                        ]),
+                        'is_linked_to_timetable' => false,
+                        'timetable_show_url' => null,
                     ];
                 }
             }

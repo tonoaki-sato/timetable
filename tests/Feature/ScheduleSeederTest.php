@@ -35,10 +35,15 @@ class ScheduleSeederTest extends TestCase
             'category' => 'briefing',
         ]);
 
-        // 会議データも統合されて存在すること
+        // 会議データも統合されて存在すること（告知あり）
         $this->assertDatabaseHas('schedules', [
             'title' => '第1回幹事会（年間日程案策定）',
             'category' => 'committee',
+            'has_announcement' => true,
+        ]);
+        $this->assertDatabaseHas('schedules', [
+            'title' => '前年度会計年度末締め調整',
+            'has_announcement' => false,
         ]);
         $this->assertDatabaseMissing('schedules', [
             'title' => '幹事会反省会 in居酒屋',

@@ -42,6 +42,7 @@ class ScheduleFactory extends Factory
             'end_time' => null,
             'location' => fake()->randomElement(['市民会館 大ホール', 'まつり運行本部', '市役所第2会議室', 'コミュニティルーム']),
             'status' => 'planned',
+            'has_announcement' => false,
             'description' => fake()->realText(80),
             'staff_id' => null,
             'created_by' => User::factory(),
@@ -73,8 +74,29 @@ class ScheduleFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'category' => 'committee',
+            'has_announcement' => true,
             'start_time' => '18:00',
             'end_time' => '20:00',
+        ]);
+    }
+
+    /**
+     * 共有告知あり
+     */
+    public function withAnnouncement(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'has_announcement' => true,
+        ]);
+    }
+
+    /**
+     * 共有告知なし
+     */
+    public function withoutAnnouncement(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'has_announcement' => false,
         ]);
     }
 

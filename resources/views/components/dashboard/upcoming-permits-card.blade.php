@@ -21,7 +21,7 @@
         @foreach($permits as $permit)
         <div class="p-2.5 bg-slate-50/80 hover:bg-slate-100/80 rounded-lg border border-slate-200/70 transition space-y-1.5">
             <div class="flex items-center justify-between gap-1.5">
-                <a href="{{ route('schedules.show', $permit) }}" class="text-xs font-bold text-slate-900 hover:text-indigo-600 transition truncate flex items-center space-x-1">
+                <a href="{{ route('schedules.index', ['tab' => 'all', 'search' => $permit->title, 'detail' => $permit->id]) }}" class="text-xs font-bold text-slate-900 hover:text-indigo-600 transition truncate flex items-center space-x-1">
                     <span>{{ $permit->presenter()->categoryIcon() }}</span>
                     <span class="truncate">{{ $permit->title }}</span>
                 </a>

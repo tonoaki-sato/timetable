@@ -8,6 +8,8 @@ use App\Models\Schedule;
 
 class SchedulePresenter
 {
+    public const int LOCATION_MAX_LENGTH = 15;
+
     public function __construct(
         protected Schedule $schedule
     ) {}
@@ -64,6 +66,49 @@ class SchedulePresenter
     {
         return ScheduleStatus::tryFrom((string) $this->schedule->status)?->badgeClasses()
             ?? 'bg-slate-100 text-slate-600 border-slate-200';
+    }
+
+    /**
+     * ステータスのアイコンを取得
+     */
+    public function statusIcon(): string
+    {
+        return ScheduleStatus::tryFrom((string) $this->schedule->status)?->icon() ?? '🔵';
+    }
+
+    /**
+     * ステータスに応じた一覧行クラスを取得
+     */
+    public function statusRowClass(): string
+    {
+        return ScheduleStatus::tryFrom((string) $this->schedule->status)?->rowClasses()
+            ?? 'border-l-4 border-l-slate-300';
+    }
+
+    /**
+     * ステータスに応じたタイトルクラスを取得
+     */
+    public function statusTitleClass(): string
+    {
+        return ScheduleStatus::tryFrom((string) $this->schedule->status)?->titleClasses()
+            ?? 'text-slate-800';
+    }
+
+    /**
+     * 一覧表示用に場所を最大文字数で省略整形
+     */
+    public function truncatedLocation(int $maxLength = self::LOCATION_MAX_LENGTH): string
+    {
+        $location = trim((string) ($this->schedule->location ?? ''));
+        if ($location === '') {
+            return '—';
+        }
+
+        if (mb_strlen($location, 'UTF-8') > $maxLength) {
+            return mb_substr($location, 0, $maxLength, 'UTF-8').'...';
+        }
+
+        return $location;
     }
 
     /**
@@ -176,5 +221,83 @@ class SchedulePresenter
     public function pdfTime(): string
     {
         return $this->formattedTimeRange() ?: '-';
+    }
+
+    /**
+     * 詳細・編集・共有告知モーダル共通のペイロード配列を生成
+     *
+     * @return array{
+     *     id: int,
+     *     title: string,
+     *     category: string,
+     *     category_label: string,
+     *     category_icon: string,
+     *     category_badge_icon: string,
+     *     category_badge_class: string,
+     *     status: string,
+     *     status_label: string,
+     *     status_icon: string,
+     *     status_badge_class: string,
+     *     start_date: ?string,
+     *     end_date: ?string,
+     *     start_time: ?string,
+     *     end_time: ?string,
+     *     formatted_datetime: string,
+     *     location: string,
+     *     staff_id: ?int,
+     *     assignee_name: ?string,
+     *     assignee_affiliation: ?string,
+     *     description: string,
+     *     has_announcement: bool,
+     *     share_text: ?string,
+     *     is_today: bool,
+     *     is_linked_to_timetable: bool,
+     *     timetable_id: ?int,
+     *     timetable_show_url: ?string,
+     *     timetable_matrix_url: ?string,
+     *     creator_name: string,
+     *     created_at: string,
+     *     ics_url: string,
+     *     update_url: string
+     * }
+     */
+    public function toModalPayload(): array
+    {
+        $timetableId = $this->schedule->timetable_id;
+
+        return [
+            'id' => (int) $this->schedule->id,
+            'title' => (string) $this->schedule->title,
+            'category' => (string) $this->schedule->category,
+            'category_label' => $this->categoryLabel(),
+            'category_icon' => $this->categoryIcon(),
+            'category_badge_icon' => $this->categoryBadgeIcon(),
+            'category_badge_class' => $this->categoryBadgeClass(),
+            'status' => (string) $this->schedule->status,
+            'status_label' => $this->statusLabel(),
+            'status_icon' => $this->statusIcon(),
+            'status_badge_class' => $this->statusBadgeClass(),
+            'start_date' => $this->schedule->start_date?->format('Y-m-d'),
+            'end_date' => $this->schedule->end_date?->format('Y-m-d'),
+            'start_time' => $this->schedule->start_time ? substr((string) $this->schedule->start_time, 0, 5) : null,
+            'end_time' => $this->schedule->end_time ? substr((string) $this->schedule->end_time, 0, 5) : null,
+            'formatted_datetime' => $this->formattedDatetime(),
+            'location' => (string) ($this->schedule->location ?? ''),
+            'staff_id' => $this->schedule->staff_id !== null ? (int) $this->schedule->staff_id : null,
+            'assignee_name' => $this->schedule->assignee?->name,
+            'assignee_affiliation' => $this->schedule->assignee?->affiliation,
+            'description' => (string) ($this->schedule->description ?? ''),
+            'has_announcement' => (bool) $this->schedule->has_announcement,
+            'share_text' => $this->schedule->has_announcement ? $this->shareText() : null,
+            'is_today' => (bool) $this->schedule->is_today,
+            'is_linked_to_timetable' => (bool) $this->schedule->is_linked_to_timetable,
+            'timetable_id' => $timetableId !== null ? (int) $timetableId : null,
+            'timetable_show_url' => $timetableId !== null ? route('timetables.show', $timetableId) : null,
+            'timetable_matrix_url' => $timetableId !== null ? route('timetable.index', ['timetable_id' => $timetableId]) : null,
+            'creator_name' => $this->schedule->creator?->name ?? 'システム',
+            'created_at' => $this->schedule->created_at?->format('Y/m/d H:i') ?? '-',
+            'ics_url' => route('schedules.ics', $this->schedule),
+            'update_url' => route('schedules.update', $this->schedule),
+        ];
     }
 }
