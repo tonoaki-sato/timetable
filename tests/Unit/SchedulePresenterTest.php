@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Enums\ScheduleCategory;
 use App\Models\Schedule;
 use App\Presenters\SchedulePresenter;
 use Tests\TestCase;
@@ -172,5 +173,26 @@ class SchedulePresenterTest extends TestCase
         $withoutPayload = (new SchedulePresenter($withoutAnnouncement))->toModalPayload();
         $this->assertFalse($withoutPayload['has_announcement']);
         $this->assertNull($withoutPayload['share_text']);
+    }
+
+    /**
+     * カテゴリ一覧とPresenterのcategoryLabelが新しい日本語表記を返すこと
+     */
+    public function test_category_labels_match_expected_short_labels(): void
+    {
+        $expected = [
+            'committee' => '会議',
+            'permit' => '申請',
+            'briefing' => '募集',
+            'operation' => '準備作業',
+            'other' => 'その他',
+        ];
+
+        $this->assertSame($expected, ScheduleCategory::options());
+
+        foreach ($expected as $category => $label) {
+            $presenter = new SchedulePresenter(new Schedule(['category' => $category]));
+            $this->assertSame($label, $presenter->categoryLabel());
+        }
     }
 }

@@ -70,11 +70,16 @@ class CalendarTest extends TestCase
         $response->assertStatus(200);
 
         // カテゴリ表示
-        $response->assertSee('会議・打合せ');
-        $response->assertSee('申請・協議');
-        $response->assertSee('募集・説明会');
-        $response->assertSee('運行・設営');
+        $response->assertSee('会議');
+        $response->assertSee('申請');
+        $response->assertSee('募集');
+        $response->assertSee('準備作業');
         $response->assertSee('その他');
+        $response->assertDontSee('会議・打ち合わせ');
+        $response->assertDontSee('会議・打合せ');
+        $response->assertDontSee('申請・協議');
+        $response->assertDontSee('募集・説明会');
+        $response->assertDontSee('運行・設営');
 
         // カレンダーグリッド内に予定・会議・運行日が表示されること
         $response->assertSee('警察署協議（4月）');

@@ -157,7 +157,7 @@ class ScheduleServiceTest extends TestCase
         $this->assertSame('保土ケ谷宿場まつり実行委員会 年間スケジュール一覧', $result['title']);
         $this->assertSame($mockCollection, $result['schedules']);
         $this->assertStringContainsString('対象期間: 今後の予定', $result['subtitle']);
-        $this->assertStringContainsString('区分: 会議・打ち合わせ', $result['subtitle']);
+        $this->assertStringContainsString('区分: 会議', $result['subtitle']);
         $this->assertStringContainsString('状態: 予定', $result['subtitle']);
         $this->assertStringContainsString('検索: 「検索語」', $result['subtitle']);
         $this->assertNotEmpty($result['generatedAt']);

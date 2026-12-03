@@ -60,6 +60,15 @@ class ScheduleManagementTest extends TestCase
         $response->assertSee('🔍 表示区分:');
         $response->assertSee('data-action="select-all-categories"', false);
         $response->assertSee('data-action="deselect-all-categories"', false);
+        $response->assertSee('data-category-name="会議"', false);
+        $response->assertSee('data-category-name="申請"', false);
+        $response->assertSee('data-category-name="募集"', false);
+        $response->assertSee('data-category-name="準備作業"', false);
+        $response->assertSee('data-category-name="その他"', false);
+        $response->assertDontSee('会議・打ち合わせ');
+        $response->assertDontSee('申請・協議');
+        $response->assertDontSee('募集・説明会');
+        $response->assertDontSee('運行・設営');
 
         // カテゴリ絞り込み（トグル方式: 指定カテゴリ行が表示、非指定カテゴリ行に hidden が付与されること）
         $catResponse = $this->get(route('schedules.index', ['category' => 'committee']));
