@@ -103,13 +103,19 @@ class CalendarService
                     $isPeriod = $schedule->end_date && $startStr !== $endStr;
                     $isPeriodStart = $isPeriod && $startStr === $dateStr;
 
-                    $meta = match ($schedule->category) {
-                        'committee' => ['icon' => '🤝', 'label' => '会議・打合せ', 'class' => 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'],
-                        'permit' => ['icon' => '📑', 'label' => '申請・協議', 'class' => 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'],
-                        'briefing' => ['icon' => '📢', 'label' => '募集・説明会', 'class' => 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100'],
-                        'operation' => ['icon' => '🎪', 'label' => '運行・設営', 'class' => 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'],
-                        default => ['icon' => '📌', 'label' => 'その他', 'class' => 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'],
+                    $categoryEnum = ScheduleCategory::tryFrom((string) $schedule->category) ?? ScheduleCategory::Other;
+                    $hoverClass = match ($categoryEnum) {
+                        ScheduleCategory::Committee => 'hover:bg-indigo-100',
+                        ScheduleCategory::Permit => 'hover:bg-amber-100',
+                        ScheduleCategory::Briefing => 'hover:bg-sky-100',
+                        ScheduleCategory::Operation => 'hover:bg-emerald-100',
+                        ScheduleCategory::Other => 'hover:bg-slate-200',
                     };
+                    $meta = [
+                        'icon' => $categoryEnum->icon(),
+                        'label' => $categoryEnum->label(),
+                        'class' => $categoryEnum->badgeClasses().' '.$hoverClass,
+                    ];
 
                     $dayEvents[] = [
                         'id' => $schedule->id,
@@ -165,33 +171,14 @@ class CalendarService
         $prevCarbon = $firstDay->copy()->subMonth();
         $nextCarbon = $firstDay->copy()->addMonth();
 
-        $categoryOptions = [
-            'committee' => [
-                'key' => 'committee',
-                'name' => '会議・打合せ',
-                'icon' => '🤝',
-            ],
-            'permit' => [
-                'key' => 'permit',
-                'name' => '申請・協議',
-                'icon' => '📑',
-            ],
-            'briefing' => [
-                'key' => 'briefing',
-                'name' => '募集・説明会',
-                'icon' => '📢',
-            ],
-            'operation' => [
-                'key' => 'operation',
-                'name' => '運行・設営',
-                'icon' => '🎪',
-            ],
-            'other' => [
-                'key' => 'other',
-                'name' => 'その他',
-                'icon' => '📌',
-            ],
-        ];
+        $categoryOptions = [];
+        foreach (ScheduleCategory::cases() as $categoryEnum) {
+            $categoryOptions[$categoryEnum->value] = [
+                'key' => $categoryEnum->value,
+                'name' => $categoryEnum->label(),
+                'icon' => $categoryEnum->icon(),
+            ];
+        }
 
         return [
             'calendarWeeks' => $weeks,

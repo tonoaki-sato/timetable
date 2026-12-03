@@ -165,7 +165,7 @@ class SchedulePdfTest extends TestCase
         $permitTitles = $permitData['schedules']->pluck('title')->toArray();
         $this->assertContains('道路使用許可申請本提出', $permitTitles);
         $this->assertNotContains('出店者説明会', $permitTitles);
-        $this->assertStringContainsString('申請・協議', $permitData['subtitle']);
+        $this->assertStringContainsString('区分: 申請', $permitData['subtitle']);
 
         // 4. 複数区分絞り込み (category=permit,briefing)
         $multiData = $action->buildViewData(category: 'permit,briefing', tab: 'upcoming');

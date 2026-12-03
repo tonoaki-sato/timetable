@@ -16,10 +16,10 @@ enum ScheduleCategory: string
     public function label(): string
     {
         return match ($this) {
-            self::Committee => '会議・打ち合わせ',
-            self::Permit => '申請・協議',
-            self::Briefing => '募集・説明会',
-            self::Operation => '運行・設営',
+            self::Committee => '会議',
+            self::Permit => '申請',
+            self::Briefing => '募集',
+            self::Operation => '準備作業',
             self::Other => 'その他',
         };
     }
