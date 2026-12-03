@@ -2914,7 +2914,10 @@ class TimetableSeeder extends Seeder
         // シードされた全タイムテーブルをスケジュール管理（schedules）へ自動同期
         $scheduleRepository = app(ScheduleRepositoryInterface::class);
         foreach (Timetable::all() as $timetable) {
-            $scheduleRepository->syncForTimetable($timetable);
+            $schedule = $scheduleRepository->syncForTimetable($timetable);
+            if ($timetable->target_date?->format('Y') === '2027') {
+                $scheduleRepository->update($schedule, ['staff_id' => 24]);
+            }
         }
     }
 

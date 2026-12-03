@@ -43,7 +43,7 @@ class TimetableSeederTest extends TestCase
         // 1. スタッフ46名が登録されていること
         $this->assertSame(46, Staff::count());
         $this->assertDatabaseHas('staff', ['id' => 1, 'name' => '佐藤 外亮']);
-        $this->assertDatabaseHas('staff', ['id' => 35, 'name' => '森 和成', 'last_accessed_at' => '2026-11-29 05:55:17']);
+        $this->assertDatabaseHas('staff', ['id' => 35, 'name' => '森 和成', 'last_accessed_at' => '2026-12-04 00:00:26']);
         $this->assertDatabaseHas('staff', ['id' => 38, 'name' => '山口 日出夏', 'affiliation' => 'S&S']);
 
         // 2. 第34回・第35回の4運行日が登録され、デモ／テストタイムテーブルは存在しないこと

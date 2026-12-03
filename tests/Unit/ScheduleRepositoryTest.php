@@ -27,7 +27,7 @@ class ScheduleRepositoryTest extends TestCase
     {
         Schedule::factory()->create([
             'title' => 'パレード安全講習会',
-            'category' => 'briefing',
+            'category' => 'event',
             'status' => 'planned',
         ]);
 

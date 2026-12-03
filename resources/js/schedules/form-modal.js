@@ -1,14 +1,6 @@
 /**
  * 予定・スケジュール 登録・編集共通モーダルモジュール (CSP準拠・Vanilla JS)
  */
-const CATEGORY_ICONS = {
-    committee: '🤝',
-    permit: '📑',
-    briefing: '📢',
-    operation: '🎪',
-    other: '📌',
-};
-
 function syncBodyScrollLock() {
     const hasOpenModal = [
         'modal-schedule-form',
@@ -71,7 +63,9 @@ export function initScheduleFormModal() {
         const modalIcon = document.getElementById('modalCategoryIcon');
 
         if (modalIcon) {
-            modalIcon.textContent = CATEGORY_ICONS[category] || '📅';
+            const selectedInput = Array.from(form.querySelectorAll('input[name="category"]'))
+                .find((el) => el.value === category);
+            modalIcon.textContent = selectedInput?.dataset.icon || '📅';
         }
 
         if (hostLabel) {

@@ -27,23 +27,30 @@ class ScheduleSeederTest extends TestCase
         // 主要行事・マイルストーンが存在すること
         $this->assertDatabaseHas('schedules', [
             'title' => '前年度会計年度末締め調整',
-            'category' => 'other',
+            'category' => 'committee',
+            'has_announcement' => false,
         ]);
 
         $this->assertDatabaseHas('schedules', [
-            'title' => '宿場まつり新聞 広告・協賛金募集開始',
-            'category' => 'briefing',
+            'title' => '広告・協賛金募集',
+            'category' => 'newspaper',
+        ]);
+
+        $this->assertDatabaseHas('schedules', [
+            'title' => 'ござ市出店者募集',
+            'category' => 'goza',
+        ]);
+
+        $this->assertDatabaseHas('schedules', [
+            'title' => 'ステージ企画（カラオケ大会等）出演者募集',
+            'category' => 'event',
         ]);
 
         // 会議データも統合されて存在すること（告知あり）
         $this->assertDatabaseHas('schedules', [
-            'title' => '第1回幹事会（年間日程案策定）',
+            'title' => '第1回幹事会',
             'category' => 'committee',
             'has_announcement' => true,
-        ]);
-        $this->assertDatabaseHas('schedules', [
-            'title' => '前年度会計年度末締め調整',
-            'has_announcement' => false,
         ]);
         $this->assertDatabaseMissing('schedules', [
             'title' => '幹事会反省会 in居酒屋',

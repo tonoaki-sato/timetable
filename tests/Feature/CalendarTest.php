@@ -56,6 +56,23 @@ class CalendarTest extends TestCase
             'staff_id' => null,
         ]);
 
+        // 2b. 新規カテゴリ（新聞・ござ市・イベント）
+        Schedule::factory()->withoutAnnouncement()->create([
+            'title' => '宿場新聞原稿締切',
+            'category' => 'newspaper',
+            'start_date' => '2026-04-21',
+        ]);
+        Schedule::factory()->withoutAnnouncement()->create([
+            'title' => 'ござ市会場割振打合せ',
+            'category' => 'goza',
+            'start_date' => '2026-04-22',
+        ]);
+        Schedule::factory()->withoutAnnouncement()->create([
+            'title' => 'ステージ企画顔合わせ',
+            'category' => 'event',
+            'start_date' => '2026-04-23',
+        ]);
+
         // 3. 本番運行日（タイムテーブル）
         Timetable::factory()->create([
             'name' => '本祭1日目 運行',
@@ -69,11 +86,15 @@ class CalendarTest extends TestCase
 
         $response->assertStatus(200);
 
-        // カテゴリ表示
+        // カテゴリ表示（募集は削除済みのため表示されない）
         $response->assertSee('会議');
         $response->assertSee('申請');
-        $response->assertSee('募集');
+        $response->assertDontSee('>募集<', false);
+        $response->assertDontSee('value="briefing"', false);
         $response->assertSee('準備作業');
+        $response->assertSee('新聞');
+        $response->assertSee('ござ市');
+        $response->assertSee('イベント');
         $response->assertSee('その他');
         $response->assertDontSee('会議・打ち合わせ');
         $response->assertDontSee('会議・打合せ');
@@ -81,15 +102,20 @@ class CalendarTest extends TestCase
         $response->assertDontSee('募集・説明会');
         $response->assertDontSee('運行・設営');
 
-        // カレンダーグリッド内に予定・会議・運行日が表示されること
+        // カレンダーグリッド内に予定・会議・運行日がタイトルのみで表示されること
         $response->assertSee('警察署協議（4月）');
         $response->assertSee('第1回幹事会（4月）');
+        $response->assertSee('宿場新聞原稿締切');
+        $response->assertSee('ござ市会場割振打合せ');
+        $response->assertSee('ステージ企画顔合わせ');
         $response->assertSee('本祭1日目 運行');
-        $response->assertSee('主催未定');
+        // セル上に「主催未定」ピル等は表示せず、詳細モーダル用JSONのみ保持すること
+        $response->assertDontSee('>主催未定<', false);
         $response->assertSee('id="modal-schedule-form"', false);
         $response->assertSee('data-action="edit-calendar-schedule"', false);
         $response->assertSee('"has_announcement":true');
         $response->assertSee('"has_announcement":false,"share_text":null');
+        $response->assertSee('"has_unassigned_host":true');
     }
 
     /**
@@ -100,8 +126,8 @@ class CalendarTest extends TestCase
         $this->actingAs($this->user);
 
         Schedule::factory()->create([
-            'title' => '出店者募集説明会',
-            'category' => 'briefing',
+            'title' => 'ござ市出店者説明会',
+            'category' => 'goza',
             'start_date' => '2026-04-10',
         ]);
 
@@ -111,14 +137,14 @@ class CalendarTest extends TestCase
             'start_date' => '2026-04-12',
         ]);
 
-        // カテゴリ絞り込み（briefingのみ）
+        // カテゴリ絞り込み（gozaのみ）
         $catResponse = $this->get(route('calendar.index', [
             'year' => 2026,
             'month' => 4,
-            'category' => 'briefing',
+            'category' => 'goza',
         ]));
         $catResponse->assertStatus(200);
-        $catResponse->assertSee('出店者募集説明会');
+        $catResponse->assertSee('ござ市出店者説明会');
         $catResponse->assertDontSee('交通管理者現地視察');
 
         // キーワード検索（「視察」のみ）
@@ -128,8 +154,70 @@ class CalendarTest extends TestCase
             'search' => '視察',
         ]));
         $searchResponse->assertStatus(200);
-        $searchResponse->assertDontSee('出店者募集説明会');
+        $searchResponse->assertDontSee('ござ市出店者説明会');
         $searchResponse->assertSee('交通管理者現地視察');
+    }
+
+    /**
+     * 複数日期間スケジュールが日付を貫くスパンバー（タイトルのみ表示）として描画され、厳格なCSPに準拠すること
+     */
+    public function test_calendar_renders_multi_day_period_as_spanning_bars_with_title_only_and_strict_csp(): void
+    {
+        $this->actingAs($this->user);
+
+        // 1. 週内完結の期間（2026-04-06 月 〜 2026-04-08 水 → 第2週 col-start-2 col-span-3）
+        Schedule::factory()->create([
+            'title' => '週内期間イベントA',
+            'category' => 'newspaper',
+            'start_date' => '2026-04-06',
+            'end_date' => '2026-04-08',
+            'location' => 'テスト会場非表示',
+        ]);
+
+        // 2. 週またぎの期間（2026-04-09 木 〜 2026-04-14 火 → 第2週 col-start-5 col-span-3, 第3週 col-start-1 col-span-3）
+        Schedule::factory()->create([
+            'title' => '週またぎ期間イベントB',
+            'category' => 'goza',
+            'start_date' => '2026-04-09',
+            'end_date' => '2026-04-14',
+        ]);
+
+        // 3. 第2週で上記1・2と重なる期間（2026-04-07 火 〜 2026-04-10 金 → 別レーンに配置されること）
+        Schedule::factory()->create([
+            'title' => '重複レーンイベントC',
+            'category' => 'event',
+            'start_date' => '2026-04-07',
+            'end_date' => '2026-04-10',
+        ]);
+
+        $response = $this->get(route('calendar.index', [
+            'year' => 2026,
+            'month' => 4,
+        ]));
+        $response->assertStatus(200);
+
+        $html = (string) $response->getContent();
+
+        // 1. 週内期間イベントAは第2週のバー1本のみ描画され、3日分重複出力されないこと
+        $this->assertSame(1, preg_match_all('/>\s*週内期間イベントA\s*</u', $html));
+        $response->assertSee('calendar-span-bar event-pill row-start-1 col-start-2 col-span-3 rounded-l-md ml-1 border-l rounded-r-md mr-1 border-r', false);
+
+        // 2. 週またぎ期間イベントBは第2週（右端継続 rounded-r-none）と第3週（左端継続 rounded-l-none）に描画されること
+        $this->assertSame(2, preg_match_all('/>\s*週またぎ期間イベントB\s*</u', $html));
+        $response->assertSee('calendar-span-bar event-pill row-start-1 col-start-5 col-span-3 rounded-l-md ml-1 border-l rounded-r-none mr-0 border-r-0', false);
+        $response->assertSee('calendar-span-bar event-pill row-start-1 col-start-1 col-span-3 rounded-l-none ml-0 border-l-0 rounded-r-md mr-1 border-r', false);
+
+        // 3. 重複する期間イベントCが別レーン（col-start-3 col-span-4）として描画されること
+        $response->assertSee('calendar-span-bar event-pill row-start-1 col-start-3 col-span-4 rounded-l-md ml-1 border-l rounded-r-md mr-1 border-r', false);
+        $this->assertGreaterThanOrEqual(3, substr_count($html, 'class="calendar-span-lane grid grid-cols-7 items-center"'));
+
+        // 4. セル上に場所ラベル（📍 テスト会場非表示）等が出力されずタイトルのみ表示であること
+        $response->assertDontSee('📍 テスト会場非表示');
+
+        // 5. 厳格なCSP検証（インライン style= および nonce/src のない <script> 不在）
+        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*(?:\bsrc=|\bnonce=))[^>]*>/i', $html);
+        $this->assertDoesNotMatchRegularExpression('/\son[a-z]+\s*=/i', $html);
+        $this->assertDoesNotMatchRegularExpression('/\sstyle=/i', $html);
     }
 
     /**
