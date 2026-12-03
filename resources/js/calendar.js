@@ -1,15 +1,15 @@
 import { showToast as showAppToast } from './utils/ui.js';
-import { initScheduleCreateModal } from './schedules/create-modal.js';
+import { initScheduleFormModal } from './schedules/form-modal.js';
 
 /**
  * 総合カレンダー 対話スクリプト
  */
 document.addEventListener('DOMContentLoaded', () => {
-    initScheduleCreateModal();
-    initCalendar();
+    const formModal = initScheduleFormModal();
+    initCalendar(formModal);
 });
 
-function initCalendar() {
+function initCalendar(formModal) {
     let currentDetailEvent = null;
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
     const eventDetailModal = document.getElementById('eventDetailModal');
@@ -39,6 +39,15 @@ function initCalendar() {
 
         if (e.target.closest('[data-action="copy-detail-line-text"]')) {
             copyDetailLineText();
+            return;
+        }
+
+        if (e.target.closest('[data-action="edit-calendar-schedule"]')) {
+            if (currentDetailEvent && currentDetailEvent.source === 'schedule') {
+                const targetEvent = { ...currentDetailEvent };
+                closeEventDetailModal();
+                formModal.openEdit(targetEvent);
+            }
         }
     });
 
@@ -58,6 +67,7 @@ function initCalendar() {
         const detailLineText = document.getElementById('detailLineText');
         const detailShowLink = document.getElementById('detailShowLink');
         const detailEditLink = document.getElementById('detailEditLink');
+        const detailEditScheduleBtn = document.getElementById('detailEditScheduleBtn');
 
         if (detailIcon) detailIcon.textContent = event.icon || '📅';
         if (detailCategoryLabel) detailCategoryLabel.textContent = event.category_label || '予定';
@@ -93,8 +103,24 @@ function initCalendar() {
             }
         }
 
-        if (detailShowLink) detailShowLink.href = event.show_url || '#';
-        if (detailEditLink) detailEditLink.href = event.edit_url || '#';
+        if (event.source === 'schedule') {
+            if (detailShowLink) {
+                detailShowLink.href = event.index_url || '#';
+                detailShowLink.textContent = 'スケジュール管理で見る';
+            }
+            detailEditLink?.classList.add('hidden');
+            detailEditScheduleBtn?.classList.remove('hidden');
+        } else {
+            if (detailShowLink) {
+                detailShowLink.href = event.show_url || '#';
+                detailShowLink.textContent = '運行詳細を開く';
+            }
+            if (detailEditLink) {
+                detailEditLink.href = event.edit_url || '#';
+                detailEditLink.classList.remove('hidden');
+            }
+            detailEditScheduleBtn?.classList.add('hidden');
+        }
 
         eventDetailModal.classList.remove('hidden');
     }
@@ -113,7 +139,8 @@ function initCalendar() {
             return;
         }
 
-        const url = currentDetailEvent.edit_url.replace('/edit', '');
+        const url = currentDetailEvent.update_url;
+        if (!url) return;
 
         showToast('担当・主催者を更新中...', '⏳');
 
@@ -127,6 +154,7 @@ function initCalendar() {
             end_time: currentDetailEvent.end_time,
             category: currentDetailEvent.category,
             status: currentDetailEvent.status,
+            has_announcement: Boolean(currentDetailEvent.has_announcement),
             location: currentDetailEvent.location,
         };
 

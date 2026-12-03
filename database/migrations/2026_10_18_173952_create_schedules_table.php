@@ -21,6 +21,7 @@ return new class extends Migration
             $table->time('end_time')->nullable()->comment('終了時刻');
             $table->string('location')->nullable()->comment('開催場所・実施場所');
             $table->string('status', 30)->default('planned')->index()->comment('ステータス（planned, in_progress, completed, cancelled）');
+            $table->boolean('has_announcement')->default(false)->comment('共有告知テキストの有無（true: 告知あり, false: 告知なし）');
             $table->text('description')->nullable()->comment('説明・議題・内容・アジェンダ');
             $table->foreignId('timetable_id')->nullable()->unique()->constrained('timetables')->cascadeOnDelete()->comment('連動する運行スケジュールID（タイムテーブル）');
             $table->foreignId('staff_id')->nullable()->constrained('staff')->nullOnDelete()->comment('担当スタッフ／主催スタッフ');

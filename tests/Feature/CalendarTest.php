@@ -40,15 +40,15 @@ class CalendarTest extends TestCase
     {
         $this->actingAs($this->user);
 
-        // 1. 協議予定
-        Schedule::factory()->create([
+        // 1. 協議予定（告知なし）
+        Schedule::factory()->withoutAnnouncement()->create([
             'title' => '警察署協議（4月）',
             'category' => 'permit',
             'start_date' => '2026-04-15',
         ]);
 
-        // 2. 会議（主催未定）
-        Schedule::factory()->create([
+        // 2. 会議（主催未定・告知あり）
+        Schedule::factory()->asMeeting()->create([
             'title' => '第1回幹事会（4月）',
             'category' => 'committee',
             'start_date' => '2026-04-20',
@@ -81,6 +81,10 @@ class CalendarTest extends TestCase
         $response->assertSee('第1回幹事会（4月）');
         $response->assertSee('本祭1日目 運行');
         $response->assertSee('主催未定');
+        $response->assertSee('id="modal-schedule-form"', false);
+        $response->assertSee('data-action="edit-calendar-schedule"', false);
+        $response->assertSee('"has_announcement":true');
+        $response->assertSee('"has_announcement":false,"share_text":null');
     }
 
     /**

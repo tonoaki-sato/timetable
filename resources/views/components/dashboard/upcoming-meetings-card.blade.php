@@ -35,7 +35,7 @@
                 <!-- 会議情報メイン -->
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-1.5 flex-wrap">
-                        <a href="{{ route('schedules.show', $meeting) }}" class="text-xs font-bold text-slate-900 group-hover:text-indigo-600 transition truncate">
+                        <a href="{{ route('schedules.index', ['tab' => 'all', 'search' => $meeting->title, 'detail' => $meeting->id]) }}" class="text-xs font-bold text-slate-900 group-hover:text-indigo-600 transition truncate">
                             {{ $meeting->title }}
                         </a>
                         @if($badge = $badgeInfo($meeting))
@@ -69,7 +69,7 @@
                     <span>👤</span>
                     <span>担当: <strong class="text-slate-700 font-medium">{{ $meeting->assignee?->name ?? '未定' }}</strong></span>
                 </span>
-                <a href="{{ route('schedules.show', $meeting) }}" class="text-[10px] text-indigo-600 hover:text-indigo-800 font-bold transition">
+                <a href="{{ route('schedules.index', ['tab' => 'all', 'search' => $meeting->title, 'detail' => $meeting->id]) }}" class="text-[10px] text-indigo-600 hover:text-indigo-800 font-bold transition">
                     詳細 →
                 </a>
             </div>
@@ -79,7 +79,7 @@
 
     @can('create', App\Models\Schedule::class)
     <div class="pt-1 text-right">
-        <a href="{{ route('schedules.create', ['category' => 'committee']) }}" class="inline-flex items-center space-x-1 text-xs font-bold text-indigo-600 hover:text-indigo-800 transition">
+        <a href="{{ route('schedules.index', ['category' => 'committee', 'create' => 'committee']) }}" class="inline-flex items-center space-x-1 text-xs font-bold text-indigo-600 hover:text-indigo-800 transition">
             <span>➕</span>
             <span>新しい会議を登録</span>
         </a>
@@ -93,7 +93,7 @@
         <p class="text-xs font-bold text-slate-700">予定されている会議はありません</p>
         <p class="text-[11px] text-slate-400 mt-0.5">定例幹事会や部会打ち合わせを登録できます</p>
         @can('create', App\Models\Schedule::class)
-        <a href="{{ route('schedules.create', ['category' => 'committee']) }}" class="inline-flex items-center space-x-1 mt-3 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-xs font-bold transition shadow-xs">
+        <a href="{{ route('schedules.index', ['category' => 'committee', 'create' => 'committee']) }}" class="inline-flex items-center space-x-1 mt-3 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-xs font-bold transition shadow-xs">
             <span>➕</span>
             <span>新しい会議を登録</span>
         </a>

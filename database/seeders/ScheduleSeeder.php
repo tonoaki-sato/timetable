@@ -288,7 +288,7 @@ class ScheduleSeeder extends Seeder
             ],
             [
                 'title' => 'キャッチフレーズ事前募集・タブロイド新聞準備',
-                'category' => 'other',
+                'category' => 'briefing',
                 'start_date' => '2027-04-10',
                 'end_date' => '2027-04-24',
                 'start_time' => null,
@@ -627,6 +627,8 @@ class ScheduleSeeder extends Seeder
         ];
 
         foreach ($schedules as $schedule) {
+            $schedule['has_announcement'] ??= ($schedule['category'] === 'committee');
+
             $existing = Schedule::where('title', $schedule['title'])
                 ->whereDate('start_date', $schedule['start_date'])
                 ->first();

@@ -293,7 +293,11 @@ class GlobalSearchService
                         icon: '📅',
                         title: $schedule->title,
                         subtitle: $subtitle !== '' ? $subtitle : '年間スケジュール',
-                        url: route('schedules.show', $schedule),
+                        url: route('schedules.index', [
+                            'tab' => 'all',
+                            'search' => $schedule->title,
+                            'detail' => $schedule->id,
+                        ]),
                         badge: $schedule->presenter()->statusLabel(),
                     ))->toArray();
                 })

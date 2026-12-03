@@ -211,7 +211,7 @@
 
     </div>
 
-    @include('schedules._create_modal', [
+    @include('schedules._form_modal', [
         'defaultDate' => sprintf('%04d-%02d-01', $currentYear, $currentMonth),
     ])
 
@@ -290,13 +290,18 @@
                     <!-- アクションボタン群 -->
                     <div class="flex items-center justify-between pt-4 border-t border-slate-100">
                         <a id="detailShowLink" href="#" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition">
-                            詳細ページを開く
+                            スケジュール管理で見る
                         </a>
 
                         <div class="flex items-center space-x-2">
-                            <a id="detailEditLink" href="#" class="px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold transition">
+                            <a id="detailEditLink" href="#" class="hidden px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold transition">
                                 ✏️ 編集する
                             </a>
+                            @can('create', App\Models\Schedule::class)
+                            <button type="button" id="detailEditScheduleBtn" data-action="edit-calendar-schedule" class="hidden px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold transition cursor-pointer">
+                                ✏️ 編集する
+                            </button>
+                            @endcan
                             <button type="button" data-action="close-event-detail-modal" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold transition cursor-pointer">
                                 閉じる
                             </button>

@@ -19,8 +19,8 @@ class ScheduleAuthorizationTest extends TestCase
         $response = $this->get(route('schedules.index'));
         $response->assertRedirect(route('login'));
 
-        $responseCreate = $this->get(route('schedules.create'));
-        $responseCreate->assertRedirect(route('login'));
+        $responseStore = $this->post(route('schedules.store'), []);
+        $responseStore->assertRedirect(route('login'));
     }
 
     /**
@@ -66,11 +66,9 @@ class ScheduleAuthorizationTest extends TestCase
         // index
         $this->get(route('schedules.index'))->assertStatus(200);
 
-        // show
-        $this->get(route('schedules.show', $schedule))->assertStatus(200);
-
-        // create
-        $this->get(route('schedules.create'))->assertStatus(200);
+        // pdf & ics
+        $this->get(route('schedules.pdf'))->assertStatus(200);
+        $this->get(route('schedules.ics', $schedule))->assertStatus(200);
 
         // store
         $this->post(route('schedules.store'), [
@@ -79,9 +77,6 @@ class ScheduleAuthorizationTest extends TestCase
             'start_date' => '2027-01-01',
             'status' => 'planned',
         ])->assertRedirect();
-
-        // edit
-        $this->get(route('schedules.edit', $schedule))->assertStatus(200);
 
         // update
         $this->put(route('schedules.update', $schedule), [
@@ -96,7 +91,7 @@ class ScheduleAuthorizationTest extends TestCase
     }
 
     /**
-     * operator は一覧・詳細・新規登録・編集・削除の全機能を利用できること
+     * operator は一覧・新規登録・更新・削除の全機能を利用できること
      */
     public function test_operator_is_authorized_for_all_crud_actions(): void
     {
@@ -112,8 +107,7 @@ class ScheduleAuthorizationTest extends TestCase
         $this->actingAs($operator);
 
         $this->get(route('schedules.index'))->assertStatus(200);
-        $this->get(route('schedules.show', $schedule))->assertStatus(200);
-        $this->get(route('schedules.create'))->assertStatus(200);
+        $this->get(route('schedules.ics', $schedule))->assertStatus(200);
 
         $this->post(route('schedules.store'), [
             'title' => 'オペレーター作成予定',
@@ -121,8 +115,6 @@ class ScheduleAuthorizationTest extends TestCase
             'start_date' => '2027-05-01',
             'status' => 'planned',
         ])->assertRedirect();
-
-        $this->get(route('schedules.edit', $schedule))->assertStatus(200);
 
         $this->put(route('schedules.update', $schedule), [
             'title' => 'オペレーター更新予定',
@@ -152,19 +144,15 @@ class ScheduleAuthorizationTest extends TestCase
 
         // 閲覧は可能
         $this->get(route('schedules.index'))->assertStatus(200);
-        $this->get(route('schedules.show', $schedule))->assertStatus(200);
+        $this->get(route('schedules.ics', $schedule))->assertStatus(200);
 
-        // 作成・編集・削除は拒否
-        $this->get(route('schedules.create'))->assertStatus(403);
-
+        // 作成・更新・削除は拒否
         $this->post(route('schedules.store'), [
             'title' => '閲覧者作成試行',
             'category' => 'other',
             'start_date' => '2027-01-01',
             'status' => 'planned',
         ])->assertStatus(403);
-
-        $this->get(route('schedules.edit', $schedule))->assertStatus(403);
 
         $this->put(route('schedules.update', $schedule), [
             'title' => '閲覧者更新試行',
@@ -174,5 +162,24 @@ class ScheduleAuthorizationTest extends TestCase
         ])->assertStatus(403);
 
         $this->delete(route('schedules.destroy', $schedule))->assertStatus(403);
+    }
+
+    /**
+     * 廃止された個別画面ルート（create / show / edit）が存在しないこと
+     */
+    public function test_legacy_schedule_page_routes_are_removed(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'is_active' => true,
+        ]);
+
+        $schedule = Schedule::factory()->create();
+
+        $this->actingAs($admin);
+
+        $this->assertTrue(in_array($this->get('/schedules/create')->getStatusCode(), [404, 405], true));
+        $this->assertTrue(in_array($this->get("/schedules/{$schedule->id}")->getStatusCode(), [404, 405], true));
+        $this->assertTrue(in_array($this->get("/schedules/{$schedule->id}/edit")->getStatusCode(), [404, 405], true));
     }
 }

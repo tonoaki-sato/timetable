@@ -39,6 +39,7 @@ class UpdateScheduleRequest extends FormRequest
             'end_time' => ['nullable', 'date_format:H:i'],
             'location' => ['nullable', 'string', 'max:255'],
             'status' => ['required', 'string', Rule::in(ScheduleStatus::values())],
+            'has_announcement' => ['sometimes', 'boolean'],
             'description' => ['nullable', 'string'],
             'staff_id' => ['nullable', 'integer', 'exists:staff,id'],
         ];
@@ -60,6 +61,7 @@ class UpdateScheduleRequest extends FormRequest
             'end_time' => '終了時刻',
             'location' => '場所',
             'status' => 'ステータス',
+            'has_announcement' => '共有告知',
             'description' => '詳細説明・議題',
             'staff_id' => '担当・主催スタッフ',
         ];
