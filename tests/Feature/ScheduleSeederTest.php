@@ -22,33 +22,79 @@ class ScheduleSeederTest extends TestCase
         $this->seed([StaffSeeder::class, ScheduleSeeder::class]);
 
         $schedules = Schedule::all();
-        $this->assertGreaterThanOrEqual(40, $schedules->count());
+        $this->assertCount(53, $schedules);
 
         // 主要行事・マイルストーンが存在すること
         $this->assertDatabaseHas('schedules', [
             'title' => '前年度会計年度末締め調整',
-            'category' => 'committee',
+            'category' => 'operation',
+            'location' => '委員会',
+            'staff_id' => 22,
             'has_announcement' => false,
         ]);
 
         $this->assertDatabaseHas('schedules', [
-            'title' => '広告・協賛金募集',
+            'title' => '新聞 掲載広告募集',
             'category' => 'newspaper',
+            'staff_id' => 13,
         ]);
 
         $this->assertDatabaseHas('schedules', [
-            'title' => 'ござ市出店者募集',
+            'title' => '協賛金募集告知',
+            'category' => 'newspaper',
+            'staff_id' => 13,
+        ]);
+
+        $this->assertDatabaseHas('schedules', [
+            'title' => 'ござ市 出店募集',
             'category' => 'goza',
+            'has_announcement' => true,
+            'staff_id' => 22,
         ]);
 
         $this->assertDatabaseHas('schedules', [
-            'title' => 'ステージ企画（カラオケ大会等）出演者募集',
+            'title' => 'ござ市 配置決定',
+            'category' => 'goza',
+            'staff_id' => 22,
+        ]);
+
+        $this->assertDatabaseHas('schedules', [
+            'title' => 'ござ市 墨出し',
+            'category' => 'goza',
+            'has_announcement' => true,
+            'staff_id' => 22,
+        ]);
+
+        $this->assertDatabaseHas('schedules', [
+            'title' => 'ござ市 保健所届け出',
+            'category' => 'goza',
+            'staff_id' => 22,
+        ]);
+
+        $this->assertDatabaseHas('schedules', [
+            'title' => 'ステージ出演者募集',
             'category' => 'event',
+            'staff_id' => 13,
         ]);
 
         $this->assertDatabaseHas('schedules', [
-            'title' => 'イコット広場草刈り',
+            'title' => 'イコット広場 草刈り',
             'category' => 'kids_village',
+            'has_announcement' => true,
+            'staff_id' => 5,
+        ]);
+
+        $this->assertDatabaseHas('schedules', [
+            'title' => '行政 後援名義申請',
+            'category' => 'permit',
+            'staff_id' => 8,
+        ]);
+
+        $this->assertDatabaseHas('schedules', [
+            'title' => 'ステカン設置',
+            'category' => 'operation',
+            'has_announcement' => true,
+            'staff_id' => 8,
         ]);
 
         // 会議データも統合されて存在すること（告知あり）
