@@ -281,12 +281,12 @@
                         </div>
                     </div>
 
-                    <!-- LINE告知テキスト（会議の場合のみ表示） -->
+                    <!-- LINE招集テキスト（招集ありの場合のみ表示） -->
                     <div id="detailLineShareContainer" class="hidden p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl space-y-2">
                         <div class="flex items-center justify-between">
                             <span class="text-xs font-bold text-emerald-900 flex items-center space-x-1">
                                 <span>💬</span>
-                                <span>全体LINE告知用テキスト</span>
+                                <span>全体LINE招集用テキスト</span>
                             </span>
                             <button type="button" id="copyLineTextBtn" data-action="copy-detail-line-text"
                                 class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold transition flex items-center space-x-1 cursor-pointer">

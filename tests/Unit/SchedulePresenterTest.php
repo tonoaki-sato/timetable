@@ -127,7 +127,7 @@ class SchedulePresenterTest extends TestCase
     }
 
     /**
-     * toModalPayload がモーダル用データを正しく返すこと（告知あり／なし分岐含む）
+     * toModalPayload がモーダル用データを正しく返すこと（招集あり／なし分岐含む）
      */
     public function test_to_modal_payload_returns_expected_structure(): void
     {
@@ -156,14 +156,14 @@ class SchedulePresenterTest extends TestCase
         $this->assertSame('18:00', $payload['start_time']);
         $this->assertSame('20:00', $payload['end_time']);
         $this->assertSame('コミュニティルーム3階大会議室A', $payload['location']);
-        $this->assertStringContainsString('【会議開催のお知らせ】', (string) $payload['share_text']);
+        $this->assertStringContainsString('【定例会議開催のお知らせ】', (string) $payload['share_text']);
         $this->assertSame(route('schedules.ics', $schedule), $payload['ics_url']);
         $this->assertSame(route('schedules.update', $schedule), $payload['update_url']);
 
-        // 告知なしのときは share_text が null になること
+        // 招集なしのときは share_text が null になること
         $withoutAnnouncement = new Schedule([
-            'title' => '告知なし予定',
-            'category' => 'other',
+            'title' => '招集なし予定',
+            'category' => 'operation',
             'status' => 'planned',
             'has_announcement' => false,
             'start_date' => '2027-01-11',
@@ -176,21 +176,22 @@ class SchedulePresenterTest extends TestCase
     }
 
     /**
-     * カテゴリ一覧とPresenterのcategoryLabelが新しい日本語表記を返すこと
+     * カテゴリ一覧とPresenterのcategoryLabelが新しい日本語表記・並び順を返すこと
      */
     public function test_category_labels_match_expected_short_labels(): void
     {
         $expected = [
-            'committee' => '会議',
-            'permit' => '申請',
-            'operation' => '準備作業',
-            'newspaper' => '新聞',
+            'permit' => '行政',
+            'operation' => '運行',
             'goza' => 'ござ市',
+            'newspaper' => '新聞',
             'event' => 'イベント',
-            'other' => 'その他',
+            'kids_village' => 'キッズ村',
+            'committee' => '定例会議',
         ];
 
         $this->assertSame($expected, ScheduleCategory::options());
+        $this->assertSame(array_keys($expected), ScheduleCategory::values());
 
         foreach ($expected as $category => $label) {
             $presenter = new SchedulePresenter(new Schedule(['category' => $category]));
@@ -214,5 +215,9 @@ class SchedulePresenterTest extends TestCase
         $this->assertSame('🎉', ScheduleCategory::Event->icon());
         $this->assertStringContainsString('violet', ScheduleCategory::Event->badgeClasses());
         $this->assertSame('hover:bg-violet-100', ScheduleCategory::Event->hoverClasses());
+
+        $this->assertSame('🎈', ScheduleCategory::KidsVillage->icon());
+        $this->assertStringContainsString('pink', ScheduleCategory::KidsVillage->badgeClasses());
+        $this->assertSame('hover:bg-pink-100', ScheduleCategory::KidsVillage->hoverClasses());
     }
 }

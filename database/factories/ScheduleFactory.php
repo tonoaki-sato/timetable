@@ -81,7 +81,7 @@ class ScheduleFactory extends Factory
     }
 
     /**
-     * 共有告知あり
+     * 招集あり
      */
     public function withAnnouncement(): static
     {
@@ -91,7 +91,7 @@ class ScheduleFactory extends Factory
     }
 
     /**
-     * 共有告知なし
+     * 招集なし
      */
     public function withoutAnnouncement(): static
     {

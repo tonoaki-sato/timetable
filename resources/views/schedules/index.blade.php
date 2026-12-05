@@ -186,7 +186,7 @@
                     @php
                         $presenter = $schedule->presenter();
                         $payloadJson = json_encode($presenter->toModalPayload(), JSON_UNESCAPED_UNICODE);
-                        $scheduleCategoryKey = $schedule->is_linked_to_timetable ? 'timetable' : (string) $schedule->category;
+                        $scheduleCategoryKey = (string) $schedule->category;
                         $isRowVisible = $selectedCategories === null || in_array($scheduleCategoryKey, $selectedCategories, true);
                     @endphp
                     <tr class="schedule-row schedule-category-{{ $scheduleCategoryKey }} {{ $presenter->statusRowClass() }} hover:bg-slate-50/70 transition {{ $isRowVisible ? '' : 'hidden' }}"
@@ -213,7 +213,7 @@
                         <td class="px-4 py-2.5">
                             <div class="flex items-center space-x-1.5 min-w-[200px]">
                                 <span class="text-xs shrink-0" title="状態: {{ $presenter->statusLabel() }}">{{ $presenter->statusIcon() }}</span>
-                                <span class="text-sm shrink-0" title="{{ $schedule->is_linked_to_timetable ? '運行スケジュール' : $presenter->categoryLabel() }}">{{ $presenter->categoryIcon() }}</span>
+                                <span class="text-sm shrink-0" title="{{ $schedule->is_linked_to_timetable ? '運行（タイムテーブル連動）' : $presenter->categoryLabel() }}">{{ $presenter->categoryIcon() }}</span>
                                 <button type="button"
                                     class="btn-view-schedule font-bold {{ $presenter->statusTitleClass() }} hover:text-indigo-600 hover:underline transition truncate cursor-pointer text-left"
                                     data-schedule="{{ $payloadJson }}">
@@ -231,9 +231,6 @@
                         <td class="px-4 py-2.5 whitespace-nowrap text-xs">
                             @if($schedule->assignee)
                             <span class="font-medium text-slate-900">{{ $schedule->assignee->name }}</span>
-                            @if($schedule->assignee->affiliation)
-                            <span class="text-[11px] text-slate-400 ml-1">({{ $schedule->assignee->affiliation }})</span>
-                            @endif
                             @else
                             <span class="text-slate-400">未定</span>
                             @endif

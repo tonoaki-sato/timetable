@@ -8,6 +8,7 @@ use App\Models\Schedule;
 use App\Repositories\Contracts\ScheduleRepositoryInterface;
 use App\Repositories\Contracts\StaffRepositoryInterface;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 
 class CalendarService
@@ -42,8 +43,10 @@ class CalendarService
         // 1. 指定月のスケジュール取得（会議・協議・説明会・設営等すべて含む）
         $schedules = $this->scheduleRepository->getForMonth($year, $month, $category, $status, $staffId, $search);
 
-        // 2. 指定月の本番運行日（タイムテーブル）取得
-        $timetables = $this->timetableRepository->getForMonth($year, $month, $search);
+        // 2. 指定月の本番運行日（タイムテーブル）取得（絞り込み時は「運行」または全区分時のみ）
+        $timetables = ($category === null || $category === ScheduleCategory::Operation->value)
+            ? $this->timetableRepository->getForMonth($year, $month, $search)
+            : new Collection;
 
         // 複数日期間スケジュールと単日スケジュールを分離しつつ、週単位のカレンダーデータを構築
         $periodSchedules = [];
@@ -186,16 +189,18 @@ class CalendarService
         string $dateStr,
         bool $isPeriod,
     ): array {
-        $categoryEnum = ScheduleCategory::tryFrom((string) $schedule->category) ?? ScheduleCategory::Other;
-        $badgeClass = $categoryEnum->badgeClasses().' '.$categoryEnum->hoverClasses();
+        $categoryEnum = ScheduleCategory::tryFrom((string) $schedule->category);
+        $badgeClass = $categoryEnum !== null
+            ? $categoryEnum->badgeClasses().' '.$categoryEnum->hoverClasses()
+            : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200';
 
         return [
             'id' => $schedule->id,
             'source' => 'schedule',
             'title' => $schedule->title,
             'category' => $schedule->category,
-            'category_label' => $categoryEnum->label(),
-            'icon' => $categoryEnum->icon(),
+            'category_label' => $categoryEnum?->label() ?? (string) $schedule->category,
+            'icon' => $categoryEnum?->icon() ?? '📌',
             'badge_class' => $badgeClass,
             'time' => $schedule->presenter()->formattedTimeRange(),
             'start_time' => $schedule->start_time ? substr($schedule->start_time, 0, 5) : null,

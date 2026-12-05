@@ -135,7 +135,7 @@ export function initScheduleFormModal() {
 
     function selectCategory(category) {
         const target = form.querySelector(`input[name="category"][value="${category}"]`)
-            || form.querySelector('input[name="category"][value="other"]');
+            || form.querySelector('input[name="category"]');
         if (target) {
             target.checked = true;
             handleCategoryChange(target.value);
@@ -200,7 +200,7 @@ export function initScheduleFormModal() {
             linkedWarning?.classList.add('hidden');
         }
 
-        selectCategory(payload.category || 'other');
+        selectCategory(payload.category || 'operation');
 
         if (titleInput) titleInput.value = payload.title || '';
         if (eventLocation) eventLocation.value = payload.location || '';

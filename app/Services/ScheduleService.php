@@ -32,7 +32,7 @@ class ScheduleService
         }
 
         $raw = is_array($input) ? $input : explode(',', (string) $input);
-        $validKeys = array_merge(['timetable'], ScheduleCategory::values());
+        $validKeys = ScheduleCategory::values();
 
         $filtered = array_values(array_unique(array_filter(
             array_map('trim', $raw),
@@ -82,12 +82,7 @@ class ScheduleService
         $statusSummary = $this->scheduleRepository->getStatusSummary();
         $staffs = $this->staffRepository->getActiveStaffList();
 
-        $displayCategories = [
-            'timetable' => [
-                'label' => '運行スケジュール',
-                'icon' => '🏮',
-            ],
-        ];
+        $displayCategories = [];
         $categoryOptions = [];
         foreach (ScheduleCategory::cases() as $categoryEnum) {
             $displayCategories[$categoryEnum->value] = [
@@ -249,9 +244,7 @@ class ScheduleService
         if ($selectedCategories !== null) {
             $catLabels = [];
             foreach ($selectedCategories as $catKey) {
-                if ($catKey === 'timetable') {
-                    $catLabels[] = '運行スケジュール';
-                } elseif (($categoryEnum = ScheduleCategory::tryFrom($catKey)) !== null) {
+                if (($categoryEnum = ScheduleCategory::tryFrom($catKey)) !== null) {
                     $catLabels[] = $categoryEnum->label();
                 }
             }

@@ -99,7 +99,7 @@
                 </div>
             </div>
 
-            <!-- フッター（閲覧専用：編集・削除は置かず共有告知とiCalのみ） -->
+            <!-- フッター（閲覧専用：編集・削除は置かず招集とiCalのみ） -->
             <div class="px-4 sm:px-5 py-3 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 shrink-0">
                 <div class="flex items-center space-x-2">
                     <a id="detailIcsLink" href="#"
@@ -110,7 +110,7 @@
                     <button type="button" id="detailOpenShareBtn" data-action="open-share-from-detail"
                         class="hidden items-center space-x-1 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold transition cursor-pointer shadow-2xs whitespace-nowrap">
                         <span>💬</span>
-                        <span>共有告知テキスト</span>
+                        <span>招集テキスト</span>
                     </button>
                 </div>
 

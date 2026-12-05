@@ -158,7 +158,7 @@ class SchedulePresenter
     }
 
     /**
-     * 開催案内用の全体共有テキスト（LINE告知等）
+     * 開催案内用の全体招集テキスト（LINE招集等）
      */
     public function shareText(): string
     {
@@ -167,9 +167,7 @@ class SchedulePresenter
         $location = $this->schedule->location ?: '未定';
         $title = $this->schedule->title;
 
-        $header = $this->schedule->category === 'committee'
-            ? '【会議開催のお知らせ】'
-            : "【{$this->categoryLabel()}開催のお知らせ】";
+        $header = "【{$this->categoryLabel()}開催のお知らせ】";
 
         $lines = [
             $header,
@@ -224,7 +222,7 @@ class SchedulePresenter
     }
 
     /**
-     * 詳細・編集・共有告知モーダル共通のペイロード配列を生成
+     * 詳細・編集・招集モーダル共通のペイロード配列を生成
      *
      * @return array{
      *     id: int,

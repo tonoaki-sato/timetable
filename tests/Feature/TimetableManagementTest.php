@@ -383,12 +383,13 @@ class TimetableManagementTest extends TestCase
         $this->assertStringStartsWith('07:30', $syncedSchedule->start_time);
         $this->assertStringStartsWith('20:30', $syncedSchedule->end_time);
 
-        // スケジュール一覧画面にアイコン付きで表示されることを検証（運行枠・進行表リンクは一覧から削除済み）
-        $listResponse = $this->get(route('schedules.index'));
+        // スケジュール一覧画面にアイコン付きで表示され、「運行」区分に包含されていることを検証
+        $listResponse = $this->get(route('schedules.index', ['tab' => 'all']));
         $listResponse->assertStatus(200);
         $listResponse->assertSee('Day 1 本番運行スケジュール');
-        $listResponse->assertSee('運行スケジュール');
-        $listResponse->assertDontSee('運行枠');
+        $listResponse->assertSee('運行（タイムテーブル連動）');
+        $listResponse->assertSee('schedule-category-operation', false);
+        $listResponse->assertDontSee('>運行枠<', false);
         $listResponse->assertDontSee('現場進行マトリクスへ');
     }
 

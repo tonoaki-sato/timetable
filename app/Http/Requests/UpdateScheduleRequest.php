@@ -61,7 +61,7 @@ class UpdateScheduleRequest extends FormRequest
             'end_time' => '終了時刻',
             'location' => '場所',
             'status' => 'ステータス',
-            'has_announcement' => '共有告知',
+            'has_announcement' => '招集',
             'description' => '詳細説明・議題',
             'staff_id' => '担当・主催スタッフ',
         ];

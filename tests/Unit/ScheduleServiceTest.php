@@ -56,7 +56,12 @@ class ScheduleServiceTest extends TestCase
         $this->assertArrayHasKey('planned', $result['statuses']);
         $this->assertArrayHasKey('staffs', $result);
         $this->assertSame(['committee'], $result['selectedCategories']);
-        $this->assertArrayHasKey('timetable', $result['displayCategories']);
+        $this->assertSame(
+            ['permit', 'operation', 'goza', 'newspaper', 'event', 'kids_village', 'committee'],
+            array_keys($result['displayCategories'])
+        );
+        $this->assertArrayNotHasKey('timetable', $result['displayCategories']);
+        $this->assertArrayNotHasKey('other', $result['displayCategories']);
         $this->assertSame('committee', $result['currentCategory']);
         $this->assertSame('planned', $result['currentStatus']);
         $this->assertSame('検索語', $result['currentSearch']);
@@ -73,7 +78,7 @@ class ScheduleServiceTest extends TestCase
 
         $inputData = [
             'title' => 'テスト予定',
-            'category' => 'other',
+            'category' => 'operation',
             'start_date' => '2027-01-01',
             'status' => 'planned',
         ];
@@ -157,7 +162,7 @@ class ScheduleServiceTest extends TestCase
         $this->assertSame('保土ケ谷宿場まつり実行委員会 年間スケジュール一覧', $result['title']);
         $this->assertSame($mockCollection, $result['schedules']);
         $this->assertStringContainsString('対象期間: 今後の予定', $result['subtitle']);
-        $this->assertStringContainsString('区分: 会議', $result['subtitle']);
+        $this->assertStringContainsString('区分: 定例会議', $result['subtitle']);
         $this->assertStringContainsString('状態: 予定', $result['subtitle']);
         $this->assertStringContainsString('検索: 「検索語」', $result['subtitle']);
         $this->assertNotEmpty($result['generatedAt']);

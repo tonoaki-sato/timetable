@@ -191,7 +191,7 @@ function initCalendar(formModal) {
                     btn.classList.replace('bg-emerald-800', 'bg-emerald-600');
                 }, 2000);
             }
-            showToast('告知文をクリップボードにコピーしました！', '📋');
+            showToast('招集文をクリップボードにコピーしました！', '📋');
         });
     }
 

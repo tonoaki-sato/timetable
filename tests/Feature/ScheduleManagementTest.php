@@ -60,13 +60,22 @@ class ScheduleManagementTest extends TestCase
         $response->assertSee('🔍 表示区分:');
         $response->assertSee('data-action="select-all-categories"', false);
         $response->assertSee('data-action="deselect-all-categories"', false);
-        $response->assertSee('data-category-name="会議"', false);
-        $response->assertSee('data-category-name="申請"', false);
-        $response->assertSee('data-category-name="準備作業"', false);
-        $response->assertSee('data-category-name="新聞"', false);
-        $response->assertSee('data-category-name="ござ市"', false);
-        $response->assertSee('data-category-name="イベント"', false);
-        $response->assertSee('data-category-name="その他"', false);
+        $response->assertSeeInOrder([
+            'data-category-name="行政"',
+            'data-category-name="運行"',
+            'data-category-name="ござ市"',
+            'data-category-name="新聞"',
+            'data-category-name="イベント"',
+            'data-category-name="キッズ村"',
+            'data-category-name="定例会議"',
+        ], false);
+        $response->assertDontSee('data-category-name="準備作業"', false);
+        $response->assertDontSee('data-category-name="会議"', false);
+        $response->assertDontSee('data-category-name="申請"', false);
+        $response->assertDontSee('data-category-name="その他"', false);
+        $response->assertDontSee('data-category-name="運行スケジュール"', false);
+        $response->assertDontSee('data-category-id="timetable"', false);
+        $response->assertDontSee('data-category-id="other"', false);
         $response->assertDontSee('data-category-name="募集"', false);
         $response->assertDontSee('会議・打ち合わせ');
         $response->assertDontSee('申請・協議');
@@ -80,7 +89,7 @@ class ScheduleManagementTest extends TestCase
         $catResponse->assertSee('schedule-category-committee border-l-4 border-l-emerald-500 bg-slate-50/40 text-slate-500 hover:bg-slate-50/70 transition ', false);
         $catResponse->assertSee('schedule-category-operation border-l-4 border-l-blue-400 hover:bg-slate-50/70 transition hidden', false);
 
-        // 運行スケジュール（timetable）での絞り込み
+        // 運行スケジュール（タイムテーブル連動）が「運行」(operation) 区分に包含されて表示切り替えされること
         $timetable = Timetable::factory()->create([
             'name' => '宵宮運行タイムテーブル',
             'target_date' => '2027-10-11',
@@ -92,14 +101,15 @@ class ScheduleManagementTest extends TestCase
             'timetable_id' => $timetable->id,
             'start_date' => '2027-10-11',
         ]);
-        $timetableCatResponse = $this->get(route('schedules.index', ['category' => 'timetable']));
-        $timetableCatResponse->assertStatus(200);
-        $timetableCatResponse->assertSee('宵宮運行タイムテーブル');
-        $timetableCatResponse->assertSee('schedule-category-timetable border-l-4 border-l-blue-400 hover:bg-slate-50/70 transition ', false);
-        $timetableCatResponse->assertSee('schedule-category-committee border-l-4 border-l-emerald-500 bg-slate-50/40 text-slate-500 hover:bg-slate-50/70 transition hidden', false);
-        $timetableCatResponse->assertSee('schedule-category-operation border-l-4 border-l-blue-400 hover:bg-slate-50/70 transition hidden', false);
+        $operationCatResponse = $this->get(route('schedules.index', ['category' => 'operation']));
+        $operationCatResponse->assertStatus(200);
+        $operationCatResponse->assertSee('本祭パレード設営');
+        $operationCatResponse->assertSee('宵宮運行タイムテーブル');
+        $operationCatResponse->assertDontSee('schedule-category-timetable', false);
+        $operationCatResponse->assertSee('schedule-category-operation border-l-4 border-l-blue-400 hover:bg-slate-50/70 transition ', false);
+        $operationCatResponse->assertSee('schedule-category-committee border-l-4 border-l-emerald-500 bg-slate-50/40 text-slate-500 hover:bg-slate-50/70 transition hidden', false);
 
-        // 新規登録文言・操作列文言（編集・削除）・列名「担当」の表示確認、告知ボタン・状態列・旧文言の不在確認
+        // 新規登録文言・操作列文言（編集・削除）・列名「担当」の表示確認、告知文言・状態列・旧文言の不在確認
         $indexResponse = $this->get(route('schedules.index'));
         $indexResponse->assertSee('新規スケジュールを登録');
         $indexResponse->assertDontSee('btn-share-schedule', false);
@@ -109,6 +119,12 @@ class ScheduleManagementTest extends TestCase
         $indexResponse->assertDontSee('担当・主催</th>', false);
         $indexResponse->assertDontSee('>状態<', false);
         $indexResponse->assertDontSee('総登録件数');
+        $indexResponse->assertSee('招集なし');
+        $indexResponse->assertSee('招集あり');
+        $indexResponse->assertSee('招集テキスト');
+        $indexResponse->assertDontSee('告知なし');
+        $indexResponse->assertDontSee('告知あり');
+        $indexResponse->assertDontSee('共有告知テキスト');
 
         // キーワード検索
         $searchResponse = $this->get(route('schedules.index', ['search' => 'パレード']));
@@ -191,17 +207,18 @@ class ScheduleManagementTest extends TestCase
             'created_by' => $this->user->id,
         ]);
 
-        // 未指定・0送信の場合は告知なし (false) で保存されること
+        // 未指定・0送信の場合は招集なし (false) で保存されること
         $this->post(route('schedules.store'), [
-            'title' => '告知なし内部作業',
-            'category' => 'other',
+            'title' => '招集なし内部作業',
+            'category' => 'kids_village',
             'start_date' => '2027-10-19',
             'status' => 'planned',
             'has_announcement' => '0',
         ]);
 
         $this->assertDatabaseHas('schedules', [
-            'title' => '告知なし内部作業',
+            'title' => '招集なし内部作業',
+            'category' => 'kids_village',
             'has_announcement' => 0,
         ]);
 
@@ -268,11 +285,18 @@ class ScheduleManagementTest extends TestCase
         $response->assertSee('title="保土ケ谷宿場町コミュニティセンター3階大会議室"', false);
         $response->assertSee('第一公園');
 
-        // 告知ありの予定は告知テキストを含み、告知なしの予定は share_text が null になること
-        $response->assertSee('【会議開催のお知らせ】');
+        // 招集ありの予定は招集テキストを含み、招集なしの予定は share_text が null になること
+        $response->assertSee('【定例会議開催のお知らせ】');
         $response->assertSee('年間スケジュール案の策定');
         $response->assertSee('"has_announcement":true');
         $response->assertSee('"has_announcement":false,"share_text":null');
+
+        // 一覧テーブル各行の担当列には担当者名のみ表示され、役職の括弧書きは非表示であること
+        $html = (string) $response->getContent();
+        $this->assertSame(1, preg_match('/<tbody\b[^>]*>(.*?)<\/tbody>/s', $html, $tbodyMatch));
+        $tbodyHtml = $tbodyMatch[1];
+        $this->assertStringContainsString($this->staff->name, $tbodyHtml);
+        $this->assertStringNotContainsString('('.$this->staff->affiliation.')', $tbodyHtml);
     }
 
     /**
@@ -284,7 +308,7 @@ class ScheduleManagementTest extends TestCase
 
         $schedule = Schedule::factory()->create([
             'title' => '変更前タイトル',
-            'category' => 'other',
+            'category' => 'operation',
             'start_date' => '2027-05-01',
             'status' => 'planned',
         ]);
@@ -432,6 +456,7 @@ class ScheduleManagementTest extends TestCase
             ['category' => 'newspaper', 'title' => '宿場まつり新聞入稿', 'start_date' => '2027-08-18'],
             ['category' => 'goza', 'title' => 'ござ市出店者受付開始', 'start_date' => '2027-08-20'],
             ['category' => 'event', 'title' => 'ステージ企画リハーサル', 'start_date' => '2027-09-10'],
+            ['category' => 'kids_village', 'title' => 'キッズ村遊具事前点検', 'start_date' => '2027-09-12'],
         ] as $item) {
             $storeResponse = $this->post(route('schedules.store'), [
                 'title' => $item['title'],
@@ -477,18 +502,22 @@ class ScheduleManagementTest extends TestCase
         $pageResponse->assertSee('value="newspaper" data-icon="📰"', false);
         $pageResponse->assertSee('value="goza" data-icon="⛺"', false);
         $pageResponse->assertSee('value="event" data-icon="🎉"', false);
+        $pageResponse->assertSee('value="kids_village" data-icon="🎈"', false);
+        $pageResponse->assertDontSee('value="other"', false);
         $pageResponse->assertSee('<dl class="bg-slate-50 rounded-xl border border-slate-200/80 divide-y divide-slate-200/70">', false);
         $pageResponse->assertSee('id="detailFormattedDatetime" class="text-xs font-bold text-slate-900 font-mono sm:whitespace-nowrap"', false);
         $pageResponse->assertSee('id="detailAssigneeName" class="text-xs font-bold text-slate-900 whitespace-nowrap"', false);
 
-        // 削除された「募集」(briefing) はバリデーションエラーになること
-        $invalidCategoryResponse = $this->from(route('schedules.index'))->post(route('schedules.store'), [
-            'title' => '無効カテゴリ予定',
-            'category' => 'briefing',
-            'start_date' => '2027-08-25',
-            'status' => 'planned',
-        ]);
-        $invalidCategoryResponse->assertRedirect(route('schedules.index'));
-        $invalidCategoryResponse->assertSessionHasErrors(['category']);
+        // 削除された「募集」(briefing) および「その他」(other) はバリデーションエラーになること
+        foreach (['briefing', 'other'] as $invalidCat) {
+            $invalidCategoryResponse = $this->from(route('schedules.index'))->post(route('schedules.store'), [
+                'title' => '無効カテゴリ予定',
+                'category' => $invalidCat,
+                'start_date' => '2027-08-25',
+                'status' => 'planned',
+            ]);
+            $invalidCategoryResponse->assertRedirect(route('schedules.index'));
+            $invalidCategoryResponse->assertSessionHasErrors(['category']);
+        }
     }
 }

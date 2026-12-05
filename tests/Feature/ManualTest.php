@@ -36,7 +36,7 @@ class ManualTest extends TestCase
         $response->assertSee('システム操作マニュアル');
         $response->assertSee('第1章 システム概要');
         $response->assertSee('第2章 本部ダッシュボードの見方と進捗管理');
-        $response->assertSee('第3章 まつり年間工程・総合カレンダー & 会議・LINE告知');
+        $response->assertSee('第3章 まつり年間工程・総合カレンダー & 会議・LINE招集');
         $response->assertSee('第4章 運行タイムテーブルマトリクス表示');
         $response->assertSee('第5章 運行日程・担当班編成・タスク計画・人員アサイン');
         $response->assertSee('第6章 スタッフ管理・名簿・シフト編成・カード印刷');
@@ -51,7 +51,7 @@ class ManualTest extends TestCase
         // 第1章・第3章の追加要素
         $response->assertSee('👑 班長 (担当レーン主担当)');
         $response->assertSee('幹事会プレゼン・合意形成スライド');
-        $response->assertSee('ワンクリックLINE告知テキスト生成');
+        $response->assertSee('ワンクリックLINE招集テキスト生成');
 
         // 第4章・第5章の追加要素
         $response->assertDontSee('運行準備ナビ');
