@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Models\Schedule;
+use App\Models\Timetable;
 use App\Models\User;
 use App\Repositories\Eloquent\ScheduleRepository;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -50,6 +51,23 @@ class ScheduleRepositoryTest extends TestCase
         $searchResults = $this->repository->paginateFiltered(search: '講習会');
         $this->assertSame(1, $searchResults->total());
         $this->assertSame('パレード安全講習会', $searchResults->items()[0]->title);
+
+        // 「運行」(operation) 絞り込みにタイムテーブル連動予定も含まれること
+        $timetable = Timetable::factory()->create(['name' => '本祭1日目運行']);
+        $this->repository->syncForTimetable($timetable);
+        Schedule::factory()->create([
+            'title' => '前日資材搬入',
+            'category' => 'operation',
+        ]);
+
+        $opResults = $this->repository->paginateFiltered(category: 'operation');
+        $opTitles = collect($opResults->items())->pluck('title')->all();
+        $this->assertContains('前日資材搬入', $opTitles);
+        $this->assertContains('本祭1日目運行', $opTitles);
+
+        $pdfOpTitles = $this->repository->getFilteredForPdf(categories: ['operation'])->pluck('title')->all();
+        $this->assertContains('前日資材搬入', $pdfOpTitles);
+        $this->assertContains('本祭1日目運行', $pdfOpTitles);
     }
 
     /**
@@ -129,7 +147,7 @@ class ScheduleRepositoryTest extends TestCase
 
         $schedule = $this->repository->create([
             'title' => '新規作成テスト',
-            'category' => 'other',
+            'category' => 'operation',
             'start_date' => '2027-06-01',
             'status' => 'planned',
             'created_by' => $user->id,

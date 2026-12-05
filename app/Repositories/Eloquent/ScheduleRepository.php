@@ -9,7 +9,6 @@ use App\Repositories\Contracts\ScheduleRepositoryInterface;
 use App\Support\TableQueryOptions;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Override;
 
@@ -95,23 +94,7 @@ class ScheduleRepository implements ScheduleRepositoryInterface
         }
 
         if ($categories !== null) {
-            $hasTimetable = in_array('timetable', $categories, true);
-            $plainCategories = array_values(array_diff($categories, ['timetable']));
-
-            $query->where(function (Builder $q) use ($hasTimetable, $plainCategories): void {
-                if ($hasTimetable && $plainCategories !== []) {
-                    $q->whereNotNull('timetable_id')
-                        ->orWhere(function (Builder $sub) use ($plainCategories): void {
-                            $sub->whereNull('timetable_id')
-                                ->whereIn('category', $plainCategories);
-                        });
-                } elseif ($hasTimetable) {
-                    $q->whereNotNull('timetable_id');
-                } else {
-                    $q->whereNull('timetable_id')
-                        ->whereIn('category', $plainCategories);
-                }
-            });
+            $query->whereIn('category', $categories);
         }
 
         if ($status) {
@@ -291,7 +274,7 @@ class ScheduleRepository implements ScheduleRepositoryInterface
             ['timetable_id' => $timetable->id],
             [
                 'title' => $timetable->name,
-                'category' => 'operation',
+                'category' => ScheduleCategory::Operation->value,
                 'start_date' => $targetDate,
                 'end_date' => $targetDate,
                 'start_time' => $timetable->start_time,

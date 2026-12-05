@@ -651,7 +651,7 @@ class ScheduleSeeder extends Seeder
             ],
             [
                 'title' => 'イコット広場草刈り',
-                'category' => 'operation',
+                'category' => 'kids_village',
                 'start_date' => '2027-10-03',
                 'end_date' => null,
                 'start_time' => '09:00:00',

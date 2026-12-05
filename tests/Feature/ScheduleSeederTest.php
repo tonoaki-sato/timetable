@@ -46,6 +46,11 @@ class ScheduleSeederTest extends TestCase
             'category' => 'event',
         ]);
 
+        $this->assertDatabaseHas('schedules', [
+            'title' => 'イコット広場草刈り',
+            'category' => 'kids_village',
+        ]);
+
         // 会議データも統合されて存在すること（告知あり）
         $this->assertDatabaseHas('schedules', [
             'title' => '第1回幹事会',

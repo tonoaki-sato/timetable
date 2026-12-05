@@ -1,7 +1,7 @@
 import { showToast } from '../utils/ui.js';
 
 /**
- * 共有告知テキスト（LINE告知用）モーダルモジュール (CSP準拠・Vanilla JS)
+ * 招集テキスト（LINE招集用）モーダルモジュール (CSP準拠・Vanilla JS)
  */
 function syncBodyScrollLock() {
     const hasOpenModal = [
@@ -78,7 +78,7 @@ export function initScheduleShareModal() {
                     copyBtn.classList.remove('bg-emerald-600', 'hover:bg-emerald-500', 'text-white');
                     copyBtn.classList.add('bg-white', 'text-slate-900');
                 }
-                showToast('告知文をクリップボードにコピーしました！', 'success');
+                showToast('招集文をクリップボードにコピーしました！', 'success');
 
                 if (resetTimerId) clearTimeout(resetTimerId);
                 resetTimerId = setTimeout(resetCopyButtonState, 2000);

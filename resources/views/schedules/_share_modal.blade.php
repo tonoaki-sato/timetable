@@ -1,4 +1,4 @@
-<!-- 共有告知テキスト（LINE告知用）モーダル -->
+<!-- 招集テキスト（LINE招集用）モーダル -->
 <div id="modal-schedule-share"
     role="dialog"
     aria-modal="true"
@@ -14,8 +14,8 @@
                     <span class="text-lg shrink-0">💬</span>
                     <div class="min-w-0">
                         <h3 id="scheduleShareModalTitle" class="text-sm font-bold text-white flex items-center space-x-1.5">
-                            <span>共有告知テキスト</span>
-                            <span class="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-1.5 py-0.5 rounded font-mono">LINE告知用</span>
+                            <span>招集テキスト</span>
+                            <span class="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-1.5 py-0.5 rounded font-mono">LINE招集用</span>
                         </h3>
                         <p id="shareModalScheduleTitle" class="text-[11px] text-slate-300 truncate mt-0.5"></p>
                     </div>

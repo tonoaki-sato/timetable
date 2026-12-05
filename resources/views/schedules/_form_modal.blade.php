@@ -141,7 +141,7 @@
                         </div>
                     </div>
 
-                    <!-- ステータス & 共有告知 -->
+                    <!-- ステータス & 招集 -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
                         <div id="statusFieldContainer">
                             <label for="eventStatus" class="block text-xs font-bold text-slate-700 mb-1 whitespace-nowrap">ステータス <span class="text-red-500">*</span></label>
@@ -155,18 +155,18 @@
                         </div>
 
                         <div>
-                            <span class="block text-xs font-bold text-slate-700 mb-1 whitespace-nowrap">共有告知（LINE告知テキスト）</span>
+                            <span class="block text-xs font-bold text-slate-700 mb-1 whitespace-nowrap">招集（LINE招集テキスト）</span>
                             <div class="grid grid-cols-2 gap-2">
                                 <label class="cursor-pointer">
                                     <input type="radio" id="eventHasAnnouncementOff" name="has_announcement" value="0" checked class="peer sr-only">
                                     <div class="peer-checked:ring-2 peer-checked:ring-slate-500 peer-checked:bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1.5 text-center text-xs font-bold text-slate-600 hover:bg-slate-50 transition whitespace-nowrap">
-                                        告知なし
+                                        招集なし
                                     </div>
                                 </label>
                                 <label class="cursor-pointer">
                                     <input type="radio" id="eventHasAnnouncementOn" name="has_announcement" value="1" class="peer sr-only">
                                     <div class="peer-checked:ring-2 peer-checked:ring-emerald-600 peer-checked:bg-emerald-50 peer-checked:text-emerald-800 border border-slate-200 rounded-lg px-2.5 py-1.5 text-center text-xs font-bold text-slate-700 hover:bg-slate-50 transition whitespace-nowrap">
-                                        💬 告知あり
+                                        💬 招集あり
                                     </div>
                                 </label>
                             </div>

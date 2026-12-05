@@ -73,7 +73,7 @@ class ScheduleAuthorizationTest extends TestCase
         // store
         $this->post(route('schedules.store'), [
             'title' => '新規予定',
-            'category' => 'other',
+            'category' => 'kids_village',
             'start_date' => '2027-01-01',
             'status' => 'planned',
         ])->assertRedirect();
@@ -81,7 +81,7 @@ class ScheduleAuthorizationTest extends TestCase
         // update
         $this->put(route('schedules.update', $schedule), [
             'title' => '更新予定',
-            'category' => 'other',
+            'category' => 'kids_village',
             'start_date' => '2027-01-01',
             'status' => 'planned',
         ])->assertRedirect();
@@ -149,14 +149,14 @@ class ScheduleAuthorizationTest extends TestCase
         // 作成・更新・削除は拒否
         $this->post(route('schedules.store'), [
             'title' => '閲覧者作成試行',
-            'category' => 'other',
+            'category' => 'kids_village',
             'start_date' => '2027-01-01',
             'status' => 'planned',
         ])->assertStatus(403);
 
         $this->put(route('schedules.update', $schedule), [
             'title' => '閲覧者更新試行',
-            'category' => 'other',
+            'category' => 'kids_village',
             'start_date' => '2027-01-01',
             'status' => 'planned',
         ])->assertStatus(403);

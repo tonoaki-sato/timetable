@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Actions\Schedule\DownloadSchedulesPdfAction;
 use App\Models\Schedule;
 use App\Models\Staff;
+use App\Models\Timetable;
 use App\Models\User;
 use App\Services\PdfService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -165,9 +166,25 @@ class SchedulePdfTest extends TestCase
         $permitTitles = $permitData['schedules']->pluck('title')->toArray();
         $this->assertContains('道路使用許可申請本提出', $permitTitles);
         $this->assertNotContains('出店者説明会', $permitTitles);
-        $this->assertStringContainsString('区分: 申請', $permitData['subtitle']);
+        $this->assertStringContainsString('区分: 行政', $permitData['subtitle']);
 
-        // 4. 複数区分絞り込み (category=permit,goza)
+        // 4. 運行区分絞り込み (category=operation): 通常運行とタイムテーブル連動の両方が含まれること
+        $timetable = Timetable::factory()->create([
+            'name' => '本祭1日目タイムテーブル',
+            'target_date' => now()->addDays(20)->toDateString(),
+        ]);
+        Schedule::factory()->create([
+            'title' => '本祭1日目タイムテーブル',
+            'category' => 'operation',
+            'timetable_id' => $timetable->id,
+            'start_date' => now()->addDays(20)->toDateString(),
+        ]);
+        $opData = $action->buildViewData(category: 'operation', tab: 'upcoming');
+        $opTitles = $opData['schedules']->pluck('title')->toArray();
+        $this->assertContains('本祭1日目タイムテーブル', $opTitles);
+        $this->assertStringContainsString('区分: 運行', $opData['subtitle']);
+
+        // 5. 複数区分絞り込み (category=permit,goza)
         $multiData = $action->buildViewData(category: 'permit,goza', tab: 'upcoming');
         $multiTitles = $multiData['schedules']->pluck('title')->toArray();
         $this->assertContains('道路使用許可申請本提出', $multiTitles);

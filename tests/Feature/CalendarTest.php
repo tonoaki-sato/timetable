@@ -56,7 +56,7 @@ class CalendarTest extends TestCase
             'staff_id' => null,
         ]);
 
-        // 2b. 新規カテゴリ（新聞・ござ市・イベント）
+        // 2b. カテゴリ（新聞・ござ市・イベント・キッズ村）
         Schedule::factory()->withoutAnnouncement()->create([
             'title' => '宿場新聞原稿締切',
             'category' => 'newspaper',
@@ -72,6 +72,11 @@ class CalendarTest extends TestCase
             'category' => 'event',
             'start_date' => '2026-04-23',
         ]);
+        Schedule::factory()->withoutAnnouncement()->create([
+            'title' => 'キッズ村遊具設営計画',
+            'category' => 'kids_village',
+            'start_date' => '2026-04-24',
+        ]);
 
         // 3. 本番運行日（タイムテーブル）
         Timetable::factory()->create([
@@ -86,16 +91,19 @@ class CalendarTest extends TestCase
 
         $response->assertStatus(200);
 
-        // カテゴリ表示（募集は削除済みのため表示されない）
-        $response->assertSee('会議');
-        $response->assertSee('申請');
+        // カテゴリ表示（7区分・新名称のみ表示され、廃止区分は表示されない）
+        $response->assertSee('行政');
+        $response->assertSee('運行');
+        $response->assertSee('ござ市');
+        $response->assertSee('新聞');
+        $response->assertSee('イベント');
+        $response->assertSee('キッズ村');
+        $response->assertSee('定例会議');
+        $response->assertDontSee('>準備作業<', false);
+        $response->assertDontSee('>その他<', false);
+        $response->assertDontSee('value="other"', false);
         $response->assertDontSee('>募集<', false);
         $response->assertDontSee('value="briefing"', false);
-        $response->assertSee('準備作業');
-        $response->assertSee('新聞');
-        $response->assertSee('ござ市');
-        $response->assertSee('イベント');
-        $response->assertSee('その他');
         $response->assertDontSee('会議・打ち合わせ');
         $response->assertDontSee('会議・打合せ');
         $response->assertDontSee('申請・協議');
@@ -108,7 +116,10 @@ class CalendarTest extends TestCase
         $response->assertSee('宿場新聞原稿締切');
         $response->assertSee('ござ市会場割振打合せ');
         $response->assertSee('ステージ企画顔合わせ');
+        $response->assertSee('キッズ村遊具設営計画');
         $response->assertSee('本祭1日目 運行');
+        $response->assertSee('全体LINE招集用テキスト');
+        $response->assertDontSee('全体LINE告知用テキスト');
         // セル上に「主催未定」ピル等は表示せず、詳細モーダル用JSONのみ保持すること
         $response->assertDontSee('>主催未定<', false);
         $response->assertSee('id="modal-schedule-form"', false);
@@ -137,7 +148,12 @@ class CalendarTest extends TestCase
             'start_date' => '2026-04-12',
         ]);
 
-        // カテゴリ絞り込み（gozaのみ）
+        Timetable::factory()->create([
+            'name' => '本祭1日目 運行',
+            'target_date' => '2026-04-25',
+        ]);
+
+        // カテゴリ絞り込み（gozaのみ：タイムテーブルはカレンダーグリッドに非表示）
         $catResponse = $this->get(route('calendar.index', [
             'year' => 2026,
             'month' => 4,
@@ -146,6 +162,18 @@ class CalendarTest extends TestCase
         $catResponse->assertStatus(200);
         $catResponse->assertSee('ござ市出店者説明会');
         $catResponse->assertDontSee('交通管理者現地視察');
+        $catResponse->assertDontSee('data-event-source="timetable"', false);
+
+        // カテゴリ絞り込み（operation：タイムテーブルも運行区分に包含表示）
+        $opResponse = $this->get(route('calendar.index', [
+            'year' => 2026,
+            'month' => 4,
+            'category' => 'operation',
+        ]));
+        $opResponse->assertStatus(200);
+        $opResponse->assertSee('data-event-source="timetable"', false);
+        $opResponse->assertSee('本祭1日目 運行');
+        $opResponse->assertDontSee('ござ市出店者説明会');
 
         // キーワード検索（「視察」のみ）
         $searchResponse = $this->get(route('calendar.index', [

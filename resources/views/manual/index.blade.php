@@ -265,7 +265,7 @@
                                             </td>
                                             <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/schedules</td>
                                             <td class="py-2.5 px-3.5"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">管理者 / 本部</span></td>
-                                            <td class="py-2.5 px-3.5 text-slate-600">年間行事・総会・幹事会・行政申請を時系列管理。LINE告知文のワンクリックコピー、iCal（.ics）出力、決定事項メモ記録に対応。</td>
+                                            <td class="py-2.5 px-3.5 text-slate-600">年間行事・総会・幹事会・行政申請を時系列管理。LINE招集文のワンクリックコピー、iCal（.ics）出力、決定事項メモ記録に対応。</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -533,7 +533,7 @@
                             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
                                 <div class="flex items-center space-x-2">
                                     <span class="px-2 py-0.5 rounded-lg bg-indigo-600 text-white font-mono font-bold text-[11px]">Scenario 01</span>
-                                    <h3 class="text-sm sm:text-base font-black text-slate-900">年間立ち上げ・実行委員会の組織構築と会議・LINE告知</h3>
+                                    <h3 class="text-sm sm:text-base font-black text-slate-900">年間立ち上げ・実行委員会の組織構築と会議・LINE招集</h3>
                                 </div>
                                 <div class="flex items-center gap-1.5 text-[10px] font-bold">
                                     <span class="px-2 py-0.5 rounded bg-purple-100 text-purple-800">実行委員長・管理者</span>
@@ -554,9 +554,9 @@
                                     </p>
                                 </div>
                                 <div class="p-3 bg-white rounded-xl border border-slate-200 space-y-1">
-                                    <div class="font-bold text-indigo-700">Step 3. LINE告知 &amp; iCal連携</div>
+                                    <div class="font-bold text-indigo-700">Step 3. LINE招集 &amp; iCal連携</div>
                                     <p class="text-[11px] text-slate-600 leading-relaxed">
-                                        <a href="{{ route('schedules.index') }}" class="text-indigo-600 font-bold hover:underline">スケジュール管理</a>の詳細から「LINE告知文をコピー」で役員グループへ配信し、.icsでスマホ登録します。
+                                        <a href="{{ route('schedules.index') }}" class="text-indigo-600 font-bold hover:underline">スケジュール管理</a>の詳細から「LINE招集文をコピー」で役員グループへ配信し、.icsでスマホ登録します。
                                     </p>
                                 </div>
                                 <div class="p-3 bg-white rounded-xl border border-slate-200 space-y-1">
@@ -1042,7 +1042,7 @@
                                 <span>会議 &amp; 許認可・申請監視</span>
                             </div>
                             <p class="text-slate-600 text-xs leading-relaxed">
-                                左カラムでは直近に控える総会・幹事会および道路使用許可・消防・保健所等の行政申請予定を通知。クリックで直接詳細・LINE告知へ遷移します。
+                                左カラムでは直近に控える総会・幹事会および道路使用許可・消防・保健所等の行政申請予定を通知。クリックで直接詳細・LINE招集へ遷移します。
                             </p>
                         </div>
                         <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
@@ -1067,7 +1067,7 @@
                 </section>
 
                 <!-- ========================================== -->
-                <!-- 第3章: まつり年間工程・総合カレンダー & 会議・LINE告知 -->
+                <!-- 第3章: まつり年間工程・総合カレンダー & 会議・LINE招集 -->
                 <!-- ========================================== -->
                 <section id="sec-calendar" class="manual-section bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-xs">
                     <div class="flex items-center space-x-2 text-indigo-600 font-bold text-xs uppercase tracking-wider mb-1">
@@ -1075,9 +1075,9 @@
                         <span>•</span>
                         <span>Calendar, Schedules &amp; Meetings</span>
                     </div>
-                    <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">第3章 まつり年間工程・総合カレンダー &amp; 会議・LINE告知</h2>
+                    <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">第3章 まつり年間工程・総合カレンダー &amp; 会議・LINE招集</h2>
                     <p class="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
-                        4月から翌年3月までの12ヶ月運用サイクルを管理します。行政協議（警察の道路使用許可、消防・保健所届出）、業者機材早期予約、出店者募集、定期会議（総会・幹事会）の漏れを防ぎ、LINE告知およびiCalカレンダー連携まで一元化します。
+                        4月から翌年3月までの12ヶ月運用サイクルを管理します。行政協議（警察の道路使用許可、消防・保健所届出）、業者機材早期予約、出店者募集、定期会議（総会・幹事会）の漏れを防ぎ、LINE招集およびiCalカレンダー連携まで一元化します。
                     </p>
 
                     <!-- 実際の画面画像: 総合カレンダー -->
@@ -1103,7 +1103,7 @@
                     <div class="mt-4 p-4 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm">
                         <h4 class="font-bold text-slate-900 mb-2">💡 ドラッグ＆ドロップによる直感登録</h4>
                         <p class="text-slate-600 text-xs leading-relaxed">
-                            画面上部の種別アイコンパレット（🤝会議、📑申請、🎪準備作業、📰新聞、⛺ござ市、🎉イベント等）から該当日付のセルへ<strong>ドラッグ＆ドロップ</strong>するだけで、種別がプリセットされた登録モーダルが起動します。予定のリスケジュールも日付間でドラッグ移動するだけで完了します。
+                            画面上部の種別アイコンパレット（📑行政、🎪運行、⛺ござ市、📰新聞、🎉イベント、🎈キッズ村、🤝定例会議）から該当日付のセルへ<strong>ドラッグ＆ドロップ</strong>するだけで、種別がプリセットされた登録モーダルが起動します。予定のリスケジュールも日付間でドラッグ移動するだけで完了します。
                         </p>
                     </div>
 
@@ -1126,12 +1126,12 @@
                         </div>
                     </div>
 
-                    <!-- 会議・打ち合わせ管理 & LINE告知文自動生成機能 & iCal/PDF出力 -->
+                    <!-- 会議・打ち合わせ管理 & LINE招集文自動生成機能 & iCal/PDF出力 -->
                     <div class="mt-8 border-t border-slate-200 pt-6 space-y-4">
                         <div class="flex items-center justify-between">
                             <h3 class="text-base sm:text-lg font-bold text-slate-900 flex items-center space-x-2">
                                 <span>🤝</span>
-                                <span>会議・打ち合わせ管理 &amp; LINE告知文ワンクリック生成</span>
+                                <span>会議・打ち合わせ管理 &amp; LINE招集文ワンクリック生成</span>
                             </h3>
                             <span class="text-xs font-mono text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">/schedules</span>
                         </div>
@@ -1143,10 +1143,10 @@
                             <div class="p-4 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-2">
                                 <div class="font-bold text-emerald-950 flex items-center space-x-1.5 text-sm">
                                     <span>💬</span>
-                                    <span>ワンクリックLINE告知テキスト生成</span>
+                                    <span>ワンクリックLINE招集テキスト生成</span>
                                 </div>
                                 <p class="text-emerald-900 leading-relaxed text-[11px]">
-                                    会議詳細画面にある<strong>「LINE告知文をコピー」</strong>ボタンを押すだけで、幹事会LINEグループや町内会連絡用LINEにそのまま貼り付け可能な整形テキストがクリップボードにコピーされます。
+                                    会議詳細画面にある<strong>「LINE招集文をコピー」</strong>ボタンを押すだけで、幹事会LINEグループや町内会連絡用LINEにそのまま貼り付け可能な整形テキストがクリップボードにコピーされます。
                                 </p>
                                 <div class="bg-white p-2.5 rounded-lg border border-emerald-200 text-[10px] font-mono text-emerald-900 leading-normal">
                                     【第2回 まつり幹事会のご案内】<br>

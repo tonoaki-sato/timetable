@@ -137,12 +137,8 @@ class Schedule extends Model
      */
     public function scopeCategory(Builder $query, ?string $category): Builder
     {
-        if ($category === 'timetable') {
-            return $query->whereNotNull('timetable_id');
-        }
-
         if ($category) {
-            return $query->where('category', $category)->whereNull('timetable_id');
+            return $query->where('category', $category);
         }
 
         return $query;
