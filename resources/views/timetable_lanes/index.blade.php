@@ -45,19 +45,6 @@
     <!-- 運行日コンテキストバー -->
     <x-timetable-context-bar :timetable="$timetable" active="lanes" />
 
-    <!-- Step 2 -> Step 3 誘導バナー -->
-    <div class="p-3 bg-indigo-50/70 border border-indigo-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-        <div class="flex items-center space-x-2 text-indigo-900">
-            <span class="px-2 py-0.5 rounded bg-indigo-600 text-white font-bold text-[10px] shrink-0">Step 2 → Step 3</span>
-            <span>この日の担当班・班長・固定スタッフの編成が完了したら、各班の作業タスクを登録しましょう。</span>
-        </div>
-        <a href="{{ route('timetables.tasks.index', $timetable) }}"
-            class="inline-flex items-center space-x-1 px-3 py-1 bg-white hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-300 rounded-lg font-bold transition shrink-0 whitespace-nowrap">
-            <span>📝</span>
-            <span>タスク計画へ進む →</span>
-        </a>
-    </div>
-
     <x-ui.validation-errors title="入力内容を確認してください" />
 
     <div id="tlane-reorder-feedback" class="hidden px-3 py-2 rounded-xl text-xs font-bold border"></div>
@@ -85,9 +72,8 @@
                     <tr>
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap w-20">順</th>
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap">班名</th>
-                        <th scope="col" class="px-4 py-2.5 whitespace-nowrap">バッジ</th>
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap">班長名</th>
-                        <th scope="col" class="px-4 py-2.5">固定人数・メモ</th>
+                        <th scope="col" class="px-4 py-2.5">役割</th>
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap text-right">操作</th>
                     </tr>
                 </thead>
@@ -120,7 +106,6 @@
                                         title="クリックして詳細・タスク・要請を表示">
                                         {{ $tl->name }}
                                     </button>
-                                    <span class="text-[11px] font-mono text-slate-400">({{ $tl->tasks_count }}件)</span>
                                     @if($pendingCount > 0)
                                         <span class="px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 text-[10px] font-bold">
                                             要請 {{ $pendingCount }}
@@ -129,44 +114,28 @@
                                 </div>
                             </td>
 
-                            <!-- 3. バッジ -->
-                            <td class="px-4 py-3 whitespace-nowrap">
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold border {{ $tl->presenter()->colorClasses()['badge'] }}">
-                                    <span class="mr-1 shrink-0">{{ $tl->presenter()->iconLabel() }}</span>
-                                    <span>{{ $tl->name }}</span>
-                                </span>
-                            </td>
-
-                            <!-- 4. 班長名 -->
+                            <!-- 3. 班長名 -->
                             <td class="px-4 py-3 whitespace-nowrap">
                                 @if($tl->leadStaff)
                                     <span class="inline-flex items-center space-x-1 font-bold text-slate-800">
                                         <span>👑</span>
                                         <span>{{ $tl->leadStaff->name }}</span>
                                     </span>
-                                    @if($tl->leadStaff->affiliation)
-                                        <span class="text-[11px] text-slate-400 ml-1">({{ $tl->leadStaff->affiliation }})</span>
-                                    @endif
                                 @else
                                     <span class="text-slate-400">未設定</span>
                                 @endif
                             </td>
 
-                            <!-- 5. 固定人数・メモ -->
+                            <!-- 4. 役割（マスター定義の標準役割） -->
                             <td class="px-4 py-3 text-slate-600 max-w-md">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-[11px] shrink-0">
-                                        📌 固定 {{ $tl->fixedStaff->count() }}名
-                                    </span>
-                                    @if($tl->notes)
-                                        <span class="text-[11px] text-slate-600 truncate max-w-xs" title="{{ $tl->notes }}">
-                                            📝 {{ $tl->notes }}
-                                        </span>
-                                    @endif
-                                </div>
+                                @if($tl->description)
+                                    <span class="line-clamp-2" title="{{ $tl->description }}">{{ $tl->description }}</span>
+                                @else
+                                    <span class="text-slate-400">—</span>
+                                @endif
                             </td>
 
-                            <!-- 6. 操作 -->
+                            <!-- 5. 操作 -->
                             <td class="px-4 py-3 whitespace-nowrap text-right">
                                 <div class="inline-flex items-center justify-end space-x-1.5">
                                     @can('update', $tl)
@@ -191,7 +160,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6">
+                            <td colspan="5">
                                 <x-ui.empty-state
                                     icon="🏷️"
                                     title="この運行日に編成された担当班がまだありません"

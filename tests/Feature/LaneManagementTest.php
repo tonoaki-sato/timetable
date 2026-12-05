@@ -97,6 +97,22 @@ class LaneManagementTest extends TestCase
     {
         $this->createSampleLanes($this->timetable);
 
+        $lead = Staff::factory()->create([
+            'name' => '佐藤 友秋',
+            'affiliation' => '青年部',
+            'is_active' => true,
+        ]);
+        $firstLane = $this->timetable->timetableLanes()
+            ->whereHas('lane', fn ($q) => $q->where('name', 'カラーコーン'))
+            ->firstOrFail();
+        $firstLane->update(['lead_staff_id' => $lead->id]);
+
+        TimetableTask::factory()->create([
+            'timetable_id' => $this->timetable->id,
+            'timetable_lane_id' => $firstLane->id,
+            'title' => 'コーン搬入確認',
+        ]);
+
         $response = $this->actingAs($this->adminUser)
             ->get(route('timetables.lanes.index', $this->timetable));
 
@@ -106,30 +122,48 @@ class LaneManagementTest extends TestCase
         $response->assertSee(route('timetables.index'));
         $response->assertSee(route('timetables.show', $this->timetable));
         $response->assertSee('担当班編成');
+        $response->assertSeeInOrder(['担当班編成', 'タスク一覧', '班別タイムライン']);
         $response->assertSee(route('lanes.index'));
         $response->assertSee('担当班マスター管理');
         $response->assertSee('担当班一覧PDF');
+        $response->assertDontSee('Step 2 → Step 3');
+        $response->assertDontSee('タスク計画へ進む');
         $response->assertDontSee('他日程からコピー');
         $response->assertDontSee('copy-lane-modal');
         $response->assertDontSee('日程選択へ戻る');
         $response->assertSee('カラーコーン');
         $response->assertSee('ステカン');
+        $response->assertSee('路上規制バー・コーン搬入・本設置・撤去');
+        $response->assertSee('佐藤 友秋');
         $response->assertSee('timetable-lanes-sortable-body');
         $response->assertSee('⋮⋮');
-        $response->assertSee('班名');
-        $response->assertSee('バッジ');
-        $response->assertSee('班長名');
-        $response->assertSee('固定人数・メモ');
-        $response->assertSee('操作');
+        $response->assertSeeInOrder(['順', '班名', '班長名', '役割', '操作']);
+        $response->assertDontSee('バッジ');
+        $response->assertDontSee('固定人数・メモ');
         $response->assertSee('id="modal-tlane-detail"', false);
         $response->assertSee('id="modal-tlane-add"', false);
         $response->assertSee('id="modal-tlane-edit"', false);
         $response->assertSee('id="delete-migration-modal"', false);
         $response->assertSee('id="btn-open-tlane-add"', false);
-        $response->assertSee(route('timetables.tasks.index', $this->timetable));
-        $response->assertSee('タスク計画へ進む');
+        $response->assertSee('id="detail-tlane-name"', false);
+        $response->assertSee('id="edit-tlane-name"', false);
+        $response->assertDontSee('detail-tlane-badge');
+        $response->assertDontSee('edit-tlane-badge');
+        $response->assertDontSee('detail-tlane-tasks-link');
+        $response->assertDontSee('この班のタスク計画を見る');
+        $response->assertDontSee('班名・表示色の変更はマスター管理へ');
 
         $html = $response->getContent();
+        $this->assertSame(
+            1,
+            preg_match('/<tbody id="timetable-lanes-sortable-body"[^>]*>(.*?)<\/tbody>/s', $html, $tbodyMatches),
+            'Sortable table body should be rendered'
+        );
+        $tbodyHtml = $tbodyMatches[1];
+        $this->assertStringNotContainsString('(1件)', $tbodyHtml);
+        $this->assertStringNotContainsString('(0件)', $tbodyHtml);
+        $this->assertStringNotContainsString('(青年部)', $tbodyHtml);
+
         $this->assertTrue(
             str_contains($html, 'timetable-lanes.js') || str_contains($html, 'timetable-lanes-'),
             'timetable-lanes script asset should be loaded'
