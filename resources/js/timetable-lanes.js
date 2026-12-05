@@ -120,10 +120,7 @@ function initDetailModal() {
     const modal = document.getElementById('modal-tlane-detail');
     if (!modal) return;
 
-    const badgeEl = document.getElementById('detail-tlane-badge');
-    const badgeIconEl = document.getElementById('detail-tlane-badge-icon');
-    const badgeNameEl = document.getElementById('detail-tlane-badge-name');
-    const tasksLinkEl = document.getElementById('detail-tlane-tasks-link');
+    const nameEl = document.getElementById('detail-tlane-name');
     const descEl = document.getElementById('detail-tlane-description');
     const leadEl = document.getElementById('detail-tlane-lead');
     const fixedStaffEl = document.getElementById('detail-tlane-fixed-staff');
@@ -139,12 +136,7 @@ function initDetailModal() {
         const tl = parsePayload(btn.dataset.tlane);
         if (!tl) return;
 
-        if (badgeEl && tl.color_classes?.badge) {
-            badgeEl.className = `inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold border ${tl.color_classes.badge}`;
-        }
-        if (badgeIconEl) badgeIconEl.textContent = tl.icon_label || '📋';
-        if (badgeNameEl) badgeNameEl.textContent = tl.name || '';
-        if (tasksLinkEl && tl.tasks_url) tasksLinkEl.href = tl.tasks_url;
+        if (nameEl) nameEl.textContent = tl.name || '';
         if (descEl) descEl.textContent = tl.description || '登録されていません。';
         if (leadEl) leadEl.textContent = tl.lead_staff_name ? `👑 ${tl.lead_staff_name}` : '未設定';
         if (notesEl) notesEl.textContent = tl.notes || '特記メモはありません。';
@@ -208,9 +200,7 @@ function initEditModal() {
     const form = document.getElementById('tlane-edit-form');
     if (!modal || !form) return;
 
-    const badgeEl = document.getElementById('edit-tlane-badge');
-    const badgeIconEl = document.getElementById('edit-tlane-badge-icon');
-    const badgeNameEl = document.getElementById('edit-tlane-badge-name');
+    const nameEl = document.getElementById('edit-tlane-name');
     const descEl = document.getElementById('edit-tlane-description');
     const leadSelect = document.getElementById('edit-lead-staff-id');
     const notesInput = document.getElementById('edit-notes');
@@ -224,11 +214,7 @@ function initEditModal() {
         if (!tl) return;
 
         form.action = tl.update_url || '';
-        if (badgeEl && tl.color_classes?.badge) {
-            badgeEl.className = `inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold border ${tl.color_classes.badge}`;
-        }
-        if (badgeIconEl) badgeIconEl.textContent = tl.icon_label || '📋';
-        if (badgeNameEl) badgeNameEl.textContent = tl.name || '';
+        if (nameEl) nameEl.textContent = tl.name || '';
         if (descEl) descEl.textContent = tl.description || '';
         if (leadSelect) leadSelect.value = tl.lead_staff_id ? String(tl.lead_staff_id) : '';
         if (notesInput) notesInput.value = tl.notes || '';

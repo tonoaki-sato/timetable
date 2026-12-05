@@ -5,16 +5,9 @@
         @method('PUT')
         <input type="hidden" name="sync_fixed_staff" value="1">
 
-        <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <span id="edit-tlane-badge" class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold border bg-slate-100 text-slate-800 border-slate-300">
-                    <span id="edit-tlane-badge-icon" class="mr-1.5">📋</span>
-                    <span id="edit-tlane-badge-name">班名</span>
-                </span>
-                <a href="{{ route('lanes.index') }}" class="text-[11px] text-indigo-600 hover:underline font-bold">
-                    班名・表示色の変更はマスター管理へ →
-                </a>
-            </div>
+        <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+            <div class="text-[11px] font-bold text-slate-500">班名</div>
+            <div id="edit-tlane-name" class="text-sm font-bold text-slate-900">班名</div>
             <div id="edit-tlane-description" class="text-[11px] text-slate-500"></div>
         </div>
 

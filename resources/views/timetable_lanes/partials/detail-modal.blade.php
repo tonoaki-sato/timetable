@@ -1,15 +1,9 @@
 <!-- 1. 閲覧専用 詳細モーダル -->
 <x-ui.modal id="modal-tlane-detail" title="担当班編成の詳細" icon="🏷️" max-width="xl">
     <div class="space-y-4 text-xs">
-        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-            <span id="detail-tlane-badge" class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold border bg-slate-100 text-slate-800 border-slate-300">
-                <span id="detail-tlane-badge-icon" class="mr-1.5">📋</span>
-                <span id="detail-tlane-badge-name">班名</span>
-            </span>
-            <a id="detail-tlane-tasks-link" href="{{ route('timetables.tasks.index', $timetable) }}"
-                class="text-indigo-600 hover:underline font-bold">
-                この班のタスク計画を見る →
-            </a>
+        <div class="pb-3 border-b border-slate-100">
+            <div class="text-[11px] font-bold text-slate-500">班名</div>
+            <div id="detail-tlane-name" class="text-sm font-bold text-slate-900 mt-0.5">班名</div>
         </div>
 
         <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1">

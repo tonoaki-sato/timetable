@@ -346,8 +346,16 @@ class ModelPresentersTest extends TestCase
         $this->assertSame('宮永', $tLane->presenter()->leadShortName());
         $this->assertSame('（宮永さん）', $tLane->presenter()->pdfLeadSuffix());
         $this->assertSame('11:30', $tLane->presenter()->suggestedStartTime());
-        $this->assertCount(1, $tLane->presenter()->toModalPayload()['tasks']);
-        $this->assertCount(1, $tLane->presenter()->toModalPayload()['lane_requests']);
+        $tLanePayload = $tLane->presenter()->toModalPayload();
+        $this->assertSame('誘導班', $tLanePayload['name']);
+        $this->assertArrayHasKey('description', $tLanePayload);
+        $this->assertCount(1, $tLanePayload['tasks']);
+        $this->assertCount(1, $tLanePayload['lane_requests']);
+        $this->assertArrayNotHasKey('tasks_url', $tLanePayload);
+        $this->assertArrayNotHasKey('color_classes', $tLanePayload);
+        $this->assertArrayNotHasKey('icon_label', $tLanePayload);
+        $this->assertArrayNotHasKey('color', $tLanePayload);
+        $this->assertArrayNotHasKey('icon', $tLanePayload);
 
         $task->load(['timetableLane.lane', 'timetableLane.leadStaff', 'assignments']);
         $this->assertSame('09:00〜11:30', $task->presenter()->timeRange());

@@ -29,7 +29,7 @@ class TimetableContextBar extends Component
     {
         return match (true) {
             in_array($this->active, ['matrix', 'show'], true) => 'matrix',
-            in_array($this->active, ['lane-timeline', 'tasks', 'lanes'], true) => 'tasks',
+            in_array($this->active, ['lanes', 'tasks', 'lane-timeline'], true) => 'tasks',
             in_array($this->active, ['assignments', 'timeline'], true) => 'assignments',
             in_array($this->active, ['layouts', 'layouts-booths', 'goza-extinguishers'], true) => 'layouts',
             in_array($this->active, ['site-maps', 'cone-maps'], true) => 'maps',
@@ -55,9 +55,9 @@ class TimetableContextBar extends Component
                 ['key' => 'show', 'label' => '運行概要・帳票ハブ', 'icon' => '🎛️', 'url' => route('timetables.show', $this->timetable)],
             ],
             'tasks' => [
-                ['key' => 'lane-timeline', 'label' => '班別タイムライン', 'icon' => '📊', 'url' => route('timetables.lane-timeline', $this->timetable)],
-                ['key' => 'tasks', 'label' => 'タスク一覧', 'icon' => '📋', 'url' => route('timetables.tasks.index', $this->timetable)],
                 ['key' => 'lanes', 'label' => '担当班編成', 'icon' => '🏷️', 'url' => route('timetables.lanes.index', $this->timetable)],
+                ['key' => 'tasks', 'label' => 'タスク一覧', 'icon' => '📋', 'url' => route('timetables.tasks.index', $this->timetable)],
+                ['key' => 'lane-timeline', 'label' => '班別タイムライン', 'icon' => '📊', 'url' => route('timetables.lane-timeline', $this->timetable)],
             ],
             'assignments' => [
                 ['key' => 'assignments', 'label' => 'タスク別配置', 'icon' => '🧩', 'url' => route('timetables.assignments', $this->timetable)],
