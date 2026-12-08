@@ -30,7 +30,6 @@ export function initTimetableFormModal() {
     const copyLanes = document.getElementById('modal_copy_lanes');
     const copyLaneStaff = document.getElementById('modal_copy_lane_staff');
     const copyTasks = document.getElementById('modal_copy_tasks');
-    const copyTaskAssignments = document.getElementById('modal_copy_task_assignments');
 
     const { setRoadPeriods, setFestivalPeriods } = createPeriodRowsController(modal);
 
@@ -55,7 +54,7 @@ export function initTimetableFormModal() {
     });
 
     function syncCloneOptionDependencies() {
-        if (!copyLanes || !copyLaneStaff || !copyTasks || !copyTaskAssignments) return;
+        if (!copyLanes || !copyLaneStaff || !copyTasks) return;
 
         const setChildState = (checkbox, enabled) => {
             checkbox.disabled = !enabled;
@@ -67,13 +66,9 @@ export function initTimetableFormModal() {
         const lanesEnabled = copyLanes.checked;
         setChildState(copyLaneStaff, lanesEnabled);
         setChildState(copyTasks, lanesEnabled);
-
-        const tasksEnabled = lanesEnabled && copyTasks.checked;
-        setChildState(copyTaskAssignments, tasksEnabled);
     }
 
     if (copyLanes) copyLanes.addEventListener('change', syncCloneOptionDependencies);
-    if (copyTasks) copyTasks.addEventListener('change', syncCloneOptionDependencies);
 
     const btnCreate = document.getElementById('btn-open-create-timetable');
     if (btnCreate) {

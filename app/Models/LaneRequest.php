@@ -14,7 +14,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable([
     'timetable_id',
     'timetable_lane_id',
-    'timetable_task_id',
     'requested_by_staff_id',
     'request_type',
     'requested_count',
@@ -66,14 +65,6 @@ class LaneRequest extends Model
     public function timetableLane(): BelongsTo
     {
         return $this->belongsTo(TimetableLane::class, 'timetable_lane_id');
-    }
-
-    /**
-     * 対象作業タスクとのリレーション
-     */
-    public function task(): BelongsTo
-    {
-        return $this->belongsTo(TimetableTask::class, 'timetable_task_id');
     }
 
     /**

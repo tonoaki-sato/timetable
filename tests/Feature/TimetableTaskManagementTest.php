@@ -2,9 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Enums\TimetableTaskType;
 use App\Models\Lane;
-use App\Models\Staff;
-use App\Models\TaskStaffAssignment;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
@@ -73,6 +72,7 @@ class TimetableTaskManagementTest extends TestCase
         $response = $this->post(route('timetable-tasks.store'), [
             'timetable_id' => $this->timetable->id,
             'timetable_lane_id' => $lane->id,
+            'task_type' => TimetableTaskType::Spot->value,
             'title' => '西口ゲート カラーコーン設置',
             'content' => '西口ゲートから交差点までコーンバーを2m間隔で配置すること。',
             'location' => '西口交差点',
@@ -81,7 +81,6 @@ class TimetableTaskManagementTest extends TestCase
             'required_people_count' => 3,
             'is_at_least' => '1',
             'is_critical' => '1',
-            'status' => 'not_started',
         ]);
 
         $response->assertRedirect(route('timetables.tasks.index', $this->timetable->id));
@@ -94,7 +93,6 @@ class TimetableTaskManagementTest extends TestCase
             'required_people_count' => 3,
             'is_at_least' => true,
             'is_critical' => true,
-            'status' => 'not_started',
         ]);
     }
 
@@ -114,7 +112,6 @@ class TimetableTaskManagementTest extends TestCase
             'start_time' => '10:00',
             'end_time' => '09:00',
             'required_people_count' => 2,
-            'status' => 'not_started',
         ]);
 
         $response->assertSessionHasErrors('end_time');
@@ -136,11 +133,12 @@ class TimetableTaskManagementTest extends TestCase
             'start_time' => '09:00',
             'end_time' => '10:00',
             'required_people_count' => 2,
-            'status' => 'not_started',
+            'is_at_least' => false,
         ]);
 
         $response = $this->put(route('timetable-tasks.update', $task), [
             'timetable_lane_id' => $waterLane->id,
+            'task_type' => TimetableTaskType::Routine->value,
             'title' => '更新後タスク名称',
             'start_time' => '09:30',
             'end_time' => '10:30',
@@ -148,7 +146,6 @@ class TimetableTaskManagementTest extends TestCase
             'is_at_least' => '1',
             'is_critical' => '1',
             'location' => '給水所A',
-            'status' => 'in_progress',
             'content' => '指示事項メモ',
         ]);
 
@@ -156,12 +153,12 @@ class TimetableTaskManagementTest extends TestCase
 
         $this->assertDatabaseHas('timetable_tasks', [
             'id' => $task->id,
+            'task_type' => TimetableTaskType::Routine->value,
             'title' => '更新後タスク名称',
             'required_people_count' => 3,
             'is_at_least' => true,
             'is_critical' => true,
             'location' => '給水所A',
-            'status' => 'in_progress',
             'content' => '指示事項メモ',
         ]);
     }
@@ -182,163 +179,17 @@ class TimetableTaskManagementTest extends TestCase
     }
 
     /**
-     * スタッフをタスクに割り当て（アサイン）できること
+     * 旧詳細・作成・編集画面およびタスク単位人員配置ルートが削除されていること
      */
-    public function test_can_assign_staff_to_task(): void
+    public function test_legacy_task_and_assignment_routes_are_removed(): void
     {
         $this->actingAs($this->operator);
 
-        $task = TimetableTask::factory()->create(['timetable_id' => $this->timetable->id]);
-        $staff = Staff::factory()->create(['name' => 'アサイン被験者']);
-
-        $response = $this->postJson(route('timetable-tasks.assign', $task), [
-            'staff_id' => $staff->id,
-            'role_description' => '誘導リーダー',
-        ]);
-
-        $response->assertOk()->assertJsonPath('success', true);
-        $this->assertDatabaseHas('task_staff_assignments', [
-            'timetable_task_id' => $task->id,
-            'staff_id' => $staff->id,
-            'role_description' => '誘導リーダー',
-            'attendance_status' => 'assigned',
-        ]);
-    }
-
-    /**
-     * 出欠ステータスを更新できること
-     */
-    public function test_can_update_attendance_status(): void
-    {
-        $this->actingAs($this->operator);
-
-        $task = TimetableTask::factory()->create(['timetable_id' => $this->timetable->id]);
-        $staff = Staff::factory()->create();
-        $assignment = TaskStaffAssignment::factory()->create([
-            'timetable_task_id' => $task->id,
-            'staff_id' => $staff->id,
-            'attendance_status' => 'assigned',
-        ]);
-
-        $response = $this->patchJson(route('timetable-tasks.update-attendance', [
-            'task' => $task,
-            'assignment' => $assignment,
-        ]), [
-            'attendance_status' => 'checked_in',
-        ]);
-
-        $response->assertOk()->assertJson([
-            'success' => true,
-            'assignment' => [
-                'id' => $assignment->id,
-                'staff_id' => $staff->id,
-                'attendance_status' => 'checked_in',
-            ],
-            'task' => [
-                'id' => $task->id,
-                'assigned_count' => 1,
-            ],
-        ]);
-        $this->assertDatabaseHas('task_staff_assignments', [
-            'id' => $assignment->id,
-            'attendance_status' => 'checked_in',
-        ]);
-
-        $viewer = User::factory()->create([
-            'role' => 'viewer',
-            'is_active' => true,
-        ]);
-        $this->actingAs($viewer)
-            ->patchJson(route('timetable-tasks.update-attendance', [
-                'task' => $task,
-                'assignment' => $assignment,
-            ]), [
-                'attendance_status' => 'absent',
-            ])
-            ->assertForbidden();
-    }
-
-    /**
-     * スタッフのアサインを解除できること
-     */
-    public function test_can_remove_staff_assignment(): void
-    {
-        $this->actingAs($this->operator);
-
-        $task = TimetableTask::factory()->create(['timetable_id' => $this->timetable->id]);
-        $staff = Staff::factory()->create();
-        TaskStaffAssignment::factory()->create([
-            'timetable_task_id' => $task->id,
-            'staff_id' => $staff->id,
-        ]);
-
-        $response = $this->deleteJson(route('timetable-tasks.remove-staff', [
-            'task' => $task,
-            'staff' => $staff,
-        ]));
-
-        $response->assertOk()->assertJsonPath('success', true);
-        $this->assertDatabaseMissing('task_staff_assignments', [
-            'timetable_task_id' => $task->id,
-            'staff_id' => $staff->id,
-        ]);
-    }
-
-    /**
-     * 「〇〇名以上」設定時の人員充足ステータス判定の検証
-     */
-    public function test_at_least_satisfaction_logic(): void
-    {
-        $task = TimetableTask::factory()->create([
-            'timetable_id' => $this->timetable->id,
-            'required_people_count' => 2,
-            'is_at_least' => true,
-        ]);
-
-        $staff1 = Staff::factory()->create();
-        $staff2 = Staff::factory()->create();
-        $staff3 = Staff::factory()->create();
-
-        // 0名配置: 不足2名
-        $this->assertFalse($task->is_satisfied);
-        $this->assertSame(2, $task->shortage_count);
-        $this->assertSame('2名以上', $task->presenter()->requiredPeopleLabel());
-
-        // 1名配置: 不足1名
-        TaskStaffAssignment::factory()->create(['timetable_task_id' => $task->id, 'staff_id' => $staff1->id]);
-        $task->unsetRelation('assignments');
-        $this->assertFalse($task->is_satisfied);
-        $this->assertSame(1, $task->shortage_count);
-
-        // 2名配置: 充足（ジャスト）
-        TaskStaffAssignment::factory()->create(['timetable_task_id' => $task->id, 'staff_id' => $staff2->id]);
-        $task->unsetRelation('assignments');
-        $this->assertTrue($task->is_satisfied);
-        $this->assertSame(0, $task->shortage_count);
-
-        // 3名配置: 「2名以上」なので充足（過剰でもOK）
-        TaskStaffAssignment::factory()->create(['timetable_task_id' => $task->id, 'staff_id' => $staff3->id]);
-        $task->unsetRelation('assignments');
-        $this->assertTrue($task->is_satisfied);
-        $this->assertSame(0, $task->shortage_count);
-        $this->assertSame(3, $task->assigned_count);
-    }
-
-    /**
-     * 旧詳細・作成・編集画面へのルートが削除されていること
-     */
-    public function test_legacy_task_routes_are_removed(): void
-    {
-        $this->actingAs($this->operator);
-
-        $master = Lane::factory()->create([
-            'name' => '警備班',
-        ]);
+        $master = Lane::factory()->create(['name' => '警備班']);
         $lane = TimetableLane::factory()->create([
             'timetable_id' => $this->timetable->id,
             'lane_id' => $master->id,
         ]);
-
         $task = TimetableTask::factory()->create([
             'timetable_id' => $this->timetable->id,
             'timetable_lane_id' => $lane->id,
@@ -348,6 +199,9 @@ class TimetableTaskManagementTest extends TestCase
         $this->assertFalse(Route::has('timetable-tasks.create'));
         $this->assertFalse(Route::has('timetable-tasks.show'));
         $this->assertFalse(Route::has('timetable-tasks.edit'));
+        $this->assertFalse(Route::has('timetable-tasks.assign'));
+        $this->assertFalse(Route::has('timetables.lane-timeline'));
+        $this->assertFalse(Route::has('timetables.staff-timeline'));
 
         $this->get('/timetable-tasks/create')->assertStatus(405);
         $this->get('/timetable-tasks/'.$task->id.'/edit')->assertStatus(404);

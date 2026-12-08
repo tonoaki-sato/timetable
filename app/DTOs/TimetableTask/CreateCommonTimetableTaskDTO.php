@@ -17,10 +17,8 @@ readonly class CreateCommonTimetableTaskDTO
         public int $requiredPeopleCount,
         public bool $isAtLeast,
         public bool $isCritical,
-        public string $status,
         public ?string $location,
         public ?string $content,
-        public bool $autoAssignLead,
     ) {}
 
     /**
@@ -35,7 +33,6 @@ readonly class CreateCommonTimetableTaskDTO
      *     required_people_count: int,
      *     is_at_least: bool,
      *     is_critical: bool,
-     *     status: string,
      *     location: ?string,
      *     content: ?string
      * }
@@ -51,7 +48,6 @@ readonly class CreateCommonTimetableTaskDTO
             'required_people_count' => $this->requiredPeopleCount,
             'is_at_least' => $this->isAtLeast,
             'is_critical' => $this->isCritical,
-            'status' => $this->status,
             'location' => $this->location,
             'content' => $this->content,
         ];

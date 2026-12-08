@@ -146,14 +146,6 @@ class Staff extends Model
     }
 
     /**
-     * アサイン中間情報とのリレーション
-     */
-    public function assignments(): HasMany
-    {
-        return $this->hasMany(TaskStaffAssignment::class);
-    }
-
-    /**
      * 班長（主担当）を務める日別担当班編成一覧とのリレーション
      *
      * @return HasMany<TimetableLane, $this>
@@ -161,6 +153,18 @@ class Staff extends Model
     public function ledTimetableLanes(): HasMany
     {
         return $this->hasMany(TimetableLane::class, 'lead_staff_id');
+    }
+
+    /**
+     * 一時応援派遣履歴一覧とのリレーション
+     *
+     * @return HasMany<TimetableLaneDispatch, $this>
+     */
+    public function laneDispatches(): HasMany
+    {
+        return $this->hasMany(TimetableLaneDispatch::class, 'staff_id')
+            ->orderByDesc('dispatched_at')
+            ->orderByDesc('id');
     }
 
     /**
@@ -196,16 +200,6 @@ class Staff extends Model
     public function schedules(): HasMany
     {
         return $this->hasMany(Schedule::class, 'staff_id');
-    }
-
-    /**
-     * 割り当てられたタスク一覧との多対多リレーション
-     */
-    public function tasks(): BelongsToMany
-    {
-        return $this->belongsToMany(TimetableTask::class, 'task_staff_assignments')
-            ->withPivot(['id', 'role_description', 'attendance_status', 'notes'])
-            ->withTimestamps();
     }
 
     /**

@@ -5,8 +5,10 @@ namespace App\Services;
 use App\DTOs\TimetableOverviewDTO;
 use App\Models\LogisticsOperation;
 use App\Models\Timetable;
+use App\Models\TimetableTask;
 use App\Repositories\Contracts\LaneRequestRepositoryInterface;
 use App\Repositories\Contracts\LogisticsOperationRepositoryInterface;
+use App\Repositories\Contracts\TimetableLaneDispatchRepositoryInterface;
 use Carbon\Carbon;
 
 class TimetableOverviewService
@@ -15,12 +17,16 @@ class TimetableOverviewService
 
     protected LogisticsOperationRepositoryInterface $logisticsOperationRepository;
 
+    protected TimetableLaneDispatchRepositoryInterface $dispatchRepository;
+
     public function __construct(
         ?LaneRequestRepositoryInterface $laneRequestRepository = null,
         ?LogisticsOperationRepositoryInterface $logisticsOperationRepository = null,
+        ?TimetableLaneDispatchRepositoryInterface $dispatchRepository = null,
     ) {
         $this->laneRequestRepository = $laneRequestRepository ?? app(LaneRequestRepositoryInterface::class);
         $this->logisticsOperationRepository = $logisticsOperationRepository ?? app(LogisticsOperationRepositoryInterface::class);
+        $this->dispatchRepository = $dispatchRepository ?? app(TimetableLaneDispatchRepositoryInterface::class);
     }
 
     /**
@@ -55,29 +61,22 @@ class TimetableOverviewService
         $weekdayLabel = $timetable->target_date ? $weekdayNames[$timetable->target_date->dayOfWeek] : '';
         $isWeekend = in_array($timetable->target_date?->dayOfWeek, [0, 6], true);
 
-        // 2. タスク集計
+        // 2. 作業タスク計画集計
         $tasks = $timetable->tasks;
         $totalTasks = $tasks->count();
-        $completedTasks = $tasks->where('status', 'completed')->count();
-        $inProgressTasks = $tasks->where('status', 'in_progress')->count();
-        $notStartedTasks = $tasks->where('status', 'not_started')->count();
-        $satisfiedTasks = $tasks->filter(fn ($t): bool => (bool) $t->is_satisfied)->count();
-        $shortageTasks = $totalTasks - $satisfiedTasks;
+        $spotTasksCount = $tasks->filter(fn (TimetableTask $t): bool => $t->isSpot())->count();
+        $routineTasksCount = $totalTasks - $spotTasksCount;
         $totalRequiredPeople = (int) $tasks->sum('required_people_count');
-        $totalAssignedPeople = (int) $tasks->sum(fn ($t): int => (int) $t->assigned_count);
-        $taskCompletionRate = $totalTasks > 0 ? (int) round(($completedTasks / $totalTasks) * 100) : 0;
-        $fulfillmentRate = $totalRequiredPeople > 0
-            ? (int) min(100, round(($totalAssignedPeople / $totalRequiredPeople) * 100))
-            : ($totalTasks > 0 ? 100 : 0);
 
         $criticalTasksCollection = $tasks->filter(fn ($t): bool => (bool) $t->is_critical)->values();
         $criticalTasksCount = $criticalTasksCollection->count();
 
-        // 3. 担当班編成集計
+        // 3. 担当班編成・一時応援派遣集計
         $lanes = $timetable->timetableLanes;
         $lanesCount = $lanes->count();
         $leadConfiguredCount = $lanes->filter(fn ($l): bool => $l->lead_staff_id !== null)->count();
         $fixedStaffCount = (int) $lanes->sum(fn ($l): int => $l->relationLoaded('fixedStaff') ? $l->fixedStaff->count() : 0);
+        $activeDispatchesCount = $this->dispatchRepository->countActiveForTimetable($timetable->id);
 
         // 4. 資材搬入出・物流配備集計（当該開催回次 × 当該運行日の便）
         $logisticsOperations = ($timetable->festival_edition_id !== null && $timetable->target_date !== null)
@@ -107,7 +106,6 @@ class TimetableOverviewService
         $roadPeriodsCount = count($roadPeriods);
         $festivalPeriodsCount = count($festivalPeriods);
 
-        // 現在通行止め中か判定
         $currentTimeStr = $now->format('H:i');
         $hasActiveRoadClosure = false;
         foreach ($roadPeriods as $rp) {
@@ -119,12 +117,10 @@ class TimetableOverviewService
             }
         }
 
-        // 当該運行計画のレーンまたはタスクに紐づく未完了要請
         $laneIds = $lanes->pluck('id')->filter()->map(fn ($id): int => (int) $id)->all();
-        $taskIds = $tasks->pluck('id')->filter()->map(fn ($id): int => (int) $id)->all();
-        $pendingLaneRequests = $this->laneRequestRepository->getPendingForLanesOrTasks($laneIds, $taskIds, 6)->all();
+        $pendingLaneRequests = $this->laneRequestRepository->getPendingForLanes($laneIds, 6)->all();
 
-        // 6. 会場配置・図面・ござ市当日実績件数（withCount 優先、未ロード時はフォールバック）
+        // 6. 会場配置・図面・ござ市当日実績件数
         $layoutItemsCount = (int) ($timetable->getAttribute('layout_items_count') ?? $timetable->layoutItems()->count());
         $siteMapPlacementsCount = (int) ($timetable->getAttribute('placements_count') ?? $timetable->placements()->count());
         $coneMapObjectsCount = (int) ($timetable->getAttribute('cone_map_cones_count') ?? $timetable->coneMapCones()->count())
@@ -142,20 +138,15 @@ class TimetableOverviewService
             weekdayLabel: $weekdayLabel,
             isWeekend: $isWeekend,
             totalTasks: $totalTasks,
-            completedTasks: $completedTasks,
-            inProgressTasks: $inProgressTasks,
-            notStartedTasks: $notStartedTasks,
-            satisfiedTasks: $satisfiedTasks,
-            shortageTasks: $shortageTasks,
+            spotTasksCount: $spotTasksCount,
+            routineTasksCount: $routineTasksCount,
             totalRequiredPeople: $totalRequiredPeople,
-            totalAssignedPeople: $totalAssignedPeople,
-            taskCompletionRate: $taskCompletionRate,
-            fulfillmentRate: $fulfillmentRate,
             criticalTasksCount: $criticalTasksCount,
             criticalTasks: $criticalTasksCollection->all(),
             lanesCount: $lanesCount,
             leadConfiguredCount: $leadConfiguredCount,
             fixedStaffCount: $fixedStaffCount,
+            activeDispatchesCount: $activeDispatchesCount,
             uniqueEquipmentCount: $uniqueEquipmentCount,
             totalLogisticsOperations: $totalLogisticsOperations,
             completedLogisticsOperations: $completedLogisticsOperations,

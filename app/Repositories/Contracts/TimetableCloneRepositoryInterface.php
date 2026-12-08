@@ -37,11 +37,11 @@ interface TimetableCloneRepositoryInterface
     public function updateTimetableLaneParent(TimetableLane $timetableLane, int $parentTimetableLaneId): void;
 
     /**
-     * 複製元の作業タスク一覧をアサイン付きで取得
+     * 複製元の作業タスク一覧を取得
      *
      * @return Collection<int, TimetableTask>
      */
-    public function getTasksWithAssignments(int $timetableId): Collection;
+    public function getTasks(int $timetableId): Collection;
 
     /**
      * 複製先の作業タスクを作成
@@ -49,13 +49,6 @@ interface TimetableCloneRepositoryInterface
      * @param  array<string, mixed>  $attributes
      */
     public function createTimetableTask(array $attributes): TimetableTask;
-
-    /**
-     * タスクアサイン配列をチャンク単位で一括挿入
-     *
-     * @param  array<int, array<string, mixed>>  $rows
-     */
-    public function insertTaskAssignments(array $rows): void;
 
     /**
      * 複製元の現場配置図面一覧をアイテム付きで取得

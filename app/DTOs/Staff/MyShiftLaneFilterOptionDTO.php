@@ -8,6 +8,6 @@ readonly class MyShiftLaneFilterOptionDTO
         public int $id,
         public string $name,
         public string $icon,
-        public int $assignmentCount,
+        public int $taskCount,
     ) {}
 }

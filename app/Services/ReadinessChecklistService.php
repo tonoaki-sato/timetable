@@ -33,7 +33,7 @@ class ReadinessChecklistService
 
         $items = [
             $this->evaluateLanes($timetable),
-            $this->evaluateTasksAndStaff($timetable),
+            $this->evaluateTasks($timetable),
             $this->evaluateGozaApplications($edition),
             $this->evaluateLayoutsAndConstraints($timetable, $edition),
             $this->evaluateExtinguishers($timetable),
@@ -116,14 +116,14 @@ class ReadinessChecklistService
         );
     }
 
-    protected function evaluateTasksAndStaff(?Timetable $timetable): ReadinessItemDTO
+    protected function evaluateTasks(?Timetable $timetable): ReadinessItemDTO
     {
         if (! $timetable) {
             return new ReadinessItemDTO(
                 key: 'tasks',
-                category: '人員配置',
-                icon: '👥',
-                title: 'タスク計画・人員配置',
+                category: 'タスク管理',
+                icon: '📋',
+                title: 'タスク管理',
                 status: 'warning',
                 summary: '対象運行日が選択されていません。',
                 actionLabel: '運行一覧へ',
@@ -132,17 +132,15 @@ class ReadinessChecklistService
             );
         }
 
-        $tasks = $timetable->tasks()
-            ->where('status', '!=', 'cancelled')
-            ->with(['assignments'])
-            ->get();
+        $tasksCount = $timetable->tasks()->count();
+        $totalRequired = (int) $timetable->tasks()->sum('required_people_count');
 
-        if ($tasks->isEmpty()) {
+        if ($tasksCount === 0) {
             return new ReadinessItemDTO(
                 key: 'tasks',
-                category: '人員配置',
+                category: 'タスク管理',
                 icon: '📝',
-                title: 'タスク計画・人員配置',
+                title: 'タスク管理',
                 status: 'action',
                 summary: '作業タスクがまだ登録されていません。',
                 actionLabel: 'タスクを登録',
@@ -151,33 +149,15 @@ class ReadinessChecklistService
             );
         }
 
-        $shortageTasks = $tasks->filter(fn ($t): bool => ! $t->is_satisfied);
-        $shortageTaskCount = $shortageTasks->count();
-        $shortagePeople = (int) $shortageTasks->sum('shortage_count');
-
-        if ($shortageTaskCount > 0) {
-            return new ReadinessItemDTO(
-                key: 'tasks',
-                category: '人員配置',
-                icon: '👥',
-                title: 'タスク計画・人員配置',
-                status: 'action',
-                summary: "全{$tasks->count()}件中 {$shortageTaskCount}件で人員不足（延べ {$shortagePeople}名不足）。",
-                actionLabel: '人員を配置',
-                actionUrl: route('timetables.assignments', $timetable),
-                issueCount: $shortageTaskCount,
-            );
-        }
-
         return new ReadinessItemDTO(
             key: 'tasks',
-            category: '人員配置',
-            icon: '👥',
-            title: 'タスク計画・人員配置',
+            category: 'タスク管理',
+            icon: '📋',
+            title: 'タスク管理',
             status: 'ok',
-            summary: "全{$tasks->count()}タスクの必要人員が充足しています。",
-            actionLabel: '配置を確認',
-            actionUrl: route('timetables.assignments', $timetable),
+            summary: "全{$tasksCount}件の作業タスクが登録済みです（延べ必要人員 {$totalRequired}名）。",
+            actionLabel: 'タスク一覧を見る',
+            actionUrl: route('timetables.tasks.index', $timetable),
             issueCount: 0,
         );
     }

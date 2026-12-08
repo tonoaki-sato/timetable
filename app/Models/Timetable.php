@@ -432,4 +432,14 @@ class Timetable extends Model
     {
         return $this->hasMany(LaneRequest::class);
     }
+
+    /**
+     * 運行情報に紐づく本部一時応援派遣一覧とのリレーション
+     *
+     * @return HasMany<TimetableLaneDispatch, $this>
+     */
+    public function laneDispatches(): HasMany
+    {
+        return $this->hasMany(TimetableLaneDispatch::class);
+    }
 }

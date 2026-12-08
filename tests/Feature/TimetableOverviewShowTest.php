@@ -11,7 +11,6 @@ use App\Models\LaneRequest;
 use App\Models\LogisticsOperation;
 use App\Models\LogisticsOperationItem;
 use App\Models\Staff;
-use App\Models\TaskStaffAssignment;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
@@ -79,7 +78,7 @@ class TimetableOverviewShowTest extends TestCase
         ]);
 
         // クリティカル・最優先タスク
-        $criticalTask = TimetableTask::factory()->create([
+        TimetableTask::factory()->create([
             'timetable_id' => $timetable->id,
             'timetable_lane_id' => $lane->id,
             'title' => '通行止め直後の最優先コーン設置',
@@ -87,14 +86,9 @@ class TimetableOverviewShowTest extends TestCase
             'end_time' => '10:30:00',
             'required_people_count' => 2,
             'is_critical' => true,
-            'status' => 'in_progress',
         ]);
 
-        TaskStaffAssignment::factory()->create([
-            'timetable_task_id' => $criticalTask->id,
-            'staff_id' => $leader->id,
-            'attendance_status' => 'assigned',
-        ]);
+        $lane->fixedStaff()->attach([$leader->id, $member->id]);
 
         // 搬入出計画（当該開催回次＋実施日に一致）
         $equipment = Equipment::factory()->create(['name' => 'カラーコーンセット']);
@@ -127,8 +121,8 @@ class TimetableOverviewShowTest extends TestCase
         $response->assertStatus(200);
 
         // 1. 4大KPIストリップの表示確認
-        $response->assertSee('タスク進捗');
-        $response->assertSee('人員充足');
+        $response->assertSee('予定タスク');
+        $response->assertSee('班別人員体制');
         $response->assertSee('資材物流配備');
         $response->assertSee('規制 ＆ 現場要請');
 

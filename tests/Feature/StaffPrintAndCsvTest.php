@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\Lane;
 use App\Models\Staff;
 use App\Models\StaffCheckIn;
-use App\Models\TaskStaffAssignment;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
@@ -186,17 +185,13 @@ class StaffPrintAndCsvTest extends TestCase
             'timetable_id' => $timetable->id,
             'lane_id' => $masterLane->id,
         ]);
-        $task = TimetableTask::factory()->create([
+        TimetableTask::factory()->create([
             'timetable_id' => $timetable->id,
             'timetable_lane_id' => $lane->id,
             'title' => '交差点A 交通遮断',
         ]);
         $staff = Staff::factory()->create(['name' => '警備 隊長']);
-        TaskStaffAssignment::factory()->create([
-            'timetable_task_id' => $task->id,
-            'staff_id' => $staff->id,
-            'role_description' => '合図担当',
-        ]);
+        $lane->fixedStaff()->attach($staff->id);
 
         // 1. デフォルト: PDFダウンロード
         $response = $this->get(route('timetables.print-assignments', $timetable));
@@ -209,9 +204,8 @@ class StaffPrintAndCsvTest extends TestCase
         $previewResponse->assertStatus(200);
         $previewResponse->assertSee('本祭 昼運行');
         $previewResponse->assertSee('誘導警備班');
-        $previewResponse->assertSee('交差点A 交通遮断');
         $previewResponse->assertSee('警備 隊長');
-        $previewResponse->assertSee('合図担当');
+        $previewResponse->assertSee('固定配置');
     }
 
     /**

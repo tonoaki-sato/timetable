@@ -113,6 +113,7 @@ function initDetailModal(timetableLanesUrlTemplate) {
     const badgeIconEl = document.getElementById('detail-lane-badge-icon');
     const badgeNameEl = document.getElementById('detail-lane-badge-name');
     const laneTypeEl = document.getElementById('detail-lane-type');
+    const hqBadgeEl = document.getElementById('detail-lane-hq-badge');
     const statusEl = document.getElementById('detail-lane-status');
     const orderEl = document.getElementById('detail-lane-order');
     const colorEl = document.getElementById('detail-lane-color');
@@ -136,6 +137,9 @@ function initDetailModal(timetableLanesUrlTemplate) {
         if (laneTypeEl) {
             laneTypeEl.className = `inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border ${lane.lane_type_badge_classes || 'bg-indigo-50 text-indigo-700 border-indigo-200'}`;
             laneTypeEl.textContent = `${lane.lane_type_icon || '🗓️'} ${lane.lane_type_label || '終日担当'}`;
+        }
+        if (hqBadgeEl) {
+            hqBadgeEl.classList.toggle('hidden', !lane.is_headquarters);
         }
 
         if (statusEl) {
@@ -192,6 +196,7 @@ function initFormModal(storeUrl, csrfToken) {
     const nameInput = document.getElementById('lane-form-name');
     const iconInput = document.getElementById('lane-form-icon');
     const descInput = document.getElementById('lane-form-description');
+    const isHqInput = document.getElementById('lane-form-is-headquarters');
     const isActiveInput = document.getElementById('lane-form-is-active');
     const usageWarning = document.getElementById('lane-form-usage-warning');
     const usageCountEl = document.getElementById('lane-form-usage-count');
@@ -286,6 +291,7 @@ function initFormModal(storeUrl, csrfToken) {
         if (nameInput) nameInput.value = '';
         if (iconInput) iconInput.value = '📋';
         if (descInput) descInput.value = '';
+        if (isHqInput) isHqInput.checked = false;
         if (isActiveInput) isActiveInput.checked = true;
         if (usageWarning) usageWarning.classList.add('hidden');
         selectLaneType('full_day', false);
@@ -304,6 +310,7 @@ function initFormModal(storeUrl, csrfToken) {
         if (nameInput) nameInput.value = lane.name || '';
         if (iconInput) iconInput.value = lane.icon ?? '';
         if (descInput) descInput.value = lane.description ?? '';
+        if (isHqInput) isHqInput.checked = Boolean(lane.is_headquarters);
         if (isActiveInput) isActiveInput.checked = Boolean(lane.is_active);
 
         if (usageWarning && usageCountEl) {

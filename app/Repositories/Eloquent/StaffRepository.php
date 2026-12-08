@@ -202,18 +202,34 @@ class StaffRepository implements StaffRepositoryInterface
     #[Override]
     public function loadShiftRelationsAndGetLedTimetableLanes(Staff $staff): Collection
     {
+        $laneRelations = [
+            'lane',
+            'timetable',
+            'parentTimetableLane.lane',
+            'parentTimetableLane.leadStaff',
+            'leadStaff',
+            'fixedStaff',
+            'tasks.timetableLane.lane',
+        ];
+
         $staff->load([
-            'assignments' => function ($query): void {
-                $query->whereHas('task.timetable', function ($tq): void {
+            'fixedTimetableLanes' => function ($query) use ($laneRelations): void {
+                $query->whereHas('timetable', function ($tq): void {
                     $tq->where('status', '!=', 'completed');
-                });
+                })
+                    ->ordered()
+                    ->with($laneRelations);
             },
-            'assignments.task.timetable',
-            'assignments.task.timetableLane.lane',
-            'assignments.task.timetableLane.parentTimetableLane.lane',
-            'assignments.task.timetableLane.leadStaff',
-            'assignments.task.timetableLane.timetable',
-            'assignments.task.assignments.staff',
+            'laneDispatches' => function ($query) use ($laneRelations): void {
+                $query->whereHas('timetable', function ($tq): void {
+                    $tq->where('status', '!=', 'completed');
+                })->with([
+                    'sourceTimetableLane.lane',
+                    'targetTimetableLane' => function ($tq) use ($laneRelations): void {
+                        $tq->with($laneRelations);
+                    },
+                ]);
+            },
             'checkIns',
         ]);
 
@@ -229,14 +245,17 @@ class StaffRepository implements StaffRepositoryInterface
                 'parentTimetableLane.leadStaff',
                 'childTimetableLanes.lane',
                 'childTimetableLanes.leadStaff.checkIns',
-                'childTimetableLanes.fixedStaff',
-                'childTimetableLanes.tasks.assignments.staff',
-                'childTimetableLanes.laneRequests.task',
+                'childTimetableLanes.fixedStaff.checkIns',
+                'childTimetableLanes.activeIncomingDispatches.staff.checkIns',
+                'childTimetableLanes.tasks',
                 'childTimetableLanes.laneRequests.requestedByStaff',
-                'fixedStaff',
-                'tasks.assignments.staff',
+                'fixedStaff.checkIns',
+                'activeIncomingDispatches.staff.checkIns',
+                'activeIncomingDispatches.sourceTimetableLane.lane',
+                'activeOutgoingDispatches.staff',
+                'activeOutgoingDispatches.targetTimetableLane.lane',
                 'tasks.timetableLane.lane',
-                'laneRequests.task',
+                'laneRequests.requestedByStaff',
             ])
             ->get();
     }

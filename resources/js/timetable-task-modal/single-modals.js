@@ -1,279 +1,268 @@
-import {
-    addMinutesToTime,
-    findOverlapsWithLaneTasks,
-    getAllTasks,
-    updateSingleOverlapWarning,
-} from './overlap.js';
+import { checkAndRenderOverlapWarning, ensureEndAfterStart, timeToMinutes } from './overlap.js';
 
 /**
- * 詳細・個別追加・個別編集モーダル制御
+ * 分単位を HH:MM へ整形する
+ *
+ * @param {number} minutes
+ * @returns {string}
  */
-export function createSingleModalsController({ closeAllModals }) {
+function formatMinutes(minutes) {
+    const clamped = Math.max(0, Math.min(minutes, 23 * 60 + 59));
+    const h = String(Math.floor(clamped / 60)).padStart(2, '0');
+    const m = String(clamped % 60).padStart(2, '0');
+    return `${h}:${m}`;
+}
+
+/**
+ * 担当班種別（full_day / time_slot）に応じて定常業務トグルを切り替える
+ *
+ * @param {HTMLElement} formModal
+ */
+function syncRoutineAvailability(formModal) {
+    const laneSelect = formModal.querySelector('#task-form-lane-id');
+    const routineWrap = formModal.querySelector('#task-form-routine-wrap');
+    const routineCheckbox = formModal.querySelector('#task-form-is-routine');
+    const taskTypeHidden = formModal.querySelector('#task-form-task-type-hidden');
+    const noteEl = formModal.querySelector('#task-form-lane-type-note');
+
+    if (!laneSelect || !routineCheckbox || !taskTypeHidden) {
+        return;
+    }
+
+    const selectedOption = laneSelect.options[laneSelect.selectedIndex];
+    const laneType = selectedOption?.dataset?.laneType || 'full_day';
+    const isTimeSlot = laneType === 'time_slot';
+
+    if (isTimeSlot) {
+        routineCheckbox.checked = false;
+        routineCheckbox.disabled = true;
+        taskTypeHidden.value = 'spot';
+        routineWrap?.classList.add('opacity-50', 'cursor-not-allowed');
+        noteEl?.classList.remove('hidden');
+    } else {
+        routineCheckbox.disabled = false;
+        taskTypeHidden.value = routineCheckbox.checked ? 'routine' : 'spot';
+        routineWrap?.classList.remove('opacity-50', 'cursor-not-allowed');
+        noteEl?.classList.add('hidden');
+    }
+}
+
+/**
+ * 統合フォームモーダル（新規作成・編集）と読み取り専用詳細モーダルを初期化する
+ *
+ * @param {{ openModal: (id: string) => void, closeModal: (id: string) => void, getActiveFilterLaneId: () => string }} ctx
+ */
+export function initSingleTaskModals(ctx) {
+    const formModal = document.getElementById('task-form-modal');
     const detailModal = document.getElementById('task-detail-modal');
-    const createModal = document.getElementById('task-create-modal');
-    const editModal = document.getElementById('task-edit-modal');
+    const createBtn = document.getElementById('open-task-create-modal-btn');
 
-    const detailTitle = document.getElementById('detail-task-title');
-    const detailStatusBadge = document.getElementById('detail-task-status-badge');
-    const detailCriticalBadge = document.getElementById('detail-task-critical-badge');
-    const detailLane = document.getElementById('detail-task-lane');
-    const detailTypeBadge = document.getElementById('detail-task-type-badge');
-    const detailTime = document.getElementById('detail-task-time');
-    const detailLocation = document.getElementById('detail-task-location');
-    const detailPeople = document.getElementById('detail-task-people');
-    const detailContent = document.getElementById('detail-task-content');
+    let editingTaskId = null;
 
-    const createLaneBadge = document.getElementById('create-modal-lane-badge');
-    const createLaneIdInput = document.getElementById('create-modal-lane-id');
-    const createTypeSpotRadio = document.getElementById('create-modal-type-spot');
-    const createTypeRoutineRadio = document.getElementById('create-modal-type-routine');
-    const createTitleInput = document.getElementById('create-modal-title');
-    const createStartTimeInput = document.getElementById('create-modal-start-time');
-    const createEndTimeInput = document.getElementById('create-modal-end-time');
-    const createPeopleInput = document.getElementById('create-modal-people');
-    const createAtLeastInput = document.getElementById('create-modal-at-least');
-    const createCriticalInput = document.getElementById('create-modal-critical');
-    const createLocationInput = document.getElementById('create-modal-location');
-    const createStatusSelect = document.getElementById('create-modal-status');
-    const createContentInput = document.getElementById('create-modal-content');
-    const createOverlapWarning = document.getElementById('create-modal-overlap-warning');
+    if (formModal) {
+        const form = formModal.querySelector('#task-form');
+        const methodInput = formModal.querySelector('#task-form-method');
+        const modeInput = formModal.querySelector('#task-form-mode');
+        const editUrlInput = formModal.querySelector('#task-form-edit-url');
+        const modalTitle = formModal.querySelector('#task-form-modal-title');
+        const modalIcon = formModal.querySelector('#task-form-modal-icon');
+        const submitBtn = formModal.querySelector('#task-form-submit-btn');
 
-    const editForm = document.getElementById('task-edit-form');
-    const editLaneBadge = document.getElementById('edit-modal-lane-badge');
-    const editTaskIdInput = document.getElementById('edit-modal-task-id');
-    const editLaneIdInput = document.getElementById('edit-modal-lane-id');
-    const editTypeSpotRadio = document.getElementById('edit-modal-type-spot');
-    const editTypeRoutineRadio = document.getElementById('edit-modal-type-routine');
-    const editTitleInput = document.getElementById('edit-modal-title');
-    const editStartTimeInput = document.getElementById('edit-modal-start-time');
-    const editEndTimeInput = document.getElementById('edit-modal-end-time');
-    const editPeopleInput = document.getElementById('edit-modal-people');
-    const editAtLeastInput = document.getElementById('edit-modal-at-least');
-    const editCriticalInput = document.getElementById('edit-modal-critical');
-    const editLocationInput = document.getElementById('edit-modal-location');
-    const editStatusSelect = document.getElementById('edit-modal-status');
-    const editContentInput = document.getElementById('edit-modal-content');
-    const editOverlapWarning = document.getElementById('edit-modal-overlap-warning');
+        const laneSelect = formModal.querySelector('#task-form-lane-id');
+        const titleInput = formModal.querySelector('#task-form-title');
+        const startInput = formModal.querySelector('#task-form-start-time');
+        const endInput = formModal.querySelector('#task-form-end-time');
+        const peopleInput = formModal.querySelector('#task-form-required-people');
+        const atLeastCheckbox = formModal.querySelector('#task-form-is-at-least');
+        const routineCheckbox = formModal.querySelector('#task-form-is-routine');
+        const taskTypeHidden = formModal.querySelector('#task-form-task-type-hidden');
+        const criticalCheckbox = formModal.querySelector('#task-form-is-critical');
+        const locationInput = formModal.querySelector('#task-form-location');
+        const contentInput = formModal.querySelector('#task-form-content');
 
-    let currentEditingTaskId = null;
+        const applySuggestedStartTime = () => {
+            if (!laneSelect || !startInput || !endInput) {
+                return;
+            }
+            const opt = laneSelect.options[laneSelect.selectedIndex];
+            const suggested = opt?.dataset?.suggestedStart;
+            if (!suggested) {
+                return;
+            }
+            startInput.value = suggested;
+            const sMin = timeToMinutes(suggested);
+            if (sMin !== null) {
+                endInput.value = formatMinutes(sMin + 60);
+            }
+        };
 
-    function closeModals() {
-        detailModal?.classList.add('hidden');
-        createModal?.classList.add('hidden');
-        editModal?.classList.add('hidden');
-        currentEditingTaskId = null;
-    }
+        const openCreateModal = () => {
+            editingTaskId = null;
+            form.action = formModal.dataset.storeUrl || '';
+            methodInput.value = 'POST';
+            modeInput.value = 'create';
+            editUrlInput.value = '';
+            modalTitle.textContent = 'タスクを追加';
+            modalIcon.textContent = '📝';
+            submitBtn.textContent = '登録する';
 
-    function openDetailModal(taskId) {
-        const allTasks = getAllTasks();
-        const task = allTasks.find(t => String(t.id) === String(taskId));
-        if (!task || !detailModal) return;
+            titleInput.value = '';
+            peopleInput.value = '1';
+            atLeastCheckbox.checked = false;
+            routineCheckbox.checked = false;
+            taskTypeHidden.value = 'spot';
+            criticalCheckbox.checked = false;
+            locationInput.value = '';
+            contentInput.value = '';
 
-        closeAllModals();
-
-        if (detailTitle) detailTitle.textContent = task.title;
-        if (detailLane) detailLane.textContent = `${task.lane_icon || '📋'} ${task.lane_name || '担当班'}`;
-        if (detailTypeBadge) {
-            const isRoutine = task.task_type === 'routine';
-            detailTypeBadge.textContent = isRoutine ? '🔄 定常タスク' : '⚡ スポットタスク';
-            detailTypeBadge.className = isRoutine
-                ? 'px-2 py-0.5 rounded text-[11px] font-bold border bg-teal-50 text-teal-800 border-teal-300 shrink-0'
-                : 'px-2 py-0.5 rounded text-[11px] font-bold border bg-amber-50 text-amber-800 border-amber-300 shrink-0';
-        }
-        if (detailTime) detailTime.textContent = `${task.start_time} 〜 ${task.end_time}`;
-        if (detailLocation) detailLocation.textContent = task.location || '（未指定）';
-        if (detailPeople) {
-            detailPeople.textContent = `${task.required_people_count}名${task.is_at_least ? ' 以上' : ''}`;
-        }
-        if (detailContent) {
-            detailContent.textContent = task.content || '作業内容の記載はありません。';
-            if (!task.content) {
-                detailContent.classList.add('italic', 'text-slate-400');
+            const filteredLaneId = ctx.getActiveFilterLaneId();
+            if (filteredLaneId && laneSelect.querySelector(`option[value="${filteredLaneId}"]`)) {
+                laneSelect.value = filteredLaneId;
+                applySuggestedStartTime();
             } else {
-                detailContent.classList.remove('italic', 'text-slate-400');
+                laneSelect.value = '';
+                startInput.value = '09:00';
+                endInput.value = '10:00';
             }
-        }
 
-        if (detailStatusBadge) {
-            detailStatusBadge.textContent = task.status_label || task.status;
-            detailStatusBadge.className = 'px-2 py-0.5 rounded text-xs border font-medium ' + (
-                task.status === 'completed' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-                task.status === 'in_progress' ? 'bg-amber-50 text-amber-800 border-amber-300 font-bold' :
-                task.status === 'cancelled' ? 'bg-slate-100 text-slate-400 border-slate-200 line-through' :
-                'bg-slate-100 text-slate-600 border-slate-200'
-            );
-        }
+            syncRoutineAvailability(formModal);
+            checkAndRenderOverlapWarning(formModal, null);
+            ctx.openModal('task-form-modal');
+        };
 
-        if (detailCriticalBadge) {
-            const defaultNotice = detailCriticalBadge.nextElementSibling;
-            if (task.is_critical) {
-                detailCriticalBadge.classList.remove('hidden');
-                if (defaultNotice) defaultNotice.classList.add('hidden');
-            } else {
-                detailCriticalBadge.classList.add('hidden');
-                if (defaultNotice) defaultNotice.classList.remove('hidden');
+        const openEditModal = (payload) => {
+            editingTaskId = Number(payload.id) || null;
+            form.action = payload.update_url || '';
+            methodInput.value = 'PUT';
+            modeInput.value = 'edit';
+            editUrlInput.value = payload.update_url || '';
+            modalTitle.textContent = 'タスクを編集';
+            modalIcon.textContent = '✏️';
+            submitBtn.textContent = '変更を保存';
+
+            laneSelect.value = String(payload.timetable_lane_id || '');
+            titleInput.value = payload.title || '';
+            startInput.value = payload.start_time || '09:00';
+            endInput.value = payload.end_time || '10:00';
+            peopleInput.value = String(payload.required_people_count || 1);
+            atLeastCheckbox.checked = Boolean(payload.is_at_least);
+            routineCheckbox.checked = payload.task_type === 'routine';
+            taskTypeHidden.value = payload.task_type === 'routine' ? 'routine' : 'spot';
+            criticalCheckbox.checked = Boolean(payload.is_critical);
+            locationInput.value = payload.location || '';
+            contentInput.value = payload.content || '';
+
+            syncRoutineAvailability(formModal);
+            checkAndRenderOverlapWarning(formModal, editingTaskId);
+            ctx.openModal('task-form-modal');
+        };
+
+        createBtn?.addEventListener('click', openCreateModal);
+
+        laneSelect?.addEventListener('change', () => {
+            syncRoutineAvailability(formModal);
+            if (modeInput.value === 'create') {
+                applySuggestedStartTime();
             }
-        }
-
-        const assignLink = document.getElementById('detail-modal-assign-link');
-        if (assignLink && task.timetable_id) {
-            assignLink.href = `/timetables/${task.timetable_id}/assignments?task_id=${task.id}`;
-        }
-
-        detailModal.classList.remove('hidden');
-    }
-
-    function getCreateTaskType() {
-        return createTypeRoutineRadio?.checked ? 'routine' : 'spot';
-    }
-
-    function validateCreateOverlap() {
-        if (!createOverlapWarning || !createLaneIdInput || !createStartTimeInput || !createEndTimeInput) {
-            return false;
-        }
-
-        const laneId = createLaneIdInput.value;
-        const start = createStartTimeInput.value;
-        const end = createEndTimeInput.value;
-        const status = createStatusSelect?.value || 'not_started';
-        const taskType = getCreateTaskType();
-
-        const overlaps = status === 'cancelled'
-            ? { sameTypeMatches: [], differentTypeMatches: [] }
-            : findOverlapsWithLaneTasks(laneId, start, end, null, taskType);
-
-        return updateSingleOverlapWarning(createOverlapWarning, overlaps, {
-            subject: '既存タスク',
-            actionLabel: '登録',
-            taskType,
-        });
-    }
-
-    function openCreateModal(laneId, laneName, laneIcon, suggestedStart, suggestedEnd = null, suggestedTaskType = 'spot') {
-        if (!createModal) return;
-
-        closeAllModals();
-
-        if (createLaneBadge) {
-            createLaneBadge.textContent = `${laneIcon || '📋'} ${laneName || '担当班'}`;
-        }
-        if (createLaneIdInput) createLaneIdInput.value = laneId || '';
-        if (createTypeRoutineRadio && createTypeSpotRadio) {
-            const isRoutine = suggestedTaskType === 'routine';
-            createTypeRoutineRadio.checked = isRoutine;
-            createTypeSpotRadio.checked = !isRoutine;
-        }
-        if (createTitleInput) createTitleInput.value = '';
-        if (createLocationInput) createLocationInput.value = '';
-
-        const sStart = suggestedStart || '08:00';
-        const sEnd = suggestedEnd || addMinutesToTime(sStart, sStart === '08:00' ? 90 : 60);
-        if (createStartTimeInput) createStartTimeInput.value = sStart;
-        if (createEndTimeInput) createEndTimeInput.value = sEnd;
-
-        if (createPeopleInput) createPeopleInput.value = '2';
-        if (createAtLeastInput) createAtLeastInput.checked = false;
-        if (createCriticalInput) createCriticalInput.checked = false;
-        if (createStatusSelect) createStatusSelect.value = 'not_started';
-        if (createContentInput) createContentInput.value = '';
-
-        validateCreateOverlap();
-        createModal.classList.remove('hidden');
-        createTitleInput?.focus();
-    }
-
-    function getEditTaskType() {
-        return editTypeRoutineRadio?.checked ? 'routine' : 'spot';
-    }
-
-    function validateEditOverlap() {
-        if (!editOverlapWarning || !editLaneIdInput || !editStartTimeInput || !editEndTimeInput) {
-            return false;
-        }
-
-        const laneId = editLaneIdInput.value;
-        const start = editStartTimeInput.value;
-        const end = editEndTimeInput.value;
-        const status = editStatusSelect?.value || 'not_started';
-        const taskType = getEditTaskType();
-
-        const overlaps = status === 'cancelled'
-            ? { sameTypeMatches: [], differentTypeMatches: [] }
-            : findOverlapsWithLaneTasks(laneId, start, end, currentEditingTaskId, taskType);
-
-        return updateSingleOverlapWarning(editOverlapWarning, overlaps, {
-            subject: '同一班のタスク',
-            actionLabel: '保存',
-            taskType,
-        });
-    }
-
-    function openEditModal(taskId) {
-        const allTasks = getAllTasks();
-        const task = allTasks.find(t => String(t.id) === String(taskId));
-        if (!task || !editModal) return;
-
-        closeAllModals();
-        currentEditingTaskId = task.id;
-
-        if (editForm) {
-            editForm.action = task.update_url || `/timetable-tasks/${task.id}`;
-        }
-        if (editTaskIdInput) editTaskIdInput.value = task.id;
-        if (editLaneIdInput) editLaneIdInput.value = task.timetable_lane_id;
-        if (editLaneBadge) {
-            editLaneBadge.textContent = `${task.lane_icon || '📋'} ${task.lane_name || '担当班'}`;
-        }
-        if (editTypeRoutineRadio && editTypeSpotRadio) {
-            const isRoutine = task.task_type === 'routine';
-            editTypeRoutineRadio.checked = isRoutine;
-            editTypeSpotRadio.checked = !isRoutine;
-        }
-
-        if (editTitleInput) editTitleInput.value = task.title || '';
-        if (editStartTimeInput) editStartTimeInput.value = task.start_time || '08:00';
-        if (editEndTimeInput) editEndTimeInput.value = task.end_time || '09:30';
-        if (editPeopleInput) editPeopleInput.value = task.required_people_count ?? 2;
-        if (editAtLeastInput) editAtLeastInput.checked = Boolean(task.is_at_least);
-        if (editCriticalInput) editCriticalInput.checked = Boolean(task.is_critical);
-        if (editLocationInput) editLocationInput.value = task.location || '';
-        if (editStatusSelect) editStatusSelect.value = task.status || 'not_started';
-        if (editContentInput) editContentInput.value = task.content || '';
-
-        validateEditOverlap();
-        editModal.classList.remove('hidden');
-        editTitleInput?.focus();
-    }
-
-    function bindEvents() {
-        createModal?.addEventListener('input', (e) => {
-            if (e.target.matches('#create-modal-start-time, #create-modal-end-time')) {
-                validateCreateOverlap();
-            }
-        });
-        createModal?.addEventListener('change', (e) => {
-            if (e.target.matches('#create-modal-status, input[name="task_type"]')) {
-                validateCreateOverlap();
-            }
+            checkAndRenderOverlapWarning(formModal, editingTaskId);
         });
 
-        editModal?.addEventListener('input', (e) => {
-            if (e.target.matches('#edit-modal-start-time, #edit-modal-end-time')) {
-                validateEditOverlap();
-            }
+        routineCheckbox?.addEventListener('change', () => {
+            taskTypeHidden.value = routineCheckbox.checked ? 'routine' : 'spot';
         });
-        editModal?.addEventListener('change', (e) => {
-            if (e.target.matches('#edit-modal-status, input[name="task_type"]')) {
-                validateEditOverlap();
-            }
+
+        startInput?.addEventListener('change', () => {
+            ensureEndAfterStart(startInput, endInput);
+            checkAndRenderOverlapWarning(formModal, editingTaskId);
         });
+
+        endInput?.addEventListener('change', () => {
+            checkAndRenderOverlapWarning(formModal, editingTaskId);
+        });
+
+        document.querySelectorAll('.js-open-task-edit').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const row = btn.closest('.js-task-row');
+                if (!row?.dataset.taskPayload) {
+                    return;
+                }
+                try {
+                    const payload = JSON.parse(row.dataset.taskPayload);
+                    openEditModal(payload);
+                } catch {
+                    // noop
+                }
+            });
+        });
+
+        if (formModal.dataset.reopenOnError === '1') {
+            syncRoutineAvailability(formModal);
+            ctx.openModal('task-form-modal');
+        }
     }
 
-    return {
-        closeModals,
-        openDetailModal,
-        openCreateModal,
-        openEditModal,
-        bindEvents,
-    };
+    if (detailModal) {
+        const openDetailModal = (payload) => {
+            const laneBadge = detailModal.querySelector('#detail-modal-lane-badge');
+            const typeBadge = detailModal.querySelector('#detail-modal-type-badge');
+            const criticalBadge = detailModal.querySelector('#detail-modal-critical-badge');
+            const titleEl = detailModal.querySelector('#detail-modal-title');
+            const timeEl = detailModal.querySelector('#detail-modal-time');
+            const peopleEl = detailModal.querySelector('#detail-modal-people');
+            const locationEl = detailModal.querySelector('#detail-modal-location');
+            const leadLabelEl = detailModal.querySelector('#detail-modal-lead-label');
+            const leadStaffEl = detailModal.querySelector('#detail-modal-lead-staff');
+            const contentEl = detailModal.querySelector('#detail-modal-content');
+
+            if (laneBadge) {
+                const icon = payload.lane_icon ? `${payload.lane_icon} ` : '';
+                const parentPrefix = payload.parent_lane_name ? `${payload.parent_lane_name} > ` : '';
+                laneBadge.textContent = `${parentPrefix}${icon}${payload.lane_name || '担当班'}`;
+            }
+            if (typeBadge) {
+                typeBadge.textContent = `${payload.task_type_icon || ''} ${payload.task_type_short_label || ''}`.trim();
+            }
+            if (criticalBadge) {
+                criticalBadge.classList.toggle('hidden', !payload.is_critical);
+            }
+            if (titleEl) {
+                titleEl.textContent = payload.title || '';
+            }
+            if (timeEl) {
+                timeEl.textContent = `${payload.start_time || '--:--'} 〜 ${payload.end_time || '--:--'}`;
+            }
+            if (peopleEl) {
+                peopleEl.textContent = payload.required_people_label || `${payload.required_people_count || 1}名`;
+            }
+            if (locationEl) {
+                locationEl.textContent = payload.location || '指定なし';
+            }
+            if (leadLabelEl) {
+                leadLabelEl.textContent = payload.lead_role_label || '班責任者';
+            }
+            if (leadStaffEl) {
+                leadStaffEl.textContent = payload.lead_staff_name || '未設定';
+            }
+            if (contentEl) {
+                contentEl.textContent = payload.content || '（作業内容の登録はありません）';
+            }
+
+            ctx.openModal('task-detail-modal');
+        };
+
+        document.querySelectorAll('.js-open-task-detail').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const row = btn.closest('.js-task-row');
+                if (!row?.dataset.taskPayload) {
+                    return;
+                }
+                try {
+                    const payload = JSON.parse(row.dataset.taskPayload);
+                    openDetailModal(payload);
+                } catch {
+                    // noop
+                }
+            });
+        });
+    }
 }

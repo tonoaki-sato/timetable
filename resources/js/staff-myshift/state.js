@@ -29,7 +29,6 @@ export function createMyShiftState() {
     return {
         activeMainTab: 'shift',
         activeLaneFilter: 'all',
-        incompleteOnly: false,
         activeLeaderLaneId: initialLeaderTab ? initialLeaderTab.dataset.leaderLaneTab || null : null,
         activeLeaderReqTabs: new Map(),
         isSyncing: false,

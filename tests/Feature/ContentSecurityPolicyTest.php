@@ -29,7 +29,6 @@ use App\Models\RentalOrder;
 use App\Models\RentalOrderLine;
 use App\Models\SiteBaseMap;
 use App\Models\Staff;
-use App\Models\TaskStaffAssignment;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
@@ -127,21 +126,13 @@ class ContentSecurityPolicyTest extends TestCase
         LaneRequest::create([
             'timetable_id' => $timetable->id,
             'timetable_lane_id' => $lane->id,
-            'timetable_task_id' => $task->id,
-            'staff_id' => $staff->id,
+            'requested_by_staff_id' => $staff->id,
             'request_type' => 'staffing',
             'requested_count' => 1,
             'status' => 'pending',
             'reason' => 'CSP検証要請',
         ]);
-        TaskStaffAssignment::factory()->create([
-            'timetable_task_id' => $task->id,
-            'staff_id' => $staff->id,
-        ]);
-        TaskStaffAssignment::factory()->create([
-            'timetable_task_id' => $routineTask->id,
-            'staff_id' => $staff->id,
-        ]);
+        $lane->fixedStaff()->syncWithoutDetaching([$staff->id]);
         $location = Location::factory()->create();
         LocationSchedule::create([
             'location_id' => $location->id,
@@ -371,8 +362,8 @@ class ContentSecurityPolicyTest extends TestCase
             route('logistics.rentals.index', ['festival_edition_id' => $edition->id]),
             route('timetables.site-maps.editor', $timetable),
             route('timetables.cone-maps.editor', $timetable),
-            route('timetables.lane-timeline', $timetable),
-            route('timetables.staff-timeline', $timetable),
+            route('timetables.tasks.index', $timetable),
+            route('timetables.assignments', $timetable),
             route('staff.index'),
             route('staff.create'),
             route('staff.show', $staff),
@@ -455,17 +446,12 @@ class ContentSecurityPolicyTest extends TestCase
             'content' => 'テントフレーム組み立ておよびウェイト固定。',
         ]);
 
-        TaskStaffAssignment::factory()->create([
-            'timetable_task_id' => $task->id,
-            'staff_id' => $leadStaff->id,
-            'attendance_status' => 'not_started',
-        ]);
+        $lane->fixedStaff()->attach($leadStaff->id);
 
         LaneRequest::create([
             'timetable_id' => $timetable->id,
             'timetable_lane_id' => $lane->id,
-            'timetable_task_id' => $task->id,
-            'staff_id' => $leadStaff->id,
+            'requested_by_staff_id' => $leadStaff->id,
             'request_type' => 'staffing',
             'requested_count' => 2,
             'status' => 'pending',
@@ -514,15 +500,11 @@ class ContentSecurityPolicyTest extends TestCase
             'lead_staff_id' => $leadStaff->id,
         ]);
 
-        $task = TimetableTask::factory()->create([
+        TimetableTask::factory()->create([
             'timetable_id' => $futureTimetable->id,
             'timetable_lane_id' => $lane->id,
         ]);
-
-        TaskStaffAssignment::factory()->create([
-            'timetable_task_id' => $task->id,
-            'staff_id' => $leadStaff->id,
-        ]);
+        $lane->fixedStaff()->attach($leadStaff->id);
 
         $response = $this->get(route('staff.myshift', ['token' => $leadStaff->access_token]));
         $response->assertStatus(200);

@@ -67,23 +67,18 @@ class TimetableLaneTaskCloner
     }
 
     /**
-     * 作業タスクおよびスタッフアサインを複製し、作成件数 [tasks, assignments] を返却
+     * 作業タスクを複製し、作成件数を返却
      *
      * @param  array<int, int>  $laneIdMap
-     * @return array{0: int, 1: int}
      */
     public function cloneTasks(
         Timetable $source,
         Timetable $newTimetable,
         array $laneIdMap,
-        bool $copyTaskAssignments
-    ): array {
+    ): int {
         $tasksCount = 0;
-        $assignmentsCount = 0;
 
-        $sourceTasks = $this->cloneRepository->getTasksWithAssignments($source->id);
-        $assignmentRows = [];
-        $now = now()->format('Y-m-d H:i:s');
+        $sourceTasks = $this->cloneRepository->getTasks($source->id);
 
         foreach ($sourceTasks as $sourceTask) {
             $newLaneId = $sourceTask->timetable_lane_id ? ($laneIdMap[$sourceTask->timetable_lane_id] ?? null) : null;
@@ -91,7 +86,7 @@ class TimetableLaneTaskCloner
                 continue;
             }
 
-            $newTask = $this->cloneRepository->createTimetableTask([
+            $this->cloneRepository->createTimetableTask([
                 'timetable_id' => $newTimetable->id,
                 'timetable_lane_id' => $newLaneId,
                 'task_type' => $sourceTask->task_type_enum->value,
@@ -103,32 +98,10 @@ class TimetableLaneTaskCloner
                 'required_people_count' => $sourceTask->required_people_count,
                 'is_at_least' => $sourceTask->is_at_least,
                 'is_critical' => $sourceTask->is_critical,
-                'status' => 'not_started',
             ]);
             $tasksCount++;
-
-            if ($copyTaskAssignments) {
-                foreach ($sourceTask->assignments as $assignment) {
-                    if ($assignment->attendance_status === 'absent') {
-                        continue;
-                    }
-
-                    $assignmentRows[] = [
-                        'timetable_task_id' => $newTask->id,
-                        'staff_id' => $assignment->staff_id,
-                        'role_description' => $assignment->role_description,
-                        'attendance_status' => 'assigned',
-                        'notes' => $assignment->notes,
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ];
-                    $assignmentsCount++;
-                }
-            }
         }
 
-        $this->cloneRepository->insertTaskAssignments($assignmentRows);
-
-        return [$tasksCount, $assignmentsCount];
+        return $tasksCount;
     }
 }

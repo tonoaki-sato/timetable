@@ -169,6 +169,11 @@
                                         title="クリックして詳細・利用状況を表示">
                                         {{ $lane->name }}
                                     </button>
+                                    @if($lane->is_headquarters)
+                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-600 text-white">
+                                            🏛️ 本部
+                                        </span>
+                                    @endif
                                     @if(!$lane->is_active)
                                         <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200">
                                             無効
@@ -258,6 +263,7 @@
                         <span id="detail-lane-badge-name">班名</span>
                     </span>
                     <span id="detail-lane-type" class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border"></span>
+                    <span id="detail-lane-hq-badge" class="hidden inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-600 text-white">🏛️ 本部（応援元）</span>
                     <span id="detail-lane-status" class="px-2 py-0.5 rounded-full text-[11px] font-bold"></span>
                 </div>
                 <div class="text-[11px] text-slate-500 font-mono">
@@ -412,14 +418,24 @@
                     class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
             </div>
 
-            <!-- 有効状態 -->
-            <div class="pt-1">
-                <label class="inline-flex items-center space-x-2 cursor-pointer select-none">
-                    <input type="hidden" name="is_active" value="0">
-                    <input type="checkbox" id="lane-form-is-active" name="is_active" value="1" checked
-                        class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 h-4 w-4">
-                    <span class="font-bold text-slate-700">有効な担当班として新規運行日の候補に表示する</span>
-                </label>
+            <!-- 本部フラグ・有効状態 -->
+            <div class="pt-1 space-y-2">
+                <div>
+                    <label class="inline-flex items-center space-x-2 cursor-pointer select-none">
+                        <input type="hidden" name="is_headquarters" value="0">
+                        <input type="checkbox" id="lane-form-is-headquarters" name="is_headquarters" value="1"
+                            class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 h-4 w-4">
+                        <span class="font-bold text-slate-700">🏛️ 本部（他班への応援メンバー供給元）</span>
+                    </label>
+                </div>
+                <div>
+                    <label class="inline-flex items-center space-x-2 cursor-pointer select-none">
+                        <input type="hidden" name="is_active" value="0">
+                        <input type="checkbox" id="lane-form-is-active" name="is_active" value="1" checked
+                            class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 h-4 w-4">
+                        <span class="font-bold text-slate-700">有効な担当班として新規運行日の候補に表示する</span>
+                    </label>
+                </div>
             </div>
 
             <div class="flex items-center justify-end space-x-2 pt-3 border-t border-slate-100">

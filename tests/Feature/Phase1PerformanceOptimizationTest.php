@@ -19,7 +19,6 @@ use App\Models\Schedule;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Staff;
-use App\Models\TaskStaffAssignment;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
@@ -28,11 +27,10 @@ use App\Repositories\Contracts\EquipmentRepositoryInterface;
 use App\Repositories\Contracts\LayoutAreaRepositoryInterface;
 use App\Repositories\Contracts\TimetableLaneRepositoryInterface;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
-use App\Repositories\Contracts\TimetableTaskRepositoryInterface;
 use App\Services\FeatureSettingService;
 use App\Services\GlobalDashboardService;
 use App\Services\SiteMapPdfExporterService;
-use App\Services\StaffAllocationService;
+use App\Services\TimetableLaneDispatchService;
 use App\Support\NavigationCache;
 use App\View\Components\TimetableContextBar;
 use Database\Seeders\SiteMapIconDefinitionSeeder;
@@ -47,77 +45,29 @@ class Phase1PerformanceOptimizationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_staff_allocation_and_conflict_queries_do_not_trigger_n_plus_one(): void
+    public function test_assignment_workspace_view_data_does_not_trigger_n_plus_one(): void
     {
         $timetable = Timetable::factory()->create(['status' => 'active']);
-        $targetMaster = Lane::factory()->create(['name' => '対象班']);
+        $hqMaster = Lane::factory()->headquarters()->create(['name' => '本部']);
         $otherMaster = Lane::factory()->create(['name' => '他班']);
-        $targetLane = TimetableLane::factory()->create(['timetable_id' => $timetable->id, 'lane_id' => $targetMaster->id]);
+        $hqLane = TimetableLane::factory()->create(['timetable_id' => $timetable->id, 'lane_id' => $hqMaster->id]);
         $otherLane = TimetableLane::factory()->create(['timetable_id' => $timetable->id, 'lane_id' => $otherMaster->id]);
 
-        $targetTask = TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $targetLane->id,
-            'start_time' => '10:00:00',
-            'end_time' => '12:00:00',
-            'required_people_count' => 2,
-        ]);
-
-        // 他班の定員超過タスク（必要1名に対して複数名アサイン）
-        $surplusTask = TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $otherLane->id,
-            'start_time' => '10:30:00',
-            'end_time' => '11:30:00',
-            'required_people_count' => 1,
-            'is_at_least' => false,
-        ]);
-
         $staffList = Staff::factory()->count(10)->create(['is_active' => true]);
-        foreach ($staffList as $staff) {
-            TaskStaffAssignment::factory()->create([
-                'timetable_task_id' => $surplusTask->id,
-                'staff_id' => $staff->id,
-                'attendance_status' => 'assigned',
-            ]);
-        }
+        $hqLane->fixedStaff()->attach($staffList->take(5)->pluck('id')->all());
+        $otherLane->fixedStaff()->attach($staffList->skip(5)->pluck('id')->all());
 
-        // getConflictingTasksForStaff が timetableLane.lane を事前ロードしており presenter()->laneNameLabel() 参照で N+1 が起きないこと
-        $taskRepository = app(TimetableTaskRepositoryInterface::class);
-        DB::flushQueryLog();
-        DB::enableQueryLog();
-        $conflicts = $taskRepository->getConflictingTasksForStaff($targetTask, $staffList->first()->id);
-        foreach ($conflicts as $c) {
-            $this->assertSame('他班', $c->presenter()->laneNameLabel());
-        }
-        $conflictQueries = DB::getQueryLog();
-        DB::disableQueryLog();
-        $this->assertLessThanOrEqual(4, count($conflictQueries));
-
-        // getPrioritizedStaffForTask がスタッフ人数に比例しない定数クエリ数(O(1))で実行され、余剰判定が正確であること
-        $allocationService = app(StaffAllocationService::class);
+        /** @var TimetableLaneDispatchService $dispatchService */
+        $dispatchService = app(TimetableLaneDispatchService::class);
 
         DB::flushQueryLog();
         DB::enableQueryLog();
-        $prioritized2 = $allocationService->getPrioritizedStaffForTask($targetTask, new EloquentCollection($staffList->take(2)->all()));
-        $queriesFor2 = DB::getQueryLog();
+        $viewData = $dispatchService->getAssignmentWorkspaceViewData($timetable);
+        $queries = DB::getQueryLog();
         DB::disableQueryLog();
 
-        $freshTask = TimetableTask::findOrFail($targetTask->id);
-        $freshStaff10 = Staff::whereIn('id', $staffList->pluck('id'))->get();
-
-        DB::flushQueryLog();
-        DB::enableQueryLog();
-        $prioritized = $allocationService->getPrioritizedStaffForTask($freshTask, $freshStaff10);
-        $allocationQueries = DB::getQueryLog();
-        DB::disableQueryLog();
-
-        $this->assertCount(2, $prioritized2);
-        $this->assertCount(10, $prioritized);
-        $this->assertTrue($prioritized->every(fn (Staff $s): bool => (bool) $s->is_surplus_fixed && $s->surplus_type === 'over_capacity'));
-        // lanesマスター正規化（timetableLane.laneの定数O(1)事前ロード+2クエリ）を含め定数クエリ数であること
-        $this->assertLessThanOrEqual(12, count($allocationQueries));
-        $this->assertSame(count($queriesFor2), count($allocationQueries));
+        $this->assertSame(10, $viewData['totalAssignedUniqueStaffCount']);
+        $this->assertLessThanOrEqual(15, count($queries));
     }
 
     public function test_timetable_context_bar_uses_counts_without_lazy_loading_full_collections(): void
@@ -304,8 +254,8 @@ class Phase1PerformanceOptimizationTest extends TestCase
         // CloneTimetableAction のバルクインサートがJSONメタデータ含め正確に複製すること
         $user = User::factory()->create(['role' => 'admin', 'is_active' => true]);
         $staff = Staff::factory()->create();
-        $task = TimetableTask::factory()->create(['timetable_id' => $timetable->id, 'timetable_lane_id' => $lane1->id]);
-        TaskStaffAssignment::factory()->create(['timetable_task_id' => $task->id, 'staff_id' => $staff->id]);
+        TimetableTask::factory()->create(['timetable_id' => $timetable->id, 'timetable_lane_id' => $lane1->id]);
+        $lane1->fixedStaff()->attach($staff->id);
         $locType = LocationType::create([
             'name' => 'clone_loc',
             'label' => '複製拠点',
@@ -370,7 +320,6 @@ class Phase1PerformanceOptimizationTest extends TestCase
                 copyLanes: true,
                 copyLaneStaff: true,
                 copyTasks: true,
-                copyTaskAssignments: true,
                 copySiteLayouts: true,
             ),
             $user
@@ -378,7 +327,7 @@ class Phase1PerformanceOptimizationTest extends TestCase
 
         $clonedPlacement = SiteMapPlacement::where('timetable_id', $result['timetable']->id)->firstOrFail();
         $this->assertSame(['note' => '角地', 'power' => true], $clonedPlacement->meta_data);
-        $this->assertSame(1, $result['counts']['assignments']);
+        $this->assertSame(1, $result['counts']['tasks']);
         $this->assertSame(1, $result['counts']['placements']);
     }
 

@@ -7,7 +7,7 @@ import {
 } from './filters.js';
 
 /**
- * 現場マイタイムテーブル 非同期操作・イベント委譲（出勤受付・進捗更新・申請送信）
+ * 現場マイタイムテーブル 非同期操作・イベント委譲（出勤受付・申請送信）
  */
 function initCheckInHandler(state, fetchRealtimeTimeline) {
     const checkInBtn = document.getElementById('checkInBtn');
@@ -61,7 +61,7 @@ function initCheckInHandler(state, fetchRealtimeTimeline) {
             }
         } catch (err) {
             console.error('Checkin error:', err);
-            state.showToast('通信エラーが発生しました。電波の良い場所で再度お試しください。', true);
+            state.showToast('通信エラーが発生しました。電波の良い場所でお試しください。', true);
             checkInBtn.disabled = false;
             checkInBtn.innerHTML = originalHtml;
         }
@@ -71,7 +71,7 @@ function initCheckInHandler(state, fetchRealtimeTimeline) {
 export function initMyShiftActions(state, { fetchRealtimeTimeline }) {
     initCheckInHandler(state, fetchRealtimeTimeline);
 
-    document.addEventListener('click', async (e) => {
+    document.addEventListener('click', (e) => {
         const mainTabBtn = e.target.closest('.myshiftMainTabBtn');
         if (mainTabBtn) {
             applyMainTab(state, mainTabBtn.dataset.mainTab || 'shift');
@@ -85,15 +85,8 @@ export function initMyShiftActions(state, { fetchRealtimeTimeline }) {
             return;
         }
 
-        if (e.target.closest('#myshiftIncompleteToggle')) {
-            state.incompleteOnly = !state.incompleteOnly;
-            applyTimelineFilters(state);
-            return;
-        }
-
         if (e.target.closest('#myshiftResetFiltersBtn')) {
             state.activeLaneFilter = 'all';
-            state.incompleteOnly = false;
             applyTimelineFilters(state);
             return;
         }
@@ -130,88 +123,6 @@ export function initMyShiftActions(state, { fetchRealtimeTimeline }) {
                     icon.classList.toggle('rotate-180', willOpen);
                 }
             }
-            return;
-        }
-
-        const statusBtn = e.target.closest('.assignmentStatusBtn');
-        if (statusBtn) {
-            const endpoint = statusBtn.dataset.endpoint;
-            const status = statusBtn.dataset.status;
-            if (!endpoint || !status) {
-                return;
-            }
-
-            statusBtn.disabled = true;
-            const originalHtml = statusBtn.innerHTML;
-            statusBtn.innerHTML = '<span>⏳</span>';
-
-            try {
-                const response = await fetch(endpoint, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': getCsrfToken(),
-                        Accept: 'application/json',
-                    },
-                    body: JSON.stringify({ status }),
-                });
-
-                if (response.ok) {
-                    const data = await response.json().catch(() => ({}));
-                    await fetchRealtimeTimeline({ skipLeaderPanelIfFocused: false });
-                    state.showToast(`作業進捗を「${data.status_label || '更新済'}」にしました`);
-                } else {
-                    const err = await response.json().catch(() => ({}));
-                    state.showToast(err.message || 'ステータスの更新に失敗しました。', true);
-                    statusBtn.disabled = false;
-                    statusBtn.innerHTML = originalHtml;
-                }
-            } catch (err) {
-                console.error('Status update error:', err);
-                state.showToast('通信エラーが発生しました。電波の良い場所でお試しください。', true);
-                statusBtn.disabled = false;
-                statusBtn.innerHTML = originalHtml;
-            }
-        }
-    });
-
-    document.addEventListener('change', async (e) => {
-        const select = e.target;
-        if (!select || !select.matches('select[data-leader-task-select]')) {
-            return;
-        }
-
-        const endpoint = select.dataset.endpoint;
-        if (!endpoint) {
-            return;
-        }
-
-        select.disabled = true;
-
-        try {
-            const response = await fetch(endpoint, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': getCsrfToken(),
-                    Accept: 'application/json',
-                },
-                body: JSON.stringify({ status: select.value }),
-            });
-
-            if (response.ok) {
-                const data = await response.json().catch(() => ({}));
-                await fetchRealtimeTimeline({ skipLeaderPanelIfFocused: false });
-                state.showToast(`班タスクの進捗を「${data.status_label || '更新済'}」に更新しました`);
-            } else {
-                const err = await response.json().catch(() => ({}));
-                state.showToast(err.message || '班タスクの更新に失敗しました。', true);
-                select.disabled = false;
-            }
-        } catch (err) {
-            console.error('Leader task update error:', err);
-            state.showToast('通信エラーが発生しました。', true);
-            select.disabled = false;
         }
     });
 

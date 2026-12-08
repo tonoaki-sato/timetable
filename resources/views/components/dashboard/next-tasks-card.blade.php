@@ -72,19 +72,9 @@
                             📍 {{ $task->location ?: '現場各所' }}
                         </span>
 
-                        @if ($task->required_people_count > 0 && ! $task->is_satisfied)
-                            <span class="shrink-0 font-bold px-1.5 py-0.5 bg-red-50 text-red-700 border border-red-200 rounded text-[10px]">
-                                ⚠️ {{ $task->assigned_count }}/{{ $task->presenter()->requiredPeopleLabel() }} (不足{{ $task->shortage_count }}名)
-                            </span>
-                        @elseif ($task->required_people_count > 0)
-                            <span class="shrink-0 font-medium px-1.5 py-0.5 bg-white text-slate-600 border border-slate-200 rounded text-[10px]">
-                                👥 {{ $task->assigned_count }}/{{ $task->presenter()->requiredPeopleLabel() }}配置済
-                            </span>
-                        @else
-                            <span class="shrink-0 font-medium px-1.5 py-0.5 bg-white text-slate-600 border border-slate-200 rounded text-[10px]">
-                                👥 {{ $task->assigned_count }}名配置済
-                            </span>
-                        @endif
+                        <span class="shrink-0 font-bold px-1.5 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded text-[10px]">
+                            👥 必要 {{ $task->presenter()->requiredPeopleLabel() }}
+                        </span>
                     </div>
                 </div>
             @endforeach

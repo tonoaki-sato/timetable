@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\TimetableTaskStatus;
 use App\Enums\TimetableTaskType;
+use App\Models\TimetableLane;
 use App\Models\TimetableTask;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -20,19 +20,23 @@ class StoreTimetableTaskRequest extends FormRequest
     }
 
     /**
-     * 入力値の前処理（チェックボックスのboolean化・初期値補完）
+     * 入力値の前処理（チェックボックスのboolean化・個別時間帯スポット正規化）
      */
     protected function prepareForValidation(): void
     {
+        $taskType = $this->input('task_type') ?: TimetableTaskType::Spot->value;
+        $laneId = $this->integer('timetable_lane_id');
+        if ($laneId > 0) {
+            $lane = TimetableLane::with('lane')->find($laneId);
+            if ($lane !== null && $lane->isTimeSlot()) {
+                $taskType = TimetableTaskType::Spot->value;
+            }
+        }
+
         $this->merge([
-            'task_type' => $this->input('task_type') ?: TimetableTaskType::Spot->value,
+            'task_type' => $taskType,
             'is_at_least' => $this->boolean('is_at_least'),
             'is_critical' => $this->boolean('is_critical'),
-            'status' => $this->input('status') ?: 'not_started',
-            'auto_assign_lead' => $this->has('auto_assign_lead')
-                ? $this->boolean('auto_assign_lead')
-                : true,
-            'force_assign' => $this->boolean('force_assign'),
         ]);
     }
 
@@ -53,9 +57,6 @@ class StoreTimetableTaskRequest extends FormRequest
                 Rule::exists('timetable_lanes', 'id')->where('timetable_id', $timetableId),
             ],
             'task_type' => ['required', 'string', Rule::in(TimetableTaskType::values())],
-            'auto_assign_lead' => ['required', 'boolean'],
-            'assign_staff_id' => ['nullable', 'integer', 'exists:staff,id'],
-            'force_assign' => ['nullable', 'boolean'],
             'title' => ['required', 'string', 'max:255'],
             'content' => ['nullable', 'string', 'max:5000'],
             'location' => ['nullable', 'string', 'max:255'],
@@ -64,7 +65,6 @@ class StoreTimetableTaskRequest extends FormRequest
             'required_people_count' => ['required', 'integer', 'min:0', 'max:999'],
             'is_at_least' => ['required', 'boolean'],
             'is_critical' => ['required', 'boolean'],
-            'status' => ['required', 'string', Rule::in(TimetableTaskStatus::values())],
         ];
     }
 
@@ -79,7 +79,6 @@ class StoreTimetableTaskRequest extends FormRequest
             'timetable_id' => '対象タイムテーブル',
             'timetable_lane_id' => '担当班',
             'task_type' => 'タスク種別',
-            'assign_staff_id' => '初期アサインスタッフ',
             'title' => '作業タスク名',
             'content' => '作業内容・手順指示',
             'location' => '実施場所',
@@ -88,7 +87,6 @@ class StoreTimetableTaskRequest extends FormRequest
             'required_people_count' => '必要人員数',
             'is_at_least' => '〇〇名以上フラグ',
             'is_critical' => '最優先フラグ',
-            'status' => '進行ステータス',
         ];
     }
 }

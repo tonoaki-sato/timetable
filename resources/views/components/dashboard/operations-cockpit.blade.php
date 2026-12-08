@@ -10,9 +10,6 @@
     $checkedInGoza = (int) ($goza['checked_in_count'] ?? 0);
     $unpaidGoza = (int) ($goza['unpaid_all_count'] ?? 0);
     $unreturnedGoza = (int) ($goza['unreturned_apps_count'] ?? 0);
-    $taskProgressRate = $operations->totalTasks > 0
-        ? (int) round(($operations->completedTasks / $operations->totalTasks) * 100)
-        : 0;
 @endphp
 
 <div id="dashboard-realtime-root"
@@ -32,7 +29,7 @@
         <!-- 1. 当日リアルタイム4大KPIストリップ -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
             <!-- スタッフ到着率 -->
-            <a href="{{ route('timetables.staff-timeline', $tt) }}" class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3 hover:border-emerald-400 transition flex flex-col justify-between">
+            <a href="{{ route('timetables.assignments', $tt) }}" class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3 hover:border-emerald-400 transition flex flex-col justify-between">
                 <div class="flex items-center justify-between text-[11px] font-bold text-slate-500">
                     <span>📍 スタッフ現場到着</span>
                     <span class="font-mono text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded text-[10px]">
@@ -44,30 +41,30 @@
                         <span id="ops-staff-checkedin-count">{{ $operations->checkedInStaffCount }}</span>
                         <span class="text-xs font-normal text-slate-500">/ <span id="ops-staff-assigned-count">{{ $operations->assignedStaffCount }}</span>名</span>
                     </div>
-                    <span class="text-[10px] font-bold text-emerald-700">タイムライン →</span>
+                    <span class="text-[10px] font-bold text-emerald-700">班別配置 →</span>
                 </div>
                 <div class="mt-1.5 w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
                     <div id="ops-staff-checkin-bar" class="progress-bar-fill h-full bg-emerald-500 rounded-full" data-percent="{{ $operations->staffCheckInRate }}"></div>
                 </div>
             </a>
 
-            <!-- 本日のタスク進捗 -->
+            <!-- 本日の予定タスク ＆ 本部応援状況 -->
             <a href="{{ route('timetable.index', ['timetable_id' => $tt->id]) }}" class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3 hover:border-indigo-400 transition flex flex-col justify-between">
                 <div class="flex items-center justify-between text-[11px] font-bold text-slate-500">
-                    <span>⚡ NOW / タスク進行</span>
+                    <span>⚡ NOW / 運行タスク</span>
                     <span class="font-mono text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.2 rounded text-[10px]">
                         進行中 <span id="ops-now-tasks-count">{{ $operations->nowTasks->count() }}</span>件
                     </span>
                 </div>
                 <div class="mt-1 flex items-baseline justify-between">
                     <div class="text-lg font-black text-slate-900 font-mono">
-                        {{ $operations->completedTasks }}
-                        <span class="text-xs font-normal text-slate-500">/ {{ $operations->totalTasks }}件完了</span>
+                        {{ $operations->totalTasks }}
+                        <span class="text-xs font-normal text-slate-500">件予定</span>
                     </div>
                     <span class="text-[10px] font-bold text-indigo-700">進行表 →</span>
                 </div>
-                <div class="mt-1.5 w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
-                    <div class="progress-bar-fill h-full bg-indigo-600 rounded-full" data-percent="{{ $taskProgressRate }}"></div>
+                <div class="mt-1 text-[10px] text-slate-500 truncate">
+                    本部応援派遣中: <strong class="text-amber-700 font-mono">{{ $operations->activeDispatchesCount }}名</strong>
                 </div>
             </a>
 
@@ -150,7 +147,7 @@
                     </div>
                     <div class="space-y-1.5 max-h-60 overflow-y-auto pr-0.5">
                         @forelse($operations->nowTasks as $task)
-                            <a href="{{ route('timetables.assignments', [$tt, 'task_id' => $task->id]) }}"
+                            <a href="{{ route('timetables.tasks.index', ['timetable' => $tt, 'lane_id' => $task->timetable_lane_id]) . '#task-' . $task->id }}"
                                 class="block p-2 rounded-lg border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40 transition text-xs space-y-1">
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="font-mono font-bold text-[11px] text-indigo-700">
@@ -163,8 +160,8 @@
                                 <div class="font-bold text-slate-900 truncate">{{ $task->title }}</div>
                                 <div class="flex items-center justify-between text-[10px] text-slate-500">
                                     <span>📍 {{ $task->location ?: '場所未設定' }}</span>
-                                    <span class="font-mono {{ $task->is_satisfied ? 'text-emerald-700 font-bold' : 'text-amber-700 font-bold' }}">
-                                        👥 {{ $task->assigned_count }}/{{ $task->required_people_count }}名
+                                    <span class="font-mono text-indigo-700 font-bold">
+                                        👥 必要 {{ $task->presenter()->requiredPeopleLabel() }}
                                     </span>
                                 </div>
                             </a>
@@ -185,7 +182,7 @@
                     </div>
                     <div class="space-y-1.5 max-h-48 overflow-y-auto pr-0.5">
                         @forelse($operations->nextTasks as $task)
-                            <a href="{{ route('timetables.assignments', [$tt, 'task_id' => $task->id]) }}"
+                            <a href="{{ route('timetables.tasks.index', ['timetable' => $tt, 'lane_id' => $task->timetable_lane_id]) . '#task-' . $task->id }}"
                                 class="flex items-center justify-between gap-2 p-2 rounded-lg border border-slate-200 hover:border-indigo-300 bg-slate-50/60 text-xs transition">
                                 <div class="min-w-0">
                                     <div class="font-bold text-slate-800 truncate">{{ $task->title }}</div>
@@ -193,8 +190,8 @@
                                 </div>
                                 <div class="text-right shrink-0 font-mono">
                                     <div class="text-[11px] font-bold text-indigo-700">{{ substr((string) $task->start_time, 0, 5) }}〜</div>
-                                    <div class="text-[10px] {{ $task->is_satisfied ? 'text-emerald-700' : 'text-amber-700 font-bold' }}">
-                                        {{ $task->assigned_count }}/{{ $task->required_people_count }}名
+                                    <div class="text-[10px] text-indigo-700 font-bold">
+                                        必要 {{ $task->presenter()->requiredPeopleLabel() }}
                                     </div>
                                 </div>
                             </a>
@@ -338,9 +335,9 @@
                             <span>⏱️ 当日進行表マトリクス</span>
                             <span>→</span>
                         </a>
-                        <a href="{{ route('timetables.staff-timeline', $tt) }}"
+                        <a href="{{ route('timetables.assignments', ['timetable' => $tt, 'tab' => 'dispatch']) }}"
                             class="flex items-center justify-between p-2 rounded-lg bg-slate-50 hover:bg-indigo-50 border border-slate-200 font-bold text-slate-800 transition">
-                            <span>👥 スタッフ動態調整</span>
+                            <span>🚐 班別配置・本部応援</span>
                             <span>→</span>
                         </a>
                         <a href="{{ route('timetables.goza.checkin.index', $tt) }}"

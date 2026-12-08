@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\TimetableTaskStatus;
 use App\Enums\TimetableTaskType;
+use App\Models\TimetableLane;
 use App\Models\TimetableTask;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -33,11 +33,22 @@ class UpdateTimetableTaskRequest extends FormRequest
             ? $task->task_type_enum->value
             : TimetableTaskType::Spot->value;
 
+        $taskType = $this->input('task_type') ?: $fallbackType;
+        $laneId = $this->filled('timetable_lane_id')
+            ? $this->integer('timetable_lane_id')
+            : ($task instanceof TimetableTask ? (int) $task->timetable_lane_id : 0);
+
+        if ($laneId > 0) {
+            $lane = TimetableLane::with('lane')->find($laneId);
+            if ($lane !== null && $lane->isTimeSlot()) {
+                $taskType = TimetableTaskType::Spot->value;
+            }
+        }
+
         $this->merge([
-            'task_type' => $this->input('task_type') ?: $fallbackType,
+            'task_type' => $taskType,
             'is_at_least' => $this->boolean('is_at_least'),
             'is_critical' => $this->boolean('is_critical'),
-            'status' => $this->input('status', 'not_started'),
         ]);
     }
 
@@ -48,7 +59,16 @@ class UpdateTimetableTaskRequest extends FormRequest
      */
     public function rules(): array
     {
+        $task = $this->route('task');
+        $timetableId = $task instanceof TimetableTask ? (int) $task->timetable_id : 0;
+
         return [
+            'timetable_lane_id' => [
+                'sometimes',
+                'required',
+                'integer',
+                Rule::exists('timetable_lanes', 'id')->where('timetable_id', $timetableId),
+            ],
             'task_type' => ['required', 'string', Rule::in(TimetableTaskType::values())],
             'title' => ['required', 'string', 'max:255'],
             'location' => ['nullable', 'string', 'max:255'],
@@ -57,7 +77,6 @@ class UpdateTimetableTaskRequest extends FormRequest
             'required_people_count' => ['required', 'integer', 'min:0', 'max:999'],
             'is_at_least' => ['required', 'boolean'],
             'is_critical' => ['required', 'boolean'],
-            'status' => ['required', 'string', Rule::in(TimetableTaskStatus::values())],
             'content' => ['nullable', 'string', 'max:5000'],
         ];
     }
@@ -70,6 +89,7 @@ class UpdateTimetableTaskRequest extends FormRequest
     public function attributes(): array
     {
         return [
+            'timetable_lane_id' => '担当班',
             'task_type' => 'タスク種別',
             'title' => '作業タスク名',
             'location' => '実施場所',
@@ -78,7 +98,6 @@ class UpdateTimetableTaskRequest extends FormRequest
             'required_people_count' => '必要人員数',
             'is_at_least' => '〇〇名以上フラグ',
             'is_critical' => '最優先フラグ',
-            'status' => '進行ステータス',
             'content' => '作業内容・手順指示',
         ];
     }

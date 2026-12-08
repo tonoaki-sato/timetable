@@ -135,11 +135,11 @@
                         [{{ $critTask->timetableLane?->name ?? '班' }}] {{ $critTask->title }}
                     </div>
                     <div class="text-[10px] text-slate-500 font-mono">
-                        {{ substr($critTask->start_time, 0, 5) }}〜{{ substr($critTask->end_time, 0, 5) }} / 必要: {{ $critTask->required_people_count }}名
+                        {{ substr($critTask->start_time, 0, 5) }}〜{{ substr($critTask->end_time, 0, 5) }} / 必要: {{ $critTask->presenter()->requiredPeopleLabel() }}
                     </div>
                 </div>
-                <span class="text-[9px] px-1.5 py-0.2 rounded font-bold shrink-0 {{ $critTask->status === 'completed' ? 'bg-emerald-100 text-emerald-800' : ($critTask->status === 'in_progress' ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-100 text-slate-600') }}">
-                    {{ $critTask->presenter()->statusLabel() }}
+                <span class="text-[9px] px-1.5 py-0.2 rounded font-bold shrink-0 {{ $critTask->presenter()->taskTypeBadgeClass() }}">
+                    {{ $critTask->presenter()->taskTypeIcon() }} {{ $critTask->presenter()->taskTypeShortLabel() }}
                 </span>
             </div>
             @endforeach

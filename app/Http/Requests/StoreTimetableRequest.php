@@ -41,7 +41,6 @@ class StoreTimetableRequest extends FormRequest
             'copy_lanes',
             'copy_lane_staff',
             'copy_tasks',
-            'copy_task_assignments',
             'copy_site_layouts',
         ] as $copyFlag) {
             if ($this->has($copyFlag)) {
@@ -81,7 +80,6 @@ class StoreTimetableRequest extends FormRequest
             'copy_lanes' => ['nullable', 'boolean'],
             'copy_lane_staff' => ['nullable', 'boolean'],
             'copy_tasks' => ['nullable', 'boolean'],
-            'copy_task_assignments' => ['nullable', 'boolean'],
             'copy_site_layouts' => ['nullable', 'boolean'],
         ];
     }

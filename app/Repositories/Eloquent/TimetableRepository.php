@@ -3,8 +3,8 @@
 namespace App\Repositories\Eloquent;
 
 use App\Models\LaneRequest;
-use App\Models\TaskStaffAssignment;
 use App\Models\Timetable;
+use App\Models\TimetableLaneDispatch;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
 use App\Support\NavigationCache;
 use Carbon\Carbon;
@@ -144,11 +144,18 @@ class TimetableRepository implements TimetableRepositoryInterface
         return Timetable::with([
             'creator',
             'timetableLanes' => function ($q): void {
-                $q->ordered()->with(['lane', 'leadStaff', 'fixedStaff', 'parentTimetableLane.lane', 'childTimetableLanes.lane']);
+                $q->ordered()->with([
+                    'lane',
+                    'leadStaff',
+                    'fixedStaff',
+                    'parentTimetableLane.lane',
+                    'childTimetableLanes.lane',
+                    'activeIncomingDispatches.staff',
+                ]);
             },
             'tasks' => function ($q): void {
                 $q->orderBy('start_time', 'asc')
-                    ->with(['timetableLane.lane', 'assignments.staff']);
+                    ->with(['timetableLane.lane']);
             },
         ])->withCount([
             'layoutItems',
@@ -185,23 +192,20 @@ class TimetableRepository implements TimetableRepositoryInterface
     public function delete(Timetable $timetable): bool
     {
         return DB::transaction(function () use ($timetable): bool {
-            $taskIds = $timetable->tasks()->pluck('id');
-
-            if ($taskIds->isNotEmpty()) {
-                TaskStaffAssignment::whereIn('timetable_task_id', $taskIds)->delete();
-            }
-
             // タスクを削除（これにより timetable_lanes.id への RESTRICT 外部キー制約が解除される）
             $timetable->tasks()->delete();
+
+            // 一時応援派遣履歴を削除
+            TimetableLaneDispatch::where('timetable_id', $timetable->id)->delete();
+
+            // レーンリクエストを削除
+            LaneRequest::where('timetable_id', $timetable->id)->delete();
 
             // 日別担当班編成の固定スタッフ紐付けおよび編成本体を削除
             foreach ($timetable->timetableLanes as $timetableLane) {
                 $timetableLane->fixedStaff()->detach();
                 $timetableLane->delete();
             }
-
-            // レーンリクエストを削除
-            LaneRequest::where('timetable_id', $timetable->id)->delete();
 
             // タイムテーブル本体を削除
             $deleted = (bool) $timetable->delete();
@@ -219,14 +223,18 @@ class TimetableRepository implements TimetableRepositoryInterface
     {
         return $timetable->load([
             'timetableLanes' => function ($query): void {
-                $query->ordered();
+                $query->ordered()->with([
+                    'lane',
+                    'leadStaff',
+                    'fixedStaff',
+                    'parentTimetableLane.lane',
+                    'childTimetableLanes.lane',
+                    'activeIncomingDispatches.staff',
+                    'activeIncomingDispatches.sourceTimetableLane.lane',
+                    'activeOutgoingDispatches.staff',
+                    'activeOutgoingDispatches.targetTimetableLane.lane',
+                ]);
             },
-            'timetableLanes.lane',
-            'timetableLanes.leadStaff',
-            'timetableLanes.tasks' => function ($query): void {
-                $query->orderBy('start_time')->orderBy('end_time');
-            },
-            'timetableLanes.tasks.assignments.staff',
         ]);
     }
 
@@ -235,12 +243,20 @@ class TimetableRepository implements TimetableRepositoryInterface
     {
         return $timetable->load([
             'timetableLanes' => function ($q): void {
-                $q->ordered()->with(['lane', 'leadStaff']);
-            },
-            'tasks' => function ($q): void {
-                $q->orderBy('start_time')
-                    ->orderBy('end_time')
-                    ->with(['timetableLane.lane', 'assignments.staff']);
+                $q->ordered()->with([
+                    'lane',
+                    'leadStaff',
+                    'fixedStaff',
+                    'parentTimetableLane.lane',
+                    'childTimetableLanes.lane',
+                    'tasks',
+                    'activeIncomingDispatches.staff',
+                    'activeIncomingDispatches.sourceTimetableLane.lane',
+                    'activeIncomingDispatches.laneRequest',
+                    'activeOutgoingDispatches.staff',
+                    'activeOutgoingDispatches.targetTimetableLane.lane',
+                    'activeOutgoingDispatches.laneRequest',
+                ]);
             },
         ]);
     }
@@ -253,9 +269,12 @@ class TimetableRepository implements TimetableRepositoryInterface
                 $q->ordered()->with([
                     'lane',
                     'leadStaff',
+                    'parentTimetableLane.lane',
+                    'childTimetableLanes',
                     'tasks' => function ($tQuery): void {
                         $tQuery->orderBy('start_time', 'asc')
-                            ->orderBy('end_time', 'asc');
+                            ->orderBy('end_time', 'asc')
+                            ->orderBy('id', 'asc');
                     },
                 ]);
             },

@@ -4,7 +4,6 @@ namespace Tests\Feature\Dashboard;
 
 use App\Models\Lane;
 use App\Models\Staff;
-use App\Models\TaskStaffAssignment;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
@@ -59,7 +58,6 @@ class NextTasksCardTest extends TestCase
             'title' => '終了済の朝礼タスク',
             'start_time' => '07:00:00',
             'end_time' => '07:30:00',
-            'status' => 'completed',
         ]);
 
         $html = $this->renderCard();
@@ -98,13 +96,6 @@ class NextTasksCardTest extends TestCase
             'required_people_count' => 4,
             'is_at_least' => true,
             'is_critical' => true,
-            'status' => 'not_started',
-        ]);
-
-        TaskStaffAssignment::factory()->create([
-            'timetable_task_id' => $task->id,
-            'staff_id' => $leader->id,
-            'attendance_status' => 'assigned',
         ]);
 
         TimetableTask::factory()->create([
@@ -117,7 +108,6 @@ class NextTasksCardTest extends TestCase
             'required_people_count' => 2,
             'is_at_least' => false,
             'is_critical' => false,
-            'status' => 'not_started',
         ]);
 
         $html = $this->renderCard();
@@ -133,6 +123,6 @@ class NextTasksCardTest extends TestCase
         $this->assertStringContainsString('北川製粉所横ゴミステーション巡回回収', $html);
         $this->assertStringContainsString('午後開始の巡回タスク', $html);
         $this->assertStringContainsString('📍 北川製粉所横', $html);
-        $this->assertStringContainsString('⚠️ 1/4名以上 (不足3名)', $html);
+        $this->assertStringContainsString('👥 必要 4名以上', $html);
     }
 }

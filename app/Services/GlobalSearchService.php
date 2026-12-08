@@ -328,7 +328,7 @@ class GlobalSearchService
                         $timeRange,
                     ]));
                     $url = $task->timetable_id
-                        ? route('timetables.assignments', [$task->timetable_id, 'task_id' => $task->id])
+                        ? route('timetables.tasks.index', [$task->timetable_id, 'lane_id' => $task->timetable_lane_id])."#task-{$task->id}"
                         : route('timetable-tasks.index');
 
                     return (new GlobalSearchResultDTO(
@@ -338,7 +338,7 @@ class GlobalSearchService
                         title: $task->title,
                         subtitle: $subtitle !== '' ? $subtitle : '作業タスク',
                         url: $url,
-                        badge: $task->status ? $task->presenter()->statusLabel() : null,
+                        badge: $task->presenter()->requiredPeopleLabel(),
                     ))->toArray();
                 })
                 ->values()
@@ -449,49 +449,25 @@ class GlobalSearchService
                     'plan_priority' => 9,
                 ],
                 [
-                    'key' => 'staff_timeline',
-                    'icon' => '👥',
-                    'title' => 'スタッフタイムライン',
-                    'subtitle' => "{$tt->name} スタッフ稼働・空き枠・動態調整",
-                    'url' => route('timetables.staff-timeline', $tt),
-                    'badge' => '運行',
-                    'keywords' => 'スタッフタイムライン ガント 稼働 空き枠 応援',
-                    'allowed' => $user->can('view', $tt),
-                    'ops_priority' => 5,
-                    'plan_priority' => 20,
-                ],
-                [
-                    'key' => 'lane_timeline',
-                    'icon' => '📊',
-                    'title' => '班別タイムライン',
-                    'subtitle' => "{$tt->name} 班別ガントチャート",
-                    'url' => route('timetables.lane-timeline', $tt),
-                    'badge' => '運行',
-                    'keywords' => '班別タイムライン ガント 班 レーン',
-                    'allowed' => $user->can('view', $tt),
-                    'ops_priority' => 12,
-                    'plan_priority' => 21,
-                ],
-                [
                     'key' => 'assignments',
                     'icon' => '🧑‍🤝‍🧑',
-                    'title' => '人員事前配置',
-                    'subtitle' => "{$tt->name} タスク別スタッフアサイン",
+                    'title' => '班別人員配置・本部応援派遣',
+                    'subtitle' => "{$tt->name} 固定メンバー配置・本部一時応援派遣",
                     'url' => route('timetables.assignments', $tt),
                     'badge' => '運行',
-                    'keywords' => '人員配置 アサイン 割り当て シフト 事前配置',
+                    'keywords' => '人員配置 固定メンバー 本部 応援派遣 応援要請 事前配置',
                     'allowed' => $user->can('view', $tt),
-                    'ops_priority' => 15,
+                    'ops_priority' => 5,
                     'plan_priority' => 2,
                 ],
                 [
                     'key' => 'tasks',
-                    'icon' => '📝',
-                    'title' => 'タスク計画',
+                    'icon' => '📋',
+                    'title' => 'タスク管理',
                     'subtitle' => "{$tt->name} 作業タスク登録・編集",
                     'url' => route('timetables.tasks.index', $tt),
                     'badge' => '運行',
-                    'keywords' => 'タスク 作業 計画 共通タスク',
+                    'keywords' => 'タスク 作業 計画 共通タスク タスク管理',
                     'allowed' => $user->can('viewAny', TimetableTask::class),
                     'ops_priority' => 25,
                     'plan_priority' => 10,

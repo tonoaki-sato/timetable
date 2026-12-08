@@ -51,7 +51,7 @@
                 🧭 シナリオ別操作手順 (全8選)
             </a>
             <a href="#sec-tasks" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 font-bold hover:border-indigo-400 hover:text-indigo-700 transition">
-                📋 日程・担当班・タスク計画・アサイン
+                📋 日程・担当班・タスク計画・班別配置
             </a>
             <a href="#sec-staff" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 font-bold hover:border-indigo-400 hover:text-indigo-700 transition">
                 🏛️ 組織・スタッフ・QR名札
@@ -121,7 +121,7 @@
                     </a>
                     <a href="#sec-tasks" class="manual-nav-link flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-indigo-600 hover:bg-indigo-50/70 font-medium transition">
                         <span class="text-slate-400 font-mono text-[10px] shrink-0">第5章</span>
-                        <span class="truncate">日程・担当班・タスク計画・アサイン</span>
+                        <span class="truncate">日程・担当班・タスク計画・班別配置</span>
                     </a>
                     <a href="#sec-staff" class="manual-nav-link flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-indigo-600 hover:bg-indigo-50/70 font-medium transition">
                         <span class="text-slate-400 font-mono text-[10px] shrink-0">第6章</span>
@@ -310,11 +310,11 @@
                                         </tr>
                                         <tr class="hover:bg-slate-50/70">
                                             <td class="py-2.5 px-3.5 font-bold">
-                                                <a href="{{ route('timetables.index') }}" class="text-indigo-600 hover:underline">👥 スタッフタイムライン</a>
+                                                <a href="{{ route('assignments.index') }}" class="text-indigo-600 hover:underline">👥 班別配置・本部応援ワークスペース</a>
                                             </td>
-                                            <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/timetables/{id}/staff-timeline</td>
+                                            <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/timetables/{id}/assignments</td>
                                             <td class="py-2.5 px-3.5"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">管理者 / 本部</span></td>
-                                            <td class="py-2.5 px-3.5 text-slate-600">スタッフ軸のガントチャートで稼働時間・過密疲労・空き要員を特定し、緊急応援投入やシフト交代を調整。</td>
+                                            <td class="py-2.5 px-3.5 text-slate-600">事前に各班の固定メンバーを配置し、当日は本部待機プールからの一時応援派遣・返却を一元管理します。</td>
                                         </tr>
                                         <tr class="hover:bg-slate-50/70">
                                             <td class="py-2.5 px-3.5 font-bold">
@@ -640,9 +640,9 @@
                                     </p>
                                 </div>
                                 <div class="p-3 bg-white rounded-xl border border-slate-200 space-y-1">
-                                    <div class="font-bold text-indigo-700">Step 4. 人員配置＆タイムライン点検</div>
+                                    <div class="font-bold text-indigo-700">Step 4. 各班の固定メンバー配置</div>
                                     <p class="text-[11px] text-slate-600 leading-relaxed">
-                                        <a href="{{ route('assignments.index') }}" class="text-indigo-600 font-bold hover:underline">人員事前配置</a>で充足スタッフを割当（コンフリクト警告で重複防止）し、スタッフタイムラインで過密を確認します。
+                                        <a href="{{ route('assignments.index') }}" class="text-indigo-600 font-bold hover:underline">班別配置・応援ワークスペース</a>で各班の固定メンバーと本部待機メンバーを事前配置し、当日運用に備えます。
                                     </p>
                                 </div>
                             </div>
@@ -754,9 +754,9 @@
                                     </p>
                                 </div>
                                 <div class="p-3 bg-white rounded-xl border border-amber-200 space-y-1">
-                                    <div class="font-bold text-amber-900">Step 3. 待機要員の迅速投入</div>
+                                    <div class="font-bold text-amber-900">Step 3. 本部待機要員の応援派遣</div>
                                     <p class="text-[11px] text-slate-600 leading-relaxed">
-                                        <code class="font-mono text-indigo-600">Ctrl+K</code> でスタッフを検索するか、スタッフタイムラインで空き時間の要員を特定し、応援タスクへ即追加します。
+                                        <a href="{{ route('assignments.index') }}" class="text-indigo-600 font-bold hover:underline">班別配置・応援ワークスペース</a>の本部待機プールから応援可能な要員を特定し、要請先の班へ一時応援派遣します。
                                     </p>
                                 </div>
                                 <div class="p-3 bg-white rounded-xl border border-amber-200 space-y-1">
@@ -842,7 +842,7 @@
                                 <div class="p-3 bg-white rounded-xl border border-red-200 space-y-1">
                                     <div class="font-bold text-red-900">D. 現場スマホの圏外・電池切れ</div>
                                     <p class="text-[11px] text-slate-600 leading-relaxed">
-                                        本部が無線や口頭連絡を受け、スタッフ詳細画面またはタスクアサインモーダルから代理で出欠（「現場着」）やタスク完了を更新します。
+                                        本部が無線や口頭連絡を受け、スタッフ管理画面や現地班長の報告を通じて現場到着・応援状況を把握します。
                                     </p>
                                 </div>
                             </div>
@@ -882,7 +882,7 @@
                             </div>
                             <h3 class="font-bold text-sm text-blue-950 mt-2">本部当番・進行管理担当</h3>
                             <p class="text-xs text-blue-800 mt-1 leading-normal">
-                                タイムテーブル運行、タスク進捗更新、人員アサイン調整、スタッフ証印刷、出欠管理、出展者・搬出入運用などの日常運用を担当。
+                                タイムテーブル運行、班別固定配置・本部応援派遣、スタッフ証印刷、到着状況確認、出展者・搬出入運用などの日常運用を担当。
                             </p>
                         </div>
                         <div class="p-4 bg-amber-50/60 border border-amber-200/80 rounded-xl">
@@ -1268,17 +1268,17 @@
                 </section>
 
                 <!-- ========================================== -->
-                <!-- 第5章: 運行日程・担当班編成・タスク計画・人員アサイン -->
+                <!-- 第5章: 運行日程・担当班編成・タスク計画・班別配置・応援 -->
                 <!-- ========================================== -->
                 <section id="sec-tasks" class="manual-section bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-xs">
                     <div class="flex items-center space-x-2 text-indigo-600 font-bold text-xs uppercase tracking-wider mb-1">
                         <span>Chapter 05</span>
                         <span>•</span>
-                        <span>Timetable Planning &amp; Task Assignments</span>
+                        <span>Timetable Planning &amp; Lane Staffing</span>
                     </div>
-                    <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">第5章 運行日程・担当班編成・タスク計画・人員アサイン</h2>
+                    <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">第5章 運行日程・担当班編成・タスク計画・班別配置・応援</h2>
                     <p class="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
-                        まつり本番に先立ち、日程枠台帳、担当班編成、タスク計画（個別・共通タスク登録）、および重複検知付き人員アサインを段階的に進める手順です。
+                        まつり本番に先立ち、日程枠台帳、担当班編成、タスク計画（個別・共通タスク登録）、各班への固定メンバー配置、および当日の本部応援一時派遣を段階的に進める手順です。
                     </p>
 
                     <!-- 実際の画面画像: タイムテーブル・タスク計画 -->
@@ -1325,7 +1325,7 @@
                             <div>
                                 <span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-amber-600 text-white uppercase tracking-wider">Specification</span>
                                 <h3 class="text-base sm:text-lg font-black text-slate-900 mt-1">
-                                    👑 班（レーン）・班長・班員（固定スタッフ／充足スタッフ）運用仕様
+                                    👑 班（レーン）・班長・固定スタッフ／本部応援メンバー運用仕様
                                 </h3>
                             </div>
                         </div>
@@ -1340,7 +1340,7 @@
                                     班（レーン）に紐づく主担当を<strong>「班長」</strong>と呼称します。班長はボランティアスタッフ（班員）と管理者（本部）との中間に位置し、現場における班のタスク管理を担います。
                                 </p>
                                 <ul class="list-disc list-inside text-xs text-slate-700 space-y-1 pl-1 pt-1">
-                                    <li><strong>班のタスク管理:</strong> 担当班の全タスクの進捗ステータス更新、班員の着任・出欠確認を行います。</li>
+                                    <li><strong>班の運用管理:</strong> 担当班の予定タスクや必要人員を確認し、当日の各タスクへの人員振り分けを現場判断で行います。</li>
                                     <li><strong>人員が足りない場合の管理者への要請:</strong> 欠員や作業負荷増により人員が不足した場合、班長コンソール（マイタイムテーブル画面）から管理者へ増員・応援を要請します。</li>
                                     <li><strong>現場での関係班長を集めた打ち合わせの参加:</strong> 交通規制前後や工程切り替え時など、現場で関係する班長同士が集まる連絡調整打ち合わせに参加します。</li>
                                     <li><strong>必要機材の申請:</strong> 班のタスク遂行に必要な機材（カラーコーン、台車、給水タンク等）と数量を管理者へ申請します。</li>
@@ -1354,16 +1354,16 @@
                                         <span>固定スタッフ（Fixed Staff）</span>
                                     </h4>
                                     <p class="text-xs text-slate-600">
-                                        各班に専属で配置されるスタッフ（部会長、中心メンバー等）です。その班のすべての作業タスクに自動的に基本アサインされ、班長とともに業務の中核を支えます。
+                                        各班に専属で事前配置されるメンバーです。当日の各タスクへの具体的な人員配置は、各班の班長・主担当の現場判断で柔軟に行います。
                                     </p>
                                 </div>
                                 <div class="p-3.5 bg-white rounded-xl border border-emerald-200 space-y-1.5">
                                     <h4 class="font-bold text-emerald-950 flex items-center space-x-1.5">
-                                        <span>🤝</span>
-                                        <span>充足スタッフ（Fulfillment Staff）</span>
+                                        <span>🚐</span>
+                                        <span>本部応援メンバー（Temporary HQ Dispatch）</span>
                                     </h4>
                                     <p class="text-xs text-slate-600">
-                                        特定のタスクで人手が必要な時間帯のみ応援として投入されるボランティアスタッフです。時間帯ごとに柔軟に配置されます。
+                                        各班の班長から増員要請があった際、本部（is_headquarters）の待機プールから一時的に応援派遣されるメンバーです。任務完了後は本部へ返却します。
                                     </p>
                                 </div>
                             </div>
@@ -1377,7 +1377,7 @@
                             <ol class="list-decimal list-inside space-y-1.5 text-slate-600 leading-relaxed">
                                 <li><a href="{{ route('lanes.index') }}" class="text-indigo-600 font-bold hover:underline">担当班マスター</a>（<code class="px-1 py-0.2 bg-white rounded text-indigo-600 font-mono">/lanes</code>）で班名・表示色・標準役割を登録しておき、「担当班編成」画面（<code class="px-1 py-0.2 bg-white rounded text-indigo-600 font-mono">/timetable-lanes</code>）で該当日を選択します。</li>
                                 <li>「担当班を追加」からマスター上の担当班を選択し（複数一括追加も可）、当該運行日の体制に組み込みます。</li>
-                                <li>各レーンに「👑 班長」および「📌 固定スタッフ」を設定すると、全タスクへ自動基本配置されます。</li>
+                                <li>各レーンに「👑 班長（主担当）」および「📌 固定スタッフ」を設定して班体制を編成します。</li>
                                 <li>ドラッグ操作で進行表上の並び順変更や、「担当班編成表PDF」の出力も行えます。</li>
                             </ol>
                         </div>
@@ -1393,84 +1393,45 @@
                         </div>
                     </div>
 
-                    <!-- タスクへの人員アサイン操作 -->
+                    <!-- 班別固定配置と本部応援・一時派遣 -->
                     <div class="mt-8 border-t border-slate-100 pt-6 space-y-4">
                         <h3 class="text-base sm:text-lg font-bold text-slate-900 flex items-center space-x-2">
                             <span>👥</span>
-                            <span>タスクへの人員割り当て（個別・一括・レーンプール・事前配置ワークスペース）</span>
+                            <span>班別固定配置と本部からの一時応援派遣</span>
                         </h3>
                         <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                            <a href="{{ route('assignments.index') }}" class="text-indigo-600 font-bold hover:underline">人員事前配置ワークスペース（/assignments）</a>または各タスクのアサインモーダルから必要なスタッフを割り当てます。左ペインで不足タスクを確認しながら右ペインで即時配置でき、手作業による1名ずつの追加だけでなく、部会全員の一括配置や交代（スワップ）にも対応しています。
+                            <a href="{{ route('assignments.index') }}" class="text-indigo-600 font-bold hover:underline">班別配置・応援ワークスペース（/assignments）</a>で各班の固定メンバーを事前配置し、当日は班長からの要請に応じて本部の固定メンバーを一時応援派遣・返却します。
                         </p>
 
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
                             <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
                                 <h5 class="font-bold text-slate-900 flex items-center space-x-1.5">
                                     <span class="w-4 h-4 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[10px] font-bold">1</span>
-                                    <span>個別スタッフ選択</span>
+                                    <span>各班への固定メンバー配置</span>
                                 </h5>
                                 <p class="text-slate-600 leading-relaxed text-[11px]">
-                                    アサインモーダルから候補スタッフを検索・選択。必要に応じて「役割名（例: 車両誘導係）」を入力してアサインします。
+                                    終日担当の各班へ固定メンバーを紐付けます（時間割班には固定配置せず、当日各班の判断で充当します）。
                                 </p>
                             </div>
                             <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
                                 <h5 class="font-bold text-slate-900 flex items-center space-x-1.5">
                                     <span class="w-4 h-4 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[10px] font-bold">2</span>
-                                    <span>複数名の一括アサイン</span>
+                                    <span>本部待機プールからの応援派遣</span>
                                 </h5>
                                 <p class="text-slate-600 leading-relaxed text-[11px]">
-                                    チェックボックスで複数名のスタッフを同時に選択し、ワンクリックでまとめてタスクへ投入できます。
+                                    班長の増員要請に合わせて本部（is_headquarters）の待機メンバーを選び、要請先の班へ一時応援として派遣します。
                                 </p>
                             </div>
                             <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
                                 <h5 class="font-bold text-slate-900 flex items-center space-x-1.5">
                                     <span class="w-4 h-4 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[10px] font-bold">3</span>
-                                    <span>レーンプール所属員一括</span>
+                                    <span>任務完了後の本部返却</span>
                                 </h5>
                                 <p class="text-slate-600 leading-relaxed text-[11px]">
-                                    該当レーンに所属登録されているスタッフ全員をワンタップで一括配置。開会式や一斉撤収などの大規模タスクに便利です。
+                                    応援作業が完了したらワンクリックで「本部へ返却」を記録し、本部待機プールへ戻して次の要請に備えます。
                                 </p>
                             </div>
                         </div>
-                    </div>
-
-                    <!-- 同時刻重複アサイン自動検知（コンフリクト警告ダイアログ） -->
-                    <div class="mt-6 p-4 sm:p-5 bg-red-50/70 border-2 border-red-200 rounded-2xl space-y-3">
-                        <div class="flex items-center space-x-2 text-red-900 font-bold text-sm">
-                            <span class="text-lg">⚠️</span>
-                            <span>同一時間帯の重複アサイン自動検知（コンフリクト警告ダイアログ）</span>
-                        </div>
-                        <p class="text-xs text-red-800 leading-relaxed">
-                            スタッフをアサインする際、システムが自動的に同一運行日の時間帯を照合します。すでに別レーンのタスクに割り当てられている場合は、即座に<strong>コンフリクト警告モーダル</strong>が表示され、ダブルブッキングを未然に防止します。
-                        </p>
-                        <div class="p-3 bg-white/90 border border-red-300 rounded-xl text-xs space-y-2">
-                            <div class="font-mono text-red-700 font-bold flex items-center space-x-1">
-                                <span>🚨</span>
-                                <span>画面表示例: 「該当スタッフは同時刻（11:30〜12:30）の別タスク『本部給水所テント設営』（衛生班）に既にアサインされています。」</span>
-                            </div>
-                            <div class="text-[11px] text-slate-600 leading-relaxed">
-                                <strong>対処手順:</strong> 警告内容（競合タスク名・時間・レーン）を確認し、誤りの場合は「キャンセル」を押して別の待機スタッフを選択してください。
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- スタッフタイムライン（ガントチャート）による過密防止と過不足調整 -->
-                    <div class="mt-6 p-4 sm:p-5 bg-indigo-50/70 border border-indigo-200 rounded-2xl space-y-3">
-                        <div class="flex items-center justify-between">
-                            <div class="flex items-center space-x-2 text-indigo-950 font-bold text-sm">
-                                <span class="text-lg">📊</span>
-                                <span>スタッフタイムライン（ガントチャート）による過密防止・過不足調整</span>
-                            </div>
-                            <span class="text-[11px] font-mono text-indigo-600 bg-white px-2 py-0.5 rounded border border-indigo-200">/timetables/{id}/staff-timeline</span>
-                        </div>
-                        <p class="text-xs text-indigo-900 leading-relaxed">
-                            運行情報や人員配置画面の「📊 スタッフタイムライン」をクリックすると、<strong>横軸に時刻スロット、縦軸にスタッフ名が並ぶガントチャート</strong>が開きます。
-                        </p>
-                        <ul class="list-disc list-inside text-xs text-indigo-950 space-y-1.5 pl-1 leading-relaxed">
-                            <li><strong>過密稼働の早期発見:</strong> 特定のスタッフが連続して重労働タスクに入っていないか、熱中症リスクや疲労集中を視覚的にチェックできます。</li>
-                            <li><strong>フリー要員の可視化:</strong> 同一時間帯にタスクが割り当てられていない「待機・空きスタッフ」が一目で分かります。</li>
-                            <li><strong>ワンクリック・スワップ（交代）:</strong> 過密なスタッフと空いているスタッフの間でタスクを交代し、無理のない最適なシフトバランスへ調整できます。</li>
-                        </ul>
                     </div>
                 </section>
 
@@ -1964,7 +1925,7 @@
                                     <span>応援要請 &amp; トラブル報告（レーンリクエスト）</span>
                                 </h4>
                                 <p class="text-amber-900 text-xs leading-relaxed">
-                                    👑班長は「班長コンソール」タブから班全体のタスク進捗更新を行えるほか、「人手が足りない」「機材が破損・不足した」などの事態が生じた際、本部へ人員応援や必要機材を申請できます。送信と同時に本部ヘッダーの🔔通知ベルへリアルタイム通知されます。
+                                    👑班長は「班長コンソール」タブから班の予定タスクや固定・応援メンバーを確認し、「人手が足りない」「機材が破損・不足した」などの事態が生じた際、本部へ人員応援や必要機材を申請できます。送信と同時に本部ヘッダーの🔔通知ベルへリアルタイム通知されます。
                                 </p>
                             </div>
                         </div>
@@ -2207,7 +2168,7 @@
                                 <span class="text-slate-400 group-open:rotate-180 transition-transform">▼</span>
                             </summary>
                             <p class="mt-3 text-slate-600 leading-relaxed text-xs border-t border-slate-200 pt-3">
-                                該当タスクの人員アサインモーダル（または人員事前配置画面）を開き、「スタッフ交代（スワップ）」をクリックして代替スタッフを選択するか、一度解除してフリーの待機スタッフを再割り当てしてください。
+                                急な増員や配置変更が必要な場合は、「班別配置・応援」画面から該当班の固定メンバーを変更するか、本部の待機メンバーから一時応援として派遣してください。
                             </p>
                         </details>
 
@@ -2229,12 +2190,12 @@
                             <summary class="font-bold text-slate-900 flex items-center justify-between list-none">
                                 <span class="flex items-center space-x-2">
                                     <span class="text-indigo-600 font-bold">Q.</span>
-                                    <span>スタッフを割り当てた際に「同時刻の別タスクにアサインされています」と赤色警告が出ました。</span>
+                                    <span>スタッフを別班へ一時的に応援派遣したあと、元の本部に復帰させるにはどうすればよいですか？</span>
                                 </span>
                                 <span class="text-slate-400 group-open:rotate-180 transition-transform">▼</span>
                             </summary>
                             <p class="mt-3 text-slate-600 leading-relaxed text-xs border-t border-slate-200 pt-3">
-                                システムが同一時間帯の重複アサイン（ダブルブッキング）を自動検知した安全警告です。警告メッセージに競合しているタスク名・時間・レーン名が表示されますので、アサインをキャンセルして別の待機スタッフを選択してください。
+                                「班別配置・応援」画面の「🚐 本部応援・一時派遣」タブにある「現在応援派遣中」一覧から、該当スタッフの「↩️ 本部へ返却」ボタンを押してください。即時本部待機プールに戻ります。
                             </p>
                         </details>
 
@@ -2300,7 +2261,7 @@
                                 <span class="text-slate-400 group-open:rotate-180 transition-transform">▼</span>
                             </summary>
                             <p class="mt-3 text-slate-600 leading-relaxed text-xs border-t border-slate-200 pt-3">
-                                端末の電波状況が一時的に不安定だった可能性があります。スマホ画面を再読み込み（リロード）し、ボタンが「受付済」に変わっているか確認してください。もし反映されない場合は、本部スタッフが「スタッフ管理」またはタスクアサイン画面から手動で出欠ステータスを「現場着」へ変更できます。
+                                端末の電波状況が一時的に不安定だった可能性があります。スマホ画面を再読み込み（リロード）し、ボタンが「受付済」に変わっているか確認してください。もし反映されない場合は、本部スタッフが「スタッフ管理」画面から確認・サポートできます。
                             </p>
                         </details>
                     </div>

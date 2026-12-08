@@ -9,13 +9,12 @@ use App\Actions\Timetable\ResolveActiveTimetableRedirectAction;
 use App\DTOs\LayoutItemFilterDTO;
 use App\DTOs\ScheduleFilterDTO;
 use App\DTOs\VendorFilterDTO;
-use App\Enums\AttendanceStatus;
+use App\Enums\LaneDispatchStatus;
 use App\Enums\LaneRequestStatus;
 use App\Enums\LaneRequestType;
 use App\Enums\ScheduleCategory;
 use App\Enums\ScheduleStatus;
 use App\Enums\TimetableStatus;
-use App\Enums\TimetableTaskStatus;
 use App\Enums\UserRole;
 use App\Http\Requests\PrintTimetableMatrixRequest;
 use App\Models\Equipment;
@@ -37,7 +36,6 @@ use App\Models\SiteMapIconDefinition;
 use App\Models\SiteMapPlacement;
 use App\Models\Staff;
 use App\Models\StaffCheckIn;
-use App\Models\TaskStaffAssignment;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
@@ -71,12 +69,11 @@ class Phase2And3ArchitectureTest extends TestCase
             'timetables' => [['status', 'target_date', 'start_time']],
             'timetable_tasks' => [
                 ['timetable_id', 'start_time', 'end_time'],
-                ['timetable_lane_id', 'status', 'start_time'],
+                ['timetable_lane_id', 'start_time'],
             ],
             'lane_requests' => [
                 ['status', 'id'],
                 ['timetable_lane_id', 'status'],
-                ['timetable_task_id', 'status'],
             ],
             'locations' => [
                 ['is_active', 'display_order'],
@@ -133,12 +130,11 @@ class Phase2And3ArchitectureTest extends TestCase
         $unit->staff()->attach($staff->id, ['role' => '本部員', 'display_order' => 10]);
 
         $lane = TimetableLane::factory()->create(['timetable_id' => $timetable->id, 'lead_staff_id' => $staff->id]);
-        $task = TimetableTask::factory()->create(['timetable_id' => $timetable->id, 'timetable_lane_id' => $lane->id]);
-        TaskStaffAssignment::factory()->create(['timetable_task_id' => $task->id, 'staff_id' => $staff->id]);
+        $lane->fixedStaff()->attach($staff->id);
+        TimetableTask::factory()->create(['timetable_id' => $timetable->id, 'timetable_lane_id' => $lane->id]);
         $laneRequest = LaneRequest::create([
             'timetable_id' => $timetable->id,
             'timetable_lane_id' => $lane->id,
-            'timetable_task_id' => $task->id,
             'requested_by_staff_id' => $staff->id,
             'request_type' => 'staffing',
             'requested_count' => 2,
@@ -248,7 +244,7 @@ class Phase2And3ArchitectureTest extends TestCase
         $this->assertDatabaseCount('timetable_lanes', 0);
         $this->assertDatabaseCount('lanes', 1);
         $this->assertDatabaseCount('timetable_tasks', 0);
-        $this->assertDatabaseCount('task_staff_assignments', 0);
+        $this->assertDatabaseCount('timetable_lane_dispatches', 0);
         $this->assertDatabaseCount('lane_requests', 0);
         $this->assertDatabaseCount('locations', 1);
         $this->assertDatabaseCount('location_schedules', 1);
@@ -268,8 +264,7 @@ class Phase2And3ArchitectureTest extends TestCase
             TimetableStatus::class,
             ScheduleCategory::class,
             ScheduleStatus::class,
-            TimetableTaskStatus::class,
-            AttendanceStatus::class,
+            LaneDispatchStatus::class,
             LaneRequestType::class,
             LaneRequestStatus::class,
             UserRole::class,
@@ -310,9 +305,10 @@ class Phase2And3ArchitectureTest extends TestCase
         $lanePresenter = new LanePresenter($lane);
         $this->assertSame('bg-sky-50', $lanePresenter->colorClasses()['bg']);
 
-        $task = new TimetableTask(['status' => 'in_progress', 'required_people_count' => 1]);
+        $task = new TimetableTask(['required_people_count' => 3, 'is_at_least' => true]);
         $taskPresenter = new TimetableTaskPresenter($task);
-        $this->assertStringContainsString('indigo', $taskPresenter->statusBadgeClass());
+        $this->assertSame('3名以上', $taskPresenter->requiredPeopleLabel());
+        $this->assertSame('【3名以上】', $taskPresenter->matrixPeopleLabel());
 
         // Filter DTO の検証
         $vendorFilter = VendorFilterDTO::fromArray(['search' => '屋台', 'sort' => 'name', 'per_page' => '30']);

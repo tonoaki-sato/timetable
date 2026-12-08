@@ -17,6 +17,7 @@ class LaneSeeder extends Seeder
             [
                 'name' => '本部',
                 'lane_type' => LaneType::FullDay->value,
+                'is_headquarters' => true,
                 'color' => 'slate',
                 'icon' => '🏛️',
                 'display_order' => 5,
@@ -179,6 +180,7 @@ class LaneSeeder extends Seeder
         ];
 
         foreach ($masters as $master) {
+            $master['is_headquarters'] ??= false;
             Lane::updateOrCreate(
                 ['name' => $master['name']],
                 $master

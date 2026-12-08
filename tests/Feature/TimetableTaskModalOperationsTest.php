@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Enums\TimetableTaskType;
 use App\Models\Lane;
-use App\Models\Staff;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
@@ -58,7 +58,7 @@ class TimetableTaskModalOperationsTest extends TestCase
     }
 
     /**
-     * 一覧画面で3つのモーダルコンポーネントおよびトリガー属性が描画されること
+     * 一覧画面で統合フォームモーダル・詳細モーダル・一括作成モーダルおよびトリガー属性が描画されること
      */
     public function test_tasks_index_renders_all_modals_and_trigger_attributes(): void
     {
@@ -71,8 +71,8 @@ class TimetableTaskModalOperationsTest extends TestCase
             'location' => '北交差点',
             'content' => '迂回路案内とカラーコーン設置',
             'required_people_count' => 2,
+            'is_at_least' => true,
             'is_critical' => true,
-            'status' => 'not_started',
         ]);
 
         $response = $this->actingAs($this->operator)
@@ -81,53 +81,49 @@ class TimetableTaskModalOperationsTest extends TestCase
         $response->assertOk();
 
         // 3つのモーダル要素が存在すること
-        $response->assertSee('id="task-create-modal"', false);
-        $response->assertSee('id="task-edit-modal"', false);
+        $response->assertSee('id="task-form-modal"', false);
         $response->assertSee('id="task-detail-modal"', false);
+        $response->assertSee('id="common-create-modal"', false);
 
         // 各トリガーボタン・リンクが存在すること
-        $response->assertSee('data-action="open-task-create"', false);
-        $response->assertSee('data-action="open-task-detail"', false);
-        $response->assertSee('data-action="open-task-edit"', false);
+        $response->assertSee('id="open-task-create-modal-btn"', false);
+        $response->assertSee('id="open-common-create-modal-btn"', false);
+        $response->assertSee('js-open-task-detail', false);
+        $response->assertSee('js-open-task-edit', false);
 
-        // 行データ属性（data-task）にタスク情報が含まれること
+        // 行データ属性にタスク情報・必要人員（〇〇名以上）が含まれること
         $response->assertSee('data-task-id="'.$task->id.'"', false);
-        $response->assertSee('data-task=', false);
+        $response->assertSee('data-task-payload=', false);
+        $response->assertSee('2名以上', false);
 
-        // 詳細モーダル内: 「このタスクを編集」ボタンは削除され、「閉じる」ボタンのみ存在すること
+        // 詳細モーダルは読み取り専用であり、編集切り替えボタンが存在しないこと
         $response->assertDontSee('id="btn-detail-switch-edit"', false);
         $response->assertDontSee('このタスクを編集');
 
-        // 各モーダル内にスリム2段フォームの必須項目が存在すること
-        // 追加モーダル
-        $response->assertSee('id="create-modal-title"', false);
-        $response->assertSee('id="create-modal-start-time"', false);
-        $response->assertSee('id="create-modal-end-time"', false);
-        $response->assertSee('id="create-modal-people"', false);
-        $response->assertSee('id="create-modal-critical"', false);
-        $response->assertSee('id="create-modal-location"', false);
-        $response->assertSee('id="create-modal-status"', false);
-        $response->assertSee('id="create-modal-content"', false);
-
-        // 編集モーダル
-        $response->assertSee('id="edit-modal-title"', false);
-        $response->assertSee('id="edit-modal-start-time"', false);
-        $response->assertSee('id="edit-modal-end-time"', false);
-        $response->assertSee('id="edit-modal-people"', false);
-        $response->assertSee('id="edit-modal-critical"', false);
-        $response->assertSee('id="edit-modal-location"', false);
-        $response->assertSee('id="edit-modal-status"', false);
-        $response->assertSee('id="edit-modal-content"', false);
+        // 統合フォームモーダルの必須項目（status や auto_assign_lead なし）
+        $response->assertSee('id="task-form-lane-id"', false);
+        $response->assertSee('id="task-form-title"', false);
+        $response->assertSee('id="task-form-start-time"', false);
+        $response->assertSee('id="task-form-end-time"', false);
+        $response->assertSee('id="task-form-required-people"', false);
+        $response->assertSee('id="task-form-is-at-least"', false);
+        $response->assertSee('id="task-form-is-routine"', false);
+        $response->assertSee('id="task-form-is-critical"', false);
+        $response->assertSee('id="task-form-location"', false);
+        $response->assertSee('id="task-form-content"', false);
+        $response->assertDontSee('name="status"', false);
+        $response->assertDontSee('auto_assign_lead', false);
     }
 
     /**
-     * 追加モーダルから単一タスクを正常に登録できること
+     * 統合フォームモーダルから単一タスクを正常に登録できること（is_at_least 保持）
      */
     public function test_can_create_task_via_modal_submission(): void
     {
         $payload = [
             'timetable_id' => $this->timetable->id,
             'timetable_lane_id' => $this->lane->id,
+            'task_type' => TimetableTaskType::Spot->value,
             'title' => '正面ゲート案内',
             'start_time' => '09:00',
             'end_time' => '11:00',
@@ -135,9 +131,7 @@ class TimetableTaskModalOperationsTest extends TestCase
             'is_critical' => '1',
             'is_at_least' => '1',
             'location' => '正面ゲート前',
-            'status' => 'not_started',
             'content' => '入場整理券の確認と検温',
-            'auto_assign_lead' => '1',
         ];
 
         $response = $this->actingAs($this->operator)
@@ -154,23 +148,15 @@ class TimetableTaskModalOperationsTest extends TestCase
             'is_critical' => true,
             'is_at_least' => true,
             'location' => '正面ゲート前',
-            'status' => 'not_started',
             'content' => '入場整理券の確認と検温',
         ]);
     }
 
     /**
-     * 追加モーダルからの登録時、同一レーン内で時間帯が重複（一部重複含む）しても登録でき、
-     * 並行タスク作成時は班長のみ自動アサインされ固定スタッフは自動アサインされないこと
+     * 同一レーン内で時間帯が重複しても複数タスクを並行登録できること
      */
-    public function test_can_create_parallel_tasks_with_time_overlap_in_same_lane_and_only_assigns_lead_staff(): void
+    public function test_can_create_parallel_tasks_with_time_overlap_in_same_lane(): void
     {
-        $leadStaff = Staff::factory()->create(['name' => 'テスト班長']);
-        $fixedStaff = Staff::factory()->create(['name' => '固定メンバー']);
-        $this->lane->update(['lead_staff_id' => $leadStaff->id]);
-        $this->lane->fixedStaff()->attach($fixedStaff->id);
-
-        // 既存タスク: 09:00 〜 11:00
         TimetableTask::factory()->create([
             'timetable_id' => $this->timetable->id,
             'timetable_lane_id' => $this->lane->id,
@@ -179,94 +165,36 @@ class TimetableTaskModalOperationsTest extends TestCase
             'end_time' => '11:00:00',
         ]);
 
-        // 10:00 〜 12:00（一部重複）と 10:30 〜 11:30（完全包含重複）を登録
-        $payloadA = [
-            'timetable_id' => $this->timetable->id,
-            'timetable_lane_id' => $this->lane->id,
-            'title' => '新規並行タスクA',
-            'start_time' => '10:00',
-            'end_time' => '12:00',
-            'required_people_count' => 2,
-            'status' => 'not_started',
-            'auto_assign_lead' => '1',
-        ];
-        $payloadB = [
-            'timetable_id' => $this->timetable->id,
-            'timetable_lane_id' => $this->lane->id,
-            'title' => '新規並行タスクB',
-            'start_time' => '10:30',
-            'end_time' => '11:30',
-            'required_people_count' => 1,
-            'status' => 'not_started',
-            'auto_assign_lead' => '1',
-        ];
-
         $responseA = $this->actingAs($this->operator)
-            ->post(route('timetable-tasks.store'), $payloadA);
+            ->post(route('timetable-tasks.store'), [
+                'timetable_id' => $this->timetable->id,
+                'timetable_lane_id' => $this->lane->id,
+                'title' => '新規並行タスクA',
+                'start_time' => '10:00',
+                'end_time' => '12:00',
+                'required_people_count' => 2,
+            ]);
         $responseA->assertRedirect(route('timetables.tasks.index', $this->timetable->id));
         $responseA->assertSessionHasNoErrors();
 
         $responseB = $this->actingAs($this->operator)
-            ->post(route('timetable-tasks.store'), $payloadB);
+            ->post(route('timetable-tasks.store'), [
+                'timetable_id' => $this->timetable->id,
+                'timetable_lane_id' => $this->lane->id,
+                'title' => '新規並行タスクB',
+                'start_time' => '10:30',
+                'end_time' => '11:30',
+                'required_people_count' => 1,
+            ]);
         $responseB->assertRedirect(route('timetables.tasks.index', $this->timetable->id));
         $responseB->assertSessionHasNoErrors();
 
-        $taskA = TimetableTask::where('title', '新規並行タスクA')->firstOrFail();
-        $taskB = TimetableTask::where('title', '新規並行タスクB')->firstOrFail();
-
-        // 班長は全タスクに自動アサインされること
-        $this->assertDatabaseHas('task_staff_assignments', [
-            'timetable_task_id' => $taskA->id,
-            'staff_id' => $leadStaff->id,
-            'role_description' => '班長',
-        ]);
-        $this->assertDatabaseHas('task_staff_assignments', [
-            'timetable_task_id' => $taskB->id,
-            'staff_id' => $leadStaff->id,
-            'role_description' => '班長',
-        ]);
-
-        // 並行タスクには固定スタッフは自動アサインされないこと
-        $this->assertDatabaseMissing('task_staff_assignments', [
-            'timetable_task_id' => $taskA->id,
-            'staff_id' => $fixedStaff->id,
-        ]);
-        $this->assertDatabaseMissing('task_staff_assignments', [
-            'timetable_task_id' => $taskB->id,
-            'staff_id' => $fixedStaff->id,
-        ]);
-
-        // 時間帯が重複しない単独タスク（13:00 〜 14:00）作成時は班長＋固定スタッフの両方が自動アサインされること
-        $standalonePayload = [
-            'timetable_id' => $this->timetable->id,
-            'timetable_lane_id' => $this->lane->id,
-            'title' => '午後単独タスク',
-            'start_time' => '13:00',
-            'end_time' => '14:00',
-            'required_people_count' => 2,
-            'status' => 'not_started',
-            'auto_assign_lead' => '1',
-        ];
-
-        $this->actingAs($this->operator)
-            ->post(route('timetable-tasks.store'), $standalonePayload)
-            ->assertSessionHasNoErrors();
-
-        $standaloneTask = TimetableTask::where('title', '午後単独タスク')->firstOrFail();
-        $this->assertDatabaseHas('task_staff_assignments', [
-            'timetable_task_id' => $standaloneTask->id,
-            'staff_id' => $leadStaff->id,
-            'role_description' => '班長',
-        ]);
-        $this->assertDatabaseHas('task_staff_assignments', [
-            'timetable_task_id' => $standaloneTask->id,
-            'staff_id' => $fixedStaff->id,
-            'role_description' => '固定スタッフ',
-        ]);
+        $this->assertDatabaseHas('timetable_tasks', ['title' => '新規並行タスクA']);
+        $this->assertDatabaseHas('timetable_tasks', ['title' => '新規並行タスクB']);
     }
 
     /**
-     * 編集モーダルからタスクを正常に更新できること
+     * 統合フォームモーダルからタスクを正常に更新できること
      */
     public function test_can_update_task_via_modal_submission(): void
     {
@@ -277,24 +205,20 @@ class TimetableTaskModalOperationsTest extends TestCase
             'start_time' => '08:30:00',
             'end_time' => '10:00:00',
             'required_people_count' => 1,
-            'status' => 'not_started',
         ]);
 
-        $payload = [
-            'timetable_lane_id' => $this->lane->id,
-            'title' => '新タスク名（更新後）',
-            'start_time' => '09:00',
-            'end_time' => '10:30',
-            'required_people_count' => 4,
-            'is_critical' => '1',
-            'is_at_least' => '1',
-            'location' => '第2ゲート横',
-            'status' => 'in_progress',
-            'content' => '更新後の指示内容',
-        ];
-
         $response = $this->actingAs($this->operator)
-            ->put(route('timetable-tasks.update', $task), $payload);
+            ->put(route('timetable-tasks.update', $task), [
+                'timetable_lane_id' => $this->lane->id,
+                'title' => '新タスク名（更新後）',
+                'start_time' => '09:00',
+                'end_time' => '10:30',
+                'required_people_count' => 4,
+                'is_critical' => '1',
+                'is_at_least' => '1',
+                'location' => '第2ゲート横',
+                'content' => '更新後の指示内容',
+            ]);
 
         $response->assertRedirect(route('timetables.tasks.index', $this->timetable->id));
         $response->assertSessionHas('success');
@@ -306,7 +230,6 @@ class TimetableTaskModalOperationsTest extends TestCase
             'is_critical' => true,
             'is_at_least' => true,
             'location' => '第2ゲート横',
-            'status' => 'in_progress',
             'content' => '更新後の指示内容',
         ]);
     }
@@ -332,18 +255,14 @@ class TimetableTaskModalOperationsTest extends TestCase
             'end_time' => '15:00:00',
         ]);
 
-        // 11:30 〜 13:30（既存他タスクと一部重複）
-        $payload = [
-            'timetable_lane_id' => $this->lane->id,
-            'title' => '更新対象タスク（並行時刻）',
-            'start_time' => '11:30',
-            'end_time' => '13:30',
-            'required_people_count' => 2,
-            'status' => 'not_started',
-        ];
-
         $response = $this->actingAs($this->operator)
-            ->put(route('timetable-tasks.update', $taskToUpdate), $payload);
+            ->put(route('timetable-tasks.update', $taskToUpdate), [
+                'timetable_lane_id' => $this->lane->id,
+                'title' => '更新対象タスク（並行時刻）',
+                'start_time' => '11:30',
+                'end_time' => '13:30',
+                'required_people_count' => 2,
+            ]);
 
         $response->assertRedirect(route('timetables.tasks.index', $this->timetable->id));
         $response->assertSessionHasNoErrors();
@@ -355,48 +274,11 @@ class TimetableTaskModalOperationsTest extends TestCase
     }
 
     /**
-     * 編集時、自タスクの既存時間帯との重複判定は除外され正常に更新できること
-     */
-    public function test_update_task_permits_self_time_overlap(): void
-    {
-        $task = TimetableTask::factory()->create([
-            'timetable_id' => $this->timetable->id,
-            'timetable_lane_id' => $this->lane->id,
-            'title' => 'タイトルのみ変更',
-            'start_time' => '09:00:00',
-            'end_time' => '11:00:00',
-            'required_people_count' => 2,
-            'status' => 'not_started',
-        ]);
-
-        $payload = [
-            'timetable_lane_id' => $this->lane->id,
-            'title' => '変更後タイトル',
-            'start_time' => '09:00',
-            'end_time' => '11:00',
-            'required_people_count' => 2,
-            'status' => 'not_started',
-        ];
-
-        $response = $this->actingAs($this->operator)
-            ->put(route('timetable-tasks.update', $task), $payload);
-
-        $response->assertRedirect(route('timetables.tasks.index', $this->timetable->id));
-        $response->assertSessionHasNoErrors();
-
-        $task->refresh();
-        $this->assertSame('変更後タイトル', $task->title);
-    }
-
-    /**
      * 別レーンであれば同一時間帯であっても重複とならず登録・更新できること
      */
     public function test_tasks_in_different_lanes_can_have_overlapping_times(): void
     {
-        $otherMasterLane = Lane::factory()->create([
-            'name' => '衛生・救護班',
-            'display_order' => 2,
-        ]);
+        $otherMasterLane = Lane::factory()->create(['name' => '衛生・救護班', 'display_order' => 2]);
         $otherLane = TimetableLane::factory()->create([
             'timetable_id' => $this->timetable->id,
             'lane_id' => $otherMasterLane->id,
@@ -411,23 +293,18 @@ class TimetableTaskModalOperationsTest extends TestCase
             'end_time' => '12:00:00',
         ]);
 
-        // 別レーンで同一時刻 10:00 〜 12:00
-        $payload = [
-            'timetable_id' => $this->timetable->id,
-            'timetable_lane_id' => $otherLane->id,
-            'title' => '救護待機タスク',
-            'start_time' => '10:00',
-            'end_time' => '12:00',
-            'required_people_count' => 2,
-            'status' => 'not_started',
-        ];
-
         $response = $this->actingAs($this->operator)
-            ->post(route('timetable-tasks.store'), $payload);
+            ->post(route('timetable-tasks.store'), [
+                'timetable_id' => $this->timetable->id,
+                'timetable_lane_id' => $otherLane->id,
+                'title' => '救護待機タスク',
+                'start_time' => '10:00',
+                'end_time' => '12:00',
+                'required_people_count' => 2,
+            ]);
 
         $response->assertRedirect(route('timetables.tasks.index', $this->timetable->id));
         $response->assertSessionHasNoErrors();
-
         $this->assertDatabaseHas('timetable_tasks', [
             'timetable_lane_id' => $otherLane->id,
             'title' => '救護待機タスク',
@@ -449,14 +326,10 @@ class TimetableTaskModalOperationsTest extends TestCase
             ->get(route('timetables.tasks.index', $this->timetable));
 
         $response->assertOk();
-        // 追加・編集トリガーは表示されないこと
-        $response->assertDontSee('data-action="open-task-create"', false);
-        $response->assertDontSee('data-action="open-task-edit"', false);
+        $response->assertDontSee('id="open-task-create-modal-btn"', false);
+        $response->assertDontSee('js-open-task-edit', false);
+        $response->assertSee('js-open-task-detail', false);
 
-        // 詳細トリガーは閲覧者でも表示されること
-        $response->assertSee('data-action="open-task-detail"', false);
-
-        // 更新リクエストは 403 Forbidden
         $this->actingAs($this->viewer)
             ->put(route('timetable-tasks.update', $task), [
                 'timetable_lane_id' => $this->lane->id,
@@ -464,10 +337,8 @@ class TimetableTaskModalOperationsTest extends TestCase
                 'start_time' => '09:00',
                 'end_time' => '10:00',
                 'required_people_count' => 1,
-                'status' => 'not_started',
             ])->assertForbidden();
 
-        // 削除リクエストは 403 Forbidden
         $this->actingAs($this->viewer)
             ->delete(route('timetable-tasks.destroy', $task))
             ->assertForbidden();

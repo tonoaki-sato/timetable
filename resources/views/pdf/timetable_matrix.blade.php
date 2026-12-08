@@ -283,44 +283,6 @@
             margin-right: 1px;
         }
 
-        /* ステータスバッジ（充足・不足） */
-        .status-badge-satisfied {
-            display: inline-block;
-            background-color: #dcfce7;
-            border: 0.6px solid #86efac;
-            color: #15803d;
-            font-weight: bold;
-            font-size: 6.5pt;
-            padding: 0.5px 3.5px;
-            border-radius: 3px;
-        }
-        .status-badge-shortage {
-            display: inline-block;
-            background-color: #fef3c7;
-            border: 0.6px solid #fcd34d;
-            color: #92400e;
-            font-weight: bold;
-            font-size: 6.5pt;
-            padding: 0.5px 3.5px;
-            border-radius: 3px;
-        }
-
-        /* スタッフ名バッジ */
-        .staff-badges-container {
-            margin-top: 3px;
-        }
-        .staff-pill {
-            display: inline-block;
-            background-color: #f1f5f9;
-            border: 0.6px solid #e2e8f0;
-            color: #334155;
-            font-size: 6.5pt;
-            padding: 0.5px 3.5px;
-            border-radius: 3px;
-            margin-right: 2px;
-            margin-bottom: 2px;
-        }
-
         /* 最終行の下枠線消去 */
         table.matrix-table tr:last-child > td {
             border-bottom: none;

@@ -84,23 +84,12 @@
                                         class="w-4 h-4 mt-0.5 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
                                     <div class="min-w-0 flex-1">
                                         <div class="font-bold text-slate-900">📝 作業タスク</div>
-                                        <p class="text-[10px] text-slate-500 mt-0.5">時間枠・必要人数（未着手に初期化）</p>
-                                    </div>
-                                </label>
-
-                                <!-- タスクアサイン -->
-                                <label data-clone-option-item class="flex items-start space-x-2 p-2 bg-white rounded-lg border border-indigo-200/80 cursor-pointer select-none">
-                                    <input type="hidden" name="copy_task_assignments" value="0">
-                                    <input type="checkbox" id="modal_copy_task_assignments" name="copy_task_assignments" value="1"
-                                        class="w-4 h-4 mt-0.5 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
-                                    <div class="min-w-0 flex-1">
-                                        <div class="font-bold text-slate-900">👥 タスク割当人員</div>
-                                        <p class="text-[10px] text-slate-500 mt-0.5">人員の割当を引き継ぐ（欠席除外）</p>
+                                        <p class="text-[10px] text-slate-500 mt-0.5">時間枠・作業内容・必要人数を引き継ぐ</p>
                                     </div>
                                 </label>
 
                                 <!-- 現場配置＆白地図 -->
-                                <label data-clone-option-item class="sm:col-span-2 flex items-start space-x-2 p-2 bg-white rounded-lg border border-indigo-200/80 cursor-pointer select-none">
+                                <label data-clone-option-item class="flex items-start space-x-2 p-2 bg-white rounded-lg border border-indigo-200/80 cursor-pointer select-none">
                                     <input type="hidden" name="copy_site_layouts" value="0">
                                     <input type="checkbox" id="modal_copy_site_layouts" name="copy_site_layouts" value="1" checked
                                         class="w-4 h-4 mt-0.5 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">

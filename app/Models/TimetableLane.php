@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\LaneDispatchStatus;
 use App\Enums\LaneType;
 use App\Presenters\TimetableLanePresenter;
 use Database\Factories\TimetableLaneFactory;
@@ -141,6 +142,60 @@ class TimetableLane extends Model
     public function tasks(): HasMany
     {
         return $this->hasMany(TimetableTask::class, 'timetable_lane_id')->orderBy('start_time', 'asc');
+    }
+
+    /**
+     * 他班から当班への一時応援派遣一覧とのリレーション
+     *
+     * @return HasMany<TimetableLaneDispatch, $this>
+     */
+    public function incomingDispatches(): HasMany
+    {
+        return $this->hasMany(TimetableLaneDispatch::class, 'target_timetable_lane_id')
+            ->orderByDesc('dispatched_at')
+            ->orderByDesc('id');
+    }
+
+    /**
+     * 現在この班へ応援派遣中のレコード一覧とのリレーション
+     *
+     * @return HasMany<TimetableLaneDispatch, $this>
+     */
+    public function activeIncomingDispatches(): HasMany
+    {
+        return $this->incomingDispatches()
+            ->where('status', LaneDispatchStatus::Dispatched->value);
+    }
+
+    /**
+     * 当班（本部）から他班への一時応援派遣一覧とのリレーション
+     *
+     * @return HasMany<TimetableLaneDispatch, $this>
+     */
+    public function outgoingDispatches(): HasMany
+    {
+        return $this->hasMany(TimetableLaneDispatch::class, 'source_timetable_lane_id')
+            ->orderByDesc('dispatched_at')
+            ->orderByDesc('id');
+    }
+
+    /**
+     * 現在この班（本部）から他班へ応援派遣中のレコード一覧とのリレーション
+     *
+     * @return HasMany<TimetableLaneDispatch, $this>
+     */
+    public function activeOutgoingDispatches(): HasMany
+    {
+        return $this->outgoingDispatches()
+            ->where('status', LaneDispatchStatus::Dispatched->value);
+    }
+
+    /**
+     * 本部（応援派遣元）班かどうか判定（マスター委譲）
+     */
+    public function isHeadquarters(): bool
+    {
+        return (bool) ($this->lane?->is_headquarters ?? false);
     }
 
     /**

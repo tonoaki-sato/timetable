@@ -2,7 +2,7 @@
 
 namespace App\Presenters;
 
-use App\Enums\TimetableTaskStatus;
+use App\Enums\LaneType;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
 
@@ -18,15 +18,6 @@ class TimetableTaskPresenter
     public function timeRange(): string
     {
         return substr((string) $this->task->start_time, 0, 5).'〜'.substr((string) $this->task->end_time, 0, 5);
-    }
-
-    /**
-     * ステータスの日本語表示を取得
-     */
-    public function statusLabel(): string
-    {
-        return TimetableTaskStatus::tryFrom((string) $this->task->status)?->label()
-            ?? (string) $this->task->status;
     }
 
     /**
@@ -72,7 +63,7 @@ class TimetableTaskPresenter
     }
 
     /**
-     * マトリクス・PDF進行表の人員規模ラベル（例: '【3名以上】'）を取得
+     * マトリクス・PDF進行表の人員規模ラベル（例: '【3名以上】' / '【3名】'）を取得
      */
     public function matrixPeopleLabel(): string
     {
@@ -102,34 +93,6 @@ class TimetableTaskPresenter
     }
 
     /**
-     * スタッフ配置画面のクライアント検索用テキスト（小文字）を取得
-     */
-    public function assignmentSearchText(): string
-    {
-        return mb_strtolower($this->task->title.' '.$this->laneNameLabel().' '.($this->task->location ?? '').' '.($this->task->content ?? ''));
-    }
-
-    /**
-     * ステータスバッジのCSSクラスを取得
-     */
-    public function statusBadgeClass(): string
-    {
-        return $this->task->status_enum->badgeClasses();
-    }
-
-    /**
-     * 充足プログレスバーの背景色クラスを取得
-     */
-    public function progressColorClass(): string
-    {
-        if ($this->task->is_satisfied) {
-            return 'bg-emerald-500';
-        }
-
-        return $this->task->assigned_count > 0 ? 'bg-amber-500' : 'bg-slate-300';
-    }
-
-    /**
      * 担当班バッジのCSSクラスを取得
      */
     public function laneBadgeClass(): string
@@ -139,13 +102,14 @@ class TimetableTaskPresenter
     }
 
     /**
-     * タスク編集モーダル用のJSONペイロード配列を取得
+     * タスク編集・詳細モーダル用のJSONペイロード配列を取得
      *
      * @return array<string, mixed>
      */
     public function toModalPayload(?TimetableLane $timetableLane = null): array
     {
         $targetLane = $timetableLane ?? $this->task->timetableLane;
+        $laneType = $targetLane?->lane_type_enum ?? LaneType::FullDay;
 
         return [
             'id' => $this->task->id,
@@ -157,16 +121,23 @@ class TimetableTaskPresenter
             'task_type_icon' => $this->taskTypeIcon(),
             'lane_name' => $targetLane?->name ?? '',
             'lane_icon' => $targetLane?->icon ?: '📋',
+            'lane_type' => $laneType->value,
+            'lane_type_label' => $laneType->label(),
+            'lane_type_short_label' => $laneType->shortLabel(),
+            'is_time_slot' => $laneType === LaneType::TimeSlot,
+            'parent_lane_id' => $targetLane?->parent_timetable_lane_id,
+            'parent_lane_name' => $targetLane?->parentTimetableLane?->name,
+            'parent_lane_icon' => $targetLane?->parentTimetableLane?->icon,
+            'lead_role_label' => $targetLane?->leadRoleLabel() ?? '主担当',
             'lead_staff_name' => $targetLane?->leadStaff?->name,
             'title' => $this->task->title,
             'start_time' => substr((string) $this->task->start_time, 0, 5),
             'end_time' => substr((string) $this->task->end_time, 0, 5),
             'required_people_count' => $this->task->required_people_count,
             'is_at_least' => (bool) $this->task->is_at_least,
+            'required_people_label' => $this->requiredPeopleLabel(),
             'is_critical' => (bool) $this->task->is_critical,
             'location' => $this->task->location ?? '',
-            'status' => $this->task->status,
-            'status_label' => $this->statusLabel(),
             'content' => $this->task->content ?? '',
             'update_url' => route('timetable-tasks.update', $this->task),
             'destroy_url' => route('timetable-tasks.destroy', $this->task),

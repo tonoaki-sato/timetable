@@ -4,14 +4,13 @@ import {
     applyLeaderReqTab,
     applyMainTab,
     applyTimelineFilters,
-    initProgressBars,
 } from './staff-myshift/filters.js';
 import { createRealtimeSync } from './staff-myshift/realtime-sync.js';
 import { initMyShiftActions } from './staff-myshift/actions.js';
 
 /**
  * 現場マイタイムテーブル用スクリプト (ES Module / Vite)
- * CSP準拠（外部バンドル・イベント委譲・CSSOM制御）
+ * CSP準拠（外部バンドル・イベント委譲）
  */
 document.addEventListener('DOMContentLoaded', () => {
     initCopyUrlButton();
@@ -22,7 +21,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const state = createMyShiftState();
-    initProgressBars();
 
     const sync = createRealtimeSync(state, {
         onSynced: () => {
@@ -32,7 +30,6 @@ document.addEventListener('DOMContentLoaded', () => {
             state.activeLeaderReqTabs.forEach((reqType, laneId) => {
                 applyLeaderReqTab(state, laneId, reqType);
             });
-            initProgressBars();
         },
     });
 

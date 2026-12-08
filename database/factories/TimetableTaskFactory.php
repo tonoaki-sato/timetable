@@ -41,7 +41,6 @@ class TimetableTaskFactory extends Factory
             'required_people_count' => fake()->numberBetween(2, 4),
             'is_at_least' => false,
             'is_critical' => false,
-            'status' => 'not_started',
         ];
     }
 
@@ -82,26 +81,6 @@ class TimetableTaskFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'is_critical' => true,
-        ]);
-    }
-
-    /**
-     * 進行中
-     */
-    public function inProgress(): static
-    {
-        return $this->state(fn (array $attributes) => [
-            'status' => 'in_progress',
-        ]);
-    }
-
-    /**
-     * 完了
-     */
-    public function completed(): static
-    {
-        return $this->state(fn (array $attributes) => [
-            'status' => 'completed',
         ]);
     }
 }

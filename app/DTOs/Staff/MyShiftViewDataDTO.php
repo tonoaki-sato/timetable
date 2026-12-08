@@ -4,17 +4,20 @@ namespace App\DTOs\Staff;
 
 use App\Models\Staff;
 use App\Models\StaffCheckIn;
-use App\Models\TaskStaffAssignment;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
+use App\Models\TimetableLaneDispatch;
+use App\Models\TimetableTask;
 use Illuminate\Support\Collection;
 
 readonly class MyShiftViewDataDTO
 {
     /**
      * @param  Collection<int, MyShiftTimetableOptionDTO>  $timetableOptions
-     * @param  Collection<int, TaskStaffAssignment>  $assignments
-     * @param  Collection<string, Collection<int, TaskStaffAssignment>>  $groupedAssignments
+     * @param  Collection<int, TimetableLane>  $affiliatedLanes
+     * @param  Collection<int, TimetableLaneDispatch>  $activeDispatches
+     * @param  Collection<int, TimetableTask>  $tasks
+     * @param  Collection<string, Collection<int, TimetableTask>>  $groupedTasks
      * @param  Collection<int, MyShiftLaneFilterOptionDTO>  $laneFilters
      * @param  Collection<int, TimetableLane>  $ledLanes
      */
@@ -29,15 +32,15 @@ readonly class MyShiftViewDataDTO
         public bool $allTimetablesReadOnly,
         public bool $showAllTimetables,
         public string $timetableFilterValue,
-        public Collection $assignments,
-        public Collection $groupedAssignments,
+        public Collection $affiliatedLanes,
+        public Collection $activeDispatches,
+        public Collection $tasks,
+        public Collection $groupedTasks,
         public Collection $laneFilters,
-        public ?TaskStaffAssignment $currentTask,
-        public ?TaskStaffAssignment $nextTask,
+        public ?TimetableTask $currentTask,
+        public ?TimetableTask $nextTask,
         public Collection $ledLanes,
-        public int $totalAssignmentCount,
-        public int $completedAssignmentCount,
-        public int $progressPercent,
+        public int $totalTaskCount,
         public int $pendingLeaderRequestCount,
     ) {}
 
@@ -60,15 +63,15 @@ readonly class MyShiftViewDataDTO
             'allTimetablesReadOnly' => $this->allTimetablesReadOnly,
             'showAllTimetables' => $this->showAllTimetables,
             'timetableFilterValue' => $this->timetableFilterValue,
-            'assignments' => $this->assignments,
-            'groupedAssignments' => $this->groupedAssignments,
+            'affiliatedLanes' => $this->affiliatedLanes,
+            'activeDispatches' => $this->activeDispatches,
+            'tasks' => $this->tasks,
+            'groupedTasks' => $this->groupedTasks,
             'laneFilters' => $this->laneFilters,
             'currentTask' => $this->currentTask,
             'nextTask' => $this->nextTask,
             'ledLanes' => $this->ledLanes,
-            'totalAssignmentCount' => $this->totalAssignmentCount,
-            'completedAssignmentCount' => $this->completedAssignmentCount,
-            'progressPercent' => $this->progressPercent,
+            'totalTaskCount' => $this->totalTaskCount,
             'pendingLeaderRequestCount' => $this->pendingLeaderRequestCount,
         ];
     }

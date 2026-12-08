@@ -31,24 +31,4 @@
             <span>{{ $task->location }}</span>
         </div>
     @endif
-
-    <!-- 充足ステータスインジケーター -->
-    <div>
-        @if($task->is_satisfied)
-            <span class="status-badge-satisfied">✔ 充足 ({{ $task->assigned_count }})</span>
-        @else
-            <span class="status-badge-shortage">⚠️ 不足 {{ $task->shortage_count }}名</span>
-        @endif
-    </div>
-
-    <!-- アサインされたスタッフピルバッジ -->
-    @if($task->assignments->isNotEmpty())
-        <div class="staff-badges-container">
-            @foreach($task->assignments as $assignment)
-                @if($assignment->staff)
-                    <span class="staff-pill">{{ $assignment->staff->name }}</span>
-                @endif
-            @endforeach
-        </div>
-    @endif
 </div>

@@ -29,7 +29,6 @@ class CloneTimetableAction
      *     counts: array{
      *         lanes: int,
      *         tasks: int,
-     *         assignments: int,
      *         layout_items: int,
      *         placements: int
      *     }
@@ -57,18 +56,16 @@ class CloneTimetableAction
 
             $lanesCount = 0;
             $tasksCount = 0;
-            $assignmentsCount = 0;
 
             if ($options->copyLanes) {
                 $laneIdMap = $this->laneTaskCloner->cloneLanes($source, $newTimetable, $options->copyLaneStaff);
                 $lanesCount = count($laneIdMap);
 
                 if ($options->copyTasks) {
-                    [$tasksCount, $assignmentsCount] = $this->laneTaskCloner->cloneTasks(
+                    $tasksCount = $this->laneTaskCloner->cloneTasks(
                         $source,
                         $newTimetable,
-                        $laneIdMap,
-                        $options->copyTaskAssignments
+                        $laneIdMap
                     );
                 }
             }
@@ -88,7 +85,6 @@ class CloneTimetableAction
                 'counts' => [
                     'lanes' => $lanesCount,
                     'tasks' => $tasksCount,
-                    'assignments' => $assignmentsCount,
                     'layout_items' => $layoutItemsCount,
                     'placements' => $placementsCount,
                 ],

@@ -15,6 +15,7 @@ return new class extends Migration
             $table->id();
             $table->string('name', 100)->unique();
             $table->string('lane_type', 20)->default('full_day');
+            $table->boolean('is_headquarters')->default(false);
             $table->string('color', 30)->default('slate');
             $table->string('icon', 50)->nullable();
             $table->text('description')->nullable();

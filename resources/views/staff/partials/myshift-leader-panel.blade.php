@@ -46,6 +46,7 @@
                 $parentLane = $ledLane->parentTimetableLane;
                 $childLanes = $ledLane->childTimetableLanes;
                 $pendingChildRequests = $childLanes->flatMap(fn ($c) => $c->laneRequests->where('status', 'pending'))->values();
+                $incomingDispatches = $ledLane->activeIncomingDispatches ?? collect();
             @endphp
             <div data-leader-lane-panel="{{ $ledLane->id }}"
                  class="{{ $loop->first ? '' : 'hidden ' }}p-4 rounded-2xl bg-gradient-to-br from-amber-950/80 via-slate-900 to-slate-900 border border-amber-500/50 shadow-xl space-y-4">
@@ -78,7 +79,31 @@
                     </div>
                     <div class="text-right shrink-0 text-[11px] text-amber-300/90 font-mono space-y-0.5">
                         <div>固定: {{ $ledLane->fixedStaff->count() }}名</div>
+                        @if($incomingDispatches->isNotEmpty())
+                            <div class="text-sky-300">応援: +{{ $incomingDispatches->count() }}名</div>
+                        @endif
                         <div>タスク: {{ $ledLane->tasks->count() }}件</div>
+                    </div>
+                </div>
+
+                <!-- 自班の固定メンバー & 受入中の本部応援 -->
+                <div class="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2 text-xs">
+                    <div class="font-bold text-amber-200">👥 自班の担当メンバー</div>
+                    <div class="flex flex-wrap gap-1.5">
+                        @forelse($ledLane->fixedStaff as $fixedMember)
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-200 border border-slate-700">
+                                {{ $fixedMember->name }}
+                            </span>
+                        @empty
+                            <span class="text-[11px] text-slate-500">固定メンバー未設定</span>
+                        @endforelse
+
+                        @foreach($incomingDispatches as $dispatch)
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold bg-indigo-950/90 text-indigo-200 border border-indigo-600/50">
+                                <span>🚐 本部応援:</span>
+                                <span>{{ $dispatch->staff?->name }}</span>
+                            </span>
+                        @endforeach
                     </div>
                 </div>
 
@@ -93,38 +118,30 @@
                             @foreach($childLanes as $childLane)
                                 @php
                                     $childTasks = $childLane->tasks;
-                                    $childTotalTasks = $childTasks->count();
-                                    $childCompletedTasks = $childTasks->where('status', 'completed')->count();
-                                    $childShortageCount = $childTasks->filter(fn ($t): bool => ! $t->is_satisfied && $t->status !== 'cancelled')->count();
                                     $childCheckedIn = $childLane->leadStaff && $ledLane->timetable_id
                                         ? $childLane->leadStaff->checkInForTimetable((int) $ledLane->timetable_id) !== null
                                         : false;
                                 @endphp
-                                <div class="p-2.5 rounded-xl bg-slate-900/95 border border-slate-800 space-y-1.5 text-xs">
-                                    <div class="flex flex-wrap items-center justify-between gap-2">
-                                        <div class="flex items-center gap-1.5 min-w-0">
-                                            <span>{{ $childLane->presenter()->iconLabel() }}</span>
-                                            <span class="font-bold text-white truncate">{{ $childLane->name }}</span>
-                                            <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
-                                                {{ $childLane->presenter()->laneTypeShortLabel() }}
-                                            </span>
+                                <div class="p-3 rounded-xl bg-slate-900/95 border border-slate-800 text-xs space-y-1.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="font-bold text-white flex items-center gap-1.5">
+                                            <span>{{ $childLane->icon ?: '📋' }}</span>
+                                            <span>{{ $childLane->name }}</span>
                                         </div>
-                                        <div class="flex items-center gap-1.5 text-[11px] shrink-0">
-                                            <span class="text-slate-300">
-                                                主担当: <strong class="{{ $childLane->leadStaff ? 'text-amber-200' : 'text-slate-400' }}">{{ $childLane->leadStaff?->name ?? '未設定' }}</strong>
-                                            </span>
-                                        </div>
+                                        <span class="font-mono text-[10px] text-slate-400">
+                                            タスク {{ $childTasks->count() }}件 / 固定 {{ $childLane->fixedStaff->count() }}名
+                                        </span>
                                     </div>
-                                    <div class="flex flex-wrap items-center gap-2 text-[10px] text-slate-300">
-                                        @if($childCheckedIn)
-                                            <span class="px-1.5 py-0.2 rounded bg-emerald-900/70 text-emerald-300 border border-emerald-700/50 font-bold">🟢 到着済</span>
-                                        @endif
-                                        <span class="font-mono text-slate-300">進捗 {{ $childCompletedTasks }}/{{ $childTotalTasks }}件</span>
-                                        @if($childShortageCount > 0)
-                                            <span class="px-1.5 py-0.2 rounded bg-red-900/70 text-red-200 border border-red-700/50 font-bold">⚠️ 不足 {{ $childShortageCount }}件</span>
-                                        @else
-                                            <span class="px-1.5 py-0.2 rounded bg-emerald-900/50 text-emerald-300 border border-emerald-700/40 font-bold">✔ 充足</span>
-                                        @endif
+                                    <div class="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                                        <span>
+                                            主担当:
+                                            <strong class="text-slate-200">{{ $childLane->leadStaff?->name ?? '未設定' }}</strong>
+                                            @if($childLane->leadStaff)
+                                                <span class="{{ $childCheckedIn ? 'text-emerald-400' : 'text-slate-500' }}">
+                                                    ({{ $childCheckedIn ? '到着済' : '未着' }})
+                                                </span>
+                                            @endif
+                                        </span>
                                     </div>
                                 </div>
                             @endforeach
@@ -132,22 +149,18 @@
                     </div>
 
                     @if($pendingChildRequests->isNotEmpty())
-                        <div class="p-3 rounded-xl bg-red-950/50 border border-red-700/50 space-y-1.5">
-                            <div class="text-xs font-bold text-red-200">
-                                📨 配下からの応援・機材要請（未対応 {{ $pendingChildRequests->count() }}件）
-                            </div>
+                        <div class="space-y-1.5">
+                            <div class="text-[11px] font-bold text-rose-300">⚠️ 管轄子班からの未対応要請</div>
                             @foreach($pendingChildRequests as $childReq)
-                                <div class="flex items-center justify-between gap-2 text-[11px] bg-slate-900/90 px-2.5 py-1.5 rounded-lg border border-slate-800">
-                                    <div class="min-w-0 text-slate-200">
-                                        <span class="font-bold text-amber-300">[{{ $childReq->timetableLane?->name ?? '子班' }}]</span>
-                                        <span>
-                                            {{ $childReq->request_type === 'equipment' ? $childReq->equipment_name . ' × ' . $childReq->requested_count : '応援 +' . $childReq->requested_count . '名' }}
-                                        </span>
+                                <div class="flex items-center justify-between gap-2 text-[11px] bg-rose-950/40 px-2.5 py-1.5 rounded-lg border border-rose-800/60">
+                                    <span class="text-rose-100">
+                                        [{{ $childReq->timetableLane?->name }}] {{ $childReq->presenter()->typeLabel() }}:
+                                        {{ $childReq->request_type === 'equipment' ? $childReq->equipment_name . ' × ' . $childReq->requested_count : '応援 +' . $childReq->requested_count . '名' }}
                                         @if($childReq->reason)
-                                            <span class="text-slate-400">({{ $childReq->reason }})</span>
+                                            <span class="text-rose-200/80">（{{ $childReq->reason }}）</span>
                                         @endif
-                                    </div>
-                                    <span class="shrink-0 px-1.5 py-0.5 rounded bg-amber-900 text-amber-200 text-[10px] font-bold">
+                                    </span>
+                                    <span class="shrink-0 px-2 py-0.5 rounded bg-amber-900 text-amber-200 font-bold text-[10px]">
                                         {{ $childReq->presenter()->statusLabel() }}
                                     </span>
                                 </div>
@@ -161,19 +174,19 @@
                         <span class="shrink-0">👀</span>
                         <span>
                             @if($ledLane->timetable?->target_date)
-                                {{ $ledLane->timetable->target_date->format('n月j日') }}の運行日当日までは閲覧専用です。班タスクのステータス変更および人員応援・機材申請は当日から行えます。
+                                {{ $ledLane->timetable->target_date->format('n月j日') }}の運行日当日までは閲覧専用です。本部への人員応援・機材申請は当日から行えます。
                             @else
-                                運行日当日までは閲覧専用です。班タスクのステータス変更および人員応援・機材申請は当日から行えます。
+                                運行日当日までは閲覧専用です。本部への人員応援・機材申請は当日から行えます。
                             @endif
                         </span>
                     </div>
                 @endif
 
-                <!-- 1. 班のタスク管理（進捗・人員充足確認） -->
+                <!-- 1. 班の予定タスク（読み取り専用） -->
                 <div class="space-y-2">
                     <h3 class="text-xs font-bold text-amber-200 flex items-center space-x-1">
                         <span>📋</span>
-                        <span>班のタスク管理（全 {{ $ledLane->tasks->count() }} 件）</span>
+                        <span>班の予定タスク（全 {{ $ledLane->tasks->count() }} 件）</span>
                     </h3>
                     @if($ledLane->tasks->isEmpty())
                         <div class="p-4 rounded-xl bg-slate-950/60 border border-slate-800 text-center text-xs text-slate-400">
@@ -182,40 +195,28 @@
                     @else
                         <div class="space-y-2 max-h-80 overflow-y-auto pr-1">
                             @foreach($ledLane->tasks as $laneTask)
-                                <div class="p-3 rounded-xl bg-slate-900/95 border border-slate-800 space-y-2 text-xs">
+                                <div class="p-3 rounded-xl bg-slate-900/95 border border-slate-800 space-y-1.5 text-xs">
                                     <div class="flex items-start justify-between gap-2">
                                         <div class="min-w-0">
                                             <div class="font-mono text-amber-300 font-bold text-[11px]">
-                                                {{ substr($laneTask->start_time, 0, 5) }}〜{{ substr($laneTask->end_time, 0, 5) }}
+                                                {{ substr((string) $laneTask->start_time, 0, 5) }}〜{{ substr((string) $laneTask->end_time, 0, 5) }}
                                             </div>
                                             <div class="font-bold text-white break-words mt-0.5">{{ $laneTask->title }}</div>
                                         </div>
-                                        <span class="shrink-0 text-[10px] px-2 py-0.5 rounded font-bold {{ $laneTask->is_satisfied ? 'bg-emerald-900/70 text-emerald-300 border border-emerald-700/50' : 'bg-red-900/80 text-red-200 border border-red-700/50' }}">
-                                            配置 {{ $laneTask->assigned_count }} / 必要 {{ $laneTask->presenter()->requiredPeopleLabel() }}
+                                        <span class="shrink-0 text-[10px] px-2 py-0.5 rounded font-bold bg-indigo-950/80 text-indigo-200 border border-indigo-700/50">
+                                            必要 {{ $laneTask->presenter()->requiredPeopleLabel() }}
                                         </span>
                                     </div>
-                                    <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-800/80">
-                                        <span class="text-[11px] text-slate-400 leading-relaxed">
-                                            班員: {{ $laneTask->assignments->map(fn($a) => $a->staff?->name . '(' . ($a->role_description ?: '担当') . ')')->implode('、') ?: '未配置' }}
-                                        </span>
-                                        @if($canOperateLedLane)
-                                            <form action="{{ route('staff.myshift.lane-task-status', ['token' => $staff->access_token, 'task' => $laneTask->id], false) }}" method="POST" class="shrink-0">
-                                                @csrf
-                                                <select name="status"
-                                                        data-leader-task-select
-                                                        data-endpoint="{{ route('staff.myshift.lane-task-status', ['token' => $staff->access_token, 'task' => $laneTask->id], false) }}"
-                                                        class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-100 cursor-pointer">
-                                                    @foreach(\App\Enums\TimetableTaskStatus::options() as $stKey => $stLabel)
-                                                        <option value="{{ $stKey }}" {{ $laneTask->status === $stKey ? 'selected' : '' }}>{{ $stLabel }}</option>
-                                                    @endforeach
-                                                </select>
-                                            </form>
-                                        @else
-                                            <span class="shrink-0 px-2 py-1 rounded-lg bg-slate-800/80 border border-slate-700 text-[11px] font-bold text-slate-300">
-                                                {{ $laneTask->presenter()->statusLabel() }}
-                                            </span>
-                                        @endif
-                                    </div>
+                                    @if($laneTask->location || $laneTask->content)
+                                        <div class="text-[11px] text-slate-400 space-y-0.5">
+                                            @if($laneTask->location)
+                                                <div>📍 {{ $laneTask->location }}</div>
+                                            @endif
+                                            @if($laneTask->content)
+                                                <div class="text-slate-300 whitespace-pre-line">{{ $laneTask->content }}</div>
+                                            @endif
+                                        </div>
+                                    @endif
                                 </div>
                             @endforeach
                         </div>
@@ -223,7 +224,7 @@
                 </div>
 
                 @if($canOperateLedLane)
-                    <!-- 2. 管理者への要請・申請（サブタブ切替） -->
+                    <!-- 2. 管理者（本部）への要請・申請 -->
                     <div class="pt-2 border-t border-amber-500/30 space-y-2.5" data-leader-req-group="{{ $ledLane->id }}">
                         <div class="grid grid-cols-2 gap-1.5">
                             <button type="button"
@@ -240,7 +241,7 @@
                             </button>
                         </div>
 
-                        <!-- 人員応援要請フォーム -->
+                        <!-- 人員応援要請フォーム（班単位） -->
                         <form action="{{ route('staff.myshift.lane-requests.store', ['token' => $staff->access_token, 'timetableLane' => $ledLane->id], false) }}"
                               method="POST"
                               data-async-lane-request
@@ -249,24 +250,16 @@
                               class="p-3.5 rounded-xl bg-slate-900/95 border border-slate-800 space-y-2.5">
                             @csrf
                             <input type="hidden" name="request_type" value="staffing">
-                            <div class="text-xs font-bold text-amber-300">🙋 人員不足時の管理者への要請</div>
-                            <div>
-                                <select name="timetable_task_id" class="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200">
-                                    <option value="">-- 対象タスク（班全体の場合は未選択） --</option>
-                                    @foreach($ledLane->tasks as $laneTask)
-                                        <option value="{{ $laneTask->id }}">{{ substr($laneTask->start_time, 0, 5) }} {{ $laneTask->title }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
+                            <div class="text-xs font-bold text-amber-300">🙋 人員不足時の本部への応援要請（班全体）</div>
                             <div class="flex items-center gap-2">
                                 <input type="number" name="requested_count" value="1" min="1" max="50" required
                                        class="w-20 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white" placeholder="人数">
                                 <span class="text-xs text-slate-400">名応援要請</span>
                             </div>
-                            <input type="text" name="reason" placeholder="理由（例: 欠員発生・設営遅れのため）"
+                            <input type="text" name="reason" placeholder="理由（例: 欠員発生・混雑対応のため）"
                                    class="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white">
                             <button type="submit" class="w-full py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-bold transition cursor-pointer">
-                                管理者へ人員を要請する
+                                本部へ応援を要請する
                             </button>
                         </form>
 

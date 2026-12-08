@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 #[Fillable([
     'name',
     'lane_type',
+    'is_headquarters',
     'color',
     'icon',
     'description',
@@ -45,11 +46,28 @@ class Lane extends Model
     protected function casts(): array
     {
         return [
+            'is_headquarters' => 'boolean',
             'display_order' => 'integer',
             'is_active' => 'boolean',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ];
+    }
+
+    /**
+     * 本部（一時応援派遣元）マスターかどうか判定
+     */
+    public function isHeadquarters(): bool
+    {
+        return (bool) $this->is_headquarters;
+    }
+
+    /**
+     * 本部マスターのみ抽出するスコープ
+     */
+    public function scopeHeadquarters(Builder $query): Builder
+    {
+        return $query->where('is_headquarters', true);
     }
 
     /**
