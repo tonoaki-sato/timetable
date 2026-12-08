@@ -23,7 +23,7 @@ class TimetableCloneRepository implements TimetableCloneRepositoryInterface
     #[Override]
     public function getLanesWithFixedStaff(int $timetableId): Collection
     {
-        return TimetableLane::with('fixedStaff')
+        return TimetableLane::with(['fixedStaff', 'lane'])
             ->where('timetable_id', $timetableId)
             ->orderBy('display_order')
             ->orderBy('id')
@@ -40,6 +40,14 @@ class TimetableCloneRepository implements TimetableCloneRepositoryInterface
         }
 
         return $lane;
+    }
+
+    #[Override]
+    public function updateTimetableLaneParent(TimetableLane $timetableLane, int $parentTimetableLaneId): void
+    {
+        $timetableLane->update([
+            'parent_timetable_lane_id' => $parentTimetableLaneId,
+        ]);
     }
 
     #[Override]

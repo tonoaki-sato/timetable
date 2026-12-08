@@ -224,7 +224,7 @@ class TimetableMatrixTest extends TestCase
         $response = $this->get(route('timetable.index', ['timetable_id' => $timetable->id]));
         $response->assertStatus(200);
         $response->assertSee('ドローン空撮班');
-        $response->assertSee('表示班:');
+        $response->assertSee('グループ切替:');
         $response->assertDontSee('全表示');
     }
 
@@ -568,5 +568,113 @@ class TimetableMatrixTest extends TestCase
         $response->assertSee('flex flex-row gap-2 divide-x divide-dashed divide-slate-300 h-full', false);
         // 09:00〜10:30 クラスタは3スロット分（rowspan="3"）結合されていること
         $response->assertSee('rowspan="3"', false);
+    }
+
+    /**
+     * 2階層指揮系統と個別時間帯集約（grouped）および個別列展開（expanded）モードが正常に描画されること
+     */
+    public function test_matrix_renders_two_tier_group_headers_and_time_slot_aggregation_modes(): void
+    {
+        $this->actingAs($this->operator);
+
+        $timetable = Timetable::factory()->create([
+            'name' => '集約展開テスト運行日',
+            'start_time' => '08:00:00',
+            'end_time' => '12:00:00',
+            'status' => 'active',
+        ]);
+
+        $hqMaster = Lane::factory()->fullDay()->create(['name' => '本部', 'icon' => '🏛️', 'display_order' => 10]);
+        $honjinMaster = Lane::factory()->fullDay()->create(['name' => '本陣', 'icon' => '🏛️', 'display_order' => 20]);
+        $chochinMaster = Lane::factory()->timeSlot()->create(['name' => 'ちょうちん', 'icon' => '🏮', 'display_order' => 30]);
+        $coneMaster = Lane::factory()->timeSlot()->create(['name' => 'カラーコーン', 'icon' => '🔺', 'display_order' => 40]);
+        $soloTsMaster = Lane::factory()->timeSlot()->create(['name' => '独立清掃', 'icon' => '🧹', 'display_order' => 50]);
+
+        $hqLead = Staff::factory()->create(['name' => '山田 太郎']);
+        $hqTl = TimetableLane::factory()->create([
+            'timetable_id' => $timetable->id,
+            'lane_id' => $hqMaster->id,
+            'lead_staff_id' => $hqLead->id,
+            'display_order' => 10,
+        ]);
+        $honjinTl = TimetableLane::factory()->create([
+            'timetable_id' => $timetable->id,
+            'lane_id' => $honjinMaster->id,
+            'parent_timetable_lane_id' => $hqTl->id,
+            'display_order' => 20,
+        ]);
+        $chochinTl = TimetableLane::factory()->create([
+            'timetable_id' => $timetable->id,
+            'lane_id' => $chochinMaster->id,
+            'parent_timetable_lane_id' => $hqTl->id,
+            'display_order' => 30,
+        ]);
+        $coneTl = TimetableLane::factory()->create([
+            'timetable_id' => $timetable->id,
+            'lane_id' => $coneMaster->id,
+            'parent_timetable_lane_id' => $hqTl->id,
+            'display_order' => 40,
+        ]);
+        $soloTsTl = TimetableLane::factory()->create([
+            'timetable_id' => $timetable->id,
+            'lane_id' => $soloTsMaster->id,
+            'display_order' => 50,
+        ]);
+
+        TimetableTask::factory()->create([
+            'timetable_id' => $timetable->id,
+            'timetable_lane_id' => $honjinTl->id,
+            'title' => '本陣設営',
+            'start_time' => '08:00:00',
+            'end_time' => '09:00:00',
+        ]);
+        TimetableTask::factory()->create([
+            'timetable_id' => $timetable->id,
+            'timetable_lane_id' => $chochinTl->id,
+            'title' => '提灯掲揚',
+            'start_time' => '09:00:00',
+            'end_time' => '10:00:00',
+        ]);
+        TimetableTask::factory()->create([
+            'timetable_id' => $timetable->id,
+            'timetable_lane_id' => $coneTl->id,
+            'title' => 'コーン設置',
+            'start_time' => '09:30:00',
+            'end_time' => '10:30:00',
+        ]);
+        TimetableTask::factory()->create([
+            'timetable_id' => $timetable->id,
+            'timetable_lane_id' => $soloTsTl->id,
+            'title' => '路面清掃作業',
+            'start_time' => '10:30:00',
+            'end_time' => '11:30:00',
+        ]);
+
+        // 1. デフォルト（grouped）モード: 2段ヘッダー（本部 colspan=2: 本陣 + 本部（個別時間帯））+ 右端「個別時間帯作業」集約列
+        $groupedRes = $this->get(route('timetable.index', ['timetable_id' => $timetable->id]));
+        $groupedRes->assertStatus(200);
+        $groupedRes->assertSee('data-time-slot-mode="grouped"', false);
+        $groupedRes->assertSee('colspan="2"', false);
+        $groupedRes->assertSee('（班長: 山田さん）');
+        $groupedRes->assertSee('本部（個別時間帯）');
+        $groupedRes->assertSee('個別時間帯作業');
+        $groupedRes->assertSee('本陣設営');
+        $groupedRes->assertSee('提灯掲揚');
+        $groupedRes->assertSee('コーン設置');
+        $groupedRes->assertSee('路面清掃作業');
+
+        // 2. expandedモード: 親班（本部）にタスク0件なので 本陣 + ちょうちん + カラーコーン の3列が親グループ配下に展開される
+        $expandedRes = $this->get(route('timetable.index', [
+            'timetable_id' => $timetable->id,
+            'time_slot_mode' => 'expanded',
+        ]));
+        $expandedRes->assertStatus(200);
+        $expandedRes->assertSee('data-time-slot-mode="expanded"', false);
+        $expandedRes->assertSee('colspan="3"', false);
+        $expandedRes->assertDontSee('本部（個別時間帯）');
+        $expandedRes->assertDontSee('個別時間帯作業');
+        $expandedRes->assertSee('ちょうちん');
+        $expandedRes->assertSee('カラーコーン');
+        $expandedRes->assertSee('独立清掃');
     }
 }

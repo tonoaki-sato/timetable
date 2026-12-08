@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\DTOs\Timetable\MatrixColumnDTO;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
 use App\Presenters\LanePresenter;
@@ -29,8 +30,9 @@ class TimetableGridService
      *
      * @return array<string, mixed>
      */
-    public function getMatrixViewData(?int $selectedTimetableId = null): array
+    public function getMatrixViewData(?int $selectedTimetableId = null, string $timeSlotMode = 'grouped'): array
     {
+        $timeSlotMode = $timeSlotMode === 'expanded' ? 'expanded' : 'grouped';
         $timetables = $this->timetableRepository->getSelectableTimetables();
 
         $selectedTimetable = null;
@@ -45,6 +47,7 @@ class TimetableGridService
         $tasksByLane = [];
         $timetableLanes = collect();
         $availableMasterLanes = collect();
+        $parentCandidates = collect();
         $totalRequired = 0;
         $totalAssigned = 0;
         $satisfiedTasksCount = 0;
@@ -54,6 +57,7 @@ class TimetableGridService
         if ($selectedTimetable !== null) {
             $timetableLanes = $this->timetableLaneRepository->getOrderedWithLeadForTimetable($selectedTimetable);
             $availableMasterLanes = $this->laneRepository->getAvailableForTimetable($selectedTimetable);
+            $parentCandidates = $this->timetableLaneRepository->getParentCandidatesForTimetable($selectedTimetable);
             $tasks = $this->taskRepository->getWithAssignmentsAndLaneByTimetableId($selectedTimetable->id);
 
             $tasksCount = $tasks->count();
@@ -70,7 +74,10 @@ class TimetableGridService
         }
 
         $timeSlots = TimeSlotHelper::generateForTimetable($selectedTimetable);
-        $grid = $this->buildMatrixGrid($timeSlots, $timetableLanes, $tasksByLane);
+        $columns = $this->buildMatrixColumns($timetableLanes, $tasksByLane, $timeSlotMode);
+        $groupHeaders = $this->buildGroupHeaders($columns);
+        $hasTwoTierHeader = collect($columns)->contains(fn (MatrixColumnDTO $col): bool => $col->hasGroupSpan);
+        $grid = $this->buildMatrixGrid($timeSlots, $columns, $tasksByLane);
         $nowTime = Carbon::now('Asia/Tokyo')->format('H:i');
         $activeStaff = $this->staffRepository->getActiveOrderedByAffiliation();
 
@@ -81,7 +88,12 @@ class TimetableGridService
             'hasFestival' => $selectedTimetable !== null && $selectedTimetable->hasFestivalPeriods(),
             'timetableLanes' => $timetableLanes,
             'availableMasterLanes' => $availableMasterLanes,
+            'parentCandidates' => $parentCandidates,
             'tasksByLane' => $tasksByLane,
+            'timeSlotMode' => $timeSlotMode,
+            'columns' => $columns,
+            'groupHeaders' => $groupHeaders,
+            'hasTwoTierHeader' => $hasTwoTierHeader,
             'timeSlots' => $timeSlots,
             'grid' => $grid,
             'nowTime' => $nowTime,
@@ -93,6 +105,277 @@ class TimetableGridService
             'activeStaff' => $activeStaff,
             'colorOptions' => LanePresenter::COLOR_OPTIONS,
         ];
+    }
+
+    /**
+     * 運行日別担当班編成から進行表マトリックス列DTO配列を構築（2階層グループ＋個別時間帯集約対応）
+     *
+     * @param  Collection<int, TimetableLane>  $timetableLanes
+     * @param  array<int, Collection<int, TimetableTask>>  $tasksByLane
+     * @return array<int, MatrixColumnDTO>
+     */
+    public function buildMatrixColumns(Collection $timetableLanes, array $tasksByLane, string $timeSlotMode = 'grouped'): array
+    {
+        $timeSlotMode = $timeSlotMode === 'expanded' ? 'expanded' : 'grouped';
+        $laneById = $timetableLanes->keyBy('id');
+
+        $topLevelFullDay = [];
+        $topLevelTimeSlot = [];
+        $childrenByParentId = [];
+
+        foreach ($timetableLanes as $lane) {
+            $hasVisibleParent = $lane->parent_timetable_lane_id !== null && $laneById->has($lane->parent_timetable_lane_id);
+            if ($hasVisibleParent) {
+                $childrenByParentId[$lane->parent_timetable_lane_id][] = $lane;
+            } elseif ($lane->isTimeSlot()) {
+                $topLevelTimeSlot[] = $lane;
+            } else {
+                $topLevelFullDay[] = $lane;
+            }
+        }
+
+        $columns = [];
+
+        foreach ($topLevelFullDay as $parent) {
+            $children = collect($childrenByParentId[$parent->id] ?? []);
+            $groupKey = 'group-lane-'.$parent->id;
+            $parentPresenter = $parent->presenter();
+
+            if ($children->isEmpty()) {
+                $columns[] = new MatrixColumnDTO(
+                    key: 'lane-'.$parent->id,
+                    columnType: 'full_day',
+                    groupKey: $groupKey,
+                    groupTitle: $parent->name,
+                    groupIcon: $parentPresenter->iconLabel(),
+                    groupMatrixIcon: $parentPresenter->matrixIconLabel(),
+                    groupLeadShortName: $parentPresenter->leadShortName(),
+                    groupPdfLeadSuffix: $parentPresenter->pdfLeadSuffix(),
+                    hasGroupSpan: false,
+                    title: $parent->name,
+                    icon: $parentPresenter->iconLabel(),
+                    matrixIcon: $parentPresenter->matrixIconLabel(),
+                    leadShortName: $parentPresenter->leadShortName(),
+                    pdfLeadSuffix: $parentPresenter->pdfLeadSuffix(),
+                    primaryLane: $parent,
+                    sourceLaneIds: [(int) $parent->id],
+                    mergedLanes: [$parent],
+                );
+
+                continue;
+            }
+
+            // 親班自身にタスクがある場合はグループ内先頭列として出力（統括専用で0件なら出力しない）
+            $parentHasTasks = ($tasksByLane[$parent->id] ?? collect())->isNotEmpty();
+            if ($parentHasTasks) {
+                $columns[] = new MatrixColumnDTO(
+                    key: 'lane-'.$parent->id,
+                    columnType: 'full_day',
+                    groupKey: $groupKey,
+                    groupTitle: $parent->name,
+                    groupIcon: $parentPresenter->iconLabel(),
+                    groupMatrixIcon: $parentPresenter->matrixIconLabel(),
+                    groupLeadShortName: $parentPresenter->leadShortName(),
+                    groupPdfLeadSuffix: $parentPresenter->pdfLeadSuffix(),
+                    hasGroupSpan: true,
+                    title: $parent->name,
+                    icon: $parentPresenter->iconLabel(),
+                    matrixIcon: $parentPresenter->matrixIconLabel(),
+                    leadShortName: $parentPresenter->leadShortName(),
+                    pdfLeadSuffix: $parentPresenter->pdfLeadSuffix(),
+                    primaryLane: $parent,
+                    sourceLaneIds: [(int) $parent->id],
+                    mergedLanes: [$parent],
+                    groupParentLaneId: (int) $parent->id,
+                );
+            }
+
+            // 配下の終日担当子班（個別列）
+            foreach ($children->filter(fn (TimetableLane $child): bool => $child->isFullDay()) as $fullDayChild) {
+                $childPresenter = $fullDayChild->presenter();
+                $columns[] = new MatrixColumnDTO(
+                    key: 'lane-'.$fullDayChild->id,
+                    columnType: 'full_day',
+                    groupKey: $groupKey,
+                    groupTitle: $parent->name,
+                    groupIcon: $parentPresenter->iconLabel(),
+                    groupMatrixIcon: $parentPresenter->matrixIconLabel(),
+                    groupLeadShortName: $parentPresenter->leadShortName(),
+                    groupPdfLeadSuffix: $parentPresenter->pdfLeadSuffix(),
+                    hasGroupSpan: true,
+                    title: $fullDayChild->name,
+                    icon: $childPresenter->iconLabel(),
+                    matrixIcon: $childPresenter->matrixIconLabel(),
+                    leadShortName: $childPresenter->leadShortName(),
+                    pdfLeadSuffix: $childPresenter->pdfLeadSuffix(),
+                    primaryLane: $fullDayChild,
+                    sourceLaneIds: [(int) $fullDayChild->id],
+                    mergedLanes: [$fullDayChild],
+                    groupParentLaneId: (int) $parent->id,
+                );
+            }
+
+            // 配下の個別時間帯担当子班（集約1列 or 個別列展開）
+            $tsChildren = $children->filter(fn (TimetableLane $child): bool => $child->isTimeSlot())->values();
+            if ($tsChildren->isNotEmpty()) {
+                if ($timeSlotMode === 'grouped') {
+                    /** @var TimetableLane $firstTs */
+                    $firstTs = $tsChildren->first();
+                    $columns[] = new MatrixColumnDTO(
+                        key: 'agg-'.$parent->id,
+                        columnType: 'time_slot_aggregate',
+                        groupKey: $groupKey,
+                        groupTitle: $parent->name,
+                        groupIcon: $parentPresenter->iconLabel(),
+                        groupMatrixIcon: $parentPresenter->matrixIconLabel(),
+                        groupLeadShortName: $parentPresenter->leadShortName(),
+                        groupPdfLeadSuffix: $parentPresenter->pdfLeadSuffix(),
+                        hasGroupSpan: true,
+                        title: $parent->name.'（個別時間帯）',
+                        icon: '⏱️',
+                        matrixIcon: '⏱',
+                        leadShortName: '',
+                        pdfLeadSuffix: '',
+                        primaryLane: $firstTs,
+                        sourceLaneIds: $tsChildren->pluck('id')->map(fn ($id): int => (int) $id)->values()->all(),
+                        mergedLanes: $tsChildren->values()->all(),
+                        groupParentLaneId: (int) $parent->id,
+                    );
+                } else {
+                    foreach ($tsChildren as $tsChild) {
+                        $childPresenter = $tsChild->presenter();
+                        $columns[] = new MatrixColumnDTO(
+                            key: 'lane-'.$tsChild->id,
+                            columnType: 'time_slot_single',
+                            groupKey: $groupKey,
+                            groupTitle: $parent->name,
+                            groupIcon: $parentPresenter->iconLabel(),
+                            groupMatrixIcon: $parentPresenter->matrixIconLabel(),
+                            groupLeadShortName: $parentPresenter->leadShortName(),
+                            groupPdfLeadSuffix: $parentPresenter->pdfLeadSuffix(),
+                            hasGroupSpan: true,
+                            title: $tsChild->name,
+                            icon: $childPresenter->iconLabel(),
+                            matrixIcon: $childPresenter->matrixIconLabel(),
+                            leadShortName: $childPresenter->leadShortName(),
+                            pdfLeadSuffix: $childPresenter->pdfLeadSuffix(),
+                            primaryLane: $tsChild,
+                            sourceLaneIds: [(int) $tsChild->id],
+                            mergedLanes: [$tsChild],
+                            groupParentLaneId: (int) $parent->id,
+                        );
+                    }
+                }
+            }
+        }
+
+        // 親班を持たない独立した個別時間帯担当（右端集約 or 個別展開）
+        if ($topLevelTimeSlot !== []) {
+            $standaloneCollection = collect($topLevelTimeSlot)->values();
+            if ($timeSlotMode === 'grouped') {
+                /** @var TimetableLane $firstStandalone */
+                $firstStandalone = $standaloneCollection->first();
+                $columns[] = new MatrixColumnDTO(
+                    key: 'agg-standalone',
+                    columnType: 'time_slot_aggregate',
+                    groupKey: 'group-standalone-time-slot',
+                    groupTitle: '個別時間帯作業',
+                    groupIcon: '⏱️',
+                    groupMatrixIcon: '⏱',
+                    groupLeadShortName: '',
+                    groupPdfLeadSuffix: '',
+                    hasGroupSpan: false,
+                    title: '個別時間帯作業',
+                    icon: '⏱️',
+                    matrixIcon: '⏱',
+                    leadShortName: '',
+                    pdfLeadSuffix: '',
+                    primaryLane: $firstStandalone,
+                    sourceLaneIds: $standaloneCollection->pluck('id')->map(fn ($id): int => (int) $id)->values()->all(),
+                    mergedLanes: $standaloneCollection->all(),
+                );
+            } else {
+                foreach ($standaloneCollection as $tsLane) {
+                    $tsPresenter = $tsLane->presenter();
+                    $columns[] = new MatrixColumnDTO(
+                        key: 'lane-'.$tsLane->id,
+                        columnType: 'time_slot_single',
+                        groupKey: 'group-lane-'.$tsLane->id,
+                        groupTitle: $tsLane->name,
+                        groupIcon: $tsPresenter->iconLabel(),
+                        groupMatrixIcon: $tsPresenter->matrixIconLabel(),
+                        groupLeadShortName: $tsPresenter->leadShortName(),
+                        groupPdfLeadSuffix: $tsPresenter->pdfLeadSuffix(),
+                        hasGroupSpan: false,
+                        title: $tsLane->name,
+                        icon: $tsPresenter->iconLabel(),
+                        matrixIcon: $tsPresenter->matrixIconLabel(),
+                        leadShortName: $tsPresenter->leadShortName(),
+                        pdfLeadSuffix: $tsPresenter->pdfLeadSuffix(),
+                        primaryLane: $tsLane,
+                        sourceLaneIds: [(int) $tsLane->id],
+                        mergedLanes: [$tsLane],
+                    );
+                }
+            }
+        }
+
+        return $columns;
+    }
+
+    /**
+     * 進行表2段グループヘッダー定義配列を構築
+     *
+     * @param  array<int, MatrixColumnDTO>  $columns
+     * @return array<int, array{
+     *     key: string,
+     *     title: string,
+     *     icon: string,
+     *     matrix_icon: string,
+     *     lead_short_name: string,
+     *     pdf_lead_suffix: string,
+     *     has_group_span: bool,
+     *     colspan: int,
+     *     column_keys: list<string>,
+     *     lane_ids: list<int>,
+     *     columns: list<MatrixColumnDTO>
+     * }>
+     */
+    public function buildGroupHeaders(array $columns): array
+    {
+        $groups = [];
+        foreach ($columns as $column) {
+            $gKey = $column->groupKey;
+            if (! isset($groups[$gKey])) {
+                $groups[$gKey] = [
+                    'key' => $gKey,
+                    'title' => $column->groupTitle,
+                    'icon' => $column->groupIcon,
+                    'matrix_icon' => $column->groupMatrixIcon,
+                    'lead_short_name' => $column->groupLeadShortName,
+                    'pdf_lead_suffix' => $column->groupPdfLeadSuffix,
+                    'has_group_span' => $column->hasGroupSpan,
+                    'colspan' => 0,
+                    'column_keys' => [],
+                    'lane_ids' => [],
+                    'columns' => [],
+                ];
+            }
+
+            $groups[$gKey]['colspan']++;
+            $groups[$gKey]['column_keys'][] = $column->key;
+            $laneIdsToAdd = $column->sourceLaneIds;
+            if ($column->groupParentLaneId !== null) {
+                $laneIdsToAdd[] = $column->groupParentLaneId;
+            }
+            $groups[$gKey]['lane_ids'] = array_values(array_unique(array_merge(
+                $groups[$gKey]['lane_ids'],
+                $laneIdsToAdd
+            )));
+            $groups[$gKey]['columns'][] = $column;
+        }
+
+        return array_values($groups);
     }
 
     /**
@@ -167,29 +450,30 @@ class TimetableGridService
     }
 
     /**
-     * スロット × レーンのセル情報（タスク・並行タスククラスタ、空枠、rowspan縦結合）を算出
+     * スロット × 列DTOのセル情報（タスク・並行タスククラスタ、空枠、rowspan縦結合）を算出
      *
      * @param  array<int, array<string, mixed>>  $timeSlots
-     * @param  Collection<int, TimetableLane>  $lanes
+     * @param  array<int, MatrixColumnDTO>  $columns
      * @param  array<int, Collection<int, TimetableTask>>  $tasksByLane
-     * @return array<int, array<int, array{
+     * @return array<int, array<string, array{
      *     type: string,
      *     rowspan?: int,
      *     task?: TimetableTask,
      *     tasks?: Collection<int, TimetableTask>
      * }>>
      */
-    public function buildMatrixGrid(array $timeSlots, Collection $lanes, array $tasksByLane): array
+    public function buildMatrixGrid(array $timeSlots, array $columns, array $tasksByLane): array
     {
         $grid = [];
         $coveredUntil = [];
-        $clustersByLane = [];
+        $clustersByColumn = [];
         $renderedClusters = [];
 
-        foreach ($lanes as $lane) {
-            $coveredUntil[$lane->id] = -1;
-            $clustersByLane[$lane->id] = $this->buildLaneTaskClusters($tasksByLane[$lane->id] ?? new Collection);
-            $renderedClusters[$lane->id] = [];
+        foreach ($columns as $column) {
+            $colTasks = $this->collectTasksForColumn($column, $tasksByLane);
+            $coveredUntil[$column->key] = -1;
+            $clustersByColumn[$column->key] = $this->buildLaneTaskClusters($colTasks);
+            $renderedClusters[$column->key] = [];
         }
 
         $totalSlots = count($timeSlots);
@@ -201,10 +485,11 @@ class TimetableGridService
 
             $grid[$sIdx] = [];
 
-            foreach ($lanes as $lane) {
+            foreach ($columns as $column) {
+                $colKey = $column->key;
                 // すでに上位スロットのタスククラスタによって縦結合でカバーされている場合
-                if (($coveredUntil[$lane->id] ?? -1) >= $sIdx) {
-                    $grid[$sIdx][$lane->id] = [
+                if (($coveredUntil[$colKey] ?? -1) >= $sIdx) {
+                    $grid[$sIdx][$colKey] = [
                         'type' => 'skip',
                     ];
 
@@ -212,8 +497,8 @@ class TimetableGridService
                 }
 
                 $found = $this->findNextMatchingCluster(
-                    $clustersByLane[$lane->id],
-                    $renderedClusters[$lane->id],
+                    $clustersByColumn[$colKey],
+                    $renderedClusters[$colKey],
                     $slotCarbon,
                     $slotEndCarbon
                 );
@@ -221,7 +506,7 @@ class TimetableGridService
                 if ($found !== null) {
                     $matchedIdx = $found['index'];
                     $matchedCluster = $found['cluster'];
-                    $renderedClusters[$lane->id][$matchedIdx] = true;
+                    $renderedClusters[$colKey][$matchedIdx] = true;
 
                     $diffMinutes = max(30, $slotCarbon->diffInMinutes($matchedCluster['end'], false));
                     $span = (int) ceil($diffMinutes / 30);
@@ -230,16 +515,16 @@ class TimetableGridService
                     $span = min($span, $totalSlots - $sIdx);
                     $span = max(1, $span);
 
-                    $coveredUntil[$lane->id] = $sIdx + $span - 1;
+                    $coveredUntil[$colKey] = $sIdx + $span - 1;
 
-                    $grid[$sIdx][$lane->id] = [
+                    $grid[$sIdx][$colKey] = [
                         'type' => 'task',
                         'rowspan' => $span,
                         'task' => $matchedCluster['tasks']->first(),
                         'tasks' => $matchedCluster['tasks'],
                     ];
                 } else {
-                    $grid[$sIdx][$lane->id] = [
+                    $grid[$sIdx][$colKey] = [
                         'type' => 'empty',
                         'rowspan' => 1,
                     ];
@@ -251,29 +536,30 @@ class TimetableGridService
     }
 
     /**
-     * PDF出力用：DomPDFの改ページ跨ぎrowspan欠損を防ぐスロット × レーンのグリッドセルを算出
+     * PDF出力用：DomPDFの改ページ跨ぎrowspan欠損を防ぐスロット × 列DTOのグリッドセルを算出
      * 全行・全列に必ずセルを出力し、継続タスク・並行タスククラスタは task_continue として表現
      *
      * @param  array<int, array<string, mixed>>  $timeSlots
-     * @param  Collection<int, TimetableLane>  $lanes
+     * @param  array<int, MatrixColumnDTO>  $columns
      * @param  array<int, Collection<int, TimetableTask>>  $tasksByLane
-     * @return array<int, array<int, array{
+     * @return array<int, array<string, array{
      *     type: string,
      *     task?: TimetableTask,
      *     tasks?: Collection<int, TimetableTask>,
      *     has_next?: bool
      * }>>
      */
-    public function buildPdfMatrixGrid(array $timeSlots, Collection $lanes, array $tasksByLane): array
+    public function buildPdfMatrixGrid(array $timeSlots, array $columns, array $tasksByLane): array
     {
         $grid = [];
         $activeCluster = [];
-        $clustersByLane = [];
+        $clustersByColumn = [];
         $renderedClusters = [];
 
-        foreach ($lanes as $lane) {
-            $clustersByLane[$lane->id] = $this->buildLaneTaskClusters($tasksByLane[$lane->id] ?? new Collection);
-            $renderedClusters[$lane->id] = [];
+        foreach ($columns as $column) {
+            $colTasks = $this->collectTasksForColumn($column, $tasksByLane);
+            $clustersByColumn[$column->key] = $this->buildLaneTaskClusters($colTasks);
+            $renderedClusters[$column->key] = [];
         }
 
         foreach ($timeSlots as $sIdx => $slot) {
@@ -282,13 +568,14 @@ class TimetableGridService
 
             $grid[$sIdx] = [];
 
-            foreach ($lanes as $lane) {
+            foreach ($columns as $column) {
+                $colKey = $column->key;
                 // 継続中のタスククラスタがあるかチェック
-                if (isset($activeCluster[$lane->id])) {
-                    $cluster = $activeCluster[$lane->id];
+                if (isset($activeCluster[$colKey])) {
+                    $cluster = $activeCluster[$colKey];
                     if ($cluster['end']->gt($slotCarbon)) {
                         $hasNext = $cluster['end']->gt($slotEndCarbon);
-                        $grid[$sIdx][$lane->id] = [
+                        $grid[$sIdx][$colKey] = [
                             'type' => 'task_continue',
                             'task' => $cluster['tasks']->first(),
                             'tasks' => $cluster['tasks'],
@@ -299,13 +586,13 @@ class TimetableGridService
                     }
 
                     // クラスタ終了
-                    unset($activeCluster[$lane->id]);
+                    unset($activeCluster[$colKey]);
                 }
 
                 // このスロットの時間帯に開始・該当する未描画クラスタを探索
                 $found = $this->findNextMatchingCluster(
-                    $clustersByLane[$lane->id],
-                    $renderedClusters[$lane->id],
+                    $clustersByColumn[$colKey],
+                    $renderedClusters[$colKey],
                     $slotCarbon,
                     $slotEndCarbon
                 );
@@ -313,11 +600,11 @@ class TimetableGridService
                 if ($found !== null) {
                     $matchedIdx = $found['index'];
                     $matchedCluster = $found['cluster'];
-                    $renderedClusters[$lane->id][$matchedIdx] = true;
-                    $activeCluster[$lane->id] = $matchedCluster;
+                    $renderedClusters[$colKey][$matchedIdx] = true;
+                    $activeCluster[$colKey] = $matchedCluster;
                     $hasNext = $matchedCluster['end']->gt($slotEndCarbon);
 
-                    $grid[$sIdx][$lane->id] = [
+                    $grid[$sIdx][$colKey] = [
                         'type' => 'task',
                         'task' => $matchedCluster['tasks']->first(),
                         'tasks' => $matchedCluster['tasks'],
@@ -327,13 +614,31 @@ class TimetableGridService
                     continue;
                 }
 
-                $grid[$sIdx][$lane->id] = [
+                $grid[$sIdx][$colKey] = [
                     'type' => 'empty',
                 ];
             }
         }
 
         return $grid;
+    }
+
+    /**
+     * 列DTOに紐づく全担当班（集約時は複数班）のタスクを統合して取得
+     *
+     * @param  array<int, Collection<int, TimetableTask>>  $tasksByLane
+     * @return Collection<int, TimetableTask>
+     */
+    protected function collectTasksForColumn(MatrixColumnDTO $column, array $tasksByLane): Collection
+    {
+        $merged = new Collection;
+        foreach ($column->sourceLaneIds as $laneId) {
+            foreach ($tasksByLane[$laneId] ?? [] as $task) {
+                $merged->push($task);
+            }
+        }
+
+        return $merged;
     }
 
     /**

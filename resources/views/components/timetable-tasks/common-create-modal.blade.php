@@ -4,7 +4,11 @@
     $isReopenOnError = $errors->any() && old('_form') === 'common_task';
     $selectedLaneIds = old('_form') === 'common_task'
         ? array_map('intval', (array) old('timetable_lane_ids', []))
-        : $timetableLanes->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        : $timetableLanes
+            ->filter(fn ($lane): bool => $lane->lane_type_enum->defaultSelectedForCommonTasks())
+            ->pluck('id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
 @endphp
 
 <!-- 複数班・全班 共通タスク一括登録モーダル -->
@@ -110,17 +114,24 @@
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-1">
                             @foreach($timetableLanes as $lane)
+                            @php
+                                $defaultSelected = $lane->lane_type_enum->defaultSelectedForCommonTasks();
+                            @endphp
                             <label class="flex items-center justify-between gap-2 px-2.5 py-2 bg-white hover:bg-indigo-50/40 border border-slate-200 rounded-lg cursor-pointer transition select-none">
                                 <span class="flex items-center space-x-2 min-w-0">
                                     <input type="checkbox"
                                         name="timetable_lane_ids[]"
                                         value="{{ $lane->id }}"
                                         data-lane-name="{{ $lane->name }}"
+                                        data-default-selected="{{ $defaultSelected ? '1' : '0' }}"
                                         {{ in_array((int) $lane->id, $selectedLaneIds, true) ? 'checked' : '' }}
                                         class="common-lane-checkbox rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 h-4 w-4 shrink-0">
                                     <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-bold border truncate {{ $lane->presenter()->colorClasses()['badge'] }}">
                                         <span class="mr-1 shrink-0">{{ $lane->presenter()->iconLabel() }}</span>
                                         <span class="truncate">{{ $lane->name }}</span>
+                                    </span>
+                                    <span class="px-1 py-0.2 rounded text-[9px] font-bold border shrink-0 {{ $lane->presenter()->laneTypeBadgeClasses() }}">
+                                        {{ $lane->presenter()->laneTypeShortLabel() }}
                                     </span>
                                 </span>
                                 <span class="text-[10px] font-mono text-slate-400 shrink-0">

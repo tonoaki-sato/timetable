@@ -73,6 +73,18 @@ interface TimetableLaneRepositoryInterface
     public function getLeadTimetableLanesForTimetable(Timetable $timetable): Collection;
 
     /**
+     * 同一運行日内の親班候補一覧（終日担当・トップレベル）を取得
+     *
+     * @return Collection<int, TimetableLane>
+     */
+    public function getParentCandidatesForTimetable(Timetable $timetable, ?int $excludeTimetableLaneId = null): Collection;
+
+    /**
+     * 配下の子班件数を取得
+     */
+    public function countChildren(TimetableLane $timetableLane): int;
+
+    /**
      * 詳細取得（班長・固定スタッフ・タスク・要請・マスターリレーション付き）
      */
     public function findWithDetails(Timetable $timetable, int $timetableLaneId): ?TimetableLane;

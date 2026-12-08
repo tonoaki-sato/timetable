@@ -69,6 +69,11 @@ interface LaneRepositoryInterface
     public function countTimetableLanes(Lane $lane): int;
 
     /**
+     * いずれかの運行日で子班を持つ親班として使用中か判定
+     */
+    public function hasChildTimetableLanes(Lane $lane): bool;
+
+    /**
      * 担当班マスターの表示順を一括更新
      *
      * @param  array<int, int>  $laneIds

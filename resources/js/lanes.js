@@ -11,11 +11,46 @@ document.addEventListener('DOMContentLoaded', () => {
     const timetableLanesUrlTemplate = app.dataset.timetableLanesUrlTemplate || '/timetables/__TIMETABLE_ID__/lanes';
 
     initModalCloseHandlers();
+    initLaneTypeFilters();
     initDetailModal(timetableLanesUrlTemplate);
     initFormModal(storeUrl, csrfToken);
     initDeleteModal();
     initSortableRows(reorderUrl, csrfToken);
 });
+
+function initLaneTypeFilters() {
+    const filterButtons = Array.from(document.querySelectorAll('.lane-type-filter-btn'));
+    const rows = Array.from(document.querySelectorAll('tr.lane-master-row'));
+    const visibleCountEl = document.getElementById('lanes-visible-count');
+    if (filterButtons.length === 0) return;
+
+    const applyFilter = (selectedType) => {
+        let visibleCount = 0;
+        rows.forEach((row) => {
+            const rowType = row.dataset.laneType || 'full_day';
+            const show = selectedType === 'all' || rowType === selectedType;
+            row.classList.toggle('hidden', !show);
+            if (show) visibleCount++;
+        });
+        if (visibleCountEl) visibleCountEl.textContent = String(visibleCount);
+
+        filterButtons.forEach((btn) => {
+            const active = btn.dataset.filterLaneType === selectedType;
+            btn.classList.toggle('bg-indigo-600', active);
+            btn.classList.toggle('text-white', active);
+            btn.classList.toggle('border-indigo-600', active);
+            btn.classList.toggle('bg-white', !active);
+            btn.classList.toggle('text-slate-700', !active);
+            btn.classList.toggle('border-slate-300', !active);
+        });
+    };
+
+    filterButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            applyFilter(btn.dataset.filterLaneType || 'all');
+        });
+    });
+}
 
 function escapeHtml(str) {
     if (str === null || str === undefined) return '';
@@ -77,6 +112,7 @@ function initDetailModal(timetableLanesUrlTemplate) {
     const badgeEl = document.getElementById('detail-lane-badge');
     const badgeIconEl = document.getElementById('detail-lane-badge-icon');
     const badgeNameEl = document.getElementById('detail-lane-badge-name');
+    const laneTypeEl = document.getElementById('detail-lane-type');
     const statusEl = document.getElementById('detail-lane-status');
     const orderEl = document.getElementById('detail-lane-order');
     const colorEl = document.getElementById('detail-lane-color');
@@ -97,6 +133,10 @@ function initDetailModal(timetableLanesUrlTemplate) {
         }
         if (badgeIconEl) badgeIconEl.textContent = lane.icon_label || '📋';
         if (badgeNameEl) badgeNameEl.textContent = lane.name || '';
+        if (laneTypeEl) {
+            laneTypeEl.className = `inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border ${lane.lane_type_badge_classes || 'bg-indigo-50 text-indigo-700 border-indigo-200'}`;
+            laneTypeEl.textContent = `${lane.lane_type_icon || '🗓️'} ${lane.lane_type_label || '終日担当'}`;
+        }
 
         if (statusEl) {
             if (lane.is_active) {
@@ -155,6 +195,7 @@ function initFormModal(storeUrl, csrfToken) {
     const isActiveInput = document.getElementById('lane-form-is-active');
     const usageWarning = document.getElementById('lane-form-usage-warning');
     const usageCountEl = document.getElementById('lane-form-usage-count');
+    const typeLockNotice = document.getElementById('lane-form-type-lock-notice');
     const errorBox = document.getElementById('lane-form-errors');
     const submitBtn = document.getElementById('lane-form-submit-btn');
 
@@ -162,6 +203,36 @@ function initFormModal(storeUrl, csrfToken) {
     const previewIcon = document.getElementById('lane-preview-icon');
     const previewName = document.getElementById('lane-preview-name');
     const colorCards = Array.from(form.querySelectorAll('.lane-color-card'));
+    const laneTypeCards = Array.from(form.querySelectorAll('.lane-type-card'));
+    const laneTypeRadios = Array.from(form.querySelectorAll('.lane-type-radio'));
+
+    const updateLaneTypeCards = () => {
+        laneTypeCards.forEach((card) => {
+            const radio = card.querySelector('.lane-type-radio');
+            const isChecked = radio ? radio.checked : false;
+            const isDisabled = radio ? radio.disabled : false;
+            card.classList.toggle('border-indigo-600', isChecked);
+            card.classList.toggle('bg-indigo-50/50', isChecked);
+            card.classList.toggle('ring-2', isChecked);
+            card.classList.toggle('ring-indigo-500/20', isChecked);
+            card.classList.toggle('border-slate-200', !isChecked);
+            card.classList.toggle('bg-white', !isChecked);
+            card.classList.toggle('opacity-50', isDisabled);
+            card.classList.toggle('cursor-not-allowed', isDisabled);
+        });
+    };
+
+    const selectLaneType = (laneTypeValue, lockTimeSlot = false) => {
+        const targetVal = laneTypeValue || 'full_day';
+        laneTypeRadios.forEach((radio) => {
+            radio.disabled = lockTimeSlot && radio.value === 'time_slot';
+            radio.checked = radio.value === targetVal;
+        });
+        if (typeLockNotice) {
+            typeLockNotice.classList.toggle('hidden', !lockTimeSlot);
+        }
+        updateLaneTypeCards();
+    };
 
     const updatePreview = () => {
         if (previewName && nameInput) {
@@ -217,6 +288,7 @@ function initFormModal(storeUrl, csrfToken) {
         if (descInput) descInput.value = '';
         if (isActiveInput) isActiveInput.checked = true;
         if (usageWarning) usageWarning.classList.add('hidden');
+        selectLaneType('full_day', false);
         selectColor('slate');
         openModal(modal);
         nameInput?.focus();
@@ -240,6 +312,7 @@ function initFormModal(storeUrl, csrfToken) {
             usageWarning.classList.toggle('hidden', count <= 0);
         }
 
+        selectLaneType(lane.lane_type || 'full_day', Boolean(lane.has_child_timetable_lanes));
         selectColor(lane.color || 'slate');
         openModal(modal);
         nameInput?.focus();
@@ -269,6 +342,9 @@ function initFormModal(storeUrl, csrfToken) {
     form.addEventListener('change', (e) => {
         if (e.target.classList.contains('lane-color-radio')) {
             updatePreview();
+        }
+        if (e.target.classList.contains('lane-type-radio')) {
+            updateLaneTypeCards();
         }
     });
 

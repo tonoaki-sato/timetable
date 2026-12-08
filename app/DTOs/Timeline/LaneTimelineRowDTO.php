@@ -2,6 +2,7 @@
 
 namespace App\DTOs\Timeline;
 
+use App\Enums\LaneType;
 use App\Models\TimetableLane;
 
 readonly class LaneTimelineRowDTO
@@ -20,5 +21,9 @@ readonly class LaneTimelineRowDTO
         public array $routineBars,
         public array $spotBars,
         public string $suggestedStartTime,
+        public LaneType $laneType = LaneType::FullDay,
+        public bool $isChild = false,
+        public ?string $parentLaneName = null,
+        public bool $isCompactRow = false,
     ) {}
 }

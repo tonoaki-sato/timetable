@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Timetable;
 use App\Models\TimetableLane;
+use App\Support\Validation\TimetableLaneValidationRules;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -23,10 +24,12 @@ class StoreTimetableLaneRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
+        $parentTimetableLaneId = $this->input('parent_timetable_lane_id');
         $leadStaffId = $this->input('lead_staff_id');
         $notes = $this->input('notes');
 
         $this->merge([
+            'parent_timetable_lane_id' => ($parentTimetableLaneId === '' || $parentTimetableLaneId === null) ? null : $parentTimetableLaneId,
             'lead_staff_id' => ($leadStaffId === '' || $leadStaffId === null) ? null : $leadStaffId,
             'notes' => (is_string($notes) && trim($notes) === '') ? null : $notes,
         ]);
@@ -41,7 +44,7 @@ class StoreTimetableLaneRequest extends FormRequest
     {
         /** @var Timetable|null $timetable */
         $timetable = $this->route('timetable');
-        $timetableId = $timetable?->id ?? $this->input('timetable_id');
+        $timetableId = $timetable?->id ?? ($this->input('timetable_id') ? (int) $this->input('timetable_id') : null);
 
         return [
             'lane_id' => [
@@ -50,6 +53,7 @@ class StoreTimetableLaneRequest extends FormRequest
                 Rule::exists('lanes', 'id')->where('is_active', true),
                 Rule::unique('timetable_lanes', 'lane_id')->where('timetable_id', $timetableId),
             ],
+            'parent_timetable_lane_id' => TimetableLaneValidationRules::parentTimetableLaneRules($timetableId),
             'lead_staff_id' => ['nullable', 'integer', 'exists:staff,id'],
             'fixed_staff_ids' => ['nullable', 'array'],
             'fixed_staff_ids.*' => ['integer', 'exists:staff,id'],
@@ -66,6 +70,7 @@ class StoreTimetableLaneRequest extends FormRequest
     {
         return [
             'lane_id' => '担当班マスター',
+            'parent_timetable_lane_id' => '親班（指揮系統）',
             'lead_staff_id' => '班長（主担当）',
             'fixed_staff_ids' => '固定スタッフ',
             'notes' => '当日運用メモ',

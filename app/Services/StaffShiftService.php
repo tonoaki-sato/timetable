@@ -100,14 +100,22 @@ class StaffShiftService
     }
 
     /**
-     * 指定スタッフが指定タスク所属班の班長であるか判定
+     * 指定スタッフが指定タスク所属班の班長/主担当、またはその親班の班長であるか判定
      */
     public function isLeaderOfTask(Staff $staff, TimetableTask $task): bool
     {
-        $task->loadMissing('timetableLane');
+        $task->loadMissing('timetableLane.parentTimetableLane');
 
-        return $task->timetableLane !== null
-            && (int) $task->timetableLane->lead_staff_id === (int) $staff->id;
+        if ($task->timetableLane === null) {
+            return false;
+        }
+
+        if ((int) $task->timetableLane->lead_staff_id === (int) $staff->id) {
+            return true;
+        }
+
+        return $task->timetableLane->parentTimetableLane !== null
+            && (int) $task->timetableLane->parentTimetableLane->lead_staff_id === (int) $staff->id;
     }
 
     /**

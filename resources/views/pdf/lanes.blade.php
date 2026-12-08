@@ -115,24 +115,66 @@
         }
         @endif
         .col-no {
-            width: 4%;
+            width: 5%;
             text-align: center !important;
             color: #475569;
             font-weight: bold;
         }
         .col-name {
-            width: 17%;
+            width: 21%;
+        }
+        .col-type {
+            width: 9%;
+            text-align: center !important;
         }
         .col-lead {
             width: 18%;
         }
         .col-description {
-            width: 36%;
+            width: 27%;
             color: #334155;
         }
         .col-staff {
-            width: 25%;
+            width: 20%;
             color: #334155;
+        }
+        .lane-row-parent td {
+            background-color: #f8fafc;
+        }
+        .lane-child-indent {
+            padding-left: 10pt;
+            color: #64748b;
+            font-weight: normal;
+            margin-right: 2pt;
+        }
+        .type-badge-full {
+            display: inline-block;
+            background-color: #eef2ff;
+            border: 0.6pt solid #c7d2fe;
+            color: #3730a3;
+            font-size: 7pt;
+            font-weight: bold;
+            padding: 1pt 4pt;
+            border-radius: 2pt;
+            white-space: nowrap;
+        }
+        .type-badge-slot {
+            display: inline-block;
+            background-color: #fef3c7;
+            border: 0.6pt solid #fcd34d;
+            color: #92400e;
+            font-size: 7pt;
+            font-weight: bold;
+            padding: 1pt 4pt;
+            border-radius: 2pt;
+            white-space: nowrap;
+        }
+        .lead-role-tag {
+            display: inline-block;
+            font-size: 7pt;
+            font-weight: bold;
+            color: #475569;
+            margin-right: 2pt;
         }
         .lane-name {
             font-weight: bold;
@@ -204,6 +246,7 @@
             <td class="header-stats">
                 <span class="stat-badge">
                     総班数: <strong>{{ $printData->totalLanes }}班</strong>
+                    （親班: {{ $printData->parentCount }}班 ／ 子班: {{ $printData->childCount }}件｜終日: {{ $printData->fullDayCount }}・個別時間帯: {{ $printData->timeSlotCount }}）
                 </span>
             </td>
         </tr>
@@ -213,28 +256,39 @@
         <thead>
             <tr>
                 <th class="col-no">No.</th>
-                <th class="col-name">班名</th>
-                <th class="col-lead">班長（リーダー）</th>
-                <th class="col-description">役割概要・担当エリア</th>
+                <th class="col-name">担当班・役割名</th>
+                <th class="col-type">稼働区分</th>
+                <th class="col-lead">班長 / 主担当</th>
+                <th class="col-description">役割概要・担当範囲</th>
                 <th class="col-staff">主要スタッフ</th>
             </tr>
         </thead>
         <tbody>
             @forelse($printData->rows as $row)
-            <tr class="lane-row">
-                <td class="col-no">{{ $row->orderNumber }}</td>
+            <tr class="lane-row {{ $row->isChild ? '' : 'lane-row-parent' }}">
+                <td class="col-no">{{ $row->orderLabel !== '' ? $row->orderLabel : $row->orderNumber }}</td>
                 <td class="col-name">
+                    @if($row->isChild)
+                        <span class="lane-child-indent">└</span>
+                    @endif
                     <span class="color-dot dot-{{ $row->colorKey }}"></span>
                     <span class="lane-name">{{ $row->name }}</span>
                 </td>
+                <td class="col-type">
+                    <span class="{{ $row->laneType === \App\Enums\LaneType::FullDay ? 'type-badge-full' : 'type-badge-slot' }}">
+                        {{ $row->laneType->shortLabel() }}
+                    </span>
+                </td>
                 <td class="col-lead">
                     @if($row->hasLead)
-                        <div class="lead-name">{{ $row->leadName }}</div>
+                        <div class="lead-name">
+                            <span class="lead-role-tag">[{{ $row->leadRoleLabel }}]</span>{{ $row->leadName }}
+                        </div>
                         @if($row->leadAffiliation !== '')
                         <div class="affiliation-text">{{ $row->leadAffiliation }}</div>
                         @endif
                     @else
-                        <span class="lead-unset">未設定</span>
+                        <span class="lead-unset">{{ $row->leadName }}</span>
                     @endif
                 </td>
                 <td class="col-description">
@@ -254,7 +308,7 @@
             </tr>
             @empty
             <tr>
-                <td colspan="5" class="empty-row">担当班がまだ登録されていません。</td>
+                <td colspan="6" class="empty-row">担当班がまだ登録されていません。</td>
             </tr>
             @endforelse
         </tbody>

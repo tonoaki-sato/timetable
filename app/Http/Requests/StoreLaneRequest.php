@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\LaneType;
 use App\Models\Lane;
 use App\Presenters\LanePresenter;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -24,11 +25,13 @@ class StoreLaneRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $name = $this->input('name');
+        $laneType = $this->input('lane_type');
         $icon = $this->input('icon');
         $description = $this->input('description');
 
         $this->merge([
             'name' => is_string($name) ? trim($name) : $name,
+            'lane_type' => (is_string($laneType) && trim($laneType) !== '') ? trim($laneType) : LaneType::FullDay->value,
             'icon' => (is_string($icon) && trim($icon) === '') ? null : (is_string($icon) ? trim($icon) : $icon),
             'description' => (is_string($description) && trim($description) === '') ? null : $description,
             'is_active' => $this->has('is_active') ? $this->boolean('is_active') : true,
@@ -44,6 +47,7 @@ class StoreLaneRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:100', 'unique:lanes,name'],
+            'lane_type' => ['required', 'string', Rule::in(LaneType::values())],
             'color' => ['required', 'string', Rule::in(array_keys(LanePresenter::COLOR_OPTIONS))],
             'icon' => ['nullable', 'string', 'max:50'],
             'description' => ['nullable', 'string', 'max:2000'],
@@ -60,6 +64,7 @@ class StoreLaneRequest extends FormRequest
     {
         return [
             'name' => '班名',
+            'lane_type' => '稼働区分',
             'color' => 'テーマカラー',
             'icon' => 'アイコン',
             'description' => '標準役割概要',

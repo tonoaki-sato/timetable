@@ -137,7 +137,7 @@ class LaneManagementTest extends TestCase
         $response->assertSee('佐藤 友秋');
         $response->assertSee('timetable-lanes-sortable-body');
         $response->assertSee('⋮⋮');
-        $response->assertSeeInOrder(['順', '班名', '班長名', '役割', '操作']);
+        $response->assertSeeInOrder(['順', '班・役割名', '稼働区分', '班長 / 主担当', '役割', '操作']);
         $response->assertDontSee('バッジ');
         $response->assertDontSee('固定人数・メモ');
         $response->assertSee('id="modal-tlane-detail"', false);
@@ -147,6 +147,8 @@ class LaneManagementTest extends TestCase
         $response->assertSee('id="btn-open-tlane-add"', false);
         $response->assertSee('id="detail-tlane-name"', false);
         $response->assertSee('id="edit-tlane-name"', false);
+        $response->assertSee('id="edit-parent-timetable-lane-id"', false);
+        $response->assertSee('timetable-lanes', false);
         $response->assertDontSee('detail-tlane-badge');
         $response->assertDontSee('edit-tlane-badge');
         $response->assertDontSee('detail-tlane-tasks-link');
@@ -773,5 +775,141 @@ class LaneManagementTest extends TestCase
         $this->actingAs($this->operatorUser)
             ->get(route('timetable-lanes.index'))
             ->assertRedirect(route('timetables.index'));
+    }
+
+    /**
+     * 24. 2階層親子関係の編成追加・一括追加・親班付け替え・保護ガード（子班あり削除/親変更不可・個別時間帯親化不可・3階層不可）
+     */
+    public function test_hierarchy_parent_child_management_and_guards(): void
+    {
+        $hqMaster = Lane::factory()->fullDay()->create(['name' => '本部テスト', 'display_order' => 10]);
+        $honjinMaster = Lane::factory()->fullDay()->create(['name' => '本陣テスト', 'display_order' => 20]);
+        $gozaMaster = Lane::factory()->fullDay()->create(['name' => 'ござ市テスト', 'display_order' => 30]);
+        $chochinMaster = Lane::factory()->timeSlot()->create(['name' => 'ちょうちんテスト', 'display_order' => 40]);
+        $coneMaster = Lane::factory()->timeSlot()->create(['name' => 'コーンテスト', 'display_order' => 50]);
+
+        // 1. 親班（本部）を追加
+        $this->actingAs($this->operatorUser)
+            ->postJson(route('timetables.lanes.store', $this->timetable), [
+                'lane_id' => $hqMaster->id,
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('timetable_lane.parent_timetable_lane_id', null);
+
+        $hqTl = TimetableLane::where('timetable_id', $this->timetable->id)->where('lane_id', $hqMaster->id)->firstOrFail();
+
+        // 2. 親班を指定して子班を単一追加（終日）および一括追加（個別時間帯）
+        $this->actingAs($this->operatorUser)
+            ->postJson(route('timetables.lanes.store', $this->timetable), [
+                'lane_id' => $honjinMaster->id,
+                'parent_timetable_lane_id' => $hqTl->id,
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('timetable_lane.parent_timetable_lane_id', $hqTl->id);
+
+        $this->actingAs($this->operatorUser)
+            ->postJson(route('timetables.lanes.bulk-store', $this->timetable), [
+                'lane_ids' => [$chochinMaster->id, $coneMaster->id],
+                'parent_timetable_lane_id' => $hqTl->id,
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('added_count', 2);
+
+        $honjinTl = TimetableLane::where('timetable_id', $this->timetable->id)->where('lane_id', $honjinMaster->id)->firstOrFail();
+        $chochinTl = TimetableLane::where('timetable_id', $this->timetable->id)->where('lane_id', $chochinMaster->id)->firstOrFail();
+        $this->assertSame($hqTl->id, $chochinTl->parent_timetable_lane_id);
+
+        // 3. 子班0件の独立親班（ござ市）を他親班（本部）の子班へ付け替え可能
+        $this->actingAs($this->operatorUser)
+            ->postJson(route('timetables.lanes.store', $this->timetable), [
+                'lane_id' => $gozaMaster->id,
+            ])
+            ->assertStatus(200);
+        $gozaTl = TimetableLane::where('timetable_id', $this->timetable->id)->where('lane_id', $gozaMaster->id)->firstOrFail();
+
+        $this->actingAs($this->operatorUser)
+            ->putJson(route('timetables.lanes.update', [$this->timetable, $gozaTl]), [
+                'parent_timetable_lane_id' => $hqTl->id,
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('timetable_lane.parent_timetable_lane_id', $hqTl->id);
+
+        // 4. 個別時間帯担当（ちょうちん）や子班（本陣）を親班に指定するとバリデーションエラー（422）
+        $this->actingAs($this->operatorUser)
+            ->putJson(route('timetables.lanes.update', [$this->timetable, $gozaTl]), [
+                'parent_timetable_lane_id' => $chochinTl->id,
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['parent_timetable_lane_id']);
+
+        $this->actingAs($this->operatorUser)
+            ->putJson(route('timetables.lanes.update', [$this->timetable, $gozaTl]), [
+                'parent_timetable_lane_id' => $honjinTl->id,
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['parent_timetable_lane_id']);
+
+        // 5. 子班1件以上を持つ親班（本部）の親変更および解除はブロックされること
+        $standaloneMaster = Lane::factory()->fullDay()->create(['name' => '独立別親テスト']);
+        $standaloneTl = TimetableLane::factory()->create([
+            'timetable_id' => $this->timetable->id,
+            'lane_id' => $standaloneMaster->id,
+        ]);
+
+        $this->actingAs($this->operatorUser)
+            ->putJson(route('timetables.lanes.update', [$this->timetable, $hqTl]), [
+                'parent_timetable_lane_id' => $standaloneTl->id,
+            ])
+            ->assertStatus(422);
+
+        $this->actingAs($this->operatorUser)
+            ->deleteJson(route('timetables.lanes.destroy', [$this->timetable, $hqTl]))
+            ->assertStatus(422)
+            ->assertJsonPath('success', false);
+        $this->assertDatabaseHas('timetable_lanes', ['id' => $hqTl->id]);
+
+        // 一覧画面で2階層ツリー・保護バッジが描画されること
+        $indexRes = $this->actingAs($this->operatorUser)->get(route('timetables.lanes.index', $this->timetable));
+        $indexRes->assertStatus(200);
+        $indexRes->assertSee('🔒');
+        $indexRes->assertSee('子班あり');
+        $indexRes->assertSee('└');
+    }
+
+    /**
+     * 25. 共通タスク一括登録モーダルで終日担当のみデフォルト選択ON・個別時間帯担当はOFFになること
+     */
+    public function test_common_task_create_modal_defaults_to_full_day_lanes_only(): void
+    {
+        $fullDayMaster = Lane::factory()->fullDay()->create(['name' => '終日モーダル班']);
+        $timeSlotMaster = Lane::factory()->timeSlot()->create(['name' => '個別時間帯モーダル班']);
+
+        $fullDayTl = TimetableLane::factory()->create([
+            'timetable_id' => $this->timetable->id,
+            'lane_id' => $fullDayMaster->id,
+        ]);
+        $timeSlotTl = TimetableLane::factory()->create([
+            'timetable_id' => $this->timetable->id,
+            'lane_id' => $timeSlotMaster->id,
+        ]);
+
+        $response = $this->actingAs($this->operatorUser)
+            ->get(route('timetables.tasks.index', $this->timetable));
+
+        $response->assertStatus(200);
+        $html = $response->getContent();
+
+        $this->assertMatchesRegularExpression(
+            '/value="'.$fullDayTl->id.'"[^>]*data-default-selected="1"[^>]*checked/s',
+            $html
+        );
+        $this->assertMatchesRegularExpression(
+            '/value="'.$timeSlotTl->id.'"[^>]*data-default-selected="0"/s',
+            $html
+        );
+        $this->assertDoesNotMatchRegularExpression(
+            '/value="'.$timeSlotTl->id.'"[^>]*data-default-selected="0"[^>]*checked/s',
+            $html
+        );
     }
 }

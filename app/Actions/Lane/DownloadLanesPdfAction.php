@@ -8,6 +8,7 @@ use App\Models\Timetable;
 use App\Presenters\LanePresenter;
 use App\Repositories\Contracts\TimetableLaneRepositoryInterface;
 use App\Services\PdfService;
+use App\Services\TimetableLaneService;
 use Dompdf\Frame;
 use Dompdf\Frame\FrameTreeIterator;
 use Dompdf\FrameDecorator\TableCell;
@@ -49,12 +50,40 @@ class DownloadLanesPdfAction
      */
     public function buildPrintData(Timetable $timetable): LaneListPrintDataDTO
     {
-        $lanes = $this->timetableLaneRepository->getForTimetablePrint($timetable);
+        $rawLanes = $this->timetableLaneRepository->getForTimetablePrint($timetable);
+        $lanes = TimetableLaneService::orderIntoTree($rawLanes);
+        $laneIdsInList = $lanes->pluck('id')->all();
 
         $rows = [];
+        $parentSeq = 0;
+        $childSeqByParent = [];
+        $parentCount = 0;
+        $childCount = 0;
+        $fullDayCount = 0;
+        $timeSlotCount = 0;
 
         foreach ($lanes as $index => $lane) {
             $hasLead = $lane->leadStaff !== null;
+            $isChild = $lane->parent_timetable_lane_id !== null
+                && in_array($lane->parent_timetable_lane_id, $laneIdsInList, true);
+            $laneType = $lane->lane_type_enum;
+
+            if ($isChild) {
+                $childCount++;
+                $pId = $lane->parent_timetable_lane_id;
+                $childSeqByParent[$pId] = ($childSeqByParent[$pId] ?? 0) + 1;
+                $orderLabel = "{$parentSeq}-{$childSeqByParent[$pId]}";
+            } else {
+                $parentCount++;
+                $parentSeq++;
+                $orderLabel = (string) $parentSeq;
+            }
+
+            if ($lane->isFullDay()) {
+                $fullDayCount++;
+            } else {
+                $timeSlotCount++;
+            }
 
             $colorKey = array_key_exists((string) $lane->color, LanePresenter::COLOR_PALETTE_MAP)
                 ? (string) $lane->color
@@ -70,16 +99,23 @@ class DownloadLanesPdfAction
             }
 
             $assignedStaffNames = $assignedStaff->pluck('name')->values()->all();
+            $leadName = $hasLead
+                ? (string) $lane->leadStaff->name
+                : ($lane->isTimeSlot() ? '未設定（任意）' : '未設定');
 
             $rows[] = new LanePrintRowDTO(
                 orderNumber: $index + 1,
                 name: $lane->name,
                 colorKey: $colorKey,
-                leadName: $lane->leadStaff?->name ?? '未設定',
+                leadName: $leadName,
                 leadAffiliation: (string) ($lane->leadStaff?->affiliation ?? ''),
                 hasLead: $hasLead,
                 description: (string) ($lane->description ?? ''),
                 assignedStaffNames: $assignedStaffNames,
+                orderLabel: $orderLabel,
+                isChild: $isChild,
+                laneType: $laneType,
+                leadRoleLabel: $lane->leadRoleLabel(),
             );
         }
 
@@ -93,6 +129,10 @@ class DownloadLanesPdfAction
             generatedAt: $generatedAt,
             totalLanes: $lanes->count(),
             rows: $rows,
+            parentCount: $parentCount,
+            childCount: $childCount,
+            fullDayCount: $fullDayCount,
+            timeSlotCount: $timeSlotCount,
         );
 
         $uniformRowHeightPt = $this->measureUniformRowHeightPt($initialPrintData);
@@ -108,6 +148,10 @@ class DownloadLanesPdfAction
             totalLanes: $lanes->count(),
             rows: $rows,
             uniformRowHeightPt: $uniformRowHeightPt,
+            parentCount: $parentCount,
+            childCount: $childCount,
+            fullDayCount: $fullDayCount,
+            timeSlotCount: $timeSlotCount,
         );
     }
 

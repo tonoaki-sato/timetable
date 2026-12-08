@@ -75,12 +75,47 @@
         </div>
         @else
 
-        <!-- 3. 担当班随時追加対応: 絞り込みフィルターバー & 横スクロールナビゲーション -->
-        <div class="print:hidden bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-2xs">
-            <!-- プリセット切り替え & 班チップ -->
+        <!-- 3. 担当班随時追加対応: 表示モード切替・絞り込みフィルターバー & 横スクロールナビゲーション -->
+        <div class="print:hidden bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col gap-2.5 shadow-2xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/80">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-bold text-slate-700">🔍 表示モード:</span>
+                    <div class="inline-flex rounded-lg border border-slate-300 bg-white p-0.5">
+                        <a href="{{ route('timetable.index', ['timetable_id' => $selectedTimetable->id, 'time_slot_mode' => 'grouped']) }}"
+                            class="px-2.5 py-1 rounded-md text-xs font-bold transition {{ $timeSlotMode === 'grouped' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:text-indigo-600 hover:bg-slate-50' }}">
+                            📦 個別時間帯集約
+                        </a>
+                        <a href="{{ route('timetable.index', ['timetable_id' => $selectedTimetable->id, 'time_slot_mode' => 'expanded']) }}"
+                            class="px-2.5 py-1 rounded-md text-xs font-bold transition {{ $timeSlotMode === 'expanded' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:text-indigo-600 hover:bg-slate-50' }}">
+                            ↔️ 個別列展開
+                        </a>
+                    </div>
+                </div>
+
+                <!-- 横スクロール補助ナビ -->
+                <div class="flex items-center space-x-2 shrink-0">
+                    <span class="text-xs text-slate-500 font-mono" id="lane-count-indicator">
+                        全 {{ count($groupHeaders) }} グループ表示中
+                    </span>
+                    <div class="inline-flex rounded-lg border border-slate-300 bg-white p-0.5">
+                        <button type="button" data-scroll-grid="-250"
+                            title="左へスクロール"
+                            class="px-2 py-1 text-slate-600 hover:text-indigo-600 hover:bg-slate-100 rounded text-xs font-bold transition cursor-pointer">
+                            ◀ 前の班
+                        </button>
+                        <button type="button" data-scroll-grid="250"
+                            title="右へスクロール"
+                            class="px-2 py-1 text-slate-600 hover:text-indigo-600 hover:bg-slate-100 rounded text-xs font-bold transition cursor-pointer">
+                            次の班 ▶
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- グループ切り替え & 班チップ -->
             <div class="flex flex-wrap items-center gap-2">
                 <span class="text-xs font-bold text-slate-700 flex items-center mr-1">
-                    <span>🔍 表示班:</span>
+                    <span>グループ切替:</span>
                 </span>
 
                 <!-- 全選択 / 全解除 ボタン -->
@@ -97,41 +132,24 @@
                     </button>
                 </div>
 
-                <!-- 各班のチップ（ON/OFF トグル） -->
+                <!-- 各グループのチップ（ON/OFF トグル） -->
                 <div class="flex flex-wrap items-center gap-1.5" id="lane-filter-chips">
-                    @foreach($timetableLanes as $lane)
+                    @foreach($groupHeaders as $group)
                     <button type="button"
-                        id="chip-lane-{{ $lane->id }}"
-                        data-lane-id="{{ $lane->id }}"
-                        data-lane-name="{{ $lane->name }}"
-                        data-lead-id="{{ $lane->lead_staff_id ?? '' }}"
-                        class="lane-chip inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold border transition bg-white text-slate-800 border-slate-300 hover:border-indigo-400 whitespace-nowrap shrink-0">
+                        data-group-key="{{ $group['key'] }}"
+                        data-lane-ids="{{ implode(',', $group['lane_ids']) }}"
+                        data-col-count="{{ $group['colspan'] }}"
+                        class="lane-chip inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold border transition bg-white text-slate-800 border-slate-300 hover:border-indigo-400 whitespace-nowrap shrink-0 cursor-pointer">
                         <span class="mr-1 text-[10px] text-emerald-600 font-bold">✔</span>
-                        <span>{{ $lane->name }}</span>
-                        @if($lane->presenter()->leadShortName())
-                        <span class="text-slate-400 text-[10px] ml-0.5">({{ $lane->presenter()->leadShortName() }})</span>
+                        <span class="mr-1">{{ $group['icon'] }}</span>
+                        <span>{{ $group['title'] }}</span>
+                        @if($group['colspan'] > 1)
+                        <span class="text-indigo-600 text-[10px] ml-0.5">({{ $group['colspan'] }}列)</span>
+                        @elseif($group['lead_short_name'] !== '')
+                        <span class="text-slate-400 text-[10px] ml-0.5">({{ $group['lead_short_name'] }})</span>
                         @endif
                     </button>
                     @endforeach
-                </div>
-            </div>
-
-            <!-- 横スクロール補助ナビ -->
-            <div class="flex items-center space-x-2 shrink-0">
-                <span class="text-xs text-slate-500 font-mono" id="lane-count-indicator">
-                    全 {{ $timetableLanes->count() }} 班表示中
-                </span>
-                <div class="inline-flex rounded-lg border border-slate-300 bg-white p-0.5">
-                    <button type="button" data-scroll-grid="-250"
-                        title="左へスクロール"
-                        class="px-2 py-1 text-slate-600 hover:text-indigo-600 hover:bg-slate-100 rounded text-xs font-bold transition">
-                        ◀ 前の班
-                    </button>
-                    <button type="button" data-scroll-grid="250"
-                        title="右へスクロール"
-                        class="px-2 py-1 text-slate-600 hover:text-indigo-600 hover:bg-slate-100 rounded text-xs font-bold transition">
-                        次の班 ▶
-                    </button>
                 </div>
             </div>
         </div>
@@ -139,6 +157,7 @@
         <!-- 4. タイムテーブル帳票グリッド（PDFレイアウト完全再現） -->
         <div id="timetable-grid-container"
             data-target-date="{{ $selectedTimetable?->target_date?->format('Y-m-d') }}"
+            data-time-slot-mode="{{ $timeSlotMode }}"
             class="relative bg-white rounded-xl border-2 border-slate-800 shadow-sm overflow-x-auto print:overflow-visible print:border print:border-black">
 
             <!-- リアルタイム現在時刻 赤ボーダーライン -->
@@ -156,62 +175,167 @@
             <table class="w-full border-collapse text-left border-spacing-0 select-text font-sans">
                 <!-- テーブルヘッダー（Sticky Top ＆ 左4列 Sticky Left） -->
                 <thead class="sticky top-0 z-30 bg-slate-100 print:static">
+                    @if($hasTwoTierHeader)
+                    <!-- 1段目: 固定列(rowspan=2) + 親班グループ見出し(colspan) + 単独列(rowspan=2) -->
+                    <tr class="border-b border-slate-400 text-slate-900 text-xs">
+                        <th scope="col" rowspan="2"
+                            class="sticky left-0 z-40 bg-slate-200 border-r border-b-2 border-slate-800 p-2 text-center font-bold w-[65px] min-w-[65px] print:static print:w-[50px] print:border-black">
+                            日付
+                        </th>
+                        <th scope="col" rowspan="2"
+                            class="sticky left-[65px] z-40 bg-slate-200 {{ !$hasRoad && !$hasFestival ? 'border-r-2 border-b-2 border-slate-800 shadow-xs print:border-r-2 print:border-black' : 'border-r border-b-2 border-slate-800 print:border-black' }} p-2 text-center font-bold w-[65px] min-w-[65px] print:static print:w-[55px]">
+                            時間
+                        </th>
+                        @if($hasRoad)
+                        <th scope="col" rowspan="2"
+                            class="sticky left-[130px] z-40 bg-slate-200 {{ !$hasFestival ? 'border-r-2 border-b-2 border-slate-800 shadow-xs print:border-r-2 print:border-black' : 'border-r border-b-2 border-slate-800 print:border-black' }} p-2 text-center font-bold w-[75px] min-w-[75px] print:static print:w-[65px]">
+                            道路
+                        </th>
+                        @endif
+                        @if($hasFestival)
+                        <th scope="col" rowspan="2"
+                            class="sticky {{ $hasRoad ? 'left-[205px]' : 'left-[130px]' }} z-40 bg-slate-200 border-r-2 border-b-2 border-slate-800 p-2 text-center font-bold w-[75px] min-w-[75px] print:static print:w-[65px] print:border-r-2 print:border-black shadow-xs">
+                            まつり
+                        </th>
+                        @endif
+
+                        @foreach($groupHeaders as $group)
+                            @if($group['has_group_span'])
+                            <th scope="colgroup"
+                                colspan="{{ $group['colspan'] }}"
+                                data-group-key="{{ $group['key'] }}"
+                                class="border-r border-b border-slate-400 bg-indigo-50/90 px-2 py-1.5 text-center font-bold text-slate-900 print:bg-slate-100 print:border-black">
+                                <span>{{ $group['icon'] }}</span>
+                                <span>{{ $group['title'] }}</span>
+                                @if($group['lead_short_name'] !== '')
+                                <span class="text-indigo-800 font-semibold">（班長: {{ $group['lead_short_name'] }}さん）</span>
+                                @endif
+                            </th>
+                            @else
+                            @php $singleCol = $group['columns'][0]; @endphp
+                            <th scope="col"
+                                rowspan="2"
+                                data-group-key="{{ $group['key'] }}"
+                                class="border-r border-b-2 border-slate-800 {{ $singleCol->isAggregateColumn() ? 'bg-amber-50/70' : 'bg-slate-100' }} p-2 font-bold min-w-[190px] w-[210px] print:min-w-[140px] print:w-auto print:border-black">
+                                <div class="flex items-center justify-between">
+                                    <div class="flex items-center space-x-1 truncate">
+                                        <span>{{ $singleCol->icon }}</span>
+                                        <span class="text-xs text-slate-900 font-bold truncate">
+                                            {{ $singleCol->title }}
+                                            @if($singleCol->leadShortName !== '')
+                                            <span class="text-indigo-800 font-semibold font-sans">（{{ $singleCol->leadShortName }}さん）</span>
+                                            @endif
+                                        </span>
+                                    </div>
+                                    @if(! $singleCol->isAggregateColumn())
+                                        @can('update', $singleCol->primaryLane)
+                                        <a href="{{ route('timetables.lanes.index', $selectedTimetable) }}"
+                                            title="レーン設定"
+                                            class="print:hidden text-[11px] text-slate-400 hover:text-indigo-600 transition">
+                                            ⚙️
+                                        </a>
+                                        @endcan
+                                    @endif
+                                </div>
+                            </th>
+                            @endif
+                        @endforeach
+
+                        <th scope="col" rowspan="2" class="print:hidden border-b-2 border-slate-800 bg-slate-50 p-2 text-center w-[60px] min-w-[60px]">
+                            @can('create', App\Models\TimetableLane::class)
+                            <button type="button" data-action="open-lane-modal"
+                                title="編成する担当班を追加"
+                                class="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-xs font-bold transition cursor-pointer">
+                                ➕
+                            </button>
+                            @endcan
+                        </th>
+                    </tr>
+
+                    <!-- 2段目: 親班配下の子列ヘッダー -->
                     <tr class="border-b-2 border-slate-800 text-slate-900 text-xs">
-                        <!-- 1. 日付列（最左端固定） -->
+                        @foreach($columns as $column)
+                            @if($column->hasGroupSpan)
+                            <th scope="col"
+                                data-group-key="{{ $column->groupKey }}"
+                                data-col-key="{{ $column->key }}"
+                                class="border-r border-b-2 border-slate-800 {{ $column->isAggregateColumn() ? 'bg-amber-50/70' : 'bg-slate-100' }} p-2 font-bold min-w-[190px] w-[210px] print:min-w-[140px] print:w-auto print:border-black">
+                                <div class="flex items-center justify-between">
+                                    <div class="flex items-center space-x-1 truncate">
+                                        <span>{{ $column->icon }}</span>
+                                        <span class="text-xs text-slate-900 font-bold truncate">
+                                            {{ $column->title }}
+                                            @if($column->leadShortName !== '')
+                                            <span class="text-indigo-800 font-semibold font-sans">（{{ $column->leadShortName }}さん）</span>
+                                            @endif
+                                        </span>
+                                    </div>
+                                    @if(! $column->isAggregateColumn())
+                                        @can('update', $column->primaryLane)
+                                        <a href="{{ route('timetables.lanes.index', $selectedTimetable) }}"
+                                            title="レーン設定"
+                                            class="print:hidden text-[11px] text-slate-400 hover:text-indigo-600 transition">
+                                            ⚙️
+                                        </a>
+                                        @endcan
+                                    @endif
+                                </div>
+                            </th>
+                            @endif
+                        @endforeach
+                    </tr>
+                    @else
+                    <!-- 1段ヘッダー（親子階層がない運行日用） -->
+                    <tr class="border-b-2 border-slate-800 text-slate-900 text-xs">
                         <th scope="col"
                             class="sticky left-0 z-40 bg-slate-200 border-r border-b-2 border-slate-800 p-2 text-center font-bold w-[65px] min-w-[65px] print:static print:w-[50px] print:border-black">
                             日付
                         </th>
-
-                        <!-- 2. 時間列（固定） -->
                         <th scope="col"
                             class="sticky left-[65px] z-40 bg-slate-200 {{ !$hasRoad && !$hasFestival ? 'border-r-2 border-b-2 border-slate-800 shadow-xs print:border-r-2 print:border-black' : 'border-r border-b-2 border-slate-800 print:border-black' }} p-2 text-center font-bold w-[65px] min-w-[65px] print:static print:w-[55px]">
                             時間
                         </th>
-
                         @if($hasRoad)
-                        <!-- 3. 道路列（固定） -->
                         <th scope="col"
                             class="sticky left-[130px] z-40 bg-slate-200 {{ !$hasFestival ? 'border-r-2 border-b-2 border-slate-800 shadow-xs print:border-r-2 print:border-black' : 'border-r border-b-2 border-slate-800 print:border-black' }} p-2 text-center font-bold w-[75px] min-w-[75px] print:static print:w-[65px]">
                             道路
                         </th>
                         @endif
-
                         @if($hasFestival)
-                        <!-- 4. まつり列（固定・右側に濃い境界線） -->
                         <th scope="col"
                             class="sticky {{ $hasRoad ? 'left-[205px]' : 'left-[130px]' }} z-40 bg-slate-200 border-r-2 border-b-2 border-slate-800 p-2 text-center font-bold w-[75px] min-w-[75px] print:static print:w-[65px] print:border-r-2 print:border-black shadow-xs">
                             まつり
                         </th>
                         @endif
 
-                        <!-- 5. 各担当班列ヘッダー -->
-                        @foreach($timetableLanes as $lane)
+                        @foreach($columns as $column)
                         <th scope="col"
-                            data-lane-id="{{ $lane->id }}"
-                            class="lane-col-{{ $lane->id }} border-r border-b-2 border-slate-800 bg-slate-100 p-2 font-bold min-w-[190px] w-[210px] print:min-w-[140px] print:w-auto print:border-black">
+                            data-group-key="{{ $column->groupKey }}"
+                            data-col-key="{{ $column->key }}"
+                            class="border-r border-b-2 border-slate-800 {{ $column->isAggregateColumn() ? 'bg-amber-50/70' : 'bg-slate-100' }} p-2 font-bold min-w-[190px] w-[210px] print:min-w-[140px] print:w-auto print:border-black">
                             <div class="flex items-center justify-between">
                                 <div class="flex items-center space-x-1 truncate">
-                                    <span>{{ $lane->icon ?: '📋' }}</span>
+                                    <span>{{ $column->icon }}</span>
                                     <span class="text-xs text-slate-900 font-bold truncate">
-                                        {{ $lane->name }}
-                                        @if($lane->presenter()->leadShortName())
-                                        <span class="text-indigo-800 font-semibold font-sans">（{{ $lane->presenter()->leadShortName() }}さん）</span>
+                                        {{ $column->title }}
+                                        @if($column->leadShortName !== '')
+                                        <span class="text-indigo-800 font-semibold font-sans">（{{ $column->leadShortName }}さん）</span>
                                         @endif
                                     </span>
                                 </div>
-                                @can('update', $lane)
-                                <a href="{{ route('timetables.lanes.index', $selectedTimetable) }}"
-                                    title="レーン設定"
-                                    class="print:hidden text-[11px] text-slate-400 hover:text-indigo-600 transition">
-                                    ⚙️
-                                </a>
-                                @endcan
+                                @if(! $column->isAggregateColumn())
+                                    @can('update', $column->primaryLane)
+                                    <a href="{{ route('timetables.lanes.index', $selectedTimetable) }}"
+                                        title="レーン設定"
+                                        class="print:hidden text-[11px] text-slate-400 hover:text-indigo-600 transition">
+                                        ⚙️
+                                    </a>
+                                    @endcan
+                                @endif
                             </div>
                         </th>
                         @endforeach
 
-                        <!-- 6. ➕ クイックレーン追加ボタン列 -->
                         <th scope="col" class="print:hidden border-b-2 border-slate-800 bg-slate-50 p-2 text-center w-[60px] min-w-[60px]">
                             @can('create', App\Models\TimetableLane::class)
                             <button type="button" data-action="open-lane-modal"
@@ -222,6 +346,7 @@
                             @endcan
                         </th>
                     </tr>
+                    @endif
                 </thead>
 
                 <!-- テーブル本体（30分刻みスロット行） -->
@@ -257,21 +382,32 @@
                         </td>
                         @endif
 
-                        <!-- 5. 各担当班のセル -->
-                        @foreach($timetableLanes as $lane)
-                        @foreach([$grid[$sIdx][$lane->id] ?? ['type' => 'empty', 'rowspan' => 1]] as $cell)
+                        <!-- 5. 各列（担当班 / 集約列）のセル -->
+                        @foreach($columns as $column)
+                        @foreach([$grid[$sIdx][$column->key] ?? ['type' => 'empty', 'rowspan' => 1]] as $cell)
                         @if($cell['type'] === 'task')
                         @php
                         $cellTasks = $cell['tasks'] ?? collect([$cell['task']]);
                         $isParallel = $cellTasks->count() > 1;
                         @endphp
                         <td rowspan="{{ $cell['rowspan'] }}"
-                            data-lane-id="{{ $lane->id }}"
-                            class="lane-col-{{ $lane->id }} border-r border-slate-700 p-2 align-top bg-white hover:bg-indigo-50/50 transition border-b border-b-slate-700 print:border-black print:p-1.5">
+                            data-group-key="{{ $column->groupKey }}"
+                            data-col-key="{{ $column->key }}"
+                            class="border-r border-slate-700 p-2 align-top bg-white hover:bg-indigo-50/50 transition border-b border-b-slate-700 print:border-black print:p-1.5">
                             <div class="{{ $isParallel ? 'flex flex-row gap-2 divide-x divide-dashed divide-slate-300 h-full' : 'h-full' }}">
                                 @foreach($cellTasks as $task)
                                 <div class="{{ $isParallel ? 'flex-1 min-w-[145px] first:pl-0 pl-2' : '' }} space-y-1.5 h-full flex flex-col justify-between">
                                     <div>
+                                        @if($column->showsLaneBadgeOnTask($task))
+                                        @php $sourceLane = $task->timetableLane; @endphp
+                                        <div class="mb-0.5">
+                                            <span class="inline-flex items-center space-x-1 px-1.5 py-0.2 rounded text-[10px] font-bold border {{ $sourceLane->presenter()->colorClasses()['badge'] }}">
+                                                <span>{{ $sourceLane->presenter()->iconLabel() }}</span>
+                                                <span>{{ $sourceLane->name }}</span>
+                                            </span>
+                                        </div>
+                                        @endif
+
                                         @if($isParallel)
                                         <div class="text-[10px] font-mono font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.2 rounded inline-block mb-0.5">
                                             {{ substr($task->start_time, 0, 5) }}〜{{ substr($task->end_time, 0, 5) }}
@@ -360,15 +496,16 @@
 
                         @elseif($cell['type'] === 'empty')
                         <!-- 空きスロット（PDF準拠: ハイフン表示 & ホバーでタスク作成リンク） -->
-                        <td data-lane-id="{{ $lane->id }}"
-                            class="lane-col-{{ $lane->id }} border-r border-slate-700 p-2 text-center align-middle bg-white hover:bg-slate-50 transition border-b border-b-slate-400 group print:border-black">
+                        <td data-group-key="{{ $column->groupKey }}"
+                            data-col-key="{{ $column->key }}"
+                            class="border-r border-slate-700 p-2 text-center align-middle bg-white hover:bg-slate-50 transition border-b border-b-slate-400 group print:border-black">
                             <div class="relative flex items-center justify-center">
                                 <span class="text-slate-400 font-mono text-xs group-hover:opacity-30 transition">
                                     -
                                 </span>
                                 @can('create', App\Models\TimetableTask::class)
-                                <a href="{{ route('timetables.tasks.index', ['timetable' => $selectedTimetable, 'lane_id' => $lane->id]) }}"
-                                    title="{{ $lane->name }}のタスク計画"
+                                <a href="{{ route('timetables.tasks.index', ['timetable' => $selectedTimetable, 'lane_id' => $column->primaryLane->id]) }}"
+                                    title="{{ $column->title }}のタスク計画"
                                     class="print:hidden absolute inset-0 opacity-0 group-hover:opacity-100 flex items-center justify-center text-xs font-bold text-indigo-600 bg-indigo-50/80 rounded transition">
                                     ➕
                                 </a>
@@ -395,6 +532,7 @@
         @include('timetables.partials.matrix-quick-lane-modal', [
         'selectedTimetable' => $selectedTimetable,
         'availableMasterLanes' => $availableMasterLanes,
+        'parentCandidates' => $parentCandidates,
         'activeStaff' => $activeStaff,
         ])
 

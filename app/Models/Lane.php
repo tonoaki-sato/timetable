@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\LaneType;
 use App\Presenters\LanePresenter;
 use Database\Factories\LaneFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 #[Fillable([
     'name',
+    'lane_type',
     'color',
     'icon',
     'description',
@@ -51,11 +53,51 @@ class Lane extends Model
     }
 
     /**
+     * 稼働区分 Enum を取得
+     */
+    public function getLaneTypeEnumAttribute(): LaneType
+    {
+        return LaneType::tryFrom((string) ($this->lane_type ?? '')) ?? LaneType::FullDay;
+    }
+
+    /**
+     * 終日担当か判定
+     */
+    public function isFullDay(): bool
+    {
+        return $this->lane_type_enum === LaneType::FullDay;
+    }
+
+    /**
+     * 個別時間帯担当か判定
+     */
+    public function isTimeSlot(): bool
+    {
+        return $this->lane_type_enum === LaneType::TimeSlot;
+    }
+
+    /**
      * 有効な担当班マスターのみ抽出するスコープ
      */
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);
+    }
+
+    /**
+     * 終日担当のみ抽出するスコープ
+     */
+    public function scopeFullDay(Builder $query): Builder
+    {
+        return $query->where('lane_type', LaneType::FullDay->value);
+    }
+
+    /**
+     * 個別時間帯担当のみ抽出するスコープ
+     */
+    public function scopeTimeSlot(Builder $query): Builder
+    {
+        return $query->where('lane_type', LaneType::TimeSlot->value);
     }
 
     /**
@@ -84,7 +126,7 @@ class Lane extends Model
     public function timetables(): BelongsToMany
     {
         return $this->belongsToMany(Timetable::class, 'timetable_lanes')
-            ->withPivot(['id', 'lead_staff_id', 'display_order', 'notes'])
+            ->withPivot(['id', 'parent_timetable_lane_id', 'lead_staff_id', 'display_order', 'notes'])
             ->withTimestamps();
     }
 

@@ -9,6 +9,7 @@ use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\LayoutMap;
 use App\Models\Timetable;
+use App\Models\TimetableLane;
 use App\Repositories\Contracts\GozaApplicationRepositoryInterface;
 
 class ReadinessChecklistService
@@ -65,9 +66,12 @@ class ReadinessChecklistService
             );
         }
 
-        $lanes = $timetable->timetableLanes()->get(['id', 'lead_staff_id']);
+        $lanes = $timetable->timetableLanes()
+            ->with('lane:id,lane_type')
+            ->get(['id', 'lane_id', 'lead_staff_id']);
         $laneCount = $lanes->count();
-        $missingLeadCount = $lanes->whereNull('lead_staff_id')->count();
+        $requiredLeadLanes = $lanes->filter(fn (TimetableLane $tl): bool => $tl->lane_type_enum->requiresLeadForReadiness());
+        $missingLeadCount = $requiredLeadLanes->whereNull('lead_staff_id')->count();
 
         if ($laneCount === 0) {
             return new ReadinessItemDTO(
@@ -84,13 +88,15 @@ class ReadinessChecklistService
         }
 
         if ($missingLeadCount > 0) {
+            $requiredCount = $requiredLeadLanes->count();
+
             return new ReadinessItemDTO(
                 key: 'lanes',
                 category: '運行編成',
                 icon: '🏷️',
                 title: '担当班編成・班長任命',
                 status: 'warning',
-                summary: "全{$laneCount}班中、{$missingLeadCount}班で班長が未指名です。",
+                summary: "終日担当 {$requiredCount}班中、{$missingLeadCount}班で班長が未指名です。",
                 actionLabel: '班長を設定',
                 actionUrl: route('timetables.lanes.index', $timetable),
                 issueCount: $missingLeadCount,

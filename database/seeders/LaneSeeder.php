@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\LaneType;
 use App\Models\Lane;
 use Illuminate\Database\Seeder;
 
@@ -14,7 +15,17 @@ class LaneSeeder extends Seeder
     {
         $masters = [
             [
+                'name' => '本部',
+                'lane_type' => LaneType::FullDay->value,
+                'color' => 'slate',
+                'icon' => '🏛️',
+                'display_order' => 5,
+                'description' => '会場全体統括・各担当班の指揮調整',
+                'is_active' => true,
+            ],
+            [
                 'name' => 'カラーコーン',
+                'lane_type' => LaneType::TimeSlot->value,
                 'color' => 'amber',
                 'icon' => '🔺',
                 'display_order' => 10,
@@ -23,6 +34,7 @@ class LaneSeeder extends Seeder
             ],
             [
                 'name' => '給水設備',
+                'lane_type' => LaneType::FullDay->value,
                 'color' => 'sky',
                 'icon' => '🚰',
                 'display_order' => 20,
@@ -31,6 +43,7 @@ class LaneSeeder extends Seeder
             ],
             [
                 'name' => '衛生',
+                'lane_type' => LaneType::FullDay->value,
                 'color' => 'emerald',
                 'icon' => '🚻',
                 'display_order' => 30,
@@ -39,6 +52,7 @@ class LaneSeeder extends Seeder
             ],
             [
                 'name' => '巡回',
+                'lane_type' => LaneType::FullDay->value,
                 'color' => 'purple',
                 'icon' => '🚨',
                 'display_order' => 40,
@@ -47,6 +61,7 @@ class LaneSeeder extends Seeder
             ],
             [
                 'name' => 'キッズ村',
+                'lane_type' => LaneType::FullDay->value,
                 'color' => 'pink',
                 'icon' => '🎈',
                 'display_order' => 50,
@@ -55,6 +70,7 @@ class LaneSeeder extends Seeder
             ],
             [
                 'name' => 'ちょうちん',
+                'lane_type' => LaneType::TimeSlot->value,
                 'color' => 'red',
                 'icon' => '🏮',
                 'display_order' => 60,
@@ -63,6 +79,7 @@ class LaneSeeder extends Seeder
             ],
             [
                 'name' => 'ござ市',
+                'lane_type' => LaneType::FullDay->value,
                 'color' => 'orange',
                 'icon' => '🧺',
                 'display_order' => 70,
@@ -71,6 +88,7 @@ class LaneSeeder extends Seeder
             ],
             [
                 'name' => '本陣',
+                'lane_type' => LaneType::FullDay->value,
                 'color' => 'indigo',
                 'icon' => '🏛️',
                 'display_order' => 80,
@@ -79,6 +97,7 @@ class LaneSeeder extends Seeder
             ],
             [
                 'name' => '道路清掃',
+                'lane_type' => LaneType::TimeSlot->value,
                 'color' => 'teal',
                 'icon' => '🧹',
                 'display_order' => 90,
@@ -87,6 +106,7 @@ class LaneSeeder extends Seeder
             ],
             [
                 'name' => 'ステカン',
+                'lane_type' => LaneType::TimeSlot->value,
                 'color' => 'yellow',
                 'icon' => '🪧',
                 'display_order' => 100,
@@ -95,6 +115,7 @@ class LaneSeeder extends Seeder
             ],
             [
                 'name' => '直営店',
+                'lane_type' => LaneType::FullDay->value,
                 'color' => 'indigo',
                 'icon' => '🛒',
                 'display_order' => 110,
@@ -103,6 +124,7 @@ class LaneSeeder extends Seeder
             ],
             [
                 'name' => '税務署ステージ',
+                'lane_type' => LaneType::FullDay->value,
                 'color' => 'orange',
                 'icon' => '🎤',
                 'display_order' => 120,
@@ -111,6 +133,7 @@ class LaneSeeder extends Seeder
             ],
             [
                 'name' => '宿場くん/宿場ちゃん',
+                'lane_type' => LaneType::FullDay->value,
                 'color' => 'red',
                 'icon' => '🏃‍♂️',
                 'display_order' => 130,
@@ -119,6 +142,7 @@ class LaneSeeder extends Seeder
             ],
             [
                 'name' => 'IT',
+                'lane_type' => LaneType::FullDay->value,
                 'color' => 'emerald',
                 'icon' => '💻',
                 'display_order' => 140,
@@ -127,6 +151,7 @@ class LaneSeeder extends Seeder
             ],
             [
                 'name' => 'S&S',
+                'lane_type' => LaneType::FullDay->value,
                 'color' => 'orange',
                 'icon' => '🏛️',
                 'display_order' => 150,
@@ -135,6 +160,7 @@ class LaneSeeder extends Seeder
             ],
             [
                 'name' => '企業ブース',
+                'lane_type' => LaneType::FullDay->value,
                 'color' => 'pink',
                 'icon' => '🏢',
                 'display_order' => 160,
@@ -143,6 +169,7 @@ class LaneSeeder extends Seeder
             ],
             [
                 'name' => '幹事会',
+                'lane_type' => LaneType::FullDay->value,
                 'color' => 'amber',
                 'icon' => '📋',
                 'display_order' => 170,

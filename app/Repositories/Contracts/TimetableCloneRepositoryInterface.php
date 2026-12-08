@@ -32,6 +32,11 @@ interface TimetableCloneRepositoryInterface
     public function createTimetableLane(array $attributes, array $fixedStaffIds = []): TimetableLane;
 
     /**
+     * 複製先の日別担当班編成に親班IDを設定（2パス目処理用）
+     */
+    public function updateTimetableLaneParent(TimetableLane $timetableLane, int $parentTimetableLaneId): void;
+
+    /**
      * 複製元の作業タスク一覧をアサイン付きで取得
      *
      * @return Collection<int, TimetableTask>

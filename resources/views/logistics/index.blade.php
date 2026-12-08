@@ -166,15 +166,32 @@
                         <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs">🔍</span>
                     </div>
 
+                    @php
+                        $fullDayFilterLanes = $lanes->filter(fn ($l): bool => $l->isFullDay());
+                        $timeSlotFilterLanes = $lanes->filter(fn ($l): bool => $l->isTimeSlot());
+                    @endphp
                     <select id="logistics-filter-lane"
                         aria-label="担当班で絞り込み"
                         class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
                         <option value="">担当班: すべて</option>
-                        @foreach($lanes as $lane)
-                            <option value="{{ $lane->id }}" {{ (int) $filters['lane_id'] === (int) $lane->id ? 'selected' : '' }}>
-                                {{ $lane->icon }} {{ $lane->name }}
-                            </option>
-                        @endforeach
+                        @if($fullDayFilterLanes->isNotEmpty())
+                            <optgroup label="🗓️ 終日担当">
+                                @foreach($fullDayFilterLanes as $lane)
+                                    <option value="{{ $lane->id }}" {{ (int) $filters['lane_id'] === (int) $lane->id ? 'selected' : '' }}>
+                                        {{ $lane->icon }} {{ $lane->name }}
+                                    </option>
+                                @endforeach
+                            </optgroup>
+                        @endif
+                        @if($timeSlotFilterLanes->isNotEmpty())
+                            <optgroup label="⏱️ 個別時間帯担当">
+                                @foreach($timeSlotFilterLanes as $lane)
+                                    <option value="{{ $lane->id }}" {{ (int) $filters['lane_id'] === (int) $lane->id ? 'selected' : '' }}>
+                                        {{ $lane->icon }} {{ $lane->name }}
+                                    </option>
+                                @endforeach
+                            </optgroup>
+                        @endif
                     </select>
 
                     <div class="inline-flex items-center rounded-lg border border-slate-300 bg-white p-0.5" id="logistics-operator-filter">

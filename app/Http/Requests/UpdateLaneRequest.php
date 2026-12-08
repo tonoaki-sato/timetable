@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\LaneType;
 use App\Models\Lane;
 use App\Presenters\LanePresenter;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -31,6 +32,10 @@ class UpdateLaneRequest extends FormRequest
 
         if ($this->has('name') && is_string($this->input('name'))) {
             $merge['name'] = trim($this->input('name'));
+        }
+
+        if ($this->has('lane_type') && is_string($this->input('lane_type'))) {
+            $merge['lane_type'] = trim($this->input('lane_type'));
         }
 
         if ($this->has('icon')) {
@@ -64,6 +69,7 @@ class UpdateLaneRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:100', Rule::unique('lanes', 'name')->ignore($laneId)],
+            'lane_type' => ['sometimes', 'required', 'string', Rule::in(LaneType::values())],
             'color' => ['required', 'string', Rule::in(array_keys(LanePresenter::COLOR_OPTIONS))],
             'icon' => ['nullable', 'string', 'max:50'],
             'description' => ['nullable', 'string', 'max:2000'],
@@ -80,6 +86,7 @@ class UpdateLaneRequest extends FormRequest
     {
         return [
             'name' => '班名',
+            'lane_type' => '稼働区分',
             'color' => 'テーマカラー',
             'icon' => 'アイコン',
             'description' => '標準役割概要',

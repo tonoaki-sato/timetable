@@ -66,7 +66,18 @@ class LaneController extends Controller
     {
         $this->authorize('update', $lane);
 
-        $updated = $this->laneService->updateLane($lane, $request->validated());
+        try {
+            $updated = $this->laneService->updateLane($lane, $request->validated());
+        } catch (DomainException $e) {
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage(),
+                ], 422);
+            }
+
+            return back()->withErrors(['lane_type' => $e->getMessage()]);
+        }
 
         if ($request->wantsJson()) {
             return response()->json([

@@ -121,7 +121,13 @@ function initDetailModal() {
     if (!modal) return;
 
     const nameEl = document.getElementById('detail-tlane-name');
+    const typeBadgeEl = document.getElementById('detail-tlane-type-badge');
+    const parentWrapEl = document.getElementById('detail-tlane-parent-wrap');
+    const parentEl = document.getElementById('detail-tlane-parent');
+    const childrenWrapEl = document.getElementById('detail-tlane-children-wrap');
+    const childrenListEl = document.getElementById('detail-tlane-children-list');
     const descEl = document.getElementById('detail-tlane-description');
+    const leadLabelEl = document.getElementById('detail-tlane-lead-label');
     const leadEl = document.getElementById('detail-tlane-lead');
     const fixedStaffEl = document.getElementById('detail-tlane-fixed-staff');
     const notesEl = document.getElementById('detail-tlane-notes');
@@ -136,9 +142,32 @@ function initDetailModal() {
         const tl = parsePayload(btn.dataset.tlane);
         if (!tl) return;
 
-        if (nameEl) nameEl.textContent = tl.name || '';
+        if (nameEl) nameEl.textContent = `${tl.icon || '📋'} ${tl.name || ''}`;
+        if (typeBadgeEl) {
+            typeBadgeEl.className = `inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border ${tl.lane_type_badge_classes || 'bg-indigo-50 text-indigo-700 border-indigo-200'}`;
+            typeBadgeEl.textContent = `${tl.lane_type_icon || '🗓️'} ${tl.lane_type_label || '終日担当'}`;
+        }
+        if (parentWrapEl && parentEl) {
+            const hasParent = Boolean(tl.parent_timetable_lane_id && tl.parent_lane_name);
+            parentWrapEl.classList.toggle('hidden', !hasParent);
+            parentEl.textContent = hasParent ? `${tl.parent_lane_icon || '🏛️'} ${tl.parent_lane_name}` : '';
+        }
+        if (childrenWrapEl && childrenListEl) {
+            const children = Array.isArray(tl.children) ? tl.children : [];
+            childrenWrapEl.classList.toggle('hidden', children.length === 0);
+            childrenListEl.innerHTML = children.map((c) => `
+                <span class="inline-flex items-center space-x-1 px-2 py-1 rounded-lg bg-white border border-indigo-200 text-[11px] font-bold text-slate-700">
+                    <span>${escapeHtml(c.icon || '📋')}</span>
+                    <span>${escapeHtml(c.name)}</span>
+                    <span class="text-[10px] text-slate-400">(${escapeHtml(c.lane_type_short_label || '')})</span>
+                </span>
+            `).join('');
+        }
         if (descEl) descEl.textContent = tl.description || '登録されていません。';
-        if (leadEl) leadEl.textContent = tl.lead_staff_name ? `👑 ${tl.lead_staff_name}` : '未設定';
+        if (leadLabelEl) {
+            leadLabelEl.textContent = `${tl.lead_role_icon || '👑'} 当日の${tl.lead_role_label || '班長'}`;
+        }
+        if (leadEl) leadEl.textContent = tl.lead_staff_name ? `${tl.lead_role_icon || '👑'} ${tl.lead_staff_name}` : '未設定';
         if (notesEl) notesEl.textContent = tl.notes || '特記メモはありません。';
 
         if (fixedStaffEl) {
@@ -201,10 +230,35 @@ function initEditModal() {
     if (!modal || !form) return;
 
     const nameEl = document.getElementById('edit-tlane-name');
+    const typeBadgeEl = document.getElementById('edit-tlane-type-badge');
+    const childrenBadgeEl = document.getElementById('edit-tlane-children-badge');
     const descEl = document.getElementById('edit-tlane-description');
+    const parentSelectWrap = document.getElementById('edit-parent-select-wrap');
+    const parentSelect = document.getElementById('edit-parent-timetable-lane-id');
+    const parentLockedWrap = document.getElementById('edit-parent-locked-wrap');
+    const parentLockedMsg = document.getElementById('edit-parent-locked-msg');
+    const leadLabelEl = document.getElementById('edit-lead-label');
+    const fixedTimeSlotNote = document.getElementById('edit-fixed-staff-time-slot-note');
     const leadSelect = document.getElementById('edit-lead-staff-id');
     const notesInput = document.getElementById('edit-notes');
     const fixedCheckboxes = Array.from(form.querySelectorAll('.edit-fixed-staff-checkbox'));
+
+    let currentLaneType = 'full_day';
+
+    const updateLeadLabel = () => {
+        if (!leadLabelEl) return;
+        const hasParent = Boolean(parentSelect && !parentSelect.disabled && parentSelect.value !== '');
+        const isTimeSlot = currentLaneType === 'time_slot';
+        if (hasParent || isTimeSlot) {
+            leadLabelEl.textContent = isTimeSlot
+                ? '👤 当日の主担当（任意）'
+                : '👤 当日の主担当';
+        } else {
+            leadLabelEl.textContent = '👑 当日の班長';
+        }
+    };
+
+    parentSelect?.addEventListener('change', updateLeadLabel);
 
     document.addEventListener('click', (e) => {
         const btn = e.target.closest('.btn-edit-tlane');
@@ -213,11 +267,48 @@ function initEditModal() {
         const tl = parsePayload(btn.dataset.tlane);
         if (!tl) return;
 
+        currentLaneType = tl.lane_type || 'full_day';
+        const childrenCount = Number(tl.children_count ?? 0);
+
         form.action = tl.update_url || '';
-        if (nameEl) nameEl.textContent = tl.name || '';
+        if (nameEl) nameEl.textContent = `${tl.icon || '📋'} ${tl.name || ''}`;
+        if (typeBadgeEl) {
+            typeBadgeEl.className = `inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border ${tl.lane_type_badge_classes || 'bg-indigo-50 text-indigo-700 border-indigo-200'}`;
+            typeBadgeEl.textContent = `${tl.lane_type_icon || '🗓️'} ${tl.lane_type_label || '終日担当'}`;
+        }
+        if (childrenBadgeEl) {
+            childrenBadgeEl.classList.toggle('hidden', childrenCount <= 0);
+            childrenBadgeEl.textContent = `配下の子班: ${childrenCount}件`;
+        }
         if (descEl) descEl.textContent = tl.description || '';
+
+        if (parentSelectWrap && parentSelect && parentLockedWrap) {
+            const locked = childrenCount > 0;
+            parentSelectWrap.classList.toggle('hidden', locked);
+            parentLockedWrap.classList.toggle('hidden', !locked);
+            parentSelect.disabled = locked;
+
+            if (locked) {
+                parentSelect.value = '';
+                if (parentLockedMsg) {
+                    parentLockedMsg.textContent = `🔒 なし（配下に ${childrenCount} 件の子班があるため変更できません）`;
+                }
+            } else {
+                Array.from(parentSelect.options).forEach((opt) => {
+                    const isSelf = opt.value !== '' && String(opt.value) === String(tl.id);
+                    opt.disabled = isSelf;
+                    opt.hidden = isSelf;
+                });
+                parentSelect.value = tl.parent_timetable_lane_id ? String(tl.parent_timetable_lane_id) : '';
+            }
+        }
+
+        if (fixedTimeSlotNote) {
+            fixedTimeSlotNote.classList.toggle('hidden', currentLaneType !== 'time_slot');
+        }
         if (leadSelect) leadSelect.value = tl.lead_staff_id ? String(tl.lead_staff_id) : '';
         if (notesInput) notesInput.value = tl.notes || '';
+        updateLeadLabel();
 
         const fixedSet = new Set((tl.fixed_staff_ids || []).map((id) => String(id)));
         fixedCheckboxes.forEach((cb) => {

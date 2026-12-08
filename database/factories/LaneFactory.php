@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\LaneType;
 use App\Models\Lane;
 use App\Presenters\LanePresenter;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -20,6 +21,7 @@ class LaneFactory extends Factory
     {
         return [
             'name' => fake()->unique()->word().'班',
+            'lane_type' => LaneType::FullDay->value,
             'color' => fake()->randomElement(array_keys(LanePresenter::COLOR_OPTIONS)),
             'icon' => fake()->randomElement(['🔺', '🚰', '🚻', '🚨', '🎈', '🏮', '🧺', '🏛️', '🧹', '🪧']),
             'description' => fake()->sentence(),
@@ -32,6 +34,20 @@ class LaneFactory extends Factory
     {
         return $this->state(fn (array $attributes): array => [
             'is_active' => false,
+        ]);
+    }
+
+    public function fullDay(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'lane_type' => LaneType::FullDay->value,
+        ]);
+    }
+
+    public function timeSlot(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'lane_type' => LaneType::TimeSlot->value,
         ]);
     }
 }

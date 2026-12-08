@@ -26,9 +26,9 @@ class DownloadTimetableMatrixPdfAction
      *
      * @param  array<int, int>|null  $laneIds
      */
-    public function execute(Timetable $timetable, ?array $laneIds = null): Response
+    public function execute(Timetable $timetable, ?array $laneIds = null, string $timeSlotMode = 'grouped'): Response
     {
-        $viewData = $this->buildViewData($timetable, $laneIds);
+        $viewData = $this->buildViewData($timetable, $laneIds, $timeSlotMode);
 
         $sanitizedName = preg_replace('/[^\p{L}\p{N}_-]+/u', '_', $timetable->name);
         $filename = "timetable_matrix_{$sanitizedName}_".now()->format('Ymd_His').'.pdf';
@@ -46,9 +46,9 @@ class DownloadTimetableMatrixPdfAction
      *
      * @param  array<int, int>|null  $laneIds
      */
-    public function preview(Timetable $timetable, ?array $laneIds = null): View
+    public function preview(Timetable $timetable, ?array $laneIds = null, string $timeSlotMode = 'grouped'): View
     {
-        $viewData = $this->buildViewData($timetable, $laneIds);
+        $viewData = $this->buildViewData($timetable, $laneIds, $timeSlotMode);
         $viewData['japaneseFontPath'] = $this->pdfService->getJapaneseFontPath();
 
         return view('pdf.timetable_matrix', $viewData);
@@ -60,8 +60,9 @@ class DownloadTimetableMatrixPdfAction
      * @param  array<int, int>|null  $laneIds
      * @return array<string, mixed>
      */
-    public function buildViewData(Timetable $timetable, ?array $laneIds = null): array
+    public function buildViewData(Timetable $timetable, ?array $laneIds = null, string $timeSlotMode = 'grouped'): array
     {
+        $timeSlotMode = $timeSlotMode === 'expanded' ? 'expanded' : 'grouped';
         $lanes = $this->timetableLaneRepository->getOrderedWithLeadForTimetable($timetable, $laneIds);
         $tasks = $this->taskRepository->getWithAssignmentsAndLaneByTimetableId($timetable->id);
 
@@ -73,7 +74,10 @@ class DownloadTimetableMatrixPdfAction
         }
 
         $timeSlots = TimeSlotHelper::generateForTimetable($timetable);
-        $grid = $this->gridService->buildPdfMatrixGrid($timeSlots, $lanes, $tasksByLane);
+        $columns = $this->gridService->buildMatrixColumns($lanes, $tasksByLane, $timeSlotMode);
+        $groupHeaders = $this->gridService->buildGroupHeaders($columns);
+        $hasTwoTierHeader = collect($columns)->contains(fn ($col): bool => $col->hasGroupSpan);
+        $grid = $this->gridService->buildPdfMatrixGrid($timeSlots, $columns, $tasksByLane);
 
         $dateLabel = '1日目';
         $dateTheme = 'day1';
@@ -91,6 +95,10 @@ class DownloadTimetableMatrixPdfAction
         return [
             'timetable' => $timetable,
             'lanes' => $lanes,
+            'columns' => $columns,
+            'groupHeaders' => $groupHeaders,
+            'hasTwoTierHeader' => $hasTwoTierHeader,
+            'timeSlotMode' => $timeSlotMode,
             'timeSlots' => $timeSlots,
             'grid' => $grid,
             'hasRoad' => $timetable->hasRoadPeriods(),

@@ -49,6 +49,39 @@
 
     <div id="tlane-reorder-feedback" class="hidden px-3 py-2 rounded-xl text-xs font-bold border"></div>
 
+    @php
+        $laneIdsInView = $timetableLanes->pluck('id')->all();
+        $parentCount = $timetableLanes->filter(fn ($item): bool => $item->parent_timetable_lane_id === null || ! in_array($item->parent_timetable_lane_id, $laneIdsInView, true))->count();
+        $childLanes = $timetableLanes->filter(fn ($item): bool => $item->parent_timetable_lane_id !== null && in_array($item->parent_timetable_lane_id, $laneIdsInView, true));
+        $childCount = $childLanes->count();
+        $childFullDayCount = $childLanes->filter(fn ($item): bool => $item->isFullDay())->count();
+        $childTimeSlotCount = $childLanes->filter(fn ($item): bool => $item->isTimeSlot())->count();
+
+        $childrenByParent = [];
+        foreach ($childLanes as $cItem) {
+            $childrenByParent[$cItem->parent_timetable_lane_id][] = $cItem;
+        }
+        $parentSeq = 0;
+        $childSeqByParent = [];
+    @endphp
+
+    <!-- 編成サマリーバー -->
+    <div class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 shadow-2xs flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="font-bold text-slate-800 flex flex-wrap items-center gap-2">
+            <span>🗂️ 編成済み体制：</span>
+            <span class="px-2 py-0.5 rounded-md bg-white border border-slate-200 font-mono text-indigo-700">
+                親班 {{ $parentCount }}班
+            </span>
+            <span class="text-slate-400">／</span>
+            <span class="px-2 py-0.5 rounded-md bg-white border border-slate-200 font-mono text-slate-700">
+                子班 {{ $childCount }}件（終日 {{ $childFullDayCount }}件・個別時間帯 {{ $childTimeSlotCount }}件）
+            </span>
+        </div>
+        <div class="text-[11px] text-slate-500">
+            親班の「班長」・子班の「主担当」は編集モーダルでいつでも切り替え可能です。
+        </div>
+    </div>
+
     <!-- 日別担当班編成テーブルカード -->
     <div class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
         <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -61,7 +94,7 @@
                     </span>
                 </h2>
                 <p class="text-xs text-slate-500 mt-0.5">
-                    班名をクリックすると当日のメンバー・タスク一覧・現場要請の詳細を確認できます。ドラッグ操作でこの日の進行表列順を変更できます。
+                    班・役割名をクリックすると当日のメンバー・タスク一覧・現場要請の詳細を確認できます。ドラッグ操作でこの日の並び順を変更できます。
                 </p>
             </div>
         </div>
@@ -71,8 +104,9 @@
                 <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                     <tr>
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap w-20">順</th>
-                        <th scope="col" class="px-4 py-2.5 whitespace-nowrap">班名</th>
-                        <th scope="col" class="px-4 py-2.5 whitespace-nowrap">班長名</th>
+                        <th scope="col" class="px-4 py-2.5 whitespace-nowrap">班・役割名</th>
+                        <th scope="col" class="px-4 py-2.5 whitespace-nowrap">稼働区分</th>
+                        <th scope="col" class="px-4 py-2.5 whitespace-nowrap">班長 / 主担当</th>
                         <th scope="col" class="px-4 py-2.5">役割</th>
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap text-right">操作</th>
                     </tr>
@@ -83,23 +117,46 @@
                             $payload = $tl->presenter()->toModalPayload();
                             $payloadJson = json_encode($payload, JSON_UNESCAPED_UNICODE);
                             $pendingCount = $tl->laneRequests->where('status', 'pending')->count();
+                            $isChildRow = $tl->parent_timetable_lane_id !== null && in_array($tl->parent_timetable_lane_id, $laneIdsInView, true);
+                            if (! $isChildRow) {
+                                $parentSeq++;
+                                $orderBadge = (string) $parentSeq;
+                                $isLastChild = false;
+                            } else {
+                                $pId = $tl->parent_timetable_lane_id;
+                                $childSeqByParent[$pId] = ($childSeqByParent[$pId] ?? 0) + 1;
+                                $childIdx = $childSeqByParent[$pId];
+                                $totalSiblingCount = count($childrenByParent[$pId] ?? []);
+                                $isLastChild = $childIdx >= $totalSiblingCount;
+                                $orderBadge = (string) $childIdx;
+                            }
+                            $hasChildren = ($payload['children_count'] ?? 0) > 0;
                         @endphp
                         <tr data-timetable-lane-id="{{ $tl->id }}"
+                            data-is-child="{{ $isChildRow ? '1' : '0' }}"
                             @can('update', App\Models\TimetableLane::class) draggable="true" @endcan
-                            class="tlane-row hover:bg-slate-50/70 transition">
+                            class="tlane-row transition {{ $isChildRow ? 'bg-slate-50/40 hover:bg-slate-50' : 'hover:bg-slate-50/70' }}">
                             <!-- 1. 順 -->
                             <td class="px-4 py-3 whitespace-nowrap">
                                 <div class="flex items-center space-x-1.5">
                                     @can('update', App\Models\TimetableLane::class)
                                         <span class="drag-handle cursor-grab active:cursor-grabbing text-slate-400 hover:text-indigo-600 select-none text-sm" title="ドラッグして並び替え">⋮⋮</span>
                                     @endcan
-                                    <span class="order-number font-mono font-bold text-slate-600">{{ $loop->iteration }}</span>
+                                    @if($isChildRow)
+                                        <span class="order-number font-mono text-slate-400 pl-1">↳ {{ $orderBadge }}</span>
+                                    @else
+                                        <span class="order-number font-mono font-bold text-slate-700">{{ $orderBadge }}</span>
+                                    @endif
                                 </div>
                             </td>
 
-                            <!-- 2. 班名（閲覧専用詳細モーダル起動） -->
+                            <!-- 2. 班・役割名（閲覧専用詳細モーダル起動） -->
                             <td class="px-4 py-3 whitespace-nowrap">
-                                <div class="flex items-center space-x-2">
+                                <div class="flex items-center space-x-2 {{ $isChildRow ? 'pl-4' : '' }}">
+                                    @if($isChildRow)
+                                        <span class="text-slate-400 font-mono select-none">{{ $isLastChild ? '└' : '├' }}</span>
+                                    @endif
+                                    <span class="shrink-0">{{ $tl->presenter()->iconLabel() }}</span>
                                     <button type="button"
                                         class="btn-view-tlane font-bold text-slate-800 hover:text-indigo-600 hover:underline transition cursor-pointer text-left"
                                         data-tlane="{{ $payloadJson }}"
@@ -114,11 +171,19 @@
                                 </div>
                             </td>
 
-                            <!-- 3. 班長名 -->
+                            <!-- 3. 稼働区分 -->
+                            <td class="px-4 py-3 whitespace-nowrap">
+                                <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-[11px] font-bold border {{ $tl->presenter()->laneTypeBadgeClasses() }}">
+                                    <span>{{ $tl->presenter()->laneTypeIcon() }}</span>
+                                    <span>{{ $tl->presenter()->laneTypeShortLabel() }}</span>
+                                </span>
+                            </td>
+
+                            <!-- 4. 班長 / 主担当 -->
                             <td class="px-4 py-3 whitespace-nowrap">
                                 @if($tl->leadStaff)
                                     <span class="inline-flex items-center space-x-1 font-bold text-slate-800">
-                                        <span>👑</span>
+                                        <span>{{ $tl->presenter()->leadRoleIcon() }}</span>
                                         <span>{{ $tl->leadStaff->name }}</span>
                                     </span>
                                 @else
@@ -126,7 +191,7 @@
                                 @endif
                             </td>
 
-                            <!-- 4. 役割（マスター定義の標準役割） -->
+                            <!-- 5. 役割（マスター定義の標準役割） -->
                             <td class="px-4 py-3 text-slate-600 max-w-md">
                                 @if($tl->description)
                                     <span class="line-clamp-2" title="{{ $tl->description }}">{{ $tl->description }}</span>
@@ -135,7 +200,7 @@
                                 @endif
                             </td>
 
-                            <!-- 5. 操作 -->
+                            <!-- 6. 操作 -->
                             <td class="px-4 py-3 whitespace-nowrap text-right">
                                 <div class="inline-flex items-center justify-end space-x-1.5">
                                     @can('update', $tl)
@@ -148,19 +213,27 @@
                                     @endcan
 
                                     @can('delete', $tl)
-                                        <button type="button"
-                                            class="btn-delete-tlane inline-flex items-center space-x-1 px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg text-xs font-bold transition cursor-pointer"
-                                            data-tlane="{{ $payloadJson }}">
-                                            <span>🗑️</span>
-                                            <span>解除</span>
-                                        </button>
+                                        @if($hasChildren)
+                                            <span class="inline-flex items-center space-x-1 px-2.5 py-1 bg-slate-100 text-slate-400 border border-slate-200 rounded-lg text-xs font-bold cursor-not-allowed select-none"
+                                                title="配下に子班が {{ $payload['children_count'] }} 件紐づいているため解除できません。先に子班の親班設定を解除・移動してください。">
+                                                <span>🔒</span>
+                                                <span>子班あり</span>
+                                            </span>
+                                        @else
+                                            <button type="button"
+                                                class="btn-delete-tlane inline-flex items-center space-x-1 px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg text-xs font-bold transition cursor-pointer"
+                                                data-tlane="{{ $payloadJson }}">
+                                                <span>🗑️</span>
+                                                <span>解除</span>
+                                            </button>
+                                        @endif
                                     @endcan
                                 </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5">
+                            <td colspan="6">
                                 <x-ui.empty-state
                                     icon="🏷️"
                                     title="この運行日に編成された担当班がまだありません"
