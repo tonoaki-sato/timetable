@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Actions\Lane\DownloadLanesPdfAction;
+use App\Enums\LaneType;
 use App\Models\Lane;
 use App\Models\Staff;
 use App\Models\Timetable;
@@ -86,7 +87,7 @@ class LanePrintPdfTest extends TestCase
     }
 
     /**
-     * 担当班一覧PDFデータ構築およびテンプレート描画に横向き（A4横）・5列構成（主要スタッフ列追加）・行高さ統一が反映されること
+     * 担当班一覧PDFデータ構築およびテンプレート描画に横向き（A4横）・6列階層構成・行高さ統一が反映されること
      */
     public function test_print_data_and_pdf_template_render_margins_with_assigned_staff_and_uniform_row_height(): void
     {
@@ -108,7 +109,7 @@ class LanePrintPdfTest extends TestCase
             'affiliation' => '青年会',
         ]);
 
-        $master1 = Lane::factory()->create([
+        $master1 = Lane::factory()->fullDay()->create([
             'name' => '本陣',
             'color' => 'indigo',
             'description' => "本部運営および総合案内\n緊急連絡・アナウンス対応\n来賓応接を含む全体統括",
@@ -121,14 +122,15 @@ class LanePrintPdfTest extends TestCase
         ]);
         $lane1->fixedStaff()->attach([$leadStaff->id, $fixedStaff->id]);
 
-        $master2 = Lane::factory()->create([
-            'name' => '衛生',
+        $master2 = Lane::factory()->timeSlot()->create([
+            'name' => 'ステカン',
             'color' => 'emerald',
             'description' => '清掃',
         ]);
         $lane2 = TimetableLane::factory()->create([
             'timetable_id' => $timetable->id,
             'lane_id' => $master2->id,
+            'parent_timetable_lane_id' => $lane1->id,
             'lead_staff_id' => null,
             'display_order' => 20,
         ]);
@@ -147,12 +149,20 @@ class LanePrintPdfTest extends TestCase
         $printData = $action->buildPrintData($timetable);
 
         $this->assertSame(2, $printData->totalLanes);
+        $this->assertSame(1, $printData->parentCount);
+        $this->assertSame(1, $printData->childCount);
+        $this->assertSame(1, $printData->fullDayCount);
+        $this->assertSame(1, $printData->timeSlotCount);
         $this->assertNotNull($printData->uniformRowHeightPt);
         $this->assertGreaterThan(25.0, $printData->uniformRowHeightPt);
         $this->assertCount(2, $printData->rows);
 
         $firstRow = $printData->rows[0];
         $this->assertSame(1, $firstRow->orderNumber);
+        $this->assertSame('1', $firstRow->orderLabel);
+        $this->assertFalse($firstRow->isChild);
+        $this->assertSame(LaneType::FullDay, $firstRow->laneType);
+        $this->assertSame('班長', $firstRow->leadRoleLabel);
         $this->assertSame('本陣', $firstRow->name);
         $this->assertTrue($firstRow->hasLead);
         $this->assertSame('高橋 リーダー', $firstRow->leadName);
@@ -164,8 +174,12 @@ class LanePrintPdfTest extends TestCase
 
         $secondRow = $printData->rows[1];
         $this->assertSame(2, $secondRow->orderNumber);
+        $this->assertSame('1-1', $secondRow->orderLabel);
+        $this->assertTrue($secondRow->isChild);
+        $this->assertSame(LaneType::TimeSlot, $secondRow->laneType);
+        $this->assertSame('主担当', $secondRow->leadRoleLabel);
         $this->assertFalse($secondRow->hasLead);
-        $this->assertSame('未設定', $secondRow->leadName);
+        $this->assertSame('未設定（任意）', $secondRow->leadName);
         $this->assertSame([], $secondRow->assignedStaffNames);
 
         /** @var PdfService $pdfService */
@@ -181,14 +195,19 @@ class LanePrintPdfTest extends TestCase
         $this->assertStringNotContainsString('*, body,', $renderedHtml);
         $this->assertStringContainsString('まつり運行 担当班一覧表', $renderedHtml);
         $this->assertStringContainsString('宵宮 運行計画', $renderedHtml);
+        $this->assertStringContainsString('稼働区分', $renderedHtml);
+        $this->assertStringContainsString('終日', $renderedHtml);
+        $this->assertStringContainsString('個別時間帯', $renderedHtml);
         $this->assertStringContainsString('本陣', $renderedHtml);
+        $this->assertStringContainsString('[班長]', $renderedHtml);
         $this->assertStringContainsString('高橋 リーダー', $renderedHtml);
         $this->assertStringContainsString('主要スタッフ', $renderedHtml);
         $this->assertStringContainsString('田中 固定スタッフ', $renderedHtml);
         $this->assertStringContainsString('鈴木 アサインスタッフ', $renderedHtml);
         $this->assertStringContainsString('本部運営および総合案内', $renderedHtml);
-        $this->assertStringContainsString('衛生', $renderedHtml);
-        $this->assertStringContainsString('未設定', $renderedHtml);
+        $this->assertStringContainsString('ステカン', $renderedHtml);
+        $this->assertStringContainsString('1-1', $renderedHtml);
+        $this->assertStringContainsString('未設定（任意）', $renderedHtml);
         $this->assertStringContainsString('総班数:', $renderedHtml);
         $this->assertStringContainsString('2班', $renderedHtml);
         $this->assertStringNotContainsString('班長任命', $renderedHtml);

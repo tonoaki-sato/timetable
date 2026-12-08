@@ -124,6 +124,26 @@
             padding-left: 6px;
             padding-right: 6px;
         }
+        .th-group {
+            background-color: #eef2ff;
+            text-align: center;
+            padding: 3px 6px;
+            border-bottom: 1px solid #334155 !important;
+        }
+        .th-aggregate {
+            background-color: #fffbeb;
+        }
+        .task-source-lane-badge {
+            display: inline-block;
+            font-size: 6.3pt;
+            font-weight: bold;
+            color: #1e293b;
+            background-color: #fef3c7;
+            border: 0.6px solid #fcd34d;
+            padding: 0.5px 3.5px;
+            border-radius: 2.5px;
+            margin-bottom: 2px;
+        }
         .lane-header-title {
             font-size: 7.8pt;
             font-weight: bold;
@@ -360,6 +380,50 @@
     <div class="matrix-wrapper">
         <table class="matrix-table">
             <thead>
+                @if($hasTwoTierHeader)
+                <tr>
+                    <th rowspan="2" class="col-time th-control {{ !$hasRoad && !$hasFestival ? 'col-boundary' : '' }}">時間</th>
+                    @if($hasRoad)
+                        <th rowspan="2" class="col-road th-control {{ !$hasFestival ? 'col-boundary' : '' }}">道路</th>
+                    @endif
+                    @if($hasFestival)
+                        <th rowspan="2" class="col-festival th-control col-boundary">まつり</th>
+                    @endif
+                    @foreach($groupHeaders as $group)
+                        @if($group['has_group_span'])
+                            <th colspan="{{ $group['colspan'] }}" class="th-group">
+                                <span class="lane-header-icon">{{ $group['matrix_icon'] }}</span>
+                                <span class="lane-header-title">{{ $group['title'] }}</span>
+                                @if($group['pdf_lead_suffix'] !== '')
+                                    <span class="lane-header-lead">{{ $group['pdf_lead_suffix'] }}</span>
+                                @endif
+                            </th>
+                        @else
+                            @php $singleCol = $group['columns'][0]; @endphp
+                            <th rowspan="2" class="th-lane {{ $singleCol->isAggregateColumn() ? 'th-aggregate' : '' }}">
+                                <span class="lane-header-icon">{{ $singleCol->matrixIcon }}</span>
+                                <span class="lane-header-title">{{ $singleCol->title }}</span>
+                                @if($singleCol->pdfLeadSuffix !== '')
+                                    <span class="lane-header-lead">{{ $singleCol->pdfLeadSuffix }}</span>
+                                @endif
+                            </th>
+                        @endif
+                    @endforeach
+                </tr>
+                <tr>
+                    @foreach($columns as $column)
+                        @if($column->hasGroupSpan)
+                            <th class="th-lane {{ $column->isAggregateColumn() ? 'th-aggregate' : '' }}">
+                                <span class="lane-header-icon">{{ $column->matrixIcon }}</span>
+                                <span class="lane-header-title">{{ $column->title }}</span>
+                                @if($column->pdfLeadSuffix !== '')
+                                    <span class="lane-header-lead">{{ $column->pdfLeadSuffix }}</span>
+                                @endif
+                            </th>
+                        @endif
+                    @endforeach
+                </tr>
+                @else
                 <tr>
                     <th class="col-time th-control {{ !$hasRoad && !$hasFestival ? 'col-boundary' : '' }}">時間</th>
                     @if($hasRoad)
@@ -368,19 +432,17 @@
                     @if($hasFestival)
                         <th class="col-festival th-control col-boundary">まつり</th>
                     @endif
-                    @foreach($lanes as $lane)
-                        @php
-                            $pdfLeadSuffix = $lane->presenter()->pdfLeadSuffix();
-                        @endphp
-                        <th class="th-lane">
-                            <span class="lane-header-icon">{{ $lane->presenter()->matrixIconLabel() }}</span>
-                            <span class="lane-header-title">{{ $lane->name }}</span>
-                            @if($pdfLeadSuffix)
-                                <span class="lane-header-lead">{{ $pdfLeadSuffix }}</span>
+                    @foreach($columns as $column)
+                        <th class="th-lane {{ $column->isAggregateColumn() ? 'th-aggregate' : '' }}">
+                            <span class="lane-header-icon">{{ $column->matrixIcon }}</span>
+                            <span class="lane-header-title">{{ $column->title }}</span>
+                            @if($column->pdfLeadSuffix !== '')
+                                <span class="lane-header-lead">{{ $column->pdfLeadSuffix }}</span>
                             @endif
                         </th>
                     @endforeach
                 </tr>
+                @endif
             </thead>
             <tbody>
                 @foreach($timeSlots as $sIdx => $slot)
@@ -405,8 +467,8 @@
                     @endif
                     @endif
 
-                    @foreach($lanes as $lane)
-                        @foreach([$grid[$sIdx][$lane->id] ?? ['type' => 'empty']] as $cell)
+                    @foreach($columns as $column)
+                        @foreach([$grid[$sIdx][$column->key] ?? ['type' => 'empty']] as $cell)
                         @if($cell['type'] === 'task')
                             @php
                                 $cellTasks = $cell['tasks'] ?? collect([$cell['task']]);
@@ -418,14 +480,22 @@
                                         <tr>
                                             @foreach($cellTasks as $pIdx => $task)
                                                 <td class="{{ $pIdx === 0 ? 'parallel-task-col-first' : 'parallel-task-col' }}">
-                                                    @include('pdf.components.timetable-matrix-task-card', ['task' => $task, 'isParallel' => true])
+                                                    @include('pdf.components.timetable-matrix-task-card', [
+                                                        'task' => $task,
+                                                        'isParallel' => true,
+                                                        'showLaneBadge' => $column->showsLaneBadgeOnTask($task),
+                                                    ])
                                                 </td>
                                             @endforeach
                                         </tr>
                                     </table>
                                 @else
                                     @foreach($cellTasks as $task)
-                                        @include('pdf.components.timetable-matrix-task-card', ['task' => $task, 'isParallel' => false])
+                                        @include('pdf.components.timetable-matrix-task-card', [
+                                            'task' => $task,
+                                            'isParallel' => false,
+                                            'showLaneBadge' => $column->showsLaneBadgeOnTask($task),
+                                        ])
                                     @endforeach
                                 @endif
                             </td>

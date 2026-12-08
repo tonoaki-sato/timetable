@@ -11,6 +11,7 @@ use App\Models\TimetableLane;
 use App\Models\TimetableTask;
 use App\Models\User;
 use App\Services\StaffAllocationService;
+use App\Services\StaffTimelineService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -529,5 +530,38 @@ class TimetablePhase3AssignmentTest extends TestCase
             'timetable_task_id' => $createdTaskId,
             'staff_id' => $staff->id,
         ]);
+    }
+
+    /**
+     * スタッフタイムラインで個別時間帯担当の主担当かつ終日担当の固定スタッフを兼務する場合、終日担当班を主担当班としてグルーピングすること
+     */
+    public function test_staff_timeline_prioritizes_full_day_lane_over_time_slot_lead_for_grouping(): void
+    {
+        $staff = Staff::factory()->create(['name' => '兼務 スタッフ', 'is_active' => true]);
+
+        $tsMaster = Lane::factory()->timeSlot()->create(['name' => 'ちょうちん兼務', 'display_order' => 5]);
+        $fdMaster = Lane::factory()->fullDay()->create(['name' => 'ござ市兼務', 'display_order' => 20]);
+
+        TimetableLane::factory()->create([
+            'timetable_id' => $this->timetable->id,
+            'lane_id' => $tsMaster->id,
+            'lead_staff_id' => $staff->id,
+            'display_order' => 5,
+        ]);
+        $fdLane = TimetableLane::factory()->create([
+            'timetable_id' => $this->timetable->id,
+            'lane_id' => $fdMaster->id,
+            'lead_staff_id' => null,
+            'display_order' => 20,
+        ]);
+        $fdLane->fixedStaff()->attach($staff->id);
+
+        /** @var StaffTimelineService $service */
+        $service = app(StaffTimelineService::class);
+        $viewData = $service->getStaffTimelineViewData($this->timetable);
+        $row = collect($viewData['staffRows'])->first(fn ($r) => $r->staff->id === $staff->id);
+
+        $this->assertNotNull($row);
+        $this->assertSame('ござ市兼務', $row->primaryGroupLane);
     }
 }

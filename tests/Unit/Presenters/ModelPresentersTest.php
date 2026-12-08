@@ -355,7 +355,9 @@ class ModelPresentersTest extends TestCase
         $this->assertArrayNotHasKey('color_classes', $tLanePayload);
         $this->assertArrayNotHasKey('icon_label', $tLanePayload);
         $this->assertArrayNotHasKey('color', $tLanePayload);
-        $this->assertArrayNotHasKey('icon', $tLanePayload);
+        $this->assertSame('🚩', $tLanePayload['icon']);
+        $this->assertArrayHasKey('lane_type', $tLanePayload);
+        $this->assertArrayHasKey('lead_role_label', $tLanePayload);
 
         $task->load(['timetableLane.lane', 'timetableLane.leadStaff', 'assignments']);
         $this->assertSame('09:00〜11:30', $task->presenter()->timeRange());

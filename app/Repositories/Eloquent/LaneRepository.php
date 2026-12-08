@@ -15,7 +15,11 @@ class LaneRepository implements LaneRepositoryInterface
     public function getAllWithCountsAndTimetables(): Collection
     {
         return Lane::query()
-            ->with(['timetableLanes.timetable'])
+            ->with([
+                'timetableLanes' => function ($query): void {
+                    $query->with('timetable')->withCount('childTimetableLanes');
+                },
+            ])
             ->withCount(['timetableLanes', 'tasks'])
             ->ordered()
             ->get();
@@ -65,8 +69,11 @@ class LaneRepository implements LaneRepositoryInterface
     {
         $lane = Lane::create($attributes);
 
-        return $lane->fresh(['timetableLanes.timetable'])
-            ?->loadCount(['timetableLanes', 'tasks']) ?? $lane;
+        return $lane->fresh([
+            'timetableLanes' => function ($query): void {
+                $query->with('timetable')->withCount('childTimetableLanes');
+            },
+        ])?->loadCount(['timetableLanes', 'tasks']) ?? $lane;
     }
 
     #[Override]
@@ -74,8 +81,11 @@ class LaneRepository implements LaneRepositoryInterface
     {
         $lane->update($attributes);
 
-        return $lane->fresh(['timetableLanes.timetable'])
-            ?->loadCount(['timetableLanes', 'tasks']) ?? $lane;
+        return $lane->fresh([
+            'timetableLanes' => function ($query): void {
+                $query->with('timetable')->withCount('childTimetableLanes');
+            },
+        ])?->loadCount(['timetableLanes', 'tasks']) ?? $lane;
     }
 
     #[Override]
@@ -88,6 +98,12 @@ class LaneRepository implements LaneRepositoryInterface
     public function countTimetableLanes(Lane $lane): int
     {
         return $lane->timetableLanes()->count();
+    }
+
+    #[Override]
+    public function hasChildTimetableLanes(Lane $lane): bool
+    {
+        return $lane->timetableLanes()->whereHas('childTimetableLanes')->exists();
     }
 
     #[Override]

@@ -4,6 +4,7 @@
 export function applyLaneTimelineFilters({
     rootEl,
     searchQuery,
+    laneTypeFilter = 'all',
     taskTypeFilter,
     shortageFilter,
     selectedLaneIds,
@@ -15,9 +16,11 @@ export function applyLaneTimelineFilters({
     rows.forEach((row) => {
         const laneId = row.dataset.laneId || '';
         const laneName = row.dataset.laneName || '';
+        const laneType = row.dataset.laneType || 'full_day';
         const laneChecked = selectedLaneIds.has(laneId);
+        const matchLaneType = laneTypeFilter === 'all' || laneType === laneTypeFilter;
 
-        if (!laneChecked) {
+        if (!laneChecked || !matchLaneType) {
             row.classList.add('hidden');
             return;
         }

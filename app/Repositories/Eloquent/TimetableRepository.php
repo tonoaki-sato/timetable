@@ -144,7 +144,7 @@ class TimetableRepository implements TimetableRepositoryInterface
         return Timetable::with([
             'creator',
             'timetableLanes' => function ($q): void {
-                $q->ordered()->with(['lane', 'leadStaff', 'fixedStaff']);
+                $q->ordered()->with(['lane', 'leadStaff', 'fixedStaff', 'parentTimetableLane.lane', 'childTimetableLanes.lane']);
             },
             'tasks' => function ($q): void {
                 $q->orderBy('start_time', 'asc')

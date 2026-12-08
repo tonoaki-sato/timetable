@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\BoothCategory;
 use App\Enums\BoothType;
+use App\Enums\LaneType;
 use App\Enums\LayoutItemStatus;
 use App\Enums\LayoutItemType;
 use App\Models\Lane;
@@ -402,5 +403,188 @@ class TimetableCloneTest extends TestCase
                 'end_time' => '18:00',
             ])
             ->assertSessionHasErrors(['source_timetable_id', 'target_date']);
+    }
+
+    /**
+     * 2階層指揮系統（子班が親班より先に並ぶケース含む）・稼働区分・copy_lane_staff=0/copy_lanes=0・タスク/アサイン引き継ぎと複製モーダル文言を検証
+     */
+    public function test_clone_preserves_two_level_hierarchy_in_two_passes_and_respects_options(): void
+    {
+        $source = Timetable::factory()->create([
+            'target_date' => '2026-10-17',
+            'name' => '複製元2階層運行日',
+            'start_time' => '08:00:00',
+            'end_time' => '18:00:00',
+        ]);
+
+        $hqLead = Staff::factory()->create(['name' => '山田 太郎']);
+        $honjinLead = Staff::factory()->create(['name' => '鈴木 花子']);
+        $chochinLead = Staff::factory()->create(['name' => '中村 亮']);
+        $absentStaff = Staff::factory()->create(['name' => '欠席 太郎']);
+
+        $honjinMaster = Lane::factory()->fullDay()->create(['name' => '本陣複製']);
+        $hqMaster = Lane::factory()->fullDay()->create(['name' => '本部複製']);
+        $chochinMaster = Lane::factory()->timeSlot()->create(['name' => 'ちょうちん複製']);
+        $gozaMaster = Lane::factory()->fullDay()->create(['name' => 'ござ市複製']);
+
+        // 親班（本部）を後から作成し、先に作成した子班（本陣, display_order=1, id小）が親班（display_order=20, id大）より先に走査されるケースを再現
+        $honjinTl = TimetableLane::factory()->create([
+            'timetable_id' => $source->id,
+            'lane_id' => $honjinMaster->id,
+            'lead_staff_id' => $honjinLead->id,
+            'display_order' => 1,
+        ]);
+        $hqTl = TimetableLane::factory()->create([
+            'timetable_id' => $source->id,
+            'lane_id' => $hqMaster->id,
+            'lead_staff_id' => $hqLead->id,
+            'display_order' => 20,
+        ]);
+        $honjinTl->update(['parent_timetable_lane_id' => $hqTl->id]);
+        $honjinTl->fixedStaff()->sync([$honjinLead->id]);
+
+        $chochinTl = TimetableLane::factory()->create([
+            'timetable_id' => $source->id,
+            'lane_id' => $chochinMaster->id,
+            'parent_timetable_lane_id' => $hqTl->id,
+            'lead_staff_id' => $chochinLead->id,
+            'display_order' => 30,
+        ]);
+        TimetableLane::factory()->create([
+            'timetable_id' => $source->id,
+            'lane_id' => $gozaMaster->id,
+            'display_order' => 40,
+        ]);
+
+        $childTask = TimetableTask::factory()->create([
+            'timetable_id' => $source->id,
+            'timetable_lane_id' => $chochinTl->id,
+            'title' => '提灯掲揚複製',
+            'status' => 'completed',
+        ]);
+        TaskStaffAssignment::factory()->create([
+            'timetable_task_id' => $childTask->id,
+            'staff_id' => $chochinLead->id,
+            'attendance_status' => 'completed',
+        ]);
+        TaskStaffAssignment::factory()->create([
+            'timetable_task_id' => $childTask->id,
+            'staff_id' => $absentStaff->id,
+            'attendance_status' => 'absent',
+        ]);
+
+        LaneRequest::create([
+            'timetable_id' => $source->id,
+            'timetable_lane_id' => $chochinTl->id,
+            'requested_by_staff_id' => $chochinLead->id,
+            'request_type' => 'staffing',
+            'requested_count' => 1,
+            'status' => 'pending',
+        ]);
+        StaffCheckIn::create([
+            'timetable_id' => $source->id,
+            'staff_id' => $hqLead->id,
+            'checked_in_at' => now(),
+        ]);
+
+        // 1. フル複製（copy_lane_staff=1, copy_task_assignments=1）
+        $this->actingAs($this->operator)->post(route('timetables.store'), [
+            'source_timetable_id' => $source->id,
+            'target_date' => '2026-11-01',
+            'status' => 'draft',
+            'name' => '複製先フル運行日',
+            'start_time' => '08:00',
+            'end_time' => '18:00',
+            'copy_lanes' => '1',
+            'copy_lane_staff' => '1',
+            'copy_tasks' => '1',
+            'copy_task_assignments' => '1',
+            'copy_site_layouts' => '0',
+        ])->assertRedirect();
+
+        $cloned = Timetable::where('target_date', '2026-11-01')->firstOrFail();
+
+        // マスターは重複作成されず、lane_typeが維持されること
+        $this->assertSame(4, Lane::count());
+        $this->assertSame(LaneType::TimeSlot->value, $chochinMaster->fresh()->lane_type);
+
+        $clonedHq = TimetableLane::where('timetable_id', $cloned->id)->where('lane_id', $hqMaster->id)->firstOrFail();
+        $clonedHonjin = TimetableLane::where('timetable_id', $cloned->id)->where('lane_id', $honjinMaster->id)->firstOrFail();
+        $clonedChochin = TimetableLane::where('timetable_id', $cloned->id)->where('lane_id', $chochinMaster->id)->firstOrFail();
+        $clonedGoza = TimetableLane::where('timetable_id', $cloned->id)->where('lane_id', $gozaMaster->id)->firstOrFail();
+
+        // 新IDへリマップされ、旧親IDを参照していないこと
+        $this->assertNull($clonedHq->parent_timetable_lane_id);
+        $this->assertSame($clonedHq->id, $clonedHonjin->parent_timetable_lane_id);
+        $this->assertNotSame($hqTl->id, $clonedHonjin->parent_timetable_lane_id);
+        $this->assertSame($clonedHq->id, $clonedChochin->parent_timetable_lane_id);
+        $this->assertNull($clonedGoza->parent_timetable_lane_id);
+
+        // 班長・主担当が引き継がれ、子班タスク・アサインがリマップ＆初期化、absent除外・ログ非複製
+        $this->assertSame($hqLead->id, $clonedHq->lead_staff_id);
+        $this->assertSame($chochinLead->id, $clonedChochin->lead_staff_id);
+        $clonedTask = TimetableTask::where('timetable_id', $cloned->id)->where('timetable_lane_id', $clonedChochin->id)->firstOrFail();
+        $this->assertSame('not_started', $clonedTask->status);
+        $this->assertSame(1, $clonedTask->assignments()->count());
+        $this->assertDatabaseHas('task_staff_assignments', [
+            'timetable_task_id' => $clonedTask->id,
+            'staff_id' => $chochinLead->id,
+            'attendance_status' => 'assigned',
+        ]);
+        $this->assertDatabaseMissing('task_staff_assignments', [
+            'timetable_task_id' => $clonedTask->id,
+            'staff_id' => $absentStaff->id,
+        ]);
+        $this->assertSame(0, LaneRequest::where('timetable_id', $cloned->id)->count());
+        $this->assertSame(0, StaffCheckIn::where('timetable_id', $cloned->id)->count());
+
+        // 2. copy_lane_staff=0 でも指揮系統（親子関係）は維持され、班長・主担当・固定スタッフのみクリアされること
+        $this->actingAs($this->operator)->post(route('timetables.store'), [
+            'source_timetable_id' => $source->id,
+            'target_date' => '2026-11-02',
+            'status' => 'draft',
+            'name' => '複製先スタッフなし運行日',
+            'start_time' => '08:00',
+            'end_time' => '18:00',
+            'copy_lanes' => '1',
+            'copy_lane_staff' => '0',
+            'copy_tasks' => '1',
+            'copy_task_assignments' => '0',
+            'copy_site_layouts' => '0',
+        ])->assertRedirect();
+
+        $clonedNoStaff = Timetable::where('target_date', '2026-11-02')->firstOrFail();
+        $nsHq = TimetableLane::where('timetable_id', $clonedNoStaff->id)->where('lane_id', $hqMaster->id)->firstOrFail();
+        $nsHonjin = TimetableLane::where('timetable_id', $clonedNoStaff->id)->where('lane_id', $honjinMaster->id)->firstOrFail();
+        $this->assertSame($nsHq->id, $nsHonjin->parent_timetable_lane_id);
+        $this->assertNull($nsHq->lead_staff_id);
+        $this->assertNull($nsHonjin->lead_staff_id);
+        $this->assertSame(0, $nsHonjin->fixedStaff()->count());
+
+        // 3. copy_lanes=0 なら担当班・親子関係・スタッフ・タスクが一切複製されないこと
+        $this->actingAs($this->operator)->post(route('timetables.store'), [
+            'source_timetable_id' => $source->id,
+            'target_date' => '2026-11-03',
+            'status' => 'draft',
+            'name' => '複製先レーンなし運行日',
+            'start_time' => '08:00',
+            'end_time' => '18:00',
+            'copy_lanes' => '0',
+            'copy_lane_staff' => '1',
+            'copy_tasks' => '1',
+            'copy_task_assignments' => '1',
+            'copy_site_layouts' => '0',
+        ])->assertRedirect();
+
+        $clonedNoLanes = Timetable::where('target_date', '2026-11-03')->firstOrFail();
+        $this->assertSame(0, TimetableLane::where('timetable_id', $clonedNoLanes->id)->count());
+        $this->assertSame(0, TimetableTask::where('timetable_id', $clonedNoLanes->id)->count());
+
+        // 4. 複製モーダルの更新文言表示と厳格CSP検証
+        $indexRes = $this->actingAs($this->operator)->get(route('timetables.index'));
+        $indexRes->assertStatus(200);
+        $indexRes->assertSee('班編成・指揮系統（親子関係）・表示順・メモ');
+        $indexRes->assertSee('班長・主担当・固定スタッフ');
+        $indexRes->assertSee('親班の班長・子班の主担当・固定スタッフを引き継ぐ');
     }
 }

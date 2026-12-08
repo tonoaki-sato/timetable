@@ -58,6 +58,7 @@ function initLaneTimelinePage() {
         zoomMode: '30m',
         pxPerMin: 2.6,
         searchQuery: '',
+        laneTypeFilter: 'all',
         taskTypeFilter: 'all',
         shortageFilter: 'all',
         selectedLaneIds: new Set(
@@ -95,6 +96,7 @@ function initLaneTimelinePage() {
         applyLaneTimelineFilters({
             rootEl,
             searchQuery: state.searchQuery,
+            laneTypeFilter: state.laneTypeFilter,
             taskTypeFilter: state.taskTypeFilter,
             shortageFilter: state.shortageFilter,
             selectedLaneIds: state.selectedLaneIds,
@@ -300,6 +302,20 @@ function initLaneTimelinePage() {
             } else {
                 showToast('現在時刻はタイムライン範囲外です', 'info');
             }
+            return;
+        }
+
+        // 稼働区分フィルター
+        const kindBtn = e.target.closest('[data-filter-lane-type]');
+        if (kindBtn) {
+            state.laneTypeFilter = kindBtn.dataset.filterLaneType || 'all';
+            document.querySelectorAll('.lane-kind-btn').forEach((b) => {
+                b.classList.remove('bg-indigo-600', 'text-white');
+                b.classList.add('text-slate-600');
+            });
+            kindBtn.classList.add('bg-indigo-600', 'text-white');
+            kindBtn.classList.remove('text-slate-600');
+            applyFiltersAndLayout();
             return;
         }
 

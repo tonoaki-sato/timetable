@@ -2,6 +2,7 @@
 
 namespace App\Presenters;
 
+use App\Enums\LaneType;
 use App\Models\Lane;
 use App\Models\Timetable;
 
@@ -151,6 +152,46 @@ class LanePresenter
     }
 
     /**
+     * 稼働区分 Enum を取得
+     */
+    public function laneTypeEnum(): LaneType
+    {
+        return $this->lane->lane_type_enum;
+    }
+
+    /**
+     * 稼働区分表示ラベルを取得
+     */
+    public function laneTypeLabel(): string
+    {
+        return $this->laneTypeEnum()->label();
+    }
+
+    /**
+     * 稼働区分短縮バッジラベルを取得
+     */
+    public function laneTypeShortLabel(): string
+    {
+        return $this->laneTypeEnum()->shortLabel();
+    }
+
+    /**
+     * 稼働区分アイコンを取得
+     */
+    public function laneTypeIcon(): string
+    {
+        return $this->laneTypeEnum()->icon();
+    }
+
+    /**
+     * 稼働区分バッジCSSクラスを取得
+     */
+    public function laneTypeBadgeClasses(): string
+    {
+        return $this->laneTypeEnum()->badgeClasses();
+    }
+
+    /**
      * 詳細・編集モーダル用ペイロード配列を生成
      *
      * @return array{
@@ -195,9 +236,25 @@ class LanePresenter
             ->values()
             ->all();
 
+        $hasChildTimetableLanes = $this->lane->relationLoaded('timetableLanes')
+            ? $this->lane->timetableLanes->contains(function ($tl): bool {
+                if (array_key_exists('child_timetable_lanes_count', $tl->getAttributes())) {
+                    return (int) $tl->getAttribute('child_timetable_lanes_count') > 0;
+                }
+
+                return $tl->childTimetableLanes()->exists();
+            })
+            : $this->lane->timetableLanes()->whereHas('childTimetableLanes')->exists();
+
         return [
             'id' => (int) $this->lane->id,
             'name' => (string) $this->lane->name,
+            'lane_type' => $this->laneTypeEnum()->value,
+            'lane_type_label' => $this->laneTypeLabel(),
+            'lane_type_short_label' => $this->laneTypeShortLabel(),
+            'lane_type_icon' => $this->laneTypeIcon(),
+            'lane_type_badge_classes' => $this->laneTypeBadgeClasses(),
+            'has_child_timetable_lanes' => $hasChildTimetableLanes,
             'color' => (string) $this->lane->color,
             'color_label' => self::COLOR_OPTIONS[$this->lane->color] ?? (string) $this->lane->color,
             'color_classes' => $this->colorClasses(),

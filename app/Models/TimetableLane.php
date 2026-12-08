@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\LaneType;
 use App\Presenters\TimetableLanePresenter;
 use Database\Factories\TimetableLaneFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable([
     'timetable_id',
     'lane_id',
+    'parent_timetable_lane_id',
     'lead_staff_id',
     'display_order',
     'notes',
@@ -44,6 +46,7 @@ class TimetableLane extends Model
         return [
             'timetable_id' => 'integer',
             'lane_id' => 'integer',
+            'parent_timetable_lane_id' => 'integer',
             'lead_staff_id' => 'integer',
             'display_order' => 'integer',
             'created_at' => 'datetime',
@@ -77,6 +80,26 @@ class TimetableLane extends Model
     public function lane(): BelongsTo
     {
         return $this->belongsTo(Lane::class, 'lane_id');
+    }
+
+    /**
+     * 同一運行日内の統括親班とのリレーション
+     *
+     * @return BelongsTo<TimetableLane, $this>
+     */
+    public function parentTimetableLane(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'parent_timetable_lane_id');
+    }
+
+    /**
+     * 配下の子班一覧とのリレーション
+     *
+     * @return HasMany<TimetableLane, $this>
+     */
+    public function childTimetableLanes(): HasMany
+    {
+        return $this->hasMany(self::class, 'parent_timetable_lane_id')->ordered();
     }
 
     /**
@@ -126,6 +149,90 @@ class TimetableLane extends Model
     public function hasLead(): bool
     {
         return $this->lead_staff_id !== null;
+    }
+
+    /**
+     * 稼働区分文字列（マスター委譲）
+     */
+    public function getLaneTypeAttribute(): string
+    {
+        return (string) ($this->lane?->lane_type ?? LaneType::FullDay->value);
+    }
+
+    /**
+     * 稼働区分 Enum（マスター委譲）
+     */
+    public function getLaneTypeEnumAttribute(): LaneType
+    {
+        return $this->lane?->lane_type_enum ?? LaneType::FullDay;
+    }
+
+    /**
+     * 終日担当か判定
+     */
+    public function isFullDay(): bool
+    {
+        return $this->lane_type_enum === LaneType::FullDay;
+    }
+
+    /**
+     * 個別時間帯担当か判定
+     */
+    public function isTimeSlot(): bool
+    {
+        return $this->lane_type_enum === LaneType::TimeSlot;
+    }
+
+    /**
+     * トップレベル（親班未設定）か判定
+     */
+    public function isTopLevel(): bool
+    {
+        return $this->parent_timetable_lane_id === null;
+    }
+
+    /**
+     * 親班を持つ子班か判定
+     */
+    public function hasParent(): bool
+    {
+        return $this->parent_timetable_lane_id !== null;
+    }
+
+    /**
+     * 配下に子班を持つか判定
+     */
+    public function hasChildren(): bool
+    {
+        if (array_key_exists('child_timetable_lanes_count', $this->attributes)) {
+            return (int) $this->attributes['child_timetable_lanes_count'] > 0;
+        }
+
+        if ($this->relationLoaded('childTimetableLanes')) {
+            return $this->childTimetableLanes->isNotEmpty();
+        }
+
+        return $this->childTimetableLanes()->exists();
+    }
+
+    /**
+     * トップレベルの終日担当班（班長が適用される親班）か判定
+     */
+    public function isTopLevelFullDay(): bool
+    {
+        return $this->isTopLevel() && $this->isFullDay();
+    }
+
+    /**
+     * リーダー呼称（親班=班長、子班または個別時間帯担当=主担当）を取得
+     */
+    public function leadRoleLabel(): string
+    {
+        if ($this->hasParent() || $this->isTimeSlot()) {
+            return '主担当';
+        }
+
+        return '班長';
     }
 
     /**

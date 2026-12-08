@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\Timetable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class PrintTimetableMatrixRequest extends FormRequest
 {
@@ -29,7 +30,16 @@ class PrintTimetableMatrixRequest extends FormRequest
         return [
             'preview' => ['nullable', 'boolean'],
             'lane_ids' => ['nullable'],
+            'time_slot_mode' => ['nullable', 'string', Rule::in(['grouped', 'expanded'])],
         ];
+    }
+
+    /**
+     * 個別時間帯の表示モードを取得（'grouped' | 'expanded'）
+     */
+    public function timeSlotMode(): string
+    {
+        return $this->string('time_slot_mode')->value() === 'expanded' ? 'expanded' : 'grouped';
     }
 
     /**

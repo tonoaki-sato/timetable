@@ -28,6 +28,11 @@
                 </button>
             </div>
 
+            @php
+                $fullDayMasters = $availableMasterLanes->filter(fn ($m): bool => $m->isFullDay());
+                $timeSlotMasters = $availableMasterLanes->filter(fn ($m): bool => $m->isTimeSlot());
+            @endphp
+
             <!-- Tab 1: 単一追加フォーム -->
             <form id="tlane-add-single-panel" action="{{ route('timetables.lanes.store', $timetable) }}" method="POST" class="space-y-4">
                 @csrf
@@ -39,15 +44,47 @@
                     <select id="add-lane-id" name="lane_id" required
                         class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                         <option value="">-- 担当班を選択してください --</option>
-                        @foreach($availableMasterLanes as $master)
-                            <option value="{{ $master->id }}">{{ $master->presenter()->iconLabel() }} {{ $master->name }}</option>
-                        @endforeach
+                        @if($fullDayMasters->isNotEmpty())
+                            <optgroup label="🗓️ 終日担当">
+                                @foreach($fullDayMasters as $master)
+                                    <option value="{{ $master->id }}">{{ $master->presenter()->iconLabel() }} {{ $master->name }}</option>
+                                @endforeach
+                            </optgroup>
+                        @endif
+                        @if($timeSlotMasters->isNotEmpty())
+                            <optgroup label="⏱️ 個別時間帯担当">
+                                @foreach($timeSlotMasters as $master)
+                                    <option value="{{ $master->id }}">{{ $master->presenter()->iconLabel() }} {{ $master->name }}</option>
+                                @endforeach
+                            </optgroup>
+                        @endif
                     </select>
                 </div>
 
                 <div>
+                    <label for="add-parent-timetable-lane-id" class="block font-bold text-slate-700 mb-1">
+                        🏛️ 親班（指揮系統・任意）
+                    </label>
+                    <select id="add-parent-timetable-lane-id" name="parent_timetable_lane_id"
+                        class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="">なし（独立した親班として扱う）</option>
+                        @foreach($parentCandidates as $candidate)
+                            <option value="{{ $candidate->id }}">
+                                {{ $candidate->presenter()->iconLabel() }} {{ $candidate->name }}
+                                @if($candidate->leadStaff)
+                                    （班長: {{ $candidate->leadStaff->name }}）
+                                @endif
+                            </option>
+                        @endforeach
+                    </select>
+                    <p class="text-[11px] text-slate-500 mt-1">
+                        統括する親班（終日担当）を選択すると、この班・役割はその配下（子班）として紐付けられます。
+                    </p>
+                </div>
+
+                <div>
                     <label for="add-lead-staff-id" class="block font-bold text-slate-700 mb-1">
-                        👑 当日の班長（後から設定・変更可能）
+                        👑 当日の班長 / 👤 主担当（後から設定・変更可能）
                     </label>
                     <select id="add-lead-staff-id" name="lead_staff_id"
                         class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
@@ -93,6 +130,24 @@
             <form id="tlane-add-bulk-panel" action="{{ route('timetables.lanes.bulk-store', $timetable) }}" method="POST" class="hidden space-y-4">
                 @csrf
 
+                <div>
+                    <label for="bulk-parent-timetable-lane-id" class="block font-bold text-slate-700 mb-1">
+                        🏛️ 一括追加先の親班（指揮系統・任意）
+                    </label>
+                    <select id="bulk-parent-timetable-lane-id" name="parent_timetable_lane_id"
+                        class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="">なし（選択した班を独立した親班として追加）</option>
+                        @foreach($parentCandidates as $candidate)
+                            <option value="{{ $candidate->id }}">
+                                {{ $candidate->presenter()->iconLabel() }} {{ $candidate->name }}
+                                @if($candidate->leadStaff)
+                                    （班長: {{ $candidate->leadStaff->name }}）
+                                @endif
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
                 <div class="flex items-center justify-between">
                     <span class="font-bold text-slate-700">追加する担当班マスターを選択</span>
                     <div class="space-x-2">
@@ -101,21 +156,28 @@
                     </div>
                 </div>
 
-                <div class="max-h-64 overflow-y-auto border border-slate-200 rounded-xl p-2 space-y-1.5 bg-slate-50/50">
-                    @foreach($availableMasterLanes as $master)
-                        <label class="flex items-center justify-between p-2 rounded-lg bg-white border border-slate-200 hover:border-indigo-300 cursor-pointer">
-                            <div class="flex items-center space-x-2 min-w-0">
-                                <input type="checkbox" name="lane_ids[]" value="{{ $master->id }}"
-                                    class="tlane-bulk-checkbox rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 h-4 w-4 shrink-0">
-                                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold border shrink-0 {{ $master->presenter()->colorClasses()['badge'] }}">
-                                    <span class="mr-1">{{ $master->presenter()->iconLabel() }}</span>
-                                    <span>{{ $master->name }}</span>
-                                </span>
+                <div class="max-h-64 overflow-y-auto border border-slate-200 rounded-xl p-2 space-y-2 bg-slate-50/50">
+                    @foreach([['label' => '🗓️ 終日担当', 'items' => $fullDayMasters], ['label' => '⏱️ 個別時間帯担当', 'items' => $timeSlotMasters]] as $group)
+                        @if($group['items']->isNotEmpty())
+                            <div class="space-y-1.5">
+                                <div class="text-[11px] font-bold text-slate-500 px-1">{{ $group['label'] }}</div>
+                                @foreach($group['items'] as $master)
+                                    <label class="flex items-center justify-between p-2 rounded-lg bg-white border border-slate-200 hover:border-indigo-300 cursor-pointer">
+                                        <div class="flex items-center space-x-2 min-w-0">
+                                            <input type="checkbox" name="lane_ids[]" value="{{ $master->id }}"
+                                                class="tlane-bulk-checkbox rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 h-4 w-4 shrink-0">
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold border shrink-0 {{ $master->presenter()->colorClasses()['badge'] }}">
+                                                <span class="mr-1">{{ $master->presenter()->iconLabel() }}</span>
+                                                <span>{{ $master->name }}</span>
+                                            </span>
+                                        </div>
+                                        @if($master->description)
+                                            <span class="text-[11px] text-slate-400 truncate max-w-xs ml-2">{{ $master->description }}</span>
+                                        @endif
+                                    </label>
+                                @endforeach
                             </div>
-                            @if($master->description)
-                                <span class="text-[11px] text-slate-400 truncate max-w-xs ml-2">{{ $master->description }}</span>
-                            @endif
-                        </label>
+                        @endif
                     @endforeach
                 </div>
 

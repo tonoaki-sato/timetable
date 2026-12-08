@@ -55,7 +55,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
                 <div class="flex flex-wrap items-center gap-2 text-xs">
                     <span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 font-bold border border-slate-200 font-mono">
-                        🏷️ {{ $totalLanesCount }} 班
+                        🏷️ {{ $totalLanesCount }} 班（🗓️{{ $fullDayLanesCount ?? $totalLanesCount }}・⏱️{{ $timeSlotLanesCount ?? 0 }}）
                     </span>
                     <span class="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-800 font-bold border border-indigo-200 font-mono">
                         📋 全 {{ $totalTasksCount }} 件
@@ -97,6 +97,22 @@
                 <div class="flex flex-wrap items-center gap-2">
                     <input type="text" id="lane-timeline-search" placeholder="🔍 タスク名・班名・場所で検索..."
                         class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 w-52">
+
+                    <!-- 稼働区分フィルター -->
+                    <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                        <button type="button" data-filter-lane-type="all"
+                            class="lane-kind-btn px-2.5 py-1 rounded-md font-bold bg-indigo-600 text-white transition cursor-pointer">
+                            すべて
+                        </button>
+                        <button type="button" data-filter-lane-type="{{ \App\Enums\LaneType::FullDay->value }}"
+                            class="lane-kind-btn px-2.5 py-1 rounded-md font-bold text-slate-600 hover:text-indigo-800 transition cursor-pointer">
+                            🗓️ 終日担当
+                        </button>
+                        <button type="button" data-filter-lane-type="{{ \App\Enums\LaneType::TimeSlot->value }}"
+                            class="lane-kind-btn px-2.5 py-1 rounded-md font-bold text-slate-600 hover:text-amber-800 transition cursor-pointer">
+                            ⏱️ 個別時間帯担当
+                        </button>
+                    </div>
 
                     <!-- 種別フィルター -->
                     <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
@@ -198,6 +214,7 @@
                         <div data-gantt-row
                             data-lane-id="{{ $lane->id }}"
                             data-lane-name="{{ mb_strtolower($lane->name) }}"
+                            data-lane-type="{{ $row->laneType->value }}"
                             data-routine-count="{{ $row->routineCount }}"
                             data-spot-count="{{ $row->spotCount }}"
                             data-shortage-count="{{ $row->shortageTaskCount }}"
@@ -207,10 +224,16 @@
                             <div class="sticky left-0 z-20 w-[250px] min-w-[250px] shrink-0 bg-white border-r border-slate-300 shadow-2xs flex flex-col">
                                 <!-- 班ヘッダー小帯 -->
                                 <div class="px-2.5 py-1.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-1.5">
-                                    <div class="min-w-0 flex items-center gap-1.5">
+                                    <div class="min-w-0 flex items-center gap-1">
+                                        @if($row->isChild)
+                                            <span class="text-slate-400 font-mono text-[11px] shrink-0">↳</span>
+                                        @endif
                                         <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-bold border truncate {{ $laneColorClass }}" title="{{ $lane->name }}">
                                             <span class="mr-1">{{ $lane->presenter()->iconLabel() }}</span>
                                             <span class="truncate">{{ $lane->name }}</span>
+                                        </span>
+                                        <span class="px-1 py-0.2 rounded text-[9px] font-bold border shrink-0 {{ $lane->presenter()->laneTypeBadgeClasses() }}">
+                                            {{ $lane->presenter()->laneTypeShortLabel() }}
                                         </span>
                                         @if($row->shortageTaskCount > 0)
                                         <span class="px-1 py-0.2 rounded text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0" title="人員不足タスクあり">
@@ -232,15 +255,16 @@
                                     @endcan
                                 </div>
 
-                                <!-- 班長表示 + 上段(定常)・下段(スポット)ラベル -->
+                                @if(! $row->isCompactRow)
+                                <!-- 班長/主担当表示 + 上段(定常)・下段(スポット)ラベル -->
                                 <div data-left-zone="routine" class="px-2.5 py-1 border-b border-dashed border-slate-200 flex items-center justify-between text-[10px] bg-teal-50/30">
                                     <span class="font-bold text-teal-800 flex items-center gap-1">
                                         <span>🔄</span>
                                         <span>定常</span>
                                         <span class="font-mono text-teal-600">({{ $row->routineCount }})</span>
                                     </span>
-                                    <span class="text-slate-500 truncate max-w-[130px]" title="班長: {{ $lane->leadStaff?->name ?: '未設定' }}">
-                                        {{ $lane->leadStaff ? '👑 ' . $lane->leadStaff->name : '班長未定' }}
+                                    <span class="text-slate-500 truncate max-w-[130px]" title="{{ $lane->leadRoleLabel() }}: {{ $lane->leadStaff?->name ?: '未設定' }}">
+                                        {{ $lane->leadStaff ? $lane->presenter()->leadRoleIcon().' '.$lane->leadStaff->name : $lane->leadRoleLabel().'未定' }}
                                     </span>
                                 </div>
 
@@ -252,6 +276,19 @@
                                     </span>
                                     <span class="text-[9px] text-slate-400">ドラッグ追加可</span>
                                 </div>
+                                @else
+                                <!-- コンパクト1段表示（定常タスク0件の個別時間帯担当） -->
+                                <div data-left-zone="spot" class="px-2.5 py-1 flex items-center justify-between text-[10px] bg-amber-50/20">
+                                    <span class="font-bold text-amber-800 flex items-center gap-1">
+                                        <span>⚡</span>
+                                        <span>スポット</span>
+                                        <span class="font-mono text-amber-700">({{ $row->spotCount }})</span>
+                                    </span>
+                                    <span class="text-slate-500 truncate max-w-[130px]" title="{{ $lane->leadRoleLabel() }}: {{ $lane->leadStaff?->name ?: '任意・未設定' }}">
+                                        {{ $lane->leadStaff ? $lane->presenter()->leadRoleIcon().' '.$lane->leadStaff->name : '主担当任意' }}
+                                    </span>
+                                </div>
+                                @endif
                             </div>
 
                             <!-- 右タイムラインキャンバス（左小帯の高さ分だけ上余白を揃える） -->
@@ -261,6 +298,7 @@
                                     <div class="gantt-grid-guides absolute inset-0"></div>
                                 </div>
 
+                                @if(! $row->isCompactRow)
                                 <!-- 上段: 🔄 定常タスクトラック -->
                                 <div data-track-zone="routine"
                                     class="relative border-b border-dashed border-slate-200 bg-teal-50/15 cursor-crosshair">
@@ -270,6 +308,7 @@
                                     @include('timetables.partials.gantt-task-bar', ['bar' => $bar, 'mode' => 'lane'])
                                     @endforeach
                                 </div>
+                                @endif
 
                                 <!-- 下段: ⚡ スポットタスクトラック -->
                                 <div data-track-zone="spot"

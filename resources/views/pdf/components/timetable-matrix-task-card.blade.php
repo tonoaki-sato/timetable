@@ -2,6 +2,10 @@
     $matrixPeopleLabel = $task->presenter()->matrixPeopleLabel();
 @endphp
 <div class="task-card">
+    @if(!empty($showLaneBadge) && $task->timetableLane)
+        <div class="task-source-lane-badge">【{{ $task->timetableLane->name }}】</div>
+    @endif
+
     @if($isParallel)
         <div class="task-time-badge">{{ substr($task->start_time, 0, 5) }}〜{{ substr($task->end_time, 0, 5) }}</div>
     @endif

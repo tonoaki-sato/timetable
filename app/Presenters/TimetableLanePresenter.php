@@ -2,6 +2,7 @@
 
 namespace App\Presenters;
 
+use App\Enums\LaneType;
 use App\Models\LaneRequest;
 use App\Models\Staff;
 use App\Models\TimetableLane;
@@ -29,6 +30,62 @@ class TimetableLanePresenter
     public function iconLabel(): string
     {
         return $this->timetableLane->lane?->presenter()->iconLabel() ?? '📋';
+    }
+
+    /**
+     * 稼働区分 Enum を取得（マスター委譲）
+     */
+    public function laneTypeEnum(): LaneType
+    {
+        return $this->timetableLane->lane_type_enum;
+    }
+
+    /**
+     * 稼働区分表示ラベルを取得
+     */
+    public function laneTypeLabel(): string
+    {
+        return $this->laneTypeEnum()->label();
+    }
+
+    /**
+     * 稼働区分短縮バッジラベルを取得
+     */
+    public function laneTypeShortLabel(): string
+    {
+        return $this->laneTypeEnum()->shortLabel();
+    }
+
+    /**
+     * 稼働区分アイコンを取得
+     */
+    public function laneTypeIcon(): string
+    {
+        return $this->laneTypeEnum()->icon();
+    }
+
+    /**
+     * 稼働区分バッジCSSクラスを取得
+     */
+    public function laneTypeBadgeClasses(): string
+    {
+        return $this->laneTypeEnum()->badgeClasses();
+    }
+
+    /**
+     * リーダー呼称（親班=班長、子班または個別時間帯担当=主担当）を取得
+     */
+    public function leadRoleLabel(): string
+    {
+        return $this->timetableLane->leadRoleLabel();
+    }
+
+    /**
+     * リーダーアイコン（親班=👑、子班・個別時間帯=👤）を取得
+     */
+    public function leadRoleIcon(): string
+    {
+        return $this->timetableLane->isTopLevelFullDay() ? '👑' : '👤';
     }
 
     /**
@@ -140,11 +197,46 @@ class TimetableLanePresenter
                 ->all()
             : [];
 
+        $childrenPayload = $this->timetableLane->relationLoaded('childTimetableLanes')
+            ? $this->timetableLane->childTimetableLanes
+                ->map(fn (TimetableLane $child): array => [
+                    'id' => (int) $child->id,
+                    'name' => $child->name,
+                    'icon' => $child->presenter()->iconLabel(),
+                    'lane_type_short_label' => $child->presenter()->laneTypeShortLabel(),
+                    'lead_staff_name' => $child->leadStaff?->name,
+                ])
+                ->values()
+                ->all()
+            : [];
+
+        $childrenCount = array_key_exists('child_timetable_lanes_count', $this->timetableLane->getAttributes())
+            ? (int) $this->timetableLane->getAttribute('child_timetable_lanes_count')
+            : ($this->timetableLane->relationLoaded('childTimetableLanes')
+                ? $this->timetableLane->childTimetableLanes->count()
+                : $this->timetableLane->childTimetableLanes()->count());
+
         return [
             'id' => (int) $this->timetableLane->id,
             'timetable_id' => (int) $this->timetableLane->timetable_id,
             'lane_id' => (int) $this->timetableLane->lane_id,
             'name' => $this->timetableLane->name,
+            'icon' => $this->iconLabel(),
+            'lane_type' => $this->laneTypeEnum()->value,
+            'lane_type_label' => $this->laneTypeLabel(),
+            'lane_type_short_label' => $this->laneTypeShortLabel(),
+            'lane_type_icon' => $this->laneTypeIcon(),
+            'lane_type_badge_classes' => $this->laneTypeBadgeClasses(),
+            'parent_timetable_lane_id' => $this->timetableLane->parent_timetable_lane_id !== null
+                ? (int) $this->timetableLane->parent_timetable_lane_id
+                : null,
+            'parent_lane_name' => $this->timetableLane->parentTimetableLane?->name,
+            'parent_lane_icon' => $this->timetableLane->parentTimetableLane?->presenter()->iconLabel(),
+            'is_child' => $this->timetableLane->hasParent(),
+            'children_count' => $childrenCount,
+            'children' => $childrenPayload,
+            'lead_role_label' => $this->leadRoleLabel(),
+            'lead_role_icon' => $this->leadRoleIcon(),
             'description' => $this->timetableLane->description,
             'display_order' => (int) $this->timetableLane->display_order,
             'notes' => $this->timetableLane->notes,

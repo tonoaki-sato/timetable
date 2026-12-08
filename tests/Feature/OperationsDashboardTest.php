@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\DTOs\WorkspaceContextDTO;
 use App\Enums\Goza\FestivalEditionStatus;
 use App\Enums\Goza\GozaApplicationStatus;
+use App\Enums\WorkspaceMode;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
@@ -22,7 +24,9 @@ use App\Models\TimetableLane;
 use App\Models\TimetableTask;
 use App\Models\User;
 use App\Models\Vendor;
+use App\Services\ReadinessChecklistService;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -278,5 +282,53 @@ class OperationsDashboardTest extends TestCase
         $boothRes = $this->actingAs($admin)->getJson(route('search.quick', ['q' => 'B99']));
         $boothRes->assertOk();
         $this->assertContains('layout_items', collect($boothRes->json('groups'))->pluck('key')->all());
+    }
+
+    /**
+     * レディネスチェックの班長未指名警告は終日担当のみ対象となり、個別時間帯担当の主担当未設定では警告が出ないこと
+     */
+    public function test_readiness_checklist_only_requires_lead_for_full_day_lanes(): void
+    {
+        $edition = FestivalEdition::factory()->create(['status' => FestivalEditionStatus::Planning->value]);
+        $timetable = Timetable::factory()->create(['festival_edition_id' => $edition->id, 'status' => 'draft']);
+        $lead = Staff::factory()->create();
+
+        $fullDayMaster = Lane::factory()->fullDay()->create(['name' => '終日レディネス班']);
+        $timeSlotMaster = Lane::factory()->timeSlot()->create(['name' => '個別時間帯レディネス班']);
+
+        $fullDayTl = TimetableLane::factory()->create([
+            'timetable_id' => $timetable->id,
+            'lane_id' => $fullDayMaster->id,
+            'lead_staff_id' => $lead->id,
+        ]);
+        TimetableLane::factory()->create([
+            'timetable_id' => $timetable->id,
+            'lane_id' => $timeSlotMaster->id,
+            'lead_staff_id' => null,
+        ]);
+
+        /** @var ReadinessChecklistService $service */
+        $service = app(ReadinessChecklistService::class);
+        $context = new WorkspaceContextDTO(
+            edition: $edition,
+            timetable: $timetable,
+            mode: WorkspaceMode::Planning,
+            isAutoOperationsDay: false,
+            editions: new EloquentCollection([$edition]),
+            activeTimetables: new EloquentCollection([$timetable]),
+            completedTimetables: new EloquentCollection,
+        );
+
+        // 個別時間帯担当が未設定でも、終日担当に班長がいれば OK 判定
+        $resultOk = $service->evaluate($context);
+        $lanesItemOk = collect($resultOk['items'])->firstWhere('key', 'lanes');
+        $this->assertSame('ok', $lanesItemOk->status);
+
+        // 終日担当の班長を外すと warning 判定になること
+        $fullDayTl->update(['lead_staff_id' => null]);
+        $resultWarn = $service->evaluate($context);
+        $lanesItemWarn = collect($resultWarn['items'])->firstWhere('key', 'lanes');
+        $this->assertSame('warning', $lanesItemWarn->status);
+        $this->assertSame(1, $lanesItemWarn->issueCount);
     }
 }

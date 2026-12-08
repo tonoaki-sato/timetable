@@ -11,6 +11,7 @@ use App\Http\Requests\UpdateTimetableLaneRequest;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Services\TimetableLaneService;
+use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,12 +41,14 @@ class TimetableLaneController extends Controller
 
         $timetableLanes = $this->timetableLaneService->getTimetableLanesForTimetable($timetable);
         $availableMasterLanes = $this->timetableLaneService->getAvailableMasterLanes($timetable);
+        $parentCandidates = $this->timetableLaneService->getParentCandidates($timetable);
         $activeStaff = $this->timetableLaneService->getActiveStaffOrderedByAffiliation();
 
         return view('timetable_lanes.index', [
             'timetable' => $timetable,
             'timetableLanes' => $timetableLanes,
             'availableMasterLanes' => $availableMasterLanes,
+            'parentCandidates' => $parentCandidates,
             'activeStaff' => $activeStaff,
         ]);
     }
@@ -79,7 +82,11 @@ class TimetableLaneController extends Controller
      */
     public function bulkStore(BulkStoreTimetableLanesRequest $request, Timetable $timetable): RedirectResponse|JsonResponse
     {
-        $created = $this->timetableLaneService->bulkCreateFromMasters($timetable, $request->validated('lane_ids'));
+        $validated = $request->validated();
+        $parentId = isset($validated['parent_timetable_lane_id']) && $validated['parent_timetable_lane_id'] !== null
+            ? (int) $validated['parent_timetable_lane_id']
+            : null;
+        $created = $this->timetableLaneService->bulkCreateFromMasters($timetable, $validated['lane_ids'], $parentId);
         $count = $created->count();
         $message = $count > 0
             ? "担当班マスターから {$count} 件の担当班を編成に追加しました。"
@@ -108,7 +115,18 @@ class TimetableLaneController extends Controller
         $validated = $request->validated();
         $hasFixedStaffInput = array_key_exists('fixed_staff_ids', $validated) || $request->boolean('sync_fixed_staff');
 
-        $updated = $this->timetableLaneService->updateTimetableLane($timetableLane, $validated, $hasFixedStaffInput);
+        try {
+            $updated = $this->timetableLaneService->updateTimetableLane($timetableLane, $validated, $hasFixedStaffInput);
+        } catch (DomainException $e) {
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage(),
+                ], 422);
+            }
+
+            return back()->with('error', $e->getMessage());
+        }
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -157,19 +175,7 @@ class TimetableLaneController extends Controller
             cascadeDeleteTasks: $request->boolean('cascade_delete_tasks'),
         );
 
-        if ($result['status'] === 'invalid_target') {
-            if ($request->wantsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => $result['message'],
-                    'task_count' => $result['task_count'],
-                ], 422);
-            }
-
-            return back()->with('error', $result['message']);
-        }
-
-        if ($result['status'] === 'blocked') {
+        if (in_array($result['status'], ['invalid_target', 'blocked', 'blocked_has_children'], true)) {
             if ($request->wantsJson()) {
                 return response()->json([
                     'success' => false,

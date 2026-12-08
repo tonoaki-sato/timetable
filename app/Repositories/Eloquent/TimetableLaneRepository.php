@@ -2,6 +2,7 @@
 
 namespace App\Repositories\Eloquent;
 
+use App\Enums\LaneType;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Repositories\Contracts\TimetableLaneRepositoryInterface;
@@ -14,7 +15,9 @@ class TimetableLaneRepository implements TimetableLaneRepositoryInterface
     #[Override]
     public function findById(int $id): ?TimetableLane
     {
-        return TimetableLane::with('lane')->find($id);
+        return TimetableLane::with(['lane', 'parentTimetableLane.lane', 'childTimetableLanes.lane'])
+            ->withCount('childTimetableLanes')
+            ->find($id);
     }
 
     #[Override]
@@ -51,7 +54,8 @@ class TimetableLaneRepository implements TimetableLaneRepositoryInterface
     {
         /** @var TimetableLane|null $timetableLane */
         $timetableLane = $timetable->timetableLanes()
-            ->with('lane')
+            ->with(['lane', 'parentTimetableLane.lane', 'childTimetableLanes.lane'])
+            ->withCount('childTimetableLanes')
             ->where('id', $timetableLaneId)
             ->first();
 
@@ -70,13 +74,16 @@ class TimetableLaneRepository implements TimetableLaneRepositoryInterface
         return $timetable->timetableLanes()
             ->with([
                 'lane',
+                'parentTimetableLane.lane',
+                'childTimetableLanes.lane',
+                'childTimetableLanes.leadStaff',
                 'leadStaff',
                 'fixedStaff',
                 'tasks',
                 'laneRequests.task',
                 'laneRequests.requestedByStaff',
             ])
-            ->withCount('tasks')
+            ->withCount(['tasks', 'childTimetableLanes'])
             ->ordered()
             ->get();
     }
@@ -87,10 +94,13 @@ class TimetableLaneRepository implements TimetableLaneRepositoryInterface
         return $timetable->timetableLanes()
             ->with([
                 'lane',
+                'parentTimetableLane.lane',
+                'childTimetableLanes.lane',
                 'leadStaff',
                 'fixedStaff',
                 'tasks.assignments.staff',
             ])
+            ->withCount('childTimetableLanes')
             ->ordered()
             ->get();
     }
@@ -99,7 +109,14 @@ class TimetableLaneRepository implements TimetableLaneRepositoryInterface
     public function getOrderedWithLeadForTimetable(Timetable $timetable, ?array $timetableLaneIds = null): Collection
     {
         $query = $timetable->timetableLanes()
-            ->with(['lane', 'leadStaff'])
+            ->with([
+                'lane',
+                'leadStaff',
+                'parentTimetableLane.lane',
+                'parentTimetableLane.leadStaff',
+                'childTimetableLanes.lane',
+            ])
+            ->withCount('childTimetableLanes')
             ->ordered();
 
         if (! empty($timetableLaneIds)) {
@@ -113,9 +130,32 @@ class TimetableLaneRepository implements TimetableLaneRepositoryInterface
     public function getLeadTimetableLanesForTimetable(Timetable $timetable): Collection
     {
         return $timetable->timetableLanes()
-            ->with('lane:id,name')
+            ->with('lane:id,name,lane_type')
             ->whereNotNull('lead_staff_id')
-            ->get(['id', 'lane_id', 'lead_staff_id']);
+            ->get(['id', 'lane_id', 'parent_timetable_lane_id', 'lead_staff_id']);
+    }
+
+    #[Override]
+    public function getParentCandidatesForTimetable(Timetable $timetable, ?int $excludeTimetableLaneId = null): Collection
+    {
+        $query = $timetable->timetableLanes()
+            ->with(['lane', 'leadStaff'])
+            ->whereNull('parent_timetable_lane_id')
+            ->whereHas('lane', function ($q): void {
+                $q->where('lane_type', LaneType::FullDay->value);
+            });
+
+        if ($excludeTimetableLaneId !== null && $excludeTimetableLaneId > 0) {
+            $query->where('id', '!=', $excludeTimetableLaneId);
+        }
+
+        return $query->ordered()->get();
+    }
+
+    #[Override]
+    public function countChildren(TimetableLane $timetableLane): int
+    {
+        return $timetableLane->childTimetableLanes()->count();
     }
 
     #[Override]
@@ -125,6 +165,9 @@ class TimetableLaneRepository implements TimetableLaneRepositoryInterface
         $timetableLane = $timetable->timetableLanes()
             ->with([
                 'lane',
+                'parentTimetableLane.lane',
+                'childTimetableLanes.lane',
+                'childTimetableLanes.leadStaff',
                 'leadStaff',
                 'fixedStaff',
                 'tasks' => function ($query): void {
@@ -134,7 +177,7 @@ class TimetableLaneRepository implements TimetableLaneRepositoryInterface
                     $query->with(['requestedByStaff', 'task'])->orderByDesc('id');
                 },
             ])
-            ->withCount('tasks')
+            ->withCount(['tasks', 'childTimetableLanes'])
             ->where('id', $timetableLaneId)
             ->first();
 

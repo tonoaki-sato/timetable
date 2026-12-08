@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Lane;
+use App\Models\LaneRequest;
 use App\Models\Staff;
 use App\Models\StaffCheckIn;
 use App\Models\TaskStaffAssignment;
@@ -1128,5 +1129,89 @@ class StaffShiftTest extends TestCase
 
         $limitedResponse = $this->get(route('staff.myshift', ['token' => $this->staff->access_token]));
         $limitedResponse->assertStatus(429);
+    }
+
+    /**
+     * マイシフトで親班の班長コンソール（配下子班一覧・要請集約・配下タスク進捗更新権限）および子班主担当コンソール（統括班表示）が機能すること
+     */
+    public function test_my_shift_displays_parent_and_child_command_consoles_and_allows_parent_lead_task_update(): void
+    {
+        Carbon::setTestNow(Carbon::parse($this->timetable->target_date->format('Y-m-d').' 10:00:00'));
+
+        try {
+            $childLead = Staff::factory()->create([
+                'name' => '中村 主担当',
+                'is_active' => true,
+            ]);
+
+            $hqMaster = Lane::factory()->fullDay()->create(['name' => '統括本部']);
+            $chochinMaster = Lane::factory()->timeSlot()->create(['name' => 'ちょうちん担当']);
+
+            $hqTl = TimetableLane::factory()->create([
+                'timetable_id' => $this->timetable->id,
+                'lane_id' => $hqMaster->id,
+                'lead_staff_id' => $this->staff->id,
+            ]);
+            $chochinTl = TimetableLane::factory()->create([
+                'timetable_id' => $this->timetable->id,
+                'lane_id' => $chochinMaster->id,
+                'parent_timetable_lane_id' => $hqTl->id,
+                'lead_staff_id' => $childLead->id,
+            ]);
+
+            $childTask = TimetableTask::factory()->create([
+                'timetable_id' => $this->timetable->id,
+                'timetable_lane_id' => $chochinTl->id,
+                'title' => '提灯掲揚マイシフト',
+                'status' => 'not_started',
+            ]);
+
+            StaffCheckIn::create([
+                'timetable_id' => $this->timetable->id,
+                'staff_id' => $childLead->id,
+                'checked_in_at' => now(),
+            ]);
+
+            LaneRequest::create([
+                'timetable_id' => $this->timetable->id,
+                'timetable_lane_id' => $chochinTl->id,
+                'requested_by_staff_id' => $childLead->id,
+                'request_type' => 'staffing',
+                'requested_count' => 1,
+                'reason' => '脚立補助',
+                'status' => 'pending',
+            ]);
+
+            // 1. 親班長（$this->staff）のマイシフト: 班長コンソール・管轄子班一覧・配下未対応要請が表示されること
+            $parentRes = $this->get(route('staff.myshift', ['token' => $this->staff->access_token]));
+            $parentRes->assertStatus(200);
+            $parentRes->assertSee('班長コンソール');
+            $parentRes->assertSee('管轄する子班・主担当（全 1 件）');
+            $parentRes->assertSee('ちょうちん担当');
+            $parentRes->assertSee('中村 主担当');
+            $parentRes->assertSee('到着済');
+            $parentRes->assertSee('配下からの応援・機材要請（未対応 1件）');
+            $parentRes->assertSee('脚立補助');
+
+            // 2. 親班長は配下子班のタスク進捗を更新できること
+            $this->postJson(route('staff.myshift.lane-task-status', [
+                'token' => $this->staff->access_token,
+                'task' => $childTask->id,
+            ]), [
+                'status' => 'completed',
+            ])->assertStatus(200)->assertJsonPath('status', 'completed');
+            $this->assertSame('completed', $childTask->fresh()->status);
+
+            // 3. 子班主担当（$childLead）のマイシフト: 主担当コンソール・個別時間帯担当バッジ・統括班表示が出ること
+            $childRes = $this->get(route('staff.myshift', ['token' => $childLead->access_token]));
+            $childRes->assertStatus(200);
+            $childRes->assertSee('主担当コンソール');
+            $childRes->assertSee('個別時間帯担当');
+            $childRes->assertSee('統括班:');
+            $childRes->assertSee('統括本部');
+            $childRes->assertSee($this->staff->name);
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 }

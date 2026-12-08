@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\LaneType;
 use App\Enums\TimetableTaskStatus;
 use App\Enums\TimetableTaskType;
 use App\Models\Lane;
@@ -32,8 +33,10 @@ class TimetableSeederTest extends TestCase
 
         // 0. 担当班マスター・日別編成・タスク・現場要請の件数が正しくシードされていること
         $this->assertSame(4, Timetable::count());
-        $this->assertSame(17, Lane::count());
-        $this->assertSame(58, TimetableLane::count());
+        $this->assertSame(18, Lane::count());
+        $this->assertSame(14, Lane::fullDay()->count());
+        $this->assertSame(4, Lane::timeSlot()->count());
+        $this->assertSame(62, TimetableLane::count());
         $this->assertSame(214, TimetableTask::count());
         $this->assertSame(0, LaneRequest::count());
         $this->assertSame(0, TimetableTask::whereNull('timetable_lane_id')->count());
@@ -66,10 +69,20 @@ class TimetableSeederTest extends TestCase
         $this->assertNotEmpty($timetable2026Day1->road_periods);
         $this->assertNotEmpty($timetable2026Day1->festival_periods);
 
+        $hqMaster = Lane::where('name', '本部')->firstOrFail();
         $coneMaster = Lane::where('name', 'カラーコーン')->firstOrFail();
         $eiseiMaster = Lane::where('name', '衛生')->firstOrFail();
         $patrolMaster = Lane::where('name', '巡回')->firstOrFail();
         $sweepMaster = Lane::where('name', '道路清掃')->firstOrFail();
+        $this->assertSame(LaneType::FullDay->value, $hqMaster->lane_type);
+        $this->assertSame(LaneType::TimeSlot->value, $coneMaster->lane_type);
+        $this->assertSame(LaneType::TimeSlot->value, $sweepMaster->lane_type);
+
+        $hqDay1Tl = TimetableLane::where('timetable_id', $timetable2026Day1->id)->where('lane_id', $hqMaster->id)->firstOrFail();
+        $this->assertNull($hqDay1Tl->parent_timetable_lane_id);
+        $this->assertSame(1, $hqDay1Tl->lead_staff_id);
+        $this->assertSame($hqDay1Tl->id, TimetableLane::where('timetable_id', $timetable2026Day1->id)->where('lane_id', $coneMaster->id)->value('parent_timetable_lane_id'));
+        $this->assertSame($hqDay1Tl->id, TimetableLane::where('timetable_id', $timetable2026Day1->id)->where('lane_id', $eiseiMaster->id)->value('parent_timetable_lane_id'));
 
         // レーン表示順・主担当スタッフ設定の検証
         $this->assertSame(20, TimetableLane::where('timetable_id', $timetable2026Day1->id)->where('lane_id', $coneMaster->id)->value('display_order'));
@@ -157,7 +170,7 @@ class TimetableSeederTest extends TestCase
         $this->seed(TimetableSeeder::class);
 
         $this->assertSame(4, Timetable::count());
-        $this->assertSame(58, TimetableLane::count());
+        $this->assertSame(62, TimetableLane::count());
         $this->assertSame(214, TimetableTask::count());
         $this->assertSame(173, TaskStaffAssignment::count());
         $this->assertSame(0, LaneRequest::count());
@@ -168,7 +181,7 @@ class TimetableSeederTest extends TestCase
         $this->seed(TimetableSeeder::class);
 
         $this->assertSame(4, Timetable::count());
-        $this->assertSame(58, TimetableLane::count());
+        $this->assertSame(62, TimetableLane::count());
         $this->assertSame(214, TimetableTask::count());
         $this->assertSame(173, TaskStaffAssignment::count());
         $this->assertSame(0, LaneRequest::count());

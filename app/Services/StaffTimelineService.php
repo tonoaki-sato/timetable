@@ -66,14 +66,28 @@ class StaffTimelineService
         $laneNamesByLeadStaff = $leadLanes->groupBy('lead_staff_id')
             ->map(fn ($lanes): string => $lanes->pluck('name')->join('・'))
             ->all();
-        $firstLeadLaneNameByStaff = $leadLanes->groupBy('lead_staff_id')
-            ->map(fn ($lanes): string => (string) ($lanes->first()?->name ?? ''))
-            ->all();
 
-        $fixedLaneNameByStaff = [];
+        $fullDayLeadLaneNameByStaff = [];
+        $timeSlotLeadLaneNameByStaff = [];
+        foreach ($leadLanes as $ll) {
+            $lid = (int) $ll->lead_staff_id;
+            if ($ll->isFullDay()) {
+                $fullDayLeadLaneNameByStaff[$lid] ??= (string) $ll->name;
+            } else {
+                $timeSlotLeadLaneNameByStaff[$lid] ??= (string) $ll->name;
+            }
+        }
+
+        $fullDayFixedLaneNameByStaff = [];
+        $timeSlotFixedLaneNameByStaff = [];
         foreach ($timetableLanes as $tl) {
             foreach ($tl->fixedStaff as $fs) {
-                $fixedLaneNameByStaff[(int) $fs->id] ??= (string) $tl->name;
+                $sid = (int) $fs->id;
+                if ($tl->isFullDay()) {
+                    $fullDayFixedLaneNameByStaff[$sid] ??= (string) $tl->name;
+                } else {
+                    $timeSlotFixedLaneNameByStaff[$sid] ??= (string) $tl->name;
+                }
             }
         }
 
@@ -94,7 +108,8 @@ class StaffTimelineService
             $allIntervals = [];
             $grossMinutes = 0;
             $assignmentSummary = [];
-            $laneCounts = [];
+            $fullDayLaneCounts = [];
+            $timeSlotLaneCounts = [];
 
             foreach ($staffAssignments as $item) {
                 $t = $item['task'];
@@ -108,7 +123,11 @@ class StaffTimelineService
                 $allIntervals[] = [$sMin, TimeSlotHelper::hhmmToMinutes(substr((string) $t->end_time, 0, 5))];
 
                 $laneName = $t->presenter()->laneNameLabel();
-                $laneCounts[$laneName] = ($laneCounts[$laneName] ?? 0) + 1;
+                if ($t->timetableLane?->isTimeSlot()) {
+                    $timeSlotLaneCounts[$laneName] = ($timeSlotLaneCounts[$laneName] ?? 0) + 1;
+                } else {
+                    $fullDayLaneCounts[$laneName] = ($fullDayLaneCounts[$laneName] ?? 0) + 1;
+                }
 
                 $assignmentSummary[] = [
                     'task_id' => (int) $t->id,
@@ -175,13 +194,22 @@ class StaffTimelineService
             $actualHoursFormatted = number_format($actualMinutes / 60, 1).'h';
             $grossHoursFormatted = number_format($grossMinutes / 60, 1).'h';
 
-            // グルーピング用主担当班（班長 > 固定スタッフ > 最頻アサイン班 > 所属/未配属）
-            $primaryGroupLane = $firstLeadLaneNameByStaff[$staffId]
-                ?? $fixedLaneNameByStaff[$staffId]
+            // グルーピング用主担当班（終日担当[班長 > 固定 > 最頻アサイン] ＞ 個別時間帯担当[主担当 > 固定 > 最頻アサイン] ＞ 未配属）
+            $primaryGroupLane = $fullDayLeadLaneNameByStaff[$staffId]
+                ?? $fullDayFixedLaneNameByStaff[$staffId]
                 ?? '';
-            if ($primaryGroupLane === '' && $laneCounts !== []) {
-                arsort($laneCounts);
-                $primaryGroupLane = (string) array_key_first($laneCounts);
+            if ($primaryGroupLane === '' && $fullDayLaneCounts !== []) {
+                arsort($fullDayLaneCounts);
+                $primaryGroupLane = (string) array_key_first($fullDayLaneCounts);
+            }
+            if ($primaryGroupLane === '') {
+                $primaryGroupLane = $timeSlotLeadLaneNameByStaff[$staffId]
+                    ?? $timeSlotFixedLaneNameByStaff[$staffId]
+                    ?? '';
+            }
+            if ($primaryGroupLane === '' && $timeSlotLaneCounts !== []) {
+                arsort($timeSlotLaneCounts);
+                $primaryGroupLane = (string) array_key_first($timeSlotLaneCounts);
             }
             if ($primaryGroupLane === '') {
                 $primaryGroupLane = '未配属・フリー';

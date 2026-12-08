@@ -142,4 +142,40 @@ class LaneTimelineTest extends TestCase
         $deleteRes->assertStatus(200)->assertJson(['success' => true]);
         $this->assertDatabaseMissing('timetable_tasks', ['id' => $taskId]);
     }
+
+    /**
+     * 稼働区分フィルター表示および定常タスク0件の個別時間帯担当行がコンパクト1段表示になること
+     */
+    public function test_lane_timeline_renders_lane_type_filter_and_compact_row_for_time_slot(): void
+    {
+        $this->actingAs($this->operator);
+
+        $tsMaster = Lane::factory()->timeSlot()->create(['name' => '提灯テスト']);
+        $tsLane = TimetableLane::factory()->create([
+            'timetable_id' => $this->timetable->id,
+            'lane_id' => $tsMaster->id,
+            'parent_timetable_lane_id' => $this->lane->id,
+        ]);
+        TimetableTask::factory()->spot()->create([
+            'timetable_id' => $this->timetable->id,
+            'timetable_lane_id' => $tsLane->id,
+            'title' => '提灯取付テスト',
+            'start_time' => '10:00:00',
+            'end_time' => '11:00:00',
+        ]);
+
+        $response = $this->get(route('timetables.lane-timeline', $this->timetable));
+        $response->assertStatus(200);
+        $response->assertSee('data-filter-lane-type="full_day"', false);
+        $response->assertSee('data-filter-lane-type="time_slot"', false);
+        $response->assertSee('data-lane-type="full_day"', false);
+        $response->assertSee('data-lane-type="time_slot"', false);
+
+        // 定常タスク0件の個別時間帯担当行には定常ゾーンが出力されず、1段コンパクト表示になること
+        $html = $response->getContent();
+        $this->assertMatchesRegularExpression(
+            '/data-lane-id="'.$tsLane->id.'"[^>]*data-lane-type="time_slot".*?主担当任意/s',
+            $html
+        );
+    }
 }

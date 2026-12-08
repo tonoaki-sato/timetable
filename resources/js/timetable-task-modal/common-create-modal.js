@@ -99,7 +99,7 @@ export function createCommonCreateModalController({ closeAllModals }) {
             commonServerErrors.classList.add('hidden');
         }
         getCommonLaneCheckboxes().forEach((cb) => {
-            cb.checked = true;
+            cb.checked = cb.dataset.defaultSelected !== '0';
         });
 
         if (commonTitleInput) commonTitleInput.value = '';

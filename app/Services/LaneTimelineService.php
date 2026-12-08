@@ -29,7 +29,10 @@ class LaneTimelineService
      */
     public function getLaneTimelineViewData(Timetable $timetable): array
     {
-        $timetableLanes = $this->timetableLaneRepository->getForTimetable($timetable);
+        $timetableLanes = TimetableLaneService::orderIntoTree(
+            $this->timetableLaneRepository->getForTimetable($timetable)
+        );
+        $laneIdsInList = $timetableLanes->pluck('id')->all();
         $tasks = $this->taskRepository->getForTimelineByTimetableId($timetable->id);
 
         $tasksByLane = $tasks->groupBy('timetable_lane_id');
@@ -41,6 +44,8 @@ class LaneTimelineService
         $totalRoutineCount = 0;
         $totalSpotCount = 0;
         $totalShortageTaskCount = 0;
+        $fullDayLanesCount = 0;
+        $timeSlotLanesCount = 0;
         $allTaskPayloads = [];
 
         foreach ($timetableLanes as $lane) {
@@ -114,6 +119,16 @@ class LaneTimelineService
             $totalSpotCount += $spotCount;
             $totalShortageTaskCount += $shortageCount;
 
+            $laneType = $lane->lane_type_enum;
+            if ($lane->isFullDay()) {
+                $fullDayLanesCount++;
+            } else {
+                $timeSlotLanesCount++;
+            }
+
+            $isChild = $lane->parent_timetable_lane_id !== null
+                && in_array($lane->parent_timetable_lane_id, $laneIdsInList, true);
+
             $laneRows[] = new LaneTimelineRowDTO(
                 timetableLane: $lane,
                 routineCount: $routineCount,
@@ -124,6 +139,10 @@ class LaneTimelineService
                 routineBars: $routineBars,
                 spotBars: $spotBars,
                 suggestedStartTime: $lane->presenter()->suggestedStartTime(),
+                laneType: $laneType,
+                isChild: $isChild,
+                parentLaneName: $isChild ? $lane->parentTimetableLane?->name : null,
+                isCompactRow: $lane->isTimeSlot() && $routineCount === 0,
             );
         }
 
@@ -139,6 +158,8 @@ class LaneTimelineService
             'nowTime' => $nowTime,
             'nowMin' => TimeSlotHelper::hhmmToMinutes($nowTime),
             'totalLanesCount' => $timetableLanes->count(),
+            'fullDayLanesCount' => $fullDayLanesCount,
+            'timeSlotLanesCount' => $timeSlotLanesCount,
             'totalTasksCount' => $totalRoutineCount + $totalSpotCount,
             'totalRoutineCount' => $totalRoutineCount,
             'totalSpotCount' => $totalSpotCount,

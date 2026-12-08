@@ -88,9 +88,18 @@ class StaffShiftViewService
             ? (int) round(($completedAssignmentCount / $totalAssignmentCount) * 100)
             : 0;
 
-        $pendingLeaderRequestCount = (int) $ledLanes->sum(
-            fn (TimetableLane $lane): int => $lane->laneRequests->where('status', 'pending')->count()
-        );
+        $pendingRequestIds = [];
+        foreach ($ledLanes as $lane) {
+            foreach ($lane->laneRequests->where('status', 'pending') as $req) {
+                $pendingRequestIds[(int) $req->id] = true;
+            }
+            foreach ($lane->childTimetableLanes as $childLane) {
+                foreach ($childLane->laneRequests->where('status', 'pending') as $childReq) {
+                    $pendingRequestIds[(int) $childReq->id] = true;
+                }
+            }
+        }
+        $pendingLeaderRequestCount = count($pendingRequestIds);
 
         return new MyShiftViewDataDTO(
             staff: $staff,

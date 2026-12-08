@@ -21,7 +21,8 @@ class TimetableMatrixController extends Controller
         $this->authorize('viewAny', Timetable::class);
 
         $selectedTimetableId = $request->filled('timetable_id') ? $request->integer('timetable_id') : null;
+        $timeSlotMode = $request->query('time_slot_mode') === 'expanded' ? 'expanded' : 'grouped';
 
-        return view('timetables.matrix', $this->gridService->getMatrixViewData($selectedTimetableId));
+        return view('timetables.matrix', $this->gridService->getMatrixViewData($selectedTimetableId, $timeSlotMode));
     }
 }

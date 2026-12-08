@@ -55,7 +55,17 @@ class TimetableSeeder extends Seeder
         // =========================================================================
         $lanesDay1Template = [
             [
+                'name' => '本部',
+                'color' => 'slate',
+                'icon' => '🏛️',
+                'display_order' => 10,
+                'lead_staff_id' => 1,
+                'fixed_staff_ids' => [],
+                'notes' => null,
+            ],
+            [
                 'name' => 'カラーコーン',
+                'parent_lane_name' => '本部',
                 'color' => 'amber',
                 'icon' => '🔺',
                 'display_order' => 20,
@@ -65,6 +75,7 @@ class TimetableSeeder extends Seeder
             ],
             [
                 'name' => '給水設備',
+                'parent_lane_name' => '本部',
                 'color' => 'sky',
                 'icon' => '🚰',
                 'display_order' => 30,
@@ -74,6 +85,7 @@ class TimetableSeeder extends Seeder
             ],
             [
                 'name' => '衛生',
+                'parent_lane_name' => '本部',
                 'color' => 'emerald',
                 'icon' => '🚻',
                 'display_order' => 40,
@@ -83,6 +95,7 @@ class TimetableSeeder extends Seeder
             ],
             [
                 'name' => '巡回',
+                'parent_lane_name' => '本部',
                 'color' => 'purple',
                 'icon' => '🚨',
                 'display_order' => 50,
@@ -101,6 +114,7 @@ class TimetableSeeder extends Seeder
             ],
             [
                 'name' => 'ちょうちん',
+                'parent_lane_name' => '本部',
                 'color' => 'red',
                 'icon' => '🏮',
                 'display_order' => 70,
@@ -119,6 +133,7 @@ class TimetableSeeder extends Seeder
             ],
             [
                 'name' => '本陣',
+                'parent_lane_name' => '本部',
                 'color' => 'indigo',
                 'icon' => '🏛️',
                 'display_order' => 90,
@@ -128,6 +143,7 @@ class TimetableSeeder extends Seeder
             ],
             [
                 'name' => '道路清掃',
+                'parent_lane_name' => '本部',
                 'color' => 'teal',
                 'icon' => '🧹',
                 'display_order' => 100,
@@ -1515,7 +1531,17 @@ class TimetableSeeder extends Seeder
         // =========================================================================
         $lanesDay2Template = [
             [
+                'name' => '本部',
+                'color' => 'slate',
+                'icon' => '🏛️',
+                'display_order' => 10,
+                'lead_staff_id' => 1,
+                'fixed_staff_ids' => [],
+                'notes' => null,
+            ],
+            [
                 'name' => 'カラーコーン',
+                'parent_lane_name' => '本部',
                 'color' => 'amber',
                 'icon' => '🔺',
                 'display_order' => 20,
@@ -1525,6 +1551,7 @@ class TimetableSeeder extends Seeder
             ],
             [
                 'name' => '給水設備',
+                'parent_lane_name' => '本部',
                 'color' => 'sky',
                 'icon' => '🚰',
                 'display_order' => 30,
@@ -1534,6 +1561,7 @@ class TimetableSeeder extends Seeder
             ],
             [
                 'name' => '衛生',
+                'parent_lane_name' => '本部',
                 'color' => 'emerald',
                 'icon' => '🚻',
                 'display_order' => 40,
@@ -1543,6 +1571,7 @@ class TimetableSeeder extends Seeder
             ],
             [
                 'name' => '巡回',
+                'parent_lane_name' => '本部',
                 'color' => 'purple',
                 'icon' => '🚨',
                 'display_order' => 50,
@@ -1561,6 +1590,7 @@ class TimetableSeeder extends Seeder
             ],
             [
                 'name' => 'ちょうちん',
+                'parent_lane_name' => '本部',
                 'color' => 'red',
                 'icon' => '🏮',
                 'display_order' => 70,
@@ -1579,6 +1609,7 @@ class TimetableSeeder extends Seeder
             ],
             [
                 'name' => '本陣',
+                'parent_lane_name' => '本部',
                 'color' => 'indigo',
                 'icon' => '🏛️',
                 'display_order' => 90,
@@ -1588,6 +1619,7 @@ class TimetableSeeder extends Seeder
             ],
             [
                 'name' => '道路清掃',
+                'parent_lane_name' => '本部',
                 'color' => 'teal',
                 'icon' => '🧹',
                 'display_order' => 100,
@@ -1642,6 +1674,7 @@ class TimetableSeeder extends Seeder
             ],
             [
                 'name' => 'ステカン',
+                'parent_lane_name' => '本部',
                 'color' => 'yellow',
                 'icon' => '🪧',
                 'display_order' => 190,
@@ -2950,6 +2983,7 @@ class TimetableSeeder extends Seeder
                     'lane_id' => $master->id,
                 ],
                 [
+                    'parent_timetable_lane_id' => null,
                     'lead_staff_id' => $laneItem['lead_staff_id'],
                     'display_order' => $laneItem['display_order'],
                     'notes' => $laneItem['notes'],
@@ -2960,6 +2994,19 @@ class TimetableSeeder extends Seeder
             $timetableLane->fixedStaff()->sync($validFixedStaffIds);
 
             $lanes[$laneItem['name']] = $timetableLane;
+        }
+
+        // 2パス目: 同一運行日内の指揮系統（parent_timetable_lane_id）を解決・更新
+        foreach ($lanesData as $laneItem) {
+            $parentLaneName = $laneItem['parent_lane_name'] ?? null;
+            $timetableLane = $lanes[$laneItem['name']];
+            $parentId = ($parentLaneName !== null && isset($lanes[$parentLaneName]))
+                ? $lanes[$parentLaneName]->id
+                : null;
+
+            if ($timetableLane->parent_timetable_lane_id !== $parentId) {
+                $timetableLane->update(['parent_timetable_lane_id' => $parentId]);
+            }
         }
 
         foreach ($tasksData as $taskData) {

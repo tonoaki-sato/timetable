@@ -158,12 +158,27 @@
                         <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
                             <div>
                                 <label for="op_lane_id" class="block text-[11px] font-bold text-slate-700 mb-1">主担当班（任意）</label>
+                                @php
+                                    $fullDayOpLanes = $lanes->filter(fn ($l): bool => $l->isFullDay());
+                                    $timeSlotOpLanes = $lanes->filter(fn ($l): bool => $l->isTimeSlot());
+                                @endphp
                                 <select id="op_lane_id" name="lane_id"
                                     class="w-full px-2.5 py-2 bg-slate-50/60 border border-slate-300 rounded-lg text-xs font-bold text-slate-800">
                                     <option value="">（班指定なし）</option>
-                                    @foreach($lanes as $lane)
-                                        <option value="{{ $lane->id }}">{{ $lane->icon }} {{ $lane->name }}</option>
-                                    @endforeach
+                                    @if($fullDayOpLanes->isNotEmpty())
+                                        <optgroup label="🗓️ 終日担当">
+                                            @foreach($fullDayOpLanes as $lane)
+                                                <option value="{{ $lane->id }}">{{ $lane->icon }} {{ $lane->name }}</option>
+                                            @endforeach
+                                        </optgroup>
+                                    @endif
+                                    @if($timeSlotOpLanes->isNotEmpty())
+                                        <optgroup label="⏱️ 個別時間帯担当">
+                                            @foreach($timeSlotOpLanes as $lane)
+                                                <option value="{{ $lane->id }}">{{ $lane->icon }} {{ $lane->name }}</option>
+                                            @endforeach
+                                        </optgroup>
+                                    @endif
                                 </select>
                             </div>
 

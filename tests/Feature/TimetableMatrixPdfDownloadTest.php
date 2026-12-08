@@ -608,4 +608,104 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         $pdfResponse->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $pdfResponse->getContent());
     }
+
+    /**
+     * 2階層グループ＋個別時間帯集約（grouped）および展開（expanded）モードでPDFプレビューとDomPDF出力・余白維持が動作すること
+     */
+    public function test_matrix_pdf_renders_two_tier_headers_and_time_slot_aggregation_with_margins(): void
+    {
+        $this->actingAs($this->operator);
+
+        $timetable = Timetable::factory()->create([
+            'name' => '2段ヘッダーPDFテスト',
+            'target_date' => '2026-10-17',
+            'start_time' => '08:00:00',
+            'end_time' => '11:00:00',
+        ]);
+
+        $hqMaster = Lane::factory()->fullDay()->create(['name' => '本部', 'icon' => '🏛️', 'display_order' => 10]);
+        $honjinMaster = Lane::factory()->fullDay()->create(['name' => '本陣', 'icon' => '🏛️', 'display_order' => 20]);
+        $chochinMaster = Lane::factory()->timeSlot()->create(['name' => 'ちょうちん', 'icon' => '🏮', 'display_order' => 30]);
+
+        $hqLead = Staff::factory()->create(['name' => '山田 太郎']);
+        $hqTl = TimetableLane::factory()->create([
+            'timetable_id' => $timetable->id,
+            'lane_id' => $hqMaster->id,
+            'lead_staff_id' => $hqLead->id,
+            'display_order' => 10,
+        ]);
+        $honjinTl = TimetableLane::factory()->create([
+            'timetable_id' => $timetable->id,
+            'lane_id' => $honjinMaster->id,
+            'parent_timetable_lane_id' => $hqTl->id,
+            'display_order' => 20,
+        ]);
+        $chochinTl = TimetableLane::factory()->create([
+            'timetable_id' => $timetable->id,
+            'lane_id' => $chochinMaster->id,
+            'parent_timetable_lane_id' => $hqTl->id,
+            'display_order' => 30,
+        ]);
+
+        TimetableTask::factory()->create([
+            'timetable_id' => $timetable->id,
+            'timetable_lane_id' => $honjinTl->id,
+            'title' => '本陣設営',
+            'start_time' => '08:00:00',
+            'end_time' => '09:00:00',
+        ]);
+        TimetableTask::factory()->create([
+            'timetable_id' => $timetable->id,
+            'timetable_lane_id' => $chochinTl->id,
+            'title' => '提灯掲揚',
+            'start_time' => '09:00:00',
+            'end_time' => '10:00:00',
+        ]);
+
+        // 1. groupedプレビュー: 2段ヘッダー＋集約列＋元役割バッジ【ちょうちん】が出力されること
+        $groupedPreview = $this->get(route('timetables.print-matrix', [
+            'timetable' => $timetable,
+            'time_slot_mode' => 'grouped',
+            'preview' => 1,
+        ]));
+        $groupedPreview->assertStatus(200);
+        $groupedPreview->assertSee('colspan="2"', false);
+        $groupedPreview->assertSee('本部（個別時間帯）');
+        $groupedPreview->assertSee('【ちょうちん】');
+
+        // 2. expandedプレビュー: 個別列へ展開されること
+        $expandedPreview = $this->get(route('timetables.print-matrix', [
+            'timetable' => $timetable,
+            'time_slot_mode' => 'expanded',
+            'preview' => 1,
+        ]));
+        $expandedPreview->assertStatus(200);
+        $expandedPreview->assertDontSee('本部（個別時間帯）');
+        $expandedPreview->assertSee('ちょうちん');
+
+        // 3. DomPDFページ余白維持検証
+        $action = app(DownloadTimetableMatrixPdfAction::class);
+        $viewData = $action->buildViewData($timetable, null, 'grouped');
+        $viewData['japaneseFontPath'] = app(PdfService::class)->getJapaneseFontPath();
+        $html = preg_replace('/[\x{10000}-\x{10FFFF}\x{FE00}-\x{FE0F}]/u', '', view('pdf.timetable_matrix', $viewData)->render()) ?? '';
+
+        $dompdf = new Dompdf([
+            'isHtml5ParserEnabled' => true,
+            'isRemoteEnabled' => true,
+            'defaultFont' => 'JapaneseFont',
+        ]);
+        $dompdf->setPaper('a4', 'landscape');
+        $dompdf->loadHtml($html);
+        $dompdf->render();
+        $this->assertGreaterThan(0, (float) $dompdf->getCss()->get_page_styles()['base']->margin_top);
+
+        // 4. PDFダウンロード成功
+        $pdfRes = $this->get(route('timetables.print-matrix', [
+            'timetable' => $timetable,
+            'time_slot_mode' => 'grouped',
+        ]));
+        $pdfRes->assertStatus(200);
+        $pdfRes->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $pdfRes->getContent());
+    }
 }

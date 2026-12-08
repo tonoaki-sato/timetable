@@ -119,7 +119,7 @@ class TimetableShowViewTest extends TestCase
         $response->assertSee('本祭開催中');
 
         // 担当班編成・タスクサマリーカード
-        $response->assertSee('担当班（10レーン）編成状況');
+        $response->assertSee('担当班編成状況');
         $response->assertSee('警備班');
         $response->assertSee('作業タスク・人員充足サマリー');
         $response->assertSee('登録タスク総数');

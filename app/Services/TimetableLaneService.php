@@ -12,6 +12,7 @@ use App\Repositories\Contracts\LaneRequestRepositoryInterface;
 use App\Repositories\Contracts\StaffRepositoryInterface;
 use App\Repositories\Contracts\TimetableLaneRepositoryInterface;
 use App\Repositories\Contracts\TimetableTaskRepositoryInterface;
+use DomainException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -27,13 +28,58 @@ class TimetableLaneService
     ) {}
 
     /**
-     * 指定タイムテーブルに紐づく運行日別担当班編成一覧を取得
+     * 指定タイムテーブルに紐づく運行日別担当班編成一覧を2階層ツリー順（親班直下に子班）で取得
      *
      * @return Collection<int, TimetableLane>
      */
     public function getTimetableLanesForTimetable(Timetable $timetable): Collection
     {
-        return $this->timetableLaneRepository->getForTimetable($timetable);
+        return self::orderIntoTree($this->timetableLaneRepository->getForTimetable($timetable));
+    }
+
+    /**
+     * 運行日別担当班編成コレクションを親班→直下子班の2階層ツリー順に整列
+     *
+     * @param  Collection<int, TimetableLane>  $timetableLanes
+     * @return Collection<int, TimetableLane>
+     */
+    public static function orderIntoTree(Collection $timetableLanes): Collection
+    {
+        if ($timetableLanes->isEmpty()) {
+            return new Collection;
+        }
+
+        $byId = $timetableLanes->keyBy('id');
+        $childrenByParentId = [];
+        $topLevel = [];
+
+        foreach ($timetableLanes as $lane) {
+            if ($lane->parent_timetable_lane_id !== null && $byId->has($lane->parent_timetable_lane_id)) {
+                $childrenByParentId[$lane->parent_timetable_lane_id][] = $lane;
+            } else {
+                $topLevel[] = $lane;
+            }
+        }
+
+        $ordered = new Collection;
+        foreach ($topLevel as $parent) {
+            $ordered->push($parent);
+            foreach ($childrenByParentId[$parent->id] ?? [] as $child) {
+                $ordered->push($child);
+            }
+        }
+
+        return $ordered;
+    }
+
+    /**
+     * 同一運行日内の親班候補（終日担当トップレベル班）を取得
+     *
+     * @return Collection<int, TimetableLane>
+     */
+    public function getParentCandidates(Timetable $timetable, ?int $excludeTimetableLaneId = null): Collection
+    {
+        return $this->timetableLaneRepository->getParentCandidatesForTimetable($timetable, $excludeTimetableLaneId);
     }
 
     /**
@@ -74,6 +120,11 @@ class TimetableLaneService
         $fixedStaffIds = $data['fixed_staff_ids'] ?? [];
         unset($data['fixed_staff_ids']);
 
+        $parentId = isset($data['parent_timetable_lane_id']) && $data['parent_timetable_lane_id'] !== null
+            ? (int) $data['parent_timetable_lane_id']
+            : null;
+        $data['parent_timetable_lane_id'] = $this->resolveValidatedParentId($timetable, $parentId, null);
+
         if (! isset($data['display_order']) || $data['display_order'] === null) {
             $data['display_order'] = $this->timetableLaneRepository->getMaxDisplayOrder($timetable) + 10;
         }
@@ -88,7 +139,8 @@ class TimetableLaneService
             $this->taskAssignmentService->syncTimetableLaneFixedStaffToTasks($timetableLane, $fixedStaffIds);
         }
 
-        return $timetableLane->fresh(['lane', 'leadStaff', 'fixedStaff'])?->loadCount('tasks') ?? $timetableLane;
+        return $timetableLane->fresh(['lane', 'leadStaff', 'fixedStaff', 'parentTimetableLane.lane', 'childTimetableLanes.lane'])
+            ?->loadCount(['tasks', 'childTimetableLanes']) ?? $timetableLane;
     }
 
     /**
@@ -97,14 +149,16 @@ class TimetableLaneService
      * @param  array<int, int|string>  $laneIds
      * @return Collection<int, TimetableLane>
      */
-    public function bulkCreateFromMasters(Timetable $timetable, array $laneIds): Collection
+    public function bulkCreateFromMasters(Timetable $timetable, array $laneIds, ?int $parentTimetableLaneId = null): Collection
     {
         $cleanLaneIds = array_values(array_unique(array_map('intval', array_filter($laneIds))));
         if ($cleanLaneIds === []) {
             return new Collection;
         }
 
-        return DB::transaction(function () use ($timetable, $cleanLaneIds): Collection {
+        $validatedParentId = $this->resolveValidatedParentId($timetable, $parentTimetableLaneId, null);
+
+        return DB::transaction(function () use ($timetable, $cleanLaneIds, $validatedParentId): Collection {
             $existingMasterIds = $timetable->timetableLanes()
                 ->pluck('lane_id')
                 ->map(fn ($id): int => (int) $id)
@@ -125,6 +179,7 @@ class TimetableLaneService
             foreach ($masters as $master) {
                 $timetableLane = $this->timetableLaneRepository->create($timetable, [
                     'lane_id' => $master->id,
+                    'parent_timetable_lane_id' => $validatedParentId,
                     'lead_staff_id' => null,
                     'display_order' => $order,
                     'notes' => null,
@@ -148,6 +203,18 @@ class TimetableLaneService
         $fixedStaffIds = $validated['fixed_staff_ids'] ?? [];
         unset($validated['fixed_staff_ids']);
 
+        if (array_key_exists('parent_timetable_lane_id', $validated)) {
+            $newParentId = $validated['parent_timetable_lane_id'] !== null
+                ? (int) $validated['parent_timetable_lane_id']
+                : null;
+            $timetableLane->loadMissing('timetable');
+            $validated['parent_timetable_lane_id'] = $this->resolveValidatedParentId(
+                $timetableLane->timetable,
+                $newParentId,
+                $timetableLane
+            );
+        }
+
         $this->timetableLaneRepository->update($timetableLane, $validated);
 
         if ($timetableLane->lead_staff_id) {
@@ -162,7 +229,46 @@ class TimetableLaneService
             $this->taskAssignmentService->syncTimetableLaneFixedStaffToTasks($timetableLane, $fixedStaffIds);
         }
 
-        return $timetableLane->fresh(['lane', 'leadStaff', 'fixedStaff'])?->loadCount('tasks') ?? $timetableLane;
+        return $timetableLane->fresh(['lane', 'leadStaff', 'fixedStaff', 'parentTimetableLane.lane', 'childTimetableLanes.lane'])
+            ?->loadCount(['tasks', 'childTimetableLanes']) ?? $timetableLane;
+    }
+
+    /**
+     * 親班IDの整合性ルール（同一運行日・終日担当トップレベル・自己参照禁止・3階層禁止）を検証
+     */
+    protected function resolveValidatedParentId(
+        Timetable $timetable,
+        ?int $parentTimetableLaneId,
+        ?TimetableLane $targetLane
+    ): ?int {
+        if ($parentTimetableLaneId === null || $parentTimetableLaneId <= 0) {
+            return null;
+        }
+
+        if ($targetLane !== null) {
+            if ($parentTimetableLaneId === $targetLane->id) {
+                throw new DomainException('自分自身を親班として指定することはできません。');
+            }
+
+            if ($this->timetableLaneRepository->countChildren($targetLane) > 0) {
+                throw new DomainException("担当班「{$targetLane->name}」には配下の子班が存在するため、他の親班配下へ変更できません。");
+            }
+        }
+
+        $parent = $this->timetableLaneRepository->findForTimetableById($timetable, $parentTimetableLaneId);
+        if (! $parent) {
+            throw new DomainException('指定された親班はこの運行日に編成されていません。');
+        }
+
+        if ($parent->parent_timetable_lane_id !== null) {
+            throw new DomainException('子班を親班として指定することはできません（最大2階層まで）。');
+        }
+
+        if (! $parent->isFullDay()) {
+            throw new DomainException('個別時間帯担当の班を親班として指定することはできません。');
+        }
+
+        return $parent->id;
     }
 
     /**
@@ -235,6 +341,15 @@ class TimetableLaneService
         $timetableLane->loadMissing('lane');
         $laneName = $timetableLane->name;
         $taskCount = $this->countTimetableLaneTasks($timetableLane);
+        $childrenCount = $this->timetableLaneRepository->countChildren($timetableLane);
+
+        if ($childrenCount > 0) {
+            return [
+                'status' => 'blocked_has_children',
+                'message' => "担当班「{$laneName}」には配下の子班が {$childrenCount} 件紐づいているため解除できません。先に子班の親班設定を解除または別の親班へ移動してください。",
+                'task_count' => $taskCount,
+            ];
+        }
 
         if ($migrateToTimetableLaneId !== null && $migrateToTimetableLaneId > 0) {
             $targetTimetableLane = $this->findTargetTimetableLaneForMigration($timetable, $migrateToTimetableLaneId);

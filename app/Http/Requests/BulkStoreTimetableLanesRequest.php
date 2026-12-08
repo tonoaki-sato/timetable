@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Timetable;
 use App\Models\TimetableLane;
+use App\Support\Validation\TimetableLaneValidationRules;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -18,15 +20,31 @@ class BulkStoreTimetableLanesRequest extends FormRequest
     }
 
     /**
+     * Prepare the data for validation.
+     */
+    protected function prepareForValidation(): void
+    {
+        $parentTimetableLaneId = $this->input('parent_timetable_lane_id');
+        if ($parentTimetableLaneId === '') {
+            $this->merge(['parent_timetable_lane_id' => null]);
+        }
+    }
+
+    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
+        /** @var Timetable|null $timetable */
+        $timetable = $this->route('timetable');
+        $timetableId = $timetable?->id;
+
         return [
             'lane_ids' => ['required', 'array', 'min:1'],
             'lane_ids.*' => ['required', 'integer', 'distinct', Rule::exists('lanes', 'id')->where('is_active', true)],
+            'parent_timetable_lane_id' => TimetableLaneValidationRules::parentTimetableLaneRules($timetableId),
         ];
     }
 
@@ -40,6 +58,7 @@ class BulkStoreTimetableLanesRequest extends FormRequest
         return [
             'lane_ids' => '追加する担当班',
             'lane_ids.*' => '追加する担当班',
+            'parent_timetable_lane_id' => '親班（指揮系統）',
         ];
     }
 

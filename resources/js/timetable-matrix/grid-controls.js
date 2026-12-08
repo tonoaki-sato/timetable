@@ -139,16 +139,16 @@ function updateVisibleCount() {
     const visible = total - hidden;
     const indicator = document.getElementById('lane-count-indicator');
     if (indicator) {
-        indicator.textContent = `全 ${total} 班中 ${visible} 班表示中`;
+        indicator.textContent = `全 ${total} グループ中 ${visible} グループ表示中`;
     }
 }
 
 function setAllLanesVisibility(visible) {
     const chips = document.querySelectorAll('.lane-chip');
     chips.forEach((chip) => {
-        const laneId = chip.getAttribute('data-lane-id');
-        if (!laneId) return;
-        const elements = document.querySelectorAll('.lane-col-' + laneId);
+        const groupKey = chip.getAttribute('data-group-key');
+        if (!groupKey) return;
+        const elements = document.querySelectorAll(`#timetable-grid-container [data-group-key="${groupKey}"]`);
         const check = chip.querySelector('span:first-child');
 
         if (visible) {
@@ -167,9 +167,8 @@ function setAllLanesVisibility(visible) {
     updateVisibleCount();
 }
 
-function toggleLaneColumn(laneId) {
-    const chip = document.getElementById('chip-lane-' + laneId);
-    const elements = document.querySelectorAll('.lane-col-' + laneId);
+function toggleLaneColumn(groupKey, chip) {
+    const elements = document.querySelectorAll(`#timetable-grid-container [data-group-key="${groupKey}"]`);
     if (!chip || elements.length === 0) return;
 
     const isCurrentlyVisible = !elements[0].classList.contains('hidden');
@@ -199,9 +198,9 @@ function initLaneFilters() {
     filterContainer.addEventListener('click', (e) => {
         const chip = e.target.closest('.lane-chip');
         if (!chip) return;
-        const laneId = chip.getAttribute('data-lane-id');
-        if (laneId) {
-            toggleLaneColumn(laneId);
+        const groupKey = chip.getAttribute('data-group-key');
+        if (groupKey) {
+            toggleLaneColumn(groupKey, chip);
         }
     });
 
@@ -222,7 +221,7 @@ function initLaneFilters() {
 }
 
 /**
- * 画面で選択中の担当班を反映した進行表PDFダウンロード
+ * 画面で選択中の担当班・表示モードを反映した進行表PDFダウンロード
  */
 function initMatrixPdfDownload() {
     const btn = document.getElementById('btn-download-matrix-pdf');
@@ -232,19 +231,29 @@ function initMatrixPdfDownload() {
         const timetableId = btn.getAttribute('data-timetable-id');
         if (!timetableId) return;
 
-        // 現在表示中（.opacity-40 を持たない）のチップを収集
+        // 現在表示中（.opacity-40 を持たない）のチップから対象lane_idsを収集
         const visibleChips = Array.from(document.querySelectorAll('.lane-chip:not(.opacity-40)'));
         if (visibleChips.length === 0) {
             showToast('印刷対象の担当班を1つ以上選択してください。', 'warning');
             return;
         }
 
-        const laneIds = visibleChips
-            .map((chip) => chip.getAttribute('data-lane-id'))
-            .filter(Boolean)
-            .join(',');
+        const laneIdSet = new Set();
+        visibleChips.forEach((chip) => {
+            const raw = chip.getAttribute('data-lane-ids') || '';
+            raw.split(',').forEach((id) => {
+                const trimmed = id.trim();
+                if (trimmed !== '') {
+                    laneIdSet.add(trimmed);
+                }
+            });
+        });
 
-        const targetUrl = `/timetables/${timetableId}/print-matrix?lane_ids=${encodeURIComponent(laneIds)}`;
+        const laneIds = Array.from(laneIdSet).join(',');
+        const gridContainer = document.getElementById('timetable-grid-container');
+        const timeSlotMode = gridContainer?.dataset.timeSlotMode || 'grouped';
+
+        const targetUrl = `/timetables/${timetableId}/print-matrix?time_slot_mode=${encodeURIComponent(timeSlotMode)}&lane_ids=${encodeURIComponent(laneIds)}`;
         window.location.href = targetUrl;
     });
 }

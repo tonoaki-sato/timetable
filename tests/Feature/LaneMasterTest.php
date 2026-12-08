@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\LaneType;
 use App\Models\Lane;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
@@ -65,13 +66,19 @@ class LaneMasterTest extends TestCase
         $response->assertSee('🔒');
         $response->assertSee('使用中');
 
-        // テーブルヘッダーは5列（利用状況列を直接表に置かない仕様）
+        // テーブルヘッダーは6列（稼働区分追加・利用状況列を直接表に置かない仕様）
         $response->assertSee('<th scope="col" class="px-4 py-2.5 whitespace-nowrap w-20">順</th>', false);
-        $response->assertSee('<th scope="col" class="px-4 py-2.5 whitespace-nowrap">班名</th>', false);
+        $response->assertSee('<th scope="col" class="px-4 py-2.5 whitespace-nowrap">班名・役割名</th>', false);
+        $response->assertSee('<th scope="col" class="px-4 py-2.5 whitespace-nowrap">稼働区分</th>', false);
         $response->assertSee('<th scope="col" class="px-4 py-2.5 whitespace-nowrap">バッジ</th>', false);
         $response->assertSee('<th scope="col" class="px-4 py-2.5">標準役割概要</th>', false);
         $response->assertSee('<th scope="col" class="px-4 py-2.5 whitespace-nowrap text-right">操作</th>', false);
         $response->assertDontSee('利用状況</th>', false);
+
+        // KPI・フィルターDOM検証
+        $response->assertSee('data-filter-lane-type="all"', false);
+        $response->assertSee('data-filter-lane-type="full_day"', false);
+        $response->assertSee('data-filter-lane-type="time_slot"', false);
 
         // モーダルDOMとViteスクリプト検証
         $response->assertSee('id="modal-lane-detail"', false);
@@ -79,6 +86,14 @@ class LaneMasterTest extends TestCase
         $response->assertSee('id="modal-lane-delete"', false);
         $response->assertSee('id="btn-open-create-lane"', false);
         $response->assertSee('lanes-', false);
+
+        // 厳格CSPチェック
+        $csp = $response->headers->get('Content-Security-Policy');
+        $this->assertNotNull($csp);
+        $this->assertStringNotContainsString('unsafe-inline', $csp);
+        $content = $response->getContent();
+        $this->assertDoesNotMatchRegularExpression('/\son[a-z]+\s*=/i', $content);
+        $this->assertDoesNotMatchRegularExpression('/\sstyle\s*=/i', $content);
     }
 
     /**
@@ -221,5 +236,56 @@ class LaneMasterTest extends TestCase
         $this->actingAs($this->viewer)->putJson(route('lanes.update', $lane), ['name' => 'NG変更', 'color' => 'slate'])->assertStatus(403);
         $this->actingAs($this->viewer)->deleteJson(route('lanes.destroy', $lane))->assertStatus(403);
         $this->actingAs($this->viewer)->postJson(route('lanes.reorder'), ['lane_ids' => [$lane->id]])->assertStatus(403);
+    }
+
+    /**
+     * 個別時間帯担当の作成および子班を持つ親班マスターの区分変更ブロックを検証
+     */
+    public function test_lane_type_creation_and_blocks_switching_to_time_slot_when_parent_has_children(): void
+    {
+        $createRes = $this->actingAs($this->operator)->postJson(route('lanes.store'), [
+            'name' => '提灯班テスト',
+            'lane_type' => LaneType::TimeSlot->value,
+            'color' => 'red',
+            'icon' => '🏮',
+        ]);
+        $createRes->assertStatus(200)->assertJsonPath('lane.lane_type', LaneType::TimeSlot->value);
+        $this->assertDatabaseHas('lanes', [
+            'name' => '提灯班テスト',
+            'lane_type' => LaneType::TimeSlot->value,
+        ]);
+
+        // 子班を持つ親班として使用中のマスターは full_day -> time_slot へ変更不可（422）
+        $parentMaster = Lane::factory()->fullDay()->create(['name' => '本部親テスト', 'color' => 'slate']);
+        $childMaster = Lane::factory()->timeSlot()->create(['name' => 'ステカン子テスト', 'color' => 'yellow']);
+        $timetable = Timetable::factory()->create();
+
+        $parentTl = TimetableLane::factory()->create([
+            'timetable_id' => $timetable->id,
+            'lane_id' => $parentMaster->id,
+        ]);
+        TimetableLane::factory()->create([
+            'timetable_id' => $timetable->id,
+            'lane_id' => $childMaster->id,
+            'parent_timetable_lane_id' => $parentTl->id,
+        ]);
+
+        $blockedRes = $this->actingAs($this->operator)->putJson(route('lanes.update', $parentMaster), [
+            'name' => '本部親テスト',
+            'lane_type' => LaneType::TimeSlot->value,
+            'color' => 'slate',
+        ]);
+        $blockedRes->assertStatus(422)->assertJsonPath('success', false);
+        $this->assertSame(LaneType::FullDay->value, $parentMaster->fresh()->lane_type);
+
+        // 子班を持たない状態にすれば time_slot へ変更可能
+        TimetableLane::where('parent_timetable_lane_id', $parentTl->id)->delete();
+        $allowedRes = $this->actingAs($this->operator)->putJson(route('lanes.update', $parentMaster), [
+            'name' => '本部親テスト',
+            'lane_type' => LaneType::TimeSlot->value,
+            'color' => 'slate',
+        ]);
+        $allowedRes->assertStatus(200)->assertJsonPath('lane.lane_type', LaneType::TimeSlot->value);
+        $this->assertSame(LaneType::TimeSlot->value, $parentMaster->fresh()->lane_type);
     }
 }
