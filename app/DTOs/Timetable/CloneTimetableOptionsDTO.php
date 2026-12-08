@@ -9,7 +9,6 @@ readonly class CloneTimetableOptionsDTO
         public bool $copyLanes = true,
         public bool $copyLaneStaff = true,
         public bool $copyTasks = true,
-        public bool $copyTaskAssignments = false,
         public bool $copySiteLayouts = true,
     ) {}
 
@@ -23,14 +22,12 @@ readonly class CloneTimetableOptionsDTO
         $copyLanes = (bool) ($validated['copy_lanes'] ?? true);
         $copyLaneStaff = $copyLanes && (bool) ($validated['copy_lane_staff'] ?? true);
         $copyTasks = $copyLanes && (bool) ($validated['copy_tasks'] ?? true);
-        $copyTaskAssignments = $copyTasks && (bool) ($validated['copy_task_assignments'] ?? false);
 
         return new self(
             sourceTimetableId: (int) $validated['source_timetable_id'],
             copyLanes: $copyLanes,
             copyLaneStaff: $copyLaneStaff,
             copyTasks: $copyTasks,
-            copyTaskAssignments: $copyTaskAssignments,
             copySiteLayouts: (bool) ($validated['copy_site_layouts'] ?? true),
         );
     }

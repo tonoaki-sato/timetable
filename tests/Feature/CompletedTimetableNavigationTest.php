@@ -23,7 +23,6 @@ use App\Models\LogisticsOperationItem;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Staff;
-use App\Models\TaskStaffAssignment;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
@@ -93,17 +92,14 @@ class CompletedTimetableNavigationTest extends TestCase
             'lane_id' => $masterLane->id,
             'lead_staff_id' => $staff->id,
         ]);
-        $task = TimetableTask::factory()->create([
+        $lane->fixedStaff()->attach($staff->id);
+        TimetableTask::factory()->create([
             'timetable_id' => $this->completedTimetable->id,
             'timetable_lane_id' => $lane->id,
             'title' => '本部テント設営',
             'start_time' => '08:30:00',
             'end_time' => '10:00:00',
             'required_people_count' => 2,
-        ]);
-        TaskStaffAssignment::factory()->create([
-            'timetable_task_id' => $task->id,
-            'staff_id' => $staff->id,
         ]);
 
         $equipment = Equipment::factory()->committee()->create(['name' => '本部テント']);
@@ -262,14 +258,6 @@ class CompletedTimetableNavigationTest extends TestCase
             [
                 'url' => route('timetable.index', ['timetable_id' => $this->completedTimetable->id]),
                 'active_switch_target' => route('timetable.index', ['timetable_id' => $this->activeTimetable->id]),
-            ],
-            [
-                'url' => route('timetables.lane-timeline', $this->completedTimetable),
-                'active_switch_target' => route('timetables.lane-timeline', $this->activeTimetable),
-            ],
-            [
-                'url' => route('timetables.staff-timeline', $this->completedTimetable),
-                'active_switch_target' => route('timetables.staff-timeline', $this->activeTimetable),
             ],
             [
                 'url' => route('timetables.lanes.index', $this->completedTimetable),

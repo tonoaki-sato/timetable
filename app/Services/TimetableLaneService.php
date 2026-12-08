@@ -24,7 +24,6 @@ class TimetableLaneService
         protected TimetableTaskRepositoryInterface $taskRepository,
         protected StaffRepositoryInterface $staffRepository,
         protected LaneRequestRepositoryInterface $laneRequestRepository,
-        protected TimetableTaskAssignmentService $taskAssignmentService,
     ) {}
 
     /**
@@ -136,7 +135,8 @@ class TimetableLaneService
         }
 
         if (! empty($fixedStaffIds)) {
-            $this->taskAssignmentService->syncTimetableLaneFixedStaffToTasks($timetableLane, $fixedStaffIds);
+            $cleanFixedIds = array_values(array_unique(array_map('intval', array_filter($fixedStaffIds))));
+            $this->timetableLaneRepository->syncFixedStaff($timetableLane, $cleanFixedIds);
         }
 
         return $timetableLane->fresh(['lane', 'leadStaff', 'fixedStaff', 'parentTimetableLane.lane', 'childTimetableLanes.lane'])
@@ -199,7 +199,6 @@ class TimetableLaneService
      */
     public function updateTimetableLane(TimetableLane $timetableLane, array $validated, bool $hasFixedStaffInput): TimetableLane
     {
-        $oldLeadStaffId = $timetableLane->lead_staff_id ? (int) $timetableLane->lead_staff_id : null;
         $fixedStaffIds = $validated['fixed_staff_ids'] ?? [];
         unset($validated['fixed_staff_ids']);
 
@@ -219,14 +218,14 @@ class TimetableLaneService
 
         if ($timetableLane->lead_staff_id) {
             $this->timetableLaneRepository->syncFixedStaffWithoutDetaching($timetableLane, [(int) $timetableLane->lead_staff_id]);
-            $this->taskAssignmentService->syncTimetableLaneLeadToTasks($timetableLane, $oldLeadStaffId);
         }
 
         if ($hasFixedStaffInput) {
             if ($timetableLane->lead_staff_id && ! in_array((int) $timetableLane->lead_staff_id, array_map('intval', $fixedStaffIds), true)) {
                 $fixedStaffIds[] = (int) $timetableLane->lead_staff_id;
             }
-            $this->taskAssignmentService->syncTimetableLaneFixedStaffToTasks($timetableLane, $fixedStaffIds);
+            $cleanIds = array_values(array_unique(array_map('intval', array_filter($fixedStaffIds))));
+            $this->timetableLaneRepository->syncFixedStaff($timetableLane, $cleanIds);
         }
 
         return $timetableLane->fresh(['lane', 'leadStaff', 'fixedStaff', 'parentTimetableLane.lane', 'childTimetableLanes.lane'])

@@ -51,8 +51,6 @@ class NavigationPresenter
     public function shouldDefaultCollapseSidebar(): bool
     {
         return request()->routeIs('timetable.index')
-            || request()->routeIs('timetables.lane-timeline')
-            || request()->routeIs('timetables.staff-timeline')
             || request()->routeIs('logistics.timeline')
             || request()->routeIs('timetables.site-maps.*')
             || request()->routeIs('timetables.cone-maps.*')
@@ -90,9 +88,7 @@ class NavigationPresenter
 
     public function isTasksGroupActive(): bool
     {
-        return request()->routeIs('timetables.lane-timeline')
-            || request()->routeIs('lane-timeline.*')
-            || request()->routeIs('timetables.tasks.*')
+        return request()->routeIs('timetables.tasks.*')
             || request()->routeIs('timetable-tasks.*')
             || request()->routeIs('timetables.lanes.*')
             || request()->routeIs('timetable-lanes.*');
@@ -100,9 +96,8 @@ class NavigationPresenter
 
     public function isAssignmentsGroupActive(): bool
     {
-        return request()->routeIs('timetables.assignments')
-            || request()->routeIs('assignments.*')
-            || request()->routeIs('timetables.staff-timeline');
+        return request()->routeIs('timetables.assignments*')
+            || request()->routeIs('assignments.*');
     }
 
     public function isLogisticsGroupActive(): bool

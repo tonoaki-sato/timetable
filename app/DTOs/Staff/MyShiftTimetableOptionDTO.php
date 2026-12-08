@@ -12,7 +12,7 @@ readonly class MyShiftTimetableOptionDTO
         public string $weekdayLabel,
         public string $temporalStatus,
         public string $temporalLabel,
-        public int $assignmentCount,
+        public int $taskCount,
         public int $ledLaneCount,
         public bool $isSelected,
     ) {}

@@ -12,7 +12,7 @@ class NextTasksService
     public const int DEFAULT_LIMIT = 6;
 
     /**
-     * 現在（または指定日時）における次に控えるタスク状況を一括取得
+     * 現在（または指定日時）における次に控えるタスク状況を時刻ベースで一括取得
      */
     public function getCurrentContext(?Carbon $now = null, int $limit = self::DEFAULT_LIMIT): NextTasksContext
     {
@@ -23,7 +23,6 @@ class NextTasksService
         $timetable = Timetable::with([
             'tasks.timetableLane.lane',
             'tasks.timetableLane.leadStaff',
-            'tasks.assignments',
         ])
             ->whereDate('target_date', $todayStr)
             ->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")
@@ -44,7 +43,7 @@ class NextTasksService
 
         $allNextTasks = $timetable->tasks
             ->filter(function (TimetableTask $task) use ($currentTime): bool {
-                return $task->status === 'not_started' && $task->start_time > $currentTime;
+                return $task->start_time > $currentTime;
             })
             ->sort(function (TimetableTask $a, TimetableTask $b): int {
                 if ($a->start_time !== $b->start_time) {

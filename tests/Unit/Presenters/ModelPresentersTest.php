@@ -29,7 +29,6 @@ use App\Models\LogisticsOperationItem;
 use App\Models\OrganizationUnit;
 use App\Models\SiteBaseMap;
 use App\Models\Staff;
-use App\Models\TaskStaffAssignment;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
@@ -285,7 +284,7 @@ class ModelPresentersTest extends TestCase
         $this->assertSame('北川エリア', $boothsList[0]['area']);
     }
 
-    public function test_timetable_lane_task_assignment_and_lane_request_presenters(): void
+    public function test_timetable_lane_task_and_lane_request_presenters(): void
     {
         $timetable = Timetable::factory()->create([
             'target_date' => '2026-10-17',
@@ -317,18 +316,11 @@ class ModelPresentersTest extends TestCase
             'content' => 'ゲート前の混雑誘導',
         ]);
 
-        $assignment = TaskStaffAssignment::factory()->create([
-            'timetable_task_id' => $task->id,
-            'staff_id' => $fixedStaff->id,
-            'attendance_status' => 'assigned',
-        ]);
-
         $requestType = LaneRequestType::cases()[0];
         $requestStatus = LaneRequestStatus::cases()[0];
         $laneRequest = LaneRequest::create([
             'timetable_id' => $timetable->id,
             'timetable_lane_id' => $tLane->id,
-            'timetable_task_id' => $task->id,
             'requested_by_staff_id' => $leadStaff->id,
             'request_type' => $requestType->value,
             'requested_count' => 2,
@@ -342,7 +334,7 @@ class ModelPresentersTest extends TestCase
         $this->assertSame('スカイ（空）', $lane->presenter()->toModalPayload()['color_label']);
         $this->assertStringContainsString('sky', LanePresenter::timelineBadgeClassFor('sky'));
 
-        $tLane->load(['lane', 'leadStaff', 'fixedStaff', 'tasks', 'laneRequests.task', 'laneRequests.requestedByStaff']);
+        $tLane->load(['lane', 'leadStaff', 'fixedStaff', 'tasks', 'laneRequests.requestedByStaff']);
         $this->assertSame('宮永', $tLane->presenter()->leadShortName());
         $this->assertSame('（宮永さん）', $tLane->presenter()->pdfLeadSuffix());
         $this->assertSame('11:30', $tLane->presenter()->suggestedStartTime());
@@ -359,17 +351,13 @@ class ModelPresentersTest extends TestCase
         $this->assertArrayHasKey('lane_type', $tLanePayload);
         $this->assertArrayHasKey('lead_role_label', $tLanePayload);
 
-        $task->load(['timetableLane.lane', 'timetableLane.leadStaff', 'assignments']);
+        $task->load(['timetableLane.lane', 'timetableLane.leadStaff']);
         $this->assertSame('09:00〜11:30', $task->presenter()->timeRange());
         $this->assertSame('2名以上', $task->presenter()->requiredPeopleLabel());
         $this->assertSame('【2名以上】', $task->presenter()->matrixPeopleLabel());
         $this->assertSame('誘導班', $task->presenter()->laneNameLabel());
         $this->assertSame('🚩', $task->presenter()->laneIconLabel());
         $this->assertSame(route('timetable-tasks.update', $task), $task->presenter()->toModalPayload()['update_url']);
-
-        $assignment->load(['task.timetable', 'task.timetableLane.leadStaff', 'task.assignments']);
-        $this->assertSame('2026年10月17日（土）', $assignment->presenter()->dateHeaderLabel());
-        $this->assertTrue($assignment->presenter()->hasDetails());
 
         $this->assertSame($requestType->label(), $laneRequest->presenter()->typeLabel());
         $this->assertSame($requestStatus->label(), $laneRequest->presenter()->statusLabel());

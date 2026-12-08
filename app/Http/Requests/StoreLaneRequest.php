@@ -32,6 +32,7 @@ class StoreLaneRequest extends FormRequest
         $this->merge([
             'name' => is_string($name) ? trim($name) : $name,
             'lane_type' => (is_string($laneType) && trim($laneType) !== '') ? trim($laneType) : LaneType::FullDay->value,
+            'is_headquarters' => $this->boolean('is_headquarters'),
             'icon' => (is_string($icon) && trim($icon) === '') ? null : (is_string($icon) ? trim($icon) : $icon),
             'description' => (is_string($description) && trim($description) === '') ? null : $description,
             'is_active' => $this->has('is_active') ? $this->boolean('is_active') : true,
@@ -48,6 +49,7 @@ class StoreLaneRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:100', 'unique:lanes,name'],
             'lane_type' => ['required', 'string', Rule::in(LaneType::values())],
+            'is_headquarters' => ['sometimes', 'boolean'],
             'color' => ['required', 'string', Rule::in(array_keys(LanePresenter::COLOR_OPTIONS))],
             'icon' => ['nullable', 'string', 'max:50'],
             'description' => ['nullable', 'string', 'max:2000'],
@@ -65,6 +67,7 @@ class StoreLaneRequest extends FormRequest
         return [
             'name' => '班名',
             'lane_type' => '稼働区分',
+            'is_headquarters' => '本部（応援派遣元）設定',
             'color' => 'テーマカラー',
             'icon' => 'アイコン',
             'description' => '標準役割概要',

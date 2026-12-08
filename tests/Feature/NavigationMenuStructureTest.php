@@ -68,19 +68,19 @@ class NavigationMenuStructureTest extends TestCase
 
         $this->assertStringContainsString(route('timetable.index', ['timetable_id' => $this->timetable->id]), $sidebarHtml);
         $this->assertStringContainsString('当日進行表・帳票', $sidebarHtml);
-        $this->assertStringContainsString(route('timetables.lane-timeline', $this->timetable), $sidebarHtml);
+        $this->assertStringContainsString(route('timetables.tasks.index', $this->timetable), $sidebarHtml);
         $this->assertStringContainsString('タスク・担当班', $sidebarHtml);
         $this->assertStringContainsString(route('timetables.assignments', $this->timetable), $sidebarHtml);
-        $this->assertStringContainsString('人員配置', $sidebarHtml);
+        $this->assertStringContainsString('班別配置・応援', $sidebarHtml);
         $this->assertStringContainsString(route('logistics.index'), $sidebarHtml);
         $this->assertStringContainsString('搬入出管理', $sidebarHtml);
 
         $this->assertStringNotContainsString('当日スタッフ登録', $sidebarHtml);
         $this->assertStringNotContainsString(route('staff.create'), $sidebarHtml);
 
-        // ドメイングループ化されたコンテキストバー経由でスタッフタイムラインへアクセスでき、搬入出管理からタイムライン・逆引きへ遷移できること
+        // 班別配置・応援画面へ遷移でき、搬入出管理からタイムライン・逆引きへ遷移できること
         $assignRes = $this->actingAs($this->admin)->get(route('timetables.assignments', $this->timetable));
-        $assignRes->assertOk()->assertSee(route('timetables.staff-timeline', $this->timetable))->assertSee('スタッフタイムライン');
+        $assignRes->assertOk()->assertSee('班別固定配置・本部応援');
 
         $edition = FestivalEdition::factory()->create();
         $logisticsRes = $this->actingAs($this->admin)->get(route('logistics.index', ['festival_edition_id' => $edition->id]));
@@ -164,11 +164,11 @@ class NavigationMenuStructureTest extends TestCase
         $response->assertSee(route('timetable.index', ['timetable_id' => $this->timetable->id]));
         $response->assertSee('当日進行表・帳票');
 
-        $response->assertSee(route('timetables.lane-timeline', $this->timetable));
+        $response->assertSee(route('timetables.tasks.index', $this->timetable));
         $response->assertSee('タスク・担当班');
 
         $response->assertSee(route('timetables.assignments', $this->timetable));
-        $response->assertSee('人員配置');
+        $response->assertSee('班別配置・応援');
 
         $response->assertSee(route('logistics.index'));
         $response->assertSee('搬入出管理');
@@ -180,12 +180,12 @@ class NavigationMenuStructureTest extends TestCase
         $this->assertStringNotContainsString(route('schedules.index'), $sidebarMatches[0]);
         $this->assertStringNotContainsString('作業タスク台帳', $sidebarMatches[0]);
 
-        $laneTimelineRes = $this->actingAs($this->admin)->get(route('timetables.lane-timeline', $this->timetable));
-        $laneTimelineRes->assertOk()
+        $tasksRes = $this->actingAs($this->admin)->get(route('timetables.tasks.index', $this->timetable));
+        $tasksRes->assertOk()
             ->assertSee(route('timetables.lanes.index', $this->timetable))
             ->assertSee('担当班編成')
             ->assertSee(route('timetables.tasks.index', $this->timetable))
-            ->assertSee('タスク一覧');
+            ->assertSee('タスク管理');
     }
 
     /**
@@ -291,7 +291,7 @@ class NavigationMenuStructureTest extends TestCase
         $routesToTest = [
             route('dashboard'),
             route('timetable.index', ['timetable_id' => $this->timetable->id]),
-            route('timetables.staff-timeline', $this->timetable),
+            route('timetables.tasks.index', $this->timetable),
             route('staff.create'),
             route('logistics.index'),
             route('logistics.timeline'),

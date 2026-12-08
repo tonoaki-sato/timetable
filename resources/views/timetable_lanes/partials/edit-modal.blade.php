@@ -65,7 +65,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
                 <div class="font-bold text-slate-700">📌 固定スタッフ</div>
                 <span id="edit-fixed-staff-time-slot-note" class="hidden text-[11px] text-amber-700 font-medium">
-                    ※個別時間帯担当はタスク単位アサインが基本です
+                    ※時間割班は固定メンバーなし（必要人員は当日の各班リーダー判断で充当）
                 </span>
             </div>
             <div id="edit-fixed-staff-list" class="max-h-44 overflow-y-auto border border-slate-200 rounded-xl p-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5 bg-slate-50/50">

@@ -24,7 +24,6 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LaneController;
 use App\Http\Controllers\LanePrintController;
 use App\Http\Controllers\LaneRequestController;
-use App\Http\Controllers\LaneTimelineController;
 use App\Http\Controllers\LayoutAreaController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\LocationTypeController;
@@ -46,13 +45,11 @@ use App\Http\Controllers\StaffCsvController;
 use App\Http\Controllers\StaffJoinController;
 use App\Http\Controllers\StaffPrintController;
 use App\Http\Controllers\StaffShiftController;
-use App\Http\Controllers\StaffTimelineController;
 use App\Http\Controllers\TimetableAssignmentWorkspaceController;
 use App\Http\Controllers\TimetableController;
 use App\Http\Controllers\TimetableLaneController;
 use App\Http\Controllers\TimetableMatrixController;
 use App\Http\Controllers\TimetablePrintController;
-use App\Http\Controllers\TimetableTaskAssignmentController;
 use App\Http\Controllers\TimetableTaskController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VendorController;
@@ -80,8 +77,6 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::get('/my/shift/{token}', [StaffShiftController::class, 'show'])->name('staff.myshift');
     Route::get('/my/shift/{token}/ics', [StaffShiftController::class, 'exportIcs'])->name('staff.myshift.ics');
     Route::post('/my/shift/{token}/checkin', [StaffShiftController::class, 'checkIn'])->name('staff.myshift.checkin');
-    Route::post('/my/shift/{token}/assignments/{assignment}/status', [StaffShiftController::class, 'updateAssignmentStatus'])->name('staff.myshift.assignment-status');
-    Route::post('/my/shift/{token}/tasks/{task}/status', [StaffShiftController::class, 'updateLaneTaskStatus'])->name('staff.myshift.lane-task-status');
     Route::post('/my/shift/{token}/timetable-lanes/{timetableLane}/requests', [StaffShiftController::class, 'storeLaneRequest'])->name('staff.myshift.lane-requests.store');
 });
 
@@ -136,14 +131,15 @@ Route::middleware('auth')->group(function () {
     Route::put('features/{featureKey}', [FeatureSettingController::class, 'update'])->name('feature-settings.update');
     Route::patch('features/{featureKey}/toggle', [FeatureSettingController::class, 'toggle'])->name('feature-settings.toggle');
 
-    // タイムテーブル基本運行日リソースルート & 帳票印刷
+    // タイムテーブル基本運行日リソースルート & 帳票印刷 & 班別配置・応援派遣
     Route::get('/assignments', [TimetableAssignmentWorkspaceController::class, 'redirect'])->name('assignments.index');
     Route::get('timetables/{timetable}/assignments', [TimetableAssignmentWorkspaceController::class, 'index'])->name('timetables.assignments');
+    Route::post('timetables/{timetable}/assignments/fixed-staff', [TimetableAssignmentWorkspaceController::class, 'attachFixedStaff'])->name('timetables.assignments.fixed-staff.store');
+    Route::delete('timetables/{timetable}/assignments/fixed-staff/{timetableLane}/{staff}', [TimetableAssignmentWorkspaceController::class, 'detachFixedStaff'])->name('timetables.assignments.fixed-staff.destroy');
+    Route::post('timetables/{timetable}/assignments/dispatches', [TimetableAssignmentWorkspaceController::class, 'storeDispatch'])->name('timetables.assignments.dispatches.store');
+    Route::patch('timetables/{timetable}/assignments/dispatches/{dispatch}/return', [TimetableAssignmentWorkspaceController::class, 'returnDispatch'])->name('timetables.assignments.dispatches.return');
     Route::get('timetables/{timetable}/print-assignments', [TimetablePrintController::class, 'printAssignments'])->name('timetables.print-assignments');
     Route::get('timetables/{timetable}/print-matrix', [TimetablePrintController::class, 'printMatrix'])->name('timetables.print-matrix');
-    Route::get('/lane-timeline', [LaneTimelineController::class, 'redirect'])->name('lane-timeline.index');
-    Route::get('timetables/{timetable}/lane-timeline', [LaneTimelineController::class, 'index'])->name('timetables.lane-timeline');
-    Route::get('timetables/{timetable}/staff-timeline', [StaffTimelineController::class, 'index'])->name('timetables.staff-timeline');
     Route::get('timetables/{timetable}/tasks', [TimetableTaskController::class, 'indexByTimetable'])->name('timetables.tasks.index');
     Route::resource('timetables', TimetableController::class)->except(['create', 'edit']);
 
@@ -169,15 +165,6 @@ Route::middleware('auth')->group(function () {
     Route::resource('timetable-tasks', TimetableTaskController::class)
         ->parameters(['timetable-tasks' => 'task'])
         ->only(['index', 'store', 'update', 'destroy']);
-
-    // スタッフアサイン・出欠管理
-    Route::get('timetable-tasks/{task}/assign-modal-data', [TimetableTaskAssignmentController::class, 'getAssignModalData'])->name('timetable-tasks.assign-modal-data');
-    Route::post('timetable-tasks/{task}/assign', [TimetableTaskAssignmentController::class, 'assignStaff'])->name('timetable-tasks.assign');
-    Route::post('timetable-tasks/{task}/assign-bulk', [TimetableTaskAssignmentController::class, 'bulkAssignStaff'])->name('timetable-tasks.assign-bulk');
-    Route::post('timetable-tasks/{task}/assign-lane-pool', [TimetableTaskAssignmentController::class, 'assignLanePool'])->name('timetable-tasks.assign-lane-pool');
-    Route::post('timetable-tasks/{task}/swap-staff', [TimetableTaskAssignmentController::class, 'swapStaff'])->name('timetable-tasks.swap-staff');
-    Route::delete('timetable-tasks/{task}/staff/{staff}', [TimetableTaskAssignmentController::class, 'removeStaff'])->name('timetable-tasks.remove-staff');
-    Route::patch('timetable-tasks/{task}/assignments/{assignment}', [TimetableTaskAssignmentController::class, 'updateAttendance'])->name('timetable-tasks.update-attendance');
 
     // 自身のプロフィールへのショートカット
     Route::get('/profile', [UserController::class, 'profile'])->name('profile');

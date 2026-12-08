@@ -153,13 +153,13 @@ $currentUri = request()->getRequestUri();
                         <span class="text-base shrink-0">⏱️</span>
                         <span class="font-bold truncate">当日進行表・帳票</span>
                     </a>
-                    <a href="{{ route('timetables.lane-timeline', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
-                        <span class="text-base shrink-0">📊</span>
+                    <a href="{{ route('timetables.tasks.index', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
+                        <span class="text-base shrink-0">📝</span>
                         <span class="font-bold truncate">タスク・担当班</span>
                     </a>
                     <a href="{{ route('timetables.assignments', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">🧑‍🤝‍🧑</span>
-                        <span class="font-bold truncate">人員配置</span>
+                        <span class="font-bold truncate">班別配置・応援</span>
                     </a>
                     @else
                     <div class="col-span-2 p-2 bg-slate-800/40 rounded-xl text-slate-500 opacity-60 cursor-not-allowed">

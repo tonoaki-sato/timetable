@@ -3,7 +3,7 @@
 namespace App\Actions\Staff;
 
 use App\Models\Staff;
-use App\Models\TaskStaffAssignment;
+use App\Models\TimetableTask;
 use App\Services\IcsGeneratorService;
 use App\Services\StaffShiftViewService;
 use Illuminate\Http\Response;
@@ -16,17 +16,16 @@ class ExportStaffShiftIcsAction
     ) {}
 
     /**
-     * スタッフの割り当てシフト一覧を .ics レスポンスとして生成
+     * スタッフ所属班・応援先班のスケジュール一覧を .ics レスポンスとして生成
      */
     public function execute(Staff $staff, ?string $timetableFilter = null): Response
     {
         $viewData = $this->shiftViewService->getMyShiftViewData($staff, $timetableFilter);
 
-        $events = $viewData->assignments
-            ->filter(fn (TaskStaffAssignment $assignment): bool => $assignment->task?->timetable?->target_date !== null)
-            ->map(function (TaskStaffAssignment $assignment) use ($staff): array {
-                $task = $assignment->task;
-                $timetable = $task->timetable;
+        $events = $viewData->tasks
+            ->filter(fn (TimetableTask $task): bool => ($task->timetableLane?->timetable?->target_date ?? $task->timetable?->target_date) !== null)
+            ->map(function (TimetableTask $task) use ($staff): array {
+                $timetable = $task->timetableLane?->timetable ?? $task->timetable;
                 $laneName = $task->timetableLane?->name;
 
                 $summary = $laneName
@@ -37,9 +36,7 @@ class ExportStaffShiftIcsAction
                 if ($timetable->name) {
                     $descLines[] = "運行日: {$timetable->name}";
                 }
-                if ($assignment->role_description) {
-                    $descLines[] = "役割: {$assignment->role_description}";
-                }
+                $descLines[] = '必要人員: '.$task->presenter()->requiredPeopleLabel();
                 if ($task->content) {
                     $descLines[] = $task->content;
                 }

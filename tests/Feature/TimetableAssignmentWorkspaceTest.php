@@ -6,6 +6,7 @@ use App\Models\Lane;
 use App\Models\Staff;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
+use App\Models\TimetableLaneDispatch;
 use App\Models\TimetableTask;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -19,7 +20,9 @@ class TimetableAssignmentWorkspaceTest extends TestCase
 
     protected Timetable $timetable;
 
-    protected TimetableLane $lane;
+    protected TimetableLane $hqLane;
+
+    protected TimetableLane $guardLane;
 
     protected function setUp(): void
     {
@@ -33,12 +36,21 @@ class TimetableAssignmentWorkspaceTest extends TestCase
             'target_date' => '2026-10-25',
             'status' => 'active',
         ]);
-        $masterLane = Lane::factory()->create([
-            'name' => '本部巡回班',
+
+        $hqMaster = Lane::factory()->headquarters()->create([
+            'name' => '本部',
         ]);
-        $this->lane = TimetableLane::factory()->create([
+        $this->hqLane = TimetableLane::factory()->create([
             'timetable_id' => $this->timetable->id,
-            'lane_id' => $masterLane->id,
+            'lane_id' => $hqMaster->id,
+        ]);
+
+        $guardMaster = Lane::factory()->create([
+            'name' => '警備誘導班',
+        ]);
+        $this->guardLane = TimetableLane::factory()->create([
+            'timetable_id' => $this->timetable->id,
+            'lane_id' => $guardMaster->id,
         ]);
     }
 
@@ -52,61 +64,56 @@ class TimetableAssignmentWorkspaceTest extends TestCase
     }
 
     /**
-     * ログインユーザーは人員アサインワークスペース画面を正常に閲覧できること
+     * ログインユーザーは班別固定配置・本部応援ワークスペースを正常に閲覧できること（Strict CSP & Vite検証含む）
      */
     public function test_authenticated_user_can_view_assignment_workspace(): void
     {
-        $staff1 = Staff::factory()->create(['name' => '佐藤 太郎', 'is_active' => true]);
-        $staff2 = Staff::factory()->create(['name' => '鈴木 一郎', 'is_active' => true]);
+        $hqMember = Staff::factory()->create(['name' => '佐藤 太郎', 'is_active' => true]);
+        $guardMember = Staff::factory()->create(['name' => '鈴木 一郎', 'is_active' => true]);
+        $unassigned = Staff::factory()->create(['name' => '高橋 花子', 'is_active' => true]);
 
-        // 不足タスク
-        $task1 = TimetableTask::factory()->create([
+        $this->hqLane->fixedStaff()->attach($hqMember->id);
+        $this->guardLane->fixedStaff()->attach($guardMember->id);
+
+        TimetableTask::factory()->create([
             'timetable_id' => $this->timetable->id,
-            'timetable_lane_id' => $this->lane->id,
+            'timetable_lane_id' => $this->guardLane->id,
             'title' => '東口警戒巡回',
             'required_people_count' => 3,
+            'is_at_least' => true,
         ]);
 
-        // 充足タスク
-        $task2 = TimetableTask::factory()->create([
+        TimetableLaneDispatch::create([
             'timetable_id' => $this->timetable->id,
-            'timetable_lane_id' => $this->lane->id,
-            'title' => '朝礼ミーティング',
-            'required_people_count' => 1,
-        ]);
-        $task2->assignments()->create([
-            'staff_id' => $staff1->id,
-            'role_description' => '班長',
-            'attendance_status' => 'assigned',
+            'source_timetable_lane_id' => $this->hqLane->id,
+            'target_timetable_lane_id' => $this->guardLane->id,
+            'staff_id' => $hqMember->id,
+            'status' => 'dispatched',
+            'dispatched_at' => now(),
+            'notes' => '午前ピーク応援',
         ]);
 
         $response = $this->actingAs($this->user)->get(route('timetables.assignments', $this->timetable));
 
         $response->assertOk();
         $response->assertViewIs('timetables.assignments.index');
-        $response->assertSee('人員配置');
-        $response->assertDontSee('Step 4 人員アサイン');
-        $response->assertSee('東口警戒巡回');
-        $response->assertSee('朝礼ミーティング');
-        $response->assertSee('本部巡回班');
+        $response->assertSee('班別固定配置・本部応援');
+        $response->assertSee('本部');
+        $response->assertSee('警備誘導班');
+        $response->assertSee($hqMember->name);
+        $response->assertSee($guardMember->name);
+        $response->assertSee($unassigned->name);
+        $response->assertSee('午前ピーク応援');
 
-        // ビューデータのサマリー検証
-        $response->assertViewHas('totalTasks', 2);
-        $response->assertViewHas('satisfiedTasks', 1);
-        $response->assertViewHas('shortageTasks', 1);
-        $response->assertViewHas('totalRequired', 4);
-        $response->assertViewHas('totalAssigned', 1);
+        $response->assertViewHas('totalAssignedUniqueStaffCount', 2);
+        $response->assertViewHas('unassignedStaffCount', 1);
+        $response->assertViewHas('activeDispatchCount', 1);
+        $response->assertViewHas('initialTab', 'dispatch');
 
-        // 未充足タスクが初期選択されていること
-        $response->assertViewHas('initialTaskId', $task1->id);
-
-        // 画面専用Viteスクリプト・ワークスペースDOM・リアルタイムサマリー属性・CSP準拠の検証
         $response->assertSee('timetable-assignments', false);
-        $response->assertSee('id="assignment-workspace"', false);
-        $response->assertSee('data-assigned-count="', false);
-        $response->assertSee('id="btn-submit-bulk-assign"', false);
-        $response->assertSee('id="assign-btn-count"', false);
-        $response->assertSee('id="summary-total-assigned"', false);
+        $response->assertSee('id="assignments-workspace"', false);
+        $response->assertSee('id="tab-panel-fixed"', false);
+        $response->assertSee('id="tab-panel-dispatch"', false);
 
         $html = (string) $response->getContent();
         $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*(?:\bsrc=|\bnonce=))[^>]*>/i', $html);
@@ -115,30 +122,23 @@ class TimetableAssignmentWorkspaceTest extends TestCase
     }
 
     /**
-     * クエリパラメータで特定のtask_idを指定した場合、そのタスクが初期選択されること
+     * クエリパラメータで tab=fixed / tab=dispatch を指定した場合に初期タブへ反映されること
      */
-    public function test_initial_task_can_be_specified_via_query_param(): void
+    public function test_initial_tab_can_be_specified_via_query_param(): void
     {
-        $task1 = TimetableTask::factory()->create([
-            'timetable_id' => $this->timetable->id,
-            'timetable_lane_id' => $this->lane->id,
-            'title' => 'タスク1',
-            'required_people_count' => 2,
-        ]);
-        $task2 = TimetableTask::factory()->create([
-            'timetable_id' => $this->timetable->id,
-            'timetable_lane_id' => $this->lane->id,
-            'title' => 'タスク2',
-            'required_people_count' => 2,
-        ]);
-
-        $response = $this->actingAs($this->user)->get(route('timetables.assignments', [
+        $responseFixed = $this->actingAs($this->user)->get(route('timetables.assignments', [
             $this->timetable,
-            'task_id' => $task2->id,
+            'tab' => 'fixed',
         ]));
+        $responseFixed->assertOk();
+        $responseFixed->assertViewHas('initialTab', 'fixed');
 
-        $response->assertOk();
-        $response->assertViewHas('initialTaskId', $task2->id);
+        $responseDispatch = $this->actingAs($this->user)->get(route('timetables.assignments', [
+            $this->timetable,
+            'tab' => 'dispatch',
+        ]));
+        $responseDispatch->assertOk();
+        $responseDispatch->assertViewHas('initialTab', 'dispatch');
     }
 
     /**
@@ -156,21 +156,18 @@ class TimetableAssignmentWorkspaceTest extends TestCase
     }
 
     /**
-     * /assignments（assignments.index）がアクティブな運行日または指定運行日の人員事前配置へリダイレクトされること
+     * /assignments（assignments.index）がアクティブな運行日または指定運行日の班別配置ワークスペースへリダイレクトされること
      */
     public function test_assignments_index_redirects_appropriately(): void
     {
-        // 1. timetable_id パラメータ指定時
         $this->actingAs($this->user)
             ->get(route('assignments.index', ['timetable_id' => $this->timetable->id]))
             ->assertRedirect(route('timetables.assignments', $this->timetable));
 
-        // 2. timetable_id パラメータなし（アクティブ運行日へリダイレクト）
         $this->actingAs($this->user)
             ->get(route('assignments.index'))
             ->assertRedirect(route('timetables.assignments', $this->timetable));
 
-        // 3. 運行日程が0件の場合は timetables.index へリダイレクト
         Timetable::query()->delete();
         $this->actingAs($this->user)
             ->get(route('assignments.index'))

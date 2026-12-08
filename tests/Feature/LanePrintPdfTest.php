@@ -104,10 +104,6 @@ class LanePrintPdfTest extends TestCase
             'name' => '田中 固定スタッフ',
             'affiliation' => 'ボランティアB',
         ]);
-        $taskStaff = Staff::factory()->create([
-            'name' => '鈴木 アサインスタッフ',
-            'affiliation' => '青年会',
-        ]);
 
         $master1 = Lane::factory()->fullDay()->create([
             'name' => '本陣',
@@ -135,13 +131,10 @@ class LanePrintPdfTest extends TestCase
             'display_order' => 20,
         ]);
 
-        $task = TimetableTask::factory()->create([
+        TimetableTask::factory()->create([
             'timetable_id' => $timetable->id,
             'timetable_lane_id' => $lane1->id,
             'title' => '朝礼準備',
-        ]);
-        $task->assignments()->create([
-            'staff_id' => $taskStaff->id,
         ]);
 
         /** @var DownloadLanesPdfAction $action */
@@ -167,9 +160,8 @@ class LanePrintPdfTest extends TestCase
         $this->assertTrue($firstRow->hasLead);
         $this->assertSame('高橋 リーダー', $firstRow->leadName);
         $this->assertSame('町内会A', $firstRow->leadAffiliation);
-        // 班長以外の固定スタッフおよびタスクアサインスタッフが含まれていること
+        // 班長以外の固定スタッフが含まれていること
         $this->assertContains('田中 固定スタッフ', $firstRow->assignedStaffNames);
-        $this->assertContains('鈴木 アサインスタッフ', $firstRow->assignedStaffNames);
         $this->assertNotContains('高橋 リーダー', $firstRow->assignedStaffNames);
 
         $secondRow = $printData->rows[1];
@@ -203,7 +195,6 @@ class LanePrintPdfTest extends TestCase
         $this->assertStringContainsString('高橋 リーダー', $renderedHtml);
         $this->assertStringContainsString('主要スタッフ', $renderedHtml);
         $this->assertStringContainsString('田中 固定スタッフ', $renderedHtml);
-        $this->assertStringContainsString('鈴木 アサインスタッフ', $renderedHtml);
         $this->assertStringContainsString('本部運営および総合案内', $renderedHtml);
         $this->assertStringContainsString('ステカン', $renderedHtml);
         $this->assertStringContainsString('1-1', $renderedHtml);

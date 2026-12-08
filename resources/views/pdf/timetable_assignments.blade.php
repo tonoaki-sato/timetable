@@ -50,7 +50,7 @@
             size: A4 landscape;
             margin: 8mm 10mm;
         }
-        *, body, table, th, td, h1, h2, h3, div, span, strong, b, p {
+        body, table, th, td, h1, h2, h3, div, span, strong, b, p {
             font-family: 'JapaneseFont', sans-serif !important;
             box-sizing: border-box;
             margin: 0;
@@ -59,8 +59,8 @@
         body {
             font-family: 'JapaneseFont', sans-serif;
             color: #0f172a;
-            font-size: 10px;
-            line-height: 1.3;
+            font-size: 9.5px;
+            line-height: 1.35;
         }
         .header-table {
             width: 100%;
@@ -69,51 +69,34 @@
             margin-bottom: 8px;
         }
         .header-title {
-            font-size: 15px;
+            font-size: 14px;
             font-weight: bold;
             color: #0f172a;
         }
         .header-meta {
-            font-size: 9px;
+            font-size: 8.5px;
             color: #475569;
             margin-top: 2px;
         }
         .header-stats {
             text-align: right;
-            font-size: 9.5px;
+            font-size: 9px;
             color: #334155;
             vertical-align: bottom;
         }
         .stat-badge {
+            display: inline-block;
             background-color: #f1f5f9;
             border: 1px solid #cbd5e1;
             padding: 2px 6px;
             border-radius: 3px;
             font-weight: bold;
-        }
-        .lane-section {
-            margin-bottom: 12px;
-            page-break-inside: avoid;
-        }
-        .lane-header-table {
-            width: 100%;
-            background-color: #f8fafc;
-            border: 1px solid #cbd5e1;
-            border-bottom: none;
-            padding: 4px 8px;
-            font-weight: bold;
-            font-size: 11px;
-            color: #1e293b;
-        }
-        .lane-lead {
-            text-align: right;
-            font-size: 9.5px;
-            color: #475569;
+            margin-left: 4px;
         }
         .assignment-table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 9px;
+            font-size: 8.5px;
         }
         .assignment-table th {
             background-color: #f1f5f9;
@@ -121,41 +104,67 @@
             padding: 4px 6px;
             text-align: left;
             font-weight: bold;
-            color: #334155;
+            color: #1e293b;
         }
         .assignment-table td {
             border: 1px solid #cbd5e1;
             padding: 4px 6px;
             vertical-align: top;
         }
-        .col-time {
-            width: 11%;
-            white-space: nowrap;
+        .row-child {
+            background-color: #fafafa;
         }
-        .col-task {
-            width: 25%;
-        }
-        .col-count {
-            width: 10%;
+        .col-no {
+            width: 6%;
             text-align: center;
+            font-weight: bold;
             white-space: nowrap;
         }
-        .col-staff {
-            width: 38%;
+        .col-lane {
+            width: 22%;
+        }
+        .col-lead {
+            width: 13%;
+        }
+        .col-fixed {
+            width: 31%;
+        }
+        .col-dispatch {
+            width: 16%;
         }
         .col-notes {
-            width: 16%;
-            color: #64748b;
-            font-size: 8.5px;
+            width: 12%;
+            color: #475569;
+            font-size: 8px;
         }
-        .task-title {
+        .lane-name {
             font-weight: bold;
+            font-size: 9.5px;
             color: #0f172a;
         }
-        .task-location {
-            font-size: 8px;
+        .child-prefix {
             color: #64748b;
-            margin-top: 1px;
+            margin-right: 3px;
+        }
+        .badge-hq {
+            display: inline-block;
+            background-color: #4f46e5;
+            color: #ffffff;
+            font-size: 7.5px;
+            font-weight: bold;
+            padding: 0.5px 4px;
+            border-radius: 3px;
+            margin-left: 3px;
+        }
+        .badge-type {
+            display: inline-block;
+            background-color: #f1f5f9;
+            border: 0.6px solid #cbd5e1;
+            color: #334155;
+            font-size: 7.5px;
+            padding: 0.5px 4px;
+            border-radius: 3px;
+            margin-top: 2px;
         }
         .staff-tag {
             display: inline-block;
@@ -164,118 +173,144 @@
             border-radius: 3px;
             padding: 1px 4px;
             margin: 1px 2px 1px 0;
-            font-size: 8.5px;
+            font-size: 8px;
             white-space: nowrap;
         }
-        .staff-role {
-            color: #64748b;
-            font-size: 7.5px;
+        .staff-tag-away {
+            background-color: #fffbeb;
+            border-color: #fcd34d;
+            color: #92400e;
         }
-        .count-shortage {
-            color: #dc2626;
-            font-weight: bold;
+        .dispatch-tag {
+            display: inline-block;
+            background-color: #eef2ff;
+            border: 1px solid #c7d2fe;
+            color: #3730a3;
+            border-radius: 3px;
+            padding: 1px 4px;
+            margin: 1px 2px 1px 0;
+            font-size: 8px;
         }
-        .count-ok {
-            color: #16a34a;
-            font-weight: bold;
-        }
-        .empty-task-row {
-            text-align: center;
+        .muted-note {
             color: #94a3b8;
-            padding: 10px !important;
-            font-style: italic;
+            font-size: 8px;
+        }
+        .empty-notice {
+            text-align: center;
+            padding: 28px;
+            color: #64748b;
         }
     </style>
 </head>
 <body>
-    <!-- ヘッダー -->
     <table class="header-table">
         <tr>
             <td>
-                <div class="header-title">まつり運行 人員配置一覧表</div>
+                <div class="header-title">まつり運行 班別人員配置・応援一覧表</div>
                 <div class="header-meta">
                     運行枠: <strong>{{ $timetable->name }}</strong> ｜
-                    運行日: <strong>{{ $timetable->target_date?->format('Y年m月d日') }}</strong> ｜
+                    運行日: <strong>{{ $timetable->target_date?->format('Y年m月d日') ?? '-' }}</strong> ｜
                     出力日時: {{ now()->format('Y/m/d H:i') }}
                 </div>
             </td>
             <td class="header-stats">
-                全体人員状況:
-                <span class="stat-badge">
-                    配置: <strong>{{ $totalAssigned }}名</strong> / 必要: <strong>{{ $totalRequired }}名</strong>
-                </span>
+                <span class="stat-badge">担当班: {{ $totalLanesCount }}班</span>
+                <span class="stat-badge">固定配置: {{ $totalUniqueStaffCount }}名</span>
+                <span class="stat-badge">本部応援中: {{ $activeDispatchesCount }}名</span>
             </td>
         </tr>
     </table>
 
-    <!-- 担当班別セクション -->
-    @forelse($timetable->timetableLanes as $lane)
-    <div class="lane-section">
-        <table class="lane-header-table">
-            <tr>
-                <td>【班】{{ $lane->name }}</td>
-                <td class="lane-lead">
-                    班リーダー: <strong>{{ $lane->leadStaff?->name ?: '未指名' }}</strong>
-                </td>
-            </tr>
-        </table>
-
+    @if(empty($rows))
+        <div class="empty-notice">
+            担当班が未登録です。「担当班設定」より担当班を登録してください。
+        </div>
+    @else
         <table class="assignment-table">
             <thead>
                 <tr>
-                    <th class="col-time">時間帯</th>
-                    <th class="col-task">タスク名・場所</th>
-                    <th class="col-count">必要 / 配置</th>
-                    <th class="col-staff">配置スタッフ (出欠確認 [ ])</th>
-                    <th class="col-notes">特記事項</th>
+                    <th class="col-no">No.</th>
+                    <th class="col-lane">担当班・区分</th>
+                    <th class="col-lead">班長 / 主担当</th>
+                    <th class="col-fixed">固定配置メンバー（出欠 [ ]）</th>
+                    <th class="col-dispatch">本部応援・一時派遣</th>
+                    <th class="col-notes">運用メモ</th>
                 </tr>
             </thead>
             <tbody>
-                @forelse($lane->tasks as $task)
-                <tr>
-                    <td class="col-time">
-                        {{ substr($task->start_time, 0, 5) }}〜{{ substr($task->end_time, 0, 5) }}
-                    </td>
-                    <td class="col-task">
-                        <div class="task-title">[{{ $task->presenter()->taskTypeShortLabel() }}] {{ $task->title }}</div>
-                        @if($task->location)
-                        <div class="task-location">[場所] {{ $task->location }}</div>
-                        @endif
-                    </td>
-                    <td class="col-count">
-                        <span class="{{ $task->assigned_count < $task->required_people_count ? 'count-shortage' : 'count-ok' }}">
-                            {{ $task->required_people_count }}名 / {{ $task->assigned_count }}名
-                        </span>
-                    </td>
-                    <td class="col-staff">
-                        @forelse($task->assignments as $assignment)
-                        <span class="staff-tag">
-                            [ ] {{ $assignment->staff->name }}
-                            @if($assignment->role_description)
-                            <span class="staff-role">({{ $assignment->role_description }})</span>
+                @foreach($rows as $row)
+                    @php
+                        /** @var \App\Models\TimetableLane $lane */
+                        $lane = $row['lane'];
+                        $isChild = $row['is_child'];
+                        $fixedMembers = $row['fixed_members'];
+                        $incomingDispatches = $row['incoming_dispatches'];
+                        $outgoingDispatches = $row['outgoing_dispatches'];
+                    @endphp
+                    <tr class="{{ $isChild ? 'row-child' : '' }}">
+                        <td class="col-no">{{ $row['order_label'] }}</td>
+                        <td class="col-lane">
+                            <div class="lane-name">
+                                @if($isChild)
+                                    <span class="child-prefix">└</span>
+                                @endif
+                                {{ $lane->lane?->name ?? $lane->name }}
+                                @if($lane->isHeadquarters())
+                                    <span class="badge-hq">本部</span>
+                                @endif
+                            </div>
+                            <div>
+                                <span class="badge-type">{{ $lane->isTimeSlot() ? '時間割班' : '終日班' }}</span>
+                            </div>
+                        </td>
+                        <td class="col-lead">
+                            <div style="font-size: 7.5px; color: #64748b;">{{ $lane->leadRoleLabel() }}</div>
+                            <strong>{{ $lane->leadStaff?->name ?: '未設定' }}</strong>
+                        </td>
+                        <td class="col-fixed">
+                            @if($lane->isTimeSlot())
+                                <span class="muted-note">時間割班（当日班長判断で充当）</span>
+                            @elseif($fixedMembers->isEmpty())
+                                <span class="muted-note">（固定メンバー未配置）</span>
+                            @else
+                                @foreach($fixedMembers as $member)
+                                    @php
+                                        $isDispatchedOut = in_array($member->id, $activeDispatchedStaffIds, true);
+                                    @endphp
+                                    <span class="staff-tag {{ $isDispatchedOut ? 'staff-tag-away' : '' }}">
+                                        [ ] {{ $member->name }}{{ $isDispatchedOut ? ' (応援中)' : '' }}
+                                    </span>
+                                @endforeach
                             @endif
-                        </span>
-                        @empty
-                        <span style="color: #94a3b8; font-size: 8px;">（配置スタッフなし）</span>
-                        @endforelse
-                    </td>
-                    <td class="col-notes">
-                        {{ $task->notes ?: 'ー' }}
-                    </td>
-                </tr>
-                @empty
-                <tr>
-                    <td colspan="5" class="empty-task-row">この班に登録された作業タスクはありません。</td>
-                </tr>
-                @endforelse
+                        </td>
+                        <td class="col-dispatch">
+                            @if($incomingDispatches->isNotEmpty())
+                                <div style="font-size: 7.5px; color: #4338ca; font-weight: bold; margin-bottom: 1px;">受入応援:</div>
+                                @foreach($incomingDispatches as $dispatch)
+                                    <span class="dispatch-tag">
+                                        [ ] {{ $dispatch->staff?->name }}
+                                    </span>
+                                @endforeach
+                            @endif
+                            @if($outgoingDispatches->isNotEmpty())
+                                <div style="font-size: 7.5px; color: #92400e; font-weight: bold; margin-top: 2px;">派遣中:</div>
+                                @foreach($outgoingDispatches as $dispatch)
+                                    <div style="font-size: 7.5px; color: #92400e;">
+                                        ・{{ $dispatch->staff?->name }} → {{ $dispatch->targetTimetableLane?->lane?->name }}
+                                    </div>
+                                @endforeach
+                            @endif
+                            @if($incomingDispatches->isEmpty() && $outgoingDispatches->isEmpty())
+                                <span class="muted-note">-</span>
+                            @endif
+                        </td>
+                        <td class="col-notes">
+                            {{ $lane->notes ?: 'ー' }}
+                        </td>
+                    </tr>
+                @endforeach
             </tbody>
         </table>
-    </div>
-    @empty
-    <div style="text-align: center; padding: 40px; color: #64748b;">
-        <p>担当班が未登録です。「担当班管理」より班および作業タスクを登録してください。</p>
-    </div>
-    @endforelse
+    @endif
 </body>
 </html>
-

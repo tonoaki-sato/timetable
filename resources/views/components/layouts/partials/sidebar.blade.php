@@ -54,15 +54,15 @@
                             <span class="sidebar-label w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
                         @endif
                     </a>
-                    <a href="{{ route('timetables.lane-timeline', $selectedTimetable) }}" title="タスク・担当班（班別タイムライン／一覧／編成）"
+                    <a href="{{ route('timetables.tasks.index', $selectedTimetable) }}" title="タスク・担当班（一覧／編成）"
                         class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isTasksGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                        <span class="text-base shrink-0">📊</span>
+                        <span class="text-base shrink-0">📝</span>
                         <span class="sidebar-label truncate">タスク・担当班</span>
                     </a>
-                    <a href="{{ route('timetables.assignments', $selectedTimetable) }}" title="人員配置（タスク別配置／スタッフタイムライン）"
+                    <a href="{{ route('timetables.assignments', $selectedTimetable) }}" title="班別固定配置・本部応援管理"
                         class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isAssignmentsGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                         <span class="text-base shrink-0">🧑‍🤝‍🧑</span>
-                        <span class="sidebar-label truncate">人員配置</span>
+                        <span class="sidebar-label truncate">班別配置・応援</span>
                     </a>
                 @else
                     <div class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-slate-500 opacity-50 cursor-not-allowed" title="運行日程の登録が必要です">

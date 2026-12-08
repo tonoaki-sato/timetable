@@ -20,9 +20,9 @@ use App\Models\SiteBaseMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Staff;
 use App\Models\StaffCheckIn;
-use App\Models\TaskStaffAssignment;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
+use App\Models\TimetableLaneDispatch;
 use App\Models\TimetableTask;
 use App\Models\User;
 use App\Models\Vendor;
@@ -77,8 +77,13 @@ class TimetableCloneTest extends TestCase
 
         $leadStaff = Staff::factory()->create(['name' => '山田 班長', 'is_active' => true]);
         $fixedStaff = Staff::factory()->create(['name' => '佐藤 固定', 'is_active' => true]);
-        $assignStaff = Staff::factory()->create(['name' => '鈴木 配置', 'is_active' => true]);
-        $absentStaff = Staff::factory()->create(['name' => '高橋 欠席', 'is_active' => true]);
+
+        $hqMaster = Lane::factory()->headquarters()->create(['name' => '本部班']);
+        $hqLane = TimetableLane::factory()->create([
+            'timetable_id' => $sourceTimetable->id,
+            'lane_id' => $hqMaster->id,
+            'display_order' => 5,
+        ]);
 
         $masterLane = Lane::factory()->create([
             'name' => 'カラーコーン班',
@@ -100,19 +105,16 @@ class TimetableCloneTest extends TestCase
             'start_time' => '08:30:00',
             'end_time' => '09:30:00',
             'required_people_count' => 3,
-            'status' => 'completed',
+            'is_at_least' => true,
         ]);
 
-        TaskStaffAssignment::factory()->create([
-            'timetable_task_id' => $task->id,
-            'staff_id' => $assignStaff->id,
-            'role_description' => 'リーダー補助',
-            'attendance_status' => 'completed',
-        ]);
-        TaskStaffAssignment::factory()->create([
-            'timetable_task_id' => $task->id,
-            'staff_id' => $absentStaff->id,
-            'attendance_status' => 'absent',
+        TimetableLaneDispatch::create([
+            'timetable_id' => $sourceTimetable->id,
+            'source_timetable_lane_id' => $hqLane->id,
+            'target_timetable_lane_id' => $lane->id,
+            'staff_id' => $fixedStaff->id,
+            'status' => 'dispatched',
+            'dispatched_at' => now(),
         ]);
 
         $locationType = LocationType::factory()->create();
@@ -198,15 +200,14 @@ class TimetableCloneTest extends TestCase
         LaneRequest::create([
             'timetable_id' => $sourceTimetable->id,
             'timetable_lane_id' => $lane->id,
-            'timetable_task_id' => $task->id,
-            'staff_id' => $leadStaff->id,
+            'requested_by_staff_id' => $leadStaff->id,
             'request_type' => 'staffing',
             'requested_count' => 2,
             'status' => 'pending',
             'reason' => '前年応援要請',
         ]);
 
-        return compact('sourceTimetable', 'leadStaff', 'fixedStaff', 'assignStaff', 'absentStaff', 'vendor', 'locationA', 'locationB', 'layoutItem');
+        return compact('sourceTimetable', 'leadStaff', 'fixedStaff', 'vendor', 'locationA', 'locationB', 'layoutItem');
     }
 
     /**
@@ -272,7 +273,6 @@ class TimetableCloneTest extends TestCase
             'copy_lanes' => '1',
             'copy_lane_staff' => '1',
             'copy_tasks' => '1',
-            'copy_task_assignments' => '1',
             'copy_site_layouts' => '1',
         ]);
 
@@ -287,22 +287,20 @@ class TimetableCloneTest extends TestCase
         $this->assertNotNull(Schedule::where('timetable_id', $newTimetable->id)->first());
 
         // 2. TimetableLane & 固定スタッフ（マスター担当班は重複作成されないこと）
-        $this->assertSame(1, Lane::count());
-        $newLane = TimetableLane::where('timetable_id', $newTimetable->id)->first();
+        $this->assertSame(2, Lane::count());
+        $newLane = TimetableLane::where('timetable_id', $newTimetable->id)
+            ->whereHas('lane', fn ($q) => $q->where('name', 'カラーコーン班'))
+            ->first();
         $this->assertNotNull($newLane);
-        $this->assertSame('カラーコーン班', $newLane->name);
         $this->assertSame($dataset['leadStaff']->id, $newLane->lead_staff_id);
         $this->assertTrue($newLane->fixedStaff()->where('staff_id', $dataset['fixedStaff']->id)->exists());
 
-        // 3. TimetableTask (timetable_lane_id リマップ & status=not_started) & Assignment (absent除外 & assigned初期化)
+        // 3. TimetableTask (timetable_lane_id リマップ & required_people_count / is_at_least 引き継ぎ)
         $newTask = TimetableTask::where('timetable_id', $newTimetable->id)->first();
         $this->assertNotNull($newTask);
         $this->assertSame($newLane->id, $newTask->timetable_lane_id);
-        $this->assertSame('not_started', $newTask->status);
-        $this->assertSame(1, $newTask->assignments()->count());
-        $newAssignment = $newTask->assignments()->first();
-        $this->assertSame($dataset['assignStaff']->id, $newAssignment->staff_id);
-        $this->assertSame('assigned', $newAssignment->attendance_status);
+        $this->assertSame(3, $newTask->required_people_count);
+        $this->assertTrue((bool) $newTask->is_at_least);
 
         // 4. Location はマスター管理のため、運行情報複製時に重複作成されないこと
         $this->assertSame(2, Location::count());
@@ -325,9 +323,10 @@ class TimetableCloneTest extends TestCase
         $this->assertSame($source->site_base_map_id, $newPlacement->site_base_map_id);
         $this->assertSame($newItem->id, $newPlacement->layout_item_id);
 
-        // 7. 当日運用ログ (StaffCheckIn / LaneRequest) は複製されないこと
+        // 7. 当日運用ログ (StaffCheckIn / LaneRequest / TimetableLaneDispatch) は複製されないこと
         $this->assertSame(0, StaffCheckIn::where('timetable_id', $newTimetable->id)->count());
         $this->assertSame(0, LaneRequest::where('timetable_id', $newTimetable->id)->count());
+        $this->assertSame(0, TimetableLaneDispatch::where('timetable_id', $newTimetable->id)->count());
     }
 
     /**
@@ -348,22 +347,22 @@ class TimetableCloneTest extends TestCase
             'copy_lanes' => '1',
             'copy_lane_staff' => '0',
             'copy_tasks' => '1',
-            'copy_task_assignments' => '0',
             'copy_site_layouts' => '0',
         ])->assertRedirect();
 
         $newTimetable = Timetable::where('target_date', '2026-10-19')->firstOrFail();
 
-        // 担当班とタスクはコピーされるが、班長・固定スタッフ・タスクアサインはコピーされない（マスターは重複作成されない）
-        $this->assertSame(1, Lane::count());
-        $newLane = TimetableLane::where('timetable_id', $newTimetable->id)->first();
+        // 担当班とタスクはコピーされるが、班長・固定スタッフはコピーされない（マスターは重複作成されない）
+        $this->assertSame(2, Lane::count());
+        $newLane = TimetableLane::where('timetable_id', $newTimetable->id)
+            ->whereHas('lane', fn ($q) => $q->where('name', 'カラーコーン班'))
+            ->first();
         $this->assertNotNull($newLane);
         $this->assertNull($newLane->lead_staff_id);
         $this->assertSame(0, $newLane->fixedStaff()->count());
 
         $newTask = TimetableTask::where('timetable_id', $newTimetable->id)->first();
         $this->assertNotNull($newTask);
-        $this->assertSame(0, $newTask->assignments()->count());
 
         // 配置計画・白地図配置はコピーされず、既存の白地図マスターも維持されること
         $this->assertSame(0, LayoutMap::where('timetable_id', $newTimetable->id)->count());
@@ -460,17 +459,8 @@ class TimetableCloneTest extends TestCase
             'timetable_id' => $source->id,
             'timetable_lane_id' => $chochinTl->id,
             'title' => '提灯掲揚複製',
-            'status' => 'completed',
-        ]);
-        TaskStaffAssignment::factory()->create([
-            'timetable_task_id' => $childTask->id,
-            'staff_id' => $chochinLead->id,
-            'attendance_status' => 'completed',
-        ]);
-        TaskStaffAssignment::factory()->create([
-            'timetable_task_id' => $childTask->id,
-            'staff_id' => $absentStaff->id,
-            'attendance_status' => 'absent',
+            'required_people_count' => 2,
+            'is_at_least' => true,
         ]);
 
         LaneRequest::create([
@@ -487,7 +477,7 @@ class TimetableCloneTest extends TestCase
             'checked_in_at' => now(),
         ]);
 
-        // 1. フル複製（copy_lane_staff=1, copy_task_assignments=1）
+        // 1. フル複製（copy_lane_staff=1, copy_tasks=1）
         $this->actingAs($this->operator)->post(route('timetables.store'), [
             'source_timetable_id' => $source->id,
             'target_date' => '2026-11-01',
@@ -498,7 +488,6 @@ class TimetableCloneTest extends TestCase
             'copy_lanes' => '1',
             'copy_lane_staff' => '1',
             'copy_tasks' => '1',
-            'copy_task_assignments' => '1',
             'copy_site_layouts' => '0',
         ])->assertRedirect();
 
@@ -520,21 +509,13 @@ class TimetableCloneTest extends TestCase
         $this->assertSame($clonedHq->id, $clonedChochin->parent_timetable_lane_id);
         $this->assertNull($clonedGoza->parent_timetable_lane_id);
 
-        // 班長・主担当が引き継がれ、子班タスク・アサインがリマップ＆初期化、absent除外・ログ非複製
+        // 班長・主担当が引き継がれ、子班タスクがリマップ・ログ非複製
         $this->assertSame($hqLead->id, $clonedHq->lead_staff_id);
         $this->assertSame($chochinLead->id, $clonedChochin->lead_staff_id);
         $clonedTask = TimetableTask::where('timetable_id', $cloned->id)->where('timetable_lane_id', $clonedChochin->id)->firstOrFail();
-        $this->assertSame('not_started', $clonedTask->status);
-        $this->assertSame(1, $clonedTask->assignments()->count());
-        $this->assertDatabaseHas('task_staff_assignments', [
-            'timetable_task_id' => $clonedTask->id,
-            'staff_id' => $chochinLead->id,
-            'attendance_status' => 'assigned',
-        ]);
-        $this->assertDatabaseMissing('task_staff_assignments', [
-            'timetable_task_id' => $clonedTask->id,
-            'staff_id' => $absentStaff->id,
-        ]);
+        $this->assertSame('提灯掲揚複製', $clonedTask->title);
+        $this->assertSame(2, $clonedTask->required_people_count);
+        $this->assertTrue((bool) $clonedTask->is_at_least);
         $this->assertSame(0, LaneRequest::where('timetable_id', $cloned->id)->count());
         $this->assertSame(0, StaffCheckIn::where('timetable_id', $cloned->id)->count());
 
@@ -549,7 +530,6 @@ class TimetableCloneTest extends TestCase
             'copy_lanes' => '1',
             'copy_lane_staff' => '0',
             'copy_tasks' => '1',
-            'copy_task_assignments' => '0',
             'copy_site_layouts' => '0',
         ])->assertRedirect();
 
@@ -572,7 +552,6 @@ class TimetableCloneTest extends TestCase
             'copy_lanes' => '0',
             'copy_lane_staff' => '1',
             'copy_tasks' => '1',
-            'copy_task_assignments' => '1',
             'copy_site_layouts' => '0',
         ])->assertRedirect();
 

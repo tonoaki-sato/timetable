@@ -4,7 +4,6 @@ namespace Tests\Feature\Dashboard;
 
 use App\Models\Lane;
 use App\Models\Staff;
-use App\Models\TaskStaffAssignment;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
@@ -61,10 +60,9 @@ class NowTasksCardTest extends TestCase
         TimetableTask::factory()->create([
             'timetable_id' => $timetable->id,
             'timetable_lane_id' => $lane->id,
-            'title' => '06時完了済の早朝準備タスク',
+            'title' => '06時終了の早朝準備タスク',
             'start_time' => '06:00:00',
             'end_time' => '06:15:00',
-            'status' => 'completed',
         ]);
 
         $html = $this->renderCard();
@@ -73,7 +71,7 @@ class NowTasksCardTest extends TestCase
         $this->assertStringContainsString('現在進行中のタスクはありません', $html);
         $this->assertStringContainsString('タイムテーブルを確認', $html);
         $this->assertStringNotContainsString('運行タイムテーブルマトリクスを確認', $html);
-        $this->assertStringNotContainsString('06時完了済の早朝準備タスク', $html);
+        $this->assertStringNotContainsString('06時終了の早朝準備タスク', $html);
     }
 
     public function test_renders_active_now_tasks_with_badges_lane_leader_and_staff_shortage_on_event_day(): void
@@ -107,13 +105,6 @@ class NowTasksCardTest extends TestCase
             'required_people_count' => 3,
             'is_at_least' => false,
             'is_critical' => true,
-            'status' => 'in_progress',
-        ]);
-
-        TaskStaffAssignment::factory()->create([
-            'timetable_task_id' => $task->id,
-            'staff_id' => $leader->id,
-            'attendance_status' => 'assigned',
         ]);
 
         $html = $this->renderCard();
@@ -122,9 +113,8 @@ class NowTasksCardTest extends TestCase
         $this->assertStringContainsString('支道接続点カラーコーン本設置', $html);
         $this->assertStringContainsString('カラーコーン', $html);
         $this->assertStringContainsString('カラーコーン (漆原 功)', $html);
-        $this->assertStringContainsString('⚠️ 1 / 3名 (不足2名)', $html);
+        $this->assertStringContainsString('👥 必要 3名', $html);
         $this->assertStringContainsString('最優先設置', $html);
-        $this->assertStringContainsString('進行中', $html);
         $this->assertStringContainsString('税務署前交差点', $html);
         $this->assertStringContainsString('data-task-id="'.$task->id.'"', $html);
     }

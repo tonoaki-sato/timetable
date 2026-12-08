@@ -3,14 +3,13 @@
 namespace Tests\Feature;
 
 use App\Enums\LaneType;
-use App\Enums\TimetableTaskStatus;
 use App\Enums\TimetableTaskType;
 use App\Models\Lane;
 use App\Models\LaneRequest;
 use App\Models\Staff;
-use App\Models\TaskStaffAssignment;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
+use App\Models\TimetableLaneDispatch;
 use App\Models\TimetableTask;
 use Database\Seeders\LaneSeeder;
 use Database\Seeders\StaffSeeder;
@@ -140,21 +139,20 @@ class TimetableSeederTest extends TestCase
             'task_type' => TimetableTaskType::Spot->value,
         ]);
 
-        // 第35回 2日目のタスク数・アサイン数確認
+        // 第35回 2日目のタスク数確認
         $timetable2027Day2 = Timetable::where('target_date', '2027-10-11')
             ->where('name', '第35回保土ケ谷宿場まつり（2日目）')
             ->firstOrFail();
         $this->assertSame(54, $timetable2027Day2->tasks()->count());
-        $this->assertSame(173, TaskStaffAssignment::count());
+        $this->assertSame(0, TimetableLaneDispatch::count());
+        $this->assertTrue(Lane::where('is_headquarters', true)->exists());
 
-        // レーンおよびステータスが定義に合致していること
+        // レーンおよび時刻が定義に合致していること
         $validLanes = Lane::pluck('name')->toArray();
-        $validStatuses = TimetableTaskStatus::values();
 
         foreach (TimetableTask::with('timetableLane.lane')->get() as $task) {
             $laneNameLabel = $task->presenter()->laneNameLabel();
             $this->assertContains($laneNameLabel, $validLanes, "Invalid lane: {$laneNameLabel}");
-            $this->assertContains($task->status, $validStatuses, "Invalid status: {$task->status}");
             $this->assertNotNull($task->start_time);
             $this->assertNotNull($task->end_time);
         }
@@ -172,7 +170,7 @@ class TimetableSeederTest extends TestCase
         $this->assertSame(4, Timetable::count());
         $this->assertSame(62, TimetableLane::count());
         $this->assertSame(214, TimetableTask::count());
-        $this->assertSame(173, TaskStaffAssignment::count());
+        $this->assertSame(0, TimetableLaneDispatch::count());
         $this->assertSame(0, LaneRequest::count());
 
         // 2回目の実行
@@ -183,7 +181,7 @@ class TimetableSeederTest extends TestCase
         $this->assertSame(4, Timetable::count());
         $this->assertSame(62, TimetableLane::count());
         $this->assertSame(214, TimetableTask::count());
-        $this->assertSame(173, TaskStaffAssignment::count());
+        $this->assertSame(0, TimetableLaneDispatch::count());
         $this->assertSame(0, LaneRequest::count());
     }
 }

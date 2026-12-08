@@ -56,63 +56,40 @@ class NowTasksServiceTest extends TestCase
         ]);
 
         // 1. 時間帯内の未着手タスク -> 抽出対象
-        $taskInWindowNotStarted = TimetableTask::factory()->create([
+        // 1. 現在時刻がstart_time..end_time内のタスク -> 抽出対象
+        $taskInWindow = TimetableTask::factory()->create([
             'timetable_id' => $timetable->id,
             'timetable_lane_id' => $lane->id,
-            'title' => '時間内未着手タスク',
+            'title' => '時間帯内タスク',
             'start_time' => '10:00:00',
             'end_time' => '11:00:00',
-            'status' => 'not_started',
         ]);
 
-        // 2. 時間帯外だが進行中のタスク -> 抽出対象
-        $taskOutWindowInProgress = TimetableTask::factory()->create([
+        // 2. 過去時間帯のタスク -> 除外
+        TimetableTask::factory()->create([
             'timetable_id' => $timetable->id,
             'timetable_lane_id' => $lane->id,
-            'title' => '時間外進行中タスク',
+            'title' => '過去時間帯タスク',
             'start_time' => '08:00:00',
             'end_time' => '09:30:00',
-            'status' => 'in_progress',
         ]);
 
-        // 3. 時間帯内だが完了済のタスク -> 除外
+        // 3. 未来時間帯のタスク -> 除外
         TimetableTask::factory()->create([
             'timetable_id' => $timetable->id,
             'timetable_lane_id' => $lane->id,
-            'title' => '時間内完了済タスク',
-            'start_time' => '10:00:00',
-            'end_time' => '11:00:00',
-            'status' => 'completed',
-        ]);
-
-        // 4. 時間帯内だが中止のタスク -> 除外
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
-            'title' => '時間内中止タスク',
-            'start_time' => '10:00:00',
-            'end_time' => '11:00:00',
-            'status' => 'cancelled',
-        ]);
-
-        // 5. 未来時間帯の未着手タスク -> 除外
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
-            'title' => '未来未着手タスク',
+            'title' => '未来時間帯タスク',
             'start_time' => '11:00:00',
             'end_time' => '12:00:00',
-            'status' => 'not_started',
         ]);
 
-        // 6. 境界時刻（10:15終了ちょうど）の未着手タスク -> 除外
+        // 4. 境界時刻（10:15終了ちょうど）のタスク -> 除外
         TimetableTask::factory()->create([
             'timetable_id' => $timetable->id,
             'timetable_lane_id' => $lane->id,
-            'title' => '終了境界未着手タスク',
+            'title' => '終了境界タスク',
             'start_time' => '09:30:00',
             'end_time' => '10:15:00',
-            'status' => 'not_started',
         ]);
 
         $now = Carbon::create(2026, 10, 11, 10, 15, 0, 'Asia/Tokyo');
@@ -120,16 +97,13 @@ class NowTasksServiceTest extends TestCase
 
         $this->assertTrue($context->isMainEventDay);
         $this->assertSame($timetable->id, $context->activeTimetable?->id);
-        $this->assertCount(2, $context->tasks);
+        $this->assertCount(1, $context->tasks);
 
         $extractedIds = $context->tasks->pluck('id')->all();
-        $this->assertSame([
-            $taskOutWindowInProgress->id,
-            $taskInWindowNotStarted->id,
-        ], $extractedIds);
+        $this->assertSame([$taskInWindow->id], $extractedIds);
     }
 
-    public function test_sorts_tasks_by_critical_then_in_progress_then_start_time(): void
+    public function test_sorts_tasks_by_critical_then_start_time(): void
     {
         $timetable = Timetable::factory()->create([
             'target_date' => '2026-10-11',
@@ -140,65 +114,50 @@ class NowTasksServiceTest extends TestCase
             'timetable_id' => $timetable->id,
         ]);
 
-        $normalNotStartedLate = TimetableTask::factory()->create([
+        $normalLate = TimetableTask::factory()->create([
             'timetable_id' => $timetable->id,
             'timetable_lane_id' => $lane->id,
-            'title' => '通常・未着手・遅い開始',
+            'title' => '通常・遅い開始',
             'start_time' => '10:10:00',
             'end_time' => '11:00:00',
             'is_critical' => false,
-            'status' => 'not_started',
         ]);
 
-        $normalNotStartedEarly = TimetableTask::factory()->create([
+        $normalEarly = TimetableTask::factory()->create([
             'timetable_id' => $timetable->id,
             'timetable_lane_id' => $lane->id,
-            'title' => '通常・未着手・早い開始',
+            'title' => '通常・早い開始',
             'start_time' => '10:00:00',
             'end_time' => '11:00:00',
             'is_critical' => false,
-            'status' => 'not_started',
         ]);
 
-        $normalInProgress = TimetableTask::factory()->create([
+        $criticalLate = TimetableTask::factory()->create([
             'timetable_id' => $timetable->id,
             'timetable_lane_id' => $lane->id,
-            'title' => '通常・進行中',
+            'title' => '最優先・遅い開始',
             'start_time' => '10:05:00',
             'end_time' => '11:00:00',
-            'is_critical' => false,
-            'status' => 'in_progress',
+            'is_critical' => true,
         ]);
 
-        $criticalNotStarted = TimetableTask::factory()->create([
+        $criticalEarly = TimetableTask::factory()->create([
             'timetable_id' => $timetable->id,
             'timetable_lane_id' => $lane->id,
-            'title' => '最優先・未着手',
+            'title' => '最優先・早い開始',
             'start_time' => '10:00:00',
             'end_time' => '11:00:00',
             'is_critical' => true,
-            'status' => 'not_started',
-        ]);
-
-        $criticalInProgress = TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
-            'title' => '最優先・進行中',
-            'start_time' => '10:00:00',
-            'end_time' => '11:00:00',
-            'is_critical' => true,
-            'status' => 'in_progress',
         ]);
 
         $now = Carbon::create(2026, 10, 11, 10, 15, 0, 'Asia/Tokyo');
         $context = $this->service->getCurrentContext($now);
 
         $this->assertSame([
-            $criticalInProgress->id,
-            $criticalNotStarted->id,
-            $normalInProgress->id,
-            $normalNotStartedEarly->id,
-            $normalNotStartedLate->id,
+            $criticalEarly->id,
+            $criticalLate->id,
+            $normalEarly->id,
+            $normalLate->id,
         ], $context->tasks->pluck('id')->all());
     }
 }

@@ -183,15 +183,10 @@
                                                             <span>ℹ️</span>
                                                             <span class="font-bold truncate">運行基本情報・帳票</span>
                                                         </a>
-                                                        <a href="{{ route('timetables.lane-timeline', $timetable) }}"
+                                                        <a href="{{ route('timetable.index', ['timetable_id' => $timetable->id]) }}"
                                                             class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
-                                                            <span>📊</span>
-                                                            <span class="font-medium truncate">班別タイムライン</span>
-                                                        </a>
-                                                        <a href="{{ route('timetables.staff-timeline', $timetable) }}"
-                                                            class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
-                                                            <span>👥</span>
-                                                            <span class="font-medium truncate">スタッフタイムライン</span>
+                                                            <span>⏱️</span>
+                                                            <span class="font-medium truncate">当日進行表・帳票</span>
                                                         </a>
                                                         <a href="{{ route('logistics.timeline', ['festival_edition_id' => $timetable->festival_edition_id]) }}"
                                                             class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
@@ -211,13 +206,13 @@
                                                         </a>
                                                         <a href="{{ route('timetables.tasks.index', $timetable) }}"
                                                             class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
-                                                            <span>📋</span>
-                                                            <span class="font-medium truncate">タスク計画</span>
+                                                            <span>📝</span>
+                                                            <span class="font-medium truncate">タスク管理</span>
                                                         </a>
                                                         <a href="{{ route('timetables.assignments', $timetable) }}"
                                                             class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
                                                             <span>👥</span>
-                                                            <span class="font-medium truncate">人員配置（事前）</span>
+                                                            <span class="font-medium truncate">班別配置・応援</span>
                                                         </a>
                                                         <a href="{{ route('logistics.index', ['festival_edition_id' => $timetable->festival_edition_id]) }}"
                                                             class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">

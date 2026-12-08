@@ -100,19 +100,6 @@ class NowTasksCard extends Component
     }
 
     /**
-     * ステータスバッジのCSSクラスを取得
-     */
-    public function statusBadgeClasses(TimetableTask $task): string
-    {
-        return match ($task->status) {
-            'in_progress' => 'text-indigo-700 bg-indigo-50 border border-indigo-200',
-            'not_started' => 'text-amber-800 bg-amber-50 border border-amber-200',
-            'completed' => 'text-emerald-700 bg-emerald-50 border border-emerald-200',
-            default => 'text-slate-700 bg-slate-100 border border-slate-200',
-        };
-    }
-
-    /**
      * Get the view / contents that represent the component.
      */
     public function render(): View

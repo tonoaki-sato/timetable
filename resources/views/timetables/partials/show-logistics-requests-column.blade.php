@@ -133,7 +133,7 @@
     @can('delete', $timetable)
     <div class="pt-2 border-t border-slate-200/80 flex items-center justify-end">
         <form action="{{ route('timetables.destroy', $timetable) }}" method="POST"
-            data-confirm="タイムテーブル「{{ $timetable->name }}」を削除しますか？&#10;（関連するすべての作業タスク、アサイン、レーンも削除されます）">
+            data-confirm="タイムテーブル「{{ $timetable->name }}」を削除しますか？&#10;（関連するすべての作業タスク、固定配置、応援履歴、レーンも削除されます）">
             @csrf
             @method('DELETE')
             <button type="submit"

@@ -196,7 +196,7 @@ function initDetailModal() {
                             <span class="font-bold text-slate-800">${escapeHtml(t.title)}</span>
                             ${t.location ? `<span class="text-slate-400 ml-1">(${escapeHtml(t.location)})</span>` : ''}
                         </div>
-                        <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold shrink-0">${escapeHtml(t.status_label)}</span>
+                        <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold shrink-0">${escapeHtml(t.required_people_label || '1名')}</span>
                     </div>
                 `).join('');
             }
@@ -210,7 +210,7 @@ function initDetailModal() {
                 requestsListEl.innerHTML = requests.map((req) => `
                     <div class="p-2 rounded-xl border border-slate-200 bg-white space-y-0.5">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="font-bold text-slate-800">${escapeHtml(req.type_label)}${req.task_title ? ` — ${escapeHtml(req.task_title)}` : ''}</span>
+                            <span class="font-bold text-slate-800">${escapeHtml(req.type_label)}</span>
                             <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold shrink-0">${escapeHtml(req.status_label)}</span>
                         </div>
                         ${req.message ? `<div class="text-[11px] text-slate-600">${escapeHtml(req.message)}</div>` : ''}

@@ -121,7 +121,7 @@ class TimetableShowViewTest extends TestCase
         // 担当班編成・タスクサマリーカード
         $response->assertSee('担当班編成状況');
         $response->assertSee('警備班');
-        $response->assertSee('作業タスク・人員充足サマリー');
+        $response->assertSee('作業タスク・班別配置サマリー');
         $response->assertSee('登録タスク総数');
 
         // 削除ボタン

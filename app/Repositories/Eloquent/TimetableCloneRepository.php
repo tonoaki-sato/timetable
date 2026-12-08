@@ -9,7 +9,6 @@ use App\Models\ConeMapCone;
 use App\Models\LayoutItem;
 use App\Models\LayoutMap;
 use App\Models\SiteMapPlacement;
-use App\Models\TaskStaffAssignment;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
@@ -51,9 +50,9 @@ class TimetableCloneRepository implements TimetableCloneRepositoryInterface
     }
 
     #[Override]
-    public function getTasksWithAssignments(int $timetableId): Collection
+    public function getTasks(int $timetableId): Collection
     {
-        return TimetableTask::with('assignments')
+        return TimetableTask::query()
             ->where('timetable_id', $timetableId)
             ->orderBy('start_time')
             ->orderBy('id')
@@ -64,12 +63,6 @@ class TimetableCloneRepository implements TimetableCloneRepositoryInterface
     public function createTimetableTask(array $attributes): TimetableTask
     {
         return TimetableTask::create($attributes);
-    }
-
-    #[Override]
-    public function insertTaskAssignments(array $rows): void
-    {
-        $this->chunkInsert(TaskStaffAssignment::class, $rows);
     }
 
     #[Override]

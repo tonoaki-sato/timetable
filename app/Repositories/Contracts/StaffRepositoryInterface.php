@@ -126,7 +126,7 @@ interface StaffRepositoryInterface
     public function chunkAllOrderedById(int $chunkSize, callable $callback): bool;
 
     /**
-     * マイタイムテーブル画面用にアサイン関連をロードし、班長を務める日別担当班編成一覧を取得
+     * マイタイムテーブル画面用に所属班・一時応援派遣・チェックイン関連をロードし、班長を務める日別担当班編成一覧を取得
      *
      * @return Collection<int, TimetableLane>
      */

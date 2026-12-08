@@ -4,12 +4,12 @@ namespace Tests\Feature;
 
 use App\Models\Lane;
 use App\Models\Staff;
-use App\Models\TaskStaffAssignment;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class TimetableMatrixTest extends TestCase
@@ -61,7 +61,7 @@ class TimetableMatrixTest extends TestCase
             'display_order' => 10,
         ]);
 
-        $task = TimetableTask::factory()->create([
+        TimetableTask::factory()->create([
             'timetable_id' => $timetable->id,
             'timetable_lane_id' => $lane->id,
             'title' => '中央通りコーン設置',
@@ -71,12 +71,6 @@ class TimetableMatrixTest extends TestCase
             'is_at_least' => true,
         ]);
 
-        $staff = Staff::factory()->create(['name' => '現場 健太']);
-        TaskStaffAssignment::factory()->create([
-            'timetable_task_id' => $task->id,
-            'staff_id' => $staff->id,
-        ]);
-
         $response = $this->get(route('timetable.index'));
         $response->assertStatus(200);
         $response->assertSee('タイムテーブル');
@@ -84,7 +78,6 @@ class TimetableMatrixTest extends TestCase
         $response->assertSee('カラーコーン');
         $response->assertSee('中央通りコーン設置');
         $response->assertSee('【2名以上】');
-        $response->assertSee('現場 健太');
         // 30分刻みスロットと道路・まつり判定
         $response->assertSee('07:00');
         $response->assertSee('10:00');
@@ -97,15 +90,12 @@ class TimetableMatrixTest extends TestCase
         $response->assertSee('A4横 人員配置表PDF');
         $response->assertDontSee('<span>担当班管理</span>', false);
 
-        // クイックアサインモーダルの統合ヘッダー要素が含まれていること
-        $response->assertSee('quickAssignModal');
-        $response->assertSee('quickAssignHeaderStatus');
-        $response->assertSee('quickAssignHeaderPoolBtn');
-
-        // 画面専用ViteスクリプトおよびモーダルDOM（担当班追加・クイックアサイン）が出力されていること
+        // クイックアサインモーダルは撤去済み、担当班追加モーダルおよびViteスクリプトのみ出力されること
         $response->assertSee('timetable-matrix', false);
         $response->assertSee('id="laneModal"', false);
-        $response->assertSee('id="quickAssignModal"', false);
+        $response->assertDontSee('id="quickAssignModal"', false);
+        $response->assertDontSee('quickAssignHeaderStatus');
+        $response->assertDontSee('quickAssignHeaderPoolBtn');
 
         // ステップガイド、人員配置状況サマリー、表示班プリセットボタンが削除されていること
         $response->assertDontSee('まつり運行準備ステップガイド');
@@ -113,60 +103,7 @@ class TimetableMatrixTest extends TestCase
         $response->assertDontSee('全表示');
         $response->assertDontSee('主要5班（PDF準拠）');
         $response->assertDontSee('マイ担当班');
-    }
-
-    /**
-     * クイックアサインモーダル用のタスク・スタッフ候補JSONデータが取得できること
-     */
-    public function test_assign_modal_data_endpoint_returns_task_and_prioritized_candidates(): void
-    {
-        $this->actingAs($this->operator);
-
-        $timetable = Timetable::factory()->create([
-            'name' => '1日目 本祭運行',
-            'target_date' => '2026-10-17',
-            'status' => 'active',
-        ]);
-
-        $masterLane = Lane::factory()->create([
-            'name' => 'カラーコーン',
-        ]);
-
-        $lane = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
-            'lane_id' => $masterLane->id,
-        ]);
-
-        $task = TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
-            'title' => 'コーン設置タスク',
-            'location' => '北口ゲート',
-            'start_time' => '09:00:00',
-            'end_time' => '10:30:00',
-            'required_people_count' => 3,
-        ]);
-
-        $staff = Staff::factory()->create([
-            'name' => '候補スタッフA',
-            'kana' => 'コウホスタッフエー',
-            'affiliation' => 'カラーコーン班',
-            'is_active' => true,
-        ]);
-
-        $response = $this->getJson(route('timetable-tasks.assign-modal-data', $task));
-        $response->assertOk()
-            ->assertJsonPath('task.id', $task->id)
-            ->assertJsonPath('task.title', 'コーン設置タスク')
-            ->assertJsonPath('task.lane', 'カラーコーン')
-            ->assertJsonPath('task.location', '北口ゲート')
-            ->assertJsonPath('task.required_people_count', 3)
-            ->assertJsonPath('task.shortage_count', 3);
-
-        $candidates = $response->json('candidate_staff');
-        $this->assertNotEmpty($candidates);
-        $this->assertSame($staff->id, $candidates[0]['id']);
-        $this->assertTrue($candidates[0]['is_same_lane']);
+        $this->assertFalse(Route::has('timetable-tasks.assign-modal-data'));
     }
 
     /**
@@ -281,7 +218,6 @@ class TimetableMatrixTest extends TestCase
             'timetable_id' => $timetable->id,
             'title' => '重要ゲート封鎖',
             'is_critical' => true,
-            'status' => 'in_progress',
             'required_people_count' => 4,
         ]);
 
@@ -331,9 +267,9 @@ class TimetableMatrixTest extends TestCase
         $response->assertSee(route('timetable.index', ['timetable_id' => $activeTimetable->id]));
         $response->assertSee('本祭2日目');
 
-        // タスク・担当班 & 人員配置 & 搬入出管理
+        // タスク・担当班 & 班別配置・応援 & 搬入出管理
         $response->assertSee('タスク・担当班');
-        $response->assertSee('人員配置');
+        $response->assertSee('班別配置・応援');
         $response->assertSee('搬入出管理');
         $response->assertSee(route('timetables.assignments', $activeTimetable));
         $response->assertSee(route('logistics.index', ['festival_edition_id' => $activeTimetable->festival_edition_id]));

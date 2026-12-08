@@ -29,8 +29,8 @@ class TimetableContextBar extends Component
     {
         return match (true) {
             in_array($this->active, ['matrix', 'show'], true) => 'matrix',
-            in_array($this->active, ['lanes', 'tasks', 'lane-timeline'], true) => 'tasks',
-            in_array($this->active, ['assignments', 'timeline'], true) => 'assignments',
+            in_array($this->active, ['lanes', 'tasks'], true) => 'tasks',
+            $this->active === 'assignments' => 'assignments',
             in_array($this->active, ['layouts', 'layouts-booths', 'goza-extinguishers'], true) => 'layouts',
             in_array($this->active, ['site-maps', 'cone-maps'], true) => 'maps',
             in_array($this->active, ['goza-checkin', 'goza-setup-patrol', 'goza-incidents'], true) => 'goza',
@@ -56,12 +56,10 @@ class TimetableContextBar extends Component
             ],
             'tasks' => [
                 ['key' => 'lanes', 'label' => '担当班編成', 'icon' => '🏷️', 'url' => route('timetables.lanes.index', $this->timetable)],
-                ['key' => 'tasks', 'label' => 'タスク一覧', 'icon' => '📋', 'url' => route('timetables.tasks.index', $this->timetable)],
-                ['key' => 'lane-timeline', 'label' => '班別タイムライン', 'icon' => '📊', 'url' => route('timetables.lane-timeline', $this->timetable)],
+                ['key' => 'tasks', 'label' => 'タスク管理', 'icon' => '📋', 'url' => route('timetables.tasks.index', $this->timetable)],
             ],
             'assignments' => [
-                ['key' => 'assignments', 'label' => 'タスク別配置', 'icon' => '🧩', 'url' => route('timetables.assignments', $this->timetable)],
-                ['key' => 'timeline', 'label' => 'スタッフタイムライン', 'icon' => '👥', 'url' => route('timetables.staff-timeline', $this->timetable)],
+                ['key' => 'assignments', 'label' => '班別配置・応援派遣', 'icon' => '🧑‍🤝‍🧑', 'url' => route('timetables.assignments', $this->timetable)],
             ],
             'layouts' => [
                 ['key' => 'layouts', 'label' => '配置一覧・集計', 'icon' => '📋', 'url' => route('timetables.layouts.index', $this->timetable)],

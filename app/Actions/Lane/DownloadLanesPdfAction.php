@@ -90,7 +90,6 @@ class DownloadLanesPdfAction
                 : 'slate';
 
             $assignedStaff = $lane->fixedStaff
-                ->concat($lane->tasks->flatMap(fn ($task) => $task->assignments->pluck('staff')))
                 ->filter()
                 ->unique('id');
 

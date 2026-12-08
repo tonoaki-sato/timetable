@@ -3,7 +3,6 @@
 namespace App\Http\Requests;
 
 use App\DTOs\TimetableTask\CreateCommonTimetableTaskDTO;
-use App\Enums\TimetableTaskStatus;
 use App\Enums\TimetableTaskType;
 use App\Models\TimetableTask;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -29,10 +28,6 @@ class StoreCommonTimetableTaskRequest extends FormRequest
             'task_type' => $this->input('task_type') ?: TimetableTaskType::Spot->value,
             'is_at_least' => $this->boolean('is_at_least'),
             'is_critical' => $this->boolean('is_critical'),
-            'auto_assign_lead' => $this->has('auto_assign_lead')
-                ? $this->boolean('auto_assign_lead')
-                : true,
-            'status' => $this->input('status') ?: 'not_started',
         ]);
     }
 
@@ -62,10 +57,8 @@ class StoreCommonTimetableTaskRequest extends FormRequest
             'required_people_count' => ['required', 'integer', 'min:0', 'max:999'],
             'is_at_least' => ['required', 'boolean'],
             'is_critical' => ['required', 'boolean'],
-            'status' => ['required', 'string', Rule::in(TimetableTaskStatus::values())],
             'location' => ['nullable', 'string', 'max:255'],
             'content' => ['nullable', 'string', 'max:5000'],
-            'auto_assign_lead' => ['required', 'boolean'],
         ];
     }
 
@@ -87,10 +80,8 @@ class StoreCommonTimetableTaskRequest extends FormRequest
             'required_people_count' => '必要人員数',
             'is_at_least' => '〇〇名以上フラグ',
             'is_critical' => '最優先フラグ',
-            'status' => '進行ステータス',
             'location' => '実施場所・持ち場',
             'content' => '作業内容・手順指示',
-            'auto_assign_lead' => '班長・固定スタッフ自動アサイン',
         ];
     }
 
@@ -128,10 +119,8 @@ class StoreCommonTimetableTaskRequest extends FormRequest
             requiredPeopleCount: (int) $validated['required_people_count'],
             isAtLeast: (bool) $validated['is_at_least'],
             isCritical: (bool) $validated['is_critical'],
-            status: (string) $validated['status'],
             location: isset($validated['location']) && $validated['location'] !== '' ? (string) $validated['location'] : null,
             content: isset($validated['content']) && $validated['content'] !== '' ? (string) $validated['content'] : null,
-            autoAssignLead: (bool) $validated['auto_assign_lead'],
         );
     }
 }

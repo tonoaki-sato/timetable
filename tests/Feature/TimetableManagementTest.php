@@ -80,11 +80,11 @@ class TimetableManagementTest extends TestCase
         $response->assertSee(route('timetable.index', ['timetable_id' => $timetableA->id]));
         $response->assertSee(route('timetables.lanes.index', $timetableA));
         $response->assertSee(route('timetables.tasks.index', $timetableA));
-        $response->assertSee(route('timetables.staff-timeline', $timetableA));
+        $response->assertSee(route('timetables.assignments', $timetableA));
         $response->assertSee('編集');
         $response->assertSee('担当班');
-        $response->assertSee('タスク計画');
-        $response->assertSee('人員配置');
+        $response->assertSee('タスク管理');
+        $response->assertSee('班別配置・応援');
         $response->assertSee('進行表');
         $response->assertSee('削除');
         $response->assertDontSee('班一覧');

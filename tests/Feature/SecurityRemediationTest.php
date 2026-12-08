@@ -2,11 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Lane;
 use App\Models\Staff;
-use App\Models\TaskStaffAssignment;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
+use App\Models\TimetableLaneDispatch;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
@@ -91,9 +91,9 @@ class SecurityRemediationTest extends TestCase
     }
 
     /**
-     * タスクとアサイン情報の親子関係が一致しない出欠ステータス更新は404で拒絶されること (IDOR防御)
+     * 別運行日に属する応援派遣レコードの帰任操作は拒否されること (IDOR防御)
      */
-    public function test_cannot_update_attendance_for_assignment_belonging_to_different_task(): void
+    public function test_cannot_return_dispatch_belonging_to_different_timetable(): void
     {
         $operator = User::factory()->create([
             'role' => 'operator',
@@ -101,38 +101,39 @@ class SecurityRemediationTest extends TestCase
         ]);
         $this->actingAs($operator);
 
-        $timetable = Timetable::factory()->create();
-        $lane = TimetableLane::factory()->create(['timetable_id' => $timetable->id]);
+        $timetableA = Timetable::factory()->create();
+        $timetableB = Timetable::factory()->create();
 
-        $taskA = TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        $hqMaster = Lane::factory()->headquarters()->create();
+        $targetMaster = Lane::factory()->create();
+
+        $hqLaneB = TimetableLane::factory()->create([
+            'timetable_id' => $timetableB->id,
+            'lane_id' => $hqMaster->id,
         ]);
-        $taskB = TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        $targetLaneB = TimetableLane::factory()->create([
+            'timetable_id' => $timetableB->id,
+            'lane_id' => $targetMaster->id,
         ]);
 
         $staff = Staff::factory()->create();
-        // assignment は taskB に属している
-        $assignmentOfTaskB = TaskStaffAssignment::factory()->create([
-            'timetable_task_id' => $taskB->id,
+        $dispatchOfB = TimetableLaneDispatch::create([
+            'timetable_id' => $timetableB->id,
+            'source_timetable_lane_id' => $hqLaneB->id,
+            'target_timetable_lane_id' => $targetLaneB->id,
             'staff_id' => $staff->id,
-            'attendance_status' => 'assigned',
+            'status' => 'dispatched',
+            'dispatched_at' => now(),
         ]);
 
-        // taskA の URL に対して taskB の assignment を指定して更新を試行
-        $response = $this->patchJson(route('timetable-tasks.update-attendance', [
-            'task' => $taskA->id,
-            'assignment' => $assignmentOfTaskB->id,
-        ]), [
-            'attendance_status' => 'completed',
-        ]);
+        $response = $this->patchJson(route('timetables.assignments.dispatches.return', [
+            'timetable' => $timetableA->id,
+            'dispatch' => $dispatchOfB->id,
+        ]));
 
-        // 親子関係不一致のため 404
-        $response->assertStatus(404);
-        $assignmentOfTaskB->refresh();
-        $this->assertSame('assigned', $assignmentOfTaskB->attendance_status);
+        $response->assertStatus(422);
+        $dispatchOfB->refresh();
+        $this->assertSame('dispatched', $dispatchOfB->status);
     }
 
     /**

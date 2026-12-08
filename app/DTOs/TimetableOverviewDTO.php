@@ -16,24 +16,19 @@ readonly class TimetableOverviewDTO
         public string $weekdayLabel,
         public bool $isWeekend,
 
-        // タスク進捗
+        // 作業タスク計画
         public int $totalTasks,
-        public int $completedTasks,
-        public int $inProgressTasks,
-        public int $notStartedTasks,
-        public int $satisfiedTasks,
-        public int $shortageTasks,
+        public int $spotTasksCount,
+        public int $routineTasksCount,
         public int $totalRequiredPeople,
-        public int $totalAssignedPeople,
-        public int $taskCompletionRate,
-        public int $fulfillmentRate,
         public int $criticalTasksCount,
         public array $criticalTasks,
 
-        // 担当班編成
+        // 担当班編成・人員配置
         public int $lanesCount,
         public int $leadConfiguredCount,
         public int $fixedStaffCount,
+        public int $activeDispatchesCount,
 
         // 資材搬入出・物流配備
         public int $uniqueEquipmentCount,

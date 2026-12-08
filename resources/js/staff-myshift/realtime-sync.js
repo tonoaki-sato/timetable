@@ -1,23 +1,23 @@
 /**
  * 現場マイタイムテーブル リアルタイムHTML同期・アコーディオン展開状態復元
  */
-function collectOpenAssignmentIds() {
+function collectOpenTaskIds() {
     const openIds = new Set();
     document.querySelectorAll('#myshiftTimelineContainer [data-task-card]').forEach((card) => {
         const panel = card.querySelector('.taskDetailPanel');
-        if (panel && !panel.classList.contains('hidden') && card.dataset.assignmentId) {
-            openIds.add(card.dataset.assignmentId);
+        if (panel && !panel.classList.contains('hidden') && card.dataset.taskId) {
+            openIds.add(card.dataset.taskId);
         }
     });
     return openIds;
 }
 
-function restoreOpenAssignmentIds(openIds) {
+function restoreOpenTaskIds(openIds) {
     if (openIds.size === 0) {
         return;
     }
     document.querySelectorAll('#myshiftTimelineContainer [data-task-card]').forEach((card) => {
-        if (card.dataset.assignmentId && openIds.has(card.dataset.assignmentId)) {
+        if (card.dataset.taskId && openIds.has(card.dataset.taskId)) {
             const panel = card.querySelector('.taskDetailPanel');
             const btn = card.querySelector('.taskDetailToggleBtn');
             const icon = btn ? btn.querySelector('svg') : null;
@@ -61,7 +61,7 @@ export function createRealtimeSync(state, { onSynced }) {
                 const parser = new DOMParser();
                 const doc = parser.parseFromString(text, 'text/html');
 
-                const openIds = collectOpenAssignmentIds();
+                const openIds = collectOpenTaskIds();
 
                 const currentLeaderPanel = document.getElementById('leaderModePanel');
                 const activeEl = document.activeElement;
@@ -86,7 +86,7 @@ export function createRealtimeSync(state, { onSynced }) {
                     }
                 }
 
-                restoreOpenAssignmentIds(openIds);
+                restoreOpenTaskIds(openIds);
                 onSynced();
 
                 const updatedSyncText = document.getElementById('myshiftSyncText');

@@ -81,9 +81,9 @@
                             </span>
                             <span class="font-mono">{{ $option->shortDateLabel }}</span>
                             <span class="max-w-28 truncate {{ $option->isSelected ? 'text-indigo-100' : 'text-slate-400' }}">{{ $option->name }}</span>
-                            @if($option->assignmentCount > 0 || $option->ledLaneCount > 0)
+                            @if($option->taskCount > 0 || $option->ledLaneCount > 0)
                                 <span class="text-[10px] font-mono {{ $option->isSelected ? 'text-indigo-200' : 'text-slate-500' }}">
-                                    ({{ $option->assignmentCount }})
+                                    ({{ $option->taskCount }})
                                 </span>
                             @endif
                         </a>
@@ -136,7 +136,7 @@
                             <span>📋</span>
                             <span>マイシフト</span>
                             <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-white/20 text-white">
-                                {{ $totalAssignmentCount }}
+                                {{ $totalTaskCount }}
                             </span>
                         </button>
                         <button type="button"

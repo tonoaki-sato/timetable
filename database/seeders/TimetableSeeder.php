@@ -210,14 +210,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 1,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 33,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '給水設備',
@@ -230,29 +222,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 1,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 6,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 18,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 28,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 37,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '衛生',
@@ -265,14 +234,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 1,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 26,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '巡回',
@@ -285,19 +246,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 14,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 43,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'S&S',
@@ -310,14 +258,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 1,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 38,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'キッズ村',
@@ -330,19 +270,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 0,
                 'is_at_least' => false,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 5,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 15,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'ちょうちん',
@@ -355,19 +282,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 0,
                 'is_at_least' => false,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 35,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 39,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'ござ市',
@@ -380,19 +294,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 0,
                 'is_at_least' => false,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 22,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 35,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '本陣',
@@ -405,19 +306,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 0,
                 'is_at_least' => false,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 19,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 20,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '道路清掃',
@@ -430,9 +318,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 0,
                 'is_at_least' => false,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                ],
             ],
             [
                 'lane_name' => '直営店',
@@ -445,19 +330,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 0,
                 'is_at_least' => false,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 4,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 28,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '税務署ステージ',
@@ -470,29 +342,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 0,
                 'is_at_least' => false,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 12,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 13,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 41,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 44,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '宿場くん/宿場ちゃん',
@@ -505,39 +354,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 0,
                 'is_at_least' => false,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 10,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 15,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 23,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 25,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 32,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 42,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '企業ブース',
@@ -550,14 +366,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 1,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 24,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'カラーコーン',
@@ -570,14 +378,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 1,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 33,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '給水設備',
@@ -590,29 +390,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 1,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 6,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 18,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 28,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 37,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '衛生',
@@ -625,14 +402,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 1,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 26,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '巡回',
@@ -645,19 +414,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 14,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 43,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'S&S',
@@ -670,14 +426,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 38,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'ござ市',
@@ -690,19 +438,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 22,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 35,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '本陣',
@@ -715,19 +450,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 19,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 20,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'カラーコーン',
@@ -740,14 +462,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 3,
                 'is_at_least' => true,
                 'is_critical' => true,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 33,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '給水設備',
@@ -760,29 +474,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 6,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 18,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 28,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 37,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '衛生',
@@ -798,14 +489,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 4,
                 'is_at_least' => true,
                 'is_critical' => true,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 26,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'ござ市',
@@ -818,19 +501,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 22,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 35,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '本陣',
@@ -843,19 +513,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 4,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 19,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 20,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '巡回',
@@ -868,19 +525,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 3,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 14,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 43,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '企業ブース',
@@ -893,14 +537,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 1,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 24,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'ござ市',
@@ -913,19 +549,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 22,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 35,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '本陣',
@@ -938,19 +561,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 19,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 20,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '巡回',
@@ -963,19 +573,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 3,
                 'is_at_least' => true,
                 'is_critical' => true,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 14,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 43,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'カラーコーン',
@@ -988,14 +585,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 3,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 33,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '給水設備',
@@ -1008,29 +597,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 4,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 6,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 18,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 28,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 37,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '衛生',
@@ -1043,14 +609,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 4,
                 'is_at_least' => false,
                 'is_critical' => true,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 26,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '企業ブース',
@@ -1063,14 +621,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 1,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 24,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'ちょうちん',
@@ -1085,19 +635,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 3,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 35,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 39,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'ござ市',
@@ -1110,19 +647,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 22,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 35,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '本陣',
@@ -1135,19 +659,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 4,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 19,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 20,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '本陣',
@@ -1160,19 +671,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 19,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 20,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '給水設備',
@@ -1185,29 +683,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 6,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 18,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 28,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 37,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '衛生',
@@ -1221,14 +696,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 3,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 26,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '巡回',
@@ -1243,19 +710,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 3,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 14,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 43,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'カラーコーン',
@@ -1268,14 +722,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 33,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '給水設備',
@@ -1289,29 +735,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 4,
                 'is_at_least' => true,
                 'is_critical' => true,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 6,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 18,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 28,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 37,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '衛生',
@@ -1325,14 +748,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 4,
                 'is_at_least' => true,
                 'is_critical' => true,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 26,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '企業ブース',
@@ -1345,14 +760,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 1,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 24,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'ちょうちん',
@@ -1365,19 +772,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 3,
                 'is_at_least' => true,
                 'is_critical' => true,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 35,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 39,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'ござ市',
@@ -1390,19 +784,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 22,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 35,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '本陣',
@@ -1415,19 +796,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 4,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 19,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 20,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '巡回',
@@ -1442,19 +810,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 3,
                 'is_at_least' => true,
                 'is_critical' => true,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 14,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 43,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'カラーコーン',
@@ -1470,14 +825,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 3,
                 'is_at_least' => true,
                 'is_critical' => true,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 33,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '本陣',
@@ -1490,19 +837,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 19,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 20,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '衛生',
@@ -1515,14 +849,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 6,
                 'is_at_least' => true,
                 'is_critical' => true,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 26,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
         ];
 
@@ -1696,9 +1022,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 0,
                 'is_at_least' => false,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                ],
             ],
             [
                 'lane_name' => '給水設備',
@@ -1711,9 +1034,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 0,
                 'is_at_least' => false,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                ],
             ],
             [
                 'lane_name' => '衛生',
@@ -1726,9 +1046,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 0,
                 'is_at_least' => false,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                ],
             ],
             [
                 'lane_name' => '巡回',
@@ -1741,9 +1058,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 0,
                 'is_at_least' => false,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                ],
             ],
             [
                 'lane_name' => 'S&S',
@@ -1756,9 +1070,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 0,
                 'is_at_least' => false,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                ],
             ],
             [
                 'lane_name' => 'キッズ村',
@@ -1771,9 +1082,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 0,
                 'is_at_least' => false,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                ],
             ],
             [
                 'lane_name' => 'ちょうちん',
@@ -1786,9 +1094,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 0,
                 'is_at_least' => false,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                ],
             ],
             [
                 'lane_name' => 'ござ市',
@@ -1801,9 +1106,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 0,
                 'is_at_least' => false,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                ],
             ],
             [
                 'lane_name' => '本陣',
@@ -1816,9 +1118,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 0,
                 'is_at_least' => false,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                ],
             ],
             [
                 'lane_name' => '道路清掃',
@@ -1831,9 +1130,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 0,
                 'is_at_least' => false,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                ],
             ],
             [
                 'lane_name' => '直営店',
@@ -1846,9 +1142,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 0,
                 'is_at_least' => false,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                ],
             ],
             [
                 'lane_name' => '税務署ステージ',
@@ -1861,9 +1154,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 0,
                 'is_at_least' => false,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                ],
             ],
             [
                 'lane_name' => '宿場くん/宿場ちゃん',
@@ -1876,9 +1166,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 0,
                 'is_at_least' => false,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                ],
             ],
             [
                 'lane_name' => '企業ブース',
@@ -1891,9 +1178,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 0,
                 'is_at_least' => false,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                ],
             ],
             [
                 'lane_name' => 'カラーコーン',
@@ -1906,14 +1190,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 1,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 33,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '給水設備',
@@ -1926,14 +1202,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 1,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 6,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '衛生',
@@ -1946,14 +1214,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 1,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 26,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '巡回',
@@ -1966,19 +1226,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 14,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 43,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'S&S',
@@ -1991,14 +1238,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 38,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'ござ市',
@@ -2011,19 +1250,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 22,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 35,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '本陣',
@@ -2036,19 +1262,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 19,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 20,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'カラーコーン',
@@ -2061,14 +1274,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 3,
                 'is_at_least' => true,
                 'is_critical' => true,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 33,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '給水設備',
@@ -2081,19 +1286,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 6,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 37,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '衛生',
@@ -2109,24 +1301,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 4,
                 'is_at_least' => true,
                 'is_critical' => true,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 16,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 26,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 27,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'ござ市',
@@ -2139,19 +1313,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 22,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 35,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '本陣',
@@ -2164,14 +1325,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 4,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 19,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '巡回',
@@ -2184,19 +1337,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 3,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 14,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 43,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '企業ブース',
@@ -2209,14 +1349,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 1,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 24,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'ござ市',
@@ -2229,29 +1361,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 19,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 20,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 22,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 35,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '本陣',
@@ -2264,19 +1373,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 19,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 20,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '巡回',
@@ -2289,9 +1385,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 3,
                 'is_at_least' => true,
                 'is_critical' => true,
-                'status' => 'not_started',
-                'assignments' => [
-                ],
             ],
             [
                 'lane_name' => 'カラーコーン',
@@ -2304,14 +1397,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 3,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 33,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '給水設備',
@@ -2324,19 +1409,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 4,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 6,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 37,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '衛生',
@@ -2349,24 +1421,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 4,
                 'is_at_least' => false,
                 'is_critical' => true,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 16,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 26,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 27,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '企業ブース',
@@ -2379,14 +1433,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 1,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 24,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'ちょうちん',
@@ -2401,19 +1447,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 3,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 35,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 39,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'ござ市',
@@ -2426,19 +1459,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 22,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 35,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '本陣',
@@ -2451,14 +1471,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 4,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 19,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '本陣',
@@ -2471,19 +1483,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 19,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 20,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '給水設備',
@@ -2496,19 +1495,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 6,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 37,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '衛生',
@@ -2522,24 +1508,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 3,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 16,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 26,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 27,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '巡回',
@@ -2554,19 +1522,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 3,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 14,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 43,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'カラーコーン',
@@ -2579,14 +1534,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 33,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '給水設備',
@@ -2600,19 +1547,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 4,
                 'is_at_least' => true,
                 'is_critical' => true,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 6,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 37,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '衛生',
@@ -2626,24 +1560,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 4,
                 'is_at_least' => true,
                 'is_critical' => true,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 16,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 26,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 27,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '企業ブース',
@@ -2656,14 +1572,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 1,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 24,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'ちょうちん',
@@ -2676,14 +1584,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 3,
                 'is_at_least' => true,
                 'is_critical' => true,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 35,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'ござ市',
@@ -2696,19 +1596,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 22,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 35,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '本陣',
@@ -2721,14 +1608,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 4,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 19,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'ステカン',
@@ -2743,24 +1622,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 4,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 8,
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 12,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 21,
-                        'role_description' => '固定スタッフ',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '巡回',
@@ -2775,19 +1636,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 3,
                 'is_at_least' => true,
                 'is_critical' => true,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 14,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 43,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => 'カラーコーン',
@@ -2803,14 +1651,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 3,
                 'is_at_least' => true,
                 'is_critical' => true,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 33,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '本陣',
@@ -2823,14 +1663,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 2,
                 'is_at_least' => true,
                 'is_critical' => false,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 19,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
             [
                 'lane_name' => '衛生',
@@ -2843,24 +1675,6 @@ class TimetableSeeder extends Seeder
                 'required_people_count' => 6,
                 'is_at_least' => true,
                 'is_critical' => true,
-                'status' => 'not_started',
-                'assignments' => [
-                    [
-                        'staff_id' => 16,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 26,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                    [
-                        'staff_id' => 27,
-                        'role_description' => '一般担当',
-                        'attendance_status' => 'assigned',
-                    ],
-                ],
             ],
         ];
 
@@ -2882,7 +1696,7 @@ class TimetableSeeder extends Seeder
                 'created_by' => $admin->id,
             ]
         );
-        $this->seedTimetableWithLanesAndTasks($timetable2026Day1, $lanesDay1Template, $tasksDay1Template, false);
+        $this->seedTimetableWithLanesAndTasks($timetable2026Day1, $lanesDay1Template, $tasksDay1Template);
 
         // =========================================================================
         // 2. 第34回保土ケ谷宿場まつり（2日目） - 2026-10-12
@@ -2902,11 +1716,17 @@ class TimetableSeeder extends Seeder
                 'created_by' => $admin->id,
             ]
         );
-        $this->seedTimetableWithLanesAndTasks($timetable2026Day2, $lanesDay2Template, $tasksDay2Template, false);
+        $this->seedTimetableWithLanesAndTasks($timetable2026Day2, $lanesDay2Template, $tasksDay2Template);
 
         // =========================================================================
         // 3. 第35回保土ケ谷宿場まつり（1日目） - 2027-10-10
         // =========================================================================
+        $lanes2027Day1 = array_map(
+            static fn (array $item): array => $item['name'] === '宿場くん/宿場ちゃん'
+                ? array_merge($item, ['parent_lane_name' => 'キッズ村'])
+                : $item,
+            $lanesDay1Template
+        );
         $timetable2027Day1 = Timetable::updateOrCreate(
             ['target_date' => '2027-10-10'],
             [
@@ -2922,7 +1742,7 @@ class TimetableSeeder extends Seeder
                 'created_by' => $admin->id,
             ]
         );
-        $this->seedTimetableWithLanesAndTasks($timetable2027Day1, $lanesDay1Template, $tasksDay1Template, true);
+        $this->seedTimetableWithLanesAndTasks($timetable2027Day1, $lanes2027Day1, $tasksDay1Template);
 
         // =========================================================================
         // 4. 第35回保土ケ谷宿場まつり（2日目） - 2027-10-11
@@ -2942,7 +1762,7 @@ class TimetableSeeder extends Seeder
                 'created_by' => $admin->id,
             ]
         );
-        $this->seedTimetableWithLanesAndTasks($timetable2027Day2, $lanesDay2Template, $tasksDay2Template, true);
+        $this->seedTimetableWithLanesAndTasks($timetable2027Day2, $lanesDay2Template, $tasksDay2Template);
 
         // シードされた全タイムテーブルをスケジュール管理（schedules）へ自動同期
         $scheduleRepository = app(ScheduleRepositoryInterface::class);
@@ -2955,7 +1775,7 @@ class TimetableSeeder extends Seeder
     }
 
     /**
-     * 指定されたタイムテーブルに担当班・固定スタッフ・タスク・アサインをシードする
+     * 指定されたタイムテーブルに担当班・固定スタッフ・タスクをシードする
      *
      * @param  array<int, array<string, mixed>>  $lanesData
      * @param  array<int, array<string, mixed>>  $tasksData
@@ -2964,7 +1784,6 @@ class TimetableSeeder extends Seeder
         Timetable $timetable,
         array $lanesData,
         array $tasksData,
-        bool $includeAssignments,
     ): void {
         $routineTitles = ['巡回', '定期巡回', '巡回・見回り', 'ゴミ箱チェック', '点検', '本陣業務', '管理・イベント運営'];
         $resolveTaskType = static fn (string $title): string => in_array($title, $routineTitles, true) ? 'routine' : 'spot';
@@ -3012,7 +1831,7 @@ class TimetableSeeder extends Seeder
         foreach ($tasksData as $taskData) {
             $timetableLane = $lanes[$taskData['lane_name']];
 
-            $task = TimetableTask::updateOrCreate(
+            TimetableTask::updateOrCreate(
                 [
                     'timetable_id' => $timetable->id,
                     'timetable_lane_id' => $timetableLane->id,
@@ -3027,35 +1846,8 @@ class TimetableSeeder extends Seeder
                     'required_people_count' => $taskData['required_people_count'],
                     'is_at_least' => $taskData['is_at_least'],
                     'is_critical' => $taskData['is_critical'],
-                    'status' => $taskData['status'],
                 ]
             );
-
-            if (! $includeAssignments) {
-                continue;
-            }
-
-            if (! empty($taskData['assignments'])) {
-                foreach ($taskData['assignments'] as $assignData) {
-                    if (Staff::where('id', $assignData['staff_id'])->exists()) {
-                        $task->assignments()->updateOrCreate(
-                            ['staff_id' => $assignData['staff_id']],
-                            [
-                                'role_description' => $assignData['role_description'],
-                                'attendance_status' => $assignData['attendance_status'],
-                            ]
-                        );
-                    }
-                }
-            } elseif (! array_key_exists('assignments', $taskData) && $timetableLane->lead_staff_id && Staff::where('id', $timetableLane->lead_staff_id)->exists()) {
-                $task->assignments()->firstOrCreate(
-                    ['staff_id' => $timetableLane->lead_staff_id],
-                    [
-                        'role_description' => '班長',
-                        'attendance_status' => 'assigned',
-                    ]
-                );
-            }
         }
     }
 }

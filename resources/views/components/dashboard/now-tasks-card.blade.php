@@ -68,22 +68,11 @@
                     </div>
 
                     <div class="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
-                        @if ($task->required_people_count > 0 && ! $task->is_satisfied)
-                            <span class="text-xs font-bold px-2 py-0.5 bg-red-50 text-red-700 border border-red-200 rounded">
-                                ⚠️ {{ $task->assigned_count }} / {{ $task->presenter()->requiredPeopleLabel() }} (不足{{ $task->shortage_count }}名)
-                            </span>
-                        @elseif ($task->required_people_count > 0)
-                            <span class="text-xs font-medium px-2 py-0.5 bg-slate-100 rounded text-slate-700">
-                                👥 {{ $task->assigned_count }} / {{ $task->presenter()->requiredPeopleLabel() }}配置済
-                            </span>
-                        @else
-                            <span class="text-xs font-medium px-2 py-0.5 bg-slate-100 rounded text-slate-700">
-                                👥 {{ $task->assigned_count }}名配置済
-                            </span>
-                        @endif
-
-                        <span class="text-xs font-bold px-2.5 py-1 rounded-md {{ $statusBadgeClasses($task) }}">
-                            {{ $task->presenter()->statusLabel() }}
+                        <span class="text-xs font-bold px-2 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded">
+                            👥 必要 {{ $task->presenter()->requiredPeopleLabel() }}
+                        </span>
+                        <span class="text-xs font-medium px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200">
+                            {{ $task->presenter()->taskTypeIcon() }} {{ $task->presenter()->taskTypeShortLabel() }}
                         </span>
                     </div>
                 </div>

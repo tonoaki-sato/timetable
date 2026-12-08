@@ -10,7 +10,7 @@ use Carbon\Carbon;
 class NowTasksService
 {
     /**
-     * 現在（または指定日時）の進行中タスク状況を一括取得
+     * 現在（または指定日時）の進行中タスク状況を時刻ベースで一括取得
      */
     public function getCurrentContext(?Carbon $now = null): NowTasksContext
     {
@@ -22,7 +22,6 @@ class NowTasksService
         $timetable = Timetable::with([
             'tasks.timetableLane.lane',
             'tasks.timetableLane.leadStaff',
-            'tasks.assignments',
         ])
             ->whereDate('target_date', $todayStr)
             ->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")
@@ -41,32 +40,22 @@ class NowTasksService
 
         $nowTasks = $timetable->tasks
             ->filter(function (TimetableTask $task) use ($currentTime): bool {
-                if ($task->status === 'in_progress') {
-                    return true;
+                $start = (string) $task->start_time;
+                $end = (string) $task->end_time;
+
+                if ($start === '' || $end === '') {
+                    return false;
                 }
 
-                if ($task->status === 'not_started') {
-                    $start = $task->start_time;
-                    $end = $task->end_time;
-
-                    if ($start === $end) {
-                        return $start <= $currentTime && $currentTime <= $end;
-                    }
-
-                    return $start <= $currentTime && $currentTime < $end;
+                if ($start === $end) {
+                    return $start <= $currentTime && $currentTime <= $end;
                 }
 
-                return false;
+                return $start <= $currentTime && $currentTime < $end;
             })
             ->sort(function (TimetableTask $a, TimetableTask $b): int {
                 if ($a->is_critical !== $b->is_critical) {
                     return $b->is_critical <=> $a->is_critical;
-                }
-
-                $aInProgress = $a->status === 'in_progress' ? 1 : 0;
-                $bInProgress = $b->status === 'in_progress' ? 1 : 0;
-                if ($aInProgress !== $bInProgress) {
-                    return $bInProgress <=> $aInProgress;
                 }
 
                 // 同時優先度内ではスポットタスクを定常タスクより上位に表示

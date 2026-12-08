@@ -64,7 +64,7 @@ class DownloadTimetableMatrixPdfAction
     {
         $timeSlotMode = $timeSlotMode === 'expanded' ? 'expanded' : 'grouped';
         $lanes = $this->timetableLaneRepository->getOrderedWithLeadForTimetable($timetable, $laneIds);
-        $tasks = $this->taskRepository->getWithAssignmentsAndLaneByTimetableId($timetable->id);
+        $tasks = $this->taskRepository->getWithLaneByTimetableId($timetable->id);
 
         $tasksByLane = [];
         foreach ($lanes as $lane) {

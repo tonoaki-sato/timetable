@@ -1,14 +1,6 @@
 /**
- * 現場マイタイムテーブル タブ切替・班別フィルター・進捗バー制御
+ * 現場マイタイムテーブル タブ切替・班別フィルター制御
  */
-export function initProgressBars() {
-    document.querySelectorAll('.myshift-progress-bar[data-progress-percent]').forEach((bar) => {
-        const raw = Number.parseInt(bar.dataset.progressPercent || '0', 10);
-        const pct = Number.isNaN(raw) ? 0 : Math.max(0, Math.min(100, raw));
-        bar.style.width = `${pct}%`;
-    });
-}
-
 export function applyMainTab(state, tab) {
     const shiftPanel = document.getElementById('myshiftModePanel');
     const leaderPanel = document.getElementById('leaderModePanel');
@@ -61,27 +53,12 @@ export function applyTimelineFilters(state) {
         });
     }
 
-    const incompleteBtn = document.getElementById('myshiftIncompleteToggle');
-    if (incompleteBtn) {
-        incompleteBtn.setAttribute('aria-pressed', state.incompleteOnly ? 'true' : 'false');
-        incompleteBtn.classList.toggle('bg-emerald-600', state.incompleteOnly);
-        incompleteBtn.classList.toggle('text-white', state.incompleteOnly);
-        incompleteBtn.classList.toggle('border-emerald-400', state.incompleteOnly);
-        incompleteBtn.classList.toggle('bg-slate-900', !state.incompleteOnly);
-        incompleteBtn.classList.toggle('text-slate-300', !state.incompleteOnly);
-        incompleteBtn.classList.toggle('border-slate-700', !state.incompleteOnly);
-    }
-
     const cards = document.querySelectorAll('#myshiftTimelineContainer [data-task-card]');
     let visibleCount = 0;
 
     cards.forEach((card) => {
         const cardLaneId = card.dataset.laneId || 'none';
-        const isCompleted = card.dataset.completed === '1';
-
-        const matchesLane = state.activeLaneFilter === 'all' || cardLaneId === state.activeLaneFilter;
-        const matchesStatus = !state.incompleteOnly || !isCompleted;
-        const visible = matchesLane && matchesStatus;
+        const visible = state.activeLaneFilter === 'all' || cardLaneId === state.activeLaneFilter;
 
         card.classList.toggle('hidden', !visible);
         if (visible) {

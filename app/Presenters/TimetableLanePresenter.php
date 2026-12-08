@@ -175,7 +175,8 @@ class TimetableLanePresenter
                     'start_time' => substr((string) $task->start_time, 0, 5),
                     'end_time' => substr((string) $task->end_time, 0, 5),
                     'location' => $task->location,
-                    'status_label' => $task->presenter()->statusLabel(),
+                    'required_people_label' => $task->presenter()->requiredPeopleLabel(),
+                    'is_critical' => (bool) $task->is_critical,
                 ])
                 ->values()
                 ->all()
@@ -188,8 +189,9 @@ class TimetableLanePresenter
                     'type_label' => $req->presenter()->typeLabel(),
                     'status' => (string) $req->status,
                     'status_label' => $req->presenter()->statusLabel(),
-                    'message' => $req->message,
-                    'task_title' => $req->task?->title,
+                    'reason' => $req->reason,
+                    'requested_count' => (int) $req->requested_count,
+                    'equipment_name' => $req->equipment_name,
                     'requested_by_name' => $req->requestedByStaff?->name,
                     'created_at_label' => $req->created_at?->format('m/d H:i'),
                 ])
@@ -227,6 +229,7 @@ class TimetableLanePresenter
             'lane_type_short_label' => $this->laneTypeShortLabel(),
             'lane_type_icon' => $this->laneTypeIcon(),
             'lane_type_badge_classes' => $this->laneTypeBadgeClasses(),
+            'is_headquarters' => $this->timetableLane->isHeadquarters(),
             'parent_timetable_lane_id' => $this->timetableLane->parent_timetable_lane_id !== null
                 ? (int) $this->timetableLane->parent_timetable_lane_id
                 : null,

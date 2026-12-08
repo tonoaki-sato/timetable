@@ -71,7 +71,7 @@ interface TimetableRepositoryInterface
     public function findForDatePrioritizingActive(string $dateStr): ?Timetable;
 
     /**
-     * IDによる取得（タスクおよびスタッフアサイン付き）
+     * IDによる取得（担当班・タスク付き）
      */
     public function findWithDetails(int $id): ?Timetable;
 

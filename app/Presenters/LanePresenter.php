@@ -254,6 +254,7 @@ class LanePresenter
             'lane_type_short_label' => $this->laneTypeShortLabel(),
             'lane_type_icon' => $this->laneTypeIcon(),
             'lane_type_badge_classes' => $this->laneTypeBadgeClasses(),
+            'is_headquarters' => (bool) $this->lane->is_headquarters,
             'has_child_timetable_lanes' => $hasChildTimetableLanes,
             'color' => (string) $this->lane->color,
             'color_label' => self::COLOR_OPTIONS[$this->lane->color] ?? (string) $this->lane->color,

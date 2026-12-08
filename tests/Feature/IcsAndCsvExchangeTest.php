@@ -8,7 +8,6 @@ use App\Models\Lane;
 use App\Models\Location;
 use App\Models\Schedule;
 use App\Models\Staff;
-use App\Models\TaskStaffAssignment;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
@@ -76,16 +75,13 @@ class IcsAndCsvExchangeTest extends TestCase
         $timetable = Timetable::factory()->create(['target_date' => '2026-10-18', 'created_by' => $this->admin->id]);
         $masterLane = Lane::factory()->create(['name' => '受付班']);
         $lane = TimetableLane::factory()->create(['timetable_id' => $timetable->id, 'lane_id' => $masterLane->id]);
-        $task = TimetableTask::factory()->create([
+        $lane->fixedStaff()->attach($staff->id);
+        TimetableTask::factory()->create([
             'timetable_id' => $timetable->id,
             'timetable_lane_id' => $lane->id,
             'title' => '受付設営作業',
             'start_time' => '08:30:00',
             'end_time' => '10:00:00',
-        ]);
-        TaskStaffAssignment::factory()->create([
-            'timetable_task_id' => $task->id,
-            'staff_id' => $staff->id,
         ]);
 
         $shiftRes = $this->get(route('staff.myshift.ics', ['token' => $staff->access_token]));

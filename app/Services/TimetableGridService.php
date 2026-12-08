@@ -49,22 +49,16 @@ class TimetableGridService
         $availableMasterLanes = collect();
         $parentCandidates = collect();
         $totalRequired = 0;
-        $totalAssigned = 0;
-        $satisfiedTasksCount = 0;
         $tasksCount = 0;
-        $shortageTasks = collect();
 
         if ($selectedTimetable !== null) {
             $timetableLanes = $this->timetableLaneRepository->getOrderedWithLeadForTimetable($selectedTimetable);
             $availableMasterLanes = $this->laneRepository->getAvailableForTimetable($selectedTimetable);
             $parentCandidates = $this->timetableLaneRepository->getParentCandidatesForTimetable($selectedTimetable);
-            $tasks = $this->taskRepository->getWithAssignmentsAndLaneByTimetableId($selectedTimetable->id);
+            $tasks = $this->taskRepository->getWithLaneByTimetableId($selectedTimetable->id);
 
             $tasksCount = $tasks->count();
-            $satisfiedTasksCount = $tasks->filter(fn (TimetableTask $t): bool => $t->is_satisfied)->count();
-            $shortageTasks = $tasks->filter(fn (TimetableTask $t): bool => ! $t->is_satisfied)->values();
-            $totalRequired = $tasks->sum('required_people_count');
-            $totalAssigned = $tasks->sum(fn (TimetableTask $t): int => $t->assigned_count);
+            $totalRequired = (int) $tasks->sum('required_people_count');
 
             foreach ($timetableLanes as $timetableLane) {
                 $tasksByLane[$timetableLane->id] = $tasks->filter(function (TimetableTask $t) use ($timetableLane): bool {
@@ -98,10 +92,7 @@ class TimetableGridService
             'grid' => $grid,
             'nowTime' => $nowTime,
             'tasksCount' => $tasksCount,
-            'satisfiedTasksCount' => $satisfiedTasksCount,
-            'shortageTasks' => $shortageTasks,
             'totalRequired' => $totalRequired,
-            'totalAssigned' => $totalAssigned,
             'activeStaff' => $activeStaff,
             'colorOptions' => LanePresenter::COLOR_OPTIONS,
         ];

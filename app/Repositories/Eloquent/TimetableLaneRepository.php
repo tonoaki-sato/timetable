@@ -80,8 +80,8 @@ class TimetableLaneRepository implements TimetableLaneRepositoryInterface
                 'leadStaff',
                 'fixedStaff',
                 'tasks',
-                'laneRequests.task',
                 'laneRequests.requestedByStaff',
+                'activeIncomingDispatches.staff',
             ])
             ->withCount(['tasks', 'childTimetableLanes'])
             ->ordered()
@@ -98,7 +98,6 @@ class TimetableLaneRepository implements TimetableLaneRepositoryInterface
                 'childTimetableLanes.lane',
                 'leadStaff',
                 'fixedStaff',
-                'tasks.assignments.staff',
             ])
             ->withCount('childTimetableLanes')
             ->ordered()
@@ -171,10 +170,10 @@ class TimetableLaneRepository implements TimetableLaneRepositoryInterface
                 'leadStaff',
                 'fixedStaff',
                 'tasks' => function ($query): void {
-                    $query->with(['assignments'])->orderBy('start_time', 'asc');
+                    $query->orderBy('start_time', 'asc');
                 },
                 'laneRequests' => function ($query): void {
-                    $query->with(['requestedByStaff', 'task'])->orderByDesc('id');
+                    $query->with(['requestedByStaff'])->orderByDesc('id');
                 },
             ])
             ->withCount(['tasks', 'childTimetableLanes'])
@@ -250,5 +249,11 @@ class TimetableLaneRepository implements TimetableLaneRepositoryInterface
     public function syncFixedStaffWithoutDetaching(TimetableLane $timetableLane, array $staffIds): void
     {
         $timetableLane->fixedStaff()->syncWithoutDetaching($staffIds);
+    }
+
+    #[Override]
+    public function detachFixedStaff(TimetableLane $timetableLane, int $staffId): void
+    {
+        $timetableLane->fixedStaff()->detach($staffId);
     }
 }

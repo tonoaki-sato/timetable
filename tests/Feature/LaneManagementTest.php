@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Lane;
 use App\Models\Staff;
-use App\Models\TaskStaffAssignment;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
@@ -122,7 +121,7 @@ class LaneManagementTest extends TestCase
         $response->assertSee(route('timetables.index'));
         $response->assertSee(route('timetables.show', $this->timetable));
         $response->assertSee('担当班編成');
-        $response->assertSeeInOrder(['担当班編成', 'タスク一覧', '班別タイムライン']);
+        $response->assertSeeInOrder(['担当班編成', 'タスク管理']);
         $response->assertSee(route('lanes.index'));
         $response->assertSee('担当班マスター管理');
         $response->assertSee('担当班一覧PDF');
@@ -398,9 +397,9 @@ class LaneManagementTest extends TestCase
     }
 
     /**
-     * 8. 日別編成単位でタスクを作成した際、主担当が自動アサインされること
+     * 8. 日別編成単位でタスクを作成し、班・必要人員が紐づくこと（タスク単位自動アサインは行わない）
      */
-    public function test_task_creation_with_lane_and_auto_assign_lead(): void
+    public function test_task_creation_binds_to_lane_without_task_level_auto_assignments(): void
     {
         $this->createSampleLanes($this->timetable);
         $lane = $this->timetable->timetableLanes()
@@ -423,8 +422,6 @@ class LaneManagementTest extends TestCase
             'required_people_count' => 2,
             'is_at_least' => false,
             'is_critical' => false,
-            'status' => 'not_started',
-            'auto_assign_lead' => '1',
         ];
 
         $response = $this->actingAs($this->adminUser)
@@ -435,120 +432,36 @@ class LaneManagementTest extends TestCase
         $task = TimetableTask::where('title', '足踏み式給水設備 設置点検')->firstOrFail();
         $this->assertSame($lane->id, $task->timetable_lane_id);
         $this->assertSame('給水設備', $task->presenter()->laneNameLabel());
-
-        // 主担当スタッフが班リーダーとして自動アサインされていること
-        $assignment = TaskStaffAssignment::where('timetable_task_id', $task->id)
-            ->where('staff_id', $leadStaff->id)
-            ->first();
-
-        $this->assertNotNull($assignment);
-        $this->assertSame('班長', $assignment->role_description);
-        $this->assertSame('assigned', $assignment->attendance_status);
     }
 
     /**
-     * 8b. 編成に主担当が決まっている場合、auto_assign_lead パラメータを省略してもデフォルトでタスクにアサインされること
+     * 8b. 既存タスクがある編成に後から主担当を設定・変更した際、班編成の主担当が正しく更新されること
      */
-    public function test_task_creation_auto_assigns_lead_staff_by_default_when_param_omitted(): void
-    {
-        $this->createSampleLanes($this->timetable);
-        $lane = $this->timetable->timetableLanes()
-            ->whereHas('lane', fn ($q) => $q->where('name', 'カラーコーン'))
-            ->firstOrFail();
-
-        $leadStaff = Staff::factory()->create([
-            'name' => 'デフォルト主担当 太郎',
-            'is_active' => true,
-        ]);
-        $lane->update(['lead_staff_id' => $leadStaff->id]);
-
-        // auto_assign_lead パラメータを省略して送信
-        $response = $this->actingAs($this->adminUser)
-            ->post(route('timetable-tasks.store'), [
-                'timetable_id' => $this->timetable->id,
-                'timetable_lane_id' => $lane->id,
-                'title' => 'コーン設置タスク（デフォルトアサイン確認）',
-                'start_time' => '08:00',
-                'end_time' => '09:00',
-                'required_people_count' => 3,
-                'status' => 'not_started',
-            ]);
-
-        $response->assertRedirect(route('timetables.tasks.index', $this->timetable));
-
-        $task = TimetableTask::where('title', 'コーン設置タスク（デフォルトアサイン確認）')->firstOrFail();
-
-        $this->assertDatabaseHas('task_staff_assignments', [
-            'timetable_task_id' => $task->id,
-            'staff_id' => $leadStaff->id,
-            'role_description' => '班長',
-            'attendance_status' => 'assigned',
-        ]);
-    }
-
-    /**
-     * 8c. 既存タスクがある編成に後から主担当を設定・変更した際、既存タスクにも主担当が自動アサイン（同期）されること
-     */
-    public function test_updating_lane_lead_staff_syncs_to_existing_tasks(): void
+    public function test_updating_lane_lead_staff_updates_timetable_lane_record(): void
     {
         $this->createSampleLanes($this->timetable);
         $lane = $this->timetable->timetableLanes()
             ->whereHas('lane', fn ($q) => $q->where('name', '衛生'))
             ->firstOrFail();
 
-        // 主担当未設定の状態でタスクを2件作成
-        $task1 = TimetableTask::factory()->create([
-            'timetable_id' => $this->timetable->id,
-            'timetable_lane_id' => $lane->id,
-            'title' => '衛生タスク1',
-            'status' => 'not_started',
-        ]);
-        $task2 = TimetableTask::factory()->create([
-            'timetable_id' => $this->timetable->id,
-            'timetable_lane_id' => $lane->id,
-            'title' => '衛生タスク2',
-            'status' => 'not_started',
-        ]);
-
         $firstLead = Staff::factory()->create(['name' => '初代リーダー', 'is_active' => true]);
         $secondLead = Staff::factory()->create(['name' => '二代目リーダー', 'is_active' => true]);
 
-        // 1. 後付けで初代リーダーを設定 -> 既存2タスクに自動アサインされること
         $this->actingAs($this->operatorUser)
             ->put(route('timetables.lanes.update', [$this->timetable, $lane]), [
                 'lead_staff_id' => $firstLead->id,
             ])
             ->assertSessionHas('success');
 
-        $this->assertDatabaseHas('task_staff_assignments', [
-            'timetable_task_id' => $task1->id,
-            'staff_id' => $firstLead->id,
-            'role_description' => '班長',
-            'attendance_status' => 'assigned',
-        ]);
-        $this->assertDatabaseHas('task_staff_assignments', [
-            'timetable_task_id' => $task2->id,
-            'staff_id' => $firstLead->id,
-            'role_description' => '班長',
-            'attendance_status' => 'assigned',
-        ]);
+        $this->assertSame($firstLead->id, $lane->fresh()->lead_staff_id);
 
-        // 2. 二代目リーダーに変更 -> 班長が二代目へ引き継がれること
         $this->actingAs($this->operatorUser)
             ->put(route('timetables.lanes.update', [$this->timetable, $lane]), [
                 'lead_staff_id' => $secondLead->id,
             ])
             ->assertSessionHas('success');
 
-        $this->assertDatabaseHas('task_staff_assignments', [
-            'timetable_task_id' => $task1->id,
-            'staff_id' => $secondLead->id,
-            'role_description' => '班長',
-        ]);
-        $this->assertDatabaseMissing('task_staff_assignments', [
-            'timetable_task_id' => $task1->id,
-            'staff_id' => $firstLead->id,
-        ]);
+        $this->assertSame($secondLead->id, $lane->fresh()->lead_staff_id);
     }
 
     /**
@@ -900,16 +813,18 @@ class LaneManagementTest extends TestCase
         $html = $response->getContent();
 
         $this->assertMatchesRegularExpression(
-            '/value="'.$fullDayTl->id.'"[^>]*data-default-selected="1"[^>]*checked/s',
+            '/<input[^>]*value="'.$fullDayTl->id.'"[^>]*data-lane-type="full_day"[^>]*checked/s',
             $html
         );
         $this->assertMatchesRegularExpression(
-            '/value="'.$timeSlotTl->id.'"[^>]*data-default-selected="0"/s',
+            '/<input[^>]*value="'.$timeSlotTl->id.'"[^>]*data-lane-type="time_slot"/s',
             $html
         );
-        $this->assertDoesNotMatchRegularExpression(
-            '/value="'.$timeSlotTl->id.'"[^>]*data-default-selected="0"[^>]*checked/s',
+        $this->assertMatchesRegularExpression(
+            '/<input[^>]*value="'.$timeSlotTl->id.'"[^>]*>/s',
             $html
         );
+        preg_match('/<input[^>]*value="'.$timeSlotTl->id.'"[^>]*>/s', $html, $timeSlotInputMatch);
+        $this->assertStringNotContainsString('checked', $timeSlotInputMatch[0] ?? '');
     }
 }

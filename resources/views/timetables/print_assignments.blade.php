@@ -8,11 +8,9 @@
     <script src="{{ asset('js/print-helper.js') }}" defer></script>
 </head>
 <body>
-
-    <!-- 操作バー -->
     <div class="no-print">
         <div>
-            <a href="{{ route('timetables.show', $timetable) }}" class="btn-back">← タイムテーブル詳細に戻る</a>
+            <a href="{{ route('timetables.assignments', $timetable) }}" class="btn-back">← 班別配置・応援一覧に戻る</a>
             <h2 class="page-title">{{ $title }}</h2>
         </div>
         <div class="action-buttons">
@@ -25,103 +23,101 @@
         </div>
     </div>
 
-    <!-- 印刷用紙シート -->
     <div class="sheet">
-        <!-- 帳票ヘッダー -->
         <div class="sheet-header">
             <div class="header-title-area">
-                <h1>まつり運行 人員配置一覧表</h1>
+                <h1>まつり運行 班別人員配置・応援一覧表</h1>
                 <div class="header-meta">
                     運行枠: <strong>{{ $timetable->name }}</strong> ｜
-                    運行日: <strong>{{ $timetable->target_date?->format('Y年m月d日') }}</strong> ｜
+                    運行日: <strong>{{ $timetable->target_date?->format('Y年m月d日') ?? '-' }}</strong> ｜
                     出力日時: {{ now()->format('Y/m/d H:i') }}
                 </div>
             </div>
             <div class="header-stats">
-                <span>全体人員状況:</span>
-                <span class="stat-badge">
-                    配置: <strong>{{ $totalAssigned }}名</strong> / 必要: <strong>{{ $totalRequired }}名</strong>
-                </span>
+                <span class="stat-badge">担当班: <strong>{{ $totalLanesCount }}班</strong></span>
+                <span class="stat-badge">固定配置: <strong>{{ $totalUniqueStaffCount }}名</strong></span>
+                <span class="stat-badge">応援派遣中: <strong>{{ $activeDispatchesCount }}名</strong></span>
             </div>
         </div>
 
-        <!-- 担当班別リスト -->
-        @forelse($timetable->timetableLanes as $lane)
-        <div class="lane-section">
-            <div class="lane-header">
-                <span>🏷️ {{ $lane->name }}</span>
-                <span class="lane-lead">
-                    班リーダー: <strong>{{ $lane->leadStaff?->name ?: '未指名' }}</strong>
-                </span>
+        @if(empty($rows))
+            <div class="empty-notice">
+                担当班が登録されていません。
             </div>
-
+        @else
             <table class="assignment-table">
                 <thead>
                     <tr>
-                        <th class="col-time">時間帯</th>
-                        <th class="col-task">タスク名・場所</th>
-                        <th class="col-count">必要 / 配置</th>
-                        <th class="col-staff">配置スタッフ (出欠確認 [ ])</th>
-                        <th class="col-notes">特記事項</th>
+                        <th>No.</th>
+                        <th>担当班・区分</th>
+                        <th>班長 / 主担当</th>
+                        <th>固定配置メンバー（出欠 [ ]）</th>
+                        <th>本部応援・一時派遣</th>
+                        <th>運用メモ</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse($lane->tasks as $task)
-                    <tr>
-                        <td class="col-time">
-                            {{ substr($task->start_time, 0, 5) }} 〜 {{ substr($task->end_time, 0, 5) }}
-                        </td>
-                        <td class="col-task">
-                            <strong class="task-title">{{ $task->title }}</strong>
-                            @if($task->is_critical)
-                            <span class="badge-critical">[最優先]</span>
-                            @endif
-                            @if($task->location)
-                            <div class="task-location">
-                                📍 {{ $task->location }}
-                            </div>
-                            @endif
-                        </td>
-                        <td class="col-count">
-                            <span class="{{ $task->is_satisfied ? 'text-satisfied' : 'text-shortage' }}">
-                                {{ $task->assigned_count }} / {{ $task->required_people_count }}
-                            </span>
-                        </td>
-                        <td class="col-staff">
-                            @forelse($task->assignments as $assignment)
-                            <span class="staff-chip">
-                                <span class="check-box"></span>
-                                <strong>{{ $assignment->staff?->name }}</strong>
-                                @if($assignment->role_description)
-                                <span class="role-label">({{ $assignment->role_description }})</span>
+                    @foreach($rows as $row)
+                        @php
+                            /** @var \App\Models\TimetableLane $lane */
+                            $lane = $row['lane'];
+                            $isChild = $row['is_child'];
+                            $fixedMembers = $row['fixed_members'];
+                            $incomingDispatches = $row['incoming_dispatches'];
+                            $outgoingDispatches = $row['outgoing_dispatches'];
+                        @endphp
+                        <tr>
+                            <td>{{ $row['order_label'] }}</td>
+                            <td>
+                                <strong>{{ $isChild ? '└ ' : '' }}{{ $lane->lane?->name ?? $lane->name }}</strong>
+                                @if($lane->isHeadquarters())
+                                    <span>[本部]</span>
                                 @endif
-                            </span>
-                            @empty
-                            <span class="unassigned-warning">
-                                ⚠️ 未アサイン ({{ $task->required_people_count }}名不足)
-                            </span>
-                            @endforelse
-                        </td>
-                        <td class="col-notes">
-                            {{ $task->content ?: '-' }}
-                        </td>
-                    </tr>
-                    @empty
-                    <tr>
-                        <td colspan="5" class="empty-cell">
-                            この担当班に登録された作業タスクはありません。
-                        </td>
-                    </tr>
-                    @endforelse
+                                <div>{{ $lane->isTimeSlot() ? '時間割班' : '終日班' }}</div>
+                            </td>
+                            <td>
+                                <div>{{ $lane->leadRoleLabel() }}: <strong>{{ $lane->leadStaff?->name ?: '未設定' }}</strong></div>
+                            </td>
+                            <td>
+                                @if($lane->isTimeSlot())
+                                    <span>時間割班（当日班長判断）</span>
+                                @else
+                                    @forelse($fixedMembers as $member)
+                                        @php
+                                            $isDispatchedOut = in_array($member->id, $activeDispatchedStaffIds, true);
+                                        @endphp
+                                        <span class="staff-chip">
+                                            <span class="check-box"></span>
+                                            <strong>{{ $member->name }}</strong>{{ $isDispatchedOut ? '（応援中）' : '' }}
+                                        </span>
+                                    @empty
+                                        <span>（固定メンバー未配置）</span>
+                                    @endforelse
+                                @endif
+                            </td>
+                            <td>
+                                @foreach($incomingDispatches as $dispatch)
+                                    <span class="staff-chip">
+                                        [応援受入] <strong>{{ $dispatch->staff?->name }}</strong>
+                                    </span>
+                                @endforeach
+                                @foreach($outgoingDispatches as $dispatch)
+                                    <div>
+                                        [応援派遣] {{ $dispatch->staff?->name }} → {{ $dispatch->targetTimetableLane?->lane?->name }}
+                                    </div>
+                                @endforeach
+                                @if($incomingDispatches->isEmpty() && $outgoingDispatches->isEmpty())
+                                    <span>-</span>
+                                @endif
+                            </td>
+                            <td class="col-notes">
+                                {{ $lane->notes ?: '-' }}
+                            </td>
+                        </tr>
+                    @endforeach
                 </tbody>
             </table>
-        </div>
-        @empty
-        <div class="empty-notice">
-            担当班が登録されていません。
-        </div>
-        @endforelse
+        @endif
     </div>
-
 </body>
 </html>

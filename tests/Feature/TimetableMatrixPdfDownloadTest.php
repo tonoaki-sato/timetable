@@ -246,7 +246,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
             'display_order' => 10,
         ]);
 
-        $task = TimetableTask::factory()->create([
+        TimetableTask::factory()->create([
             'timetable_id' => $timetable->id,
             'timetable_lane_id' => $lane->id,
             'title' => '全体ミーティング',
@@ -255,11 +255,6 @@ class TimetableMatrixPdfDownloadTest extends TestCase
             'end_time' => '07:30:00',
             'required_people_count' => 1,
             'is_at_least' => true,
-        ]);
-
-        $task->assignments()->create([
-            'staff_id' => $leadStaff->id,
-            'status' => 'confirmed',
         ]);
 
         $response = $this->get(route('timetables.print-matrix', [
@@ -278,14 +273,8 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         $response->assertSee('全体ミーティング');
         $response->assertSee('【1名以上】');
         $response->assertSee('本陣');
-
-        // 充足バッジ
-        $response->assertSee('status-badge-satisfied', false);
-        $response->assertSee('✔ 充足 (1)');
-
-        // アサインされたスタッフ名
-        $response->assertSee('staff-pill', false);
-        $response->assertSee('Jouko Karvonen');
+        $response->assertDontSee('status-badge-satisfied', false);
+        $response->assertDontSee('staff-pill', false);
 
         // デザイン用クラス
         $response->assertSee('matrix-wrapper', false);

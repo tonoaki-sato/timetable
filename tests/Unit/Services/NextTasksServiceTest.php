@@ -59,30 +59,9 @@ class NextTasksServiceTest extends TestCase
             'title' => '現在時間帯タスク',
             'start_time' => '10:00:00',
             'end_time' => '11:00:00',
-            'status' => 'not_started',
         ]);
 
-        // 2. 開始時刻が未来だが進行中のタスク -> 除外（NOW側で表示）
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
-            'title' => '先行着手タスク',
-            'start_time' => '11:00:00',
-            'end_time' => '12:00:00',
-            'status' => 'in_progress',
-        ]);
-
-        // 3. 未来時間帯だが完了済のタスク -> 除外
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
-            'title' => '完了済タスク',
-            'start_time' => '11:00:00',
-            'end_time' => '12:00:00',
-            'status' => 'completed',
-        ]);
-
-        // 4. 11:00開始・通常タスク -> 抽出（2番目）
+        // 2. 11:00開始・通常タスク -> 抽出（2番目）
         $task11Normal = TimetableTask::factory()->create([
             'timetable_id' => $timetable->id,
             'timetable_lane_id' => $lane->id,
@@ -90,10 +69,9 @@ class NextTasksServiceTest extends TestCase
             'start_time' => '11:00:00',
             'end_time' => '12:00:00',
             'is_critical' => false,
-            'status' => 'not_started',
         ]);
 
-        // 5. 11:00開始・最優先タスク -> 抽出（1番目）
+        // 3. 11:00開始・最優先タスク -> 抽出（1番目）
         $task11Critical = TimetableTask::factory()->create([
             'timetable_id' => $timetable->id,
             'timetable_lane_id' => $lane->id,
@@ -101,10 +79,9 @@ class NextTasksServiceTest extends TestCase
             'start_time' => '11:00:00',
             'end_time' => '12:00:00',
             'is_critical' => true,
-            'status' => 'not_started',
         ]);
 
-        // 6. 12:00開始・最優先タスク -> 抽出（3番目）
+        // 4. 12:00開始・最優先タスク -> 抽出（3番目）
         $task12Critical = TimetableTask::factory()->create([
             'timetable_id' => $timetable->id,
             'timetable_lane_id' => $lane->id,
@@ -112,7 +89,6 @@ class NextTasksServiceTest extends TestCase
             'start_time' => '12:00:00',
             'end_time' => '13:00:00',
             'is_critical' => true,
-            'status' => 'not_started',
         ]);
 
         $now = Carbon::create(2026, 10, 11, 10, 25, 0, 'Asia/Tokyo');
@@ -147,7 +123,6 @@ class NextTasksServiceTest extends TestCase
                 'title' => "タスク{$i}",
                 'start_time' => '12:00:00',
                 'end_time' => '13:00:00',
-                'status' => 'not_started',
             ]);
         }
 

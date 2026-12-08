@@ -1,85 +1,58 @@
-import { createSingleModalsController } from './timetable-task-modal/single-modals.js';
-import { createCommonCreateModalController } from './timetable-task-modal/common-create-modal.js';
+import { initCommonCreateModal } from './timetable-task-modal/common-create-modal.js';
+import { initSingleTaskModals } from './timetable-task-modal/single-modals.js';
+import { initTaskListFilters } from './timetable-task-modal/task-list-filters.js';
 
-/**
- * 作業タスク操作モーダル管理スクリプト (CSP完全準拠・Vanilla JS)
- * 詳細・追加・編集・共通一括登録モーダルの開閉、データバインディング、同一班内時間帯重複検知
- */
 document.addEventListener('DOMContentLoaded', () => {
-    initTimetableTaskModals();
-});
-
-function initTimetableTaskModals() {
-    let singleModals = null;
-    let commonCreateModal = null;
-
-    const closeAllModals = () => {
-        singleModals?.closeModals();
-        commonCreateModal?.closeModal();
+    const openModal = (modalId) => {
+        const modal = document.getElementById(modalId);
+        if (modal) {
+            modal.classList.remove('hidden');
+            document.body.classList.add('overflow-hidden');
+        }
     };
 
-    singleModals = createSingleModalsController({ closeAllModals });
-    commonCreateModal = createCommonCreateModalController({ closeAllModals });
-
-    singleModals.bindEvents();
-    commonCreateModal.bindEvents();
-
-    document.addEventListener('click', (e) => {
-        if (e.target.closest('[data-action="close-modal"]')) {
-            e.preventDefault();
-            closeAllModals();
-            return;
+    const closeModal = (modalId) => {
+        const modal = document.getElementById(modalId);
+        if (modal) {
+            modal.classList.add('hidden');
+            const anyOpen = document.querySelectorAll('[role="dialog"]:not(.hidden)').length > 0;
+            if (!anyOpen) {
+                document.body.classList.remove('overflow-hidden');
+            }
         }
+    };
 
-        if (e.target.closest('[data-action="open-common-task-create"]')) {
-            e.preventDefault();
-            commonCreateModal.openCommonCreateModal();
-            return;
-        }
-
-        if (e.target.closest('[data-action="common-select-all-lanes"]')) {
-            e.preventDefault();
-            commonCreateModal.selectAllLanes(true);
-            return;
-        }
-
-        if (e.target.closest('[data-action="common-clear-all-lanes"]')) {
-            e.preventDefault();
-            commonCreateModal.selectAllLanes(false);
-            return;
-        }
-
-        const detailBtn = e.target.closest('[data-action="open-task-detail"]');
-        if (detailBtn) {
-            e.preventDefault();
-            const taskId = detailBtn.dataset.taskId;
-            if (taskId) singleModals.openDetailModal(taskId);
-            return;
-        }
-
-        const createBtn = e.target.closest('[data-action="open-task-create"]');
-        if (createBtn) {
-            e.preventDefault();
-            singleModals.openCreateModal(
-                createBtn.dataset.laneId,
-                createBtn.dataset.laneName,
-                createBtn.dataset.laneIcon,
-                createBtn.dataset.suggestedStart
-            );
-            return;
-        }
-
-        const editBtn = e.target.closest('[data-action="open-task-edit"]');
-        if (editBtn) {
-            e.preventDefault();
-            const taskId = editBtn.dataset.taskId;
-            if (taskId) singleModals.openEditModal(taskId);
-        }
+    document.querySelectorAll('.js-modal-close').forEach((el) => {
+        el.addEventListener('click', () => {
+            const targetId = el.dataset.modalTarget;
+            if (targetId) {
+                closeModal(targetId);
+            }
+        });
     });
 
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-            closeAllModals();
+            ['task-form-modal', 'task-detail-modal', 'common-create-modal'].forEach(closeModal);
         }
     });
-}
+
+    document.querySelectorAll('.js-task-delete-form').forEach((form) => {
+        form.addEventListener('submit', (e) => {
+            const title = form.dataset.taskTitle || 'このタスク';
+            if (!window.confirm(`「${title}」を削除してもよろしいですか？`)) {
+                e.preventDefault();
+            }
+        });
+    });
+
+    const filterState = initTaskListFilters();
+    const modalContext = {
+        openModal,
+        closeModal,
+        getActiveFilterLaneId: filterState.getActiveFilterLaneId,
+    };
+
+    initSingleTaskModals(modalContext);
+    initCommonCreateModal(modalContext);
+});

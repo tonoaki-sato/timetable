@@ -2,6 +2,8 @@
 
 namespace App\Repositories\Eloquent;
 
+use App\Enums\LaneRequestStatus;
+use App\Enums\LaneRequestType;
 use App\Models\LaneRequest;
 use App\Repositories\Contracts\LaneRequestRepositoryInterface;
 use App\Support\NavigationCache;
@@ -11,24 +13,29 @@ use Override;
 class LaneRequestRepository implements LaneRequestRepositoryInterface
 {
     #[Override]
-    public function getPendingForLanesOrTasks(array $timetableLaneIds, array $taskIds, int $limit = 6): Collection
+    public function getPendingForLanes(array $timetableLaneIds, int $limit = 6): Collection
     {
-        if (empty($timetableLaneIds) && empty($taskIds)) {
+        if (empty($timetableLaneIds)) {
             return new Collection;
         }
 
-        return LaneRequest::with(['timetableLane.lane', 'task', 'requestedByStaff'])
-            ->where(function ($query) use ($timetableLaneIds, $taskIds): void {
-                if (! empty($timetableLaneIds)) {
-                    $query->whereIn('timetable_lane_id', $timetableLaneIds);
-                }
-                if (! empty($taskIds)) {
-                    $query->orWhereIn('timetable_task_id', $taskIds);
-                }
-            })
-            ->whereIn('status', ['pending', 'approved'])
+        return LaneRequest::with(['timetableLane.lane', 'requestedByStaff'])
+            ->whereIn('timetable_lane_id', $timetableLaneIds)
+            ->whereIn('status', [LaneRequestStatus::Pending->value, LaneRequestStatus::Approved->value])
             ->orderByDesc('id')
             ->limit($limit)
+            ->get();
+    }
+
+    #[Override]
+    public function getPendingStaffingForTimetable(int $timetableId): Collection
+    {
+        return LaneRequest::with(['timetableLane.lane', 'requestedByStaff'])
+            ->where('timetable_id', $timetableId)
+            ->where('request_type', LaneRequestType::Staffing->value)
+            ->whereIn('status', [LaneRequestStatus::Pending->value, LaneRequestStatus::Approved->value])
+            ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
+            ->orderByDesc('id')
             ->get();
     }
 
@@ -56,7 +63,7 @@ class LaneRequestRepository implements LaneRequestRepositoryInterface
     #[Override]
     public function countPendingGlobal(): int
     {
-        return LaneRequest::whereIn('status', ['pending', 'approved'])->count();
+        return LaneRequest::whereIn('status', [LaneRequestStatus::Pending->value, LaneRequestStatus::Approved->value])->count();
     }
 
     #[Override]
@@ -67,15 +74,15 @@ class LaneRequestRepository implements LaneRequestRepositoryInterface
                 $query->where('timetable_id', $timetableId)
                     ->orWhereHas('timetableLane', fn ($lq) => $lq->where('timetable_id', $timetableId));
             })
-            ->whereIn('status', ['pending', 'approved'])
+            ->whereIn('status', [LaneRequestStatus::Pending->value, LaneRequestStatus::Approved->value])
             ->count();
     }
 
     #[Override]
     public function getRecentPendingGlobal(int $limit = 8): Collection
     {
-        return LaneRequest::with(['timetable', 'timetableLane.lane', 'task', 'requestedByStaff'])
-            ->whereIn('status', ['pending', 'approved'])
+        return LaneRequest::with(['timetable', 'timetableLane.lane', 'requestedByStaff'])
+            ->whereIn('status', [LaneRequestStatus::Pending->value, LaneRequestStatus::Approved->value])
             ->orderByDesc('id')
             ->limit($limit)
             ->get();

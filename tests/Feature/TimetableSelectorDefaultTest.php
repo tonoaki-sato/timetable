@@ -71,7 +71,7 @@ class TimetableSelectorDefaultTest extends TestCase
             'status' => 'completed',
         ]);
 
-        $response = $this->get(route('timetables.staff-timeline', $d2));
+        $response = $this->get(route('timetables.tasks.index', $d2));
         $response->assertOk();
 
         $content = $response->getContent();

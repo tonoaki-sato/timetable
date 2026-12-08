@@ -417,7 +417,7 @@
                                         <!-- 作業タイトル ＋ 種別 ＋ 人員規模 -->
                                         <div class="font-bold text-xs text-slate-900 leading-snug">
                                             <span class="inline-block px-1 py-0.2 rounded text-[9px] font-bold border mr-0.5 {{ $task->presenter()->taskTypeBadgeClass() }}">{{ $task->presenter()->taskTypeIcon() }}{{ $task->presenter()->taskTypeShortLabel() }}</span>
-                                            <a href="{{ route('timetables.tasks.index', $selectedTimetable) }}"
+                                            <a href="{{ route('timetables.tasks.index', ['timetable' => $selectedTimetable, 'lane_id' => $task->timetable_lane_id]) . '#task-' . $task->id }}"
                                                 class="hover:text-indigo-600 transition hover:underline">
                                                 {{ $task->title }}
                                             </a>
@@ -442,53 +442,13 @@
                                         @endif
                                     </div>
 
-                                    <!-- 下部: 人員充足インジケーター & アサインスタッフ（画面表示用） -->
-                                    <div class="pt-1 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1 print:hidden">
-                                        @if($task->is_satisfied)
-                                        <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                            ✔ 充足 ({{ $task->assigned_count }})
-                                        </span>
-                                        @else
-                                        <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300">
-                                            ⚠️ 不足 {{ $task->shortage_count }}名
-                                        </span>
-                                        @endif
-
-                                        <div class="flex items-center space-x-1.5">
-                                            @can('update', $task)
-                                            <button type="button" data-action="open-quick-assign" data-task-id="{{ $task->id }}"
-                                                title="スタッフをクイック配置"
-                                                class="px-1.5 py-0.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-[10px] font-bold transition cursor-pointer">
-                                                👥 配置
-                                            </button>
-                                            @endcan
-                                            <a href="{{ route('timetables.tasks.index', $selectedTimetable) }}"
-                                                class="text-[10px] text-slate-500 hover:text-indigo-600 font-bold hover:underline">
-                                                詳細 →
-                                            </a>
-                                        </div>
+                                    <!-- 下部: タスク管理詳細リンク（画面表示用） -->
+                                    <div class="pt-1 border-t border-slate-100 flex items-center justify-end print:hidden">
+                                        <a href="{{ route('timetables.tasks.index', ['timetable' => $selectedTimetable, 'lane_id' => $task->timetable_lane_id]) . '#task-' . $task->id }}"
+                                            class="text-[10px] text-slate-500 hover:text-indigo-600 font-bold hover:underline">
+                                            詳細 →
+                                        </a>
                                     </div>
-
-                                    <!-- 画面表示用アサインスタッフチップ -->
-                                    @if($task->assignments->isNotEmpty())
-                                    <div class="flex flex-wrap gap-1 mt-1 print:hidden">
-                                        @foreach($task->assignments->take(3) as $assignment)
-                                        <span class="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] bg-slate-100 text-slate-700 border border-slate-200 truncate max-w-[80px]" title="{{ $assignment->staff?->name }} ({{ $assignment->role_description ?: '担当' }})">
-                                            {{ $assignment->staff?->name }}
-                                        </span>
-                                        @endforeach
-                                        @if($task->assignments->count() > 3)
-                                        <span class="text-[9px] text-slate-400 font-mono self-center">+{{ $task->assignments->count() - 3 }}</span>
-                                        @endif
-                                    </div>
-                                    @endif
-
-                                    <!-- 印刷時のアサインスタッフ簡潔表示 -->
-                                    @if($task->assignments->isNotEmpty())
-                                    <div class="hidden print:block text-[9px] text-slate-600 border-t border-dotted border-slate-300 pt-0.5">
-                                        スタッフ: {{ $task->assignments->map(fn($a) => $a->staff?->name)->filter()->implode(', ') }}
-                                    </div>
-                                    @endif
                                 </div>
                                 @endforeach
                             </div>
@@ -537,55 +497,6 @@
         ])
 
         @endif
-
-        <!-- 7. クイックアサイン スライドオーバーモーダル (CSP完全準拠・バニラJS駆動) -->
-        <div id="quickAssignModal"
-            class="hidden fixed inset-0 z-50 overflow-hidden bg-slate-900/40 backdrop-blur-xs flex justify-end"
-            role="dialog" aria-modal="true" aria-labelledby="quickAssignTaskTitle">
-            <div class="bg-white w-full max-w-2xl h-full shadow-xl flex flex-col border-l border-slate-200">
-
-                <!-- モーダルヘッダー（時間帯・担当班・場所・充足状況・自動配置を集約） -->
-                <div class="px-4 py-3 bg-gradient-to-r from-slate-900 to-indigo-950 text-white shrink-0 space-y-1.5">
-                    <div class="flex items-center justify-between gap-2">
-                        <div class="flex flex-wrap items-center gap-1.5 text-xs">
-                            <span id="quickAssignTaskTime" class="font-mono font-bold text-indigo-200 bg-slate-800/90 px-2 py-0.5 rounded border border-slate-700"></span>
-                            <span id="quickAssignTaskLane" class="px-2 py-0.5 rounded bg-indigo-500/20 border border-indigo-400/30 text-[10px] font-bold text-indigo-200"></span>
-                            <span id="quickAssignTaskLocation" class="hidden px-2 py-0.5 rounded bg-slate-800/80 border border-slate-700 text-[10px] text-slate-300"></span>
-                            <span id="quickAssignHeaderStatus"></span>
-                        </div>
-
-                        <div class="flex items-center space-x-2 shrink-0">
-                            <span id="quickAssignHeaderPoolBtn"></span>
-                            <button type="button" data-action="close-quick-assign"
-                                class="text-slate-400 hover:text-white text-2xl font-bold leading-none cursor-pointer px-1">
-                                &times;
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="flex items-center justify-between gap-2">
-                        <h3 id="quickAssignTaskTitle" class="text-sm sm:text-base font-bold truncate text-white">作業タスク詳細</h3>
-                    </div>
-                </div>
-
-                <!-- モーダル本体（内部で候補リストのみ独立スクロールし、配置ボタンは常時表示） -->
-                <div id="quickAssignModalBody" class="flex-1 min-h-0 flex flex-col overflow-hidden">
-                </div>
-
-                <!-- モーダルフッター（ナビゲーション） -->
-                <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs shrink-0">
-                    <a id="quickAssignDetailLink" href="#" target="_blank"
-                        class="text-indigo-600 hover:underline font-bold flex items-center space-x-1">
-                        <span>タスク詳細ページを開く</span>
-                        <span>↗</span>
-                    </a>
-                    <button type="button" data-action="reload-matrix"
-                        class="px-3.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg font-bold transition cursor-pointer">
-                        閉じて画面を更新
-                    </button>
-                </div>
-            </div>
-        </div>
 
     </div>
 

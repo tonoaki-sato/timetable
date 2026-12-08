@@ -18,7 +18,6 @@ use App\Models\LayoutMap;
 use App\Models\Location;
 use App\Models\Staff;
 use App\Models\StaffCheckIn;
-use App\Models\TaskStaffAssignment;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
@@ -82,7 +81,7 @@ class OperationsDashboardTest extends TestCase
         $response->assertSee('id="dashboard-readiness-checklist"', false);
         $response->assertSee('開催準備チェックリスト');
         $response->assertSee('担当班編成・班長任命');
-        $response->assertSee('タスク計画・人員配置');
+        $response->assertSee('タスク管理');
         $response->assertSee('ござ市 申込審査・通知');
 
         // 厳格CSP（インラインstyle・script・イベントハンドラ不在 & Viteアセット描画）
@@ -122,13 +121,12 @@ class OperationsDashboardTest extends TestCase
             'lead_staff_id' => $staff->id,
         ]);
 
-        $nowTask = TimetableTask::factory()->create([
+        TimetableTask::factory()->create([
             'timetable_id' => $timetable->id,
             'timetable_lane_id' => $lane->id,
             'title' => '交差点コーン監視',
             'start_time' => '10:00:00',
             'end_time' => '11:00:00',
-            'status' => 'in_progress',
             'required_people_count' => 1,
         ]);
         TimetableTask::factory()->create([
@@ -137,13 +135,8 @@ class OperationsDashboardTest extends TestCase
             'title' => '昼交代ミーティング',
             'start_time' => '10:45:00',
             'end_time' => '11:30:00',
-            'status' => 'not_started',
         ]);
-        TaskStaffAssignment::factory()->create([
-            'timetable_task_id' => $nowTask->id,
-            'staff_id' => $staff->id,
-            'attendance_status' => 'assigned',
-        ]);
+        $lane->fixedStaff()->attach($staff->id);
         StaffCheckIn::create([
             'timetable_id' => $timetable->id,
             'staff_id' => $staff->id,

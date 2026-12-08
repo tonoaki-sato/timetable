@@ -52,6 +52,10 @@ class UpdateLaneRequest extends FormRequest
             $merge['is_active'] = $this->boolean('is_active');
         }
 
+        if ($this->has('is_headquarters')) {
+            $merge['is_headquarters'] = $this->boolean('is_headquarters');
+        }
+
         if ($merge !== []) {
             $this->merge($merge);
         }
@@ -70,6 +74,7 @@ class UpdateLaneRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:100', Rule::unique('lanes', 'name')->ignore($laneId)],
             'lane_type' => ['sometimes', 'required', 'string', Rule::in(LaneType::values())],
+            'is_headquarters' => ['sometimes', 'boolean'],
             'color' => ['required', 'string', Rule::in(array_keys(LanePresenter::COLOR_OPTIONS))],
             'icon' => ['nullable', 'string', 'max:50'],
             'description' => ['nullable', 'string', 'max:2000'],
@@ -87,6 +92,7 @@ class UpdateLaneRequest extends FormRequest
         return [
             'name' => '班名',
             'lane_type' => '稼働区分',
+            'is_headquarters' => '本部（応援派遣元）設定',
             'color' => 'テーマカラー',
             'icon' => 'アイコン',
             'description' => '標準役割概要',

@@ -1,349 +1,515 @@
-<x-layouts.app :title="$timetable->name . ' - 人員配置'">
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 space-y-3.5">
+<x-layouts.app :title="$timetable->name . ' - 班別配置・本部応援'">
+    <div id="assignments-workspace"
+         class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-4"
+         data-initial-tab="{{ $initialTab }}">
 
-    <!-- ナビゲーション & ヘッダー (共通 x-page-header) -->
-    <x-page-header
-        :title="$timetable->name . ' 人員配置'"
-        icon="👥"
-        description="作業タスクごとに最適なスタッフを配置・管理します。">
-        <x-slot:breadcrumbs>
-            <a href="{{ route('timetables.index') }}" class="hover:text-indigo-600 transition flex items-center space-x-1 shrink-0">
-                <span>⏱️</span>
-                <span>運行情報一覧</span>
-            </a>
-            <span class="text-slate-300">/</span>
-            <a href="{{ route('timetables.show', $timetable) }}" class="hover:text-indigo-600 transition flex items-center space-x-1 shrink-0">
-                <span>📅</span>
-                <span>{{ $timetable->name }}</span>
-            </a>
-            <span class="text-slate-300">/</span>
-            <span class="text-slate-700 font-bold truncate">👥 人員配置</span>
-        </x-slot:breadcrumbs>
+        {{-- ヘッダー --}}
+        <x-page-header
+            :title="$timetable->name . ' 班別固定配置・本部応援'"
+            icon="👥"
+            description="事前に各班の固定メンバーを配置し、当日は本部からの一時応援派遣・返却を管理します。">
+            <x-slot:breadcrumbs>
+                <a href="{{ route('timetables.index') }}" class="hover:text-indigo-600 transition flex items-center space-x-1 shrink-0">
+                    <span>⏱️</span>
+                    <span>運行情報一覧</span>
+                </a>
+                <span class="text-slate-300">/</span>
+                <a href="{{ route('timetables.show', $timetable) }}" class="hover:text-indigo-600 transition flex items-center space-x-1 shrink-0">
+                    <span>📅</span>
+                    <span>{{ $timetable->name }}</span>
+                </a>
+                <span class="text-slate-300">/</span>
+                <span class="text-slate-700 font-bold truncate">👥 班別配置・本部応援</span>
+            </x-slot:breadcrumbs>
 
-        <x-slot:actions>
-            <x-ui.button variant="header-action" :href="route('timetables.staff-timeline', $timetable)" title="スタッフ軸のガントチャートタイムラインを表示">
-                <span>📊</span>
-                <span>スタッフタイムライン</span>
-            </x-ui.button>
+            <x-slot:actions>
+                <x-ui.button variant="header-action" :href="route('timetables.tasks.index', $timetable)" title="タスク管理一覧へ">
+                    <span>📝</span>
+                    <span>タスク管理</span>
+                </x-ui.button>
+                <x-ui.button variant="header-action" :href="route('timetables.print-assignments', $timetable)" title="班別固定配置・本部応援一覧PDFをダウンロード">
+                    <span>📄</span>
+                    <span>配置表PDF</span>
+                </x-ui.button>
+            </x-slot:actions>
+        </x-page-header>
 
-            <x-ui.button variant="header-action" :href="route('timetables.print-assignments', $timetable)" title="運行日別人員配置一覧表をPDFでダウンロード">
-                <span>📄</span>
-                <span>配置表PDF</span>
-            </x-ui.button>
-        </x-slot:actions>
-    </x-page-header>
+        <x-timetable-context-bar :timetable="$timetable" active="assignments" />
 
-    <!-- 運行日コンテキストバー (日程切替・サブナビ) -->
-    <x-timetable-context-bar :timetable="$timetable" active="assignments" />
-
-    <!-- 全体サマリー統計バー -->
-    <div class="bg-white border border-slate-200 rounded-xl px-4 py-2.5 shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div class="flex flex-wrap items-center gap-4">
-            <div class="flex items-center space-x-1.5">
-                <span class="text-slate-400 font-medium">📋 全タスク:</span>
-                <span id="summary-total-tasks" class="font-bold text-slate-900 font-mono">{{ $totalTasks }} 件</span>
+        {{-- フラッシュメッセージ / バリデーションエラー --}}
+        @if(session('success'))
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
+                {{ session('success') }}
             </div>
-            <div class="flex items-center space-x-1.5">
-                <span class="text-slate-400 font-medium">⚠️ 要対応（不足）:</span>
-                <span id="summary-shortage-tasks" class="font-bold {{ $shortageTasks > 0 ? 'text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded' : 'text-slate-600' }} font-mono">
-                    {{ $shortageTasks }} 件
-                </span>
+        @endif
+        @if(session('error'))
+            <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800">
+                {{ session('error') }}
             </div>
-            <div class="flex items-center space-x-1.5">
-                <span class="text-slate-400 font-medium">✔ 充足済:</span>
-                <span id="summary-satisfied-tasks" class="font-bold text-emerald-700 font-mono">{{ $satisfiedTasks }} 件</span>
+        @endif
+        @if($errors->any())
+            <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
+                <p class="font-bold mb-1">入力内容を確認してください</p>
+                <ul class="list-disc list-inside space-y-0.5">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
             </div>
-            <div class="hidden sm:flex items-center space-x-1.5 text-slate-400 border-l border-slate-200 pl-4">
-                <span>必要延べ人員:</span>
-                <strong class="text-slate-700 font-mono">{{ $totalRequired }}名</strong>
-                <span class="mx-0.5">/</span>
-                <span>配置済:</span>
-                <strong id="summary-total-assigned" class="text-indigo-600 font-mono">{{ $totalAssigned }}名</strong>
+        @endif
+
+        {{-- サマリーバー --}}
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs shadow-2xs">
+            <div class="flex items-center gap-1.5">
+                <span class="text-slate-400">固定配置スタッフ</span>
+                <span class="font-bold text-slate-900 font-mono">{{ $totalAssignedUniqueStaffCount }}名</span>
             </div>
+            <span class="text-slate-300">|</span>
+            <div class="flex items-center gap-1.5">
+                <span class="text-slate-400">未配置スタッフ</span>
+                <span class="font-bold font-mono {{ $unassignedStaffCount > 0 ? 'text-amber-700' : 'text-slate-700' }}">{{ $unassignedStaffCount }}名</span>
+            </div>
+            <span class="text-slate-300">|</span>
+            <div class="flex items-center gap-1.5">
+                <span class="text-slate-400">本部待機</span>
+                <span class="font-bold text-indigo-700 font-mono">{{ $hqStandbyCount }}名</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <span class="text-slate-400">応援派遣中</span>
+                <span class="font-bold font-mono {{ $activeDispatchCount > 0 ? 'text-amber-700' : 'text-slate-700' }}">{{ $activeDispatchCount }}名</span>
+            </div>
+            @if($pendingStaffingRequestsCount > 0)
+                <span class="text-slate-300">|</span>
+                <div class="flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-rose-700 font-bold">
+                    <span>⚠️ 増員要請 {{ $pendingStaffingRequestsCount }}件</span>
+                </div>
+            @endif
         </div>
 
-        <div class="flex items-center space-x-2 text-[11px] text-slate-500">
-            <span class="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">
-                💡 左でタスクを選択 → 右でスタッフをアサイン
-            </span>
+        {{-- タブバー --}}
+        <div class="flex items-center gap-2 border-b border-slate-200">
+            <button type="button"
+                    data-tab-target="fixed"
+                    class="js-workspace-tab px-4 py-2.5 text-xs font-bold border-b-2 transition">
+                👥 各班固定メンバー配置
+            </button>
+            <button type="button"
+                    data-tab-target="dispatch"
+                    class="js-workspace-tab px-4 py-2.5 text-xs font-bold border-b-2 transition flex items-center gap-1.5">
+                <span>🚐 本部応援・一時派遣</span>
+                @if($activeDispatchCount > 0 || $pendingStaffingRequestsCount > 0)
+                    <span class="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                        {{ $activeDispatchCount }}派遣 / {{ $pendingStaffingRequestsCount }}要請
+                    </span>
+                @endif
+            </button>
         </div>
-    </div>
 
-    <!-- メインワークスペース: スプリットビュー (左右2ペイン) -->
-    <div id="assignment-workspace"
-        data-timetable-id="{{ $timetable->id }}"
-        data-initial-task-id="{{ $initialTaskId }}"
-        class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+        {{-- ================================================================= --}}
+        {{-- TAB 1: 各班固定メンバー配置                                       --}}
+        {{-- ================================================================= --}}
+        <div id="tab-panel-fixed" class="js-tab-panel space-y-4">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                {{-- 左: 各班固定配置リスト (8列) --}}
+                <div class="lg:col-span-8 space-y-3">
+                    @forelse($timetableLanes as $tl)
+                        @php
+                            $isChild = $tl->hasParent();
+                            $isTimeSlot = $tl->isTimeSlot();
+                            $isHq = $tl->isHeadquarters();
+                            $fixedMembers = $tl->fixedStaff;
+                            $attachedStaffIds = $fixedMembers->pluck('id')->all();
+                            $incomingDispatches = $activeDispatches->where('target_timetable_lane_id', $tl->id);
+                        @endphp
+                        <div class="rounded-xl border {{ $isHq ? 'border-indigo-300 bg-indigo-50/20' : 'border-slate-200 bg-white' }} p-4 shadow-2xs {{ $isChild ? 'ml-4 sm:ml-6 border-l-4 border-l-indigo-200' : '' }}">
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    @if($isChild && $tl->parentTimetableLane?->lane)
+                                        <span class="text-[11px] font-medium text-slate-400">
+                                            {{ $tl->parentTimetableLane->lane->icon }} {{ $tl->parentTimetableLane->lane->name }} ›
+                                        </span>
+                                    @endif
+                                    <span class="text-sm font-bold text-slate-900">
+                                        {{ $tl->lane?->icon }} {{ $tl->lane?->name }}
+                                    </span>
+                                    @if($isHq)
+                                        <span class="rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                                            🏛️ 本部（応援元）
+                                        </span>
+                                    @endif
+                                    <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ $isTimeSlot ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700' }}">
+                                        {{ $isTimeSlot ? '⏰ 時間割班' : '🕒 終日班' }}
+                                    </span>
+                                    @if($tl->leadStaff)
+                                        <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                                            👑 {{ $tl->leadRoleLabel() }}: {{ $tl->leadStaff->name }}
+                                        </span>
+                                    @endif
+                                </div>
+                                <div class="text-xs font-bold text-slate-600">
+                                    固定: <span class="text-indigo-700">{{ $fixedMembers->count() }}名</span>
+                                    @if($incomingDispatches->isNotEmpty())
+                                        <span class="ml-1.5 text-amber-700">+ 応援 {{ $incomingDispatches->count() }}名</span>
+                                    @endif
+                                </div>
+                            </div>
 
-        <!-- =================================================================== -->
-        <!-- 左ペイン: タスク選択エリア (40% / 5カラム) -->
-        <!-- =================================================================== -->
-        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col h-[750px] overflow-hidden">
-            <!-- タスク検索・フィルターヘッダー (固定) -->
-            <div class="p-3 bg-slate-50 border-b border-slate-200 space-y-2.5 shrink-0">
-                <!-- 充足ステータスタブ -->
-                <div class="flex items-center space-x-1 bg-slate-200/70 p-0.5 rounded-lg text-xs">
-                    <button type="button" data-task-tab="shortage"
-                        class="task-filter-tab flex-1 py-1 px-2 rounded-md font-bold transition text-center cursor-pointer bg-white text-indigo-700 shadow-2xs">
-                        ⚠️ 不足あり (<span id="tab-shortage-count">{{ $shortageTasks }}</span>)
-                    </button>
-                    <button type="button" data-task-tab="all"
-                        class="task-filter-tab flex-1 py-1 px-2 rounded-md font-bold transition text-center cursor-pointer text-slate-600 hover:text-slate-900">
-                        すべて (<span id="tab-all-count">{{ $totalTasks }}</span>)
-                    </button>
-                    <button type="button" data-task-tab="satisfied"
-                        class="task-filter-tab flex-1 py-1 px-2 rounded-md font-bold transition text-center cursor-pointer text-slate-600 hover:text-slate-900">
-                        ✔ 充足済 (<span id="tab-satisfied-count">{{ $satisfiedTasks }}</span>)
-                    </button>
-                </div>
+                            @if($isTimeSlot)
+                                <div class="pt-3 text-xs text-slate-500">
+                                    ※ 時間割班には固定メンバーを配置しません（必要な人員は当日の各班リーダー判断で充当します）。
+                                </div>
+                            @else
+                                {{-- 現在の固定メンバー --}}
+                                <div class="pt-3 flex flex-wrap gap-2">
+                                    @forelse($fixedMembers as $member)
+                                        @php
+                                            $isCheckedIn = in_array($member->id, $checkedInStaffIds, true);
+                                            $isDispatchedOut = in_array($member->id, $activeDispatchedStaffIds, true);
+                                        @endphp
+                                        <div class="inline-flex items-center gap-1.5 rounded-lg border {{ $isDispatchedOut ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-slate-50' }} px-2.5 py-1.5 text-xs">
+                                            <span class="inline-block h-2 w-2 rounded-full {{ $isCheckedIn ? 'bg-emerald-500' : 'bg-slate-300' }}"
+                                                  title="{{ $isCheckedIn ? 'チェックイン済' : '未チェックイン' }}"></span>
+                                            <span class="font-bold text-slate-800">{{ $member->name }}</span>
+                                            @if($member->affiliation)
+                                                <span class="text-[10px] text-slate-500">({{ $member->affiliation }})</span>
+                                            @endif
+                                            @if($isDispatchedOut)
+                                                <span class="rounded bg-amber-200/80 px-1 py-0.5 text-[10px] font-bold text-amber-900">他班応援中</span>
+                                            @endif
+                                            <form method="POST"
+                                                  action="{{ route('timetables.assignments.fixed-staff.destroy', [$timetable, $tl, $member]) }}"
+                                                  class="js-detach-fixed-staff-form inline ml-0.5"
+                                                  data-staff-name="{{ $member->name }}"
+                                                  data-lane-name="{{ $tl->lane?->name }}">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit"
+                                                        title="この班から外す"
+                                                        class="rounded p-0.5 text-slate-400 hover:bg-rose-100 hover:text-rose-700 transition">
+                                                    ✕
+                                                </button>
+                                            </form>
+                                        </div>
+                                    @empty
+                                        <p class="text-xs text-slate-400">固定メンバーはまだ配置されていません。</p>
+                                    @endforelse
+                                </div>
 
-                <!-- 班別 & キーワード検索フィルター -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <select id="task-lane-filter"
-                        class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 font-medium focus:outline-none focus:ring-1 focus:ring-indigo-500">
-                        <option value="">🏷️ すべての担当班</option>
-                        @foreach($timetableLanes as $lane)
-                        <option value="{{ $lane->id }}">{{ $lane->icon }} {{ $lane->name }}</option>
-                        @endforeach
-                    </select>
-
-                    <div class="relative">
-                        <input type="text" id="task-search-input" placeholder="🔍 タスク名・場所で絞込..."
-                            class="w-full pl-2.5 pr-6 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500">
-                        <button type="button" id="task-search-clear" class="hidden absolute right-2 top-1.5 text-slate-400 hover:text-slate-600 text-xs">✕</button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- タスクリストコンテナ (独立スクロール) -->
-            <div id="task-list-container" class="flex-1 overflow-y-auto p-2.5 space-y-2">
-                @forelse($tasks as $task)
-                <div data-task-card
-                    data-task-id="{{ $task->id }}"
-                    data-lane-id="{{ $task->timetable_lane_id }}"
-                    data-is-satisfied="{{ $task->is_satisfied ? '1' : '0' }}"
-                    data-shortage-count="{{ $task->shortage_count }}"
-                    data-assigned-count="{{ $task->assigned_count }}"
-                    data-search-text="{{ $task->presenter()->assignmentSearchText() }}"
-                    class="task-card group relative p-3 rounded-xl border transition cursor-pointer select-none {{ $task->id === $initialTaskId ? 'border-indigo-600 bg-indigo-50/40 ring-2 ring-indigo-500/20' : 'border-slate-200 bg-white hover:border-indigo-300 hover:bg-slate-50/70' }}">
-
-                    <!-- 時間帯 & 班名 & 最優先バッジ -->
-                    <div class="flex items-center justify-between gap-1.5 mb-1.5">
-                        <div class="flex items-center space-x-1.5">
-                            <span class="font-mono font-bold text-xs text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
-                                ⏱️ {{ substr($task->start_time, 0, 5) }}〜{{ substr($task->end_time, 0, 5) }}
-                            </span>
-                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border {{ $task->presenter()->taskTypeBadgeClass() }}">
-                                {{ $task->presenter()->taskTypeIcon() }} {{ $task->presenter()->taskTypeShortLabel() }}
-                            </span>
-                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border truncate max-w-[120px] {{ $task->presenter()->laneBadgeClass() }}" title="{{ $task->presenter()->laneNameLabel() }}">
-                                {{ $task->presenter()->laneIconLabel() }} {{ $task->presenter()->laneNameLabel() }}
-                            </span>
-                        </div>
-
-                        <div class="flex items-center space-x-1 shrink-0">
-                            @if($task->is_critical)
-                            <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-red-100 text-red-700 border border-red-200">
-                                🚨 最優先
-                            </span>
+                                {{-- 固定メンバー追加フォーム --}}
+                                <form method="POST"
+                                      action="{{ route('timetables.assignments.fixed-staff.store', $timetable) }}"
+                                      class="mt-3 pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                                    @csrf
+                                    <input type="hidden" name="timetable_lane_id" value="{{ $tl->id }}">
+                                    <select name="staff_id"
+                                            required
+                                            class="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200">
+                                        <option value="">＋ 固定配置するスタッフを選択...</option>
+                                        @foreach($activeStaff as $staff)
+                                            @if(! in_array($staff->id, $attachedStaffIds, true))
+                                                @php
+                                                    $isAssignedElsewhere = $unassignedStaff->doesntContain('id', $staff->id);
+                                                @endphp
+                                                <option value="{{ $staff->id }}">
+                                                    {{ $staff->name }}{{ $staff->affiliation ? ' [' . $staff->affiliation . ']' : '' }}{{ $isAssignedElsewhere ? '（他班にも配置済）' : '（未配置）' }}
+                                                </option>
+                                            @endif
+                                        @endforeach
+                                    </select>
+                                    <button type="submit"
+                                            class="inline-flex items-center justify-center gap-1 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-indigo-700 transition shrink-0">
+                                        <span>➕ 配置する</span>
+                                    </button>
+                                </form>
                             @endif
-
-                            <span data-task-status-badge
-                                class="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold font-mono border {{ $task->is_satisfied ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-300' }}">
-                                {{ $task->is_satisfied ? "✔ 充足 ({$task->assigned_count})" : "⚠️ 不足 {$task->shortage_count}名" }}
-                            </span>
                         </div>
+                    @empty
+                        <div class="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+                            担当班が登録されていません。
+                        </div>
+                    @endforelse
+                </div>
+
+                {{-- 右: 未配置アクティブスタッフ一覧 (4列) --}}
+                <div class="lg:col-span-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                        <h2 class="text-xs font-bold text-slate-800">
+                            未配置のアクティブスタッフ ({{ $unassignedStaffCount }}名)
+                        </h2>
                     </div>
 
-                    <!-- タスク名 -->
-                    <h4 class="font-bold text-sm text-slate-900 group-hover:text-indigo-600 transition truncate mb-1">
-                        {{ $task->title }}
-                    </h4>
+                    <input type="text"
+                           id="unassigned-staff-search"
+                           placeholder="氏名・所属で検索..."
+                           class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-200">
 
-                    <!-- 進捗プログレスミニバー & 充足カウント -->
-                    <div class="flex items-center space-x-2 pt-1">
-                        <div class="flex-1 bg-slate-100 rounded-full h-1.5 overflow-hidden">
-                            <div data-task-progress-bar data-percent="{{ $task->fulfillment_percent }}" class="{{ $task->presenter()->progressColorClass() }} h-full transition-all duration-300"></div>
-                        </div>
-                        <span data-task-people-label class="text-[11px] font-mono text-slate-500 shrink-0 font-medium">
-                            👥 {{ $task->assigned_count }}/{{ $task->presenter()->requiredPeopleLabel() }}
-                        </span>
+                    <div id="unassigned-staff-list" class="max-h-[30rem] overflow-y-auto divide-y divide-slate-100">
+                        @forelse($unassignedStaff as $staff)
+                            @php
+                                $searchKey = mb_strtolower($staff->name . ' ' . ($staff->affiliation ?? ''));
+                            @endphp
+                            <div class="js-unassigned-staff-item py-2 flex items-center justify-between text-xs"
+                                 data-search-text="{{ $searchKey }}">
+                                <div>
+                                    <div class="font-bold text-slate-800">{{ $staff->name }}</div>
+                                    <div class="text-[11px] text-slate-500">{{ $staff->affiliation ?: '所属未設定' }}</div>
+                                </div>
+                                <span class="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+                                    未配置
+                                </span>
+                            </div>
+                        @empty
+                            <p class="py-6 text-center text-xs text-slate-400">
+                                すべてのアクティブスタッフがいずれかの班に固定配置されています。
+                            </p>
+                        @endforelse
                     </div>
+                </div>
+            </div>
+        </div>
 
-                    <!-- 配置スタッフプレビューチップ -->
-                    <div data-task-assignments-preview class="flex flex-wrap gap-1 mt-2">
-                        @foreach($task->assignments as $assignment)
-                        <span class="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] bg-slate-100 text-slate-700 border border-slate-200 truncate max-w-[90px]"
-                            title="{{ $assignment->staff?->name }} ({{ $assignment->role_description ?: '担当' }})">
-                            {{ $assignment->staff?->name }}
-                        </span>
+        {{-- ================================================================= --}}
+        {{-- TAB 2: 本部応援・一時派遣                                         --}}
+        {{-- ================================================================= --}}
+        <div id="tab-panel-dispatch" class="js-tab-panel hidden space-y-4">
+            {{-- 未対応の増員要請 --}}
+            @if($pendingStaffingRequests->isNotEmpty())
+                <div class="rounded-xl border border-rose-200 bg-rose-50/60 p-4 space-y-2.5">
+                    <h2 class="text-xs font-bold text-rose-800 flex items-center gap-1.5">
+                        <span>⚠️</span>
+                        <span>各班からの未対応増員要請（{{ $pendingStaffingRequests->count() }}件）</span>
+                    </h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                        @foreach($pendingStaffingRequests as $req)
+                            <div class="flex items-start justify-between gap-3 rounded-lg border border-rose-200 bg-white p-3 text-xs">
+                                <div class="min-w-0">
+                                    <div class="font-bold text-slate-900">
+                                        {{ $req->timetableLane?->lane?->icon }} {{ $req->timetableLane?->lane?->name }}
+                                    </div>
+                                    <p class="mt-0.5 text-slate-600 break-words">{{ $req->reason ?: '応援人員の要請' }}</p>
+                                    <div class="mt-1 text-[10px] text-slate-400">
+                                        申請者: {{ $req->requestedByStaff?->name ?? '不明' }} / {{ $req->created_at?->format('H:i') }}
+                                    </div>
+                                </div>
+                                <button type="button"
+                                        class="js-prefill-dispatch shrink-0 rounded-lg bg-indigo-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-indigo-700 transition"
+                                        data-target-lane-id="{{ $req->timetable_lane_id }}"
+                                        data-request-id="{{ $req->id }}"
+                                        data-lane-name="{{ $req->timetableLane?->lane?->name }}">
+                                    この班へ応援手配
+                                </button>
+                            </div>
                         @endforeach
                     </div>
                 </div>
-                @empty
-                <div class="p-8 text-center text-slate-400 text-xs">
-                    タスクが登録されていません。
-                </div>
-                @endforelse
+            @endif
 
-                <div id="task-filter-empty" class="hidden p-8 text-center text-slate-400 text-xs">
-                    条件に一致するタスクが見つかりませんでした。
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                {{-- 左: 本部待機プール & 派遣登録フォーム (7列) --}}
+                <div class="lg:col-span-7 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs space-y-4">
+                    <div class="border-b border-slate-100 pb-2.5">
+                        <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                            <span>🏛️</span>
+                            <span>本部待機プールから一時応援を派遣</span>
+                        </h2>
+                        <p class="text-[11px] text-slate-500 mt-0.5">
+                            本部（is_headquarters）の固定メンバーから待機中スタッフを選び、要請先の担当班へ派遣します。
+                        </p>
+                    </div>
+
+                    @if($headquartersLanes->isEmpty())
+                        <div class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
+                            「本部（応援元）」フラグが有効な担当班がありません。<a href="{{ route('lanes.index') }}" class="font-bold underline">担当班マスタ</a>から設定してください。
+                        </div>
+                    @else
+                        <form id="hq-dispatch-form"
+                              method="POST"
+                              action="{{ route('timetables.assignments.dispatches.store', $timetable) }}"
+                              class="space-y-4">
+                            @csrf
+                            <input type="hidden" name="lane_request_id" id="dispatch-lane-request-id" value="{{ old('lane_request_id', '') }}">
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label for="dispatch-source-lane" class="block text-xs font-bold text-slate-700 mb-1">
+                                        派遣元（本部班） <span class="text-rose-500">*</span>
+                                    </label>
+                                    <select id="dispatch-source-lane"
+                                            name="source_timetable_lane_id"
+                                            required
+                                            class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200">
+                                        @foreach($headquartersLanes as $hq)
+                                            <option value="{{ $hq->id }}" @selected((int) old('source_timetable_lane_id') === $hq->id)>
+                                                {{ $hq->lane?->icon }} {{ $hq->lane?->name }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label for="dispatch-target-lane" class="block text-xs font-bold text-slate-700 mb-1">
+                                        派遣先の担当班 <span class="text-rose-500">*</span>
+                                    </label>
+                                    <select id="dispatch-target-lane"
+                                            name="target_timetable_lane_id"
+                                            required
+                                            class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200">
+                                        <option value="">派遣先の担当班を選択...</option>
+                                        @foreach($targetDispatchLanes as $targetLane)
+                                            <option value="{{ $targetLane->id }}" @selected((int) old('target_timetable_lane_id') === $targetLane->id)>
+                                                {{ $targetLane->hasParent() ? '└ ' : '' }}{{ $targetLane->lane?->icon }} {{ $targetLane->lane?->name }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+
+                            {{-- 待機中メンバー選択 --}}
+                            <div>
+                                <div class="mb-1.5 flex items-center justify-between">
+                                    <label class="text-xs font-bold text-slate-700">
+                                        派遣する待機メンバー <span class="text-rose-500">*</span>
+                                    </label>
+                                    <span id="dispatch-prefill-note" class="hidden rounded bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700"></span>
+                                </div>
+
+                                <div class="space-y-2">
+                                    @foreach($headquartersPool as $pool)
+                                        <div class="js-hq-pool-group rounded-xl border border-slate-200 bg-slate-50/70 p-3"
+                                             data-source-lane-id="{{ $pool['lane']->id }}">
+                                            <div class="text-xs font-bold text-slate-700 mb-2">
+                                                {{ $pool['lane']->lane?->icon }} {{ $pool['lane']->lane?->name }}（待機中: {{ $pool['standby']->count() }}名 / 派遣中: {{ $pool['dispatched']->count() }}名）
+                                            </div>
+                                            @if($pool['standby']->isEmpty())
+                                                <p class="text-[11px] text-slate-400">待機中のメンバーがいません。</p>
+                                            @else
+                                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                                    @foreach($pool['standby'] as $member)
+                                                        @php
+                                                            $isCheckedIn = in_array($member->id, $checkedInStaffIds, true);
+                                                        @endphp
+                                                        <label class="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs cursor-pointer hover:bg-indigo-50/40">
+                                                            <input type="checkbox"
+                                                                   name="staff_ids[]"
+                                                                   value="{{ $member->id }}"
+                                                                   class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                                            <span class="inline-block h-2 w-2 rounded-full {{ $isCheckedIn ? 'bg-emerald-500' : 'bg-slate-300' }}"></span>
+                                                            <span class="font-bold text-slate-800 truncate">{{ $member->name }}</span>
+                                                            @if($member->affiliation)
+                                                                <span class="ml-auto text-[10px] text-slate-400 shrink-0">{{ $member->affiliation }}</span>
+                                                            @endif
+                                                        </label>
+                                                    @endforeach
+                                                </div>
+                                            @endif
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="dispatch-notes" class="block text-xs font-bold text-slate-700 mb-1">
+                                    連絡メモ（任意）
+                                </label>
+                                <input id="dispatch-notes"
+                                       type="text"
+                                       name="notes"
+                                       maxlength="255"
+                                       value="{{ old('notes') }}"
+                                       placeholder="例: 午後ピーク帯の入場整理応援"
+                                       class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200">
+                            </div>
+
+                            <div class="flex justify-end">
+                                <button type="submit"
+                                        class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 transition">
+                                    <span>🚐 選択スタッフを応援派遣する</span>
+                                </button>
+                            </div>
+                        </form>
+                    @endif
+                </div>
+
+                {{-- 右: 現在応援派遣中のメンバー & 返却操作 (5列) --}}
+                <div class="lg:col-span-5 space-y-4">
+                    <div class="rounded-xl border border-amber-200 bg-white p-4 shadow-2xs space-y-3">
+                        <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                            <h2 class="text-sm font-bold text-slate-900">
+                                🚐 現在応援派遣中（{{ $activeDispatches->count() }}名）
+                            </h2>
+                        </div>
+
+                        @forelse($activeDispatches as $dispatch)
+                            <div class="rounded-xl border border-amber-200 bg-amber-50/40 p-3 text-xs space-y-2">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div>
+                                        <div class="font-bold text-slate-900 text-sm">{{ $dispatch->staff?->name }}</div>
+                                        <div class="mt-0.5 text-slate-600">
+                                            {{ $dispatch->sourceTimetableLane?->lane?->name ?? '本部' }}
+                                            <span class="mx-1 text-slate-400">→</span>
+                                            <span class="font-bold text-indigo-700">
+                                                {{ $dispatch->targetTimetableLane?->lane?->icon }} {{ $dispatch->targetTimetableLane?->lane?->name }}
+                                            </span>
+                                        </div>
+                                        <div class="mt-1 text-[11px] text-slate-500">
+                                            派遣時刻: {{ $dispatch->dispatched_at?->format('H:i') }}
+                                            @if($dispatch->notes)
+                                                / メモ: {{ $dispatch->notes }}
+                                            @endif
+                                        </div>
+                                    </div>
+
+                                    <form method="POST"
+                                          action="{{ route('timetables.assignments.dispatches.return', [$timetable, $dispatch]) }}"
+                                          class="shrink-0">
+                                        @csrf
+                                        @method('PATCH')
+                                        <button type="submit"
+                                                class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 transition">
+                                            ↩️ 本部へ返却
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        @empty
+                            <p class="py-6 text-center text-xs text-slate-400">
+                                現在応援派遣中のメンバーはいません。
+                            </p>
+                        @endforelse
+                    </div>
+
+                    {{-- 応援派遣履歴 --}}
+                    <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs space-y-2.5">
+                        <h3 class="text-xs font-bold text-slate-700 border-b border-slate-100 pb-2">
+                            📜 応援派遣履歴（最新{{ $dispatchLogs->count() }}件）
+                        </h3>
+                        <div class="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                            @forelse($dispatchLogs as $log)
+                                <div class="py-2 text-[11px] flex items-center justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <span class="font-bold text-slate-800">{{ $log->staff?->name }}</span>
+                                        <span class="text-slate-400">→</span>
+                                        <span class="text-slate-700">{{ $log->targetTimetableLane?->lane?->name }}</span>
+                                        <div class="text-[10px] text-slate-400">
+                                            派遣 {{ $log->dispatched_at?->format('H:i') }}
+                                            @if($log->returned_at)
+                                                / 返却 {{ $log->returned_at->format('H:i') }}
+                                            @endif
+                                        </div>
+                                    </div>
+                                    <span class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold {{ $log->isDispatched() ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600' }}">
+                                        {{ $log->status_enum->label() }}
+                                    </span>
+                                </div>
+                            @empty
+                                <p class="py-4 text-center text-xs text-slate-400">履歴はまだありません。</p>
+                            @endforelse
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
-
-        <!-- =================================================================== -->
-        <!-- 右ペイン: 人員アサイン・配置管理エリア (60% / 7カラム) -->
-        <!-- =================================================================== -->
-        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col h-[750px] overflow-hidden">
-
-            <!-- 選択中タスクヘッダーバー (固定) -->
-            <div id="detail-header" class="px-4 py-3 bg-gradient-to-r from-slate-900 to-indigo-950 text-white shrink-0 space-y-1.5">
-                <div class="flex items-center justify-between gap-2">
-                    <div class="flex flex-wrap items-center gap-1.5 text-xs">
-                        <span id="detail-task-time" class="font-mono font-bold text-indigo-200 bg-slate-800/90 px-2 py-0.5 rounded border border-slate-700">⏱️ --:-- 〜 --:--</span>
-                        <span id="detail-task-location" class="hidden px-2 py-0.5 rounded bg-slate-800/80 border border-slate-700 text-[10px] text-slate-300">📍 場所</span>
-                        <span id="detail-task-status"></span>
-                    </div>
-
-                    <div class="flex items-center space-x-2 shrink-0">
-                        <span id="detail-pool-btn-wrapper"></span>
-                        <a id="detail-task-link" href="#" target="_blank"
-                            class="text-indigo-300 hover:text-white text-xs font-medium flex items-center space-x-0.5 transition"
-                            title="別タブでタスク詳細を開く">
-                            <span>タスク計画</span>
-                            <span>↗</span>
-                        </a>
-                    </div>
-                </div>
-
-                <div class="flex items-center justify-between gap-2">
-                    <h3 id="detail-task-title" class="text-base sm:text-lg font-bold truncate text-white">タスクを選択してください</h3>
-                </div>
-            </div>
-
-            <!-- アサイン詳細ボディ (スクロール可能領域) -->
-            <div id="detail-body-container" class="flex-1 min-h-0 flex flex-col overflow-hidden">
-                <div id="detail-loading" class="py-24 text-center text-slate-400 text-xs">
-                    <span class="inline-block animate-spin text-3xl mb-2">⏳</span>
-                    <p>タスクデータを読み込み中...</p>
-                </div>
-
-                <div id="detail-content" class="hidden flex-1 min-h-0 flex flex-col overflow-hidden">
-
-                    <!-- 1. アラート & 現在配置中のスタッフ領域 (固定) -->
-                    <div class="px-4 pt-3 pb-2.5 border-b border-slate-200 space-y-2 shrink-0 bg-white">
-                        <div id="assign-alert-area" class="hidden"></div>
-
-                        <div>
-                            <div class="flex items-center justify-between mb-1.5">
-                                <h4 class="text-xs font-bold text-slate-800 flex items-center space-x-1.5">
-                                    <span>👥</span>
-                                    <span>現在配置中のスタッフ</span>
-                                    <span id="current-assignments-count-badge" class="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-slate-100 text-slate-700">0名</span>
-                                </h4>
-                            </div>
-                            <!-- 現在配置スタッフ一覧コンテナ (2列グリッド) -->
-                            <div id="current-assignments-list" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-32 overflow-y-auto pr-0.5">
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- 2. スタッフ追加候補ヘッダー & フィルターバー (固定) -->
-                    <div class="px-4 pt-2.5 pb-2 bg-slate-50/90 border-b border-slate-200 space-y-2 shrink-0">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <h4 class="text-xs font-bold text-slate-800 flex items-center space-x-1">
-                                <span>➕</span>
-                                <span>スタッフを追加配置する</span>
-                                <span id="candidates-total-label" class="text-[10px] font-normal text-slate-400">（全 0 名）</span>
-                            </h4>
-
-                            <!-- アシスト操作ボタン -->
-                            <div class="flex items-center space-x-1.5">
-                                <span class="text-[11px] text-slate-600 font-medium">
-                                    選択中: <strong id="assign-selected-count" class="text-indigo-600 font-mono text-xs">0</strong> 名
-                                </span>
-                                <button type="button" id="btn-select-shortage-auto"
-                                    class="px-2 py-0.5 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded text-[11px] font-bold transition cursor-pointer">
-                                    ⚡ 不足分を自動選択
-                                </button>
-                                <button type="button" id="btn-select-all-filtered"
-                                    class="px-2 py-0.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded text-[11px] font-medium transition cursor-pointer">
-                                    表示中を全選択
-                                </button>
-                                <button type="button" id="btn-clear-selection"
-                                    class="hidden px-2 py-0.5 bg-white hover:bg-slate-100 text-slate-500 border border-slate-200 rounded text-[11px] font-medium transition cursor-pointer">
-                                    解除
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- 候補スタッフ絞り込みタブ -->
-                        <div class="flex items-center space-x-1 bg-white p-0.5 rounded-lg border border-slate-200 text-xs">
-                            <button type="button" data-staff-tab="all"
-                                class="staff-filter-tab flex-1 py-1 px-2 rounded-md font-bold transition text-center cursor-pointer bg-slate-100 text-slate-900">
-                                全員
-                            </button>
-                            <button type="button" data-staff-tab="recommended"
-                                class="staff-filter-tab flex-1 py-1 px-2 rounded-md font-bold transition text-center cursor-pointer text-slate-600 hover:text-slate-900">
-                                🌟 推奨(同班・空き)
-                            </button>
-                            <button type="button" data-staff-tab="available"
-                                class="staff-filter-tab flex-1 py-1 px-2 rounded-md font-bold transition text-center cursor-pointer text-slate-600 hover:text-slate-900">
-                                🟢 空きのみ
-                            </button>
-                            <button type="button" data-staff-tab="checked_in"
-                                class="staff-filter-tab flex-1 py-1 px-2 rounded-md font-bold transition text-center cursor-pointer text-slate-600 hover:text-slate-900">
-                                📍 現場受付済
-                            </button>
-                        </div>
-
-                        <!-- キーワード & 所属フィルター (2カラム) -->
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            <input type="text" id="staff-search-input" placeholder="🔍 氏名・カナ・所属で検索..."
-                                class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500">
-
-                            <select id="staff-affiliation-filter"
-                                class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500">
-                                <option value="">🏢 すべての所属団体</option>
-                                @foreach($affiliations as $aff)
-                                <option value="{{ $aff }}">{{ $aff }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                    </div>
-
-                    <!-- 3. スタッフ候補リスト (独立スクロール領域) -->
-                    <div id="candidate-staff-list" class="flex-1 overflow-y-auto p-3 space-y-1.5">
-                        <!-- JSで動的描画 -->
-                    </div>
-
-                    <!-- 4. 下部固定アクションバー (一括アサイン実行) -->
-                    <div class="p-3 bg-white border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
-                        <div class="flex items-center space-x-2 text-xs">
-                            <span class="text-slate-500">アサイン時の役割:</span>
-                            <input type="text" id="assign-role-description" value="一般担当" placeholder="一般担当"
-                                class="px-2.5 py-1 bg-slate-50 border border-slate-300 rounded-lg text-xs font-medium w-28 sm:w-36 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
-                        </div>
-
-                        <div class="flex items-center space-x-2">
-                            <button type="button" id="btn-submit-bulk-assign" disabled
-                                class="px-4 py-2 rounded-xl text-xs font-bold shadow-sm transition flex items-center space-x-1.5 bg-slate-200 text-slate-400 cursor-not-allowed shrink-0">
-                                <span>👥</span>
-                                <span>選択した <strong id="assign-btn-count" class="font-mono">0</strong> 名をアサインする</span>
-                            </button>
-                        </div>
-                    </div>
-
-                </div>
-            </div>
-
-        </div>
-
     </div>
 
-</div>
-
-@vite(['resources/js/timetable-assignments.js'])
+    @vite(['resources/js/timetable-assignments.js'])
 </x-layouts.app>
-

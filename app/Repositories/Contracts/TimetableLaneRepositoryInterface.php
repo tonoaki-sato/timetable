@@ -140,4 +140,9 @@ interface TimetableLaneRepositoryInterface
      * @param  array<int, int>  $staffIds
      */
     public function syncFixedStaffWithoutDetaching(TimetableLane $timetableLane, array $staffIds): void;
+
+    /**
+     * 運行日別担当班編成から特定スタッフの固定配置を解除
+     */
+    public function detachFixedStaff(TimetableLane $timetableLane, int $staffId): void;
 }

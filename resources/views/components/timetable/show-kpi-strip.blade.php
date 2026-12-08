@@ -1,50 +1,40 @@
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-    <!-- 1. タスク進捗 KPI -->
+    <!-- 1. 予定タスク KPI -->
     <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3 flex flex-col justify-between">
         <div class="flex items-center justify-between text-xs">
             <span class="font-bold text-slate-700 flex items-center space-x-1">
-                <span>⏱️</span>
-                <span>タスク進捗</span>
+                <span>📋</span>
+                <span>予定タスク</span>
             </span>
-            <span class="font-mono font-bold text-xs {{ $overview->taskCompletionRate === 100 && $overview->totalTasks > 0 ? 'text-emerald-600' : 'text-indigo-600' }}">
-                {{ $overview->completedTasks }}/{{ $overview->totalTasks }} <span class="text-[10px]">完了</span> ({{ $overview->taskCompletionRate }}%)
+            <span class="font-mono font-bold text-xs text-indigo-600">
+                {{ $overview->totalTasks }}件
             </span>
         </div>
-        <!-- プログレスバー (Strict CSP: data-percent 経由で JS 描画) -->
-        <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden my-1.5">
-            <div class="progress-bar-fill bg-indigo-600 h-1.5 rounded-full transition-all duration-300"
-                 data-percent="{{ $overview->taskCompletionRate }}"></div>
-        </div>
-        <div class="flex items-center justify-between text-[11px] text-slate-500 font-mono">
-            <span>進行中: <strong class="text-indigo-700">{{ $overview->inProgressTasks }}</strong></span>
-            <span>未着手: <strong class="text-slate-700">{{ $overview->notStartedTasks }}</strong></span>
+        <div class="flex items-center justify-between text-[11px] text-slate-500 font-mono mt-2">
+            <span>定常: <strong class="text-sky-700">{{ $overview->routineTasksCount }}</strong></span>
+            <span>スポット: <strong class="text-slate-700">{{ $overview->spotTasksCount }}</strong></span>
             @if($overview->criticalTasksCount > 0)
                 <span class="text-red-600 font-bold text-[10px] bg-red-50 px-1 rounded">最優先: {{ $overview->criticalTasksCount }}</span>
             @endif
         </div>
     </div>
 
-    <!-- 2. 人員・充足 KPI -->
+    <!-- 2. 班別人員体制 KPI -->
     <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3 flex flex-col justify-between">
         <div class="flex items-center justify-between text-xs">
             <span class="font-bold text-slate-700 flex items-center space-x-1">
                 <span>👥</span>
-                <span>人員充足</span>
+                <span>班別人員体制</span>
             </span>
-            <span class="font-mono font-bold text-xs {{ $overview->shortageTasks === 0 && $overview->totalTasks > 0 ? 'text-emerald-600' : 'text-amber-600' }}">
-                {{ $overview->satisfiedTasks }}/{{ $overview->totalTasks }} <span class="text-[10px]">充足</span>
+            <span class="font-mono font-bold text-xs text-indigo-700">
+                固定 {{ $overview->fixedStaffCount }}名
             </span>
         </div>
-        <!-- プログレスバー -->
-        <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden my-1.5">
-            <div class="progress-bar-fill {{ $overview->shortageTasks === 0 ? 'bg-emerald-500' : 'bg-amber-500' }} h-1.5 rounded-full transition-all duration-300"
-                 data-percent="{{ $overview->fulfillmentRate }}"></div>
-        </div>
-        <div class="flex items-center justify-between text-[11px] text-slate-500 font-mono">
-            <span>必要: <strong class="text-slate-800">{{ $overview->totalRequiredPeople }}人</strong></span>
-            <span>配置: <strong class="{{ $overview->totalAssignedPeople >= $overview->totalRequiredPeople ? 'text-emerald-700' : 'text-amber-700' }}">{{ $overview->totalAssignedPeople }}人</strong></span>
-            @if($overview->shortageTasks > 0)
-                <span class="text-red-600 font-bold text-[10px] bg-red-50 px-1 rounded">不足: {{ $overview->shortageTasks }}</span>
+        <div class="flex items-center justify-between text-[11px] text-slate-500 font-mono mt-2">
+            <span>延べ必要: <strong class="text-slate-800">{{ $overview->totalRequiredPeople }}人</strong></span>
+            <span>担当班: <strong class="text-slate-700">{{ $overview->lanesCount }}班</strong></span>
+            @if($overview->activeDispatchesCount > 0)
+                <span class="text-amber-700 font-bold text-[10px] bg-amber-50 px-1 rounded">応援中: {{ $overview->activeDispatchesCount }}</span>
             @endif
         </div>
     </div>
