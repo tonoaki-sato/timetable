@@ -99,7 +99,6 @@
                             <th scope="col" class="px-4 py-2.5 whitespace-nowrap">拠点種別</th>
                             <th scope="col" class="px-4 py-2.5 whitespace-nowrap">利用形態</th>
                             <th scope="col" class="px-4 py-2.5 whitespace-nowrap">本日の状況</th>
-                            <th scope="col" class="px-4 py-2.5 whitespace-nowrap">備考・特記事項</th>
                             <th scope="col" class="px-4 py-2.5 whitespace-nowrap text-right">操作</th>
                         </tr>
                     </thead>
@@ -110,12 +109,12 @@
                             <tr data-location-id="{{ $item->location->id }}" draggable="true"
                                 class="hover:bg-slate-50/80 transition cursor-default">
                                 <!-- 並び順ハンドル -->
-                                <td class="px-3 py-3 text-center whitespace-nowrap">
+                                <td class="px-3 py-2.5 text-center whitespace-nowrap">
                                     <span class="cursor-grab active:cursor-grabbing text-slate-400 hover:text-indigo-600 select-none font-bold text-sm" title="ドラッグして並び替え">⋮⋮</span>
                                 </td>
 
                                 <!-- 拠点名（閲覧専用詳細モーダル起動） -->
-                                <td class="px-4 py-3 whitespace-nowrap">
+                                <td class="px-4 py-2.5 whitespace-nowrap">
                                     <div class="flex items-center space-x-1.5">
                                         <button type="button"
                                             class="btn-view-location font-bold text-slate-800 hover:text-indigo-600 hover:underline transition cursor-pointer text-left"
@@ -141,14 +140,14 @@
                                 </td>
 
                                 <!-- 拠点種別 -->
-                                <td class="px-4 py-3 whitespace-nowrap">
+                                <td class="px-4 py-2.5 whitespace-nowrap">
                                     <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold border bg-slate-100 text-slate-700 border-slate-200">
                                         {{ $item->location->type?->label ?? '未分類' }}
                                     </span>
                                 </td>
 
                                 <!-- 利用形態 -->
-                                <td class="px-4 py-3 whitespace-nowrap">
+                                <td class="px-4 py-2.5 whitespace-nowrap">
                                     @if($item->location->is_all_day)
                                         <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border bg-blue-50 text-blue-700 border-blue-200">
                                             終日利用可
@@ -161,48 +160,45 @@
                                 </td>
 
                                 <!-- 本日の状況 -->
-                                <td class="px-4 py-3 whitespace-nowrap">
+                                <td class="px-4 py-2.5 whitespace-nowrap">
                                     <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[11px] font-bold border {{ $item->dailyStatus->badgeClass() }}">
                                         <span>{{ $item->dailyStatus->icon() }}</span>
                                         <span>{{ $item->dailyStatus->label() }}</span>
                                     </span>
                                 </td>
 
-                                <!-- 備考・特記事項 -->
-                                <td class="px-4 py-3 text-slate-600 max-w-xs truncate" title="{{ $item->location->notes }}">
-                                    {{ $item->location->notes ?: '—' }}
-                                </td>
-
                                 <!-- 行操作ボタン -->
-                                <td class="px-4 py-3 whitespace-nowrap text-right space-x-1">
-                                    <button type="button"
-                                        class="btn-edit-location inline-flex items-center space-x-1 px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-lg text-xs font-bold transition cursor-pointer"
-                                        data-location-id="{{ $item->location->id }}"
-                                        data-update-url="{{ route('locations.update', $item->location) }}"
-                                        data-name="{{ $item->location->name }}"
-                                        data-location-type-id="{{ $item->location->location_type_id }}"
-                                        data-is-all-day="{{ $item->location->is_all_day ? '1' : '0' }}"
-                                        data-is-active="{{ $item->location->is_active ? '1' : '0' }}"
-                                        data-notes="{{ $item->location->notes ?? '' }}"
-                                        data-schedules="{{ json_encode($item->toFormSchedulesPayload($now), JSON_UNESCAPED_UNICODE) }}">
-                                        <span>✏️</span>
-                                        <span>編集</span>
-                                    </button>
-                                    <form action="{{ route('locations.destroy', $item->location) }}" method="POST" class="inline">
-                                        @csrf
-                                        @method('DELETE')
+                                <td class="px-4 py-2.5 whitespace-nowrap text-right">
+                                    <div class="inline-flex items-center justify-end space-x-1.5">
                                         <button type="button"
-                                            class="btn-delete-location inline-flex items-center space-x-1 px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg text-xs font-bold transition cursor-pointer"
-                                            data-location-name="{{ $item->location->name }}">
-                                            <span>🗑️</span>
-                                            <span>削除</span>
+                                            class="btn-edit-location inline-flex items-center space-x-1 px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-lg text-xs font-bold transition cursor-pointer"
+                                            data-location-id="{{ $item->location->id }}"
+                                            data-update-url="{{ route('locations.update', $item->location) }}"
+                                            data-name="{{ $item->location->name }}"
+                                            data-location-type-id="{{ $item->location->location_type_id }}"
+                                            data-is-all-day="{{ $item->location->is_all_day ? '1' : '0' }}"
+                                            data-is-active="{{ $item->location->is_active ? '1' : '0' }}"
+                                            data-notes="{{ $item->location->notes ?? '' }}"
+                                            data-schedules="{{ json_encode($item->toFormSchedulesPayload($now), JSON_UNESCAPED_UNICODE) }}">
+                                            <span>✏️</span>
+                                            <span>編集</span>
                                         </button>
-                                    </form>
+                                        <form action="{{ route('locations.destroy', $item->location) }}" method="POST" class="inline">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="button"
+                                                class="btn-delete-location inline-flex items-center space-x-1 px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg text-xs font-bold transition cursor-pointer"
+                                                data-location-name="{{ $item->location->name }}">
+                                                <span>🗑️</span>
+                                                <span>削除</span>
+                                            </button>
+                                        </form>
+                                    </div>
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="px-4 py-8 text-center text-slate-400">
+                                <td colspan="6" class="px-4 py-8 text-center text-slate-400">
                                     拠点データが登録されていません。「新規拠点を追加」から登録してください。
                                 </td>
                             </tr>

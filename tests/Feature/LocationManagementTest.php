@@ -74,6 +74,8 @@ class LocationManagementTest extends TestCase
             ->assertSee('削除')
             // 利用枠テーブルから枠名/タイトル・メモ列が削除されていること
             ->assertDontSee('枠名 / タイトル')
+            // 一覧テーブルから備考・特記事項列が削除されていること
+            ->assertDontSee('>備考・特記事項</th>', false)
             // KPIサマリーカードは非表示
             ->assertDontSee('登録拠点総数')
             ->assertDontSee('終日利用可能（常設）')

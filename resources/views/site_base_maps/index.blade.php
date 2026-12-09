@@ -55,16 +55,15 @@
             </div>
         </div>
 
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+        <div>
+            <table class="w-full table-fixed divide-y divide-slate-200 text-left text-xs">
                 <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                     <tr>
-                        <th scope="col" class="px-4 py-2.5 whitespace-nowrap">白地図名称</th>
-                        <th scope="col" class="px-4 py-2.5 whitespace-nowrap">CAD版数</th>
-                        <th scope="col" class="px-4 py-2.5 whitespace-nowrap">用紙・縮尺</th>
-                        <th scope="col" class="px-4 py-2.5 whitespace-nowrap">実寸目安 / viewBox</th>
-                        <th scope="col" class="px-4 py-2.5 whitespace-nowrap">利用状況</th>
-                        <th scope="col" class="px-4 py-2.5 whitespace-nowrap text-right">操作</th>
+                        <th scope="col" class="px-3 py-2.5 whitespace-nowrap">白地図名称</th>
+                        <th scope="col" class="w-24 px-3 py-2.5 whitespace-nowrap">CAD版数</th>
+                        <th scope="col" class="w-32 px-3 py-2.5 whitespace-nowrap">用紙・縮尺</th>
+                        <th scope="col" class="w-44 px-3 py-2.5 whitespace-nowrap">実寸目安 / viewBox</th>
+                        <th scope="col" class="w-40 px-3 py-2.5 whitespace-nowrap text-right">操作</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 bg-white">
@@ -75,69 +74,57 @@
                         @endphp
                         <tr data-base-map-id="{{ $map->id }}" class="hover:bg-slate-50/80 transition cursor-default">
                             <!-- 白地図名称（閲覧専用詳細モーダル起動） -->
-                            <td class="px-4 py-3 whitespace-nowrap">
-                                <div class="space-y-0.5">
-                                    <div class="flex items-center space-x-1.5">
+                            <td class="px-3 py-2.5 min-w-0">
+                                <div class="space-y-0.5 min-w-0">
+                                    <div class="flex items-center space-x-1.5 min-w-0">
                                         <button type="button"
-                                            class="btn-view-site-base-map font-bold text-slate-800 hover:text-indigo-600 hover:underline transition cursor-pointer text-left"
+                                            class="btn-view-site-base-map font-bold text-slate-800 hover:text-indigo-600 hover:underline transition cursor-pointer text-left truncate min-w-0"
                                             data-base-map="{{ $payloadJson }}"
-                                            title="クリックして図面プレビュー・詳細を表示">
+                                            title="{{ $map->name }}（クリックして図面プレビュー・詳細を表示）">
                                             {{ $map->name }}
                                         </button>
                                         @if($map->is_default)
-                                            <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold">
+                                            <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold shrink-0">
                                                 デフォルト
                                             </span>
                                         @endif
                                         @if(!$map->is_active)
-                                            <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200 text-[10px] font-bold">
+                                            <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200 text-[10px] font-bold shrink-0">
                                                 無効
                                             </span>
                                         @endif
                                     </div>
-                                    <div class="text-[11px] font-mono text-slate-400">
+                                    <div class="text-[11px] font-mono text-slate-400 truncate" title="{{ $map->svg_path }}">
                                         {{ $map->svg_path }}
                                     </div>
                                 </div>
                             </td>
 
                             <!-- CAD版数 -->
-                            <td class="px-4 py-3 whitespace-nowrap">
-                                <span class="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 font-mono text-[11px] font-bold">
+                            <td class="px-3 py-2.5 whitespace-nowrap">
+                                <span class="inline-flex items-center max-w-full truncate px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 font-mono text-[11px] font-bold" title="{{ $map->cad_version }}">
                                     {{ $map->cad_version }}
                                 </span>
                             </td>
 
                             <!-- 用紙・縮尺 -->
-                            <td class="px-4 py-3 whitespace-nowrap">
-                                <div class="font-bold text-slate-800">{{ $map->paper_size }}</div>
-                                <div class="text-[11px] font-mono text-slate-500">{{ number_format((float) $map->scale_ratio, 4) }} px/m</div>
+                            <td class="px-3 py-2.5 whitespace-nowrap">
+                                <div class="font-bold text-slate-800 truncate">{{ $map->paper_size }}</div>
+                                <div class="text-[11px] font-mono text-slate-500 truncate">{{ number_format((float) $map->scale_ratio, 4) }} px/m</div>
                             </td>
 
                             <!-- 実寸目安 / viewBox -->
-                            <td class="px-4 py-3 whitespace-nowrap">
-                                <div class="font-mono font-bold text-slate-800">
+                            <td class="px-3 py-2.5 whitespace-nowrap">
+                                <div class="font-mono font-bold text-slate-800 truncate">
                                     {{ number_format((float) $map->width_meters, 2) }}m × {{ number_format((float) $map->height_meters, 2) }}m
                                 </div>
-                                <div class="text-[11px] font-mono text-slate-400">
+                                <div class="text-[11px] font-mono text-slate-400 truncate" title="{{ $map->viewbox }}">
                                     {{ $map->viewbox }}
                                 </div>
                             </td>
 
-                            <!-- 利用状況 -->
-                            <td class="px-4 py-3 whitespace-nowrap">
-                                <div class="flex items-center space-x-1.5">
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border bg-slate-50 text-slate-700 border-slate-200 font-mono">
-                                        📅 {{ $map->timetables_count }}日程
-                                    </span>
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border bg-slate-50 text-slate-700 border-slate-200 font-mono">
-                                        📌 {{ $map->placements_count }}配置
-                                    </span>
-                                </div>
-                            </td>
-
                             <!-- 操作 -->
-                            <td class="px-4 py-3 whitespace-nowrap text-right">
+                            <td class="px-3 py-2.5 whitespace-nowrap text-right">
                                 <div class="inline-flex items-center space-x-1.5">
                                     @can('update', $map)
                                         <button type="button"
@@ -173,7 +160,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6">
+                            <td colspan="5">
                                 <x-ui.empty-state icon="🗺️" title="白地図マスターが登録されていません。" description="右上の「新規白地図を追加」から登録してください。" />
                             </td>
                         </tr>
@@ -239,7 +226,7 @@
                         <span class="text-slate-400 block text-[11px]">SVGファイルパス</span>
                         <span id="detail-base-map-svg-path" class="font-mono text-slate-700 block mt-0.5 break-all">—</span>
                     </div>
-                    <div>
+                    <div class="sm:col-span-2">
                         <span class="text-slate-400 block text-[11px]">PDF原本</span>
                         <div class="mt-0.5">
                             <a id="detail-base-map-pdf-link" href="" target="_blank" rel="noopener"
@@ -249,10 +236,6 @@
                             </a>
                             <span id="detail-base-map-pdf-none" class="text-slate-400">未登録</span>
                         </div>
-                    </div>
-                    <div>
-                        <span class="text-slate-400 block text-[11px]">利用状況</span>
-                        <span id="detail-base-map-usage" class="font-mono font-bold text-slate-800 block mt-0.5">—</span>
                     </div>
                 </div>
 

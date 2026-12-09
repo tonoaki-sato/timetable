@@ -65,7 +65,6 @@
                         <th scope="col" class="w-10 px-3 py-2.5 text-center">順</th>
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap">エリア名</th>
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap">関連拠点</th>
-                        <th scope="col" class="px-4 py-2.5 whitespace-nowrap">利用状況</th>
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap">備考・特記事項</th>
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap text-right">操作</th>
                     </tr>
@@ -84,7 +83,7 @@
                             draggable="{{ $canUpdate ? 'true' : 'false' }}"
                             class="hover:bg-slate-50/80 transition cursor-default">
                             <!-- 並び順ハンドル -->
-                            <td class="px-3 py-3 text-center whitespace-nowrap">
+                            <td class="px-3 py-2.5 text-center whitespace-nowrap">
                                 @if($canUpdate)
                                     <span class="cursor-grab active:cursor-grabbing text-slate-400 hover:text-indigo-600 select-none font-bold text-sm" title="ドラッグして並び替え">⋮⋮</span>
                                 @else
@@ -93,7 +92,7 @@
                             </td>
 
                             <!-- エリア名（閲覧専用詳細モーダル起動） -->
-                            <td class="px-4 py-3 whitespace-nowrap">
+                            <td class="px-4 py-2.5 whitespace-nowrap">
                                 <div class="flex items-center space-x-1.5">
                                     <button type="button"
                                         class="btn-view-layout-area font-bold text-slate-800 hover:text-indigo-600 hover:underline transition cursor-pointer text-left"
@@ -110,7 +109,7 @@
                             </td>
 
                             <!-- 関連拠点 -->
-                            <td class="px-4 py-3 whitespace-nowrap">
+                            <td class="px-4 py-2.5 whitespace-nowrap">
                                 @if($area->location)
                                     <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-bold border bg-slate-100 text-slate-700 border-slate-200">
                                         <span>📍</span>
@@ -124,25 +123,13 @@
                                 @endif
                             </td>
 
-                            <!-- 利用状況 -->
-                            <td class="px-4 py-3 whitespace-nowrap">
-                                <div class="flex items-center space-x-1.5">
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border bg-slate-50 text-slate-700 border-slate-200 font-mono">
-                                        📅 {{ (int) ($area->layout_maps_count ?? 0) }}日程
-                                    </span>
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border bg-slate-50 text-slate-700 border-slate-200 font-mono">
-                                        📌 {{ (int) ($area->items_count ?? 0) }}配置
-                                    </span>
-                                </div>
-                            </td>
-
                             <!-- 備考・特記事項 -->
-                            <td class="px-4 py-3 text-slate-600 max-w-xs truncate" title="{{ $area->notes }}">
+                            <td class="px-4 py-2.5 text-slate-600 max-w-xs truncate whitespace-nowrap" title="{{ $area->notes }}">
                                 {{ $area->notes ?: '—' }}
                             </td>
 
                             <!-- 操作 -->
-                            <td class="px-4 py-3 whitespace-nowrap text-right">
+                            <td class="px-4 py-2.5 whitespace-nowrap text-right">
                                 <div class="inline-flex items-center space-x-1.5">
                                     @can('update', $area)
                                         <button type="button"
@@ -175,7 +162,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6">
+                            <td colspan="5">
                                 <x-ui.empty-state icon="📐" title="会場エリアマスターが登録されていません。" description="右上の「新規エリアを追加」から登録してください。" />
                             </td>
                         </tr>

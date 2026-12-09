@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\EquipmentCategory;
 use App\Models\Equipment;
 use App\Support\Validation\EquipmentValidationRules;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -29,7 +28,6 @@ class UpdateEquipmentRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $merged = [
-            'category' => $this->input('category', EquipmentCategory::Other->value) ?: EquipmentCategory::Other->value,
             'checkout_rule' => $this->input('checkout_rule', 'free') ?: 'free',
         ];
 

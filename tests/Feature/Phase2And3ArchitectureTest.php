@@ -312,7 +312,7 @@ class Phase2And3ArchitectureTest extends TestCase
         $this->assertSame('屋台', $vendorFilter->search);
         $this->assertSame('name', $vendorFilter->sort);
         $this->assertNull($vendorFilter->direction);
-        $this->assertSame(30, $vendorFilter->perPage);
+        $this->assertSame(50, $vendorFilter->perPage);
 
         $layoutFilter = LayoutItemFilterDTO::fromArray(['item_type' => 'booth', 'area_id' => '5', 'per_page' => '25']);
         $this->assertSame('booth', $layoutFilter->itemType);

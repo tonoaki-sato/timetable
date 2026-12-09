@@ -12,7 +12,7 @@ interface EquipmentRepositoryInterface
     /**
      * フィルター条件に基づいてページネーション付きで資機材一覧を取得
      */
-    public function getPaginated(EquipmentFilterDTO $filter, int $perPage = 20): LengthAwarePaginator;
+    public function getPaginated(EquipmentFilterDTO $filter, int $perPage = EquipmentFilterDTO::PER_PAGE): LengthAwarePaginator;
 
     /**
      * 所有区分ごとの統計件数を取得

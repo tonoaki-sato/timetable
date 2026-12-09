@@ -2,7 +2,6 @@
 
 namespace App\Support\Validation;
 
-use App\Enums\EquipmentCategory;
 use App\Enums\EquipmentCheckoutRule;
 use App\Enums\EquipmentType;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -26,7 +25,6 @@ class EquipmentValidationRules
             'code' => ['nullable', 'string', 'max:40', $uniqueCodeRule],
             'name' => ['required', 'string', 'max:255'],
             'specification' => ['nullable', 'string', 'max:100'],
-            'category' => ['sometimes', 'required', Rule::enum(EquipmentCategory::class)],
             'type' => ['required', Rule::enum(EquipmentType::class)],
             'checkout_rule' => ['nullable', Rule::enum(EquipmentCheckoutRule::class)],
             'unit' => ['required', 'string', 'max:20'],
@@ -50,7 +48,6 @@ class EquipmentValidationRules
             'code' => '資材管理コード',
             'name' => '備品名',
             'specification' => '規格・寸法',
-            'category' => '用途分類',
             'type' => '区分',
             'checkout_rule' => '持ち出しルール',
             'unit' => '単位',

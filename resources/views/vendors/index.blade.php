@@ -44,60 +44,57 @@
 
         <x-ui.validation-errors title="CSV取り込みまたは入力内容にエラーがあります。" />
 
-        <!-- 検索・フィルターバー -->
-        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-2xs space-y-2.5">
-            <form method="GET" action="{{ route('vendors.index') }}" class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <!-- 検索・トグル絞り込みバー -->
+        @php
+            $activeMemberType = $filter->memberType ?? '';
+        @endphp
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-2xs">
+            <form id="vendor-filter-form" method="GET" action="{{ route('vendors.index') }}" class="space-y-2.5">
+                <input type="hidden" name="member_type" id="vendor-filter-member-type" value="{{ $activeMemberType }}">
                 @if(request('sort'))
                     <input type="hidden" name="sort" value="{{ request('sort') }}">
                 @endif
                 @if(request('direction'))
                     <input type="hidden" name="direction" value="{{ request('direction') }}">
                 @endif
-                <div class="flex flex-wrap items-center gap-2 flex-1">
-                    <div class="relative flex-1 min-w-48 max-w-xs">
-                        <input type="text"
+
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="relative flex-1 max-w-md">
+                        <label for="vendor-filter-search" class="sr-only">フリーワード検索</label>
+                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">🔍</span>
+                        <input type="search"
+                            id="vendor-filter-search"
                             name="search"
                             value="{{ $filter->search ?? '' }}"
                             placeholder="屋号・よみ・担当者・連絡先・目印..."
                             class="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-indigo-500">
-                        <span class="absolute left-2.5 top-2 text-slate-400 text-xs">🔍</span>
                     </div>
 
-                    <select name="member_type" class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-700">
-                        <option value="">区分: すべて</option>
-                        @foreach(\App\Enums\Goza\GozaMemberType::cases() as $mCase)
-                            <option value="{{ $mCase->value }}" {{ $filter->memberType === $mCase->value ? 'selected' : '' }}>{{ $mCase->label() }}</option>
-                        @endforeach
-                    </select>
-
-                    <select name="roadside" class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-700">
-                        <option value="">沿道: すべて</option>
-                        <option value="1" {{ $filter->roadside === '1' ? 'selected' : '' }}>沿道店舗のみ</option>
-                    </select>
-
-                    @if($canViewSensitive)
-                        <select name="watchlisted" class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-700">
-                            <option value="">注意: すべて</option>
-                            <option value="1" {{ $filter->watchlisted === '1' ? 'selected' : '' }}>★ 要注意のみ</option>
-                        </select>
-                    @endif
-
-                    <button type="submit" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition shrink-0 cursor-pointer">
-                        検索
-                    </button>
-                    @if($filter->search || $filter->memberType || $filter->roadside || $filter->watchlisted)
-                        <a href="{{ route('vendors.index') }}" class="px-2.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-600 rounded-lg text-xs font-medium transition shrink-0">
-                            クリア
-                        </a>
-                    @endif
-                </div>
-
-                <div class="flex items-center justify-end gap-3 shrink-0">
-                    <x-ui.per-page-select :default="15" />
-                    <div class="text-xs text-slate-500 font-mono text-right shrink-0">
+                    <div class="text-[11px] text-slate-500 font-mono shrink-0">
                         全 <span class="font-bold text-slate-700">{{ $vendors->total() }}</span> 件中
                         {{ $vendors->firstItem() ?? 0 }}〜{{ $vendors->lastItem() ?? 0 }} 件
                     </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1.5 text-xs pt-2 border-t border-slate-200/70" role="group" aria-label="区分で絞り込み">
+                    <span class="text-[11px] font-bold text-slate-600 mr-0.5">区分:</span>
+                    <button type="button"
+                        data-filter-member-type=""
+                        aria-pressed="{{ $activeMemberType === '' ? 'true' : 'false' }}"
+                        class="vendor-member-type-filter-btn px-2.5 py-1 rounded-lg font-bold border transition cursor-pointer {{ $activeMemberType === '' ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-indigo-50' }}">
+                        すべて（{{ $memberTypeCounts['all'] ?? $vendors->total() }}）
+                    </button>
+                    @foreach(\App\Enums\Goza\GozaMemberType::cases() as $mCase)
+                        @php
+                            $isMemberTypeActive = $activeMemberType === $mCase->value;
+                        @endphp
+                        <button type="button"
+                            data-filter-member-type="{{ $mCase->value }}"
+                            aria-pressed="{{ $isMemberTypeActive ? 'true' : 'false' }}"
+                            class="vendor-member-type-filter-btn px-2.5 py-1 rounded-lg font-bold border transition cursor-pointer {{ $isMemberTypeActive ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-indigo-50' }}">
+                            {{ $mCase->label() }}（{{ $memberTypeCounts[$mCase->value] ?? 0 }}）
+                        </button>
+                    @endforeach
                 </div>
             </form>
         </div>
@@ -108,14 +105,15 @@
                 <table class="w-full text-left text-xs border-collapse">
                     <thead>
                         <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
-                            <x-ui.sortable-th column="name" label="出展・出店者名 / 区分" defaultSort="id" class="py-2.5 px-3" />
+                            <x-ui.sortable-th column="name" label="出展・出店者名" defaultSort="id" class="py-2.5 px-3" />
+                            <x-ui.sortable-th column="member_type" label="区分" defaultSort="id" class="py-2.5 px-3" />
                             <x-ui.sortable-th column="contact_person" label="窓口担当者" defaultSort="id" class="py-2.5 px-3" />
-                            <x-ui.sortable-th column="contact" label="連絡先 / 連絡手段" defaultSort="id" class="py-2.5 px-3" />
+                            <x-ui.sortable-th column="contact" label="連絡先" defaultSort="id" class="py-2.5 px-3" />
                             @if($canViewSensitive)
-                                <th class="py-2.5 px-3">評価 / 相性</th>
+                                <th class="py-2.5 px-3 whitespace-nowrap">評価 / 相性</th>
                             @endif
-                            <th class="py-2.5 px-3">特記事項・備考</th>
-                            <th class="py-2.5 px-3 text-right">操作</th>
+                            <th class="py-2.5 px-3 whitespace-nowrap">特記事項・備考</th>
+                            <th class="py-2.5 px-3 text-right whitespace-nowrap">操作</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -128,48 +126,53 @@
                             @endphp
                             <tr class="hover:bg-slate-50/50 transition">
                                 <!-- 名前（詳細モーダル起動） -->
-                                <td class="py-2.5 px-3">
-                                    <div class="flex flex-col space-y-1">
-                                        <div class="flex items-center space-x-1.5">
-                                            <button type="button"
-                                                class="btn-view-vendor font-bold text-slate-800 hover:text-indigo-600 hover:underline transition cursor-pointer text-left"
-                                                data-vendor="{{ $payloadJson }}"
-                                                data-vendor-id="{{ $vendor->id }}"
-                                                data-vendor-name="{{ $vendor->name }}"
-                                                data-contact-person="{{ $canViewSensitive ? ($vendor->contact_person ?? '') : '' }}"
-                                                data-contact="{{ $canViewSensitive ? ($vendor->contact ?? '') : '' }}"
-                                                data-notes="{{ $canViewSensitive ? ($vendor->notes ?? '') : '' }}">
-                                                {{ $vendor->name }}
-                                            </button>
-                                            @if($canViewSensitive && $vendor->is_watchlisted)
-                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-50 text-red-700 border border-red-200">★ 要注意</span>
-                                            @endif
-                                        </div>
-                                        <div class="flex flex-wrap items-center gap-1">
-                                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold border {{ $vendor->member_type_enum->badgeClasses() }}">
-                                                {{ $vendor->member_type_enum->shortLabel() }}
+                                <td class="py-2.5 px-3 whitespace-nowrap">
+                                    <div class="flex items-center gap-1.5 whitespace-nowrap">
+                                        <button type="button"
+                                            class="btn-view-vendor font-bold text-slate-800 hover:text-indigo-600 hover:underline transition cursor-pointer text-left truncate max-w-[200px]"
+                                            title="{{ $vendor->name }}"
+                                            data-vendor="{{ $payloadJson }}"
+                                            data-vendor-id="{{ $vendor->id }}"
+                                            data-vendor-name="{{ $vendor->name }}"
+                                            data-contact-person="{{ $canViewSensitive ? ($vendor->contact_person ?? '') : '' }}"
+                                            data-contact="{{ $canViewSensitive ? ($vendor->contact ?? '') : '' }}"
+                                            data-notes="{{ $canViewSensitive ? ($vendor->notes ?? '') : '' }}">
+                                            {{ $vendor->name }}
+                                        </button>
+                                        @if($canViewSensitive && $vendor->is_watchlisted)
+                                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-50 text-red-700 border border-red-200 shrink-0">★ 要注意</span>
+                                        @endif
+                                        @if($vendor->is_roadside)
+                                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0"
+                                                title="{{ $vendor->roadside_landmark ? '沿道: '.$vendor->roadside_landmark : '商店街沿道店舗' }}">
+                                                🏪 沿道
                                             </span>
-                                            @if($vendor->is_roadside)
-                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                                    🏪 沿道{{ $vendor->roadside_landmark ? '・'.$vendor->roadside_landmark : '' }}
-                                                </span>
-                                            @endif
-                                        </div>
+                                        @endif
                                     </div>
                                 </td>
 
+                                <!-- 区分 -->
+                                <td class="py-2.5 px-3 whitespace-nowrap text-slate-700 font-medium">
+                                    {{ $vendor->member_type_enum->shortLabel() }}
+                                </td>
+
                                 <!-- 担当者 -->
-                                <td class="py-2.5 px-3 text-slate-700">
+                                <td class="py-2.5 px-3 whitespace-nowrap text-slate-700 max-w-[120px] truncate" title="{{ $canViewSensitive ? ($vendor->contact_person ?: '') : '' }}">
                                     {{ $canViewSensitive ? ($vendor->contact_person ?: '—') : '非公開' }}
                                 </td>
 
                                 <!-- 連絡先 -->
-                                <td class="py-2.5 px-3 text-slate-700">
+                                <td class="py-2.5 px-3 whitespace-nowrap text-slate-700">
                                     @if($canViewSensitive)
-                                        <div class="font-mono">{{ $vendor->contact ?: '—' }}</div>
-                                        <span class="inline-flex items-center mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold border {{ $vendor->contact_method_enum->badgeClasses() }}">
-                                            {{ $vendor->contact_method_enum->label() }}
-                                        </span>
+                                        @if($vendor->contact_method_enum === \App\Enums\Goza\GozaContactMethod::Email && filled($vendor->email))
+                                            <span class="font-mono inline-block max-w-[220px] truncate align-middle" title="{{ $vendor->email }}{{ $vendor->contact ? ' / '.$vendor->contact : '' }}">✉️ {{ $vendor->email }}</span>
+                                        @elseif($vendor->contact_method_enum === \App\Enums\Goza\GozaContactMethod::PhoneOnly)
+                                            <span class="font-mono">📞 {{ $vendor->contact ?: '—' }}</span>
+                                        @elseif($vendor->contact_method_enum === \App\Enums\Goza\GozaContactMethod::Fax)
+                                            <span class="font-mono">📠 {{ $vendor->contact ?: '—' }}</span>
+                                        @else
+                                            <span class="font-mono">{{ $vendor->contact ?: '—' }}</span>
+                                        @endif
                                     @else
                                         <span class="text-slate-400">非公開</span>
                                     @endif
@@ -178,7 +181,7 @@
                                 <!-- 評価・相性（operator以上のみ） -->
                                 @if($canViewSensitive)
                                     <td class="py-2.5 px-3 whitespace-nowrap">
-                                        <div class="flex items-center space-x-1">
+                                        <div class="inline-flex items-center space-x-1">
                                             @if($latestEval)
                                                 <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border {{ $latestEval->grade_enum->badgeClasses() }}">
                                                     {{ $latestEval->grade_enum->symbol() }} {{ $latestEval->festivalEdition?->year ?? '' }}
@@ -196,7 +199,7 @@
                                 @endif
 
                                 <!-- 備考 -->
-                                <td class="py-2.5 px-3 text-slate-600 max-w-xs truncate" title="{{ $canViewSensitive ? $vendor->notes : '' }}">
+                                <td class="py-2.5 px-3 text-slate-600 max-w-[160px] truncate whitespace-nowrap" title="{{ $canViewSensitive ? $vendor->notes : '' }}">
                                     {{ $canViewSensitive ? ($vendor->notes ?: '—') : '—' }}
                                 </td>
 
@@ -237,7 +240,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="{{ $canViewSensitive ? 6 : 5 }}" class="py-8 text-center text-slate-400">
+                                <td colspan="{{ $canViewSensitive ? 7 : 6 }}" class="py-8 text-center text-slate-400">
                                     出展・出店者が登録されていません。
                                 </td>
                             </tr>

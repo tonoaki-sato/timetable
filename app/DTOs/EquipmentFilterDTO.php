@@ -6,13 +6,15 @@ use App\Support\TableQueryOptions;
 
 readonly class EquipmentFilterDTO
 {
+    public const int PER_PAGE = 50;
+
     public function __construct(
         public ?string $type = null,
         public ?string $checkoutRule = null,
         public ?string $keyword = null,
         public ?string $sort = null,
         public ?string $direction = null,
-        public int $perPage = 20,
+        public int $perPage = self::PER_PAGE,
     ) {}
 
     /**
@@ -36,7 +38,7 @@ readonly class EquipmentFilterDTO
             keyword: ! empty($data['keyword']) ? trim((string) $data['keyword']) : null,
             sort: $resolvedSort['sort'],
             direction: $resolvedSort['direction'],
-            perPage: TableQueryOptions::resolvePerPage($data['per_page'] ?? null, 20, [20, 50, 100]),
+            perPage: self::PER_PAGE,
         );
     }
 }

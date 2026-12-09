@@ -14,7 +14,7 @@ use Override;
 class EquipmentRepository implements EquipmentRepositoryInterface
 {
     #[Override]
-    public function getPaginated(EquipmentFilterDTO $filter, int $perPage = 20): LengthAwarePaginator
+    public function getPaginated(EquipmentFilterDTO $filter, int $perPage = EquipmentFilterDTO::PER_PAGE): LengthAwarePaginator
     {
         $query = Equipment::query()
             ->with([
@@ -52,11 +52,7 @@ class EquipmentRepository implements EquipmentRepositoryInterface
                 ->orderBy('equipments.id', 'asc');
         }
 
-        $effectivePerPage = $filter->perPage !== 20
-            ? TableQueryOptions::resolvePerPage($filter->perPage, 20, [20, 50, 100])
-            : $perPage;
-
-        return $query->paginate($effectivePerPage)->withQueryString();
+        return $query->paginate($filter->perPage)->withQueryString();
     }
 
     #[Override]

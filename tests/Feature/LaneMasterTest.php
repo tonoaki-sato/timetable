@@ -66,16 +66,26 @@ class LaneMasterTest extends TestCase
         $response->assertSee('🔒');
         $response->assertSee('使用中');
 
-        // テーブルヘッダーは6列（稼働区分追加・利用状況列を直接表に置かない仕様）
+        // テーブルヘッダーは5列（バッジ列・利用状況列・KPIカードを表示しない仕様）
         $response->assertSee('<th scope="col" class="px-4 py-2.5 whitespace-nowrap w-20">順</th>', false);
         $response->assertSee('<th scope="col" class="px-4 py-2.5 whitespace-nowrap">班名・役割名</th>', false);
         $response->assertSee('<th scope="col" class="px-4 py-2.5 whitespace-nowrap">稼働区分</th>', false);
-        $response->assertSee('<th scope="col" class="px-4 py-2.5 whitespace-nowrap">バッジ</th>', false);
         $response->assertSee('<th scope="col" class="px-4 py-2.5">標準役割概要</th>', false);
         $response->assertSee('<th scope="col" class="px-4 py-2.5 whitespace-nowrap text-right">操作</th>', false);
+        $response->assertDontSee('バッジ</th>', false);
         $response->assertDontSee('利用状況</th>', false);
+        $response->assertDontSee('全登録マスター');
+        $response->assertDontSee('全稼働区分合計');
 
-        // KPI・フィルターDOM検証
+        // 班名先頭アイコンと稼働区分のテキスト表示（テーブルセル内のバッジ装飾なし）を検証
+        $response->assertSee('<span class="shrink-0" aria-hidden="true">🏛️</span>', false);
+        $response->assertSee('<td class="px-4 py-2.5 whitespace-nowrap text-slate-700 font-medium">', false);
+        $response->assertDontSee(
+            '<span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-[11px] font-bold border '.$usedMaster->presenter()->laneTypeBadgeClasses().'">',
+            false
+        );
+
+        // フィルターDOM検証
         $response->assertSee('data-filter-lane-type="all"', false);
         $response->assertSee('data-filter-lane-type="full_day"', false);
         $response->assertSee('data-filter-lane-type="time_slot"', false);
