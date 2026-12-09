@@ -4,12 +4,31 @@ namespace App\Http\Requests;
 
 use App\Enums\StaffAttribute;
 use App\Models\Staff;
+use App\Support\StaffNameNormalizer;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class StoreStaffRequest extends FormRequest
 {
+    /**
+     * バリデーション前の入力整形（空白・フリガナの表記ゆれ正規化）
+     */
+    protected function prepareForValidation(): void
+    {
+        $updates = [];
+        if (is_string($this->input('name'))) {
+            $updates['name'] = StaffNameNormalizer::formatName($this->input('name'));
+        }
+        if ($this->has('kana')) {
+            $kana = $this->input('kana');
+            $updates['kana'] = is_string($kana) ? StaffNameNormalizer::formatKana($kana) : null;
+        }
+        if ($updates !== []) {
+            $this->merge($updates);
+        }
+    }
+
     /**
      * 認可判定
      */

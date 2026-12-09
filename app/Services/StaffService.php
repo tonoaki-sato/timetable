@@ -2,11 +2,12 @@
 
 namespace App\Services;
 
-use App\DTOs\Staff\StaffShowViewDataDTO;
+use App\DTOs\Staff\StaffQrDataDTO;
 use App\Enums\StaffAttribute;
 use App\Models\Staff;
 use App\Repositories\Contracts\StaffRepositoryInterface;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use App\Support\StaffNameNormalizer;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Str;
 
@@ -26,56 +27,111 @@ class StaffService
     }
 
     /**
-     * スタッフ詳細画面用の表示データを構築して取得
+     * QRコードモーダル表示・再発行用のデータを構築して取得
      */
-    public function getShowViewData(Staff $staff): StaffShowViewDataDTO
+    public function getQrModalData(Staff $staff): StaffQrDataDTO
     {
-        $shiftUrl = $staff->presenter()->myShiftUrl();
+        $presenter = $staff->presenter();
+        $shiftUrl = $presenter->myShiftUrl();
 
-        return new StaffShowViewDataDTO(
-            staff: $staff,
+        return new StaffQrDataDTO(
+            staffId: $staff->id,
+            name: $staff->name,
+            kana: $staff->kana,
+            staffAttributeLabel: $presenter->attributeLabel(),
+            staffAttributeBadgeClasses: $presenter->attributeBadgeClasses(),
+            isActive: (bool) $staff->is_active,
+            isReissued: (bool) $staff->is_reissued,
+            reissueCount: (int) $staff->reissue_count,
+            tokenReissuedAt: $staff->token_reissued_at?->format('Y/m/d H:i'),
+            reissueStatusLabel: $presenter->reissueStatusLabel(),
             shiftUrl: $shiftUrl,
             qrDataUri: $this->qrCodeService->generatePngDataUri($shiftUrl, 220),
+            printCardUrl: route('staff.print-card', $staff),
+            regenerateTokenUrl: route('staff.regenerate-token', $staff),
         );
     }
 
     /**
-     * スタッフ一覧画面データの取得
+     * スタッフ一覧画面データの取得（全件表示・非同期絞り込み用メタデータ含む）
      *
      * @return array{
-     *     staffMembers: LengthAwarePaginator,
+     *     staffMembers: Collection<int, Staff>,
      *     search: ?string,
      *     status: ?string,
      *     staffAttribute: ?string,
-     *     staffAttributeFilterOptions: array<string, string>
+     *     sort: ?string,
+     *     direction: ?string,
+     *     staffAttributeOptions: array<string, string>,
+     *     staffAttributeFilterOptions: array<string, string>,
+     *     attributeCounts: array<string, int>,
+     *     statusCounts: array<string, int>
      * }
      */
     public function getIndexViewData(
-        ?string $search,
-        ?string $status,
+        ?string $search = null,
+        ?string $status = null,
         ?string $staffAttribute = null,
-        int $perPage = 15,
         ?string $sort = null,
         ?string $direction = null,
     ): array {
-        $statusBool = $this->parseStatusFilter($status);
+        $staffMembers = $this->staffRepository->getAllSorted($sort, $direction);
 
-        $staffMembers = $this->staffRepository->paginateFiltered(
-            search: $search,
-            status: $statusBool,
-            perPage: $perPage,
-            sort: $sort,
-            direction: $direction,
-            staffAttribute: $staffAttribute,
-        );
+        $attributeCounts = [
+            'all' => $staffMembers->count(),
+            StaffAttribute::FILTER_EXECUTIVE_GROUP => $staffMembers->filter(
+                static fn (Staff $staff): bool => $staff->isExecutiveGroup()
+            )->count(),
+        ];
+
+        foreach (StaffAttribute::cases() as $case) {
+            $attributeCounts[$case->value] = $staffMembers->filter(
+                static fn (Staff $staff): bool => $staff->staff_attribute_enum === $case
+            )->count();
+        }
+
+        $activeCount = $staffMembers->where('is_active', true)->count();
+        $inactiveCount = $staffMembers->count() - $activeCount;
 
         return [
             'staffMembers' => $staffMembers,
             'search' => $search,
             'status' => $status,
             'staffAttribute' => $staffAttribute,
+            'sort' => $sort,
+            'direction' => $direction,
+            'staffAttributeOptions' => StaffAttribute::options(),
             'staffAttributeFilterOptions' => StaffAttribute::filterOptions(),
+            'attributeCounts' => $attributeCounts,
+            'statusCounts' => [
+                'all' => $staffMembers->count(),
+                '1' => $activeCount,
+                '0' => $inactiveCount,
+            ],
         ];
+    }
+
+    /**
+     * 絞り込み・ソート済みのスタッフ一覧を取得（非同期JSONレスポンス用）
+     *
+     * @return Collection<int, Staff>
+     */
+    public function getFilteredStaff(
+        ?string $search = null,
+        ?string $status = null,
+        ?string $staffAttribute = null,
+        ?string $sort = null,
+        ?string $direction = null,
+    ): Collection {
+        $statusBool = $this->parseStatusFilter($status);
+
+        return $this->staffRepository->getFiltered(
+            search: $search,
+            status: $statusBool,
+            staffAttribute: $staffAttribute,
+            sort: $sort ?? 'name',
+            direction: $direction ?? 'asc',
+        );
     }
 
     /**
@@ -140,6 +196,8 @@ class StaffService
      */
     public function createStaff(array $data): Staff
     {
+        $data['name'] = StaffNameNormalizer::formatName((string) $data['name']);
+        $data['kana'] = StaffNameNormalizer::formatKana(isset($data['kana']) ? (string) $data['kana'] : null);
         $data['is_active'] = isset($data['is_active']) ? (bool) $data['is_active'] : true;
         $data['staff_attribute'] = (isset($data['staff_attribute']) && $data['staff_attribute'] !== '')
             ? $data['staff_attribute']
@@ -155,6 +213,12 @@ class StaffService
      */
     public function updateStaff(Staff $staff, array $data): bool
     {
+        if (isset($data['name'])) {
+            $data['name'] = StaffNameNormalizer::formatName((string) $data['name']);
+        }
+        if (array_key_exists('kana', $data)) {
+            $data['kana'] = StaffNameNormalizer::formatKana($data['kana'] !== null ? (string) $data['kana'] : null);
+        }
         $data['is_active'] = isset($data['is_active']) ? (bool) $data['is_active'] : false;
         if (! isset($data['staff_attribute']) || $data['staff_attribute'] === '') {
             unset($data['staff_attribute']);
@@ -172,34 +236,23 @@ class StaffService
     }
 
     /**
-     * スタッフ本人によるセルフ登録（既存台帳との自動照合対応）
+     * セルフ登録時の重複疑い判定（既存スタッフの氏名・フリガナと正規化比較）
+     */
+    public function hasDuplicateSuspectForSelfJoin(string $name, string $kana): bool
+    {
+        return $this->staffRepository->hasPotentialDuplicate($name, $kana);
+    }
+
+    /**
+     * スタッフ本人によるセルフ登録（表記ゆれ整形）
      *
      * @param  array<string, mixed>  $data
      */
     public function registerSelfStaff(array $data): Staff
     {
-        // 氏名・フリガナによる既存台帳照合（本部先行登録スタッフとの結合）
-        $existingStaff = null;
-        if (! empty($data['name']) && ! empty($data['kana'])) {
-            $matched = $this->staffRepository->findByNameAndKana($data['name'], $data['kana']);
-            if ($matched->count() === 1) {
-                $existingStaff = $matched->first();
-            }
-        }
-
-        // 既存スタッフが存在する場合は最終確認日時を更新して返却
-        if ($existingStaff) {
-            $this->staffRepository->update($existingStaff, [
-                'last_accessed_at' => now(),
-            ]);
-
-            return $existingStaff->fresh();
-        }
-
-        // 既存に該当しない場合は新規作成
         $attributes = [
-            'name' => $data['name'],
-            'kana' => $data['kana'],
+            'name' => StaffNameNormalizer::formatName((string) $data['name']),
+            'kana' => StaffNameNormalizer::formatKana((string) $data['kana']),
             'staff_attribute' => StaffAttribute::General->value,
             'registered_via' => 'self',
             'is_active' => true,

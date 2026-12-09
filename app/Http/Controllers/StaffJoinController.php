@@ -69,6 +69,16 @@ class StaffJoinController extends Controller
 
         $validated = $request->validated();
 
+        // 3. 重複登録の疑いチェック（氏名またはフリガナの正規化一致時はブロック）
+        if ($this->staffService->hasDuplicateSuspectForSelfJoin($validated['name'], $validated['kana'])) {
+            return redirect()->route('staff.join')
+                ->withInput()
+                ->with(
+                    'duplicate_alert',
+                    'ご入力いただいたお名前またはフリガナと一致するスタッフがすでに登録されている可能性があります。重複登録を防ぐため登録を停止しました。実行委員全体LINEからシステム管理者へお問い合わせください。'
+                );
+        }
+
         $staff = $this->staffService->registerSelfStaff($validated);
 
         // 端末自動認識用の長期Cookie（30日間）をキューに追加

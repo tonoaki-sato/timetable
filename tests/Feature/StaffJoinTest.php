@@ -23,13 +23,13 @@ class StaffJoinTest extends TestCase
     }
 
     /**
-     * 氏名・フリガナの入力でセルフ登録できること
+     * 氏名・フリガナの入力でセルフ登録でき、表記ゆれが整形されて保存されること
      */
     public function test_staff_can_register_via_join(): void
     {
         $response = $this->post(route('staff.join.store'), [
-            'name' => '神田 幸助',
-            'kana' => 'カンダ コウスケ',
+            'name' => '　神田　幸助　',
+            'kana' => 'かんだ　こうすけ',
         ]);
 
         $response->assertRedirect(route('staff.join.completed'));
@@ -88,28 +88,62 @@ class StaffJoinTest extends TestCase
     }
 
     /**
-     * 本部先行登録されたスタッフが後から/joinで登録した際、新規作成されず自動統合されること
+     * 既存スタッフと氏名またはフリガナが一致する場合（表記ゆれ・停止中含む）は登録をブロックし、実行委員全体LINEへの問い合わせアラートを表示すること
      */
-    public function test_pre_registered_staff_is_automatically_bound_when_registering_via_join(): void
+    public function test_duplicate_suspect_is_blocked_and_displays_line_contact_alert(): void
     {
-        $existingStaff = Staff::factory()->create([
+        Staff::factory()->create([
             'name' => '鈴木 一郎',
             'kana' => 'スズキ イチロウ',
             'registered_via' => 'admin',
+            'is_active' => true,
+        ]);
+
+        Staff::factory()->inactive()->create([
+            'name' => '停止 花子',
+            'kana' => 'テイシ ハナコ',
         ]);
 
         $initialCount = Staff::count();
 
-        $response = $this->post(route('staff.join.store'), [
-            'name' => '鈴木 一郎',
-            'kana' => 'スズキ イチロウ',
+        // 1. 空白なし・ひらがな入力の表記ゆれで重複疑いブロック
+        $response = $this->followingRedirects()->post(route('staff.join.store'), [
+            'name' => '鈴木一郎',
+            'kana' => 'すずき いちろう',
         ]);
 
-        $response->assertRedirect(route('staff.join.completed'));
-        $this->assertEquals($initialCount, Staff::count(), '新規レコードが作成されず既存レコードが再利用されること');
+        $response->assertStatus(200);
+        $response->assertSee('重複登録の可能性があります');
+        $response->assertSee('実行委員全体LINE');
+        $response->assertSee('システム管理者');
+        $this->assertSame($initialCount, Staff::count());
 
-        $existingStaff->refresh();
-        $this->assertNotNull($existingStaff->last_accessed_at);
+        // 2. 漢字表記違い（異体字等）でも半角カナ一致で重複疑いブロック
+        $kanaOnlyMatch = $this->post(route('staff.join.store'), [
+            'name' => '鈴置 一朗',
+            'kana' => 'ｽｽﾞｷ　ｲﾁﾛｳ',
+        ]);
+        $kanaOnlyMatch->assertRedirect(route('staff.join'));
+        $kanaOnlyMatch->assertSessionHas('duplicate_alert');
+        $this->assertSame($initialCount, Staff::count());
+
+        // 3. フリガナ違いでも氏名一致（全角スペース含む）で重複疑いブロック
+        $nameOnlyMatch = $this->post(route('staff.join.store'), [
+            'name' => '鈴木　一郎',
+            'kana' => 'ベツカナ タロウ',
+        ]);
+        $nameOnlyMatch->assertRedirect(route('staff.join'));
+        $nameOnlyMatch->assertSessionHas('duplicate_alert');
+        $this->assertSame($initialCount, Staff::count());
+
+        // 4. 停止中スタッフとの一致でも重複疑いブロック
+        $inactiveMatch = $this->post(route('staff.join.store'), [
+            'name' => '停止 花子',
+            'kana' => 'テイシ ハナコ',
+        ]);
+        $inactiveMatch->assertRedirect(route('staff.join'));
+        $inactiveMatch->assertSessionHas('duplicate_alert');
+        $this->assertSame($initialCount, Staff::count());
     }
 
     /**

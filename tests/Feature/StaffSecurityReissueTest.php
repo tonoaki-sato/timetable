@@ -56,7 +56,7 @@ class StaffSecurityReissueTest extends TestCase
         $response = $this->actingAs($this->adminUser)
             ->post(route('staff.regenerate-token', $staff));
 
-        $response->assertRedirect(route('staff.show', $staff));
+        $response->assertRedirect(route('staff.index'));
         $response->assertSessionHas('reissued_success', true);
 
         // 旧トークンでのアクセスが即座に404になること（古い名札の失効）
@@ -131,20 +131,28 @@ class StaffSecurityReissueTest extends TestCase
     }
 
     /**
-     * スタッフ詳細画面に名札紛失・セキュリティ再発行ボタンや再発行履歴が表示されること
+     * QRコードモーダル用エンドポイントおよび一覧画面DOMに名札紛失・セキュリティ再発行機能と履歴が含まれること
      */
-    public function test_staff_show_screen_displays_reissue_button_and_status(): void
+    public function test_staff_qr_modal_and_endpoint_display_reissue_button_and_status(): void
     {
         $staff = Staff::factory()->reissued(1)->create([
             'name' => '山田 太郎',
         ]);
 
-        $response = $this->actingAs($this->adminUser)
-            ->get(route('staff.show', $staff));
+        $indexResponse = $this->actingAs($this->adminUser)
+            ->get(route('staff.index'));
 
-        $response->assertStatus(200);
-        $response->assertSee('名札紛失・セキュリティ再発行');
-        $response->assertSee('再発行 1回目');
-        $response->assertSee('URLコピー');
+        $indexResponse->assertStatus(200);
+        $indexResponse->assertSee('名札紛失・セキュリティ再発行');
+        $indexResponse->assertSee('URLコピー');
+        $indexResponse->assertSee('名札PDFをダウンロード');
+
+        $qrResponse = $this->actingAs($this->adminUser)
+            ->getJson(route('staff.qr', $staff));
+
+        $qrResponse->assertOk()
+            ->assertJsonPath('is_reissued', true)
+            ->assertJsonPath('reissue_count', 1);
+        $this->assertStringContainsString('再発行 1回目', (string) $qrResponse->json('reissue_status_label'));
     }
 }
