@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\TimetableStatus;
 use App\Models\Timetable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -61,7 +60,6 @@ class UpdateTimetableRequest extends FormRequest
             'description' => ['nullable', 'string', 'max:5000'],
             'start_time' => ['required', 'date_format:H:i'],
             'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
-            'status' => ['required', 'string', Rule::in(TimetableStatus::values())],
             'site_base_map_id' => ['nullable', 'integer', 'exists:site_base_maps,id'],
             'road_periods' => ['nullable', 'array'],
             'road_periods.*.start_time' => ['required_with:road_periods', 'date_format:H:i'],
@@ -89,7 +87,6 @@ class UpdateTimetableRequest extends FormRequest
             'description' => '概要・全体注意事項',
             'start_time' => '運行開始時刻',
             'end_time' => '運行終了時刻',
-            'status' => 'ステータス',
             'site_base_map_id' => '使用白地図',
             'road_periods' => '道路状況設定',
             'road_periods.*.start_time' => '道路規制の開始時刻',

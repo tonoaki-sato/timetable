@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\TimetableStatus;
 use App\Models\Timetable;
 use App\Models\User;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
@@ -74,8 +73,7 @@ class TimetableService
      *
      * @return array{
      *     timetables: Collection<int, Timetable>,
-     *     status: ?string,
-     *     statuses: array<string, string>
+     *     status: ?string
      * }
      */
     public function getIndexViewData(?string $status): array
@@ -85,7 +83,6 @@ class TimetableService
         return [
             'timetables' => $timetables,
             'status' => $status,
-            'statuses' => TimetableStatus::options(),
         ];
     }
 

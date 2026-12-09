@@ -34,7 +34,6 @@ class NavigationMenuStructureTest extends TestCase
 
         $this->timetable = Timetable::factory()->create([
             'name' => '本祭2026',
-            'status' => 'active',
             'target_date' => now()->toDateString(),
             'start_time' => '09:00:00',
             'end_time' => '17:00:00',
@@ -275,7 +274,6 @@ class NavigationMenuStructureTest extends TestCase
 
         Timetable::factory()->create([
             'name' => '前夜祭2026',
-            'status' => 'planning',
             'target_date' => now()->addDay()->toDateString(),
             'start_time' => '17:00:00',
             'end_time' => '21:00:00',

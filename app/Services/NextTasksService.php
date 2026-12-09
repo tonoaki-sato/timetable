@@ -25,7 +25,6 @@ class NextTasksService
             'tasks.timetableLane.leadStaff',
         ])
             ->whereDate('target_date', $todayStr)
-            ->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")
             ->orderBy('id')
             ->first();
 

@@ -63,7 +63,6 @@ class TimetableCloneTest extends TestCase
             'target_date' => '2025-10-18',
             'start_time' => '08:00:00',
             'end_time' => '18:00:00',
-            'status' => 'completed',
             'description' => '前年運行の注意事項',
             'road_periods' => [
                 ['start_time' => '10:00', 'end_time' => '17:00', 'label' => '歩行者天国', 'status' => 'closed'],
@@ -249,11 +248,10 @@ class TimetableCloneTest extends TestCase
         $dataset = $this->createSourceTimetableDataset();
         $source = $dataset['sourceTimetable'];
 
-        // 2025-10-18 から 2026-10-18（+365日）へ複製
+        // 2025-10-18 から 2027-10-18（未来日）へ複製
         $response = $this->actingAs($this->operator)->post(route('timetables.store'), [
             'source_timetable_id' => $source->id,
-            'target_date' => '2026-10-18',
-            'status' => 'draft',
+            'target_date' => '2027-10-18',
             'name' => '2026年本祭 1日目',
             'start_time' => '08:00',
             'end_time' => '18:00',
@@ -270,7 +268,7 @@ class TimetableCloneTest extends TestCase
             'copy_site_layouts' => '1',
         ]);
 
-        $newTimetable = Timetable::where('target_date', '2026-10-18')->first();
+        $newTimetable = Timetable::where('target_date', '2027-10-18')->first();
         $this->assertNotNull($newTimetable);
         $response->assertRedirect(route('timetables.show', $newTimetable));
         $response->assertSessionHas('success');
@@ -333,7 +331,6 @@ class TimetableCloneTest extends TestCase
         $this->actingAs($this->operator)->post(route('timetables.store'), [
             'source_timetable_id' => $source->id,
             'target_date' => '2026-10-19',
-            'status' => 'draft',
             'name' => '2026年 最小複製',
             'start_time' => '09:00',
             'end_time' => '17:00',
@@ -377,7 +374,6 @@ class TimetableCloneTest extends TestCase
             ->post(route('timetables.store'), [
                 'source_timetable_id' => $source->id,
                 'target_date' => '2026-10-20',
-                'status' => 'draft',
                 'name' => '権限なしテスト',
                 'start_time' => '08:00',
                 'end_time' => '18:00',
@@ -389,7 +385,6 @@ class TimetableCloneTest extends TestCase
             ->post(route('timetables.store'), [
                 'source_timetable_id' => 999999,
                 'target_date' => '2025-10-18',
-                'status' => 'draft',
                 'name' => 'エラーテスト',
                 'start_time' => '08:00',
                 'end_time' => '18:00',
@@ -469,7 +464,6 @@ class TimetableCloneTest extends TestCase
         $this->actingAs($this->operator)->post(route('timetables.store'), [
             'source_timetable_id' => $source->id,
             'target_date' => '2026-11-01',
-            'status' => 'draft',
             'name' => '複製先フル運行日',
             'start_time' => '08:00',
             'end_time' => '18:00',
@@ -510,7 +504,6 @@ class TimetableCloneTest extends TestCase
         $this->actingAs($this->operator)->post(route('timetables.store'), [
             'source_timetable_id' => $source->id,
             'target_date' => '2026-11-02',
-            'status' => 'draft',
             'name' => '複製先スタッフなし運行日',
             'start_time' => '08:00',
             'end_time' => '18:00',
@@ -532,7 +525,6 @@ class TimetableCloneTest extends TestCase
         $this->actingAs($this->operator)->post(route('timetables.store'), [
             'source_timetable_id' => $source->id,
             'target_date' => '2026-11-03',
-            'status' => 'draft',
             'name' => '複製先レーンなし運行日',
             'start_time' => '08:00',
             'end_time' => '18:00',

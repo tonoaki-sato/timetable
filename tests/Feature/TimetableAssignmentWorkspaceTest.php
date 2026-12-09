@@ -34,7 +34,6 @@ class TimetableAssignmentWorkspaceTest extends TestCase
         ]);
         $this->timetable = Timetable::factory()->create([
             'target_date' => '2026-10-25',
-            'status' => 'active',
         ]);
 
         $hqMaster = Lane::factory()->headquarters()->create([

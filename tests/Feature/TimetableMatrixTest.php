@@ -8,6 +8,7 @@ use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
@@ -48,7 +49,6 @@ class TimetableMatrixTest extends TestCase
             'target_date' => '2026-10-17',
             'start_time' => '07:00:00',
             'end_time' => '19:30:00',
-            'status' => 'active',
         ]);
 
         $masterLane = Lane::factory()->create([
@@ -118,7 +118,6 @@ class TimetableMatrixTest extends TestCase
             'target_date' => '2026-10-20',
             'start_time' => '08:00:00',
             'end_time' => '12:00:00',
-            'status' => 'active',
         ]);
 
         // タスクは0件
@@ -145,7 +144,6 @@ class TimetableMatrixTest extends TestCase
             'name' => '随時追加テスト運行日',
             'start_time' => '09:00:00',
             'end_time' => '15:00:00',
-            'status' => 'active',
         ]);
 
         // 新規レーンを随時追加
@@ -211,7 +209,6 @@ class TimetableMatrixTest extends TestCase
         $timetable = Timetable::factory()->create([
             'name' => '本祭運行',
             'target_date' => now('Asia/Tokyo')->toDateString(),
-            'status' => 'active',
         ]);
 
         $task = TimetableTask::factory()->create([
@@ -238,45 +235,47 @@ class TimetableMatrixTest extends TestCase
      */
     public function test_navigation_displays_redesigned_operation_menu_sections(): void
     {
-        $this->actingAs($this->operator);
+        Carbon::setTestNow(Carbon::create(2026, 10, 17, 10, 0, 0, 'Asia/Tokyo'));
+        try {
+            $this->actingAs($this->operator);
 
-        $activeTimetable = Timetable::factory()->create([
-            'name' => '本祭1日目',
-            'target_date' => '2026-10-17',
-            'status' => 'active',
-        ]);
-        $draftTimetable = Timetable::factory()->create([
-            'name' => '本祭2日目',
-            'target_date' => '2026-10-18',
-            'status' => 'draft',
-        ]);
-        $completedTimetable = Timetable::factory()->create([
-            'name' => '前日準備完了分',
-            'target_date' => '2026-10-16',
-            'status' => 'completed',
-        ]);
+            $activeTimetable = Timetable::factory()->create([
+                'name' => '本祭1日目',
+                'target_date' => '2026-10-17',
+            ]);
+            $draftTimetable = Timetable::factory()->create([
+                'name' => '本祭2日目',
+                'target_date' => '2026-10-18',
+            ]);
+            $completedTimetable = Timetable::factory()->create([
+                'name' => '前日準備完了分',
+                'target_date' => '2026-10-16',
+            ]);
 
-        $response = $this->get(route('dashboard'));
-        $response->assertStatus(200);
+            $response = $this->get(route('dashboard'));
+            $response->assertStatus(200);
 
-        // トップバーコンテキストと運行・人員ワークスペース
-        $response->assertSee('運行・人員');
-        $response->assertSee('当日進行表・帳票');
-        $response->assertSee('本祭1日目');
-        $response->assertSee('運行中');
-        $response->assertSee(route('timetable.index', ['timetable_id' => $activeTimetable->id]));
-        $response->assertSee('本祭2日目');
+            // トップバーコンテキストと運行・人員ワークスペース
+            $response->assertSee('運行・人員');
+            $response->assertSee('当日進行表・帳票');
+            $response->assertSee('本祭1日目');
+            $response->assertSee('運行中');
+            $response->assertSee(route('timetable.index', ['timetable_id' => $activeTimetable->id]));
+            $response->assertSee('本祭2日目');
 
-        // タスク・担当班 & 班別配置・応援 & 搬入出管理
-        $response->assertSee('タスク・担当班');
-        $response->assertSee('班別配置・応援');
-        $response->assertSee('搬入出管理');
-        $response->assertSee(route('timetables.assignments', $activeTimetable));
-        $response->assertSee(route('logistics.index', ['festival_edition_id' => $activeTimetable->festival_edition_id]));
+            // タスク・担当班 & 班別配置・応援 & 搬入出管理
+            $response->assertSee('タスク・担当班');
+            $response->assertSee('班別配置・応援');
+            $response->assertSee('搬入出管理');
+            $response->assertSee(route('timetables.assignments', $activeTimetable));
+            $response->assertSee(route('logistics.index', ['festival_edition_id' => $activeTimetable->festival_edition_id]));
 
-        // 全体日程・会議
-        $response->assertSee('総合カレンダー・予定');
-        $response->assertSee(route('calendar.index'));
+            // 全体日程・会議
+            $response->assertSee('総合カレンダー・予定');
+            $response->assertSee(route('calendar.index'));
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     /**
@@ -336,7 +335,6 @@ class TimetableMatrixTest extends TestCase
             'festival_periods' => [
                 ['start_time' => '11:00', 'end_time' => '17:00', 'label' => '開催中', 'status' => 'active'],
             ],
-            'status' => 'active',
         ]);
 
         $response = $this->get(route('timetable.index', ['timetable_id' => $timetable->id]));
@@ -362,7 +360,6 @@ class TimetableMatrixTest extends TestCase
                 ['start_time' => '10:00', 'end_time' => '18:00', 'label' => '通行止め', 'status' => 'closed'],
             ],
             'festival_periods' => null,
-            'status' => 'active',
         ]);
 
         $response = $this->get(route('timetable.index', ['timetable_id' => $timetable->id]));
@@ -387,7 +384,6 @@ class TimetableMatrixTest extends TestCase
             'name' => '準備日（規制・まつり共になし）',
             'road_periods' => null,
             'festival_periods' => null,
-            'status' => 'active',
         ]);
 
         $response = $this->get(route('timetable.index', ['timetable_id' => $timetable->id]));
@@ -415,7 +411,6 @@ class TimetableMatrixTest extends TestCase
             'festival_periods' => [
                 ['start_time' => '11:00', 'end_time' => '17:00', 'label' => '開催中', 'status' => 'active'],
             ],
-            'status' => 'active',
         ]);
 
         $response = $this->get(route('timetable.index', ['timetable_id' => $timetable->id]));
@@ -440,7 +435,6 @@ class TimetableMatrixTest extends TestCase
             'target_date' => '2026-10-17',
             'start_time' => '08:00:00',
             'end_time' => '12:00:00',
-            'status' => 'active',
         ]);
 
         $masterLane = Lane::factory()->create([
@@ -517,7 +511,6 @@ class TimetableMatrixTest extends TestCase
             'name' => '集約展開テスト運行日',
             'start_time' => '08:00:00',
             'end_time' => '12:00:00',
-            'status' => 'active',
         ]);
 
         $hqMaster = Lane::factory()->fullDay()->create(['name' => '本部', 'icon' => '🏛️', 'display_order' => 10]);

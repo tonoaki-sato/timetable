@@ -56,7 +56,6 @@ class TimetableOverviewShowTest extends TestCase
             'target_date' => '2026-10-11',
             'start_time' => '09:00:00',
             'end_time' => '17:00:00',
-            'status' => 'active',
             'road_periods' => [
                 ['start_time' => '10:00', 'end_time' => '18:00', 'status' => 'closed', 'label' => '車両通行止め'],
             ],

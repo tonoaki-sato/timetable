@@ -2,7 +2,6 @@
 
 namespace App\Presenters;
 
-use App\Enums\TimetableStatus;
 use App\Models\Timetable;
 use Illuminate\Support\Collection;
 
@@ -13,12 +12,19 @@ class TimetablePresenter
     ) {}
 
     /**
+     * ステータスのアイコンを取得
+     */
+    public function statusIcon(): string
+    {
+        return $this->timetable->status_enum->icon();
+    }
+
+    /**
      * ステータスの日本語表示を取得
      */
     public function statusLabel(): string
     {
-        return TimetableStatus::tryFrom((string) $this->timetable->status)?->label()
-            ?? (string) $this->timetable->status;
+        return $this->timetable->status_enum->label();
     }
 
     /**
@@ -38,9 +44,7 @@ class TimetablePresenter
      */
     public function statusBadgeClass(): string
     {
-        $enum = TimetableStatus::tryFrom((string) $this->timetable->status) ?? TimetableStatus::Draft;
-
-        return $enum->badgeClasses();
+        return $this->timetable->status_enum->badgeClasses();
     }
 
     /**

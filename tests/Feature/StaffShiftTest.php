@@ -214,7 +214,6 @@ class StaffShiftTest extends TestCase
             $todayTimetable = Timetable::factory()->create([
                 'target_date' => '2026-10-17',
                 'name' => '本祭運行',
-                'status' => 'active',
             ]);
             $leadStaff = Staff::factory()->create(['name' => '佐藤 班長', 'is_active' => true]);
             $coMember = Staff::factory()->create(['name' => '鈴木 同班', 'is_active' => true]);
@@ -276,7 +275,6 @@ class StaffShiftTest extends TestCase
         $completedTimetable = Timetable::factory()->create([
             'target_date' => now()->subYear()->format('Y-m-d'),
             'name' => '完了済み運行テスト',
-            'status' => 'completed',
         ]);
         $completedLane = TimetableLane::factory()->create([
             'timetable_id' => $completedTimetable->id,
@@ -302,7 +300,6 @@ class StaffShiftTest extends TestCase
             $tomorrow = Timetable::factory()->create([
                 'target_date' => '2026-10-11',
                 'name' => '明日運行テスト',
-                'status' => 'draft',
             ]);
             $staff = Staff::factory()->create(['is_active' => true]);
             $lane = TimetableLane::factory()->create([

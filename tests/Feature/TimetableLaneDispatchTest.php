@@ -41,7 +41,6 @@ class TimetableLaneDispatchTest extends TestCase
 
         $this->timetable = Timetable::factory()->create([
             'target_date' => '2026-10-18',
-            'status' => 'active',
         ]);
 
         $hqMaster = Lane::factory()->headquarters()->create(['name' => '本部']);

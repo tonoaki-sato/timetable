@@ -103,8 +103,8 @@
                     </div>
                     @endif
 
-                    <!-- 2. 基本情報 (開催日・ステータス) -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <!-- 2. 基本情報 (開催日・状態自動判定案内) -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-end">
                         <!-- 開催日 -->
                         <div>
                             <label for="modal_target_date" class="block font-bold text-slate-700 mb-1">
@@ -115,17 +115,8 @@
                                 class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500 font-mono">
                         </div>
 
-                        <!-- ステータス -->
-                        <div>
-                            <label for="modal_status" class="block font-bold text-slate-700 mb-1">
-                                ステータス <span class="text-red-500">*</span>
-                            </label>
-                            <select id="modal_status" name="status" required
-                                class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500">
-                                @foreach($statuses ?? \App\Enums\TimetableStatus::options() as $key => $label)
-                                <option value="{{ $key }}">{{ $label }}</option>
-                                @endforeach
-                            </select>
+                        <div class="p-2.5 bg-slate-50 border border-slate-200/80 rounded-lg text-[11px] text-slate-600 leading-relaxed">
+                            ※ 運行状態（🔵 準備中 / 🟢 運行中 / ✅ 運行完了）は開催日に基づいて自動判定されます。
                         </div>
                     </div>
 

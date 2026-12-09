@@ -2,11 +2,36 @@
 
 namespace App\Enums;
 
+use Carbon\Carbon;
+
 enum TimetableStatus: string
 {
     case Draft = 'draft';
     case Active = 'active';
     case Completed = 'completed';
+
+    /**
+     * 開催日から運行ステータスを自動判定
+     */
+    public static function fromTargetDate(?Carbon $targetDate, ?Carbon $now = null): self
+    {
+        if (! $targetDate) {
+            return self::Draft;
+        }
+
+        $today = ($now ?? Carbon::now())->format('Y-m-d');
+        $target = $targetDate->format('Y-m-d');
+
+        if ($target > $today) {
+            return self::Draft;
+        }
+
+        if ($target === $today) {
+            return self::Active;
+        }
+
+        return self::Completed;
+    }
 
     /**
      * 日本語ラベルを取得
@@ -17,6 +42,18 @@ enum TimetableStatus: string
             self::Draft => '準備中',
             self::Active => '運行中',
             self::Completed => '運行完了',
+        };
+    }
+
+    /**
+     * 状態アイコンを取得
+     */
+    public function icon(): string
+    {
+        return match ($this) {
+            self::Draft => '🔵',
+            self::Active => '🟢',
+            self::Completed => '✅',
         };
     }
 

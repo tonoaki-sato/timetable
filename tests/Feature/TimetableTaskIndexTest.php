@@ -38,7 +38,6 @@ class TimetableTaskIndexTest extends TestCase
             'target_date' => '2026-10-17',
             'start_time' => '08:00:00',
             'end_time' => '18:00:00',
-            'status' => 'active',
             'description' => 'パレード及びメインステージ周辺の運行計画',
         ]);
 

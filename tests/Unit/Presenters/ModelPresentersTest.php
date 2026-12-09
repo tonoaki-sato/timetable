@@ -14,6 +14,7 @@ use App\Enums\LogisticsOperationStatus;
 use App\Enums\LogisticsOperationType;
 use App\Enums\LogisticsOperatorType;
 use App\Enums\TimetableStatus;
+use App\Enums\UserRole;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\Lane;
@@ -36,6 +37,7 @@ use App\Models\User;
 use App\Models\Vendor;
 use App\Presenters\LanePresenter;
 use App\Presenters\TimetablePresenter;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -286,13 +288,20 @@ class ModelPresentersTest extends TestCase
 
     public function test_timetable_lane_task_and_lane_request_presenters(): void
     {
-        $timetable = Timetable::factory()->create([
-            'target_date' => '2026-10-17',
-            'status' => TimetableStatus::Active->value,
-        ]);
-        $this->assertSame('土', $timetable->presenter()->weekdayLabel());
-        $this->assertSame(TimetableStatus::Active->label(), $timetable->presenter()->statusLabel());
-        $this->assertSame('開催日程準備中', TimetablePresenter::formatEventDateRange(new EloquentCollection));
+        $now = Carbon::create(2026, 10, 17, 9, 0, 0, 'Asia/Tokyo');
+        Carbon::setTestNow($now);
+
+        try {
+            $timetable = Timetable::factory()->create([
+                'target_date' => '2026-10-17',
+            ]);
+            $this->assertSame('土', $timetable->presenter()->weekdayLabel());
+            $this->assertSame(TimetableStatus::Active->label(), $timetable->presenter()->statusLabel());
+            $this->assertSame('🟢', $timetable->presenter()->statusIcon());
+            $this->assertSame('開催日程準備中', TimetablePresenter::formatEventDateRange(new EloquentCollection));
+        } finally {
+            Carbon::setTestNow();
+        }
 
         $leadStaff = Staff::factory()->create(['name' => '宮永 健一']);
         $fixedStaff = Staff::factory()->create(['name' => '佐藤 花子']);
@@ -361,5 +370,18 @@ class ModelPresentersTest extends TestCase
 
         $this->assertSame($requestType->label(), $laneRequest->presenter()->typeLabel());
         $this->assertSame($requestStatus->label(), $laneRequest->presenter()->statusLabel());
+
+        $admin = User::factory()->create(['name' => '管理 太郎', 'role' => UserRole::Admin->value, 'is_active' => true]);
+        $operator = User::factory()->create(['name' => '運用 花子', 'role' => UserRole::Operator->value, 'is_active' => false]);
+        $this->assertSame('管理者', $admin->presenter()->roleLabel());
+        $this->assertSame('🛡️', $admin->presenter()->roleIcon());
+        $this->assertSame('有効', $admin->presenter()->statusLabel());
+        $adminSelfPayload = $admin->presenter()->toModalPayload($admin);
+        $this->assertTrue($adminSelfPayload['is_self']);
+        $this->assertFalse($adminSelfPayload['can_edit_role_and_status']);
+        $operatorPayload = $operator->presenter()->toModalPayload($admin);
+        $this->assertFalse($operatorPayload['is_self']);
+        $this->assertTrue($operatorPayload['can_edit_role_and_status']);
+        $this->assertSame('停止中', $operator->presenter()->statusLabel());
     }
 }

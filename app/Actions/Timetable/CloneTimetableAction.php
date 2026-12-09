@@ -43,7 +43,6 @@ class CloneTimetableAction
                 'description' => $attributes['description'] ?? null,
                 'start_time' => $attributes['start_time'],
                 'end_time' => $attributes['end_time'],
-                'status' => $attributes['status'],
                 'road_periods' => $attributes['road_periods'] ?? null,
                 'festival_periods' => $attributes['festival_periods'] ?? null,
                 'created_by' => $creator?->id,

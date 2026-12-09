@@ -38,7 +38,6 @@ class TimetableDynamicPeriodsTest extends TestCase
             'name' => '本祭運行テスト',
             'start_time' => '07:00:00',
             'end_time' => '19:30:00',
-            'status' => 'active',
             'road_periods' => [
                 ['start_time' => '10:00', 'end_time' => '18:00', 'label' => '通行止め', 'status' => 'closed'],
             ],
@@ -74,7 +73,6 @@ class TimetableDynamicPeriodsTest extends TestCase
             'name' => '前日準備テスト',
             'start_time' => '09:00:00',
             'end_time' => '17:00:00',
-            'status' => 'draft',
             'road_periods' => null,
             'festival_periods' => null,
         ]);
@@ -100,7 +98,6 @@ class TimetableDynamicPeriodsTest extends TestCase
             'name' => '新規登録テスト運行日',
             'start_time' => '08:00',
             'end_time' => '19:00',
-            'status' => 'draft',
             'description' => 'テスト用説明',
             'road_periods' => [
                 [
@@ -163,7 +160,6 @@ class TimetableDynamicPeriodsTest extends TestCase
             'name' => '更新後運行日',
             'start_time' => '08:00',
             'end_time' => '19:00',
-            'status' => 'active',
             'road_periods' => [
                 ['start_time' => '12:00', 'end_time' => '16:00', 'label' => '午後のみ通行止め', 'status' => 'closed'],
             ],

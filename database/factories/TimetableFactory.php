@@ -20,7 +20,7 @@ class TimetableFactory extends Factory
     {
         return [
             'festival_edition_id' => null,
-            'target_date' => fake()->unique()->date(),
+            'target_date' => now()->addDays(fake()->unique()->numberBetween(1, 3650))->format('Y-m-d'),
             'name' => fake()->randomElement([
                 '前日設営・交通予告看板配置',
                 'まつり本番運行 1日目 (パレード・神輿)',
@@ -31,7 +31,6 @@ class TimetableFactory extends Factory
             'start_time' => '08:00:00',
             'end_time' => '18:00:00',
             'goza_reception_start_time' => '09:00:00',
-            'status' => 'active',
             'road_periods' => [
                 ['start_time' => '10:00', 'end_time' => '18:00', 'label' => '通行止め', 'status' => 'closed'],
             ],
@@ -44,22 +43,32 @@ class TimetableFactory extends Factory
     }
 
     /**
-     * 下書き状態
+     * 運行中状態（本日開催）
      */
-    public function draft(): static
+    public function active(): static
     {
         return $this->state(fn (array $attributes) => [
-            'status' => 'draft',
+            'target_date' => now()->toDateString(),
         ]);
     }
 
     /**
-     * 運行完了状態
+     * 準備中状態（未来日開催）
+     */
+    public function draft(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'target_date' => now()->addDays(fake()->unique()->numberBetween(1, 3650))->format('Y-m-d'),
+        ]);
+    }
+
+    /**
+     * 運行完了状態（過去日開催）
      */
     public function completed(): static
     {
         return $this->state(fn (array $attributes) => [
-            'status' => 'completed',
+            'target_date' => now()->subDays(fake()->unique()->numberBetween(1, 3650))->format('Y-m-d'),
         ]);
     }
 }

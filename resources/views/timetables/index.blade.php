@@ -98,11 +98,10 @@
                 <table class="w-full border-collapse text-left text-xs">
                     <thead class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 select-none">
                         <tr>
-                            <th class="px-3.5 py-2 min-w-[200px]">タイムテーブル名 / 概要</th>
-                            <th class="px-3.5 py-2 whitespace-nowrap">運行日</th>
-                            <th class="px-3.5 py-2 whitespace-nowrap">運行時間枠</th>
-                            <th class="px-3.5 py-2 whitespace-nowrap text-center">状態</th>
-                            <th class="px-3.5 py-2 font-bold text-right whitespace-nowrap">操作</th>
+                            <th class="px-3 py-2 min-w-[220px]">タイムテーブル名 / 概要</th>
+                            <th class="px-3 py-2 whitespace-nowrap w-[1%]">運行日</th>
+                            <th class="px-3 py-2 whitespace-nowrap w-[1%]">運行時間枠</th>
+                            <th class="px-3 py-2 font-bold text-right whitespace-nowrap w-[1%]">操作</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100" id="timetables-table-body">
@@ -114,22 +113,26 @@
                             data-status="{{ $timetable->status }}"
                             id="timetable-row-{{ $timetable->id }}">
                             <!-- タイムテーブル名 / 概要 -->
-                            <td class="px-3.5 py-2.5 min-w-[200px]">
-                                <div class="font-bold text-slate-900 text-xs sm:text-sm">
-                                    <a href="{{ route('timetables.show', $timetable) }}" class="hover:text-indigo-600 hover:underline transition">
+                            <td class="px-3 py-2 min-w-[220px]" @if($timetable->description) title="{{ $timetable->description }}" @endif>
+                                <div class="flex items-center gap-1.5 min-w-0 whitespace-nowrap">
+                                    <span class="shrink-0 leading-none text-xs {{ $timetable->is_active ? 'animate-pulse' : '' }}"
+                                        title="状態: {{ $timetable->presenter()->statusLabel() }}"
+                                        aria-label="{{ $timetable->presenter()->statusLabel() }}">{{ $timetable->presenter()->statusIcon() }}</span>
+                                    <a href="{{ route('timetables.show', $timetable) }}"
+                                        class="font-bold text-slate-900 text-xs sm:text-sm hover:text-indigo-600 hover:underline transition truncate">
                                         {{ $timetable->name }}
                                     </a>
+                                    @if($timetable->description)
+                                        <span class="hidden xl:inline text-[11px] text-slate-400 font-normal truncate max-w-[220px]">
+                                            — {{ $timetable->description }}
+                                        </span>
+                                    @endif
                                 </div>
-                                @if($timetable->description)
-                                <div class="text-[11px] text-slate-500 line-clamp-1 mt-0.5">
-                                    {{ $timetable->description }}
-                                </div>
-                                @endif
                             </td>
 
                             <!-- 運行日 -->
-                            <td class="px-3.5 py-2.5 whitespace-nowrap">
-                                <div class="flex items-center space-x-1.5">
+                            <td class="px-3 py-2 whitespace-nowrap w-[1%]">
+                                <div class="flex items-center space-x-1">
                                     <span class="font-mono font-bold text-slate-800 text-xs">
                                         {{ $timetable->target_date?->format('Y/m/d') }}
                                     </span>
@@ -140,31 +143,24 @@
                             </td>
 
                             <!-- 運行時間枠 -->
-                            <td class="px-3.5 py-2.5 font-mono text-slate-700 whitespace-nowrap">
+                            <td class="px-3 py-2 font-mono text-slate-700 whitespace-nowrap w-[1%]">
                                 {{ substr($timetable->start_time, 0, 5) }} 〜 {{ substr($timetable->end_time, 0, 5) }}
                             </td>
 
-                            <!-- 状態 -->
-                            <td class="px-3.5 py-2.5 text-center whitespace-nowrap">
-                                <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] border whitespace-nowrap {{ $timetable->presenter()->statusBadgeClass() }} {{ $timetable->is_active ? 'animate-pulse' : '' }}">
-                                    {{ $timetable->presenter()->statusLabel() }}
-                                </span>
-                            </td>
-
                             <!-- 操作 -->
-                            <td class="px-3.5 py-2.5 text-right whitespace-nowrap">
-                                <div class="inline-flex items-center justify-end gap-1 flex-wrap">
+                            <td class="px-3 py-2 text-right whitespace-nowrap w-[1%]">
+                                <div class="inline-flex items-center justify-end gap-1 flex-nowrap">
                                     <!-- 進行表リンク -->
                                     <a href="{{ route('timetable.index', ['timetable_id' => $timetable->id]) }}"
-                                        class="inline-flex items-center space-x-1 px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold transition whitespace-nowrap">
+                                        class="inline-flex items-center space-x-1 px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold transition whitespace-nowrap">
                                         <span>⏱️</span>
                                         <span>進行表</span>
                                     </a>
 
-                                    <!-- 管理メニュー (2カラムプルダウン: 全関連画面へ直接遷移) -->
+                                    <!-- 管理メニュー (2カラムプルダウン: 運行情報に紐づく11画面) -->
                                     <div class="relative inline-block text-left timetable-menu-container">
                                         <button type="button"
-                                            class="timetable-menu-trigger inline-flex items-center space-x-1 px-2.5 py-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg text-xs font-bold transition cursor-pointer select-none whitespace-nowrap shadow-2xs"
+                                            class="timetable-menu-trigger inline-flex items-center space-x-1 px-2 py-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg text-xs font-bold transition cursor-pointer select-none whitespace-nowrap shadow-2xs"
                                             aria-haspopup="true"
                                             aria-expanded="false">
                                             <span>管理メニュー</span>
@@ -172,33 +168,17 @@
                                         </button>
                                         <div class="timetable-menu-dropdown hidden fixed w-[360px] sm:w-[420px] max-w-[calc(100vw-1rem)] max-h-[calc(100vh-4.5rem)] overflow-y-auto bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 p-2 text-left">
                                             <div class="grid grid-cols-2 gap-2">
-                                                <!-- 左カラム: 進行・タイムライン & 編成・計画 -->
+                                                <!-- 左カラム: 運行・編成 -->
                                                 <div class="space-y-2">
                                                     <div class="space-y-0.5">
                                                         <div class="px-2 py-1 text-[10px] font-bold text-slate-500 uppercase tracking-wider bg-slate-100 rounded-lg">
-                                                            ⏱️ 進行・タイムライン
+                                                            ⏱️ 運行・編成
                                                         </div>
                                                         <a href="{{ route('timetables.show', $timetable) }}"
                                                             class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
                                                             <span>ℹ️</span>
                                                             <span class="font-bold truncate">運行基本情報・帳票</span>
                                                         </a>
-                                                        <a href="{{ route('timetable.index', ['timetable_id' => $timetable->id]) }}"
-                                                            class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
-                                                            <span>⏱️</span>
-                                                            <span class="font-medium truncate">当日進行表・帳票</span>
-                                                        </a>
-                                                        <a href="{{ route('logistics.timeline', ['festival_edition_id' => $timetable->festival_edition_id]) }}"
-                                                            class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
-                                                            <span>🚚</span>
-                                                            <span class="font-medium truncate">搬入出タイムライン</span>
-                                                        </a>
-                                                    </div>
-
-                                                    <div class="space-y-0.5">
-                                                        <div class="px-2 py-1 text-[10px] font-bold text-slate-500 uppercase tracking-wider bg-slate-100 rounded-lg">
-                                                            📋 編成・計画
-                                                        </div>
                                                         <a href="{{ route('timetables.lanes.index', $timetable) }}"
                                                             class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
                                                             <span>🏷️</span>
@@ -213,11 +193,6 @@
                                                             class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
                                                             <span>👥</span>
                                                             <span class="font-medium truncate">班別配置・応援</span>
-                                                        </a>
-                                                        <a href="{{ route('logistics.index', ['festival_edition_id' => $timetable->festival_edition_id]) }}"
-                                                            class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
-                                                            <span>🚚</span>
-                                                            <span class="font-medium truncate">搬入出計画</span>
                                                         </a>
                                                     </div>
                                                 </div>
@@ -278,7 +253,7 @@
                                     <!-- 複製ボタン (モーダル起動) -->
                                     @can('create', App\Models\Timetable::class)
                                     <button type="button"
-                                        class="btn-clone-timetable inline-flex items-center space-x-1 px-2.5 py-1 bg-slate-50 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-300 hover:border-indigo-300 rounded-lg text-xs font-bold transition whitespace-nowrap cursor-pointer shadow-2xs"
+                                        class="btn-clone-timetable inline-flex items-center space-x-1 px-2 py-1 bg-slate-50 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-300 hover:border-indigo-300 rounded-lg text-xs font-bold transition whitespace-nowrap cursor-pointer shadow-2xs"
                                         title="この運行情報をもとに新しく運行情報を作成する"
                                         data-source-id="{{ $timetable->id }}"
                                         data-store-url="{{ route('timetables.store') }}"
@@ -295,13 +270,12 @@
                                     <!-- 編集ボタン (モーダル起動) -->
                                     @can('update', $timetable)
                                     <button type="button"
-                                        class="btn-edit-timetable inline-flex items-center space-x-1 px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-lg text-xs font-bold transition cursor-pointer shadow-2xs"
+                                        class="btn-edit-timetable inline-flex items-center space-x-1 px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-lg text-xs font-bold transition cursor-pointer shadow-2xs"
                                         title="運行情報を編集"
                                         data-timetable-id="{{ $timetable->id }}"
                                         data-update-url="{{ route('timetables.update', $timetable) }}"
                                         data-name="{{ $timetable->name }}"
                                         data-target-date="{{ $timetable->target_date?->format('Y-m-d') }}"
-                                        data-status="{{ $timetable->status }}"
                                         data-start-time="{{ substr($timetable->start_time, 0, 5) }}"
                                         data-end-time="{{ substr($timetable->end_time, 0, 5) }}"
                                         data-description="{{ $timetable->description }}"
@@ -329,14 +303,14 @@
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="5">
+                            <td colspan="4">
                                 <x-ui.empty-state icon="⏱️" title="登録されている運行タイムテーブルはありません。" />
                             </td>
                         </tr>
                         @endforelse
                         <!-- 絞り込み結果が0件の場合のエンプティステート行 -->
                         <tr id="timetable-filter-empty-state" class="hidden">
-                            <td colspan="5" class="py-8">
+                            <td colspan="4" class="py-8">
                                 <x-ui.empty-state icon="🔍" title="選択したステータスに該当する運行情報はありません。" />
                             </td>
                         </tr>
@@ -347,8 +321,7 @@
 
         <!-- 運行情報 登録・編集・複製モーダル -->
         @include('timetables._form_modal', [
-        'statuses' => $statuses,
-        'redirectTo' => 'index',
+            'redirectTo' => 'index',
         ])
 
     </div>

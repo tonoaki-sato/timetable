@@ -7,6 +7,7 @@ use App\Models\Staff;
 use App\Repositories\Contracts\StaffRepositoryInterface;
 use App\Support\StaffNameNormalizer;
 use App\Support\TableQueryOptions;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Override;
@@ -229,17 +230,19 @@ class StaffRepository implements StaffRepositoryInterface
             'tasks.timetableLane.lane',
         ];
 
+        $today = Carbon::now()->toDateString();
+
         $staff->load([
-            'fixedTimetableLanes' => function ($query) use ($laneRelations): void {
-                $query->whereHas('timetable', function ($tq): void {
-                    $tq->where('status', '!=', 'completed');
+            'fixedTimetableLanes' => function ($query) use ($laneRelations, $today): void {
+                $query->whereHas('timetable', function ($tq) use ($today): void {
+                    $tq->whereDate('target_date', '>=', $today);
                 })
                     ->ordered()
                     ->with($laneRelations);
             },
-            'laneDispatches' => function ($query) use ($laneRelations): void {
-                $query->whereHas('timetable', function ($tq): void {
-                    $tq->where('status', '!=', 'completed');
+            'laneDispatches' => function ($query) use ($laneRelations, $today): void {
+                $query->whereHas('timetable', function ($tq) use ($today): void {
+                    $tq->whereDate('target_date', '>=', $today);
                 })->with([
                     'sourceTimetableLane.lane',
                     'targetTimetableLane' => function ($tq) use ($laneRelations): void {
@@ -250,8 +253,8 @@ class StaffRepository implements StaffRepositoryInterface
         ]);
 
         return $staff->ledTimetableLanes()
-            ->whereHas('timetable', function ($query): void {
-                $query->where('status', '!=', 'completed');
+            ->whereHas('timetable', function ($query) use ($today): void {
+                $query->whereDate('target_date', '>=', $today);
             })
             ->ordered()
             ->with([

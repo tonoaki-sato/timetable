@@ -14,7 +14,7 @@ class FestivalEditionRepository implements FestivalEditionRepositoryInterface
     {
         return FestivalEdition::query()
             ->with(['timetables' => fn ($q) => $q->orderBy('target_date')])
-            ->withCount(['timetables', 'gozaApplications', 'vendorEvaluations'])
+            ->withCount(['timetables'])
             ->orderedDesc()
             ->get();
     }

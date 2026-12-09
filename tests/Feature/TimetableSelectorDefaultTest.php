@@ -37,6 +37,7 @@ class TimetableSelectorDefaultTest extends TestCase
      */
     public function test_selector_groups_draft_and_active_timetables_chronologically_and_separates_completed_as_archive(): void
     {
+        Carbon::setTestNow('2026-10-10 08:00:00');
         $this->actingAs($this->operator);
 
         $d1 = Timetable::factory()->create([
@@ -44,7 +45,6 @@ class TimetableSelectorDefaultTest extends TestCase
             'target_date' => '2026-10-10',
             'start_time' => '09:00:00',
             'end_time' => '17:00:00',
-            'status' => 'draft',
         ]);
 
         $d2 = Timetable::factory()->create([
@@ -52,7 +52,6 @@ class TimetableSelectorDefaultTest extends TestCase
             'target_date' => '2026-10-11',
             'start_time' => '08:00:00',
             'end_time' => '20:00:00',
-            'status' => 'active',
         ]);
 
         $d3 = Timetable::factory()->create([
@@ -60,7 +59,6 @@ class TimetableSelectorDefaultTest extends TestCase
             'target_date' => '2026-10-12',
             'start_time' => '08:00:00',
             'end_time' => '20:00:00',
-            'status' => 'draft',
         ]);
 
         Timetable::factory()->create([
@@ -68,7 +66,6 @@ class TimetableSelectorDefaultTest extends TestCase
             'target_date' => '2026-09-15',
             'start_time' => '10:00:00',
             'end_time' => '16:00:00',
-            'status' => 'completed',
         ]);
 
         $response = $this->get(route('timetables.tasks.index', $d2));
@@ -120,6 +117,8 @@ class TimetableSelectorDefaultTest extends TestCase
      */
     public function test_default_resolution_picks_closest_timetable_when_no_id_specified(): void
     {
+        // 現在日時を本祭1日目（2026-10-11 11:00:00）に固定
+        Carbon::setTestNow('2026-10-11 11:00:00');
         $this->actingAs($this->operator);
 
         $d1 = Timetable::factory()->create([
@@ -127,7 +126,6 @@ class TimetableSelectorDefaultTest extends TestCase
             'target_date' => '2026-10-10',
             'start_time' => '09:00:00',
             'end_time' => '17:00:00',
-            'status' => 'draft',
         ]);
 
         $d2 = Timetable::factory()->create([
@@ -135,7 +133,6 @@ class TimetableSelectorDefaultTest extends TestCase
             'target_date' => '2026-10-11',
             'start_time' => '08:00:00',
             'end_time' => '20:00:00',
-            'status' => 'active',
         ]);
 
         $d3 = Timetable::factory()->create([
@@ -143,13 +140,9 @@ class TimetableSelectorDefaultTest extends TestCase
             'target_date' => '2026-10-12',
             'start_time' => '08:00:00',
             'end_time' => '20:00:00',
-            'status' => 'draft',
         ]);
 
         TimetableLane::factory()->create(['timetable_id' => $d2->id]);
-
-        // 現在日時を本祭1日目（2026-10-11 11:00:00）に固定
-        Carbon::setTestNow('2026-10-11 11:00:00');
 
         // 1. /timetable （マトリクス）: 指定なしでアクセスすると本祭1日目がデフォルト表示される
         $matrixResponse = $this->get(route('timetable.index'));
@@ -179,12 +172,13 @@ class TimetableSelectorDefaultTest extends TestCase
      */
     public function test_default_resolution_picks_closest_draft_when_no_active_timetable_exists(): void
     {
+        Carbon::setTestNow('2026-10-11 12:00:00');
+
         $d1 = Timetable::factory()->create([
-            'name' => '昨日実施の準備日',
-            'target_date' => '2026-10-10',
+            'name' => '明日実施の準備日',
+            'target_date' => '2026-10-12',
             'start_time' => '09:00:00',
             'end_time' => '17:00:00',
-            'status' => 'draft',
         ]);
 
         $d2 = Timetable::factory()->create([
@@ -192,7 +186,6 @@ class TimetableSelectorDefaultTest extends TestCase
             'target_date' => '2026-10-15',
             'start_time' => '08:00:00',
             'end_time' => '20:00:00',
-            'status' => 'draft',
         ]);
 
         Timetable::factory()->create([
@@ -200,19 +193,17 @@ class TimetableSelectorDefaultTest extends TestCase
             'target_date' => '2026-09-01',
             'start_time' => '08:00:00',
             'end_time' => '20:00:00',
-            'status' => 'completed',
         ]);
 
         /** @var TimetableRepositoryInterface $repo */
         $repo = app(TimetableRepositoryInterface::class);
 
-        // 2026-10-11 12:00（昨日終わったd1までの距離は19時間、4日後のd2までは約92時間）
-        Carbon::setTestNow('2026-10-11 12:00:00');
+        // 2026-10-11 12:00（明日のd1までの距離は21時間、4日後のd2までは約92時間）
         $resolved = $repo->findFirstActiveOrEarliest();
         $this->assertNotNull($resolved);
         $this->assertSame($d1->id, $resolved->id);
 
-        // 2026-10-14 12:00（明日のd2までの距離は20時間、4日前のd1までは約91時間）
+        // 2026-10-14 12:00（d1は過去日＝完了となり、明日のd2が解決される）
         Carbon::setTestNow('2026-10-14 12:00:00');
         $resolved2 = $repo->findFirstActiveOrEarliest();
         $this->assertNotNull($resolved2);
@@ -224,6 +215,7 @@ class TimetableSelectorDefaultTest extends TestCase
      */
     public function test_viewing_completed_timetable_displays_archive_banner_and_selectable_completed_option(): void
     {
+        Carbon::setTestNow('2026-10-10 10:00:00');
         $this->actingAs($this->operator);
 
         Timetable::factory()->create([
@@ -231,7 +223,6 @@ class TimetableSelectorDefaultTest extends TestCase
             'target_date' => '2026-10-15',
             'start_time' => '09:00:00',
             'end_time' => '17:00:00',
-            'status' => 'draft',
         ]);
 
         $completed = Timetable::factory()->create([
@@ -239,7 +230,6 @@ class TimetableSelectorDefaultTest extends TestCase
             'target_date' => '2026-08-01',
             'start_time' => '10:00:00',
             'end_time' => '16:00:00',
-            'status' => 'completed',
         ]);
 
         $response = $this->get(route('timetables.show', $completed));

@@ -79,7 +79,6 @@ class PhaseManagementTest extends TestCase
         $timetable = Timetable::factory()->create([
             'target_date' => '2026-10-11',
             'name' => '1日目 (Day 1) 本祭運行・ござ市',
-            'status' => 'active',
         ]);
 
         $service = app(PhaseService::class);
@@ -140,13 +139,11 @@ class PhaseManagementTest extends TestCase
         Timetable::factory()->create([
             'target_date' => '2026-10-10',
             'name' => '前日準備（下書き）',
-            'status' => 'draft',
         ]);
 
         $activeTimetable = Timetable::factory()->create([
             'target_date' => '2026-10-11',
             'name' => '本祭当日スケジュール',
-            'status' => 'active',
         ]);
 
         $response = $this->actingAs($this->operator)->get(route('dashboard'));

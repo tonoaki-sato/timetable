@@ -42,7 +42,6 @@ class TimetableTaskModalOperationsTest extends TestCase
             'target_date' => '2026-10-18',
             'start_time' => '08:00:00',
             'end_time' => '19:00:00',
-            'status' => 'active',
         ]);
 
         $masterLane = Lane::factory()->create([

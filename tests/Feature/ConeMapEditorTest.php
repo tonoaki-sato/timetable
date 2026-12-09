@@ -747,7 +747,6 @@ class ConeMapEditorTest extends TestCase
                 'description' => null,
                 'start_time' => '09:00',
                 'end_time' => '17:00',
-                'status' => 'draft',
             ],
             new CloneTimetableOptionsDTO(
                 sourceTimetableId: $this->timetable->id,
