@@ -7,7 +7,6 @@ use App\Actions\Timetable\Cloners\TimetableSiteLayoutCloner;
 use App\DTOs\Timetable\CloneTimetableOptionsDTO;
 use App\Models\Timetable;
 use App\Models\User;
-use App\Repositories\Contracts\ScheduleRepositoryInterface;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
 use Illuminate\Support\Facades\DB;
 
@@ -15,7 +14,6 @@ class CloneTimetableAction
 {
     public function __construct(
         protected TimetableRepositoryInterface $timetableRepository,
-        protected ScheduleRepositoryInterface $scheduleRepository,
         protected TimetableLaneTaskCloner $laneTaskCloner,
         protected TimetableSiteLayoutCloner $siteLayoutCloner,
     ) {}
@@ -52,7 +50,6 @@ class CloneTimetableAction
             ];
 
             $newTimetable = $this->timetableRepository->create($timetableData);
-            $this->scheduleRepository->syncForTimetable($newTimetable);
 
             $lanesCount = 0;
             $tasksCount = 0;

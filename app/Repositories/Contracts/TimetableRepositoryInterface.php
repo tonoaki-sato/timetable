@@ -59,13 +59,6 @@ interface TimetableRepositoryInterface
     public function getFiltered(?string $status = null): Collection;
 
     /**
-     * 指定年月のタイムテーブル一覧を取得（カレンダー用）
-     *
-     * @return Collection<int, Timetable>
-     */
-    public function getForMonth(int $year, int $month, ?string $search = null): Collection;
-
-    /**
      * 指定日付のタイムテーブルをアクティブ優先で取得
      */
     public function findForDatePrioritizingActive(string $dateStr): ?Timetable;

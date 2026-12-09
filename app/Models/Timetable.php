@@ -250,14 +250,6 @@ class Timetable extends Model
     }
 
     /**
-     * 連動するスケジュールとのリレーション
-     */
-    public function schedule(): HasOne
-    {
-        return $this->hasOne(Schedule::class, 'timetable_id');
-    }
-
-    /**
      * 作成者ユーザーとのリレーション
      */
     public function creator(): BelongsTo
@@ -383,14 +375,6 @@ class Timetable extends Model
     public function layoutMap(): HasOne
     {
         return $this->hasOne(LayoutMap::class);
-    }
-
-    /**
-     * 運行情報に紐づくスタッフ到着チェックイン記録一覧とのリレーション
-     */
-    public function staffCheckIns(): HasMany
-    {
-        return $this->hasMany(StaffCheckIn::class);
     }
 
     /**

@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Enums\TimetableStatus;
 use App\Models\Timetable;
 use App\Models\User;
-use App\Repositories\Contracts\ScheduleRepositoryInterface;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
@@ -14,7 +13,6 @@ class TimetableService
 {
     public function __construct(
         protected TimetableRepositoryInterface $timetableRepository,
-        protected ScheduleRepositoryInterface $scheduleRepository
     ) {}
 
     /**
@@ -118,11 +116,7 @@ class TimetableService
 
         $data['created_by'] = $creator?->id;
 
-        $timetable = $this->timetableRepository->create($data);
-
-        $this->scheduleRepository->syncForTimetable($timetable);
-
-        return $timetable;
+        return $this->timetableRepository->create($data);
     }
 
     /**
@@ -132,12 +126,7 @@ class TimetableService
      */
     public function updateTimetable(Timetable $timetable, array $data): bool
     {
-        $updated = $this->timetableRepository->update($timetable, $data);
-        if ($updated) {
-            $this->scheduleRepository->syncForTimetable($timetable->fresh());
-        }
-
-        return $updated;
+        return $this->timetableRepository->update($timetable, $data);
     }
 
     /**
@@ -145,8 +134,6 @@ class TimetableService
      */
     public function deleteTimetable(Timetable $timetable): bool
     {
-        $this->scheduleRepository->deleteForTimetable($timetable->id);
-
         return $this->timetableRepository->delete($timetable);
     }
 }

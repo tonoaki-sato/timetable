@@ -23,7 +23,7 @@ class ExportScheduleIcsAction
             abort(404, '開催日が未設定のスケジュールはエクスポートできません。');
         }
 
-        $schedule->loadMissing(['assignee', 'timetable']);
+        $schedule->loadMissing(['assignee']);
 
         $content = $this->icsGenerator->generate(
             events: [$this->mapScheduleToEvent($schedule)],

@@ -31,6 +31,10 @@
                     <span>📄</span>
                     <span>配置表PDF</span>
                 </x-ui.button>
+                <x-ui.button variant="header-action" :href="route('timetables.print-roll-call', $timetable)" title="全担当班の現場点呼表PDF（1班1ページ）を一括ダウンロード">
+                    <span>📋</span>
+                    <span>全班点呼表PDF</span>
+                </x-ui.button>
             </x-slot:actions>
         </x-page-header>
 
@@ -146,11 +150,19 @@
                                         </span>
                                     @endif
                                 </div>
-                                <div class="text-xs font-bold text-slate-600">
-                                    固定: <span class="text-indigo-700">{{ $fixedMembers->count() }}名</span>
-                                    @if($incomingDispatches->isNotEmpty())
-                                        <span class="ml-1.5 text-amber-700">+ 応援 {{ $incomingDispatches->count() }}名</span>
-                                    @endif
+                                <div class="flex items-center gap-2 text-xs font-bold text-slate-600">
+                                    <span>
+                                        固定: <span class="text-indigo-700">{{ $fixedMembers->count() }}名</span>
+                                        @if($incomingDispatches->isNotEmpty())
+                                            <span class="ml-1.5 text-amber-700">+ 応援 {{ $incomingDispatches->count() }}名</span>
+                                        @endif
+                                    </span>
+                                    <a href="{{ route('timetables.lanes.print-roll-call', [$timetable, $tl]) }}"
+                                       title="{{ $tl->lane?->name }} の現場点呼表PDFをダウンロード"
+                                       class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-bold text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 transition">
+                                        <span>📄</span>
+                                        <span>点呼表</span>
+                                    </a>
                                 </div>
                             </div>
 
@@ -163,12 +175,9 @@
                                 <div class="pt-3 flex flex-wrap gap-2">
                                     @forelse($fixedMembers as $member)
                                         @php
-                                            $isCheckedIn = in_array($member->id, $checkedInStaffIds, true);
                                             $isDispatchedOut = in_array($member->id, $activeDispatchedStaffIds, true);
                                         @endphp
                                         <div class="inline-flex items-center gap-1.5 rounded-lg border {{ $isDispatchedOut ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-slate-50' }} px-2.5 py-1.5 text-xs">
-                                            <span class="inline-block h-2 w-2 rounded-full {{ $isCheckedIn ? 'bg-emerald-500' : 'bg-slate-300' }}"
-                                                  title="{{ $isCheckedIn ? 'チェックイン済' : '未チェックイン' }}"></span>
                                             <span class="font-bold text-slate-800">{{ $member->name }}</span>
                                             @if($member->affiliation)
                                                 <span class="text-[10px] text-slate-500">({{ $member->affiliation }})</span>
@@ -385,15 +394,11 @@
                                             @else
                                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                                     @foreach($pool['standby'] as $member)
-                                                        @php
-                                                            $isCheckedIn = in_array($member->id, $checkedInStaffIds, true);
-                                                        @endphp
                                                         <label class="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs cursor-pointer hover:bg-indigo-50/40">
                                                             <input type="checkbox"
                                                                    name="staff_ids[]"
                                                                    value="{{ $member->id }}"
                                                                    class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                                            <span class="inline-block h-2 w-2 rounded-full {{ $isCheckedIn ? 'bg-emerald-500' : 'bg-slate-300' }}"></span>
                                                             <span class="font-bold text-slate-800 truncate">{{ $member->name }}</span>
                                                             @if($member->affiliation)
                                                                 <span class="ml-auto text-[10px] text-slate-400 shrink-0">{{ $member->affiliation }}</span>

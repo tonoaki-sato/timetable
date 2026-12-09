@@ -2,16 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Lane\DownloadLaneRollCallPdfAction;
 use App\Enums\LaneDispatchStatus;
 use App\Models\Lane;
 use App\Models\LaneRequest;
 use App\Models\Staff;
-use App\Models\StaffCheckIn;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableLaneDispatch;
 use App\Models\TimetableTask;
 use Carbon\Carbon;
+use Dompdf\Dompdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
@@ -127,30 +128,75 @@ class StaffShiftTest extends TestCase
         $this->get(route('staff.myshift', ['token' => $inactiveStaff->access_token]))->assertStatus(404);
     }
 
-    public function test_staff_can_check_in_on_site_idempotently(): void
+    public function test_check_in_feature_is_removed_and_leader_can_download_roll_call_pdf(): void
     {
-        $this->assertNull($this->staff->checkInForTimetable($this->timetable->id));
+        $this->assertFalse(Route::has('staff.myshift.checkin'));
 
-        $response = $this->postJson(route('staff.myshift.checkin', ['token' => $this->staff->access_token]), [
+        $this->get(route('staff.myshift', ['token' => $this->staff->access_token]))
+            ->assertOk()
+            ->assertDontSee('id="checkInBtn"', false)
+            ->assertDontSee('現場到着（受付）');
+
+        $leader = Staff::factory()->create(['name' => '高橋 班長', 'kana' => 'タカハシ ハンチョウ', 'is_active' => true]);
+        $member = Staff::factory()->create(['name' => '井上 固定', 'kana' => 'イノウエ コテイ', 'is_active' => true]);
+        $outsider = Staff::factory()->create(['name' => '外部 スタッフ', 'is_active' => true]);
+
+        $parentMaster = Lane::factory()->fullDay()->create(['name' => '総務統括班']);
+        $childMaster = Lane::factory()->timeSlot()->create(['name' => '案内子班']);
+
+        $parentTl = TimetableLane::factory()->create([
             'timetable_id' => $this->timetable->id,
+            'lane_id' => $parentMaster->id,
+            'lead_staff_id' => $leader->id,
+        ]);
+        $parentTl->fixedStaff()->attach($member->id);
+
+        $childTl = TimetableLane::factory()->create([
+            'timetable_id' => $this->timetable->id,
+            'lane_id' => $childMaster->id,
+            'parent_timetable_lane_id' => $parentTl->id,
+            'lead_staff_id' => $this->staff->id,
         ]);
 
-        $response->assertStatus(200)->assertJson([
-            'success' => true,
-            'timetable_id' => $this->timetable->id,
-        ]);
+        // 班長コンソールに点呼表PDFリンクが表示されること
+        $leaderMyShiftRes = $this->get(route('staff.myshift', ['token' => $leader->access_token]));
+        $leaderMyShiftRes->assertOk()
+            ->assertSee(route('staff.myshift.roll-call-pdf', [
+                'token' => $leader->access_token,
+                'timetableLane' => $parentTl->id,
+            ], false), false);
 
-        $firstTime = $this->staff->fresh()->checkInForTimetable($this->timetable->id)?->checked_in_at;
-        $this->assertNotNull($firstTime);
+        // 本人班長はPDFをダウンロードできること（子班含む）
+        $pdfRes = $this->get(route('staff.myshift.roll-call-pdf', [
+            'token' => $leader->access_token,
+            'timetableLane' => $parentTl->id,
+        ]));
+        $pdfRes->assertOk();
+        $pdfRes->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', (string) $pdfRes->getContent());
 
-        $this->postJson(route('staff.myshift.checkin', ['token' => $this->staff->access_token]), [
-            'timetable_id' => $this->timetable->id,
-        ])->assertStatus(200);
+        // HTMLに自班・子班両方のメンバーが含まれ、DomPDF余白が保持されること
+        /** @var DownloadLaneRollCallPdfAction $action */
+        $action = app(DownloadLaneRollCallPdfAction::class);
+        $dompdf = $action->renderDompdfForLane($parentTl, includeChildren: true);
+        $this->assertInstanceOf(Dompdf::class, $dompdf);
+        $basePageStyle = $dompdf->getCss()->get_page_styles()['base'] ?? null;
+        $this->assertNotNull($basePageStyle);
+        $this->assertGreaterThan(0, $basePageStyle->margin_top);
+        $this->assertGreaterThan(0, $basePageStyle->margin_left);
 
-        $this->assertSame(
-            $firstTime->format('Y-m-d H:i:s'),
-            $this->staff->fresh()->checkInForTimetable($this->timetable->id)?->checked_in_at->format('Y-m-d H:i:s')
-        );
+        $viewData = $action->buildViewData($this->timetable, collect([$parentTl->load(['lane', 'leadStaff', 'fixedStaff']), $childTl->load(['lane', 'leadStaff', 'fixedStaff'])]));
+        $html = view('pdf.lane_roll_call', [...$viewData, 'japaneseFontPath' => ''])->render();
+        $this->assertStringContainsString('総務統括班', $html);
+        $this->assertStringContainsString('高橋 班長', $html);
+        $this->assertStringContainsString('井上 固定', $html);
+        $this->assertStringContainsString('案内子班', $html);
+
+        // 権限外スタッフからのダウンロードは403で拒否されること
+        $this->get(route('staff.myshift.roll-call-pdf', [
+            'token' => $outsider->access_token,
+            'timetableLane' => $parentTl->id,
+        ]))->assertStatus(403);
     }
 
     public function test_legacy_my_find_and_progress_status_routes_are_removed(): void
@@ -225,7 +271,7 @@ class StaffShiftTest extends TestCase
         }
     }
 
-    public function test_completed_timetables_are_hidden_and_check_in_rejects_completed(): void
+    public function test_completed_timetables_are_hidden_on_my_shift(): void
     {
         $completedTimetable = Timetable::factory()->create([
             'target_date' => now()->subYear()->format('Y-m-d'),
@@ -246,10 +292,6 @@ class StaffShiftTest extends TestCase
         $response->assertStatus(200);
         $response->assertDontSee('完了済み運行テスト');
         $response->assertDontSee('過去完了タスク');
-
-        $this->postJson(route('staff.myshift.checkin', ['token' => $this->staff->access_token]), [
-            'timetable_id' => $completedTimetable->id,
-        ])->assertStatus(422);
     }
 
     public function test_write_endpoints_respect_operation_day_lifecycle(): void
@@ -268,14 +310,10 @@ class StaffShiftTest extends TestCase
                 'lead_staff_id' => $staff->id,
             ]);
 
-            // 運行日前は閲覧専用でチェックイン・要請ともに422
+            // 運行日前は閲覧専用で要請送信は422
             $this->get(route('staff.myshift', ['token' => $staff->access_token, 'timetable_id' => $tomorrow->id]))
                 ->assertOk()
                 ->assertSee('id="myshiftReadOnlyBanner"', false);
-
-            $this->postJson(route('staff.myshift.checkin', ['token' => $staff->access_token]), [
-                'timetable_id' => $tomorrow->id,
-            ])->assertStatus(422);
 
             $this->postJson(route('staff.myshift.lane-requests.store', [
                 'token' => $staff->access_token,
@@ -287,10 +325,6 @@ class StaffShiftTest extends TestCase
 
             // 当日になったら操作可能になる
             Carbon::setTestNow(Carbon::create(2026, 10, 11, 8, 30, 0));
-
-            $this->postJson(route('staff.myshift.checkin', ['token' => $staff->access_token]), [
-                'timetable_id' => $tomorrow->id,
-            ])->assertStatus(200);
 
             $this->postJson(route('staff.myshift.lane-requests.store', [
                 'token' => $staff->access_token,
@@ -341,12 +375,6 @@ class StaffShiftTest extends TestCase
                 'is_at_least' => true,
             ]);
 
-            StaffCheckIn::create([
-                'timetable_id' => $this->timetable->id,
-                'staff_id' => $childLead->id,
-                'checked_in_at' => now(),
-            ]);
-
             LaneRequest::create([
                 'timetable_id' => $this->timetable->id,
                 'timetable_lane_id' => $chochinTl->id,
@@ -363,7 +391,7 @@ class StaffShiftTest extends TestCase
             $parentRes->assertSee('管轄する子班・主担当（全 1 件）');
             $parentRes->assertSee('ちょうちん担当');
             $parentRes->assertSee('中村 主担当');
-            $parentRes->assertSee('到着済');
+            $parentRes->assertDontSee('到着済');
             $parentRes->assertSee('管轄子班からの未対応要請');
             $parentRes->assertSee('脚立補助');
             $parentRes->assertDontSee('name="timetable_task_id"', false);

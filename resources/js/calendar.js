@@ -43,7 +43,7 @@ function initCalendar(formModal) {
         }
 
         if (e.target.closest('[data-action="edit-calendar-schedule"]')) {
-            if (currentDetailEvent && currentDetailEvent.source === 'schedule') {
+            if (currentDetailEvent) {
                 const targetEvent = { ...currentDetailEvent };
                 closeEventDetailModal();
                 formModal.openEdit(targetEvent);
@@ -66,7 +66,6 @@ function initCalendar(formModal) {
         const lineSection = document.getElementById('detailLineShareContainer');
         const detailLineText = document.getElementById('detailLineText');
         const detailShowLink = document.getElementById('detailShowLink');
-        const detailEditLink = document.getElementById('detailEditLink');
         const detailEditScheduleBtn = document.getElementById('detailEditScheduleBtn');
 
         if (detailIcon) detailIcon.textContent = event.icon || '📅';
@@ -103,24 +102,11 @@ function initCalendar(formModal) {
             }
         }
 
-        if (event.source === 'schedule') {
-            if (detailShowLink) {
-                detailShowLink.href = event.index_url || '#';
-                detailShowLink.textContent = 'スケジュール管理で見る';
-            }
-            detailEditLink?.classList.add('hidden');
-            detailEditScheduleBtn?.classList.remove('hidden');
-        } else {
-            if (detailShowLink) {
-                detailShowLink.href = event.show_url || '#';
-                detailShowLink.textContent = '運行詳細を開く';
-            }
-            if (detailEditLink) {
-                detailEditLink.href = event.edit_url || '#';
-                detailEditLink.classList.remove('hidden');
-            }
-            detailEditScheduleBtn?.classList.add('hidden');
+        if (detailShowLink) {
+            detailShowLink.href = event.index_url || '#';
+            detailShowLink.textContent = 'スケジュール管理で見る';
         }
+        detailEditScheduleBtn?.classList.remove('hidden');
 
         eventDetailModal.classList.remove('hidden');
     }

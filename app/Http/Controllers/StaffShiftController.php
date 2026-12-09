@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Lane\DownloadLaneRollCallPdfAction;
 use App\Actions\Staff\ExportStaffShiftIcsAction;
-use App\Http\Requests\CheckInStaffShiftRequest;
 use App\Http\Requests\ShowStaffShiftRequest;
 use App\Http\Requests\StoreLaneRequestFromShiftRequest;
 use App\Models\Staff;
@@ -65,32 +65,20 @@ class StaffShiftController extends Controller
     }
 
     /**
-     * 運行情報ごとの現場到着チェックイン処理
+     * 班長による自班（親班長時は管轄子班含む）の固定メンバー点呼表PDFダウンロード
      */
-    public function checkIn(CheckInStaffShiftRequest $request, string $token): JsonResponse|RedirectResponse
-    {
+    public function downloadRollCallPdf(
+        string $token,
+        TimetableLane $timetableLane,
+        DownloadLaneRollCallPdfAction $downloadRollCallPdfAction
+    ): Response {
         $staff = $this->resolveActiveStaffOrAbort($token);
 
-        $timetable = $this->timetableService->findOrFail((int) $request->validated('timetable_id'));
-
-        try {
-            $checkIn = $this->shiftService->checkInStaff($staff, $timetable);
-        } catch (DomainException $e) {
-            return $this->domainErrorResponse($request, $e);
+        if ((int) $timetableLane->lead_staff_id !== (int) $staff->id) {
+            abort(403, '担当する班の班長のみ点呼表PDFをダウンロードできます。');
         }
 
-        if ($request->wantsJson()) {
-            return response()->json([
-                'success' => true,
-                'time' => $checkIn->checked_in_at->format('H:i'),
-                'timetable_id' => $timetable->id,
-            ]);
-        }
-
-        return redirect()->route('staff.myshift', [
-            'token' => $token,
-            'timetable_id' => $timetable->id,
-        ])->with('success', '現場到着を受付完了しました！');
+        return $downloadRollCallPdfAction->executeForLane($timetableLane, includeChildren: true);
     }
 
     /**

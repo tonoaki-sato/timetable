@@ -125,7 +125,8 @@ class GlobalDashboardService
      *     schedule_completion_rate: int,
      *     mode: string,
      *     pending_requests_count?: int,
-     *     checked_in_staff_count?: int,
+     *     hq_standby_count?: int,
+     *     active_dispatches_count?: int,
      *     assigned_staff_count?: int,
      *     now_tasks_count?: int,
      *     goza_checked_in_count?: int,
@@ -169,7 +170,8 @@ class GlobalDashboardService
             if ($targetTimetable !== null) {
                 $ops = $this->operationsDashboardService->build($targetTimetable, $now);
                 $result['pending_requests_count'] = $ops->pendingLaneRequestsCount;
-                $result['checked_in_staff_count'] = $ops->checkedInStaffCount;
+                $result['hq_standby_count'] = $ops->hqStandbyCount;
+                $result['active_dispatches_count'] = $ops->activeDispatchesCount;
                 $result['assigned_staff_count'] = $ops->assignedStaffCount;
                 $result['now_tasks_count'] = $ops->nowTasks->count();
                 $result['goza_checked_in_count'] = (int) ($ops->gozaReceptionSummary['checked_in_count'] ?? 0);

@@ -21,7 +21,6 @@ use App\Repositories\Contracts\OrganizationUnitRepositoryInterface;
 use App\Repositories\Contracts\RentalOrderRepositoryInterface;
 use App\Repositories\Contracts\ScheduleRepositoryInterface;
 use App\Repositories\Contracts\SiteMapRepositoryInterface;
-use App\Repositories\Contracts\StaffCheckInRepositoryInterface;
 use App\Repositories\Contracts\StaffRepositoryInterface;
 use App\Repositories\Contracts\TimetableCloneRepositoryInterface;
 use App\Repositories\Contracts\TimetableLaneDispatchRepositoryInterface;
@@ -52,7 +51,6 @@ use App\Repositories\Eloquent\OrganizationUnitRepository;
 use App\Repositories\Eloquent\RentalOrderRepository;
 use App\Repositories\Eloquent\ScheduleRepository;
 use App\Repositories\Eloquent\SiteMapRepository;
-use App\Repositories\Eloquent\StaffCheckInRepository;
 use App\Repositories\Eloquent\StaffRepository;
 use App\Repositories\Eloquent\TimetableCloneRepository;
 use App\Repositories\Eloquent\TimetableLaneDispatchRepository;
@@ -78,7 +76,6 @@ class RepositoryServiceProvider extends ServiceProvider
         SiteMapRepositoryInterface::class => SiteMapRepository::class,
         ConeMapRepositoryInterface::class => ConeMapRepository::class,
         StaffRepositoryInterface::class => StaffRepository::class,
-        StaffCheckInRepositoryInterface::class => StaffCheckInRepository::class,
         TimetableRepositoryInterface::class => TimetableRepository::class,
         TimetableLaneRepositoryInterface::class => TimetableLaneRepository::class,
         TimetableTaskRepositoryInterface::class => TimetableTaskRepository::class,

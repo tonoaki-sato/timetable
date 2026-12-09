@@ -54,7 +54,6 @@ class StaffCandidateResource extends JsonResource
             'is_surplus_fixed' => (bool) ($this->is_surplus_fixed ?? false),
             'surplus_type' => $this->surplus_type ?? null,
             'is_same_lane' => (bool) ($this->is_same_lane ?? false),
-            'is_checked_in' => (bool) ($this->is_checked_in ?? false),
             'minutes_today' => $this->today_assigned_minutes ?? 0,
             'is_already_assigned' => $isAlreadyAssigned,
         ];

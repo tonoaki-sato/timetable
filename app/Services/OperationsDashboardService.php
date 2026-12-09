@@ -7,7 +7,6 @@ use App\Models\GozaIncident;
 use App\Models\Timetable;
 use App\Models\TimetableTask;
 use App\Repositories\Contracts\LaneRequestRepositoryInterface;
-use App\Repositories\Contracts\StaffCheckInRepositoryInterface;
 use App\Repositories\Contracts\TimetableLaneDispatchRepositoryInterface;
 use App\Repositories\Contracts\TimetableTaskRepositoryInterface;
 use Carbon\Carbon;
@@ -19,7 +18,6 @@ class OperationsDashboardService
 
     public function __construct(
         protected TimetableTaskRepositoryInterface $taskRepository,
-        protected StaffCheckInRepositoryInterface $checkInRepository,
         protected LaneRequestRepositoryInterface $laneRequestRepository,
         protected GozaCheckinService $gozaCheckinService,
         ?TimetableLaneDispatchRepositoryInterface $dispatchRepository = null,
@@ -41,9 +39,8 @@ class OperationsDashboardService
                 nextTasks: new Collection,
                 roadStatus: ['status' => 'open', 'label' => '通常'],
                 festivalStatus: ['status' => 'inactive', 'label' => '開催前'],
-                checkedInStaffCount: 0,
+                hqStandbyCount: 0,
                 assignedStaffCount: 0,
-                staffCheckInRate: 0,
                 totalTasks: 0,
                 activeDispatchesCount: 0,
                 pendingLaneRequestsCount: 0,
@@ -92,32 +89,37 @@ class OperationsDashboardService
             return $start > $nowHi && $start <= $plus60Hi;
         })->take(6)->values();
 
-        // 班単位の配置ユニーク人数（班長・主担当 ＋ 固定メンバー）をベースに到着率を算出
+        // 班単位の配置ユニーク人数（班長・主担当 ＋ 固定メンバー）および本部待機・応援状況を算出
         $lanes = $timetable->timetableLanes()
-            ->with(['fixedStaff:id'])
-            ->get(['id', 'lead_staff_id']);
+            ->with(['fixedStaff:id', 'lane:id,is_headquarters'])
+            ->get(['id', 'lane_id', 'lead_staff_id']);
 
         $assignedStaffIds = collect();
+        $hqMemberIds = collect();
         foreach ($lanes as $tl) {
+            $laneStaffIds = [];
             if ($tl->lead_staff_id !== null) {
-                $assignedStaffIds->push((int) $tl->lead_staff_id);
+                $laneStaffIds[] = (int) $tl->lead_staff_id;
             }
             foreach ($tl->fixedStaff as $fs) {
-                $assignedStaffIds->push((int) $fs->id);
+                $laneStaffIds[] = (int) $fs->id;
+            }
+            foreach ($laneStaffIds as $staffId) {
+                $assignedStaffIds->push($staffId);
+                if ($tl->isHeadquarters()) {
+                    $hqMemberIds->push($staffId);
+                }
             }
         }
         $assignedStaffIds = $assignedStaffIds->unique()->values();
+        $hqMemberIds = $hqMemberIds->unique()->values();
 
-        $checkedInStaffIds = $this->checkInRepository->getStaffIdsCheckedInForTimetable($timetable->id);
         $assignedStaffCount = $assignedStaffIds->count();
-        $checkedInStaffCount = $assignedStaffCount > 0
-            ? $assignedStaffIds->intersect($checkedInStaffIds)->count()
-            : count($checkedInStaffIds);
-        $staffCheckInRate = $assignedStaffCount > 0
-            ? (int) min(100, round(($checkedInStaffCount / $assignedStaffCount) * 100))
-            : 0;
-
+        $activeDispatchedStaffIds = $this->dispatchRepository->getActiveDispatchedStaffIds($timetable->id);
         $activeDispatchesCount = $this->dispatchRepository->countActiveForTimetable($timetable->id);
+        $hqStandbyCount = $hqMemberIds
+            ->reject(fn (int $staffId): bool => in_array($staffId, $activeDispatchedStaffIds, true))
+            ->count();
 
         // 当該運行日に紐づく未完了現場要請
         $laneIds = $lanes->pluck('id')->map(fn ($id): int => (int) $id)->all();
@@ -139,9 +141,8 @@ class OperationsDashboardService
             nextTasks: new Collection($nextTasks->all()),
             roadStatus: $timetable->getRoadStatusAt($nowHi),
             festivalStatus: $timetable->getFestivalStatusAt($nowHi),
-            checkedInStaffCount: $checkedInStaffCount,
+            hqStandbyCount: $hqStandbyCount,
             assignedStaffCount: $assignedStaffCount,
-            staffCheckInRate: $staffCheckInRate,
             totalTasks: $totalTasks,
             activeDispatchesCount: $activeDispatchesCount,
             pendingLaneRequestsCount: $pendingLaneRequests->count(),

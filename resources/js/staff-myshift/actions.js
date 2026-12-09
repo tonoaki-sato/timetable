@@ -7,69 +7,9 @@ import {
 } from './filters.js';
 
 /**
- * 現場マイタイムテーブル 非同期操作・イベント委譲（出勤受付・申請送信）
+ * 現場マイタイムテーブル 非同期操作・イベント委譲（タブ切替・班長要請送信）
  */
-function initCheckInHandler(state, fetchRealtimeTimeline) {
-    const checkInBtn = document.getElementById('checkInBtn');
-    if (!checkInBtn) {
-        return;
-    }
-
-    checkInBtn.addEventListener('click', async () => {
-        const endpoint = checkInBtn.dataset.endpoint;
-        const timetableId = Number(checkInBtn.dataset.timetableId);
-        if (!endpoint || !Number.isInteger(timetableId) || timetableId <= 0) {
-            return;
-        }
-
-        checkInBtn.disabled = true;
-        const originalHtml = checkInBtn.innerHTML;
-        checkInBtn.innerHTML = '<span>⏳</span><span>受付中...</span>';
-
-        try {
-            const response = await fetch(endpoint, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': getCsrfToken(),
-                    Accept: 'application/json',
-                },
-                body: JSON.stringify({ timetable_id: timetableId }),
-            });
-
-            if (response.ok) {
-                const data = await response.json();
-                const timeStr =
-                    data.time ||
-                    new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
-
-                const container = checkInBtn.parentElement;
-                if (container) {
-                    container.innerHTML = `
-                        <div class="inline-flex items-center space-x-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                            <span>✅</span>
-                            <span>受付済 (${timeStr})</span>
-                        </div>
-                    `;
-                }
-                await fetchRealtimeTimeline({ skipLeaderPanelIfFocused: true });
-            } else {
-                const errData = await response.json().catch(() => null);
-                state.showToast(errData?.message || 'チェックインの記録に失敗しました。電波の良い場所で再度お試しください。', true);
-                checkInBtn.disabled = false;
-                checkInBtn.innerHTML = originalHtml;
-            }
-        } catch (err) {
-            console.error('Checkin error:', err);
-            state.showToast('通信エラーが発生しました。電波の良い場所でお試しください。', true);
-            checkInBtn.disabled = false;
-            checkInBtn.innerHTML = originalHtml;
-        }
-    });
-}
-
 export function initMyShiftActions(state, { fetchRealtimeTimeline }) {
-    initCheckInHandler(state, fetchRealtimeTimeline);
 
     document.addEventListener('click', (e) => {
         const mainTabBtn = e.target.closest('.myshiftMainTabBtn');

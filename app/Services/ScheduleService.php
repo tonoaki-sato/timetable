@@ -10,7 +10,6 @@ use App\Models\Staff;
 use App\Models\User;
 use App\Repositories\Contracts\ScheduleRepositoryInterface;
 use App\Repositories\Contracts\StaffRepositoryInterface;
-use DomainException;
 use Illuminate\Database\Eloquent\Collection;
 
 class ScheduleService
@@ -197,17 +196,9 @@ class ScheduleService
 
     /**
      * スケジュールの削除
-     *
-     * @throws DomainException
      */
     public function deleteSchedule(Schedule $schedule): bool
     {
-        if ($schedule->is_linked_to_timetable) {
-            throw new DomainException(
-                "予定「{$schedule->title}」は運行スケジュール（タイムテーブル）と自動連動しているため、スケジュール管理画面からは削除できません。運行情報管理画面から削除してください。"
-            );
-        }
-
         return $this->scheduleRepository->delete($schedule);
     }
 

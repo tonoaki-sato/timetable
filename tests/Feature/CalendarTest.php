@@ -78,10 +78,20 @@ class CalendarTest extends TestCase
             'start_date' => '2026-04-24',
         ]);
 
-        // 3. 本番運行日（タイムテーブル）
+        // 3. 運行日予定（通常スケジュールとしてカレンダーへ登録）
+        Schedule::factory()->withoutAnnouncement()->create([
+            'title' => '本祭1日目 運行',
+            'category' => 'operation',
+            'start_date' => '2026-04-25',
+            'end_date' => '2026-04-25',
+            'start_time' => '08:00:00',
+            'end_time' => '20:00:00',
+        ]);
+
+        // 未結合の Timetable レコード自体はカレンダーへ二重表示されないこと
         Timetable::factory()->create([
-            'name' => '本祭1日目 運行',
-            'target_date' => '2026-04-25',
+            'name' => '未登録タイムテーブル直接表示テスト',
+            'target_date' => '2026-04-26',
         ]);
 
         $response = $this->get(route('calendar.index', [
@@ -118,6 +128,7 @@ class CalendarTest extends TestCase
         $response->assertSee('ステージ企画顔合わせ');
         $response->assertSee('キッズ村遊具設営計画');
         $response->assertSee('本祭1日目 運行');
+        $response->assertDontSee('data-event-source="timetable"', false);
         $response->assertSee('全体LINE招集用テキスト');
         $response->assertDontSee('全体LINE告知用テキスト');
         // セル上に「主催未定」ピル等は表示せず、詳細モーダル用JSONのみ保持すること
@@ -148,12 +159,14 @@ class CalendarTest extends TestCase
             'start_date' => '2026-04-12',
         ]);
 
-        Timetable::factory()->create([
-            'name' => '本祭1日目 運行',
-            'target_date' => '2026-04-25',
+        Schedule::factory()->create([
+            'title' => '本祭1日目 運行',
+            'category' => 'operation',
+            'start_date' => '2026-04-25',
+            'end_date' => '2026-04-25',
         ]);
 
-        // カテゴリ絞り込み（gozaのみ：タイムテーブルはカレンダーグリッドに非表示）
+        // カテゴリ絞り込み（gozaのみ：operation予定は非表示）
         $catResponse = $this->get(route('calendar.index', [
             'year' => 2026,
             'month' => 4,
@@ -162,16 +175,16 @@ class CalendarTest extends TestCase
         $catResponse->assertStatus(200);
         $catResponse->assertSee('ござ市出店者説明会');
         $catResponse->assertDontSee('交通管理者現地視察');
-        $catResponse->assertDontSee('data-event-source="timetable"', false);
+        $catResponse->assertDontSee('本祭1日目 運行');
 
-        // カテゴリ絞り込み（operation：タイムテーブルも運行区分に包含表示）
+        // カテゴリ絞り込み（operation：カレンダー登録済みの運行日予定のみ表示）
         $opResponse = $this->get(route('calendar.index', [
             'year' => 2026,
             'month' => 4,
             'category' => 'operation',
         ]));
         $opResponse->assertStatus(200);
-        $opResponse->assertSee('data-event-source="timetable"', false);
+        $opResponse->assertSee('data-event-source="schedule"', false);
         $opResponse->assertSee('本祭1日目 運行');
         $opResponse->assertDontSee('ござ市出店者説明会');
 

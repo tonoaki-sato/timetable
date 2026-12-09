@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Schedule;
 use App\Models\Staff;
-use App\Models\Timetable;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -89,16 +88,11 @@ class ScheduleManagementTest extends TestCase
         $catResponse->assertSee('schedule-category-committee border-l-4 border-l-emerald-500 bg-slate-50/40 text-slate-500 hover:bg-slate-50/70 transition ', false);
         $catResponse->assertSee('schedule-category-operation border-l-4 border-l-blue-400 hover:bg-slate-50/70 transition hidden', false);
 
-        // 運行スケジュール（タイムテーブル連動）が「運行」(operation) 区分に包含されて表示切り替えされること
-        $timetable = Timetable::factory()->create([
-            'name' => '宵宮運行タイムテーブル',
-            'target_date' => '2027-10-11',
-        ]);
-        $timetableSchedule = Schedule::factory()->create([
+        // 運行(operation) カテゴリの予定が通常レコードとして「運行」区分で表示切り替えされること
+        Schedule::factory()->create([
             'title' => '宵宮運行タイムテーブル',
             'category' => 'operation',
             'status' => 'planned',
-            'timetable_id' => $timetable->id,
             'start_date' => '2027-10-11',
         ]);
         $operationCatResponse = $this->get(route('schedules.index', ['category' => 'operation']));
@@ -373,40 +367,30 @@ class ScheduleManagementTest extends TestCase
     }
 
     /**
-     * 運行スケジュール（タイムテーブル連動）はスケジュール管理画面から削除できないこと
+     * 運行(operation)カテゴリの予定もスケジュール管理画面から通常通り編集・削除できること
      */
-    public function test_cannot_delete_linked_timetable_schedule_from_schedules_screen(): void
+    public function test_can_delete_operation_schedule_from_schedules_screen(): void
     {
         $this->actingAs($this->user);
-
-        $timetable = Timetable::factory()->create([
-            'name' => '本宮本番運行',
-        ]);
 
         $schedule = Schedule::factory()->create([
             'title' => '本宮本番運行',
             'category' => 'operation',
-            'timetable_id' => $timetable->id,
             'start_date' => now()->addDays(7)->toDateString(),
         ]);
 
-        // 一覧画面で削除ボタンではなく「連動中」バッジが表示されていること（削除フォームが存在しないこと）
+        // 一覧画面で連動ロックではなく通常の削除フォームが表示されること
         $listResponse = $this->get(route('schedules.index'));
         $listResponse->assertStatus(200);
-        $listResponse->assertSee('連動中');
-        $listResponse->assertDontSee('予定「本宮本番運行」を削除しますか？');
+        $listResponse->assertDontSee('連動中');
+        $listResponse->assertSee('予定「本宮本番運行」を削除しますか？');
 
-        // DELETE リクエストを送信しても削除が拒否され、エラーメッセージでリダイレクトされること
+        // DELETE リクエストで正常に削除できること
         $deleteResponse = $this->delete(route('schedules.destroy', $schedule));
         $deleteResponse->assertRedirect(route('schedules.index'));
-        $deleteResponse->assertSessionHas('error');
 
-        // DB 上で schedule も timetable も削除されずに残っていること
-        $this->assertDatabaseHas('schedules', [
+        $this->assertDatabaseMissing('schedules', [
             'id' => $schedule->id,
-        ]);
-        $this->assertDatabaseHas('timetables', [
-            'id' => $timetable->id,
         ]);
     }
 

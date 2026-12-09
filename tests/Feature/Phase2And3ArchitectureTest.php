@@ -35,7 +35,6 @@ use App\Models\SiteBaseMap;
 use App\Models\SiteMapIconDefinition;
 use App\Models\SiteMapPlacement;
 use App\Models\Staff;
-use App\Models\StaffCheckIn;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
@@ -48,7 +47,6 @@ use App\Repositories\Contracts\SiteMapRepositoryInterface;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
 use App\Repositories\Eloquent\SiteMapRepository;
 use App\Services\ScheduleService;
-use DomainException;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -209,13 +207,7 @@ class Phase2And3ArchitectureTest extends TestCase
             'shape_type' => 'booth_standard',
             'display_text' => 'T01',
         ]);
-        StaffCheckIn::create([
-            'timetable_id' => $timetable->id,
-            'staff_id' => $staff->id,
-            'checked_in_at' => now(),
-        ]);
-        Schedule::factory()->create([
-            'timetable_id' => $timetable->id,
+        $independentSchedule = Schedule::factory()->create([
             'created_by' => $user->id,
             'staff_id' => $staff->id,
         ]);
@@ -228,7 +220,6 @@ class Phase2And3ArchitectureTest extends TestCase
         $this->assertCount(1, $staff->witnessedLogisticsOperations);
         $this->assertCount(1, $timetable->layoutMaps);
         $this->assertSame($layoutMap->id, $timetable->layoutMap?->id);
-        $this->assertCount(1, $timetable->staffCheckIns);
         $this->assertCount(1, $timetable->laneRequests);
         $this->assertCount(1, $layoutItem->placements);
         $this->assertSame($placement->id, $layoutItem->placements->first()?->id);
@@ -237,7 +228,7 @@ class Phase2And3ArchitectureTest extends TestCase
         $this->assertCount(1, $user->schedules);
         $this->assertCount(1, $user->resolvedLaneRequests);
 
-        // TimetableRepository::delete() 実行後、全子テーブルに孤立レコードが残らないこと
+        // TimetableRepository::delete() 実行後、運行関連の子テーブルに孤立レコードが残らないこと（独立スケジュールは維持）
         app(TimetableRepositoryInterface::class)->delete($timetable);
 
         $this->assertDatabaseCount('timetables', 0);
@@ -254,8 +245,8 @@ class Phase2And3ArchitectureTest extends TestCase
         $this->assertDatabaseCount('layout_items', 0);
         $this->assertDatabaseCount('site_base_maps', 1);
         $this->assertDatabaseCount('site_map_placements', 0);
-        $this->assertDatabaseCount('staff_check_ins', 0);
-        $this->assertDatabaseCount('schedules', 0);
+        $this->assertDatabaseCount('schedules', 1);
+        $this->assertDatabaseHas('schedules', ['id' => $independentSchedule->id]);
     }
 
     public function test_phase3_enums_dtos_and_presenters_work_consistently(): void
@@ -425,9 +416,9 @@ class Phase2And3ArchitectureTest extends TestCase
             ->deleteJson(route('timetables.site-maps.icons.destroy', [$activeTimetable, $customIcon]), ['force' => true])
             ->assertOk();
 
-        // 6. ScheduleService::deleteSchedule() の DomainException 検証
-        $linkedSchedule = Schedule::factory()->create(['timetable_id' => $activeTimetable->id]);
-        $this->expectException(DomainException::class);
-        app(ScheduleService::class)->deleteSchedule($linkedSchedule);
+        // 6. ScheduleService::deleteSchedule() で運行カテゴリ予定も削除可能であること
+        $operationSchedule = Schedule::factory()->create(['category' => ScheduleCategory::Operation->value]);
+        $this->assertTrue(app(ScheduleService::class)->deleteSchedule($operationSchedule));
+        $this->assertDatabaseMissing('schedules', ['id' => $operationSchedule->id]);
     }
 }

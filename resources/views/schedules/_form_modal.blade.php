@@ -27,24 +27,6 @@
 
                 <!-- スクロール領域 -->
                 <div class="p-5 space-y-4 text-xs flex-1 min-h-0 overflow-y-auto">
-                    <!-- タイムテーブル連動時の注意バナー -->
-                    <div id="scheduleLinkedWarning" class="hidden p-3.5 bg-amber-50 border border-amber-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div class="flex items-start space-x-2.5">
-                            <span class="text-lg p-1.5 bg-white rounded-lg shadow-2xs border border-amber-200 shrink-0">🏮</span>
-                            <div>
-                                <h3 class="text-xs font-bold text-amber-900">この予定は運行スケジュール（タイムテーブル）と自動連動しています</h3>
-                                <p class="text-[11px] text-amber-700 mt-0.5 leading-relaxed">
-                                    運行日・開催時間枠・名称などは「タイムテーブル編集画面」で変更すると、本スケジュールへ自動的に反映されます。
-                                </p>
-                            </div>
-                        </div>
-                        <a id="scheduleLinkedTimetableLink" href="#"
-                            class="hidden px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-bold transition shadow-xs items-center space-x-1 shrink-0 whitespace-nowrap">
-                            <span>⏱️</span>
-                            <span>運行タイムテーブル</span>
-                        </a>
-                    </div>
-
                     <!-- 種別（カテゴリ）選択 -->
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1.5 whitespace-nowrap">予定の種別（カテゴリ） <span class="text-red-500">*</span></label>

@@ -2,7 +2,6 @@
 
 namespace App\Actions\Staff;
 
-use App\Models\StaffCheckIn;
 use App\Repositories\Contracts\StaffRepositoryInterface;
 use App\Support\CsvSanitizer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -42,7 +41,6 @@ class ExportStaffCsvAction
                 '属性',
                 '所属',
                 '登録経路',
-                '現場到着日時',
                 '稼働状態',
                 'マイシフトURL',
             ]);
@@ -50,9 +48,6 @@ class ExportStaffCsvAction
             $this->staffRepository->chunkAllOrderedById(200, function ($staffList) use ($handle): void {
                 foreach ($staffList as $staff) {
                     $shiftUrl = route('staff.myshift', ['token' => $staff->access_token]);
-                    $checkInSummary = $staff->checkIns
-                        ->map(fn (StaffCheckIn $checkIn): string => ($checkIn->timetable?->name ?? '運行計画#'.$checkIn->timetable_id).': '.$checkIn->checked_in_at->format('Y-m-d H:i:s'))
-                        ->implode(' / ');
 
                     fputcsv($handle, [
                         $staff->id,
@@ -61,7 +56,6 @@ class ExportStaffCsvAction
                         CsvSanitizer::sanitizeForExport($staff->presenter()->attributeLabel()),
                         CsvSanitizer::sanitizeForExport($staff->affiliation),
                         $staff->registered_via === 'self' ? 'セルフ登録' : '本部登録',
-                        CsvSanitizer::sanitizeForExport($checkInSummary),
                         $staff->is_active ? '稼働可能' : '停止中',
                         $shiftUrl,
                     ]);

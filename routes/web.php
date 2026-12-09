@@ -72,11 +72,11 @@ Route::get('/join', [StaffJoinController::class, 'create'])->name('staff.join');
 Route::post('/join', [StaffJoinController::class, 'store'])->name('staff.join.store')->middleware('throttle:10,1');
 Route::get('/join/completed', [StaffJoinController::class, 'completed'])->name('staff.join.completed');
 
-// 3. 現場マイタイムテーブル閲覧 & チェックイン & 動態操作・班長要請ルート (トークン認証)
+// 3. 現場マイタイムテーブル閲覧 & 動態操作・班長要請ルート (トークン認証)
 Route::middleware('throttle:60,1')->group(function () {
     Route::get('/my/shift/{token}', [StaffShiftController::class, 'show'])->name('staff.myshift');
     Route::get('/my/shift/{token}/ics', [StaffShiftController::class, 'exportIcs'])->name('staff.myshift.ics');
-    Route::post('/my/shift/{token}/checkin', [StaffShiftController::class, 'checkIn'])->name('staff.myshift.checkin');
+    Route::get('/my/shift/{token}/timetable-lanes/{timetableLane}/roll-call-pdf', [StaffShiftController::class, 'downloadRollCallPdf'])->name('staff.myshift.roll-call-pdf');
     Route::post('/my/shift/{token}/timetable-lanes/{timetableLane}/requests', [StaffShiftController::class, 'storeLaneRequest'])->name('staff.myshift.lane-requests.store');
 });
 
@@ -139,6 +139,8 @@ Route::middleware('auth')->group(function () {
     Route::post('timetables/{timetable}/assignments/dispatches', [TimetableAssignmentWorkspaceController::class, 'storeDispatch'])->name('timetables.assignments.dispatches.store');
     Route::patch('timetables/{timetable}/assignments/dispatches/{dispatch}/return', [TimetableAssignmentWorkspaceController::class, 'returnDispatch'])->name('timetables.assignments.dispatches.return');
     Route::get('timetables/{timetable}/print-assignments', [TimetablePrintController::class, 'printAssignments'])->name('timetables.print-assignments');
+    Route::get('timetables/{timetable}/print-roll-call', [TimetablePrintController::class, 'printRollCall'])->name('timetables.print-roll-call');
+    Route::get('timetables/{timetable}/lanes/{timetableLane}/print-roll-call', [TimetablePrintController::class, 'printLaneRollCall'])->name('timetables.lanes.print-roll-call');
     Route::get('timetables/{timetable}/print-matrix', [TimetablePrintController::class, 'printMatrix'])->name('timetables.print-matrix');
     Route::get('timetables/{timetable}/tasks', [TimetableTaskController::class, 'indexByTimetable'])->name('timetables.tasks.index');
     Route::resource('timetables', TimetableController::class)->except(['create', 'edit']);

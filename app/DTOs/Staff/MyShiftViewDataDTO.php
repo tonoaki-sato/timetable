@@ -3,7 +3,6 @@
 namespace App\DTOs\Staff;
 
 use App\Models\Staff;
-use App\Models\StaffCheckIn;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableLaneDispatch;
@@ -25,8 +24,6 @@ readonly class MyShiftViewDataDTO
         public Staff $staff,
         public Collection $timetableOptions,
         public ?Timetable $activeTimetable,
-        public ?StaffCheckIn $activeTimetableCheckIn,
-        public bool $canCheckInActiveTimetable,
         public bool $canOperateActiveTimetable,
         public bool $isBeforeOperationDayActiveTimetable,
         public bool $allTimetablesReadOnly,
@@ -56,8 +53,6 @@ readonly class MyShiftViewDataDTO
             'staff' => $this->staff,
             'timetableOptions' => $this->timetableOptions,
             'activeTimetable' => $this->activeTimetable,
-            'activeTimetableCheckIn' => $this->activeTimetableCheckIn,
-            'canCheckInActiveTimetable' => $this->canCheckInActiveTimetable,
             'canOperateActiveTimetable' => $this->canOperateActiveTimetable,
             'isBeforeOperationDayActiveTimetable' => $this->isBeforeOperationDayActiveTimetable,
             'allTimetablesReadOnly' => $this->allTimetablesReadOnly,

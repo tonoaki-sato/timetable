@@ -7,15 +7,12 @@ use App\Enums\ScheduleStatus;
 use App\Models\Schedule;
 use App\Repositories\Contracts\ScheduleRepositoryInterface;
 use App\Repositories\Contracts\StaffRepositoryInterface;
-use App\Repositories\Contracts\TimetableRepositoryInterface;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 
 class CalendarService
 {
     public function __construct(
         protected ScheduleRepositoryInterface $scheduleRepository,
-        protected TimetableRepositoryInterface $timetableRepository,
         protected StaffRepositoryInterface $staffRepository
     ) {}
 
@@ -40,21 +37,12 @@ class CalendarService
         $gridStart = $firstDay->copy()->subDays($startDayOfWeek);
         $totalCells = (int) (ceil(($startDayOfWeek + $daysInMonth) / 7) * 7);
 
-        // 1. 指定月のスケジュール取得（会議・協議・説明会・設営等すべて含む）
+        // 1. 指定月のスケジュール取得（運行日予定・会議・協議・説明会・設営等すべて単一ソースから取得）
         $schedules = $this->scheduleRepository->getForMonth($year, $month, $category, $status, $staffId, $search);
-
-        // 2. 指定月の本番運行日（タイムテーブル）取得（絞り込み時は「運行」または全区分時のみ）
-        $timetables = ($category === null || $category === ScheduleCategory::Operation->value)
-            ? $this->timetableRepository->getForMonth($year, $month, $search)
-            : new Collection;
 
         // 複数日期間スケジュールと単日スケジュールを分離しつつ、週単位のカレンダーデータを構築
         $periodSchedules = [];
         foreach ($schedules as $schedule) {
-            if ($schedule->timetable_id !== null) {
-                continue;
-            }
-
             $startStr = $schedule->start_date?->toDateString();
             $endStr = $schedule->end_date?->toDateString() ?? $startStr;
 
@@ -76,45 +64,8 @@ class CalendarService
 
             $dayEvents = [];
 
-            // A. 本番運行日（タイムテーブル）を最優先マッピング
-            foreach ($timetables as $timetable) {
-                if ($timetable->target_date?->toDateString() === $dateStr) {
-                    $dayEvents[] = [
-                        'id' => $timetable->id,
-                        'source' => 'timetable',
-                        'title' => $timetable->name,
-                        'category' => 'operation',
-                        'category_label' => 'まつり本番運行日',
-                        'icon' => '🏮',
-                        'badge_class' => 'bg-rose-100 text-rose-800 border-rose-300 hover:bg-rose-200 font-bold',
-                        'time' => $timetable->start_time ? substr($timetable->start_time, 0, 5).' 〜 '.substr($timetable->end_time ?? '', 0, 5) : null,
-                        'start_time' => substr($timetable->start_time ?? '', 0, 5),
-                        'end_time' => $timetable->end_time ? substr($timetable->end_time, 0, 5) : null,
-                        'location' => '会場一帯',
-                        'staff_id' => null,
-                        'staff_name' => null,
-                        'has_unassigned_host' => false,
-                        'is_period' => false,
-                        'date' => $dateStr,
-                        'start_date' => $dateStr,
-                        'end_date' => null,
-                        'status' => $timetable->status,
-                        'status_label' => $timetable->presenter()->statusLabel(),
-                        'description' => $timetable->description,
-                        'has_announcement' => false,
-                        'share_text' => null,
-                        'show_url' => route('timetables.show', $timetable),
-                        'edit_url' => route('timetables.show', $timetable),
-                    ];
-                }
-            }
-
-            // B. 単日スケジュールイベント（複数日期間イベントは週単位の期間バー層に分離、タイムテーブル連動はAで優先表示済み）
+            // 単日スケジュールイベント（複数日期間イベントは週単位の期間バー層に分離）
             foreach ($schedules as $schedule) {
-                if ($schedule->timetable_id !== null) {
-                    continue;
-                }
-
                 $startStr = $schedule->start_date?->toDateString();
                 $endStr = $schedule->end_date?->toDateString() ?? $startStr;
 
@@ -226,8 +177,6 @@ class CalendarService
                 'search' => $schedule->title,
                 'detail' => $schedule->id,
             ]),
-            'is_linked_to_timetable' => false,
-            'timetable_show_url' => null,
         ];
     }
 

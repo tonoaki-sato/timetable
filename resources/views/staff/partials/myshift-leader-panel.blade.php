@@ -88,7 +88,14 @@
 
                 <!-- 自班の固定メンバー & 受入中の本部応援 -->
                 <div class="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2 text-xs">
-                    <div class="font-bold text-amber-200">👥 自班の担当メンバー</div>
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="font-bold text-amber-200">👥 自班の担当メンバー</div>
+                        <a href="{{ route('staff.myshift.roll-call-pdf', ['token' => $staff->access_token, 'timetableLane' => $ledLane->id], false) }}"
+                           class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 transition shrink-0">
+                            <span>📄</span>
+                            <span>点呼表PDF</span>
+                        </a>
+                    </div>
                     <div class="flex flex-wrap gap-1.5">
                         @forelse($ledLane->fixedStaff as $fixedMember)
                             <span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-200 border border-slate-700">
@@ -118,9 +125,6 @@
                             @foreach($childLanes as $childLane)
                                 @php
                                     $childTasks = $childLane->tasks;
-                                    $childCheckedIn = $childLane->leadStaff && $ledLane->timetable_id
-                                        ? $childLane->leadStaff->checkInForTimetable((int) $ledLane->timetable_id) !== null
-                                        : false;
                                 @endphp
                                 <div class="p-3 rounded-xl bg-slate-900/95 border border-slate-800 text-xs space-y-1.5">
                                     <div class="flex items-center justify-between gap-2">
@@ -136,11 +140,6 @@
                                         <span>
                                             主担当:
                                             <strong class="text-slate-200">{{ $childLane->leadStaff?->name ?? '未設定' }}</strong>
-                                            @if($childLane->leadStaff)
-                                                <span class="{{ $childCheckedIn ? 'text-emerald-400' : 'text-slate-500' }}">
-                                                    ({{ $childCheckedIn ? '到着済' : '未着' }})
-                                                </span>
-                                            @endif
                                         </span>
                                     </div>
                                 </div>

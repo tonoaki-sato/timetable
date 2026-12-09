@@ -17,7 +17,6 @@ use App\Models\LayoutItem;
 use App\Models\LayoutMap;
 use App\Models\Location;
 use App\Models\Staff;
-use App\Models\StaffCheckIn;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
@@ -137,11 +136,14 @@ class OperationsDashboardTest extends TestCase
             'end_time' => '11:30:00',
         ]);
         $lane->fixedStaff()->attach($staff->id);
-        StaffCheckIn::create([
+
+        $hqMaster = Lane::factory()->headquarters()->create(['name' => '本部']);
+        $hqStaff = Staff::factory()->create(['name' => '本部待機スタッフ', 'is_active' => true]);
+        $hqLane = TimetableLane::factory()->create([
             'timetable_id' => $timetable->id,
-            'staff_id' => $staff->id,
-            'checked_in_at' => now('Asia/Tokyo')->subHour(),
+            'lane_id' => $hqMaster->id,
         ]);
+        $hqLane->fixedStaff()->attach($hqStaff->id);
 
         LaneRequest::create([
             'timetable_id' => $timetable->id,
@@ -178,7 +180,8 @@ class OperationsDashboardTest extends TestCase
         $response->assertOk();
 
         $response->assertSee('id="dashboard-realtime-root"', false);
-        $response->assertSee('id="ops-staff-checkin-bar"', false);
+        $response->assertSee('id="ops-hq-standby-count"', false);
+        $response->assertDontSee('id="ops-staff-checkin-bar"', false);
         $response->assertSee('当日モード稼働中');
         $response->assertSee('歩行者天国');
         $response->assertSee('交差点コーン監視');
@@ -208,8 +211,9 @@ class OperationsDashboardTest extends TestCase
                 'status' => 'ok',
                 'mode' => 'operations',
                 'pending_requests_count' => 1,
-                'checked_in_staff_count' => 1,
-                'assigned_staff_count' => 1,
+                'hq_standby_count' => 1,
+                'active_dispatches_count' => 0,
+                'assigned_staff_count' => 2,
                 'now_tasks_count' => 1,
                 'goza_checked_in_count' => 1,
                 'goza_incidents_count' => 1,

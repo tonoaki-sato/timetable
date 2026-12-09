@@ -28,23 +28,22 @@
     @else
         <!-- 1. 当日リアルタイム4大KPIストリップ -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-            <!-- スタッフ到着率 -->
+            <!-- 班別配置・本部応援状況 -->
             <a href="{{ route('timetables.assignments', $tt) }}" class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3 hover:border-emerald-400 transition flex flex-col justify-between">
                 <div class="flex items-center justify-between text-[11px] font-bold text-slate-500">
-                    <span>📍 スタッフ現場到着</span>
-                    <span class="font-mono text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded text-[10px]">
-                        <span id="ops-staff-checkin-rate">{{ $operations->staffCheckInRate }}</span>%
+                    <span>👥 班別配置・本部応援</span>
+                    <span class="font-mono text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.2 rounded text-[10px]">
+                        配置 <span id="ops-staff-assigned-count">{{ $operations->assignedStaffCount }}</span>名
                     </span>
                 </div>
                 <div class="mt-1 flex items-baseline justify-between">
                     <div class="text-lg font-black text-slate-900 font-mono">
-                        <span id="ops-staff-checkedin-count">{{ $operations->checkedInStaffCount }}</span>
-                        <span class="text-xs font-normal text-slate-500">/ <span id="ops-staff-assigned-count">{{ $operations->assignedStaffCount }}</span>名</span>
+                        <span class="text-xs font-normal text-slate-500">待機 </span><span id="ops-hq-standby-count">{{ $operations->hqStandbyCount }}</span><span class="text-xs font-normal text-slate-500">名</span>
                     </div>
                     <span class="text-[10px] font-bold text-emerald-700">班別配置 →</span>
                 </div>
-                <div class="mt-1.5 w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
-                    <div id="ops-staff-checkin-bar" class="progress-bar-fill h-full bg-emerald-500 rounded-full" data-percent="{{ $operations->staffCheckInRate }}"></div>
+                <div class="mt-1 text-[10px] text-slate-500 truncate">
+                    本部応援派遣中: <strong id="ops-active-dispatches-count" class="text-amber-700 font-mono">{{ $operations->activeDispatchesCount }}</strong>名
                 </div>
             </a>
 

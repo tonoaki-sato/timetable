@@ -23,7 +23,6 @@ return new class extends Migration
             $table->string('status', 30)->default('planned')->index()->comment('ステータス（planned, in_progress, completed, cancelled）');
             $table->boolean('has_announcement')->default(false)->comment('招集テキストの有無（true: 招集あり, false: 招集なし）');
             $table->text('description')->nullable()->comment('説明・議題・内容・アジェンダ');
-            $table->foreignId('timetable_id')->nullable()->unique()->constrained('timetables')->cascadeOnDelete()->comment('連動する運行スケジュールID（タイムテーブル）');
             $table->foreignId('staff_id')->nullable()->constrained('staff')->nullOnDelete()->comment('担当スタッフ／主催スタッフ');
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete()->comment('登録ユーザー');
             $table->dateTime('created_at')->nullable()->comment('作成日時');
