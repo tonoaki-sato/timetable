@@ -340,6 +340,15 @@ class ContentSecurityPolicyTest extends TestCase
             'notes' => 'CSP施設備品テスト',
         ]);
 
+        $inactiveStaff = Staff::factory()->inactive()->create([
+            'name' => 'CSP停止中スタッフ',
+            'kana' => 'シーエスピーテイシチュウ',
+        ]);
+        $reissuedStaff = Staff::factory()->reissued(2)->create([
+            'name' => 'CSP再発行スタッフ',
+            'kana' => 'シーエスピーサイハッコウ',
+        ]);
+
         $routesToTest = [
             route('dashboard'),
             route('manual.index'),
@@ -365,8 +374,6 @@ class ContentSecurityPolicyTest extends TestCase
             route('timetables.tasks.index', $timetable),
             route('timetables.assignments', $timetable),
             route('staff.index'),
-            route('staff.create'),
-            route('staff.show', $staff),
             route('staff.myshift', ['token' => $staff->access_token]),
             route('staff.join'),
             route('users.index'),

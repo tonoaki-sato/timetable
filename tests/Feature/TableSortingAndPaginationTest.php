@@ -37,9 +37,9 @@ class TableSortingAndPaginationTest extends TestCase
     }
 
     /**
-     * スタッフ一覧で列ソート・不正パラメータフォールバック・表示件数切替が機能すること
+     * スタッフ一覧で列ソート・不正パラメータフォールバックおよび全件表示が機能すること
      */
-    public function test_staff_index_supports_sorting_and_per_page_whitelist(): void
+    public function test_staff_index_supports_sorting_and_displays_all_records(): void
     {
         Staff::factory()->create(['name' => 'AAA佐藤', 'kana' => 'アアアサトウ']);
         Staff::factory()->create(['name' => 'ZZZ山本', 'kana' => 'ンンンヤマモト']);
@@ -57,14 +57,8 @@ class TableSortingAndPaginationTest extends TestCase
         $invalidSortRes->assertStatus(200);
         $invalidSortRes->assertSeeInOrder(['AAA佐藤', 'ZZZ山本']);
 
-        // per_page 検証（有効値・無効値）
-        $per30Res = $this->actingAs($this->admin)->get(route('staff.index', ['per_page' => 30]));
-        $per30Res->assertStatus(200);
-        $this->assertSame(30, $per30Res->viewData('staffMembers')->perPage());
-
-        $perInvalidRes = $this->actingAs($this->admin)->get(route('staff.index', ['per_page' => 9999]));
-        $perInvalidRes->assertStatus(200);
-        $this->assertSame(15, $perInvalidRes->viewData('staffMembers')->perPage());
+        // 表示件数プルダウン廃止に伴い、常に全件が返却されること
+        $this->assertCount(2, $ascRes->viewData('staffMembers'));
     }
 
     /**

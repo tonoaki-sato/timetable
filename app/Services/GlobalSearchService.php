@@ -196,7 +196,7 @@ class GlobalSearchService
                         icon: '👷',
                         title: $staff->name,
                         subtitle: $subtitle !== '' ? $subtitle : 'スタッフ台帳',
-                        url: route('staff.show', $staff),
+                        url: route('staff.index', ['search' => $staff->name, 'detail' => $staff->id]),
                         badge: $staff->is_active ? '稼働可能' : '停止中',
                     ))->toArray();
                 })

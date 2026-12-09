@@ -1,22 +1,44 @@
+@php
+    use App\Enums\StaffAttribute;
+    use App\Support\StaffNameNormalizer;
+
+    $activeAttribute = $staffAttribute ?: 'all';
+    $activeStatus = ($status === '1' || $status === '0') ? $status : 'all';
+    $activeSort = in_array($sort, ['name', 'kana', 'affiliation', 'staff_attribute'], true) ? $sort : 'name';
+    $activeDirection = $direction === 'desc' ? 'desc' : 'asc';
+    $totalStaffCount = $staffMembers->count();
+@endphp
+
 <x-layouts.app title="現場スタッフ・ボランティア管理">
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 space-y-3.5">
+<div id="staff-management-app"
+    class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 space-y-3.5"
+    data-store-url="{{ route('staff.store') }}"
+    data-initial-search="{{ $search ?? '' }}"
+    data-initial-attribute="{{ $activeAttribute }}"
+    data-initial-status="{{ $activeStatus }}"
+    data-initial-sort="{{ $activeSort }}"
+    data-initial-direction="{{ $activeDirection }}">
 
     <!-- ヘッダー -->
     <x-page-header
         title="現場スタッフ・ボランティア管理"
         icon="👷"
-        description="現場スタッフ・ボランティアの台帳と担当タスクを管理します。">
+        description="現場スタッフ・ボランティアの台帳と名札QR・担当属性を管理します。">
         <x-slot:breadcrumbs>
             <span class="text-slate-800 font-bold shrink-0">スタッフ管理</span>
         </x-slot:breadcrumbs>
         <x-slot:badges>
             <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">
-                登録 {{ $staffMembers->total() }} 名
+                登録 <span id="staff-header-total-count">{{ $totalStaffCount }}</span> 名
             </span>
         </x-slot:badges>
         <x-slot:actions>
             <!-- スタッフ一覧PDFダウンロード -->
-            <x-ui.button variant="header-action" id="btn-download-staff-pdf" :href="route('staff.pdf', request()->query())" title="現在の検索・絞り込み条件でスタッフ一覧をA4縦PDFダウンロード">
+            <x-ui.button variant="header-action"
+                id="btn-download-staff-pdf"
+                :href="route('staff.pdf', request()->only(['search', 'status', 'staff_attribute']))"
+                data-base-pdf-url="{{ route('staff.pdf') }}"
+                title="現在の検索・絞り込み条件でスタッフ一覧をA4縦PDFダウンロード">
                 <span>📄</span>
                 <span>スタッフ一覧PDF</span>
             </x-ui.button>
@@ -40,7 +62,7 @@
             </x-ui.button>
 
             @can('create', App\Models\Staff::class)
-            <x-ui.button variant="header-action" :href="route('staff.create')">
+            <x-ui.button variant="header-action" id="btn-open-create-staff">
                 <span>➕</span>
                 <span>新規スタッフ登録</span>
             </x-ui.button>
@@ -56,6 +78,8 @@
             ['key' => 'organizations', 'label' => '組織管理・組織図', 'icon' => '🏛️', 'url' => route('organizations.index')],
             ['key' => 'lanes', 'label' => '担当班マスター', 'icon' => '🏷️', 'url' => route('lanes.index')],
         ]" />
+
+    <x-ui.validation-errors title="入力内容を確認してください" />
 
     @if(isset($selfRegistrationSetting) && isset($selfRegistrationStatus))
     <!-- Webセルフ登録受付管理バー -->
@@ -110,144 +134,229 @@
     </div>
     @endif
 
-    <!-- 検索・絞り込みフォーム -->
-    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-2xs">
-        <form method="GET" action="{{ route('staff.index') }}" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
-            @if(request('sort'))
-                <input type="hidden" name="sort" value="{{ request('sort') }}">
-            @endif
-            @if(request('direction'))
-                <input type="hidden" name="direction" value="{{ request('direction') }}">
-            @endif
-            <!-- フリーワード -->
-            <div>
-                <label for="search" class="block text-[11px] font-bold text-slate-600 mb-1">フリーワード</label>
-                <input type="text" id="search" name="search" value="{{ request('search') }}"
-                    placeholder="氏名・フリガナ・所属"
-                    class="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+    <!-- 非同期検索・トグル絞り込みバー -->
+    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-2xs space-y-2.5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <!-- フリーワード検索（即時絞り込み） -->
+            <div class="relative flex-1 max-w-md">
+                <label for="staff-filter-search" class="sr-only">フリーワード検索</label>
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">🔍</span>
+                <input type="search"
+                    id="staff-filter-search"
+                    value="{{ $search ?? '' }}"
+                    placeholder="氏名・フリガナ・所属で絞り込み..."
+                    class="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500">
             </div>
 
-            <!-- 属性 -->
-            <div>
-                <label for="staff_attribute" class="block text-[11px] font-bold text-slate-600 mb-1">属性</label>
-                <select id="staff_attribute" name="staff_attribute" class="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    <option value="">すべての属性</option>
-                    @foreach($staffAttributeFilterOptions as $value => $label)
-                        <option value="{{ $value }}" {{ ($staffAttribute ?? request('staff_attribute')) === $value ? 'selected' : '' }}>{{ $label }}</option>
-                    @endforeach
-                </select>
+            <!-- 表示件数インジケータ -->
+            <div class="text-[11px] text-slate-500 font-mono shrink-0">
+                表示中: <span id="staff-visible-count" class="font-bold text-slate-800">{{ $totalStaffCount }}</span> / 全 <span id="staff-total-count">{{ $totalStaffCount }}</span> 名
             </div>
+        </div>
 
-            <!-- ステータス -->
-            <div>
-                <label for="status" class="block text-[11px] font-bold text-slate-600 mb-1">稼働状態</label>
-                <select id="status" name="status" class="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    <option value="">すべての状態</option>
-                    <option value="1" {{ request('status') === '1' ? 'selected' : '' }}>稼働可能</option>
-                    <option value="0" {{ request('status') === '0' ? 'selected' : '' }}>停止中</option>
-                </select>
-            </div>
-
-            <!-- ボタン & 表示件数 -->
-            <div class="flex items-center space-x-2">
-                <button type="submit" class="flex-1 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition whitespace-nowrap cursor-pointer">
-                    🔍 絞り込み
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs pt-1 border-t border-slate-200/70">
+            <!-- 属性トグル切り替え -->
+            <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="属性で絞り込み">
+                <span class="text-[11px] font-bold text-slate-600 mr-0.5">属性:</span>
+                <button type="button"
+                    data-filter-attribute="all"
+                    aria-pressed="{{ $activeAttribute === 'all' ? 'true' : 'false' }}"
+                    class="staff-attribute-filter-btn px-2.5 py-1 rounded-lg font-bold border transition cursor-pointer {{ $activeAttribute === 'all' ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-indigo-50' }}">
+                    すべて（{{ $attributeCounts['all'] ?? 0 }}）
                 </button>
-                <a href="{{ route('staff.index') }}"
-                    class="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-600 rounded-lg text-xs font-medium transition text-center whitespace-nowrap">
-                    リセット
-                </a>
-                <x-ui.per-page-select :default="15" />
+                @foreach($staffAttributeFilterOptions as $attrValue => $attrLabel)
+                    @php
+                        $isAttrActive = $activeAttribute === $attrValue;
+                    @endphp
+                    <button type="button"
+                        data-filter-attribute="{{ $attrValue }}"
+                        aria-pressed="{{ $isAttrActive ? 'true' : 'false' }}"
+                        class="staff-attribute-filter-btn px-2.5 py-1 rounded-lg font-bold border transition cursor-pointer {{ $isAttrActive ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-indigo-50' }}">
+                        {{ $attrLabel }}（{{ $attributeCounts[$attrValue] ?? 0 }}）
+                    </button>
+                @endforeach
             </div>
-        </form>
+
+            <!-- 稼働状態トグル切り替え -->
+            <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="稼働状態で絞り込み">
+                <span class="text-[11px] font-bold text-slate-600 mr-0.5">稼働状態:</span>
+                <button type="button"
+                    data-filter-status="all"
+                    aria-pressed="{{ $activeStatus === 'all' ? 'true' : 'false' }}"
+                    class="staff-status-filter-btn px-2.5 py-1 rounded-lg font-bold border transition cursor-pointer {{ $activeStatus === 'all' ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-indigo-50' }}">
+                    すべて（{{ $statusCounts['all'] ?? 0 }}）
+                </button>
+                <button type="button"
+                    data-filter-status="1"
+                    aria-pressed="{{ $activeStatus === '1' ? 'true' : 'false' }}"
+                    class="staff-status-filter-btn inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg font-bold border transition cursor-pointer {{ $activeStatus === '1' ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-emerald-50' }}">
+                    <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 shrink-0" aria-hidden="true"></span>
+                    <span>稼働可能（{{ $statusCounts['1'] ?? 0 }}）</span>
+                </button>
+                <button type="button"
+                    data-filter-status="0"
+                    aria-pressed="{{ $activeStatus === '0' ? 'true' : 'false' }}"
+                    class="staff-status-filter-btn inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg font-bold border transition cursor-pointer {{ $activeStatus === '0' ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100' }}">
+                    <span class="inline-block w-2 h-2 rounded-full bg-slate-400 shrink-0" aria-hidden="true"></span>
+                    <span>停止中（{{ $statusCounts['0'] ?? 0 }}）</span>
+                </button>
+            </div>
+        </div>
     </div>
 
-    <!-- スタッフ一覧テーブル -->
+    <!-- スタッフ一覧テーブル（全件表示） -->
     <div class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full border-collapse text-left text-xs">
                 <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold select-none">
                     <tr>
-                        <x-ui.sortable-th column="id" label="ID" defaultSort="name" class="px-3.5 py-2.5" />
-                        <x-ui.sortable-th column="name" label="氏名" defaultSort="name" class="px-3.5 py-2.5" />
-                        <x-ui.sortable-th column="kana" label="フリガナ" defaultSort="name" class="px-3.5 py-2.5" />
-                        <x-ui.sortable-th column="affiliation" label="所属団体・地域会等" defaultSort="name" class="px-3.5 py-2.5" />
-                        <x-ui.sortable-th column="staff_attribute" label="属性" defaultSort="name" class="px-3.5 py-2.5" />
-                        <x-ui.sortable-th column="is_active" label="稼働状態" defaultSort="name" class="px-3.5 py-2.5" />
-                        <th class="px-3.5 py-2.5 text-right whitespace-nowrap">操作</th>
+                        <th scope="col" class="px-3.5 py-2.5 whitespace-nowrap" aria-sort="{{ $activeSort === 'name' ? ($activeDirection === 'asc' ? 'ascending' : 'descending') : 'none' }}">
+                            <button type="button" class="staff-sort-btn inline-flex items-center gap-1 hover:text-indigo-600 transition cursor-pointer group" data-sort-column="name">
+                                <span>氏名</span>
+                                <span class="staff-sort-indicator text-[10px] leading-none {{ $activeSort === 'name' ? 'text-indigo-600 font-bold' : 'text-slate-300 group-hover:text-slate-500' }}" aria-hidden="true">
+                                    {{ $activeSort === 'name' ? ($activeDirection === 'asc' ? '▲' : '▼') : '⇅' }}
+                                </span>
+                            </button>
+                        </th>
+                        <th scope="col" class="px-3.5 py-2.5 whitespace-nowrap" aria-sort="{{ $activeSort === 'kana' ? ($activeDirection === 'asc' ? 'ascending' : 'descending') : 'none' }}">
+                            <button type="button" class="staff-sort-btn inline-flex items-center gap-1 hover:text-indigo-600 transition cursor-pointer group" data-sort-column="kana">
+                                <span>フリガナ</span>
+                                <span class="staff-sort-indicator text-[10px] leading-none {{ $activeSort === 'kana' ? 'text-indigo-600 font-bold' : 'text-slate-300 group-hover:text-slate-500' }}" aria-hidden="true">
+                                    {{ $activeSort === 'kana' ? ($activeDirection === 'asc' ? '▲' : '▼') : '⇅' }}
+                                </span>
+                            </button>
+                        </th>
+                        <th scope="col" class="px-3.5 py-2.5 whitespace-nowrap" aria-sort="{{ $activeSort === 'affiliation' ? ($activeDirection === 'asc' ? 'ascending' : 'descending') : 'none' }}">
+                            <button type="button" class="staff-sort-btn inline-flex items-center gap-1 hover:text-indigo-600 transition cursor-pointer group" data-sort-column="affiliation">
+                                <span>所属団体・地域会等</span>
+                                <span class="staff-sort-indicator text-[10px] leading-none {{ $activeSort === 'affiliation' ? 'text-indigo-600 font-bold' : 'text-slate-300 group-hover:text-slate-500' }}" aria-hidden="true">
+                                    {{ $activeSort === 'affiliation' ? ($activeDirection === 'asc' ? '▲' : '▼') : '⇅' }}
+                                </span>
+                            </button>
+                        </th>
+                        <th scope="col" class="px-3.5 py-2.5 whitespace-nowrap" aria-sort="{{ $activeSort === 'staff_attribute' ? ($activeDirection === 'asc' ? 'ascending' : 'descending') : 'none' }}">
+                            <button type="button" class="staff-sort-btn inline-flex items-center gap-1 hover:text-indigo-600 transition cursor-pointer group" data-sort-column="staff_attribute">
+                                <span>属性</span>
+                                <span class="staff-sort-indicator text-[10px] leading-none {{ $activeSort === 'staff_attribute' ? 'text-indigo-600 font-bold' : 'text-slate-300 group-hover:text-slate-500' }}" aria-hidden="true">
+                                    {{ $activeSort === 'staff_attribute' ? ($activeDirection === 'asc' ? '▲' : '▼') : '⇅' }}
+                                </span>
+                            </button>
+                        </th>
+                        <th scope="col" class="px-3.5 py-2.5 text-right whitespace-nowrap">操作</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100">
+                <tbody id="staff-table-body" class="divide-y divide-slate-100">
                     @forelse($staffMembers as $staff)
-                    <tr class="hover:bg-slate-50/50 transition">
-                        <td class="px-3.5 py-2.5 font-mono text-slate-400 whitespace-nowrap">#{{ $staff->id }}</td>
+                    @php
+                        $presenter = $staff->presenter();
+                        $canUpdate = auth()->user()?->can('update', $staff) ?? false;
+                        $canDelete = auth()->user()?->can('delete', $staff) ?? false;
+                        $payloadJson = json_encode($presenter->toModalPayload($canUpdate, $canDelete), JSON_UNESCAPED_UNICODE);
+                        $rawSearchText = implode(' ', array_filter([
+                            $staff->name,
+                            $staff->kana,
+                            $staff->affiliation,
+                        ]));
+                        $normalizedSearchKey = implode(' ', array_filter([
+                            StaffNameNormalizer::comparisonKey($staff->name),
+                            StaffNameNormalizer::comparisonKey($staff->kana),
+                            StaffNameNormalizer::comparisonKey($staff->affiliation),
+                        ]));
+                    @endphp
+                    <tr class="staff-row hover:bg-slate-50/50 transition {{ !$staff->is_active ? 'bg-slate-50/60 opacity-75' : '' }}"
+                        data-staff-id="{{ $staff->id }}"
+                        data-staff-attribute="{{ $staff->staff_attribute_enum->value }}"
+                        data-is-active="{{ $staff->is_active ? '1' : '0' }}"
+                        data-search-text="{{ mb_strtolower($rawSearchText . ' ' . $normalizedSearchKey, 'UTF-8') }}"
+                        data-sort-name="{{ $staff->name }}"
+                        data-sort-kana="{{ $staff->kana ?? '' }}"
+                        data-sort-affiliation="{{ $staff->affiliation ?? '' }}"
+                        data-sort-attribute="{{ $staff->staff_attribute_enum->value }}"
+                        data-staff="{{ $payloadJson }}">
+                        <!-- 氏名（先頭に稼働状況アイコン + クリックで詳細モーダル） -->
                         <td class="px-3.5 py-2.5 font-bold whitespace-nowrap">
-                            <a href="{{ route('staff.show', $staff) }}" class="font-bold text-slate-800 hover:text-indigo-600 hover:underline transition">
-                                {{ $staff->name }}
-                            </a>
+                            <div class="flex items-center space-x-2">
+                                @if($staff->is_active)
+                                    <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-100 shrink-0"
+                                        title="稼働可能"
+                                        aria-label="稼働可能"></span>
+                                @else
+                                    <span class="inline-block w-2.5 h-2.5 rounded-full bg-slate-300 border border-slate-400 shrink-0"
+                                        title="停止中"
+                                        aria-label="停止中"></span>
+                                @endif
+                                <button type="button"
+                                    class="btn-view-staff font-bold text-slate-800 hover:text-indigo-600 hover:underline transition cursor-pointer text-left">
+                                    {{ $staff->name }}
+                                </button>
+                            </div>
                         </td>
+
+                        <!-- フリガナ -->
                         <td class="px-3.5 py-2.5 text-slate-500 font-mono text-[11px] whitespace-nowrap">{{ $staff->kana ?: '—' }}</td>
+
+                        <!-- 所属団体・地域会等 -->
                         <td class="px-3.5 py-2.5 text-slate-700">{{ $staff->affiliation ?: '—' }}</td>
+
+                        <!-- 属性 -->
                         <td class="px-3.5 py-2.5 whitespace-nowrap">
-                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold {{ $staff->presenter()->attributeBadgeClasses() }}">
-                                {{ $staff->presenter()->attributeLabel() }}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold {{ $presenter->attributeBadgeClasses() }}">
+                                {{ $presenter->attributeLabel() }}
                             </span>
                         </td>
-                        <td class="px-3.5 py-2.5 whitespace-nowrap">
-                            @if($staff->is_active)
-                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                ● 稼働可能
-                            </span>
-                            @else
-                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-500 border border-slate-200">
-                                停止中
-                            </span>
-                            @endif
-                        </td>
+
+                        <!-- 操作 -->
                         <td class="px-3.5 py-2.5 text-right whitespace-nowrap">
                             <div class="inline-flex items-center space-x-1.5">
+                                <button type="button"
+                                    class="btn-open-staff-qr inline-flex items-center space-x-1 px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold transition cursor-pointer"
+                                    data-qr-url="{{ route('staff.qr', $staff) }}"
+                                    title="QRコード・マイシフトURL・名札PDFを表示">
+                                    <span>🔳</span>
+                                    <span>QRコード</span>
+                                </button>
+
                                 @can('update', $staff)
-                                <x-ui.button variant="edit" size="xs" :href="route('staff.edit', $staff)">
+                                <x-ui.button variant="edit" size="xs" class="btn-edit-staff">
                                     <span>✏️</span>
                                     <span>編集</span>
                                 </x-ui.button>
                                 @endcan
 
                                 @can('delete', $staff)
-                                <form action="{{ route('staff.destroy', $staff) }}" method="POST" class="inline"
-                                    data-confirm="スタッフ「{{ $staff->name }}」を削除しますか？&#10;（関連するタスクのアサインも解除されます）">
-                                    @csrf
-                                    @method('DELETE')
-                                    <x-ui.button variant="delete" size="xs" type="submit">
-                                        <span>🗑️</span>
-                                        <span>削除</span>
-                                    </x-ui.button>
-                                </form>
+                                <x-ui.button variant="delete" size="xs" class="btn-delete-staff">
+                                    <span>🗑️</span>
+                                    <span>削除</span>
+                                </x-ui.button>
                                 @endcan
                             </div>
                         </td>
                     </tr>
                     @empty
-                    <tr>
-                        <td colspan="7">
+                    <tr id="staff-db-empty-row">
+                        <td colspan="5">
                             <x-ui.empty-state icon="👷" title="登録されているスタッフは見つかりませんでした。" />
                         </td>
                     </tr>
                     @endforelse
+
+                    @if($staffMembers->isNotEmpty())
+                    <tr id="staff-filter-empty-row" class="hidden">
+                        <td colspan="5">
+                            <x-ui.empty-state icon="🔍" title="条件に一致するスタッフが見つかりませんでした。" />
+                        </td>
+                    </tr>
+                    @endif
                 </tbody>
             </table>
         </div>
-
-        @if($staffMembers->hasPages())
-        <div class="p-4 border-t border-slate-200 bg-slate-50/50">
-            {{ $staffMembers->links() }}
-        </div>
-        @endif
     </div>
 
+    @include('staff._detail_modal')
+    @include('staff._form_modal')
+    @include('staff._qr_modal')
+    @include('staff._delete_modal')
 </div>
 
-<!-- 外部JS（CSP準拠） -->
-<script src="{{ asset('js/staff-management.js') }}" defer></script>
+@vite(['resources/js/staff.js'])
 </x-layouts.app>
-

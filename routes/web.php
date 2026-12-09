@@ -118,8 +118,9 @@ Route::middleware('auth')->group(function () {
     Route::get('staff/print-cards', [StaffPrintController::class, 'printCards'])->name('staff.print-cards');
     Route::get('staff/{staff}/print-card', [StaffPrintController::class, 'printSingleCard'])->name('staff.print-card');
     Route::get('staff/pdf', [StaffController::class, 'pdf'])->name('staff.pdf');
+    Route::get('staff/{staff}/qr', [StaffController::class, 'qr'])->name('staff.qr');
     Route::post('staff/{staff}/regenerate-token', [StaffController::class, 'regenerateToken'])->name('staff.regenerate-token');
-    Route::resource('staff', StaffController::class);
+    Route::resource('staff', StaffController::class)->except(['create', 'show', 'edit']);
 
     // 組織管理 (Organization Management)
     Route::post('organizations/reorder', [OrganizationController::class, 'reorder'])->name('organizations.reorder');

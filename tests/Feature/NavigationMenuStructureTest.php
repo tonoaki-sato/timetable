@@ -76,7 +76,7 @@ class NavigationMenuStructureTest extends TestCase
         $this->assertStringContainsString('搬入出管理', $sidebarHtml);
 
         $this->assertStringNotContainsString('当日スタッフ登録', $sidebarHtml);
-        $this->assertStringNotContainsString(route('staff.create'), $sidebarHtml);
+        $this->assertStringNotContainsString('/staff/create', $sidebarHtml);
 
         // 班別配置・応援画面へ遷移でき、搬入出管理からタイムライン・逆引きへ遷移できること
         $assignRes = $this->actingAs($this->admin)->get(route('timetables.assignments', $this->timetable));
@@ -292,7 +292,6 @@ class NavigationMenuStructureTest extends TestCase
             route('dashboard'),
             route('timetable.index', ['timetable_id' => $this->timetable->id]),
             route('timetables.tasks.index', $this->timetable),
-            route('staff.create'),
             route('logistics.index'),
             route('logistics.timeline'),
             route('logistics.lookup'),

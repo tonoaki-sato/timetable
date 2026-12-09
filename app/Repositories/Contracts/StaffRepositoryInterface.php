@@ -4,7 +4,6 @@ namespace App\Repositories\Contracts;
 
 use App\Models\Staff;
 use App\Models\TimetableLane;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 
 interface StaffRepositoryInterface
@@ -28,19 +27,14 @@ interface StaffRepositoryInterface
     public function findByIds(array $ids): Collection;
 
     /**
-     * スタッフ一覧の取得（検索・絞り込み・ソート・ページネーション）
+     * スタッフ一覧の全件取得（ソート対応）
+     *
+     * @return Collection<int, Staff>
      */
-    public function paginateFiltered(
-        ?string $search = null,
-        ?bool $status = null,
-        int $perPage = 15,
-        ?string $sort = null,
-        ?string $direction = null,
-        ?string $staffAttribute = null,
-    ): LengthAwarePaginator;
+    public function getAllSorted(?string $sort = null, ?string $direction = null): Collection;
 
     /**
-     * スタッフ一覧の取得（検索・絞り込み・全件取得・フリガナ順）
+     * スタッフ一覧の取得（検索・絞り込み・全件取得・フリガナ順または指定ソート順）
      *
      * @return Collection<int, Staff>
      */
@@ -48,6 +42,8 @@ interface StaffRepositoryInterface
         ?string $search = null,
         ?bool $status = null,
         ?string $staffAttribute = null,
+        ?string $sort = null,
+        ?string $direction = null,
     ): Collection;
 
     /**
@@ -114,11 +110,9 @@ interface StaffRepositoryInterface
     public function findByAccessToken(string $token): ?Staff;
 
     /**
-     * 氏名・フリガナによる有効スタッフ検索（照合用）
-     *
-     * @return Collection<int, Staff>
+     * 正規化比較により、氏名またはフリガナが既存スタッフと一致する重複疑いがあるか判定（停止中含む）
      */
-    public function findByNameAndKana(string $name, string $kana): Collection;
+    public function hasPotentialDuplicate(string $name, ?string $kana = null): bool;
 
     /**
      * 全スタッフをID順でチャンク処理（CSVエクスポート用）

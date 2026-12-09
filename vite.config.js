@@ -24,6 +24,7 @@ export default defineConfig({
                 'resources/js/logistics-timeline.js',
                 'resources/js/logistics-lookup.js',
                 'resources/js/logistics-rentals.js',
+                'resources/js/staff.js',
                 'resources/js/staff-myshift.js',
                 'resources/js/organizations.js',
                 'resources/js/vendors.js',

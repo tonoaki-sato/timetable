@@ -21,6 +21,22 @@
 
         <!-- 登録カード -->
         <div class="bg-white text-slate-900 p-6 sm:p-8 rounded-3xl shadow-2xl border border-slate-200">
+            <!-- 重複登録疑いアラート -->
+            @if (session('duplicate_alert'))
+            <div class="mb-5 p-4 rounded-2xl bg-amber-50 border-2 border-amber-400 text-amber-950 text-xs space-y-1.5 shadow-xs" role="alert">
+                <div class="font-bold text-sm flex items-center space-x-1.5 text-amber-900">
+                    <span>⚠️</span>
+                    <span>重複登録の可能性があります</span>
+                </div>
+                <p class="leading-relaxed">
+                    {{ session('duplicate_alert') }}
+                </p>
+                <p class="text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5">
+                    💬 実行委員全体LINEから「システム管理者」宛にお問い合わせのうえ、案内を受け取ってください。
+                </p>
+            </div>
+            @endif
+
             <!-- エラー表示 -->
             @if ($errors->any())
             <div class="mb-5 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">

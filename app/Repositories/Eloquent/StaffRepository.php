@@ -5,8 +5,8 @@ namespace App\Repositories\Eloquent;
 use App\Enums\StaffAttribute;
 use App\Models\Staff;
 use App\Repositories\Contracts\StaffRepositoryInterface;
+use App\Support\StaffNameNormalizer;
 use App\Support\TableQueryOptions;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Override;
@@ -36,43 +36,30 @@ class StaffRepository implements StaffRepositoryInterface
     }
 
     #[Override]
-    public function paginateFiltered(
-        ?string $search = null,
-        ?bool $status = null,
-        int $perPage = 15,
-        ?string $sort = null,
-        ?string $direction = null,
-        ?string $staffAttribute = null,
-    ): LengthAwarePaginator {
-        $query = Staff::query();
-
-        if ($search) {
-            $query->search($search);
-        }
-
-        if ($status !== null) {
-            $query->where('is_active', $status);
-        }
-
-        $this->applyAttributeFilter($query, $staffAttribute);
-
+    public function getAllSorted(?string $sort = null, ?string $direction = null): Collection
+    {
         $resolved = TableQueryOptions::resolveSort(
             $sort,
             $direction,
-            ['id', 'name', 'kana', 'affiliation', 'staff_attribute', 'is_active'],
+            ['name', 'kana', 'affiliation', 'staff_attribute'],
             'name',
             'asc',
         );
 
-        return $query->orderBy($resolved['sort'], $resolved['direction'])
+        return Staff::query()
+            ->orderBy($resolved['sort'], $resolved['direction'])
             ->orderBy('id', 'asc')
-            ->paginate($perPage)
-            ->withQueryString();
+            ->get();
     }
 
     #[Override]
-    public function getFiltered(?string $search = null, ?bool $status = null, ?string $staffAttribute = null): Collection
-    {
+    public function getFiltered(
+        ?string $search = null,
+        ?bool $status = null,
+        ?string $staffAttribute = null,
+        ?string $sort = null,
+        ?string $direction = null,
+    ): Collection {
         $query = Staff::query();
 
         if ($search) {
@@ -84,6 +71,20 @@ class StaffRepository implements StaffRepositoryInterface
         }
 
         $this->applyAttributeFilter($query, $staffAttribute);
+
+        if ($sort !== null) {
+            $resolved = TableQueryOptions::resolveSort(
+                $sort,
+                $direction,
+                ['name', 'kana', 'affiliation', 'staff_attribute'],
+                'name',
+                'asc',
+            );
+
+            return $query->orderBy($resolved['sort'], $resolved['direction'])
+                ->orderBy('id', 'asc')
+                ->get();
+        }
 
         return $query->orderBy('kana', 'asc')->orderBy('name', 'asc')->get();
     }
@@ -185,12 +186,28 @@ class StaffRepository implements StaffRepositoryInterface
     }
 
     #[Override]
-    public function findByNameAndKana(string $name, string $kana): Collection
+    public function hasPotentialDuplicate(string $name, ?string $kana = null): bool
     {
-        return Staff::where('name', $name)
-            ->where('kana', $kana)
-            ->where('is_active', true)
-            ->get();
+        $nameKey = StaffNameNormalizer::comparisonKey($name);
+        $kanaKey = StaffNameNormalizer::comparisonKey($kana);
+
+        if ($nameKey === '' && $kanaKey === '') {
+            return false;
+        }
+
+        $staffList = Staff::query()->get(['id', 'name', 'kana']);
+
+        foreach ($staffList as $staff) {
+            if ($nameKey !== '' && StaffNameNormalizer::comparisonKey($staff->name) === $nameKey) {
+                return true;
+            }
+
+            if ($kanaKey !== '' && StaffNameNormalizer::comparisonKey($staff->kana) === $kanaKey) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     #[Override]

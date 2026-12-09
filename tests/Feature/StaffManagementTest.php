@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Staff;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class StaffManagementTest extends TestCase
@@ -13,11 +14,17 @@ class StaffManagementTest extends TestCase
 
     private User $operator;
 
+    private User $viewer;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->operator = User::factory()->create([
             'role' => 'operator',
+            'is_active' => true,
+        ]);
+        $this->viewer = User::factory()->create([
+            'role' => 'viewer',
             'is_active' => true,
         ]);
     }
@@ -27,18 +34,27 @@ class StaffManagementTest extends TestCase
      */
     public function test_unauthenticated_users_are_redirected_to_login(): void
     {
+        $staff = Staff::factory()->create();
+
         $this->get(route('staff.index'))->assertRedirect(route('login'));
-        $this->get(route('staff.create'))->assertRedirect(route('login'));
+        $this->get(route('staff.qr', $staff))->assertRedirect(route('login'));
     }
 
     /**
-     * 認証済みユーザーはスタッフ新規登録画面を正常に表示できること
+     * 廃止されたページ遷移ルート（create/edit/show）が存在しないこと
      */
-    public function test_create_page_can_be_rendered_for_authenticated_users(): void
+    public function test_obsolete_create_edit_show_pages_are_removed(): void
     {
-        $response = $this->actingAs($this->operator)->get(route('staff.create'));
-        $response->assertStatus(200);
-        $response->assertSee('新規スタッフ登録');
+        $staff = Staff::factory()->create();
+
+        $this->assertFalse(Route::has('staff.create'));
+        $this->assertFalse(Route::has('staff.show'));
+        $this->assertFalse(Route::has('staff.edit'));
+
+        $this->actingAs($this->operator);
+        $this->get('/staff/create')->assertStatus(405);
+        $this->get("/staff/{$staff->id}")->assertStatus(405);
+        $this->get("/staff/{$staff->id}/edit")->assertStatus(404);
     }
 
     /**
@@ -51,44 +67,152 @@ class StaffManagementTest extends TestCase
     }
 
     /**
-     * スタッフ一覧が表示され、検索・絞り込みができること
+     * スタッフ一覧のUI構造（Viteスクリプト・4種のモーダル・氏名先頭ステータスアイコン・QRボタン・不要列/UIの削除）が仕様通りレンダリングされること
      */
-    public function test_index_displays_staff_and_filters(): void
+    public function test_index_renders_modernized_table_modals_and_toggle_filters(): void
     {
         $this->actingAs($this->operator);
 
-        $staffA = Staff::factory()->create(['name' => '佐々木 直人', 'affiliation' => '中央商店街']);
-        $staffB = Staff::factory()->create(['name' => '高橋 美咲', 'affiliation' => '青葉大学']);
+        $activeStaff = Staff::factory()->executive()->create([
+            'name' => '佐々木 直人',
+            'kana' => 'ササキ ナオト',
+            'affiliation' => '中央商店街',
+            'is_active' => true,
+        ]);
+        $inactiveStaff = Staff::factory()->inactive()->external()->create([
+            'name' => '高橋 美咲',
+            'kana' => 'タカハシ ミサキ',
+            'affiliation' => '青葉大学',
+        ]);
 
-        // 一覧表示
         $response = $this->get(route('staff.index'));
         $response->assertStatus(200);
+
+        // スタッフ氏名・属性・Viteスクリプト・4つのモーダルDOM・操作ボタンが出力されていること
         $response->assertSee('佐々木 直人');
         $response->assertSee('高橋 美咲');
+        $response->assertSee('staff-', false);
+        $response->assertSee('id="btn-open-create-staff"', false);
+        $response->assertSee('id="modal-staff-form"', false);
+        $response->assertSee('id="modal-staff-detail"', false);
+        $response->assertSee('id="modal-staff-qr"', false);
+        $response->assertSee('id="modal-staff-delete"', false);
+        $response->assertSee('data-filter-attribute="executive_group"', false);
+        $response->assertSee('data-filter-status="1"', false);
+        $response->assertSee('data-filter-status="0"', false);
+        $response->assertSee(route('staff.qr', $activeStaff), false);
+        $response->assertSee(route('staff.qr', $inactiveStaff), false);
+        $response->assertSee('QRコード');
+        $response->assertSee('title="稼働可能"', false);
+        $response->assertSee('title="停止中"', false);
+        $response->assertSee(route('staff.print-cards'), false);
+        $response->assertSee(route('staff.export-csv'), false);
 
-        // キーワード検索
-        $searchResponse = $this->get(route('staff.index', ['search' => '佐々木']));
-        $searchResponse->assertStatus(200);
-        $searchResponse->assertSee('佐々木 直人');
-        $searchResponse->assertDontSee('高橋 美咲');
+        // 削除対象要素（ID列・稼働状態列・表示件数プルダウン・絞り込み/リセットボタン・旧JS・旧フォーム画面）が出力されないこと
+        $response->assertDontSee('>#'.$activeStaff->id.'<', false);
+        $response->assertDontSee('name="per_page"', false);
+        $response->assertDontSee('🔍 絞り込み');
+        $response->assertDontSee('リセット');
+        $response->assertDontSee('staff-management.js', false);
+        $response->assertDontSee('CSV取込');
+        $response->assertDontSee('スタッフ区分');
+
+        // 一覧テーブルヘッダーに「ID」「稼働状態」列が存在しないこと
+        $html = (string) $response->getContent();
+        preg_match('/<thead\b.*?<\/thead>/s', $html, $theadMatches);
+        $this->assertNotEmpty($theadMatches);
+        $theadHtml = $theadMatches[0];
+        $this->assertStringNotContainsString('>ID<', $theadHtml);
+        $this->assertStringNotContainsString('>稼働状態<', $theadHtml);
+        $this->assertStringContainsString('氏名', $theadHtml);
+        $this->assertStringContainsString('フリガナ', $theadHtml);
+        $this->assertStringContainsString('所属団体・地域会等', $theadHtml);
+        $this->assertStringContainsString('属性', $theadHtml);
+        $this->assertStringContainsString('操作', $theadHtml);
+
+        // 閲覧専用詳細モーダル内に編集・削除リンクが含まれないこと
+        preg_match('/<div id="modal-staff-detail".*?<!-- スタッフ新規登録/s', $html, $detailMatches);
+        $this->assertNotEmpty($detailMatches);
+        $this->assertStringNotContainsString('編集', $detailMatches[0]);
+        $this->assertStringNotContainsString('削除', $detailMatches[0]);
     }
 
     /**
-     * スタッフ新規登録ができること
+     * 15名を超えるスタッフ登録時でもページネーションされず常に全件が表示されること
      */
-    public function test_can_create_staff(): void
+    public function test_index_displays_all_staff_without_pagination(): void
     {
         $this->actingAs($this->operator);
 
-        $response = $this->post(route('staff.store'), [
-            'name' => '新規 太郎',
-            'kana' => 'シンキ タロウ',
+        for ($i = 1; $i <= 20; $i++) {
+            Staff::factory()->create([
+                'name' => sprintf('全件スタッフ %02d', $i),
+                'kana' => sprintf('ゼンケンスタッフ %02d', $i),
+            ]);
+        }
+
+        $response = $this->get(route('staff.index'));
+        $response->assertStatus(200);
+
+        for ($i = 1; $i <= 20; $i++) {
+            $response->assertSee(sprintf('全件スタッフ %02d', $i));
+        }
+        $response->assertDontSee('aria-label="Pagination Navigation"', false);
+    }
+
+    /**
+     * 非同期JSONリクエストで検索・属性（幹事・幹事会グループ含む）・稼働状態・ソートが動作すること
+     */
+    public function test_json_index_supports_filtering_and_sorting(): void
+    {
+        $this->actingAs($this->operator);
+
+        Staff::factory()->executive()->create(['name' => '幹事 一郎', 'kana' => 'カンジ イチロウ', 'is_active' => true]);
+        Staff::factory()->executiveBoard()->create(['name' => '幹事会 次郎', 'kana' => 'カンジカイ ジロウ', 'is_active' => true]);
+        Staff::factory()->create(['name' => '一般 三郎', 'kana' => 'イッパン サブロウ', 'is_active' => true]);
+        Staff::factory()->inactive()->external()->create(['name' => '外部 四郎', 'kana' => 'ガイブ シロウ']);
+
+        // 幹事・幹事会グループ絞り込み
+        $groupRes = $this->getJson(route('staff.index', ['staff_attribute' => 'executive_group']));
+        $groupRes->assertOk()
+            ->assertJsonPath('total_count', 4)
+            ->assertJsonPath('filtered_count', 2)
+            ->assertJsonCount(2, 'staff');
+
+        // 停止中のみ絞り込み
+        $inactiveRes = $this->getJson(route('staff.index', ['status' => '0']));
+        $inactiveRes->assertOk()
+            ->assertJsonPath('filtered_count', 1)
+            ->assertJsonPath('staff.0.name', '外部 四郎');
+
+        // キーワード検索
+        $searchRes = $this->getJson(route('staff.index', ['search' => '一般 三郎']));
+        $searchRes->assertOk()
+            ->assertJsonPath('filtered_count', 1)
+            ->assertJsonPath('staff.0.name', '一般 三郎');
+    }
+
+    /**
+     * スタッフ新規登録ができること（JSONレスポンスおよび正規化保存含む）
+     */
+    public function test_can_create_staff_with_normalization_and_json_response(): void
+    {
+        $this->actingAs($this->operator);
+
+        // JSON登録（モーダル送信）
+        $jsonRes = $this->postJson(route('staff.store'), [
+            'name' => '　新規　太郎　',
+            'kana' => 'しんき　たろう',
             'affiliation' => '一般公募',
             'staff_attribute' => 'executive',
             'is_active' => '1',
         ]);
 
-        $response->assertRedirect(route('staff.index'));
+        $jsonRes->assertStatus(201)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('staff.name', '新規 太郎')
+            ->assertJsonPath('staff.kana', 'シンキ タロウ');
+
         $this->assertDatabaseHas('staff', [
             'name' => '新規 太郎',
             'kana' => 'シンキ タロウ',
@@ -96,27 +220,34 @@ class StaffManagementTest extends TestCase
             'staff_attribute' => 'executive',
             'is_active' => true,
         ]);
+
+        // 通常POST登録は一覧へリダイレクト
+        $redirectRes = $this->post(route('staff.store'), [
+            'name' => '別登録 花子',
+            'kana' => 'ベツトウロク ハナコ',
+            'staff_attribute' => 'general',
+            'is_active' => '1',
+        ]);
+        $redirectRes->assertRedirect(route('staff.index'));
     }
 
     /**
      * 氏名が未入力の場合や不正な属性の場合にバリデーションエラーとなること
      */
-    public function test_validation_fails_when_name_missing(): void
+    public function test_validation_fails_when_name_missing_or_attribute_invalid(): void
     {
         $this->actingAs($this->operator);
 
-        $response = $this->post(route('staff.store'), []);
-        $response->assertSessionHasErrors('name');
+        $this->post(route('staff.store'), [])->assertSessionHasErrors('name');
 
-        $invalidAttrResponse = $this->post(route('staff.store'), [
+        $this->post(route('staff.store'), [
             'name' => '検証 太郎',
             'staff_attribute' => 'invalid_attribute',
-        ]);
-        $invalidAttrResponse->assertSessionHasErrors('staff_attribute');
+        ])->assertSessionHasErrors('staff_attribute');
     }
 
     /**
-     * スタッフ情報を更新できること
+     * スタッフ情報を更新できること（通常・JSON両方）
      */
     public function test_can_update_staff(): void
     {
@@ -124,61 +255,35 @@ class StaffManagementTest extends TestCase
 
         $staff = Staff::factory()->create(['name' => '更新前 太郎', 'is_active' => true]);
 
-        $response = $this->put(route('staff.update', $staff), [
+        $response = $this->putJson(route('staff.update', $staff), [
+            'name' => '更新後　次郎',
+            'kana' => 'こうしんご　じろう',
+            'affiliation' => '北町青年団',
+            'staff_attribute' => 'executive_board',
+            'is_active' => '0',
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('staff.name', '更新後 次郎')
+            ->assertJsonPath('staff.kana', 'コウシンゴ ジロウ')
+            ->assertJsonPath('staff.is_active', false);
+
+        $this->assertDatabaseHas('staff', [
+            'id' => $staff->id,
             'name' => '更新後 次郎',
             'kana' => 'コウシンゴ ジロウ',
             'affiliation' => '北町青年団',
             'staff_attribute' => 'executive_board',
+            'is_active' => false,
+        ]);
+
+        // 通常PUTは一覧へリダイレクト
+        $redirectRes = $this->put(route('staff.update', $staff), [
+            'name' => '更新後 次郎',
             'is_active' => '1',
         ]);
-
-        $response->assertRedirect(route('staff.show', $staff));
-        $this->assertDatabaseHas('staff', [
-            'id' => $staff->id,
-            'name' => '更新後 次郎',
-            'affiliation' => '北町青年団',
-            'staff_attribute' => 'executive_board',
-        ]);
-    }
-
-    /**
-     * スタッフ一覧で属性の表示・絞り込み（幹事・幹事会グループ含む）・ソートができ、詳細画面にも属性が表示されること
-     */
-    public function test_staff_attribute_filtering_sorting_and_views(): void
-    {
-        $this->actingAs($this->operator);
-
-        $exec = Staff::factory()->executive()->create(['name' => '幹事 一郎']);
-        $board = Staff::factory()->executiveBoard()->create(['name' => '幹事会 次郎']);
-        $general = Staff::factory()->create(['name' => '一般 三郎']);
-        $external = Staff::factory()->external()->create(['name' => '外部 四郎']);
-
-        // 登録・編集フォームに属性セレクトが出力されること
-        $this->get(route('staff.create'))->assertStatus(200)->assertSee('name="staff_attribute"', false);
-        $this->get(route('staff.edit', $exec))->assertStatus(200)->assertSee('name="staff_attribute"', false);
-
-        // 幹事・幹事会グループ絞り込み
-        $groupResponse = $this->get(route('staff.index', ['staff_attribute' => 'executive_group']));
-        $groupResponse->assertStatus(200);
-        $groupResponse->assertSee('幹事 一郎');
-        $groupResponse->assertSee('幹事会 次郎');
-        $groupResponse->assertDontSee('一般 三郎');
-        $groupResponse->assertDontSee('外部 四郎');
-
-        // 単一属性絞り込み（外部）
-        $extResponse = $this->get(route('staff.index', ['staff_attribute' => 'external']));
-        $extResponse->assertStatus(200);
-        $extResponse->assertSee('外部 四郎');
-        $extResponse->assertDontSee('幹事 一郎');
-
-        // 属性ソートがエラーなく動作すること
-        $this->get(route('staff.index', ['sort' => 'staff_attribute', 'direction' => 'asc']))->assertStatus(200);
-
-        // 詳細画面に属性が表示されること
-        $this->get(route('staff.show', $exec))->assertStatus(200)->assertSee('幹事');
-        $this->get(route('staff.show', $board))->assertStatus(200)->assertSee('幹事会');
-        $this->get(route('staff.show', $general))->assertStatus(200)->assertSee('一般');
-        $this->get(route('staff.show', $external))->assertStatus(200)->assertSee('外部');
+        $redirectRes->assertRedirect(route('staff.index'));
     }
 
     /**
@@ -197,67 +302,35 @@ class StaffManagementTest extends TestCase
     }
 
     /**
-     * スタッフ詳細画面で基本情報・QRコード・名札PDFダウンロードリンクが表示され、不要情報や編集・削除リンクが非表示であること
+     * QRコードモーダル用JSONエンドポイントがQR画像・マイシフトURL・名札PDF/再発行URLを返すこと
      */
-    public function test_staff_show_displays_basic_info_qr_code_and_pdf_link_without_edit_delete_or_shift_sections(): void
+    public function test_qr_endpoint_returns_qr_data_uri_and_urls_and_respects_authorization(): void
     {
-        $this->actingAs($this->operator);
-
-        $staff = Staff::factory()->selfRegistered()->create([
+        $staff = Staff::factory()->create([
             'name' => '山田 太郎',
             'kana' => 'ヤマダ タロウ',
-            'affiliation' => '中央商店街振興会',
             'is_active' => true,
-            'last_accessed_at' => now()->setTime(9, 15),
         ]);
 
-        $response = $this->get(route('staff.index'));
-        $response->assertStatus(200);
-        $response->assertSee('山田 太郎');
-        // 一覧ヘッダー・テーブル・行操作の不要要素が削除されていること
-        $response->assertSee(route('staff.print-cards'));
-        $response->assertSee(route('staff.export-csv'));
-        $response->assertSee(route('staff.edit', $staff));
-        $response->assertSee('<form action="'.route('staff.destroy', $staff).'"', false);
-        $response->assertDontSee('CSV取込');
-        $response->assertDontSee('/staff/import-csv');
-        $response->assertDontSee('⚠️ 停止中（手動）');
-        $response->assertDontSee('⏳ 開始前');
-        $response->assertDontSee('⌛ 受付終了');
-        $response->assertDontSee(route('staff.print-card', $staff));
-        $response->assertDontSee('open-qr-btn');
-        $response->assertDontSee('id="qrModal"', false);
-        $response->assertDontSee('スタッフ区分');
+        // viewer も閲覧可
+        $viewerRes = $this->actingAs($this->viewer)->getJson(route('staff.qr', $staff));
+        $viewerRes->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('staff_id', $staff->id)
+            ->assertJsonPath('name', '山田 太郎')
+            ->assertJsonPath('shift_url', $staff->presenter()->myShiftUrl())
+            ->assertJsonPath('print_card_url', route('staff.print-card', $staff))
+            ->assertJsonPath('regenerate_token_url', route('staff.regenerate-token', $staff));
 
-        $showResponse = $this->get(route('staff.show', $staff));
-        $showResponse->assertStatus(200);
+        $this->assertStringStartsWith('data:image/png;base64,', (string) $viewerRes->json('qr_data_uri'));
 
-        // 基本情報・QRコード・名札PDF・マイシフトURLが表示されること
-        $showResponse->assertSee('基本情報');
-        $showResponse->assertSee("#{$staff->id}");
-        $showResponse->assertSee('山田 太郎');
-        $showResponse->assertSee('ヤマダ タロウ');
-        $showResponse->assertSee('稼働可能');
-        $showResponse->assertSee('09:15');
-        $showResponse->assertSee('data:image/png;base64,');
-        $showResponse->assertSee(route('staff.print-card', $staff));
-        $showResponse->assertSee('名札PDFをダウンロード');
-        $showResponse->assertSee($staff->presenter()->myShiftUrl());
-
-        // 削除対象セクション・所属情報・スタッフ区分・編集/削除リンクが表示されないこと
-        $showResponse->assertDontSee('スタッフ区分');
-        $showResponse->assertDontSee('所属団体・地域会等');
-        $showResponse->assertDontSee('中央商店街振興会');
-        $showResponse->assertDontSee('登録情報');
-        $showResponse->assertDontSee('タスク &amp; 運行別受付', false);
-        $showResponse->assertDontSee('担当タスク・運行シフト一覧');
-        $showResponse->assertDontSee(route('staff.edit', $staff));
-        $showResponse->assertDontSee('<form action="'.route('staff.destroy', $staff).'"', false);
-        $showResponse->assertDontSee('name="_method" value="DELETE"', false);
+        // 一覧HTMLにaccess_token生値が含まれないこと
+        $indexRes = $this->actingAs($this->operator)->get(route('staff.index'));
+        $indexRes->assertDontSee($staff->access_token);
     }
 
     /**
-     * 本部管理者がスタッフのアクセストークンを再生成できること
+     * 本部管理者がスタッフのアクセストークンを再生成できること（通常・JSON両方）
      */
     public function test_admin_can_regenerate_staff_access_token(): void
     {
@@ -267,20 +340,30 @@ class StaffManagementTest extends TestCase
             'access_token' => 'old-token-1234567890123456789012',
         ]);
 
-        $response = $this->post(route('staff.regenerate-token', $staff));
-        $response->assertRedirect(route('staff.show', $staff));
+        // JSON再発行（QRモーダル内即時更新）
+        $jsonRes = $this->postJson(route('staff.regenerate-token', $staff));
+        $jsonRes->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('reissue_count', 1)
+            ->assertJsonPath('is_reissued', true);
 
         $staff->refresh();
         $this->assertNotSame('old-token-1234567890123456789012', $staff->access_token);
         $this->assertSame(32, strlen($staff->access_token));
+        $this->assertSame($staff->presenter()->myShiftUrl(), $jsonRes->json('shift_url'));
+
+        // 通常POST再発行は一覧へリダイレクト
+        $redirectRes = $this->post(route('staff.regenerate-token', $staff));
+        $redirectRes->assertRedirect(route('staff.index'));
     }
 
     /**
-     * 未認証ユーザーはトークン再生成を実行できないこと
+     * 未認証ユーザーおよび閲覧専用ユーザーはトークン再生成を実行できないこと
      */
-    public function test_guest_cannot_regenerate_token(): void
+    public function test_guest_and_viewer_cannot_regenerate_token(): void
     {
         $staff = Staff::factory()->create();
         $this->post(route('staff.regenerate-token', $staff))->assertRedirect(route('login'));
+        $this->actingAs($this->viewer)->post(route('staff.regenerate-token', $staff))->assertStatus(403);
     }
 }
