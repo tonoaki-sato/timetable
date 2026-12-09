@@ -4,6 +4,8 @@ import { confirmDialog } from './utils/ui.js';
  * 出展・出店者マスター管理 JavaScript (CSP準拠・外部モジュール)
  */
 document.addEventListener('DOMContentLoaded', () => {
+    initVendorFilters();
+
     const detailModal = document.getElementById('modal-vendor-detail');
     const formModal = document.getElementById('modal-vendor-form');
     const formMutation = document.getElementById('form-vendor-mutation');
@@ -300,3 +302,64 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 });
+
+/**
+ * 絞り込みトグル・即時フリーワード検索（デバウンス自動送信）
+ */
+function initVendorFilters() {
+    const form = document.getElementById('vendor-filter-form');
+    if (!form) {
+        return;
+    }
+
+    const memberTypeInput = document.getElementById('vendor-filter-member-type');
+    const searchInput = document.getElementById('vendor-filter-search');
+    const memberTypeButtons = Array.from(document.querySelectorAll('.vendor-member-type-filter-btn'));
+
+    memberTypeButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const nextValue = btn.dataset.filterMemberType || '';
+            if (memberTypeInput) {
+                memberTypeInput.value = nextValue;
+            }
+            form.submit();
+        });
+    });
+
+    if (searchInput) {
+        let debounceTimer = null;
+        let isComposing = false;
+        let lastSubmittedValue = searchInput.value;
+
+        const submitIfChanged = () => {
+            if (searchInput.value === lastSubmittedValue) {
+                return;
+            }
+            lastSubmittedValue = searchInput.value;
+            form.submit();
+        };
+
+        searchInput.addEventListener('compositionstart', () => {
+            isComposing = true;
+        });
+
+        searchInput.addEventListener('compositionend', () => {
+            isComposing = false;
+            window.clearTimeout(debounceTimer);
+            debounceTimer = window.setTimeout(submitIfChanged, 350);
+        });
+
+        searchInput.addEventListener('input', () => {
+            if (isComposing) {
+                return;
+            }
+            window.clearTimeout(debounceTimer);
+            debounceTimer = window.setTimeout(submitIfChanged, 350);
+        });
+
+        searchInput.addEventListener('search', () => {
+            window.clearTimeout(debounceTimer);
+            submitIfChanged();
+        });
+    }
+}

@@ -784,4 +784,62 @@ class EquipmentManagementTest extends TestCase
             ->assertSessionHasErrors('equipment');
         $this->assertDatabaseHas('equipments', ['id' => $gozaEq->id]);
     }
+
+    /**
+     * トグル絞り込みUI・検索ボタン/表示件数セレクト削除・50件固定ページネーション・用途分類管理除外・テキスト表示および既存category保護を検証
+     */
+    public function test_toggle_filter_fixed_50_per_page_excludes_category_management_and_renders_plain_text(): void
+    {
+        $this->actingAs($this->operator);
+
+        $gozaTent = Equipment::factory()->rental()->create([
+            'name' => '保護対象テント',
+            'category' => EquipmentCategory::GozaTarpTent->value,
+            'checkout_rule' => 'leader_only',
+            'display_order' => 1,
+        ]);
+
+        for ($i = 1; $i <= 50; $i++) {
+            Equipment::factory()->committee()->create([
+                'name' => sprintf('備品テスト%02d', $i),
+                'display_order' => $i + 10,
+            ]);
+        }
+
+        $page1 = $this->get(route('equipments.index', ['per_page' => 20]));
+        $page1->assertStatus(200);
+        $page1->assertSee('data-filter-type=""', false);
+        $page1->assertSee('data-filter-type="committee"', false);
+        $page1->assertSee('data-filter-type="rental"', false);
+        $page1->assertSee('data-filter-type="personal"', false);
+        $page1->assertDontSee('name="per_page"', false);
+        $this->assertDoesNotMatchRegularExpression('/<button[^>]*type="submit"[^>]*>\s*検索\s*<\/button>/u', (string) $page1->getContent());
+        $page1->assertDontSee('id="equipment_category"', false);
+        $page1->assertDontSee('用途分類（規格分離）');
+
+        // 51件中1ページ目は50件表示され、2ページ目に残り1件が出ること
+        $page1->assertSee('全 <span class="font-bold text-slate-700">51</span> 件中', false);
+        $page1->assertSee('1〜50 件');
+        $page1->assertDontSee('備品テスト50');
+
+        // 区分と持ち出しルールがバッジクラスなしテキスト表示であること
+        $page1->assertSee('<td class="px-4 py-2.5 whitespace-nowrap text-slate-700 font-medium">', false);
+        $page1->assertSee('🏢 提携レンタル');
+        $page1->assertSee('👑</span> <span>班長限定</span>', false);
+
+        $page2 = $this->get(route('equipments.index', ['page' => 2]));
+        $page2->assertStatus(200);
+        $page2->assertSee('51〜51 件');
+        $page2->assertSee('備品テスト50');
+
+        // 画面フォーム経由（category未送信）で更新しても既存レコードの内部categoryが維持されること
+        $this->put(route('equipments.update', $gozaTent), [
+            'name' => '保護対象テント改',
+            'type' => 'rental',
+            'checkout_rule' => 'leader_only',
+            'unit' => '張',
+        ])->assertRedirect(route('equipments.index'));
+
+        $this->assertSame(EquipmentCategory::GozaTarpTent->value, $gozaTent->fresh()->category);
+    }
 }

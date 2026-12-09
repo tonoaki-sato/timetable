@@ -25,7 +25,6 @@ function initSiteBaseMapDetailModal() {
     const svgPathEl = document.getElementById('detail-base-map-svg-path');
     const pdfLinkEl = document.getElementById('detail-base-map-pdf-link');
     const pdfNoneEl = document.getElementById('detail-base-map-pdf-none');
-    const usageEl = document.getElementById('detail-base-map-usage');
     const notesEl = document.getElementById('detail-base-map-notes');
 
     const closeModal = () => {
@@ -86,12 +85,6 @@ function initSiteBaseMapDetailModal() {
                 pdfLinkEl.classList.add('hidden');
                 pdfNoneEl.classList.remove('hidden');
             }
-        }
-
-        if (usageEl) {
-            const ttCount = Number(payload.timetables_count ?? 0);
-            const pCount = Number(payload.placements_count ?? 0);
-            usageEl.textContent = `${ttCount} 日程 / ${pCount} 配置`;
         }
 
         if (notesEl) {

@@ -32,6 +32,16 @@ class VendorService
     }
 
     /**
+     * 会員区分ごとの登録件数を取得
+     *
+     * @return array{all: int, member: int, general: int}
+     */
+    public function getCountsByMemberType(): array
+    {
+        return $this->vendorRepository->getCountsByMemberType();
+    }
+
+    /**
      * 相性設定・評価用セレクトデータを取得
      *
      * @return array{editions: Collection<int, FestivalEdition>, allVendors: Collection<int, Vendor>}

@@ -86,8 +86,11 @@ class SiteBaseMapMasterTest extends TestCase
             ->assertSee('標準商店街平面図')
             ->assertSee('旧版平面図')
             ->assertSee('デフォルト')
-            ->assertSee('1日程')
-            ->assertSee('1配置')
+            ->assertDontSee('>利用状況</th>', false)
+            ->assertDontSee('1日程')
+            ->assertDontSee('1配置')
+            ->assertDontSee('id="detail-base-map-usage"', false)
+            ->assertSee('table-fixed', false)
             ->assertSee('id="modal-site-base-map-detail"', false)
             ->assertSee('id="modal-site-base-map-form"', false)
             ->assertSee('id="btn-open-create-site-base-map"', false);

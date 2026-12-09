@@ -63,16 +63,6 @@ class VendorRepository implements VendorRepositoryInterface
             $query->where('member_type', $filter->memberType);
         }
 
-        if ($filter->watchlisted === '1') {
-            $query->where('is_watchlisted', true);
-        } elseif ($filter->watchlisted === '0') {
-            $query->where('is_watchlisted', false);
-        }
-
-        if ($filter->roadside === '1') {
-            $query->where('is_roadside', true);
-        }
-
         if ($filter->contactMethod !== null) {
             $query->where('contact_method', $filter->contactMethod);
         }
@@ -89,6 +79,28 @@ class VendorRepository implements VendorRepositoryInterface
             ->orderBy('id', 'asc')
             ->paginate($filter->perPage)
             ->withQueryString();
+    }
+
+    /**
+     * 会員区分ごとの登録件数を取得
+     *
+     * @return array{all: int, member: int, general: int}
+     */
+    public function getCountsByMemberType(): array
+    {
+        $counts = Vendor::query()
+            ->selectRaw('member_type, COUNT(*) as aggregate_count')
+            ->groupBy('member_type')
+            ->pluck('aggregate_count', 'member_type');
+
+        $member = (int) ($counts['member'] ?? 0);
+        $general = (int) ($counts['general'] ?? 0);
+
+        return [
+            'all' => (int) $counts->sum(),
+            'member' => $member,
+            'general' => $general,
+        ];
     }
 
     /**

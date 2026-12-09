@@ -92,8 +92,9 @@ class LayoutAreaMasterTest extends TestCase
             ->assertSee('長島駐車場（旧北川駐車場）')
             ->assertSee('旧キッズ広場')
             ->assertSee('無効')
-            ->assertSee('2日程')
-            ->assertSee('2配置')
+            ->assertDontSee('>利用状況</th>', false)
+            ->assertDontSee('2日程')
+            ->assertDontSee('2配置')
             ->assertSee('🔒 使用中')
             ->assertSee('id="modal-layout-area-detail"', false)
             ->assertSee('id="modal-layout-area-form"', false)
@@ -226,7 +227,7 @@ class LayoutAreaMasterTest extends TestCase
         $res->assertOk()->assertJson(['success' => true]);
 
         $updateCount = collect($queries)
-            ->filter(fn(array $q): bool => str_starts_with(strtoupper(trim($q['query'])), 'UPDATE'))
+            ->filter(fn (array $q): bool => str_starts_with(strtoupper(trim($q['query'])), 'UPDATE'))
             ->count();
         $this->assertSame(1, $updateCount);
 

@@ -2,10 +2,70 @@
  * 機材・備品管理スクリプト (CSP準拠・外部JavaScriptモジュール)
  */
 document.addEventListener('DOMContentLoaded', () => {
+    initEquipmentFilters();
     initEquipmentDetailModal();
     initEquipmentFormModal();
     initEquipmentDragAndDropReorder();
 });
+
+/**
+ * 0. 区分トグル・即時フリーワード検索（デバウンス自動送信）
+ */
+function initEquipmentFilters() {
+    const form = document.getElementById('equipment-filter-form');
+    if (!form) return;
+
+    const typeInput = document.getElementById('equipment-filter-type');
+    const searchInput = document.getElementById('equipment-filter-search');
+    const typeButtons = Array.from(document.querySelectorAll('.equipment-type-filter-btn'));
+
+    typeButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const nextValue = btn.dataset.filterType || '';
+            if (typeInput) {
+                typeInput.value = nextValue;
+            }
+            form.submit();
+        });
+    });
+
+    if (searchInput) {
+        let debounceTimer = null;
+        let isComposing = false;
+        let lastSubmittedValue = searchInput.value;
+
+        const submitIfChanged = () => {
+            if (searchInput.value === lastSubmittedValue) {
+                return;
+            }
+            lastSubmittedValue = searchInput.value;
+            form.submit();
+        };
+
+        searchInput.addEventListener('compositionstart', () => {
+            isComposing = true;
+        });
+
+        searchInput.addEventListener('compositionend', () => {
+            isComposing = false;
+            window.clearTimeout(debounceTimer);
+            debounceTimer = window.setTimeout(submitIfChanged, 350);
+        });
+
+        searchInput.addEventListener('input', () => {
+            if (isComposing) {
+                return;
+            }
+            window.clearTimeout(debounceTimer);
+            debounceTimer = window.setTimeout(submitIfChanged, 350);
+        });
+
+        searchInput.addEventListener('search', () => {
+            window.clearTimeout(debounceTimer);
+            submitIfChanged();
+        });
+    }
+}
 
 /**
  * 1. 閲覧専用詳細モーダル (#modal-equipment-detail)
@@ -176,7 +236,6 @@ function initEquipmentFormModal() {
 
     const nameInput = document.getElementById('equipment_name');
     const codeInput = document.getElementById('equipment_code');
-    const categorySelect = document.getElementById('equipment_category');
     const specInput = document.getElementById('equipment_specification');
     const typeSelect = document.getElementById('equipment_type');
     const unitInput = document.getElementById('equipment_unit');
@@ -262,7 +321,6 @@ function initEquipmentFormModal() {
 
             if (nameInput) nameInput.value = '';
             if (codeInput) codeInput.value = '';
-            if (categorySelect) categorySelect.value = 'other';
             if (specInput) specInput.value = '';
             if (typeSelect) typeSelect.value = 'committee';
             if (unitInput) unitInput.value = '個';
@@ -302,7 +360,6 @@ function initEquipmentFormModal() {
             const equipmentType = payload.type || 'committee';
             if (nameInput) nameInput.value = payload.name || '';
             if (codeInput) codeInput.value = payload.code || '';
-            if (categorySelect) categorySelect.value = payload.category || 'other';
             if (specInput) specInput.value = payload.specification || '';
             if (typeSelect) typeSelect.value = equipmentType;
             if (unitInput) unitInput.value = payload.unit || '個';

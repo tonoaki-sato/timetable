@@ -22,7 +22,7 @@ class EquipmentService
      *
      * @return array<string, mixed>
      */
-    public function getIndexViewData(EquipmentFilterDTO $filter, int $perPage = 20): array
+    public function getIndexViewData(EquipmentFilterDTO $filter, int $perPage = EquipmentFilterDTO::PER_PAGE): array
     {
         $equipments = $this->equipmentRepository->getPaginated($filter, $perPage);
         $counts = $this->equipmentRepository->getCountsByType();

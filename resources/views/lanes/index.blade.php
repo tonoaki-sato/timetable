@@ -43,48 +43,6 @@
 
     <div id="lane-reorder-feedback" class="hidden px-3 py-2 rounded-xl text-xs font-bold border"></div>
 
-    <!-- KPI サマリーカード -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-                <span class="w-9 h-9 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-base">🏷️</span>
-                <div>
-                    <div class="text-[11px] font-bold text-slate-500">全登録マスター</div>
-                    <div class="text-xs text-slate-400">全稼働区分合計</div>
-                </div>
-            </div>
-            <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 border border-slate-200 text-xs font-mono font-bold">
-                {{ $lanes->count() }}件
-            </span>
-        </div>
-
-        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-                <span class="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-200 flex items-center justify-center text-base">🗓️</span>
-                <div>
-                    <div class="text-[11px] font-bold text-indigo-700">終日担当</div>
-                    <div class="text-xs text-slate-400">拠点運営・巡回・親班可</div>
-                </div>
-            </div>
-            <span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-mono font-bold">
-                {{ $fullDayLanes->count() }}件
-            </span>
-        </div>
-
-        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-                <span class="w-9 h-9 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center text-base">⏱️</span>
-                <div>
-                    <div class="text-[11px] font-bold text-amber-700">個別時間帯担当</div>
-                    <div class="text-xs text-slate-400">設置・撤去・清掃等のスポット役割</div>
-                </div>
-            </div>
-            <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-xs font-mono font-bold">
-                {{ $timeSlotLanes->count() }}件
-            </span>
-        </div>
-    </div>
-
     <!-- 表示フィルターバー -->
     <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-2xs flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex flex-wrap items-center gap-2">
@@ -134,7 +92,6 @@
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap w-20">順</th>
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap">班名・役割名</th>
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap">稼働区分</th>
-                        <th scope="col" class="px-4 py-2.5 whitespace-nowrap">バッジ</th>
                         <th scope="col" class="px-4 py-2.5">標準役割概要</th>
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap text-right">操作</th>
                     </tr>
@@ -151,7 +108,7 @@
                             @can('update', App\Models\Lane::class) draggable="true" @endcan
                             class="lane-master-row hover:bg-slate-50/70 transition {{ !$lane->is_active ? 'bg-slate-50/60 opacity-75' : '' }}">
                             <!-- 1. 表示順 -->
-                            <td class="px-4 py-3 whitespace-nowrap">
+                            <td class="px-4 py-2.5 whitespace-nowrap">
                                 <div class="flex items-center space-x-1.5">
                                     @can('update', App\Models\Lane::class)
                                         <span class="drag-handle cursor-grab active:cursor-grabbing text-slate-400 hover:text-indigo-600 select-none text-sm" title="ドラッグして並び替え">⋮⋮</span>
@@ -161,8 +118,9 @@
                             </td>
 
                             <!-- 2. 班名・役割名（閲覧専用詳細モーダル起動） -->
-                            <td class="px-4 py-3 whitespace-nowrap">
+                            <td class="px-4 py-2.5 whitespace-nowrap">
                                 <div class="flex items-center space-x-1.5">
+                                    <span class="shrink-0" aria-hidden="true">{{ $lane->presenter()->iconLabel() }}</span>
                                     <button type="button"
                                         class="btn-view-lane font-bold text-slate-800 hover:text-indigo-600 hover:underline transition cursor-pointer text-left"
                                         data-lane="{{ $payloadJson }}"
@@ -183,23 +141,13 @@
                             </td>
 
                             <!-- 3. 稼働区分 -->
-                            <td class="px-4 py-3 whitespace-nowrap">
-                                <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-[11px] font-bold border {{ $lane->presenter()->laneTypeBadgeClasses() }}">
-                                    <span>{{ $lane->presenter()->laneTypeIcon() }}</span>
-                                    <span>{{ $lane->presenter()->laneTypeShortLabel() }}</span>
-                                </span>
+                            <td class="px-4 py-2.5 whitespace-nowrap text-slate-700 font-medium">
+                                <span>{{ $lane->presenter()->laneTypeIcon() }}</span>
+                                <span>{{ $lane->presenter()->laneTypeShortLabel() }}</span>
                             </td>
 
-                            <!-- 4. バッジ -->
-                            <td class="px-4 py-3 whitespace-nowrap">
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold border {{ $lane->presenter()->colorClasses()['badge'] }}">
-                                    <span class="mr-1 shrink-0">{{ $lane->presenter()->iconLabel() }}</span>
-                                    <span>{{ $lane->name }}</span>
-                                </span>
-                            </td>
-
-                            <!-- 5. 標準役割概要 -->
-                            <td class="px-4 py-3 text-slate-600 max-w-md">
+                            <!-- 4. 標準役割概要 -->
+                            <td class="px-4 py-2.5 text-slate-600 max-w-md">
                                 @if($lane->description)
                                     <span class="line-clamp-2" title="{{ $lane->description }}">{{ $lane->description }}</span>
                                 @else
@@ -207,8 +155,8 @@
                                 @endif
                             </td>
 
-                            <!-- 6. 操作 -->
-                            <td class="px-4 py-3 whitespace-nowrap text-right">
+                            <!-- 5. 操作 -->
+                            <td class="px-4 py-2.5 whitespace-nowrap text-right">
                                 <div class="inline-flex items-center justify-end space-x-1.5">
                                     @can('update', $lane)
                                         <button type="button"
@@ -240,7 +188,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6">
+                            <td colspan="5">
                                 <x-ui.empty-state
                                     icon="🏷️"
                                     title="担当班マスターがまだ登録されていません"

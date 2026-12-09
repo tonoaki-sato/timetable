@@ -297,4 +297,64 @@ class VendorManagementTest extends TestCase
         $viewerRes->assertDontSee('要声掛け対象');
         $viewerRes->assertDontSee('過去にトラブルあり');
     }
+
+    /**
+     * トグル絞り込みUI・検索ボタン/表示件数セレクト削除・50件固定ページネーション・メール可時のメールアドレス表示を検証
+     */
+    public function test_toggle_filter_ui_fixed_50_per_page_and_email_display_when_contact_method_is_email(): void
+    {
+        Vendor::factory()->create([
+            'name' => 'メール連絡出店者',
+            'member_type' => GozaMemberType::Member->value,
+            'contact_method' => GozaContactMethod::Email->value,
+            'email' => 'contact-email@example.com',
+            'contact' => '090-1111-0001',
+        ]);
+
+        Vendor::factory()->create([
+            'name' => '電話連絡出店者',
+            'member_type' => GozaMemberType::General->value,
+            'contact_method' => GozaContactMethod::PhoneOnly->value,
+            'email' => 'hidden-phone@example.com',
+            'contact' => '090-2222-0002',
+        ]);
+
+        for ($i = 1; $i <= 49; $i++) {
+            Vendor::factory()->create(['name' => sprintf('ダミー店舗%02d', $i)]);
+        }
+
+        $page1 = $this->actingAs($this->user)->get(route('vendors.index', ['per_page' => 15]));
+        $page1->assertStatus(200);
+        $page1->assertSee('data-filter-member-type=""', false);
+        $page1->assertSee('data-filter-member-type="member"', false);
+        $page1->assertSee('data-filter-member-type="general"', false);
+        $page1->assertDontSee('name="roadside"', false);
+        $page1->assertDontSee('name="watchlisted"', false);
+        $page1->assertDontSee('name="per_page"', false);
+        $this->assertDoesNotMatchRegularExpression('/<button[^>]*type="submit"[^>]*>\s*検索\s*<\/button>/u', (string) $page1->getContent());
+
+        // 51件中1ページ目は50件表示され、2ページ目に残り1件が出ること（詳細モーダル内の全店舗セレクトではなくテーブル本体を検証）
+        $page1->assertSee('全 <span class="font-bold text-slate-700">51</span> 件中', false);
+        $page1->assertSee('1〜50 件');
+        $page1->assertSee('✉️ contact-email@example.com');
+        $page1->assertSee('📞 090-2222-0002');
+        $page1->assertDontSee('✉️ hidden-phone@example.com');
+        preg_match('/<tbody[^>]*>(.*?)<\/tbody>/s', (string) $page1->getContent(), $tbodyMatches);
+        $this->assertNotEmpty($tbodyMatches[1] ?? '');
+        $this->assertStringContainsString('ダミー店舗48', $tbodyMatches[1]);
+        $this->assertStringNotContainsString('ダミー店舗49', $tbodyMatches[1]);
+
+        $page2 = $this->actingAs($this->user)->get(route('vendors.index', ['page' => 2]));
+        $page2->assertStatus(200);
+        $page2->assertSee('51〜51 件');
+        $page2->assertSee('ダミー店舗49');
+
+        // 区分トグル絞り込み（テーブル本体のみ検証）
+        $memberOnly = $this->actingAs($this->user)->get(route('vendors.index', ['member_type' => 'member']));
+        $memberOnly->assertStatus(200);
+        preg_match('/<tbody[^>]*>(.*?)<\/tbody>/s', (string) $memberOnly->getContent(), $memberTbodyMatches);
+        $this->assertNotEmpty($memberTbodyMatches[1] ?? '');
+        $this->assertStringContainsString('メール連絡出店者', $memberTbodyMatches[1]);
+        $this->assertStringNotContainsString('電話連絡出店者', $memberTbodyMatches[1]);
+    }
 }

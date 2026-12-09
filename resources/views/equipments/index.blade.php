@@ -43,62 +43,66 @@
 
     <x-ui.validation-errors title="CSV取り込みまたは入力内容にエラーがあります。" />
 
-    <!-- 2. 検索・絞り込みフィルターバー -->
-    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 shadow-2xs space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2.5">
-            <!-- 区分フィルター -->
-            <div class="flex items-center space-x-1.5 overflow-x-auto scrollbar-none flex-nowrap py-0.5">
-                <span class="text-xs font-bold text-slate-500 mr-1 whitespace-nowrap shrink-0">区分:</span>
-                <a href="{{ route('equipments.index', array_filter(['keyword' => $keyword, 'sort' => request('sort'), 'direction' => request('direction'), 'per_page' => request('per_page')])) }}"
-                   class="px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition {{ !$typeFilter ? 'bg-indigo-600 text-white shadow-2xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200' }}">
-                    すべて ({{ $totalCount }})
-                </a>
-                <a href="{{ route('equipments.index', array_filter(['type' => 'committee', 'keyword' => $keyword, 'sort' => request('sort'), 'direction' => request('direction'), 'per_page' => request('per_page')])) }}"
-                   class="px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition {{ $typeFilter === 'committee' ? 'bg-emerald-600 text-white shadow-2xs' : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200' }}">
-                    🏛️ 実行委員会 ({{ $committeeCount }})
-                </a>
-                <a href="{{ route('equipments.index', array_filter(['type' => 'rental', 'keyword' => $keyword, 'sort' => request('sort'), 'direction' => request('direction'), 'per_page' => request('per_page')])) }}"
-                   class="px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition {{ $typeFilter === 'rental' ? 'bg-sky-600 text-white shadow-2xs' : 'bg-sky-50 text-sky-800 hover:bg-sky-100 border border-sky-200' }}">
-                    🏢 イベント会社 ({{ $rentalCount }})
-                </a>
-                <a href="{{ route('equipments.index', array_filter(['type' => 'personal', 'keyword' => $keyword, 'sort' => request('sort'), 'direction' => request('direction'), 'per_page' => request('per_page')])) }}"
-                   class="px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition {{ $typeFilter === 'personal' ? 'bg-amber-600 text-white shadow-2xs' : 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200' }}">
-                    🎒 私物 ({{ $personalCount }})
-                </a>
-            </div>
+    <!-- 2. 検索・トグル絞り込みバー -->
+    @php
+        $activeType = $typeFilter ?? '';
+    @endphp
+    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-2xs">
+        <form id="equipment-filter-form" method="GET" action="{{ route('equipments.index') }}" class="space-y-2.5">
+            <input type="hidden" name="type" id="equipment-filter-type" value="{{ $activeType }}">
+            @if(request('sort'))
+                <input type="hidden" name="sort" value="{{ request('sort') }}">
+            @endif
+            @if(request('direction'))
+                <input type="hidden" name="direction" value="{{ request('direction') }}">
+            @endif
 
-            <!-- キーワード検索フォーム -->
-            <form method="GET" action="{{ route('equipments.index') }}" class="flex items-center space-x-2 flex-wrap gap-2">
-                @if($typeFilter)
-                    <input type="hidden" name="type" value="{{ $typeFilter }}">
-                @endif
-                @if(request('sort'))
-                    <input type="hidden" name="sort" value="{{ request('sort') }}">
-                @endif
-                @if(request('direction'))
-                    <input type="hidden" name="direction" value="{{ request('direction') }}">
-                @endif
-
-                <!-- キーワード入力 -->
-                <div class="relative">
-                    <input type="text" name="keyword" value="{{ $keyword }}" placeholder="品名・規格・保管場所・備考検索..."
-                           class="pl-8 pr-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-48 sm:w-60">
-                    <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs">🔍</span>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="relative flex-1 max-w-md">
+                    <label for="equipment-filter-search" class="sr-only">フリーワード検索</label>
+                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">🔍</span>
+                    <input type="search"
+                        id="equipment-filter-search"
+                        name="keyword"
+                        value="{{ $keyword ?? '' }}"
+                        placeholder="品名・規格・保管場所・備考検索..."
+                        class="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                 </div>
 
-                <button type="submit" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition cursor-pointer">
-                    検索
+                <div class="text-[11px] text-slate-500 font-mono shrink-0">
+                    全 <span class="font-bold text-slate-700">{{ $equipments->total() }}</span> 件中
+                    {{ $equipments->firstItem() ?? 0 }}〜{{ $equipments->lastItem() ?? 0 }} 件
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5 text-xs pt-2 border-t border-slate-200/70" role="group" aria-label="区分で絞り込み">
+                <span class="text-[11px] font-bold text-slate-600 mr-0.5">区分:</span>
+                <button type="button"
+                    data-filter-type=""
+                    aria-pressed="{{ $activeType === '' ? 'true' : 'false' }}"
+                    class="equipment-type-filter-btn px-2.5 py-1 rounded-lg font-bold border transition cursor-pointer {{ $activeType === '' ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-indigo-50' }}">
+                    すべて（{{ $totalCount }}）
                 </button>
-
-                @if($typeFilter || $keyword)
-                    <a href="{{ route('equipments.index') }}" class="px-2.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-600 rounded-lg text-xs font-medium transition">
-                        クリア
-                    </a>
-                @endif
-
-                <x-ui.per-page-select :options="[20, 50, 100]" :default="20" />
-            </form>
-        </div>
+                <button type="button"
+                    data-filter-type="committee"
+                    aria-pressed="{{ $activeType === 'committee' ? 'true' : 'false' }}"
+                    class="equipment-type-filter-btn px-2.5 py-1 rounded-lg font-bold border transition cursor-pointer {{ $activeType === 'committee' ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-indigo-50' }}">
+                    🏛️ 実行委員会（{{ $committeeCount }}）
+                </button>
+                <button type="button"
+                    data-filter-type="rental"
+                    aria-pressed="{{ $activeType === 'rental' ? 'true' : 'false' }}"
+                    class="equipment-type-filter-btn px-2.5 py-1 rounded-lg font-bold border transition cursor-pointer {{ $activeType === 'rental' ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-indigo-50' }}">
+                    🏢 イベント会社（{{ $rentalCount }}）
+                </button>
+                <button type="button"
+                    data-filter-type="personal"
+                    aria-pressed="{{ $activeType === 'personal' ? 'true' : 'false' }}"
+                    class="equipment-type-filter-btn px-2.5 py-1 rounded-lg font-bold border transition cursor-pointer {{ $activeType === 'personal' ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-indigo-50' }}">
+                    🎒 私物（{{ $personalCount }}）
+                </button>
+            </div>
+        </form>
     </div>
 
     <!-- 3. 備品一覧テーブル（ドラッグ＆ドロップ対応） -->
@@ -110,7 +114,7 @@
                         <x-ui.sortable-th column="name" label="備品名" defaultSort="display_order" class="px-4 py-2.5" />
                         <x-ui.sortable-th column="type" label="区分" defaultSort="display_order" class="px-4 py-2.5" />
                         <x-ui.sortable-th column="checkout_rule" label="持ち出しルール" defaultSort="display_order" class="px-4 py-2.5" />
-                        <x-ui.sortable-th column="unit" label="単位 / 参考単価" defaultSort="display_order" class="px-4 py-2.5" />
+                        <x-ui.sortable-th column="unit" label="単位 / 参考単価(税抜)" defaultSort="display_order" class="px-4 py-2.5" />
                         <x-ui.sortable-th column="storage_location_id" label="定常保管場所 / 調達" defaultSort="display_order" class="px-4 py-2.5" />
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap text-right">操作</th>
                     </tr>
@@ -125,52 +129,38 @@
                         <tr data-equipment-id="{{ $item->id }}" draggable="true"
                             class="hover:bg-slate-50/80 transition cursor-default">
                             <!-- 備品名（詳細モーダル起動） -->
-                            <td class="px-4 py-3 whitespace-nowrap">
-                                <div class="flex items-center space-x-2">
-                                    <span class="cursor-grab active:cursor-grabbing text-slate-400 hover:text-indigo-600 px-1 select-none font-bold text-sm" title="ドラッグして並び替え">⋮⋮</span>
-                                    <div class="flex flex-col">
-                                        <button type="button"
-                                            class="btn-view-equipment font-bold text-slate-800 hover:text-indigo-600 hover:underline transition cursor-pointer text-left"
-                                            data-equipment="{{ $modalPayloadJson }}"
-                                            title="クリックして詳細を表示">
-                                            {{ $item->name }}
-                                        </button>
-                                        <div class="flex flex-wrap items-center gap-1 mt-0.5">
-                                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold border {{ $item->category_enum->badgeClasses() }}">
-                                                {{ $item->category_enum->shortLabel() }}
-                                            </span>
-                                            @if($item->specification)
-                                                <span class="text-[11px] font-mono text-slate-500">{{ $item->specification }}</span>
-                                            @endif
-                                        </div>
-                                    </div>
+                            <td class="px-4 py-2.5 whitespace-nowrap">
+                                <div class="flex items-center space-x-2 whitespace-nowrap">
+                                    <span class="cursor-grab active:cursor-grabbing text-slate-400 hover:text-indigo-600 px-1 select-none font-bold text-sm shrink-0" title="ドラッグして並び替え">⋮⋮</span>
+                                    <button type="button"
+                                        class="btn-view-equipment font-bold text-slate-800 hover:text-indigo-600 hover:underline transition cursor-pointer text-left truncate max-w-[260px]"
+                                        data-equipment="{{ $modalPayloadJson }}"
+                                        title="{{ $item->name }}">
+                                        {{ $item->name }}
+                                    </button>
+                                    @if($item->specification)
+                                        <span class="text-[11px] font-mono text-slate-500 shrink-0">{{ $item->specification }}</span>
+                                    @endif
                                 </div>
                             </td>
 
                             <!-- 区分 -->
-                            <td class="px-4 py-3 whitespace-nowrap">
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border {{ $item->type_enum->badgeClasses() }}">
-                                    {{ $item->type_enum->icon() }} {{ $item->type_enum->shortLabel() }}
-                                </span>
+                            <td class="px-4 py-2.5 whitespace-nowrap text-slate-700 font-medium">
+                                {{ $item->type_enum->icon() }} {{ $item->type_enum->shortLabel() }}
                             </td>
 
                             <!-- 持ち出しルール -->
-                            <td class="px-4 py-3 whitespace-nowrap">
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border {{ $item->checkout_rule_enum->badgeClasses() }}">
-                                    @if($item->checkout_rule_enum->icon())
-                                        <span class="mr-1">{{ $item->checkout_rule_enum->icon() }}</span>
-                                    @endif
-                                    <span>{{ $item->checkout_rule_enum->shortLabel() }}</span>
-                                </span>
+                            <td class="px-4 py-2.5 whitespace-nowrap text-slate-700 font-medium">
+                                @if($item->checkout_rule_enum->icon())<span>{{ $item->checkout_rule_enum->icon() }}</span> @endif<span>{{ $item->checkout_rule_enum->shortLabel() }}</span>
                             </td>
 
                             <!-- 単位 / レンタル参考単価 -->
-                            <td class="px-4 py-3 whitespace-nowrap">
+                            <td class="px-4 py-2.5 whitespace-nowrap">
                                 @if($item->isRental())
                                     @if($item->presenter()->formattedRentalUnitPrice())
-                                        <div class="font-bold font-mono text-sky-800 text-xs">{{ $item->presenter()->formattedRentalUnitPrice() }} <span class="text-[10px] font-sans font-normal text-slate-500">(税抜)</span></div>
+                                        <span class="font-bold font-mono text-sky-800 text-xs">{{ $item->presenter()->formattedRentalUnitPrice() }}</span>
                                         @if($item->presenter()->latestRentalPriceRevisedAt())
-                                            <div class="text-[10px] font-mono text-slate-400">改定 {{ $item->presenter()->latestRentalPriceRevisedAt() }}</div>
+                                            <span class="text-[10px] font-mono text-slate-400 ml-1">({{ $item->presenter()->latestRentalPriceRevisedAt() }})</span>
                                         @endif
                                     @else
                                         <span class="text-slate-400">単価未設定</span>
@@ -182,13 +172,13 @@
                             </td>
 
                             <!-- 保管場所 / 調達区分 -->
-                            <td class="px-4 py-3 whitespace-nowrap">
+                            <td class="px-4 py-2.5 whitespace-nowrap">
                                 @if($item->isRental())
                                     <span class="text-slate-700 font-medium">
                                         🏢 イベント会社手配
                                     </span>
                                 @elseif($item->storageLocation)
-                                    <div class="font-medium text-slate-800 flex items-center space-x-1">
+                                    <span class="font-medium text-slate-800 inline-flex items-center space-x-1">
                                         <span class="text-slate-400">📍</span>
                                         <span>{{ $item->storageLocation->name }}</span>
                                         @if(!$item->storageLocation->is_active)
@@ -196,12 +186,12 @@
                                                 無効
                                             </span>
                                         @endif
-                                    </div>
+                                    </span>
                                 @elseif($item->isPersonal())
-                                    <div class="font-medium text-slate-700 flex items-center space-x-1">
+                                    <span class="font-medium text-slate-700 inline-flex items-center space-x-1">
                                         <span>🏠</span>
                                         <span>個人保管（持ち込み）</span>
-                                    </div>
+                                    </span>
                                 @else
                                     <span class="text-slate-400">未指定</span>
                                 @endif
@@ -393,8 +383,8 @@
                         </div>
                     </div>
 
-                    <!-- 行2: 規格・寸法 & 用途分類・管理コード -->
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                    <!-- 行2: 資材管理コード & 規格・寸法 -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                         <div>
                             <label for="equipment_code" class="block font-bold text-slate-700 mb-1">
                                 資材管理コード
@@ -402,19 +392,6 @@
                             <input type="text" id="equipment_code" name="code" value="{{ old('code') }}" maxlength="40"
                                 placeholder="例: goza_tarp_tent"
                                 class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                        </div>
-                        <div>
-                            <label for="equipment_category" class="block font-bold text-slate-700 mb-1">
-                                用途分類（規格分離）
-                            </label>
-                            <select id="equipment_category" name="category"
-                                class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                                @foreach(\App\Enums\EquipmentCategory::cases() as $catCase)
-                                    <option value="{{ $catCase->value }}" {{ old('category', 'other') === $catCase->value ? 'selected' : '' }}>
-                                        {{ $catCase->label() }}
-                                    </option>
-                                @endforeach
-                            </select>
                         </div>
                         <div>
                             <label for="equipment_specification" class="block font-bold text-slate-700 mb-1">

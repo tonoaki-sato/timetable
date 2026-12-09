@@ -34,6 +34,13 @@ interface VendorRepositoryInterface
     public function paginate(VendorFilterDTO $filter): LengthAwarePaginator;
 
     /**
+     * 会員区分ごとの登録件数を取得
+     *
+     * @return array{all: int, member: int, general: int}
+     */
+    public function getCountsByMemberType(): array;
+
+    /**
      * グローバル検索用のクイック検索
      *
      * @return Collection<int, Vendor>
