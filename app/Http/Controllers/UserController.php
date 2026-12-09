@@ -6,7 +6,6 @@ use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
 use App\Models\User;
 use App\Services\UserService;
-use App\Support\TableQueryOptions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -24,27 +23,15 @@ class UserController extends Controller
     {
         $this->authorize('viewAny', User::class);
 
-        $perPage = TableQueryOptions::resolvePerPage($request->query('per_page'), 15, [15, 30, 50, 100]);
-        $users = $this->userService->paginateFiltered(
-            $request->input('search'),
-            $request->input('role'),
-            $request->filled('status') ? $request->boolean('status') : null,
-            $perPage,
-            $request->filled('sort') ? (string) $request->query('sort') : null,
-            $request->filled('direction') ? (string) $request->query('direction') : null,
+        $viewData = $this->userService->getIndexViewData(
+            search: $request->filled('search') ? (string) $request->input('search') : null,
+            role: $request->filled('role') ? (string) $request->input('role') : null,
+            status: $request->has('status') && $request->input('status') !== '' ? (string) $request->input('status') : null,
+            sort: $request->filled('sort') ? (string) $request->query('sort') : null,
+            direction: $request->filled('direction') ? (string) $request->query('direction') : null,
         );
 
-        return view('users.index', compact('users'));
-    }
-
-    /**
-     * ユーザー新規登録画面の表示（admin専用）
-     */
-    public function create(): View
-    {
-        $this->authorize('create', User::class);
-
-        return view('users.create');
+        return view('users.index', $viewData);
     }
 
     /**
@@ -63,26 +50,6 @@ class UserController extends Controller
     }
 
     /**
-     * ユーザー詳細画面の表示（admin, operator, または本人）
-     */
-    public function show(User $user): View
-    {
-        $this->authorize('view', $user);
-
-        return view('users.show', compact('user'));
-    }
-
-    /**
-     * ユーザー編集画面の表示（admin または本人）
-     */
-    public function edit(User $user): View
-    {
-        $this->authorize('update', $user);
-
-        return view('users.edit', compact('user'));
-    }
-
-    /**
      * ユーザー情報更新処理（admin または本人）
      */
     public function update(UpdateUserRequest $request, User $user): RedirectResponse
@@ -97,15 +64,15 @@ class UserController extends Controller
             $request->boolean('is_active')
         );
 
-        return redirect()->route('users.show', $user)->with('success', 'ユーザー情報を更新しました。');
+        return redirect()->route('users.index')->with('success', 'ユーザー情報を更新しました。');
     }
 
     /**
-     * 自身のプロフィール画面へのリダイレクト
+     * 自身のプロフィール詳細モーダル表示へのリダイレクト
      */
     public function profile(Request $request): RedirectResponse
     {
-        return redirect()->route('users.show', $request->user());
+        return redirect()->route('users.index', ['detail' => $request->user()->id]);
     }
 
     /**

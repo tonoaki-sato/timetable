@@ -370,7 +370,6 @@ class TimetableMatrixPdfDownloadTest extends TestCase
             'target_date' => '2026-10-11',
             'start_time' => '07:00:00',
             'end_time' => '19:30:00',
-            'status' => 'active',
         ]);
 
         $response = $this->get(route('timetable.index', ['timetable_id' => $timetable->id]));

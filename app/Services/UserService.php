@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Enums\UserRole;
 use App\Models\User;
 use App\Repositories\Contracts\UserRepositoryInterface;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use App\Support\TableQueryOptions;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Hash;
 
 class UserService
@@ -14,17 +16,63 @@ class UserService
     ) {}
 
     /**
-     * ユーザー一覧の取得（検索・絞り込み・ページネーション）
+     * ユーザー一覧画面表示用データの取得
+     *
+     * @return array{
+     *     users: Collection<int, User>,
+     *     totalUsersCount: int,
+     *     roleCounts: array{all: int, admin: int, operator: int, viewer: int},
+     *     statusCounts: array{all: int, '1': int, '0': int},
+     *     search: string,
+     *     activeRole: string,
+     *     activeStatus: string,
+     *     activeSort: string,
+     *     activeDirection: string
+     * }
      */
-    public function paginateFiltered(
+    public function getIndexViewData(
         ?string $search = null,
         ?string $role = null,
-        ?bool $status = null,
-        int $perPage = 15,
+        ?string $status = null,
         ?string $sort = null,
         ?string $direction = null,
-    ): LengthAwarePaginator {
-        return $this->userRepository->paginateFiltered($search, $role, $status, $perPage, $sort, $direction);
+    ): array {
+        $resolvedSort = TableQueryOptions::resolveSort(
+            $sort,
+            $direction,
+            ['id', 'name', 'email', 'role', 'is_active', 'last_login_at'],
+            'id',
+            'desc',
+        );
+
+        $users = $this->userRepository->getAllOrdered(
+            $resolvedSort['sort'],
+            $resolvedSort['direction'],
+        );
+
+        $activeRole = in_array($role, UserRole::values(), true) ? $role : 'all';
+        $activeStatus = in_array($status, ['1', '0'], true) ? $status : 'all';
+
+        return [
+            'users' => $users,
+            'totalUsersCount' => $users->count(),
+            'roleCounts' => [
+                'all' => $users->count(),
+                'admin' => $users->where('role', UserRole::Admin->value)->count(),
+                'operator' => $users->where('role', UserRole::Operator->value)->count(),
+                'viewer' => $users->where('role', UserRole::Viewer->value)->count(),
+            ],
+            'statusCounts' => [
+                'all' => $users->count(),
+                '1' => $users->where('is_active', true)->count(),
+                '0' => $users->where('is_active', false)->count(),
+            ],
+            'search' => trim((string) ($search ?? '')),
+            'activeRole' => $activeRole,
+            'activeStatus' => $activeStatus,
+            'activeSort' => $resolvedSort['sort'],
+            'activeDirection' => $resolvedSort['direction'],
+        ];
     }
 
     /**

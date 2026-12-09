@@ -493,7 +493,6 @@ class ContentSecurityPolicyTest extends TestCase
     {
         $futureTimetable = Timetable::factory()->create([
             'target_date' => now()->addDays(5)->format('Y-m-d'),
-            'status' => 'draft',
         ]);
 
         $leadStaff = Staff::factory()->create([

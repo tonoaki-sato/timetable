@@ -8,6 +8,7 @@ use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -58,84 +59,114 @@ class TimetableManagementTest extends TestCase
     {
         $this->actingAs($this->operator);
 
-        $timetableA = Timetable::factory()->create([
-            'name' => '1日目 本祭運行',
-            'status' => 'active',
-            'target_date' => '2026-10-17',
-        ]);
-        $timetableB = Timetable::factory()->create([
-            'name' => '前日 設営運行',
-            'status' => 'draft',
-            'target_date' => '2026-10-16',
-        ]);
+        $now = Carbon::create(2026, 10, 17, 10, 0, 0, 'Asia/Tokyo');
+        Carbon::setTestNow($now);
 
-        $response = $this->get(route('timetables.index'));
-        $response->assertStatus(200);
-        $response->assertSee('運行情報一覧');
-        $response->assertSee('新規運行情報登録');
-        $response->assertSee('1日目 本祭運行');
-        $response->assertSee('前日 設営運行');
-        $response->assertSee(route('timetables.show', $timetableA));
-        $response->assertSee(route('timetables.update', $timetableA));
-        $response->assertSee(route('timetable.index', ['timetable_id' => $timetableA->id]));
-        $response->assertSee(route('timetables.lanes.index', $timetableA));
-        $response->assertSee(route('timetables.tasks.index', $timetableA));
-        $response->assertSee(route('timetables.assignments', $timetableA));
-        $response->assertSee('編集');
-        $response->assertSee('担当班');
-        $response->assertSee('タスク管理');
-        $response->assertSee('班別配置・応援');
-        $response->assertSee('進行表');
-        $response->assertSee('削除');
-        $response->assertDontSee('班一覧');
-        $response->assertDontSee('タスク一覧');
-        $response->assertDontSee('タスク台帳');
-        $response->assertDontSee('人員一覧');
-        $response->assertDontSee('タスク・人員台帳');
-        $response->assertSee('運行時間枠');
-        $response->assertDontSee('登録タスク');
+        try {
+            $timetableA = Timetable::factory()->create([
+                'name' => '1日目 本祭運行',
+                'target_date' => '2026-10-17',
+            ]);
+            $timetableB = Timetable::factory()->create([
+                'name' => '明日 撤収運行',
+                'target_date' => '2026-10-18',
+            ]);
 
-        // ステータス絞り込みトグルボタン群の描画検証
-        $response->assertSee('絞り込み:');
-        $response->assertSee('すべての運行日');
-        $response->assertSee('準備中');
-        $response->assertSee('運行中');
-        $response->assertSee('運行完了');
-        $response->assertSee('id="chip-status-all"', false);
-        $response->assertSee('id="chip-status-draft"', false);
-        $response->assertSee('id="chip-status-active"', false);
-        $response->assertSee('id="chip-status-completed"', false);
-        $response->assertSee('id="visible-timetable-count"', false);
+            $response = $this->get(route('timetables.index'));
+            $response->assertStatus(200);
+            $response->assertSee('運行情報一覧');
+            $response->assertSee('新規運行情報登録');
+            $response->assertSee('1日目 本祭運行');
+            $response->assertSee('明日 撤収運行');
+            $response->assertSee(route('timetables.show', $timetableA));
+            $response->assertSee(route('timetables.update', $timetableA));
+            $response->assertSee(route('timetable.index', ['timetable_id' => $timetableA->id]));
+            $response->assertSee(route('timetables.lanes.index', $timetableA));
+            $response->assertSee(route('timetables.tasks.index', $timetableA));
+            $response->assertSee(route('timetables.assignments', $timetableA));
+            $response->assertSee(route('timetables.layouts.index', $timetableA));
+            $response->assertSee(route('timetables.site-maps.editor', $timetableA));
+            $response->assertSee(route('timetables.cone-maps.editor', $timetableA));
+            $response->assertSee(route('timetables.goza.extinguishers.index', $timetableA));
+            $response->assertSee(route('timetables.goza.checkin.index', $timetableA));
+            $response->assertSee(route('timetables.goza.setup-patrol.index', $timetableA));
+            $response->assertSee(route('timetables.goza.incidents.index', $timetableA));
+            $response->assertSee('編集');
+            $response->assertSee('担当班');
+            $response->assertSee('タスク管理');
+            $response->assertSee('班別配置・応援');
+            $response->assertSee('進行表');
+            $response->assertSee('削除');
+            $response->assertDontSee('班一覧');
+            $response->assertDontSee('タスク一覧');
+            $response->assertDontSee('タスク台帳');
+            $response->assertDontSee('人員一覧');
+            $response->assertDontSee('タスク・人員台帳');
+            $response->assertSee('運行時間枠');
+            $response->assertDontSee('登録タスク');
 
-        // 管理メニューのプルダウンDOM構造検証（detailsではなくオーバーレイドロップダウン）
-        $response->assertDontSee('<details', false);
-        $response->assertSee('timetable-menu-container', false);
-        $response->assertSee('timetable-menu-trigger', false);
-        $response->assertSee('timetable-menu-dropdown', false);
+            // 状態列削除＋タイムテーブル名先頭アイコン表示＋1行レイアウト検証
+            $response->assertDontSee('<th class="px-3.5 py-2 whitespace-nowrap text-center">状態</th>', false);
+            $response->assertDontSee('id="modal_status"', false);
+            $response->assertDontSee('line-clamp-1', false);
+            $response->assertSee('flex-nowrap', false);
+            $response->assertSee('🟢', false);
+            $response->assertSee('🔵', false);
 
-        // 専用 JavaScript アセットの読み込み検証
-        $content = $response->getContent();
-        $this->assertTrue(
-            str_contains($content, 'timetables.js') || str_contains($content, 'timetables-'),
-            'timetables.js script asset should be rendered on the page.'
-        );
+            // 管理メニュー整理検証（開催回次単位の搬入出2項目および重複進行表を除外）
+            $html = (string) $response->getContent();
+            $tbodyStart = strpos($html, 'id="timetables-table-body"');
+            $tbodyEnd = strpos($html, '</tbody>', (int) $tbodyStart);
+            $this->assertNotFalse($tbodyStart);
+            $this->assertNotFalse($tbodyEnd);
+            $tableBodyHtml = substr($html, $tbodyStart, $tbodyEnd - $tbodyStart);
+            $this->assertStringNotContainsString('搬入出タイムライン', $tableBodyHtml);
+            $this->assertStringNotContainsString('搬入出計画', $tableBodyHtml);
+            $this->assertStringNotContainsString('当日進行表・帳票', $tableBodyHtml);
 
-        $response->assertSeeInOrder([
-            'タイムテーブル名 / 概要',
-            '運行日',
-            '運行時間枠',
-            '状態',
-            '操作',
-        ]);
+            // ステータス絞り込みトグルボタン群の描画検証
+            $response->assertSee('絞り込み:');
+            $response->assertSee('すべての運行日');
+            $response->assertSee('準備中');
+            $response->assertSee('運行中');
+            $response->assertSee('運行完了');
+            $response->assertSee('id="chip-status-all"', false);
+            $response->assertSee('id="chip-status-draft"', false);
+            $response->assertSee('id="chip-status-active"', false);
+            $response->assertSee('id="chip-status-completed"', false);
+            $response->assertSee('id="visible-timetable-count"', false);
 
-        // active のみ絞り込み
-        $filterResponse = $this->get(route('timetables.index', ['status' => 'active']));
-        $filterResponse->assertStatus(200);
-        $filterResponse->assertSee('1日目 本祭運行');
-        $filterResponse->assertDontSee(route('timetables.show', $timetableB));
-        $filterResponse->assertViewHas('timetables', function ($timetables) use ($timetableA, $timetableB) {
-            return $timetables->contains($timetableA) && ! $timetables->contains($timetableB);
-        });
+            // 管理メニューのプルダウンDOM構造検証（detailsではなくオーバーレイドロップダウン）
+            $response->assertDontSee('<details', false);
+            $response->assertSee('timetable-menu-container', false);
+            $response->assertSee('timetable-menu-trigger', false);
+            $response->assertSee('timetable-menu-dropdown', false);
+
+            // 専用 JavaScript アセットの読み込み検証
+            $content = $response->getContent();
+            $this->assertTrue(
+                str_contains($content, 'timetables.js') || str_contains($content, 'timetables-'),
+                'timetables.js script asset should be rendered on the page.'
+            );
+
+            $response->assertSeeInOrder([
+                'タイムテーブル名 / 概要',
+                '運行日',
+                '運行時間枠',
+                '操作',
+            ]);
+
+            // active のみ絞り込み
+            $filterResponse = $this->get(route('timetables.index', ['status' => 'active']));
+            $filterResponse->assertStatus(200);
+            $filterResponse->assertSee('1日目 本祭運行');
+            $filterResponse->assertDontSee(route('timetables.show', $timetableB));
+            $filterResponse->assertViewHas('timetables', function ($timetables) use ($timetableA, $timetableB) {
+                return $timetables->contains($timetableA) && ! $timetables->contains($timetableB);
+            });
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     /**
@@ -145,25 +176,31 @@ class TimetableManagementTest extends TestCase
     {
         $this->actingAs($this->operator);
 
-        $response = $this->post(route('timetables.store'), [
-            'target_date' => '2026-10-17',
-            'name' => '1日目 (Day 1) 本祭運行',
-            'description' => 'パレード及びメインステージ周辺の交通規制含む',
-            'start_time' => '08:00',
-            'end_time' => '18:00',
-            'status' => 'active',
-        ]);
+        $now = Carbon::create(2026, 10, 17, 9, 0, 0, 'Asia/Tokyo');
+        Carbon::setTestNow($now);
 
-        $timetable = Timetable::where('name', '1日目 (Day 1) 本祭運行')->firstOrFail();
-        $response->assertRedirect(route('timetables.index'));
+        try {
+            $response = $this->post(route('timetables.store'), [
+                'target_date' => '2026-10-17',
+                'name' => '1日目 (Day 1) 本祭運行',
+                'description' => 'パレード及びメインステージ周辺の交通規制含む',
+                'start_time' => '08:00',
+                'end_time' => '18:00',
+            ]);
 
-        $this->assertDatabaseHas('timetables', [
-            'id' => $timetable->id,
-            'name' => '1日目 (Day 1) 本祭運行',
-            'status' => 'active',
-            'created_by' => $this->operator->id,
-        ]);
-        $this->assertCount(0, $timetable->timetableLanes);
+            $timetable = Timetable::where('name', '1日目 (Day 1) 本祭運行')->firstOrFail();
+            $response->assertRedirect(route('timetables.index'));
+
+            $this->assertDatabaseHas('timetables', [
+                'id' => $timetable->id,
+                'name' => '1日目 (Day 1) 本祭運行',
+                'created_by' => $this->operator->id,
+            ]);
+            $this->assertSame('active', $timetable->status);
+            $this->assertCount(0, $timetable->timetableLanes);
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     /**
@@ -217,7 +254,6 @@ class TimetableManagementTest extends TestCase
             'name' => 'テスト運行',
             'start_time' => '09:00',
             'end_time' => '17:00',
-            'status' => 'draft',
         ])->assertStatus(403);
 
         $this->put(route('timetables.update', $timetable), [
@@ -225,7 +261,6 @@ class TimetableManagementTest extends TestCase
             'name' => '改変運行',
             'start_time' => '09:00',
             'end_time' => '17:00',
-            'status' => 'draft',
         ])->assertStatus(403);
 
         $this->delete(route('timetables.destroy', $timetable))->assertStatus(403);
@@ -259,26 +294,33 @@ class TimetableManagementTest extends TestCase
     {
         $this->actingAs($this->operator);
 
-        $timetable = Timetable::factory()->create([
-            'name' => '更新前運行',
-            'status' => 'draft',
-        ]);
+        $now = Carbon::create(2026, 10, 17, 9, 0, 0, 'Asia/Tokyo');
+        Carbon::setTestNow($now);
 
-        $response = $this->put(route('timetables.update', $timetable), [
-            'target_date' => $timetable->target_date->format('Y-m-d'),
-            'name' => '更新後運行名称',
-            'description' => '更新された説明文',
-            'start_time' => '07:30',
-            'end_time' => '19:00',
-            'status' => 'active',
-        ]);
+        try {
+            $timetable = Timetable::factory()->create([
+                'name' => '更新前運行',
+                'target_date' => '2026-10-18',
+            ]);
+            $this->assertSame('draft', $timetable->status);
 
-        $response->assertRedirect(route('timetables.show', $timetable));
-        $this->assertDatabaseHas('timetables', [
-            'id' => $timetable->id,
-            'name' => '更新後運行名称',
-            'status' => 'active',
-        ]);
+            $response = $this->put(route('timetables.update', $timetable), [
+                'target_date' => '2026-10-17',
+                'name' => '更新後運行名称',
+                'description' => '更新された説明文',
+                'start_time' => '07:30',
+                'end_time' => '19:00',
+            ]);
+
+            $response->assertRedirect(route('timetables.show', $timetable));
+            $this->assertDatabaseHas('timetables', [
+                'id' => $timetable->id,
+                'name' => '更新後運行名称',
+            ]);
+            $this->assertSame('active', $timetable->fresh()->status);
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     /**
@@ -336,7 +378,6 @@ class TimetableManagementTest extends TestCase
             'name' => '不正時間運行',
             'start_time' => '08:00',
             'end_time' => '18:00',
-            'status' => 'draft',
             'road_periods' => [
                 [
                     'start_time' => '15:00',
@@ -362,7 +403,6 @@ class TimetableManagementTest extends TestCase
             'description' => '宿場まつり本番運行の全体タイムライン',
             'start_time' => '07:30',
             'end_time' => '20:30',
-            'status' => 'active',
         ]);
 
         $timetable = Timetable::where('name', 'Day 1 本番運行スケジュール')->firstOrFail();
@@ -392,7 +432,6 @@ class TimetableManagementTest extends TestCase
             'name' => '独立運行計画',
             'start_time' => '08:00',
             'end_time' => '17:00',
-            'status' => 'draft',
         ]);
 
         $timetable = Timetable::where('name', '独立運行計画')->firstOrFail();
@@ -403,7 +442,6 @@ class TimetableManagementTest extends TestCase
             'description' => '更新後の説明',
             'start_time' => '09:00',
             'end_time' => '18:00',
-            'status' => 'completed',
         ]);
 
         $this->assertDatabaseMissing('schedules', ['title' => '独立運行計画']);

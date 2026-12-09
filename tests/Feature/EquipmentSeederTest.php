@@ -29,9 +29,10 @@ class EquipmentSeederTest extends TestCase
     {
         $this->seed(EquipmentSeeder::class);
 
-        $this->assertSame(25, Equipment::count());
+        $this->assertSame(26, Equipment::count());
         $this->assertSame(8, Equipment::committee()->count());
         $this->assertSame(17, Equipment::rental()->count());
+        $this->assertSame(1, Equipment::personal()->count());
 
         $cone = Equipment::with('storageLocation')->where('name', 'カラーコーン')->first();
         $this->assertNotNull($cone);
@@ -87,7 +88,7 @@ class EquipmentSeederTest extends TestCase
 
         // 冪等性チェック: 2回目実行でも件数が変わらないこと
         $this->seed(EquipmentSeeder::class);
-        $this->assertSame(25, Equipment::count());
+        $this->assertSame(26, Equipment::count());
 
         $ironWeight = Equipment::where('code', 'rental_weight_20kg')->firstOrFail();
         $this->assertSame('鉄製ウエイト', $ironWeight->name);

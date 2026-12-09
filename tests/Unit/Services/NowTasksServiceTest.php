@@ -27,7 +27,6 @@ class NowTasksServiceTest extends TestCase
     {
         Timetable::factory()->create([
             'target_date' => '2026-10-11',
-            'status' => 'active',
         ]);
 
         $now = Carbon::create(2026, 10, 28, 10, 15, 0, 'Asia/Tokyo');
@@ -44,7 +43,6 @@ class NowTasksServiceTest extends TestCase
     {
         $timetable = Timetable::factory()->create([
             'target_date' => '2026-10-11',
-            'status' => 'active',
         ]);
 
         $master = Lane::factory()->create([
@@ -107,7 +105,6 @@ class NowTasksServiceTest extends TestCase
     {
         $timetable = Timetable::factory()->create([
             'target_date' => '2026-10-11',
-            'status' => 'active',
         ]);
 
         $lane = TimetableLane::factory()->create([

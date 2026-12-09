@@ -5,37 +5,16 @@ namespace App\Repositories\Eloquent;
 use App\Models\User;
 use App\Repositories\Contracts\UserRepositoryInterface;
 use App\Support\TableQueryOptions;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection;
 use Override;
 
 class UserRepository implements UserRepositoryInterface
 {
     #[Override]
-    public function paginateFiltered(
-        ?string $search = null,
-        ?string $role = null,
-        ?bool $status = null,
-        int $perPage = 15,
+    public function getAllOrdered(
         ?string $sort = null,
         ?string $direction = null,
-    ): LengthAwarePaginator {
-        $query = User::query();
-
-        if ($search) {
-            $query->where(function ($q) use ($search): void {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%");
-            });
-        }
-
-        if ($role) {
-            $query->where('role', $role);
-        }
-
-        if ($status !== null) {
-            $query->where('is_active', $status);
-        }
-
+    ): Collection {
         $resolved = TableQueryOptions::resolveSort(
             $sort,
             $direction,
@@ -44,10 +23,10 @@ class UserRepository implements UserRepositoryInterface
             'desc',
         );
 
-        return $query->orderBy($resolved['sort'], $resolved['direction'])
+        return User::query()
+            ->orderBy($resolved['sort'], $resolved['direction'])
             ->orderBy('id', 'desc')
-            ->paginate($perPage)
-            ->withQueryString();
+            ->get();
     }
 
     #[Override]

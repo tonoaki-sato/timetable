@@ -63,7 +63,7 @@ class OrganizationSeederTest extends TestCase
         ]);
         $this->assertDatabaseHas('staff', [
             'id' => 44,
-            'name' => '伊藤 さきこ',
+            'name' => '伊藤 佐紀子',
         ]);
         $this->assertDatabaseHas('staff', [
             'id' => 45,

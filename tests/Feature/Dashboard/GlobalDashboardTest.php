@@ -58,7 +58,6 @@ class GlobalDashboardTest extends TestCase
         $timetable = Timetable::factory()->create([
             'name' => '本祭1日目',
             'target_date' => '2026-10-11',
-            'status' => 'active',
             'road_periods' => [
                 ['start_time' => '10:00', 'end_time' => '18:00', 'status' => 'closed', 'label' => '通行止め'],
             ],
@@ -119,7 +118,6 @@ class GlobalDashboardTest extends TestCase
         $timetable = Timetable::factory()->create([
             'name' => '宿場まつり 本祭運行',
             'target_date' => '2026-10-11',
-            'status' => 'draft',
             'start_time' => '09:00:00',
             'end_time' => '17:00:00',
         ]);

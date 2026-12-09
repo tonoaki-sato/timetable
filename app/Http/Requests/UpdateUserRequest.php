@@ -36,8 +36,8 @@ class UpdateUserRequest extends FormRequest
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
         ];
 
-        // 管理者のみ権限ロールと有効状態の変更をバリデーション
-        if ($this->user()?->isAdmin()) {
+        // 管理者による他ユーザー編集時のみ権限ロールと有効状態の変更をバリデーション
+        if ($this->user()?->isAdmin() && $targetUser->id !== $this->user()?->id) {
             $rules['role'] = ['required', 'string', 'in:admin,operator'];
             $rules['is_active'] = ['nullable', 'boolean'];
         }

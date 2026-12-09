@@ -44,8 +44,7 @@
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap">開催年 / 回次</th>
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap">開催回名称</th>
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap">ステータス</th>
-                        <th scope="col" class="px-4 py-2.5 whitespace-nowrap">紐づく運行日程</th>
-                        <th scope="col" class="px-4 py-2.5 whitespace-nowrap text-right">申込件数</th>
+                        <th scope="col" class="px-4 py-2.5 whitespace-nowrap">日程</th>
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap text-right">操作</th>
                     </tr>
                 </thead>
@@ -77,9 +76,6 @@
                                 {{ $edition->presenter()->timetableRangeText() }}
                                 <span class="text-[11px] text-slate-400 font-sans ml-1">({{ $edition->timetables_count ?? $edition->timetables->count() }}日)</span>
                             </td>
-                            <td class="px-4 py-3 whitespace-nowrap text-right font-mono font-bold text-slate-800">
-                                {{ number_format((int) ($edition->goza_applications_count ?? 0)) }} 件
-                            </td>
                             <td class="px-4 py-2.5 whitespace-nowrap text-right">
                                 <div class="inline-flex items-center space-x-1.5">
                                     @can('update', $edition)
@@ -106,7 +102,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6">
+                            <td colspan="5">
                                 <x-ui.empty-state icon="🎪" title="開催回次がまだ登録されていません。" description="右上の「新規開催回を登録」ボタンから登録してください。" />
                             </td>
                         </tr>

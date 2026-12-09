@@ -115,17 +115,19 @@ class TableSortingAndPaginationTest extends TestCase
     }
 
     /**
-     * ユーザー一覧で列ソートおよび表示件数切替が機能すること
+     * ユーザー一覧で全件表示および列ソートが機能し、表示件数セレクトが存在しないこと
      */
-    public function test_users_index_supports_sorting_and_per_page(): void
+    public function test_users_index_supports_sorting_without_per_page(): void
     {
         User::factory()->create(['name' => 'AAAユーザー', 'email' => 'aaa@example.com']);
         User::factory()->create(['name' => 'ZZZユーザー', 'email' => 'zzz@example.com']);
 
-        $res = $this->actingAs($this->admin)->get(route('users.index', ['sort' => 'name', 'direction' => 'asc', 'per_page' => 30]));
+        // 既定は id desc だが、name asc 指定時は AAA が先に来る
+        $res = $this->actingAs($this->admin)->get(route('users.index', ['sort' => 'name', 'direction' => 'asc']));
         $res->assertStatus(200);
         $res->assertSeeInOrder(['AAAユーザー', 'ZZZユーザー']);
-        $this->assertSame(30, $res->viewData('users')->perPage());
+        $res->assertDontSee('name="per_page"', false);
+        $this->assertCount(3, $res->viewData('users'));
     }
 
     /**

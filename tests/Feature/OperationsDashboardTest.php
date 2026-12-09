@@ -51,7 +51,6 @@ class OperationsDashboardTest extends TestCase
             'festival_edition_id' => $edition->id,
             'name' => '本祭1日目',
             'target_date' => '2026-10-10',
-            'status' => 'draft',
         ]);
         $masterLane = Lane::factory()->create(['name' => '本部班']);
         $lane = TimetableLane::factory()->create([
@@ -107,7 +106,6 @@ class OperationsDashboardTest extends TestCase
             'target_date' => '2026-10-10',
             'start_time' => '08:00:00',
             'end_time' => '18:00:00',
-            'status' => 'active',
             'road_periods' => [
                 ['start_time' => '09:30', 'end_time' => '17:00', 'status' => 'closed', 'label' => '歩行者天国'],
             ],
@@ -236,7 +234,6 @@ class OperationsDashboardTest extends TestCase
         ]);
         $timetable = Timetable::factory()->create([
             'festival_edition_id' => $edition->id,
-            'status' => 'active',
         ]);
         $vendor = Vendor::factory()->create(['name' => 'たこ焼き道楽']);
         $app = GozaApplication::factory()->create([
@@ -287,7 +284,7 @@ class OperationsDashboardTest extends TestCase
     public function test_readiness_checklist_only_requires_lead_for_full_day_lanes(): void
     {
         $edition = FestivalEdition::factory()->create(['status' => FestivalEditionStatus::Planning->value]);
-        $timetable = Timetable::factory()->create(['festival_edition_id' => $edition->id, 'status' => 'draft']);
+        $timetable = Timetable::factory()->draft()->create(['festival_edition_id' => $edition->id]);
         $lead = Staff::factory()->create();
 
         $fullDayMaster = Lane::factory()->fullDay()->create(['name' => '終日レディネス班']);

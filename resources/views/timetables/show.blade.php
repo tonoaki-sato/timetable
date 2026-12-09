@@ -25,7 +25,6 @@
                     data-update-url="{{ route('timetables.update', $timetable) }}"
                     data-name="{{ $timetable->name }}"
                     data-target-date="{{ $timetable->target_date?->format('Y-m-d') }}"
-                    data-status="{{ $timetable->status }}"
                     data-start-time="{{ substr($timetable->start_time, 0, 5) }}"
                     data-end-time="{{ substr($timetable->end_time, 0, 5) }}"
                     data-description="{{ $timetable->description }}"
@@ -65,7 +64,6 @@
 
     <!-- 運行情報 編集モーダル -->
     @include('timetables._form_modal', [
-        'statuses' => \App\Enums\TimetableStatus::options(),
         'isEditOnly' => true,
         'redirectTo' => 'show',
     ])

@@ -30,6 +30,7 @@ use App\Models\User;
 use App\Models\Vendor;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
 use App\Support\NavigationCache;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -48,6 +49,8 @@ class CompletedTimetableNavigationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        Carbon::setTestNow(Carbon::create(2026, 10, 11, 10, 0, 0, 'Asia/Tokyo'));
 
         $this->admin = User::factory()->create([
             'role' => 'admin',
@@ -72,7 +75,6 @@ class CompletedTimetableNavigationTest extends TestCase
             'target_date' => '2025-10-12',
             'start_time' => '08:30:00',
             'end_time' => '18:00:00',
-            'status' => 'completed',
         ]);
 
         $this->activeTimetable = Timetable::factory()->create([
@@ -81,7 +83,6 @@ class CompletedTimetableNavigationTest extends TestCase
             'target_date' => '2026-10-11',
             'start_time' => '08:30:00',
             'end_time' => '18:00:00',
-            'status' => 'active',
         ]);
 
         // 完了済み運行日に紐づく全カテゴリのデータを作成
@@ -387,7 +388,6 @@ class CompletedTimetableNavigationTest extends TestCase
         Timetable::factory()->create([
             'name' => '2024年 過去まつり',
             'target_date' => '2024-10-13',
-            'status' => 'completed',
         ]);
 
         // Timetable::saved フック経由で NavigationCache::forgetTimetables() が呼ばれ最新化されること
@@ -397,5 +397,11 @@ class CompletedTimetableNavigationTest extends TestCase
 
         app(NavigationCache::class)->forgetTimetables();
         $this->assertCount(2, $repo->getCompletedTimetables());
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
     }
 }

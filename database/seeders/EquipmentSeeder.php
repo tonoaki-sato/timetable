@@ -20,6 +20,7 @@ class EquipmentSeeder extends Seeder
 
         // 関連拠点 (マスター参照)
         $banshoUnderground4 = Location::where('name', '番所地下倉庫')->first();
+        $ssParking = Location::where('name', 'S&S駐車場')->first();
 
         // 1. 機材: カラーコーン・バリケード類（交通規制・配置図算定用の確定コード品目）
         $safetyConeItems = [
@@ -306,6 +307,23 @@ class EquipmentSeeder extends Seeder
                 ]
             );
         }
+
+        // 2-c. 個人所有・持込機材（1品目・S&S駐車場保管）
+        Equipment::updateOrCreate(
+            ['code' => 'deck_brush'],
+            [
+                'name' => 'デッキブラシ',
+                'specification' => null,
+                'category' => 'other',
+                'type' => 'personal',
+                'checkout_rule' => 'leader_only',
+                'unit' => '本',
+                'storage_location_id' => $ssParking?->id,
+                'description' => '佐藤私物',
+                'display_order' => 220,
+                'created_by' => $adminId,
+            ]
+        );
 
         // 3. レンタル資機材単価履歴（equipment_rental_prices）
         $pipeTent = Equipment::where('code', 'pipe_tent_15x2')->first();

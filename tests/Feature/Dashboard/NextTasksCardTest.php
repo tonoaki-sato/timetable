@@ -46,7 +46,6 @@ class NextTasksCardTest extends TestCase
 
         $timetable = Timetable::factory()->create([
             'target_date' => '2026-10-11',
-            'status' => 'active',
         ]);
         $lane = TimetableLane::factory()->create([
             'timetable_id' => $timetable->id,
@@ -72,7 +71,6 @@ class NextTasksCardTest extends TestCase
 
         $timetable = Timetable::factory()->create([
             'target_date' => '2026-10-11',
-            'status' => 'active',
         ]);
 
         $leader = Staff::factory()->create(['name' => '有エ 喜一郎']);

@@ -47,7 +47,7 @@ class Phase1PerformanceOptimizationTest extends TestCase
 
     public function test_assignment_workspace_view_data_does_not_trigger_n_plus_one(): void
     {
-        $timetable = Timetable::factory()->create(['status' => 'active']);
+        $timetable = Timetable::factory()->active()->create();
         $hqMaster = Lane::factory()->headquarters()->create(['name' => '本部']);
         $otherMaster = Lane::factory()->create(['name' => '他班']);
         $hqLane = TimetableLane::factory()->create(['timetable_id' => $timetable->id, 'lane_id' => $hqMaster->id]);
@@ -72,7 +72,7 @@ class Phase1PerformanceOptimizationTest extends TestCase
 
     public function test_timetable_context_bar_uses_counts_without_lazy_loading_full_collections(): void
     {
-        $timetable = Timetable::factory()->create(['status' => 'active']);
+        $timetable = Timetable::factory()->active()->create();
         $lane = TimetableLane::factory()->create(['timetable_id' => $timetable->id]);
         TimetableTask::factory()->create(['timetable_id' => $timetable->id, 'timetable_lane_id' => $lane->id]);
         $locationType = LocationType::create([
@@ -104,7 +104,7 @@ class Phase1PerformanceOptimizationTest extends TestCase
     public function test_dashboard_realtime_runs_lightweight_queries_and_matches_overview(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
-        Timetable::factory()->create(['target_date' => now()->addDays(5)->format('Y-m-d'), 'status' => 'active']);
+        Timetable::factory()->create(['target_date' => now()->addDays(5)->format('Y-m-d')]);
         Schedule::factory()->count(2)->create(['status' => 'completed']);
         Schedule::factory()->count(2)->create(['status' => 'planned']);
 
@@ -130,7 +130,7 @@ class Phase1PerformanceOptimizationTest extends TestCase
     {
         Cache::flush();
         $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
-        $timetable = Timetable::factory()->create(['name' => '第1運行日', 'status' => 'active']);
+        $timetable = Timetable::factory()->active()->create(['name' => '第1運行日']);
         $lane = TimetableLane::factory()->create(['timetable_id' => $timetable->id]);
         $staff = Staff::factory()->create();
 
@@ -153,7 +153,7 @@ class Phase1PerformanceOptimizationTest extends TestCase
         $this->assertLessThanOrEqual(1, count($cachedQueries));
 
         // 運行日の追加で自動無効化されること
-        Timetable::factory()->create(['name' => '第2運行日', 'status' => 'draft']);
+        Timetable::factory()->draft()->create(['name' => '第2運行日']);
         $afterAdd = $timetableRepo->getForNavigation();
         $this->assertCount(2, $afterAdd);
 
@@ -189,9 +189,9 @@ class Phase1PerformanceOptimizationTest extends TestCase
         $this->assertCount(0, $timetableRepo->getForNavigation());
 
         // 3. キャッシュ値に破損データや __PHP_Incomplete_Class が混入しても自己修復すること
-        $timetableNew = Timetable::factory()->create(['name' => '復旧テスト運行', 'status' => 'active']);
+        $timetableNew = Timetable::factory()->active()->create(['name' => '復旧テスト運行']);
         app(NavigationCache::class)->clearRequestCache();
-        Cache::put(NavigationCache::KEY_NAV_TIMETABLES, 'corrupted-non-array-payload');
+        Cache::put(NavigationCache::KEY_NAV_TIMETABLES.'.'.now()->toDateString(), 'corrupted-non-array-payload');
         $recovered = $timetableRepo->getForNavigation();
         $this->assertCount(1, $recovered);
         $this->assertSame('復旧テスト運行', $recovered->first()?->name);

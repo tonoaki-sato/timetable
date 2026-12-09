@@ -47,6 +47,7 @@ use App\Repositories\Contracts\SiteMapRepositoryInterface;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
 use App\Repositories\Eloquent\SiteMapRepository;
 use App\Services\ScheduleService;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -64,7 +65,7 @@ class Phase2And3ArchitectureTest extends TestCase
             'users' => [['role', 'is_active']],
             'jobs' => [['queue', 'reserved_at', 'available_at']],
             'staff' => [['is_active', 'kana', 'name']],
-            'timetables' => [['status', 'target_date', 'start_time']],
+            'timetables' => [['target_date', 'start_time']],
             'timetable_tasks' => [
                 ['timetable_id', 'start_time', 'end_time'],
                 ['timetable_lane_id', 'start_time'],
@@ -278,10 +279,15 @@ class Phase2And3ArchitectureTest extends TestCase
         $this->assertStringContainsString('indigo', $schedule->presenter()->categoryBadgeClass());
         $this->assertStringContainsString('blue', $schedule->presenter()->statusBadgeClass());
 
-        $t1 = Timetable::factory()->make(['target_date' => '2026-10-17', 'status' => 'active']);
-        $t2 = Timetable::factory()->make(['target_date' => '2026-10-18', 'status' => 'draft']);
-        $this->assertSame('2026年10月17日(土) 〜 10月18日(日) 開催', TimetablePresenter::formatEventDateRange(new EloquentCollection([$t1, $t2])));
-        $this->assertStringContainsString('emerald', (new TimetablePresenter($t1))->statusBadgeClass());
+        Carbon::setTestNow(Carbon::create(2026, 10, 17, 10, 0, 0, 'Asia/Tokyo'));
+        try {
+            $t1 = Timetable::factory()->make(['target_date' => '2026-10-17']);
+            $t2 = Timetable::factory()->make(['target_date' => '2026-10-18']);
+            $this->assertSame('2026年10月17日(土) 〜 10月18日(日) 開催', TimetablePresenter::formatEventDateRange(new EloquentCollection([$t1, $t2])));
+            $this->assertStringContainsString('emerald', (new TimetablePresenter($t1))->statusBadgeClass());
+        } finally {
+            Carbon::setTestNow();
+        }
 
         $operation = LogisticsOperation::factory()->make([
             'day_phase' => 'pre_day',
@@ -340,7 +346,7 @@ class Phase2And3ArchitectureTest extends TestCase
         // 2. ResolveActiveTimetableRedirectAction のフォールバックと解決動作
         $redirectAction = app(ResolveActiveTimetableRedirectAction::class);
         $this->assertSame(route('timetables.index'), $redirectAction->execute(Request::create('/timetable-lanes'), 'timetables.lanes.index')->getTargetUrl());
-        $activeTimetable = Timetable::factory()->create(['status' => 'active']);
+        $activeTimetable = Timetable::factory()->active()->create();
         $this->assertSame(
             route('timetables.lanes.index', $activeTimetable),
             $redirectAction->execute(Request::create('/timetable-lanes'), 'timetables.lanes.index')->getTargetUrl()

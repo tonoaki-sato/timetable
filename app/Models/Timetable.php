@@ -25,7 +25,6 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'start_time',
     'end_time',
     'goza_reception_start_time',
-    'status',
     'site_base_map_id',
     'road_periods',
     'festival_periods',
@@ -48,11 +47,27 @@ class Timetable extends Model
     }
 
     /**
+     * 開催日に基づいて運行ステータスを自動判定
+     */
+    public function resolveStatus(?Carbon $now = null): TimetableStatus
+    {
+        return TimetableStatus::fromTargetDate($this->target_date, $now);
+    }
+
+    /**
+     * ステータス文字列アクセサ（開催日から動的算出）
+     */
+    public function getStatusAttribute(): string
+    {
+        return $this->resolveStatus()->value;
+    }
+
+    /**
      * ステータス Enum
      */
     public function getStatusEnumAttribute(): TimetableStatus
     {
-        return TimetableStatus::tryFrom((string) $this->status) ?? TimetableStatus::Draft;
+        return $this->resolveStatus();
     }
 
     /**
@@ -222,9 +237,9 @@ class Timetable extends Model
     /**
      * 運行完了状態かどうか
      */
-    public function isCompleted(): bool
+    public function isCompleted(?Carbon $now = null): bool
     {
-        return $this->status === 'completed';
+        return $this->resolveStatus($now) === TimetableStatus::Completed;
     }
 
     /**
@@ -258,15 +273,18 @@ class Timetable extends Model
     }
 
     /**
-     * ステータスによる絞り込みスコープ
+     * ステータスによる絞り込みスコープ（開催日ベースで動的判定）
      */
     public function scopeStatus(Builder $query, ?string $status): Builder
     {
-        if ($status) {
-            return $query->where('status', $status);
-        }
+        $today = Carbon::now()->toDateString();
 
-        return $query;
+        return match ($status) {
+            TimetableStatus::Draft->value => $query->whereDate('target_date', '>', $today),
+            TimetableStatus::Active->value => $query->whereDate('target_date', '=', $today),
+            TimetableStatus::Completed->value => $query->whereDate('target_date', '<', $today),
+            default => $query,
+        };
     }
 
     /**
@@ -282,7 +300,7 @@ class Timetable extends Model
      */
     public function getIsActiveAttribute(): bool
     {
-        return $this->status === 'active';
+        return $this->resolveStatus() === TimetableStatus::Active;
     }
 
     /**
@@ -290,7 +308,7 @@ class Timetable extends Model
      */
     public function getIsCompletedAttribute(): bool
     {
-        return $this->status === 'completed';
+        return $this->isCompleted();
     }
 
     /**

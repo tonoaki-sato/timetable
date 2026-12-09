@@ -61,8 +61,6 @@ class FestivalEditionPresenter
                 'status_badge_classes' => $t->presenter()->statusBadgeClass(),
                 'show_url' => route('timetables.show', $t),
             ])->values()->all(),
-            'goza_applications_count' => $this->edition->goza_applications_count ?? 0,
-            'vendor_evaluations_count' => $this->edition->vendor_evaluations_count ?? 0,
             'update_url' => route('festival-editions.update', $this->edition),
         ];
     }

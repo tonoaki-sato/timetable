@@ -105,7 +105,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/calendar', [CalendarController::class, 'index'])->name('calendar.index');
 
     // ユーザー管理リソースルート
-    Route::resource('users', UserController::class);
+    Route::resource('users', UserController::class)->except(['create', 'show', 'edit']);
 
     // スケジュール管理リソースルート
     Route::get('schedules/pdf', [ScheduleController::class, 'pdf'])->name('schedules.pdf');

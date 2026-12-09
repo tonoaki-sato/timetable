@@ -140,7 +140,7 @@ class Phase0SecurityAndBugFixesTest extends TestCase
 
         $this->actingAs($operator)
             ->get(route('profile'))
-            ->assertRedirect(route('users.show', $operator));
+            ->assertRedirect(route('users.index', ['detail' => $operator->id]));
 
         $this->actingAs($operator)
             ->get("/timetables/{$timetable->id}/vendors")

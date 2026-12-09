@@ -47,6 +47,15 @@ class FestivalEditionManagementTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('開催回次管理');
         $response->assertSee('第34回 保土ケ谷宿場まつり（2026）');
+        $response->assertSeeInOrder([
+            '開催年 / 回次',
+            '開催回名称',
+            'ステータス',
+            '日程',
+            '操作',
+        ]);
+        $response->assertDontSee('申込件数');
+        $response->assertDontSee('<th scope="col" class="px-4 py-2.5 whitespace-nowrap">紐づく運行日程</th>', false);
         $response->assertSee('id="modal-edition-detail"', false);
         $response->assertSee('id="modal-edition-form"', false);
         $response->assertSee('id="btn-open-create-edition"', false);

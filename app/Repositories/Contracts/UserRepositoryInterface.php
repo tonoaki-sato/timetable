@@ -3,21 +3,19 @@
 namespace App\Repositories\Contracts;
 
 use App\Models\User;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection;
 
 interface UserRepositoryInterface
 {
     /**
-     * 条件付きユーザー一覧の取得（ページネーション）
+     * 全ユーザー一覧の取得（ソート指定対応）
+     *
+     * @return Collection<int, User>
      */
-    public function paginateFiltered(
-        ?string $search = null,
-        ?string $role = null,
-        ?bool $status = null,
-        int $perPage = 15,
+    public function getAllOrdered(
         ?string $sort = null,
         ?string $direction = null,
-    ): LengthAwarePaginator;
+    ): Collection;
 
     /**
      * 有効な管理者（admin）ユーザーの件数を取得

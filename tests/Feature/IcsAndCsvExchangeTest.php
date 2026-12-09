@@ -13,6 +13,7 @@ use App\Models\TimetableLane;
 use App\Models\TimetableTask;
 use App\Models\User;
 use App\Models\Vendor;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
@@ -71,27 +72,32 @@ class IcsAndCsvExchangeTest extends TestCase
         $this->assertStringContainsString('SUMMARY:本祭事前テスト会議', (string) $allRes->getContent());
 
         // スタッフマイシフト .ics
-        $staff = Staff::factory()->create(['name' => 'シフトICS担当', 'is_active' => true]);
-        $timetable = Timetable::factory()->create(['target_date' => '2026-10-18', 'created_by' => $this->admin->id]);
-        $masterLane = Lane::factory()->create(['name' => '受付班']);
-        $lane = TimetableLane::factory()->create(['timetable_id' => $timetable->id, 'lane_id' => $masterLane->id]);
-        $lane->fixedStaff()->attach($staff->id);
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
-            'title' => '受付設営作業',
-            'start_time' => '08:30:00',
-            'end_time' => '10:00:00',
-        ]);
+        Carbon::setTestNow('2026-10-18 08:00:00');
+        try {
+            $staff = Staff::factory()->create(['name' => 'シフトICS担当', 'is_active' => true]);
+            $timetable = Timetable::factory()->create(['target_date' => '2026-10-18', 'created_by' => $this->admin->id]);
+            $masterLane = Lane::factory()->create(['name' => '受付班']);
+            $lane = TimetableLane::factory()->create(['timetable_id' => $timetable->id, 'lane_id' => $masterLane->id]);
+            $lane->fixedStaff()->attach($staff->id);
+            TimetableTask::factory()->create([
+                'timetable_id' => $timetable->id,
+                'timetable_lane_id' => $lane->id,
+                'title' => '受付設営作業',
+                'start_time' => '08:30:00',
+                'end_time' => '10:00:00',
+            ]);
 
-        $shiftRes = $this->get(route('staff.myshift.ics', ['token' => $staff->access_token]));
-        $shiftRes->assertStatus(200);
-        $shiftContent = (string) $shiftRes->getContent();
-        $this->assertStringContainsString('SUMMARY:[受付班] 受付設営作業', $shiftContent);
-        $this->assertStringContainsString('DTSTART;TZID=Asia/Tokyo:20261018T083000', $shiftContent);
+            $shiftRes = $this->get(route('staff.myshift.ics', ['token' => $staff->access_token]));
+            $shiftRes->assertStatus(200);
+            $shiftContent = (string) $shiftRes->getContent();
+            $this->assertStringContainsString('SUMMARY:[受付班] 受付設営作業', $shiftContent);
+            $this->assertStringContainsString('DTSTART;TZID=Asia/Tokyo:20261018T083000', $shiftContent);
 
-        // 無効トークンは404
-        $this->get(route('staff.myshift.ics', ['token' => 'invalid-token-value']))->assertStatus(404);
+            // 無効トークンは404
+            $this->get(route('staff.myshift.ics', ['token' => 'invalid-token-value']))->assertStatus(404);
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     /**

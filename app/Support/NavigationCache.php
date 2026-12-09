@@ -6,6 +6,7 @@ use App\Models\FeatureSetting;
 use App\Models\FestivalEdition;
 use App\Models\LaneRequest;
 use App\Models\Timetable;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
@@ -31,8 +32,12 @@ class NavigationCache
     /** @var Collection<int, Timetable>|null */
     protected ?Collection $memoizedTimetables = null;
 
+    protected ?string $memoizedTimetablesDate = null;
+
     /** @var Collection<int, Timetable>|null */
     protected ?Collection $memoizedCompletedTimetables = null;
+
+    protected ?string $memoizedCompletedTimetablesDate = null;
 
     /** @var Collection<int, FestivalEdition>|null */
     protected ?Collection $memoizedFestivalEditions = null;
@@ -51,23 +56,27 @@ class NavigationCache
      */
     public function getNavTimetables(callable $loader): Collection
     {
-        if ($this->memoizedTimetables !== null) {
+        $today = Carbon::now()->toDateString();
+
+        if ($this->memoizedTimetables !== null && $this->memoizedTimetablesDate === $today) {
             return $this->memoizedTimetables;
         }
 
-        $cached = Cache::get(self::KEY_NAV_TIMETABLES);
+        $cacheKey = self::KEY_NAV_TIMETABLES.'.'.$today;
+        $cached = Cache::get($cacheKey);
 
         if (is_array($cached)) {
             /** @var Collection<int, Timetable> $timetables */
             $timetables = Timetable::hydrate($cached);
             $this->memoizedTimetables = $timetables;
+            $this->memoizedTimetablesDate = $today;
 
             return $timetables;
         }
 
         // 不正なキャッシュ値（__PHP_Incomplete_Class や古いシリアライズ形式など）を安全に自己修復
         if ($cached !== null) {
-            Cache::forget(self::KEY_NAV_TIMETABLES);
+            Cache::forget($cacheKey);
         }
 
         /** @var Collection<int, Timetable> $timetables */
@@ -81,8 +90,9 @@ class NavigationCache
             fn (Timetable $t): array => $t->getRawOriginal() ?: $t->getAttributes()
         )->all();
 
-        Cache::put(self::KEY_NAV_TIMETABLES, $rawAttributes, self::TTL_NAV_TIMETABLES);
+        Cache::put($cacheKey, $rawAttributes, self::TTL_NAV_TIMETABLES);
         $this->memoizedTimetables = $timetables;
+        $this->memoizedTimetablesDate = $today;
 
         return $timetables;
     }
@@ -95,22 +105,26 @@ class NavigationCache
      */
     public function getCompletedTimetables(callable $loader): Collection
     {
-        if ($this->memoizedCompletedTimetables !== null) {
+        $today = Carbon::now()->toDateString();
+
+        if ($this->memoizedCompletedTimetables !== null && $this->memoizedCompletedTimetablesDate === $today) {
             return $this->memoizedCompletedTimetables;
         }
 
-        $cached = Cache::get(self::KEY_COMPLETED_TIMETABLES);
+        $cacheKey = self::KEY_COMPLETED_TIMETABLES.'.'.$today;
+        $cached = Cache::get($cacheKey);
 
         if (is_array($cached)) {
             /** @var Collection<int, Timetable> $timetables */
             $timetables = Timetable::hydrate($cached);
             $this->memoizedCompletedTimetables = $timetables;
+            $this->memoizedCompletedTimetablesDate = $today;
 
             return $timetables;
         }
 
         if ($cached !== null) {
-            Cache::forget(self::KEY_COMPLETED_TIMETABLES);
+            Cache::forget($cacheKey);
         }
 
         /** @var Collection<int, Timetable> $timetables */
@@ -124,8 +138,9 @@ class NavigationCache
             fn (Timetable $t): array => $t->getRawOriginal() ?: $t->getAttributes()
         )->all();
 
-        Cache::put(self::KEY_COMPLETED_TIMETABLES, $rawAttributes, self::TTL_NAV_TIMETABLES);
+        Cache::put($cacheKey, $rawAttributes, self::TTL_NAV_TIMETABLES);
         $this->memoizedCompletedTimetables = $timetables;
+        $this->memoizedCompletedTimetablesDate = $today;
 
         return $timetables;
     }
@@ -216,10 +231,16 @@ class NavigationCache
 
     public function forgetTimetables(): void
     {
+        $today = Carbon::now()->toDateString();
+
         $this->memoizedTimetables = null;
+        $this->memoizedTimetablesDate = null;
         $this->memoizedCompletedTimetables = null;
+        $this->memoizedCompletedTimetablesDate = null;
         Cache::forget(self::KEY_NAV_TIMETABLES);
         Cache::forget(self::KEY_COMPLETED_TIMETABLES);
+        Cache::forget(self::KEY_NAV_TIMETABLES.'.'.$today);
+        Cache::forget(self::KEY_COMPLETED_TIMETABLES.'.'.$today);
     }
 
     public function forgetFeature(?string $featureKey = null): void
@@ -321,7 +342,9 @@ class NavigationCache
     public function clearRequestCache(): void
     {
         $this->memoizedTimetables = null;
+        $this->memoizedTimetablesDate = null;
         $this->memoizedCompletedTimetables = null;
+        $this->memoizedCompletedTimetablesDate = null;
         $this->memoizedFestivalEditions = null;
         $this->memoizedFeatures = [];
         $this->memoizedPendingLaneRequests = null;

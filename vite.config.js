@@ -34,6 +34,7 @@ export default defineConfig({
                 'resources/js/cone-map-editor.js',
                 'resources/js/site-base-maps.js',
                 'resources/js/timetables.js',
+                'resources/js/users.js',
                 'resources/js/festival-editions.js',
                 'resources/js/goza-pricing.js',
                 'resources/js/goza-applications.js',

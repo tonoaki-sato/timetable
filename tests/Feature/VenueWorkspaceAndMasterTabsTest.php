@@ -61,7 +61,6 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
             'festival_edition_id' => $this->edition->id,
             'site_base_map_id' => $this->baseMap->id,
             'name' => '本祭1日目',
-            'status' => 'active',
             'target_date' => '2026-10-17',
         ]);
     }

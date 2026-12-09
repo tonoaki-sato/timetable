@@ -20,7 +20,7 @@ class LaneAndStaffSpecificationTest extends TestCase
     public function test_lane_leader_and_fixed_staff_persist_without_task_level_assignments(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
-        $timetable = Timetable::factory()->create(['created_by' => $admin->id]);
+        $timetable = Timetable::factory()->active()->create(['created_by' => $admin->id]);
 
         $leader = Staff::factory()->create(['name' => '班長 太郎']);
         $fixedStaff1 = Staff::factory()->create(['name' => '固定 一郎']);
@@ -66,7 +66,7 @@ class LaneAndStaffSpecificationTest extends TestCase
     public function test_hq_temporary_dispatch_supports_other_lane_without_removing_fixed_membership(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
-        $timetable = Timetable::factory()->create(['created_by' => $admin->id]);
+        $timetable = Timetable::factory()->active()->create(['created_by' => $admin->id]);
 
         $hqLeader = Staff::factory()->create(['name' => '本部班長']);
         $hqMember = Staff::factory()->create(['name' => '本部待機員']);
@@ -110,7 +110,7 @@ class LaneAndStaffSpecificationTest extends TestCase
     public function test_lane_leader_can_submit_lane_staffing_and_equipment_requests_and_admin_resolves(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
-        $timetable = Timetable::factory()->create(['created_by' => $admin->id]);
+        $timetable = Timetable::factory()->active()->create(['created_by' => $admin->id]);
         $leader = Staff::factory()->create(['name' => '班長 佐藤', 'is_active' => true]);
 
         $master = Lane::factory()->create(['name' => '給水設備']);

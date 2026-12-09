@@ -53,7 +53,6 @@ class TrafficRegulationTest extends TestCase
 
         Timetable::factory()->create([
             'target_date' => '2026-10-11',
-            'status' => 'active',
         ]);
 
         $service = app(TrafficRegulationService::class);
@@ -75,7 +74,6 @@ class TrafficRegulationTest extends TestCase
 
         Timetable::factory()->create([
             'target_date' => '2026-10-11',
-            'status' => 'active',
         ]);
 
         $service = app(TrafficRegulationService::class);
@@ -97,7 +95,6 @@ class TrafficRegulationTest extends TestCase
 
         Timetable::factory()->create([
             'target_date' => '2026-10-11',
-            'status' => 'active',
         ]);
 
         $service = app(TrafficRegulationService::class);
@@ -119,7 +116,6 @@ class TrafficRegulationTest extends TestCase
 
         Timetable::factory()->create([
             'target_date' => '2026-10-11',
-            'status' => 'active',
         ]);
 
         $service = app(TrafficRegulationService::class);
@@ -138,7 +134,6 @@ class TrafficRegulationTest extends TestCase
 
         Timetable::factory()->create([
             'target_date' => '2026-10-11',
-            'status' => 'active',
         ]);
 
         $service = app(TrafficRegulationService::class);
@@ -160,7 +155,6 @@ class TrafficRegulationTest extends TestCase
 
         Timetable::factory()->create([
             'target_date' => '2026-10-11',
-            'status' => 'active',
         ]);
 
         $service = app(TrafficRegulationService::class);

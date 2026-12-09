@@ -16,7 +16,6 @@ export function initTimetableFormModal() {
     const btnSaveIcon = document.getElementById('btn-save-icon');
 
     const inputTargetDate = document.getElementById('modal_target_date');
-    const inputStatus = document.getElementById('modal_status');
     const inputName = document.getElementById('modal_name');
     const inputStartTime = document.getElementById('modal_start_time');
     const inputEndTime = document.getElementById('modal_end_time');
@@ -82,7 +81,6 @@ export function initTimetableFormModal() {
 
             const today = new Date().toISOString().split('T')[0];
             if (inputTargetDate) inputTargetDate.value = today;
-            if (inputStatus) inputStatus.value = 'draft';
             if (inputName) inputName.value = '';
             if (inputStartTime) inputStartTime.value = '08:00';
             if (inputEndTime) inputEndTime.value = '18:00';
@@ -117,7 +115,6 @@ export function initTimetableFormModal() {
 
             const today = new Date().toISOString().split('T')[0];
             if (inputTargetDate) inputTargetDate.value = today;
-            if (inputStatus) inputStatus.value = 'draft';
             if (inputName) inputName.value = `${btn.dataset.name || ''} (複製)`;
             if (inputStartTime) inputStartTime.value = btn.dataset.startTime || '08:00';
             if (inputEndTime) inputEndTime.value = btn.dataset.endTime || '18:00';
@@ -152,7 +149,6 @@ export function initTimetableFormModal() {
             if (sectionClone) sectionClone.classList.add('hidden');
 
             if (inputTargetDate) inputTargetDate.value = btn.dataset.targetDate || '';
-            if (inputStatus) inputStatus.value = btn.dataset.status || 'draft';
             if (inputName) inputName.value = name;
             if (inputStartTime) inputStartTime.value = btn.dataset.startTime || '08:00';
             if (inputEndTime) inputEndTime.value = btn.dataset.endTime || '18:00';

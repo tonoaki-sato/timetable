@@ -35,7 +35,6 @@ class TrafficRegulationServiceTest extends TestCase
     {
         Timetable::factory()->create([
             'target_date' => '2026-10-11',
-            'status' => 'active',
             'road_periods' => [
                 ['start_time' => '10:00', 'end_time' => '18:00', 'status' => 'closed', 'label' => '通行止め'],
             ],

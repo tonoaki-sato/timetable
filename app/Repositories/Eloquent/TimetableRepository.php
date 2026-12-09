@@ -47,7 +47,7 @@ class TimetableRepository implements TimetableRepositoryInterface
     public function getSelectableTimetables(): Collection
     {
         return app(NavigationCache::class)->getNavTimetables(function (): Collection {
-            return Timetable::whereIn('status', ['draft', 'active'])
+            return Timetable::whereDate('target_date', '>=', Carbon::now()->toDateString())
                 ->orderBy('target_date', 'asc')
                 ->orderBy('start_time', 'asc')
                 ->get();
@@ -58,7 +58,7 @@ class TimetableRepository implements TimetableRepositoryInterface
     public function getCompletedTimetables(): Collection
     {
         return app(NavigationCache::class)->getCompletedTimetables(function (): Collection {
-            return Timetable::where('status', 'completed')
+            return Timetable::whereDate('target_date', '<', Carbon::now()->toDateString())
                 ->orderBy('target_date', 'desc')
                 ->orderBy('start_time', 'desc')
                 ->get();
@@ -117,7 +117,6 @@ class TimetableRepository implements TimetableRepositoryInterface
 
         return Timetable::where('target_date', '>=', $dateStr)
             ->where('target_date', '<', $nextDayStr)
-            ->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")
             ->orderBy('id')
             ->first();
     }

@@ -422,7 +422,7 @@ class StaffSeeder extends Seeder
             ],
             [
                 'id' => 44,
-                'name' => '伊藤 さきこ',
+                'name' => '伊藤 佐紀子',
                 'kana' => 'イトウ サキコ',
                 'affiliation' => null,
                 'is_active' => true,
