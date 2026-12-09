@@ -196,7 +196,7 @@ class StaffRepository implements StaffRepositoryInterface
     #[Override]
     public function chunkAllOrderedById(int $chunkSize, callable $callback): bool
     {
-        return Staff::with(['checkIns.timetable'])->orderBy('id')->chunk($chunkSize, $callback);
+        return Staff::orderBy('id')->chunk($chunkSize, $callback);
     }
 
     #[Override]
@@ -230,7 +230,6 @@ class StaffRepository implements StaffRepositoryInterface
                     },
                 ]);
             },
-            'checkIns',
         ]);
 
         return $staff->ledTimetableLanes()
@@ -244,13 +243,13 @@ class StaffRepository implements StaffRepositoryInterface
                 'parentTimetableLane.lane',
                 'parentTimetableLane.leadStaff',
                 'childTimetableLanes.lane',
-                'childTimetableLanes.leadStaff.checkIns',
-                'childTimetableLanes.fixedStaff.checkIns',
-                'childTimetableLanes.activeIncomingDispatches.staff.checkIns',
+                'childTimetableLanes.leadStaff',
+                'childTimetableLanes.fixedStaff',
+                'childTimetableLanes.activeIncomingDispatches.staff',
                 'childTimetableLanes.tasks',
                 'childTimetableLanes.laneRequests.requestedByStaff',
-                'fixedStaff.checkIns',
-                'activeIncomingDispatches.staff.checkIns',
+                'fixedStaff',
+                'activeIncomingDispatches.staff',
                 'activeIncomingDispatches.sourceTimetableLane.lane',
                 'activeOutgoingDispatches.staff',
                 'activeOutgoingDispatches.targetTimetableLane.lane',

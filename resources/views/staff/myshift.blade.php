@@ -28,7 +28,7 @@
                 </div>
             </div>
 
-            <!-- 到着チェックイン／閲覧専用ステータス & カレンダー保存 -->
+            <!-- 閲覧専用ステータス & カレンダー保存 -->
             <div class="flex items-center gap-2 shrink-0 flex-wrap justify-end">
                 <a href="{{ route('staff.myshift.ics', ['token' => $staff->access_token, 'timetable_id' => $showAllTimetables ? 'all' : $activeTimetable?->id], false) }}"
                     class="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 transition"
@@ -37,22 +37,7 @@
                     <span class="hidden sm:inline">カレンダー保存 (.ics)</span>
                     <span class="sm:hidden">.ics</span>
                 </a>
-                @if($canCheckInActiveTimetable && $activeTimetable)
-                    @if($activeTimetableCheckIn)
-                        <div class="inline-flex items-center space-x-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                            <span>✅</span>
-                            <span>受付済 ({{ $activeTimetableCheckIn->checked_in_at->format('H:i') }})</span>
-                        </div>
-                    @else
-                        <button type="button" id="checkInBtn"
-                                data-endpoint="{{ route('staff.myshift.checkin', ['token' => $staff->access_token], false) }}"
-                                data-timetable-id="{{ $activeTimetable->id }}"
-                                class="px-3.5 py-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-950/60 transition transform active:scale-95 flex items-center space-x-1 cursor-pointer">
-                            <span>📍</span>
-                            <span>現場到着（受付）</span>
-                        </button>
-                    @endif
-                @elseif($isBeforeOperationDayActiveTimetable || ($showAllTimetables && $allTimetablesReadOnly))
+                @if($isBeforeOperationDayActiveTimetable || ($showAllTimetables && $allTimetablesReadOnly))
                     <div id="readOnlyHeaderBadge"
                          class="inline-flex items-center space-x-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800/90 text-slate-300 border border-slate-700">
                         <span>👀</span>

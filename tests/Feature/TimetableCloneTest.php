@@ -19,7 +19,6 @@ use App\Models\Schedule;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Staff;
-use App\Models\StaffCheckIn;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableLaneDispatch;
@@ -192,11 +191,6 @@ class TimetableCloneTest extends TestCase
         ]);
 
         // 当日運用ログ（複製対象外）
-        StaffCheckIn::create([
-            'timetable_id' => $sourceTimetable->id,
-            'staff_id' => $leadStaff->id,
-            'checked_in_at' => '2025-10-18 07:45:00',
-        ]);
         LaneRequest::create([
             'timetable_id' => $sourceTimetable->id,
             'timetable_lane_id' => $lane->id,
@@ -281,10 +275,10 @@ class TimetableCloneTest extends TestCase
         $response->assertRedirect(route('timetables.show', $newTimetable));
         $response->assertSessionHas('success');
 
-        // 1. Timetable本体とSchedule同期
+        // 1. Timetable本体（Scheduleとは独立し自動同期されないこと）
         $this->assertSame('2026年本祭 1日目', $newTimetable->name);
         $this->assertSame('draft', $newTimetable->status);
-        $this->assertNotNull(Schedule::where('timetable_id', $newTimetable->id)->first());
+        $this->assertFalse(Schedule::where('title', '2026年本祭 1日目')->exists());
 
         // 2. TimetableLane & 固定スタッフ（マスター担当班は重複作成されないこと）
         $this->assertSame(2, Lane::count());
@@ -323,8 +317,7 @@ class TimetableCloneTest extends TestCase
         $this->assertSame($source->site_base_map_id, $newPlacement->site_base_map_id);
         $this->assertSame($newItem->id, $newPlacement->layout_item_id);
 
-        // 7. 当日運用ログ (StaffCheckIn / LaneRequest / TimetableLaneDispatch) は複製されないこと
-        $this->assertSame(0, StaffCheckIn::where('timetable_id', $newTimetable->id)->count());
+        // 7. 当日運用ログ (LaneRequest / TimetableLaneDispatch) は複製されないこと
         $this->assertSame(0, LaneRequest::where('timetable_id', $newTimetable->id)->count());
         $this->assertSame(0, TimetableLaneDispatch::where('timetable_id', $newTimetable->id)->count());
     }
@@ -471,11 +464,6 @@ class TimetableCloneTest extends TestCase
             'requested_count' => 1,
             'status' => 'pending',
         ]);
-        StaffCheckIn::create([
-            'timetable_id' => $source->id,
-            'staff_id' => $hqLead->id,
-            'checked_in_at' => now(),
-        ]);
 
         // 1. フル複製（copy_lane_staff=1, copy_tasks=1）
         $this->actingAs($this->operator)->post(route('timetables.store'), [
@@ -517,7 +505,6 @@ class TimetableCloneTest extends TestCase
         $this->assertSame(2, $clonedTask->required_people_count);
         $this->assertTrue((bool) $clonedTask->is_at_least);
         $this->assertSame(0, LaneRequest::where('timetable_id', $cloned->id)->count());
-        $this->assertSame(0, StaffCheckIn::where('timetable_id', $cloned->id)->count());
 
         // 2. copy_lane_staff=0 でも指揮系統（親子関係）は維持され、班長・主担当・固定スタッフのみクリアされること
         $this->actingAs($this->operator)->post(route('timetables.store'), [

@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Actions\Schedule\DownloadSchedulesPdfAction;
 use App\Models\Schedule;
 use App\Models\Staff;
-use App\Models\Timetable;
 use App\Models\User;
 use App\Services\PdfService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -168,15 +167,10 @@ class SchedulePdfTest extends TestCase
         $this->assertNotContains('出店者説明会', $permitTitles);
         $this->assertStringContainsString('区分: 行政', $permitData['subtitle']);
 
-        // 4. 運行区分絞り込み (category=operation): 通常運行とタイムテーブル連動の両方が含まれること
-        $timetable = Timetable::factory()->create([
-            'name' => '本祭1日目タイムテーブル',
-            'target_date' => now()->addDays(20)->toDateString(),
-        ]);
+        // 4. 運行区分絞り込み (category=operation): 運行カテゴリの通常予定が含まれること
         Schedule::factory()->create([
             'title' => '本祭1日目タイムテーブル',
             'category' => 'operation',
-            'timetable_id' => $timetable->id,
             'start_date' => now()->addDays(20)->toDateString(),
         ]);
         $opData = $action->buildViewData(category: 'operation', tab: 'upcoming');

@@ -28,8 +28,6 @@ export function initScheduleFormModal() {
     const methodInput = document.getElementById('scheduleFormMethod');
     const modalTitle = document.getElementById('scheduleFormModalTitle');
     const submitBtn = document.getElementById('submitScheduleFormBtn');
-    const linkedWarning = document.getElementById('scheduleLinkedWarning');
-    const linkedTimetableLink = document.getElementById('scheduleLinkedTimetableLink');
 
     const titleInput = document.getElementById('eventTitle');
     const singleBox = document.getElementById('singleDateFields');
@@ -151,13 +149,6 @@ export function initScheduleFormModal() {
         if (modalTitle) modalTitle.textContent = '新しい予定・会議の登録';
         if (submitBtn) submitBtn.textContent = '登録する';
 
-        linkedWarning?.classList.add('hidden');
-        if (linkedTimetableLink) {
-            linkedTimetableLink.classList.add('hidden');
-            linkedTimetableLink.classList.remove('inline-flex');
-            linkedTimetableLink.href = '#';
-        }
-
         const defaultDate = date || modal.dataset.defaultDate || '';
         switchDateMode('single');
 
@@ -185,20 +176,6 @@ export function initScheduleFormModal() {
         if (methodInput) methodInput.value = 'PUT';
         if (modalTitle) modalTitle.textContent = 'スケジュールの編集';
         if (submitBtn) submitBtn.textContent = '変更を保存する';
-
-        if (payload.is_linked_to_timetable) {
-            linkedWarning?.classList.remove('hidden');
-            if (linkedTimetableLink && payload.timetable_show_url) {
-                linkedTimetableLink.href = payload.timetable_show_url;
-                linkedTimetableLink.classList.remove('hidden');
-                linkedTimetableLink.classList.add('inline-flex');
-            } else if (linkedTimetableLink) {
-                linkedTimetableLink.classList.add('hidden');
-                linkedTimetableLink.classList.remove('inline-flex');
-            }
-        } else {
-            linkedWarning?.classList.add('hidden');
-        }
 
         selectCategory(payload.category || 'operation');
 

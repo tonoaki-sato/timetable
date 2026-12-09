@@ -110,42 +110,6 @@ class Staff extends Model
     }
 
     /**
-     * チェックイン済みかどうか（属性が明示設定された場合は運行情報単位の値を優先）
-     */
-    public function getIsCheckedInAttribute(): bool
-    {
-        if (array_key_exists('is_checked_in', $this->attributes)) {
-            return (bool) $this->attributes['is_checked_in'];
-        }
-
-        if ($this->relationLoaded('checkIns')) {
-            return $this->checkIns->isNotEmpty();
-        }
-
-        return $this->checkIns()->exists();
-    }
-
-    /**
-     * 指定運行計画に対する到着チェックイン記録を取得
-     */
-    public function checkInForTimetable(int $timetableId): ?StaffCheckIn
-    {
-        if ($this->relationLoaded('checkIns')) {
-            return $this->checkIns->firstWhere('timetable_id', $timetableId);
-        }
-
-        return $this->checkIns()->where('timetable_id', $timetableId)->first();
-    }
-
-    /**
-     * 運行情報ごとの現場到着チェックイン記録一覧とのリレーション
-     */
-    public function checkIns(): HasMany
-    {
-        return $this->hasMany(StaffCheckIn::class)->orderByDesc('checked_in_at');
-    }
-
-    /**
      * 班長（主担当）を務める日別担当班編成一覧とのリレーション
      *
      * @return HasMany<TimetableLane, $this>

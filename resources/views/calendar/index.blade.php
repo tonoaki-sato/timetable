@@ -304,9 +304,6 @@
                         </a>
 
                         <div class="flex items-center space-x-2">
-                            <a id="detailEditLink" href="#" class="hidden px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold transition">
-                                ✏️ 編集する
-                            </a>
                             @can('create', App\Models\Schedule::class)
                             <button type="button" id="detailEditScheduleBtn" data-action="edit-calendar-schedule" class="hidden px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold transition cursor-pointer">
                                 ✏️ 編集する

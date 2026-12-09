@@ -473,10 +473,10 @@ class ContentSecurityPolicyTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/\sstyle=/i', $content);
         $this->assertDoesNotMatchRegularExpression('/href=["\']javascript:/i', $content);
 
-        // connect-src 'self' 遵守のため、非同期エンドポイント属性がルート相対パスであること
-        $this->assertStringContainsString('data-endpoint="/my/shift/', $content);
-        $this->assertStringNotContainsString('data-endpoint="http://', $content);
-        $this->assertStringNotContainsString('data-endpoint="https://', $content);
+        // connect-src 'self' 遵守のため、非同期フォーム・リンク属性がルート相対パスであること
+        $this->assertStringContainsString('action="/my/shift/', $content);
+        $this->assertStringNotContainsString('action="http://', $content);
+        $this->assertStringNotContainsString('action="https://', $content);
     }
 
     /**

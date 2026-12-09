@@ -4,33 +4,16 @@ namespace App\Services;
 
 use App\Models\LaneRequest;
 use App\Models\Staff;
-use App\Models\StaffCheckIn;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Repositories\Contracts\LaneRequestRepositoryInterface;
-use App\Repositories\Contracts\StaffCheckInRepositoryInterface;
 use DomainException;
 
 class StaffShiftService
 {
     public function __construct(
         protected LaneRequestRepositoryInterface $laneRequestRepository,
-        protected StaffCheckInRepositoryInterface $staffCheckInRepository,
     ) {}
-
-    /**
-     * 運行情報ごとの現場到着チェックイン打刻
-     */
-    public function checkInStaff(Staff $staff, Timetable $timetable): StaffCheckIn
-    {
-        $this->ensureTimetableOperableOnMyShift($timetable, '現場到着の受付');
-
-        return $this->staffCheckInRepository->firstOrCreateForTimetableAndStaff(
-            $timetable->id,
-            $staff->id,
-            now()
-        );
-    }
 
     /**
      * 班長による管理者（本部）への班単位人員応援要請・必要機材申請の作成

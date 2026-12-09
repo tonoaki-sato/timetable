@@ -22,7 +22,20 @@ class ScheduleSeederTest extends TestCase
         $this->seed([StaffSeeder::class, ScheduleSeeder::class]);
 
         $schedules = Schedule::all();
-        $this->assertCount(53, $schedules);
+        $this->assertCount(57, $schedules);
+
+        // 運行日予定も独立した通常スケジュールとして登録されていること
+        $this->assertDatabaseHas('schedules', [
+            'title' => '第34回保土ケ谷宿場まつり（1日目）',
+            'category' => 'operation',
+            'status' => 'completed',
+        ]);
+        $this->assertDatabaseHas('schedules', [
+            'title' => '第35回保土ケ谷宿場まつり（1日目）',
+            'category' => 'operation',
+            'status' => 'planned',
+            'staff_id' => 24,
+        ]);
 
         // 主要行事・マイルストーンが存在すること
         $this->assertDatabaseHas('schedules', [

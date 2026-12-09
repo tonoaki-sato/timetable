@@ -3,7 +3,6 @@
 namespace Tests\Unit;
 
 use App\Models\Schedule;
-use App\Models\Timetable;
 use App\Models\User;
 use App\Repositories\Eloquent\ScheduleRepository;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -52,9 +51,11 @@ class ScheduleRepositoryTest extends TestCase
         $this->assertSame(1, $searchResults->total());
         $this->assertSame('パレード安全講習会', $searchResults->items()[0]->title);
 
-        // 「運行」(operation) 絞り込みにタイムテーブル連動予定も含まれること
-        $timetable = Timetable::factory()->create(['name' => '本祭1日目運行']);
-        $this->repository->syncForTimetable($timetable);
+        // 「運行」(operation) 絞り込みに運行カテゴリ予定が含まれること
+        Schedule::factory()->create([
+            'title' => '本祭1日目運行',
+            'category' => 'operation',
+        ]);
         Schedule::factory()->create([
             'title' => '前日資材搬入',
             'category' => 'operation',

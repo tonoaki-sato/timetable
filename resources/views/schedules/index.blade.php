@@ -213,7 +213,7 @@
                         <td class="px-4 py-2.5">
                             <div class="flex items-center space-x-1.5 min-w-[200px]">
                                 <span class="text-xs shrink-0" title="状態: {{ $presenter->statusLabel() }}">{{ $presenter->statusIcon() }}</span>
-                                <span class="text-sm shrink-0" title="{{ $schedule->is_linked_to_timetable ? '運行（タイムテーブル連動）' : $presenter->categoryLabel() }}">{{ $presenter->categoryIcon() }}</span>
+                                <span class="text-sm shrink-0" title="{{ $presenter->categoryLabel() }}">{{ $presenter->categoryIcon() }}</span>
                                 <button type="button"
                                     class="btn-view-schedule font-bold {{ $presenter->statusTitleClass() }} hover:text-indigo-600 hover:underline transition truncate cursor-pointer text-left"
                                     data-schedule="{{ $payloadJson }}">
@@ -246,13 +246,6 @@
                                 </x-ui.button>
                                 @endcan
 
-                                @if($schedule->is_linked_to_timetable)
-                                <span class="inline-flex items-center space-x-1 px-2.5 py-1 bg-slate-100 text-slate-400 border border-slate-200 rounded-lg text-xs font-bold cursor-not-allowed select-none"
-                                    title="運行スケジュールは運行情報管理画面から削除してください">
-                                    <span>🔒</span>
-                                    <span>連動中</span>
-                                </span>
-                                @else
                                 @can('delete', $schedule)
                                 <form action="{{ route('schedules.destroy', $schedule) }}" method="POST" class="inline"
                                     data-confirm="予定「{{ $schedule->title }}」を削除しますか？">
@@ -264,7 +257,6 @@
                                     </x-ui.button>
                                 </form>
                                 @endcan
-                                @endif
                             </div>
                         </td>
                     </tr>

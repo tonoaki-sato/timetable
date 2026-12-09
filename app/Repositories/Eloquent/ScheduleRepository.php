@@ -4,7 +4,6 @@ namespace App\Repositories\Eloquent;
 
 use App\Enums\ScheduleCategory;
 use App\Models\Schedule;
-use App\Models\Timetable;
 use App\Repositories\Contracts\ScheduleRepositoryInterface;
 use App\Support\TableQueryOptions;
 use Carbon\Carbon;
@@ -25,7 +24,7 @@ class ScheduleRepository implements ScheduleRepositoryInterface
         ?string $sort = null,
         ?string $direction = null,
     ): LengthAwarePaginator {
-        $query = Schedule::with(['assignee', 'creator', 'timetable']);
+        $query = Schedule::with(['assignee', 'creator']);
 
         if ($tab === 'upcoming') {
             $query->upcoming();
@@ -232,7 +231,7 @@ class ScheduleRepository implements ScheduleRepositoryInterface
     #[Override]
     public function searchQuick(string $keyword, int $limit = 5): Collection
     {
-        return Schedule::with(['assignee', 'timetable'])
+        return Schedule::with(['assignee'])
             ->search($keyword)
             ->orderBy('start_date', 'desc')
             ->limit($limit)
@@ -255,41 +254,5 @@ class ScheduleRepository implements ScheduleRepositoryInterface
     public function delete(Schedule $schedule): bool
     {
         return (bool) $schedule->delete();
-    }
-
-    #[Override]
-    public function syncForTimetable(Timetable $timetable): Schedule
-    {
-        $statusMap = [
-            'draft' => 'planned',
-            'active' => 'in_progress',
-            'completed' => 'completed',
-        ];
-
-        $targetDate = $timetable->target_date instanceof \DateTimeInterface
-            ? $timetable->target_date->format('Y-m-d')
-            : (is_string($timetable->target_date) ? substr($timetable->target_date, 0, 10) : null);
-
-        return Schedule::updateOrCreate(
-            ['timetable_id' => $timetable->id],
-            [
-                'title' => $timetable->name,
-                'category' => ScheduleCategory::Operation->value,
-                'start_date' => $targetDate,
-                'end_date' => $targetDate,
-                'start_time' => $timetable->start_time,
-                'end_time' => $timetable->end_time,
-                'location' => '会場一帯',
-                'status' => $statusMap[$timetable->status] ?? 'planned',
-                'description' => $timetable->description,
-                'created_by' => $timetable->created_by,
-            ]
-        );
-    }
-
-    #[Override]
-    public function deleteForTimetable(int $timetableId): bool
-    {
-        return (bool) Schedule::where('timetable_id', $timetableId)->delete();
     }
 }

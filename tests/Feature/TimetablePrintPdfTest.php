@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Lane\DownloadLaneRollCallPdfAction;
 use App\Actions\Timetable\DownloadTimetableAssignmentsPdfAction;
 use App\Enums\LaneDispatchStatus;
 use App\Models\Lane;
@@ -123,5 +124,62 @@ class TimetablePrintPdfTest extends TestCase
 
         $this->get(route('timetables.print-assignments', $timetable))
             ->assertRedirect(route('login'));
+        $this->get(route('timetables.print-roll-call', $timetable))
+            ->assertRedirect(route('login'));
+    }
+
+    /**
+     * 管理者が全班一括および単班の固定メンバー点呼表PDFをダウンロードでき、余白が保持されること
+     */
+    public function test_can_download_lane_roll_call_pdfs_preserving_page_margins(): void
+    {
+        $this->actingAs($this->operator);
+
+        $timetable = Timetable::factory()->create(['name' => '点呼PDFテスト運行']);
+        $otherTimetable = Timetable::factory()->create(['name' => '別日運行']);
+
+        $laneMaster = Lane::factory()->create(['name' => '警備巡回班']);
+        $lead = Staff::factory()->create(['name' => '班長 太郎', 'kana' => 'ハンチョウ タロウ']);
+        $fixed = Staff::factory()->create(['name' => '固定 次郎', 'kana' => 'コテイ ジロウ']);
+
+        $tl = TimetableLane::factory()->create([
+            'timetable_id' => $timetable->id,
+            'lane_id' => $laneMaster->id,
+            'lead_staff_id' => $lead->id,
+            'display_order' => 1,
+        ]);
+        $tl->fixedStaff()->attach([$lead->id, $fixed->id]);
+
+        $otherTl = TimetableLane::factory()->create([
+            'timetable_id' => $otherTimetable->id,
+            'lane_id' => $laneMaster->id,
+        ]);
+
+        // 全班一括ダウンロード
+        $allRes = $this->get(route('timetables.print-roll-call', $timetable));
+        $allRes->assertOk();
+        $allRes->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringContainsString('roll_call_', (string) $allRes->headers->get('Content-Disposition'));
+        $this->assertStringStartsWith('%PDF-', (string) $allRes->getContent());
+
+        // 単班ダウンロード
+        $singleRes = $this->get(route('timetables.lanes.print-roll-call', [$timetable, $tl]));
+        $singleRes->assertOk();
+        $singleRes->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', (string) $singleRes->getContent());
+
+        // 別運行日の班を指定した場合は404
+        $this->get(route('timetables.lanes.print-roll-call', [$timetable, $otherTl]))
+            ->assertStatus(404);
+
+        // DomPDF @page 余白がゼロ化されず維持されることを検証
+        /** @var DownloadLaneRollCallPdfAction $action */
+        $action = app(DownloadLaneRollCallPdfAction::class);
+        $dompdf = $action->renderDompdfForTimetable($timetable);
+
+        $basePageStyle = $dompdf->getCss()->get_page_styles()['base'] ?? null;
+        $this->assertNotNull($basePageStyle);
+        $this->assertGreaterThan(0, $basePageStyle->margin_top);
+        $this->assertGreaterThan(0, $basePageStyle->margin_left);
     }
 }

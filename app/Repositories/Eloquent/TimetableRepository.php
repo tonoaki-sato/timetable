@@ -111,22 +111,6 @@ class TimetableRepository implements TimetableRepositoryInterface
     }
 
     #[Override]
-    public function getForMonth(int $year, int $month, ?string $search = null): Collection
-    {
-        $startOfMonth = sprintf('%04d-%02d-01', $year, $month);
-        $nextMonthStart = Carbon::createFromDate($year, $month, 1)->addMonth()->format('Y-m-d');
-
-        $query = Timetable::where('target_date', '>=', $startOfMonth)
-            ->where('target_date', '<', $nextMonthStart);
-
-        if ($search) {
-            $query->where('name', 'like', "%{$search}%");
-        }
-
-        return $query->orderBy('target_date')->orderBy('start_time')->get();
-    }
-
-    #[Override]
     public function findForDatePrioritizingActive(string $dateStr): ?Timetable
     {
         $nextDayStr = Carbon::parse($dateStr)->addDay()->format('Y-m-d');

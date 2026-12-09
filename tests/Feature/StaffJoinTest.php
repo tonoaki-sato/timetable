@@ -44,7 +44,6 @@ class StaffJoinTest extends TestCase
         $staff = Staff::where('name', '神田 幸助')->first();
         $this->assertNotNull($staff);
         $this->assertSame(32, strlen($staff->access_token));
-        $this->assertFalse($staff->is_checked_in);
     }
 
     /**

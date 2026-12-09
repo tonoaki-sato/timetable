@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Lane;
 use App\Models\Staff;
-use App\Models\StaffCheckIn;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
@@ -262,15 +261,6 @@ class StaffPrintAndCsvTest extends TestCase
             'kana' => '+KANA',
             'affiliation' => '@Admin',
         ]);
-        $timetable = Timetable::factory()->create([
-            'name' => '本祭1日目',
-        ]);
-        $checkedInAt = now()->setTime(8, 15, 0);
-        StaffCheckIn::create([
-            'timetable_id' => $timetable->id,
-            'staff_id' => $staffWithFormula->id,
-            'checked_in_at' => $checkedInAt,
-        ]);
 
         $response = $this->get(route('staff.export-csv'));
         $response->assertStatus(200);
@@ -282,7 +272,7 @@ class StaffPrintAndCsvTest extends TestCase
         $this->assertStringContainsString("'=SUM(1+1)", $content);
         $this->assertStringContainsString("'+KANA", $content);
         $this->assertStringContainsString("'@Admin", $content);
-        $this->assertStringContainsString('本祭1日目: '.$checkedInAt->format('Y-m-d H:i:s'), $content);
+        $this->assertStringNotContainsString('現場到着日時', $content);
     }
 
     /**

@@ -29,34 +29,6 @@
 
             <!-- ボディ -->
             <div class="p-4 sm:p-5 space-y-4 text-xs flex-1 min-h-0 overflow-y-auto">
-                <!-- タイムテーブル連動バナー -->
-                <div id="detailTimetableBanner" class="hidden bg-gradient-to-r from-red-50 to-indigo-50 border border-red-200/80 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                    <div class="flex items-center space-x-2.5">
-                        <span class="text-lg p-1 bg-white rounded-lg shadow-2xs border border-red-200 shrink-0">🏮</span>
-                        <div>
-                            <div class="flex items-center space-x-2">
-                                <h4 class="text-xs font-bold text-slate-900 whitespace-nowrap">タイムテーブル連動</h4>
-                                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-800 whitespace-nowrap">公式運行枠</span>
-                            </div>
-                            <p class="text-[11px] text-slate-600 mt-0.5">
-                                運行表と自動同期されています。班編成や削除は運行管理から行えます。
-                            </p>
-                        </div>
-                    </div>
-                    <div class="flex items-center space-x-1.5 shrink-0">
-                        <a id="detailTimetableShowLink" href="#"
-                            class="px-2.5 py-1 bg-white hover:bg-slate-50 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold transition shadow-2xs inline-flex items-center space-x-1 whitespace-nowrap">
-                            <span>⏱️</span>
-                            <span>運行表</span>
-                        </a>
-                        <a id="detailTimetableMatrixLink" href="#"
-                            class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition shadow-2xs inline-flex items-center space-x-1 whitespace-nowrap">
-                            <span>📊</span>
-                            <span>進行マトリクス</span>
-                        </a>
-                    </div>
-                </div>
-
                 <!-- 基本情報（折り返しを防ぐ1行1項目の定義リスト形式） -->
                 <dl class="bg-slate-50 rounded-xl border border-slate-200/80 divide-y divide-slate-200/70">
                     <div class="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4">

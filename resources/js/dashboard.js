@@ -82,23 +82,13 @@ function initDashboardRealtime() {
             }
 
             setTextIfPresent('ops-pending-requests-count', data.pending_requests_count);
-            setTextIfPresent('ops-staff-checkedin-count', data.checked_in_staff_count);
+            setTextIfPresent('ops-hq-standby-count', data.hq_standby_count);
+            setTextIfPresent('ops-active-dispatches-count', data.active_dispatches_count);
             setTextIfPresent('ops-staff-assigned-count', data.assigned_staff_count);
             setTextIfPresent('ops-now-tasks-count', data.now_tasks_count);
             setTextIfPresent('ops-goza-checkedin-count', data.goza_checked_in_count);
             setTextIfPresent('ops-goza-unpaid-count', data.goza_unpaid_count);
             setTextIfPresent('ops-goza-incidents-count', data.goza_incidents_count);
-
-            if (typeof data.checked_in_staff_count === 'number' && typeof data.assigned_staff_count === 'number') {
-                const rate = data.assigned_staff_count > 0
-                    ? Math.min(100, Math.round((data.checked_in_staff_count / data.assigned_staff_count) * 100))
-                    : 0;
-                setTextIfPresent('ops-staff-checkin-rate', rate);
-                const progressBar = document.getElementById('ops-staff-checkin-bar');
-                if (progressBar) {
-                    progressBar.style.width = `${rate}%`;
-                }
-            }
 
             if (statusTextEl) {
                 statusTextEl.textContent = data.updated_at_label ? `${data.updated_at_label} 同期済` : 'オンライン';

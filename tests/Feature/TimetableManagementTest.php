@@ -368,91 +368,50 @@ class TimetableManagementTest extends TestCase
         $timetable = Timetable::where('name', 'Day 1 本番運行スケジュール')->firstOrFail();
         $response->assertRedirect(route('timetables.index'));
 
-        // schedules テーブルに同期されていることを検証
-        $this->assertDatabaseHas('schedules', [
-            'timetable_id' => $timetable->id,
+        // カレンダー・スケジュールとは結合されていないため、タイムテーブル作成時に自動登録されないこと
+        $this->assertDatabaseMissing('schedules', [
             'title' => 'Day 1 本番運行スケジュール',
-            'category' => 'operation',
-            'location' => '会場一帯',
-            'status' => 'in_progress', // active -> in_progress
-            'created_by' => $this->operator->id,
         ]);
-
-        $syncedSchedule = Schedule::where('timetable_id', $timetable->id)->firstOrFail();
-        $this->assertSame('2026-10-20', $syncedSchedule->start_date->format('Y-m-d'));
-        $this->assertStringStartsWith('07:30', $syncedSchedule->start_time);
-        $this->assertStringStartsWith('20:30', $syncedSchedule->end_time);
-
-        // スケジュール一覧画面にアイコン付きで表示され、「運行」区分に包含されていることを検証
-        $listResponse = $this->get(route('schedules.index', ['tab' => 'all']));
-        $listResponse->assertStatus(200);
-        $listResponse->assertSee('Day 1 本番運行スケジュール');
-        $listResponse->assertSee('運行（タイムテーブル連動）');
-        $listResponse->assertSee('schedule-category-operation', false);
-        $listResponse->assertDontSee('>運行枠<', false);
-        $listResponse->assertDontSee('現場進行マトリクスへ');
     }
 
     /**
-     * タイムテーブル更新時に連動スケジュールも同期されること
+     * タイムテーブル更新・削除が独立したスケジュールに影響しないこと
      */
-    public function test_updating_timetable_updates_synced_schedule(): void
+    public function test_updating_and_deleting_timetable_does_not_mutate_schedules(): void
     {
         $this->actingAs($this->operator);
 
+        $manualSchedule = Schedule::factory()->create([
+            'title' => '手動登録の運行日予定',
+            'category' => 'operation',
+            'start_date' => '2026-10-21',
+        ]);
+
         $this->post(route('timetables.store'), [
             'target_date' => '2026-10-21',
-            'name' => '同期前運行名称',
+            'name' => '独立運行計画',
             'start_time' => '08:00',
             'end_time' => '17:00',
             'status' => 'draft',
         ]);
 
-        $timetable = Timetable::where('name', '同期前運行名称')->firstOrFail();
+        $timetable = Timetable::where('name', '独立運行計画')->firstOrFail();
 
         $this->put(route('timetables.update', $timetable), [
             'target_date' => '2026-10-22',
-            'name' => '同期後運行名称',
+            'name' => '独立運行計画_更新後',
             'description' => '更新後の説明',
             'start_time' => '09:00',
             'end_time' => '18:00',
             'status' => 'completed',
         ]);
 
-        $this->assertDatabaseHas('schedules', [
-            'timetable_id' => $timetable->id,
-            'title' => '同期後運行名称',
-            'status' => 'completed', // completed -> completed
-        ]);
-
-        $updatedSchedule = Schedule::where('timetable_id', $timetable->id)->firstOrFail();
-        $this->assertSame('2026-10-22', $updatedSchedule->start_date->format('Y-m-d'));
-        $this->assertStringStartsWith('09:00', $updatedSchedule->start_time);
-        $this->assertStringStartsWith('18:00', $updatedSchedule->end_time);
-    }
-
-    /**
-     * タイムテーブル削除時に連動スケジュールも削除されること
-     */
-    public function test_deleting_timetable_deletes_synced_schedule(): void
-    {
-        $this->actingAs($this->operator);
-
-        $this->post(route('timetables.store'), [
-            'target_date' => '2026-10-23',
-            'name' => '削除連動テスト運行',
-            'start_time' => '08:00',
-            'end_time' => '17:00',
-            'status' => 'draft',
-        ]);
-
-        $timetable = Timetable::where('name', '削除連動テスト運行')->firstOrFail();
-
-        $this->assertDatabaseHas('schedules', ['timetable_id' => $timetable->id]);
+        $this->assertDatabaseMissing('schedules', ['title' => '独立運行計画']);
+        $this->assertDatabaseMissing('schedules', ['title' => '独立運行計画_更新後']);
 
         $this->delete(route('timetables.destroy', $timetable));
 
         $this->assertDatabaseMissing('timetables', ['id' => $timetable->id]);
-        $this->assertDatabaseMissing('schedules', ['timetable_id' => $timetable->id]);
+        $this->assertDatabaseHas('schedules', ['id' => $manualSchedule->id]);
     }
 }

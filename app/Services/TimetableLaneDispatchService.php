@@ -11,7 +11,6 @@ use App\Models\TimetableLane;
 use App\Models\TimetableLaneDispatch;
 use App\Presenters\LanePresenter;
 use App\Repositories\Contracts\LaneRequestRepositoryInterface;
-use App\Repositories\Contracts\StaffCheckInRepositoryInterface;
 use App\Repositories\Contracts\StaffRepositoryInterface;
 use App\Repositories\Contracts\TimetableLaneDispatchRepositoryInterface;
 use App\Repositories\Contracts\TimetableLaneRepositoryInterface;
@@ -28,7 +27,6 @@ class TimetableLaneDispatchService
         protected TimetableLaneDispatchRepositoryInterface $dispatchRepository,
         protected LaneRequestRepositoryInterface $laneRequestRepository,
         protected StaffRepositoryInterface $staffRepository,
-        protected StaffCheckInRepositoryInterface $staffCheckInRepository,
     ) {}
 
     /**
@@ -42,7 +40,6 @@ class TimetableLaneDispatchService
 
         $orderedLanes = TimetableLaneService::orderIntoTree($timetable->timetableLanes);
         $activeStaff = $this->staffRepository->getActiveOrderedByAffiliation();
-        $checkedInStaffIds = $this->staffCheckInRepository->getStaffIdsCheckedInForTimetable($timetable->id);
         $activeDispatches = $this->dispatchRepository->getActiveForTimetable($timetable->id);
         $activeDispatchedStaffIds = $activeDispatches->pluck('staff_id')->map(fn ($id): int => (int) $id)->unique()->all();
         $activeDispatchByStaffId = $activeDispatches->keyBy('staff_id');
@@ -65,7 +62,7 @@ class TimetableLaneDispatchService
             ->values();
 
         $headquartersLanes = $orderedLanes->filter(fn (TimetableLane $tl): bool => $tl->isHeadquarters())->values();
-        $headquartersPool = $headquartersLanes->map(function (TimetableLane $hqLane) use ($checkedInStaffIds, $activeDispatchByStaffId): array {
+        $headquartersPool = $headquartersLanes->map(function (TimetableLane $hqLane) use ($activeDispatchByStaffId): array {
             $members = new Collection;
             if ($hqLane->leadStaff !== null) {
                 $members->push($hqLane->leadStaff);
@@ -78,7 +75,6 @@ class TimetableLaneDispatchService
 
             $standby = $members
                 ->reject(fn (Staff $staff): bool => $activeDispatchByStaffId->has($staff->id))
-                ->sortByDesc(fn (Staff $staff): int => in_array((int) $staff->id, $checkedInStaffIds, true) ? 1 : 0)
                 ->values();
 
             $dispatched = $members
@@ -106,7 +102,6 @@ class TimetableLaneDispatchService
             'activeStaff' => $activeStaff,
             'unassignedStaff' => $unassignedStaff,
             'affiliations' => $activeStaff->pluck('affiliation')->filter()->unique()->values()->all(),
-            'checkedInStaffIds' => $checkedInStaffIds,
             'activeDispatches' => $activeDispatches,
             'activeDispatchedStaffIds' => $activeDispatchedStaffIds,
             'dispatchLogs' => $dispatchLogs,

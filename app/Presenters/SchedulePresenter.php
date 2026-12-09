@@ -27,10 +27,6 @@ class SchedulePresenter
      */
     public function categoryIcon(): string
     {
-        if ($this->schedule->is_linked_to_timetable) {
-            return '🏮';
-        }
-
         return ScheduleCategory::tryFrom((string) $this->schedule->category)?->icon() ?? '📌';
     }
 
@@ -249,10 +245,6 @@ class SchedulePresenter
      *     has_announcement: bool,
      *     share_text: ?string,
      *     is_today: bool,
-     *     is_linked_to_timetable: bool,
-     *     timetable_id: ?int,
-     *     timetable_show_url: ?string,
-     *     timetable_matrix_url: ?string,
      *     creator_name: string,
      *     created_at: string,
      *     ics_url: string,
@@ -261,8 +253,6 @@ class SchedulePresenter
      */
     public function toModalPayload(): array
     {
-        $timetableId = $this->schedule->timetable_id;
-
         return [
             'id' => (int) $this->schedule->id,
             'title' => (string) $this->schedule->title,
@@ -288,10 +278,6 @@ class SchedulePresenter
             'has_announcement' => (bool) $this->schedule->has_announcement,
             'share_text' => $this->schedule->has_announcement ? $this->shareText() : null,
             'is_today' => (bool) $this->schedule->is_today,
-            'is_linked_to_timetable' => (bool) $this->schedule->is_linked_to_timetable,
-            'timetable_id' => $timetableId !== null ? (int) $timetableId : null,
-            'timetable_show_url' => $timetableId !== null ? route('timetables.show', $timetableId) : null,
-            'timetable_matrix_url' => $timetableId !== null ? route('timetable.index', ['timetable_id' => $timetableId]) : null,
             'creator_name' => $this->schedule->creator?->name ?? 'システム',
             'created_at' => $this->schedule->created_at?->format('Y/m/d H:i') ?? '-',
             'ics_url' => route('schedules.ics', $this->schedule),

@@ -53,15 +53,11 @@ class StaffShiftViewService
         $canOperateActiveTimetable = ! $showAllTimetables
             && $activeTimetable !== null
             && $activeTimetable->canOperateOnMyShift();
-        $canCheckInActiveTimetable = $canOperateActiveTimetable;
         $isBeforeOperationDayActiveTimetable = ! $showAllTimetables
             && $activeTimetable !== null
             && ! $activeTimetable->canOperateOnMyShift();
         $allTimetablesReadOnly = $timetables->isNotEmpty()
             && $timetables->every(fn (Timetable $t): bool => ! $t->canOperateOnMyShift());
-        $activeTimetableCheckIn = $canCheckInActiveTimetable
-            ? $staff->checkInForTimetable($activeTimetable->id)
-            : null;
 
         $timetableFilterValue = $showAllTimetables
             ? 'all'
@@ -108,8 +104,6 @@ class StaffShiftViewService
             staff: $staff,
             timetableOptions: $timetableOptions,
             activeTimetable: $activeTimetable,
-            activeTimetableCheckIn: $activeTimetableCheckIn,
-            canCheckInActiveTimetable: $canCheckInActiveTimetable,
             canOperateActiveTimetable: $canOperateActiveTimetable,
             isBeforeOperationDayActiveTimetable: $isBeforeOperationDayActiveTimetable,
             allTimetablesReadOnly: $allTimetablesReadOnly,

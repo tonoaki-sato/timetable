@@ -32,10 +32,6 @@ export function initScheduleDetailModal({ onOpenShare } = {}) {
     const todayBadge = document.getElementById('detailTodayBadge');
     const scheduleIdEl = document.getElementById('detailScheduleId');
 
-    const timetableBanner = document.getElementById('detailTimetableBanner');
-    const timetableShowLink = document.getElementById('detailTimetableShowLink');
-    const timetableMatrixLink = document.getElementById('detailTimetableMatrixLink');
-
     const formattedDatetime = document.getElementById('detailFormattedDatetime');
     const locationFull = document.getElementById('detailLocationFull');
     const assigneeName = document.getElementById('detailAssigneeName');
@@ -66,31 +62,6 @@ export function initScheduleDetailModal({ onOpenShare } = {}) {
 
         if (todayBadge) {
             todayBadge.classList.toggle('hidden', !payload.is_today);
-        }
-
-        if (timetableBanner) {
-            const isLinked = Boolean(payload.is_linked_to_timetable);
-            timetableBanner.classList.toggle('hidden', !isLinked);
-
-            if (timetableShowLink) {
-                if (isLinked && payload.timetable_show_url) {
-                    timetableShowLink.href = payload.timetable_show_url;
-                    timetableShowLink.classList.remove('hidden');
-                } else {
-                    timetableShowLink.href = '#';
-                    timetableShowLink.classList.add('hidden');
-                }
-            }
-
-            if (timetableMatrixLink) {
-                if (isLinked && payload.timetable_matrix_url) {
-                    timetableMatrixLink.href = payload.timetable_matrix_url;
-                    timetableMatrixLink.classList.remove('hidden');
-                } else {
-                    timetableMatrixLink.href = '#';
-                    timetableMatrixLink.classList.add('hidden');
-                }
-            }
         }
 
         if (formattedDatetime) formattedDatetime.textContent = payload.formatted_datetime || '—';
