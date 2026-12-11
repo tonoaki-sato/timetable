@@ -3,10 +3,10 @@
 namespace App\Actions\Goza;
 
 use App\Enums\BoothCategory;
-use App\Enums\EquipmentCategory;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaBoothCategory;
 use App\Enums\Goza\GozaFoodHygieneType;
+use App\Enums\Goza\GozaRentalItemRole;
 use App\Enums\LayoutItemType;
 use App\Models\FestivalEdition;
 use App\Models\LayoutItem;
@@ -80,7 +80,7 @@ class DownloadGozaHealthCenterPdfAction
                     $app = $item->gozaApplication;
                     $rentedScreen = $app->equipments->contains(
                         fn ($eq): bool => (int) $eq->requested_qty > 0
-                            && $eq->rentalItem?->equipment?->category === EquipmentCategory::GozaScreen->value
+                            && $eq->rentalItem?->item_role_enum === GozaRentalItemRole::Screen
                     );
                     $boothNeedsScreen = $item->category === BoothCategory::GozaOutdoorCooking->value
                         || (($item->category === null || $item->category === '') && (bool) $app->needs_three_side_screen);

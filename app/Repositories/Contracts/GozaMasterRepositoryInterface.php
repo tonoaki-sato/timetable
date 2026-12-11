@@ -32,7 +32,7 @@ interface GozaMasterRepositoryInterface
     public function getAllRentalItems(): Collection;
 
     /**
-     * ござ市貸出品マスターに登録可能な資機材一覧を取得（パイプテント・パイプテント用三方幕除外）
+     * ござ市貸出品マスターに登録可能な資機材一覧を取得
      *
      * @return Collection<int, Equipment>
      */

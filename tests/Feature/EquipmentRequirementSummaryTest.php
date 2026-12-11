@@ -6,9 +6,9 @@ use App\Actions\Equipment\DownloadEquipmentRequirementsPdfAction;
 use App\DTOs\WorkspaceContextDTO;
 use App\Enums\BoothCategory;
 use App\Enums\BoothType;
-use App\Enums\EquipmentCategory;
 use App\Enums\FacilityType;
 use App\Enums\Goza\GozaApplicationStatus;
+use App\Enums\Goza\GozaRentalItemRole;
 use App\Enums\LayoutItemStatus;
 use App\Enums\LayoutItemType;
 use App\Enums\WorkspaceMode;
@@ -18,6 +18,7 @@ use App\Models\ConeMapCone;
 use App\Models\Equipment;
 use App\Models\EquipmentRentalPrice;
 use App\Models\FestivalEdition;
+use App\Models\FestivalEditionEquipment;
 use App\Models\GozaApplication;
 use App\Models\GozaExtinguisherAllocation;
 use App\Models\GozaRentalItem;
@@ -27,6 +28,7 @@ use App\Models\LayoutItemEquipment;
 use App\Models\LayoutMap;
 use App\Models\Location;
 use App\Models\SiteBaseMap;
+use App\Models\Staff;
 use App\Models\Timetable;
 use App\Models\User;
 use App\Models\Vendor;
@@ -72,6 +74,8 @@ class EquipmentRequirementSummaryTest extends TestCase
 
     protected Equipment $unusedEquip;
 
+    protected Equipment $personalBrush;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -114,14 +118,13 @@ class EquipmentRequirementSummaryTest extends TestCase
         ]);
 
         $warehouse = Location::factory()->create(['name' => '番所地下倉庫']);
+        $owner = Staff::factory()->create(['name' => '佐藤 外亮']);
 
         $this->pipeTent = Equipment::factory()->rental()->create([
             'code' => 'EQ-TENT',
             'name' => '=テスト大型テント',
             'specification' => '2K×3K',
-            'category' => EquipmentCategory::PipeTent->value,
             'unit' => '張',
-            'display_order' => 10,
         ]);
         EquipmentRentalPrice::create([
             'equipment_id' => $this->pipeTent->id,
@@ -134,9 +137,7 @@ class EquipmentRequirementSummaryTest extends TestCase
             'code' => 'EQ-TABLE',
             'name' => '折りたたみ長机',
             'specification' => '1800x450',
-            'category' => EquipmentCategory::GozaTable->value,
             'unit' => '台',
-            'display_order' => 20,
         ]);
         EquipmentRentalPrice::create([
             'equipment_id' => $this->foldingTable->id,
@@ -145,72 +146,58 @@ class EquipmentRequirementSummaryTest extends TestCase
             'created_by' => $this->admin->id,
         ]);
 
-        $this->gozaWeight = Equipment::factory()->committee()->create([
+        $this->gozaWeight = Equipment::factory()->committee($warehouse)->create([
             'code' => 'goza_weight',
             'name' => 'タープ用ウエイト',
-            'category' => EquipmentCategory::GozaWeight->value,
             'unit' => '個',
-            'storage_location_id' => $warehouse->id,
-            'display_order' => 30,
         ]);
 
-        $this->cone = Equipment::factory()->committee()->create([
+        $this->cone = Equipment::factory()->committee($warehouse)->create([
             'code' => Equipment::CODE_SAFETY_CONE,
             'name' => 'カラーコーン',
-            'category' => EquipmentCategory::Safety->value,
             'unit' => '個',
-            'storage_location_id' => $warehouse->id,
-            'display_order' => 40,
         ]);
-        $this->coneWeight = Equipment::factory()->committee()->create([
+        $this->coneWeight = Equipment::factory()->committee($warehouse)->create([
             'code' => Equipment::CODE_SAFETY_CONE_WEIGHT,
             'name' => 'カラーコーン用ウエイト',
-            'category' => EquipmentCategory::Safety->value,
             'unit' => '個',
-            'storage_location_id' => $warehouse->id,
-            'display_order' => 50,
         ]);
-        $this->coneBar = Equipment::factory()->committee()->create([
+        $this->coneBar = Equipment::factory()->committee($warehouse)->create([
             'code' => Equipment::CODE_SAFETY_CONE_BAR,
             'name' => 'コーンバー',
-            'category' => EquipmentCategory::Safety->value,
             'unit' => '本',
-            'storage_location_id' => $warehouse->id,
-            'display_order' => 60,
         ]);
-        $this->barricadeA = Equipment::factory()->committee()->create([
+        $this->barricadeA = Equipment::factory()->committee($warehouse)->create([
             'code' => Equipment::CODE_SAFETY_BARRICADE_A,
             'name' => 'A型バリケード',
-            'category' => EquipmentCategory::Safety->value,
             'unit' => '台',
-            'storage_location_id' => $warehouse->id,
-            'display_order' => 70,
         ]);
-        $this->extinguisher = Equipment::factory()->committee()->create([
+        $this->extinguisher = Equipment::factory()->committee($warehouse)->create([
             'code' => Equipment::CODE_SAFETY_EXTINGUISHER,
             'name' => '消火器（業務用10型）',
-            'category' => EquipmentCategory::Safety->value,
             'unit' => '本',
-            'storage_location_id' => $warehouse->id,
-            'display_order' => 80,
         ]);
-        $this->unusedEquip = Equipment::factory()->committee()->create([
+        $this->unusedEquip = Equipment::factory()->committee($warehouse)->create([
             'code' => 'EQ-UNUSED',
             'name' => '未使用予備資材',
-            'category' => EquipmentCategory::Other->value,
             'unit' => '個',
-            'storage_location_id' => $warehouse->id,
-            'display_order' => 90,
+        ]);
+        $this->personalBrush = Equipment::factory()->personal($owner)->create([
+            'code' => 'deck_brush',
+            'name' => 'デッキブラシ',
+            'unit' => '本',
         ]);
 
         // ござ市貸出マスタ
         $rentalTableItem = GozaRentalItem::factory()->create([
             'equipment_id' => $this->foldingTable->id,
+            'item_role' => GozaRentalItemRole::Table->value,
             'name' => '長机',
             'unit_pack_size' => 1,
         ]);
         $rentalWeightItem = GozaRentalItem::factory()->create([
             'equipment_id' => $this->gozaWeight->id,
+            'item_role' => GozaRentalItemRole::Weight->value,
             'name' => 'ウエイト',
             'unit_pack_size' => 1,
         ]);
@@ -359,6 +346,7 @@ class EquipmentRequirementSummaryTest extends TestCase
         $this->assertNotNull($tableDto);
         $this->assertSame(3, $tableDto->gozaQuantity);
         $this->assertSame(6, $tableDto->boothPeakQuantity);
+        $this->assertSame(9, $tableDto->autoRequiredQuantity);
         $this->assertSame(9, $tableDto->totalRequiredQuantity);
         $this->assertSame(9 * 1500, $tableDto->estimatedRentalSubtotal);
 
@@ -383,7 +371,7 @@ class EquipmentRequirementSummaryTest extends TestCase
         // 消火器 = max(Day1: 2, Day2: 5) = 5
         $this->assertSame(5, $all2026->get($this->extinguisher->id)->totalRequiredQuantity);
 
-        // サマリー（2026）：実行委員会管理6品目(ウエイト10+コーン6+コーンウエイト6+バー2+A型1+消火器5=30点)、レンタル2品目(テント4+長机9=13点)
+        // サマリー（2026）：実行委員会備品6品目(30点)、レンタル2品目(13点)
         $this->assertSame(8, $result2026['summary']->totalRequiredItemCount);
         $this->assertSame(43, $result2026['summary']->totalRequiredQuantity);
         $this->assertSame(4 * 10000 + 9 * 1500, $result2026['summary']->rentalEstimatedSubtotalExclTax);
@@ -395,13 +383,14 @@ class EquipmentRequirementSummaryTest extends TestCase
         $this->assertSame(15, $all2027->get($this->foldingTable->id)->totalRequiredQuantity);
         $this->assertSame(0, $all2027->get($this->pipeTent->id)->totalRequiredQuantity);
 
-        // 画面表示・フィルタ（only_needed=1）・CSP検証
+        // 画面表示・フィルタ（only_needed=1）・Vite JS・CSP検証
         $res = $this->actingAs($this->viewer)
             ->get(route('equipments.requirements.index', ['festival_edition_id' => $this->edition2026->id]));
         $res->assertStatus(200);
-        $res->assertSee('年次 資機材必要数一覧');
+        $res->assertSee('年次 資機材必要数・在庫管理');
         $res->assertSee('=テスト大型テント');
         $res->assertSee('未使用予備資材');
+        $res->assertSee('佐藤 外亮');
         $res->assertSee('9 台');
 
         $filteredRes = $this->actingAs($this->viewer)
@@ -414,14 +403,167 @@ class EquipmentRequirementSummaryTest extends TestCase
         $filteredRes->assertDontSee('未使用予備資材');
 
         $content = (string) $filteredRes->getContent();
+        $this->assertMatchesRegularExpression('/equipment-requirements(?:-[a-zA-Z0-9_-]+)?\.js/', $content);
         $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*(?:\bsrc=|\bnonce=))[^>]*>/i', $content);
         $this->assertDoesNotMatchRegularExpression('/\son[a-z]+=/i', $content);
         $this->assertDoesNotMatchRegularExpression('/\sstyle=/i', $content);
     }
 
+    public function test_bulk_save_sync_auto_and_clone_edition_manage_edition_specific_quantities(): void
+    {
+        // 1. 閲覧のみユーザーは編集系エンドポイントが403
+        $this->actingAs($this->viewer)
+            ->post(route('equipments.requirements.bulk-save'), [
+                'festival_edition_id' => $this->edition2026->id,
+                'items' => [
+                    ['equipment_id' => $this->gozaWeight->id, 'required_quantity' => 12, 'stock_quantity' => 8],
+                ],
+            ])->assertForbidden();
+
+        $this->actingAs($this->viewer)
+            ->post(route('equipments.requirements.sync-auto'), ['festival_edition_id' => $this->edition2026->id])
+            ->assertForbidden();
+
+        // 2. 管理者による一括保存（2026回次：必要数量・在庫数・持込数・メモ、種別外カラムはnull正規化）
+        $this->actingAs($this->admin)
+            ->post(route('equipments.requirements.bulk-save'), [
+                'festival_edition_id' => $this->edition2026->id,
+                'items' => [
+                    [
+                        'equipment_id' => $this->gozaWeight->id,
+                        'required_quantity' => 12,
+                        'stock_quantity' => 8,
+                        'bring_in_quantity' => 99,
+                        'notes' => '4個破損のため買足し要',
+                    ],
+                    [
+                        'equipment_id' => $this->personalBrush->id,
+                        'required_quantity' => 3,
+                        'stock_quantity' => 99,
+                        'bring_in_quantity' => 2,
+                        'notes' => '佐藤さん自宅から2本持込',
+                    ],
+                    [
+                        'equipment_id' => $this->pipeTent->id,
+                        'required_quantity' => 5,
+                        'stock_quantity' => 10,
+                        'bring_in_quantity' => 10,
+                        'notes' => '予備1張含む',
+                    ],
+                ],
+            ])->assertRedirect();
+
+        $this->assertDatabaseHas('festival_edition_equipments', [
+            'festival_edition_id' => $this->edition2026->id,
+            'equipment_id' => $this->gozaWeight->id,
+            'required_quantity' => 12,
+            'stock_quantity' => 8,
+            'bring_in_quantity' => null,
+            'notes' => '4個破損のため買足し要',
+        ]);
+        $this->assertDatabaseHas('festival_edition_equipments', [
+            'festival_edition_id' => $this->edition2026->id,
+            'equipment_id' => $this->personalBrush->id,
+            'required_quantity' => 3,
+            'stock_quantity' => null,
+            'bring_in_quantity' => 2,
+        ]);
+        $this->assertDatabaseHas('festival_edition_equipments', [
+            'festival_edition_id' => $this->edition2026->id,
+            'equipment_id' => $this->pipeTent->id,
+            'required_quantity' => 5,
+            'stock_quantity' => null,
+            'bring_in_quantity' => null,
+        ]);
+
+        // 2027回次は独立しており未登録のまま
+        $this->assertSame(0, FestivalEditionEquipment::where('festival_edition_id', $this->edition2027->id)->count());
+
+        // 過不足と集計反映の検証（ウエイト: 8-12=-4, デッキブラシ: 2-3=-1 => 不足2品目）
+        $service = app(EquipmentRequirementAggregationService::class);
+        $agg2026 = $service->aggregateForEdition($this->edition2026);
+        $all2026 = collect(array_merge($agg2026['committee_items'], $agg2026['rental_items'], $agg2026['personal_items']))
+            ->keyBy('equipmentId');
+
+        $this->assertSame(-4, $all2026->get($this->gozaWeight->id)->shortageOrSurplus);
+        $this->assertSame(-1, $all2026->get($this->personalBrush->id)->shortageOrSurplus);
+        $this->assertSame(5, $all2026->get($this->pipeTent->id)->totalRequiredQuantity);
+        $this->assertSame(5 * 10000, $all2026->get($this->pipeTent->id)->estimatedRentalSubtotal);
+        $this->assertSame(2, $agg2026['summary']->shortageItemCount);
+
+        // 3. 自動算定反映（stock_quantity / bring_in_quantity / notes は保持され required_quantity のみ更新）
+        $this->actingAs($this->admin)
+            ->post(route('equipments.requirements.sync-auto'), [
+                'festival_edition_id' => $this->edition2026->id,
+            ])->assertRedirect();
+
+        $this->assertDatabaseHas('festival_edition_equipments', [
+            'festival_edition_id' => $this->edition2026->id,
+            'equipment_id' => $this->gozaWeight->id,
+            'required_quantity' => 10,
+            'stock_quantity' => 8,
+            'notes' => '4個破損のため買足し要',
+        ]);
+        $this->assertDatabaseHas('festival_edition_equipments', [
+            'festival_edition_id' => $this->edition2026->id,
+            'equipment_id' => $this->cone->id,
+            'required_quantity' => 6,
+        ]);
+
+        // 4. 過去回次コピー（2026 → 2027、overwrite=0 の場合は既存2027行を上書きしない）
+        FestivalEditionEquipment::factory()->create([
+            'festival_edition_id' => $this->edition2027->id,
+            'equipment_id' => $this->gozaWeight->id,
+            'required_quantity' => 99,
+            'stock_quantity' => 50,
+            'notes' => '2027独自設定',
+        ]);
+
+        $this->actingAs($this->admin)
+            ->post(route('equipments.requirements.clone-edition'), [
+                'festival_edition_id' => $this->edition2027->id,
+                'source_edition_id' => $this->edition2026->id,
+                'overwrite' => '0',
+            ])->assertRedirect();
+
+        $this->assertDatabaseHas('festival_edition_equipments', [
+            'festival_edition_id' => $this->edition2027->id,
+            'equipment_id' => $this->gozaWeight->id,
+            'required_quantity' => 99,
+            'stock_quantity' => 50,
+        ]);
+        $this->assertDatabaseHas('festival_edition_equipments', [
+            'festival_edition_id' => $this->edition2027->id,
+            'equipment_id' => $this->personalBrush->id,
+            'bring_in_quantity' => 2,
+        ]);
+
+        // overwrite=1 で上書きコピー
+        $this->actingAs($this->admin)
+            ->post(route('equipments.requirements.clone-edition'), [
+                'festival_edition_id' => $this->edition2027->id,
+                'source_edition_id' => $this->edition2026->id,
+                'overwrite' => '1',
+            ])->assertRedirect();
+
+        $this->assertDatabaseHas('festival_edition_equipments', [
+            'festival_edition_id' => $this->edition2027->id,
+            'equipment_id' => $this->gozaWeight->id,
+            'required_quantity' => 10,
+            'stock_quantity' => 8,
+        ]);
+    }
+
     public function test_requirements_csv_and_pdf_export_work_and_preserve_dompdf_margins(): void
     {
-        // CSV エクスポート検証（BOM付き・数式インジェクション無害化・必要数量出力）
+        FestivalEditionEquipment::factory()->create([
+            'festival_edition_id' => $this->edition2026->id,
+            'equipment_id' => $this->gozaWeight->id,
+            'required_quantity' => 10,
+            'stock_quantity' => 8,
+        ]);
+
+        // CSV エクスポート検証（BOM付き・数式インジェクション無害化・必要数量・過不足出力）
         $csvRes = $this->actingAs($this->admin)
             ->get(route('equipments.requirements.export-csv', ['festival_edition_id' => $this->edition2026->id]));
         $csvRes->assertStatus(200);
@@ -429,7 +571,8 @@ class EquipmentRequirementSummaryTest extends TestCase
         $csvBody = $csvRes->streamedContent();
         $this->assertStringStartsWith("\xEF\xBB\xBF", $csvBody);
         $this->assertStringContainsString("'=テスト大型テント", $csvBody);
-        $this->assertStringContainsString(',9,台,', $csvBody);
+        $this->assertStringContainsString(',9,9,', $csvBody);
+        $this->assertStringContainsString(',10,8,-2,', $csvBody);
 
         // PDF エクスポート検証
         $pdfRes = $this->actingAs($this->admin)
@@ -492,5 +635,8 @@ class EquipmentRequirementSummaryTest extends TestCase
         $this->get(route('equipments.requirements.index'))->assertRedirect(route('login'));
         $this->get(route('equipments.requirements.export-csv', ['festival_edition_id' => $this->edition2026->id]))->assertRedirect(route('login'));
         $this->get(route('equipments.requirements.export-pdf', ['festival_edition_id' => $this->edition2026->id]))->assertRedirect(route('login'));
+        $this->post(route('equipments.requirements.bulk-save'))->assertRedirect(route('login'));
+        $this->post(route('equipments.requirements.sync-auto'))->assertRedirect(route('login'));
+        $this->post(route('equipments.requirements.clone-edition'))->assertRedirect(route('login'));
     }
 }

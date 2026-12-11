@@ -60,10 +60,11 @@ class GozaMasterSeeder extends Seeder
             );
         }
 
-        // 2. 現行 ござ市貸出品単価マスター（2日分込み・パイプテント用三方幕は厳密除外）
+        // 2. 現行 ござ市貸出品単価マスター（2日分込み）
         $rentalDefinitions = [
             [
                 'equipment_code' => 'goza_tarp_tent',
+                'item_role' => 'tarp_tent',
                 'name' => 'タープテント',
                 'unit_price' => 5000,
                 'unit_pack_size' => 1,
@@ -76,6 +77,7 @@ class GozaMasterSeeder extends Seeder
             ],
             [
                 'equipment_code' => 'goza_screen',
+                'item_role' => 'screen',
                 'name' => 'タープテント用三方幕',
                 'unit_price' => 1000,
                 'unit_pack_size' => 1,
@@ -88,6 +90,7 @@ class GozaMasterSeeder extends Seeder
             ],
             [
                 'equipment_code' => 'goza_weight',
+                'item_role' => 'weight',
                 'name' => 'ウエイト（単品）',
                 'unit_price' => 250,
                 'unit_pack_size' => 1,
@@ -100,6 +103,7 @@ class GozaMasterSeeder extends Seeder
             ],
             [
                 'equipment_code' => 'goza_weight',
+                'item_role' => 'weight',
                 'name' => 'ウエイト（4個セット）',
                 'unit_price' => 1000,
                 'unit_pack_size' => 4,
@@ -112,6 +116,7 @@ class GozaMasterSeeder extends Seeder
             ],
             [
                 'equipment_code' => 'goza_table',
+                'item_role' => 'table',
                 'name' => '机（ベニヤテーブル）',
                 'unit_price' => 2000,
                 'unit_pack_size' => 1,
@@ -124,6 +129,7 @@ class GozaMasterSeeder extends Seeder
             ],
             [
                 'equipment_code' => 'goza_chair',
+                'item_role' => 'chair',
                 'name' => '椅子（折りたたみイス）',
                 'unit_price' => 500,
                 'unit_pack_size' => 1,
@@ -145,6 +151,7 @@ class GozaMasterSeeder extends Seeder
                     'name' => $item['name'],
                 ],
                 [
+                    'item_role' => $item['item_role'],
                     'unit_price' => $item['unit_price'],
                     'unit_pack_size' => $item['unit_pack_size'],
                     'unit_label' => $item['unit_label'],

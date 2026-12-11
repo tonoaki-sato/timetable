@@ -5,7 +5,7 @@
     <x-page-header
         title="機材・備品一覧"
         icon="📦"
-        description="運行で使用する保有備品・レンタル・私物の台帳を管理します。">
+        description="レンタル機材・実行委員会備品・個人持込機材のマスター台帳を管理します。">
         <x-slot:breadcrumbs>
             <span class="text-slate-500">🗂️ マスター管理</span>
             <span class="text-slate-300">/</span>
@@ -34,7 +34,7 @@
         label="機材・拠点・会場セクション"
         active="equipments"
         :tabs="[
-            ['key' => 'requirements', 'label' => '年次必要数一覧', 'icon' => '🧮', 'url' => route('equipments.requirements.index')],
+            ['key' => 'requirements', 'label' => '年次必要数・在庫', 'icon' => '🧮', 'url' => route('equipments.requirements.index')],
             ['key' => 'equipments', 'label' => '機材・備品', 'icon' => '📦', 'url' => route('equipments.index')],
             ['key' => 'locations', 'label' => '拠点マスター', 'icon' => '📍', 'url' => route('locations.index')],
             ['key' => 'layout-areas', 'label' => '会場エリア', 'icon' => '📐', 'url' => route('layout-areas.index')],
@@ -65,7 +65,7 @@
                         id="equipment-filter-search"
                         name="keyword"
                         value="{{ $keyword ?? '' }}"
-                        placeholder="品名・規格・保管場所・備考検索..."
+                        placeholder="品名・規格・保管場所・所有者・備考検索..."
                         class="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                 </div>
 
@@ -99,39 +99,35 @@
                     data-filter-type="personal"
                     aria-pressed="{{ $activeType === 'personal' ? 'true' : 'false' }}"
                     class="equipment-type-filter-btn px-2.5 py-1 rounded-lg font-bold border transition cursor-pointer {{ $activeType === 'personal' ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-indigo-50' }}">
-                    🎒 私物（{{ $personalCount }}）
+                    🎒 個人持込（{{ $personalCount }}）
                 </button>
             </div>
         </form>
     </div>
 
-    <!-- 3. 備品一覧テーブル（ドラッグ＆ドロップ対応） -->
+    <!-- 3. 備品一覧テーブル -->
     <div class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
         <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
                 <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                     <tr>
-                        <x-ui.sortable-th column="name" label="備品名" defaultSort="display_order" class="px-4 py-2.5" />
-                        <x-ui.sortable-th column="type" label="区分" defaultSort="display_order" class="px-4 py-2.5" />
-                        <x-ui.sortable-th column="checkout_rule" label="持ち出しルール" defaultSort="display_order" class="px-4 py-2.5" />
-                        <x-ui.sortable-th column="unit" label="単位 / 参考単価(税抜)" defaultSort="display_order" class="px-4 py-2.5" />
-                        <x-ui.sortable-th column="storage_location_id" label="定常保管場所 / 調達" defaultSort="display_order" class="px-4 py-2.5" />
+                        <x-ui.sortable-th column="name" label="品名 / 規格・寸法" defaultSort="type" class="px-4 py-2.5" />
+                        <x-ui.sortable-th column="type" label="区分" defaultSort="type" class="px-4 py-2.5" />
+                        <x-ui.sortable-th column="unit" label="単位 / 単価(税抜)" defaultSort="type" class="px-4 py-2.5" />
+                        <x-ui.sortable-th column="storage_location_id" label="保管場所 / 調達" defaultSort="type" class="px-4 py-2.5" />
+                        <x-ui.sortable-th column="owner_staff_id" label="所有者" defaultSort="type" class="px-4 py-2.5" />
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap text-right">操作</th>
                     </tr>
                 </thead>
-                <tbody id="equipments-container"
-                    data-reorder-url="{{ route('equipments.reorder') }}"
-                    class="divide-y divide-slate-100 bg-white">
+                <tbody id="equipments-container" class="divide-y divide-slate-100 bg-white">
                     @forelse($equipments as $item)
                         @php
                             $modalPayloadJson = json_encode($item->presenter()->toModalPayload(), JSON_UNESCAPED_UNICODE);
                         @endphp
-                        <tr data-equipment-id="{{ $item->id }}" draggable="true"
-                            class="hover:bg-slate-50/80 transition cursor-default">
-                            <!-- 備品名（詳細モーダル起動） -->
+                        <tr data-equipment-id="{{ $item->id }}" class="hover:bg-slate-50/80 transition">
+                            <!-- 品名（詳細モーダル起動） -->
                             <td class="px-4 py-2.5 whitespace-nowrap">
                                 <div class="flex items-center space-x-2 whitespace-nowrap">
-                                    <span class="cursor-grab active:cursor-grabbing text-slate-400 hover:text-indigo-600 px-1 select-none font-bold text-sm shrink-0" title="ドラッグして並び替え">⋮⋮</span>
                                     <button type="button"
                                         class="btn-view-equipment font-bold text-slate-800 hover:text-indigo-600 hover:underline transition cursor-pointer text-left truncate max-w-[260px]"
                                         data-equipment="{{ $modalPayloadJson }}"
@@ -146,15 +142,12 @@
 
                             <!-- 区分 -->
                             <td class="px-4 py-2.5 whitespace-nowrap text-slate-700 font-medium">
-                                {{ $item->type_enum->icon() }} {{ $item->type_enum->shortLabel() }}
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold {{ $item->type_enum->badgeClasses() }}">
+                                    {{ $item->type_enum->icon() }} {{ $item->type_enum->shortLabel() }}
+                                </span>
                             </td>
 
-                            <!-- 持ち出しルール -->
-                            <td class="px-4 py-2.5 whitespace-nowrap text-slate-700 font-medium">
-                                @if($item->checkout_rule_enum->icon())<span>{{ $item->checkout_rule_enum->icon() }}</span> @endif<span>{{ $item->checkout_rule_enum->shortLabel() }}</span>
-                            </td>
-
-                            <!-- 単位 / レンタル参考単価 -->
+                            <!-- 単位 / レンタル単価 -->
                             <td class="px-4 py-2.5 whitespace-nowrap">
                                 @if($item->isRental())
                                     @if($item->presenter()->formattedRentalUnitPrice())
@@ -194,6 +187,22 @@
                                     </span>
                                 @else
                                     <span class="text-slate-400">未指定</span>
+                                @endif
+                            </td>
+
+                            <!-- 所有者 -->
+                            <td class="px-4 py-2.5 whitespace-nowrap">
+                                @if($item->isPersonal())
+                                    @if($item->ownerStaff)
+                                        <span class="inline-flex items-center space-x-1 font-medium text-amber-900">
+                                            <span>👤</span>
+                                            <span>{{ $item->ownerStaff->name }}</span>
+                                        </span>
+                                    @else
+                                        <span class="text-slate-400">未設定</span>
+                                    @endif
+                                @else
+                                    <span class="text-slate-300">—</span>
                                 @endif
                             </td>
 
@@ -263,7 +272,7 @@
             <div class="p-4 sm:p-6 space-y-4 text-xs flex-1 min-h-0 overflow-y-auto">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-slate-50/80 border border-slate-200/80 rounded-xl p-3.5">
                     <div class="sm:col-span-2">
-                        <span class="text-slate-400 block text-[11px]">資機材名</span>
+                        <span class="text-slate-400 block text-[11px]">品名</span>
                         <span id="detail-equipment-name" class="font-bold text-slate-900 text-sm block mt-0.5">—</span>
                     </div>
                     <div>
@@ -271,7 +280,7 @@
                         <span id="detail-equipment-specification" class="font-mono font-bold text-slate-800 block mt-0.5">—</span>
                     </div>
                     <div>
-                        <span class="text-slate-400 block text-[11px]">所有・調達区分</span>
+                        <span class="text-slate-400 block text-[11px]">区分</span>
                         <span id="detail-equipment-type" class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border bg-slate-100 text-slate-700 border-slate-200 mt-0.5">—</span>
                     </div>
                     <div>
@@ -279,12 +288,12 @@
                         <span id="detail-equipment-unit" class="font-bold font-mono text-slate-900 text-sm block mt-0.5">—</span>
                     </div>
                     <div>
-                        <span class="text-slate-400 block text-[11px]">持出・利用ルール</span>
-                        <span id="detail-equipment-checkout-rule" class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border bg-slate-100 text-slate-700 border-slate-200 mt-0.5">—</span>
-                    </div>
-                    <div class="sm:col-span-2">
-                        <span class="text-slate-400 block text-[11px]">定常保管場所</span>
+                        <span class="text-slate-400 block text-[11px]">保管場所 / 調達</span>
                         <span id="detail-equipment-storage" class="font-bold text-slate-800 block mt-0.5">—</span>
+                    </div>
+                    <div id="detail-owner-row" class="hidden sm:col-span-2">
+                        <span class="text-slate-400 block text-[11px]">所有者（スタッフ）</span>
+                        <span id="detail-equipment-owner" class="font-bold text-amber-900 block mt-0.5">—</span>
                     </div>
                 </div>
 
@@ -357,20 +366,20 @@
 
                 <!-- モーダル本文（スクロール可能） -->
                 <div class="p-4 sm:p-6 space-y-4 text-xs flex-1 min-h-0 overflow-y-auto">
-                    <!-- 行1: 資機材名 & 所有・調達区分 -->
+                    <!-- 行1: 品名 & 区分 -->
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
                         <div class="md:col-span-2">
                             <label for="equipment_name" class="block font-bold text-slate-700 mb-1">
-                                資機材名 <span class="text-red-500">*</span>
+                                品名 <span class="text-red-500">*</span>
                             </label>
                             <input type="text" id="equipment_name" name="name" value="{{ old('name') }}" required maxlength="255"
-                                placeholder="例: カラーコーン一式、足踏み式給水設備、パイプテント 2K×3K"
+                                placeholder="例: カラーコーン、足踏み式給水設備、パイプテント"
                                 class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                         </div>
 
                         <div>
                             <label for="equipment_type" class="block font-bold text-slate-700 mb-1">
-                                所有・調達区分 <span class="text-red-500">*</span>
+                                区分 <span class="text-red-500">*</span>
                             </label>
                             <select id="equipment_type" name="type" required
                                 class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
@@ -383,16 +392,8 @@
                         </div>
                     </div>
 
-                    <!-- 行2: 資材管理コード & 規格・寸法 -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                        <div>
-                            <label for="equipment_code" class="block font-bold text-slate-700 mb-1">
-                                資材管理コード
-                            </label>
-                            <input type="text" id="equipment_code" name="code" value="{{ old('code') }}" maxlength="40"
-                                placeholder="例: goza_tarp_tent"
-                                class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                        </div>
+                    <!-- 行2: 規格・寸法 & 単位 & 資材管理コード -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
                         <div>
                             <label for="equipment_specification" class="block font-bold text-slate-700 mb-1">
                                 規格・寸法
@@ -401,23 +402,6 @@
                                 placeholder="例: 1.5k×2k、1800×600 H700"
                                 class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                         </div>
-                    </div>
-
-                    <!-- 行2b: 持出ルール & 単位 -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                        <div>
-                            <label for="equipment_checkout_rule" class="block font-bold text-slate-700 mb-1">
-                                持出・利用ルール <span class="text-red-500">*</span>
-                            </label>
-                            <select id="equipment_checkout_rule" name="checkout_rule" required
-                                class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                                @foreach(\App\Enums\EquipmentCheckoutRule::cases() as $ruleCase)
-                                    <option value="{{ $ruleCase->value }}" {{ old('checkout_rule', 'free') === $ruleCase->value ? 'selected' : '' }}>
-                                        {{ $ruleCase->label() }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
                         <div>
                             <label for="equipment_unit" class="block font-bold text-slate-700 mb-1">
                                 単位 <span class="text-red-500">*</span>
@@ -425,21 +409,26 @@
                             <input type="text" id="equipment_unit" name="unit" value="{{ old('unit', '個') }}" required maxlength="20"
                                 placeholder="個/本/台/張/枚/脚/組"
                                 class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                            <p class="text-[11px] text-slate-500 mt-1">
-                                必要数は各計画（ござ市・会場配置・配置図・レンタル発注）から自動集計されます。
-                            </p>
+                        </div>
+                        <div>
+                            <label for="equipment_code" class="block font-bold text-slate-700 mb-1">
+                                資材管理コード
+                            </label>
+                            <input type="text" id="equipment_code" name="code" value="{{ old('code') }}" maxlength="40"
+                                placeholder="例: goza_tarp_tent"
+                                class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                         </div>
                     </div>
 
                     <!-- レンタル時のみ: 現行レンタル参考単価・改定日・改定メモ -->
                     <div id="rental-price-fields" class="hidden bg-sky-50/60 border border-sky-200 rounded-xl p-3 space-y-2.5">
                         <div class="text-[11px] font-bold text-sky-900 flex items-center justify-between">
-                            <span>💴 現行レンタル参考単価（随時改定・税抜）</span>
+                            <span>💴 現行レンタル単価（随時改定・税抜）</span>
                         </div>
                         <div class="grid grid-cols-2 gap-2">
                             <div>
                                 <label for="equipment_rental_unit_price" class="block font-bold text-slate-700 mb-1">
-                                    参考単価（円・税抜）
+                                    単価（円・税抜）
                                 </label>
                                 <input type="number" id="equipment_rental_unit_price" name="rental_unit_price" value="{{ old('rental_unit_price') }}" min="0" max="99999999"
                                     placeholder="未定時は空欄"
@@ -463,10 +452,29 @@
                         </div>
                     </div>
 
-                    <!-- 行3: 定常保管場所（拠点マスター参照） -->
+                    <!-- 個人持込時のみ: 所有者（スタッフID・必須） -->
+                    <div id="owner-container" class="hidden bg-amber-50/60 border border-amber-200 rounded-xl p-3 space-y-1.5">
+                        <label for="owner_staff_id" class="block font-bold text-slate-700">
+                            所有者（スタッフ） <span class="text-red-500">*</span>
+                        </label>
+                        <select id="owner_staff_id" name="owner_staff_id"
+                            class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="">所有者スタッフを選択してください</option>
+                            @foreach($staffList as $staffMember)
+                                <option value="{{ $staffMember->id }}" {{ (string) old('owner_staff_id') === (string) $staffMember->id ? 'selected' : '' }}>
+                                    {{ $staffMember->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <p class="text-[11px] text-slate-500">
+                            個人持込機材では所有者の登録が必須です。開催年次ごとの持込数は「年次必要数・在庫」画面で管理します。
+                        </p>
+                    </div>
+
+                    <!-- 保管場所（拠点マスター参照・委員会備品では必須） -->
                     <div id="storage-container">
                         <label for="storage_location_id" class="block font-bold text-slate-700 mb-1">
-                            定常保管場所（拠点マスター）
+                            保管場所（拠点マスター） <span id="storage-required-mark" class="text-red-500">*</span>
                         </label>
                         <div id="storage-location-field" class="space-y-1.5">
                             <select id="storage_location_id" name="storage_location_id"
@@ -484,7 +492,7 @@
                                 </p>
                             @else
                                 <p class="text-[11px] text-slate-500">
-                                    倉庫等の保管拠点を<a href="{{ route('locations.index') }}" class="text-indigo-600 hover:underline font-medium">拠点マスター</a>から選択してください（私物の自宅保管などは「未指定」のまま登録できます）。
+                                    実行委員会備品は保管拠点の選択が必須です。個人持込の自宅保管などは「未指定」のまま登録できます。
                                 </p>
                             @endif
                         </div>
@@ -541,9 +549,9 @@
                 @csrf
                 <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-600 space-y-1">
                     <p class="font-bold text-slate-700">対応列フォーマット (UTF-8 / Shift-JIS・8列形式):</p>
-                    <p class="font-mono text-[10px]">ID, 備品名(必須), 規格・寸法, 区分, 持ち出しルール, 単位, 定常保管場所, 備考</p>
-                    <p>※区分・ルールは内部キー（committee/rental/personal）と日本語名称の双方に対応しています。</p>
-                    <p>※レンタル時は定常保管場所は空欄（自動クリア）で登録されます。</p>
+                    <p class="font-mono text-[10px]">ID, 備品名(必須), 規格・寸法, 区分, 単位, 保管場所, 所有者, 備考</p>
+                    <p>※区分は内部キー（committee/rental/personal）と日本語名称の双方に対応しています。</p>
+                    <p>※実行委員会備品は「保管場所」必須、個人持込機材は「所有者（スタッフ氏名またはID）」必須です。</p>
                 </div>
 
                 <div>

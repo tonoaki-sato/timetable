@@ -4,8 +4,8 @@ namespace Tests\Feature;
 
 use App\Actions\Goza\DownloadGozaRentalOrderPdfAction;
 use App\Actions\Goza\SyncGozaLogisticsPlanAction;
-use App\Enums\EquipmentCategory;
 use App\Enums\Goza\GozaApplicationStatus;
+use App\Enums\Goza\GozaRentalItemRole;
 use App\Enums\LogisticsDayPhase;
 use App\Enums\LogisticsOperationType;
 use App\Models\Equipment;
@@ -65,15 +65,14 @@ class GozaEquipmentSummaryTest extends TestCase
         $this->warehouse = Location::factory()->create(['name' => '番所地下倉庫']);
         Location::factory()->create(['name' => '保土ケ谷税務署駐車場（一次集積）']);
 
-        $this->tarpEquip = Equipment::factory()->committee()->create([
+        $this->tarpEquip = Equipment::factory()->committee($this->warehouse)->create([
             'code' => 'EQ-TARP',
             'name' => 'タープテント',
-            'category' => EquipmentCategory::GozaTarpTent->value,
             'unit' => '張',
-            'storage_location_id' => $this->warehouse->id,
         ]);
         $tarpRental = GozaRentalItem::factory()->create([
             'equipment_id' => $this->tarpEquip->id,
+            'item_role' => GozaRentalItemRole::TarpTent->value,
             'name' => 'タープテント',
             'unit_price' => 3000,
             'unit_pack_size' => 1,
@@ -84,23 +83,21 @@ class GozaEquipmentSummaryTest extends TestCase
             'code' => 'EQ-TBL',
             'name' => '=ベニヤ長机',
             'specification' => '=1800x450',
-            'category' => EquipmentCategory::GozaTable->value,
             'unit' => '台',
         ]);
         $tableRental = GozaRentalItem::factory()->create([
             'equipment_id' => $this->tableEquip->id,
+            'item_role' => GozaRentalItemRole::Table->value,
             'name' => '長机',
             'unit_price' => 1000,
             'unit_pack_size' => 1,
             'unit_label' => '台',
         ]);
 
-        $this->extinguisherEquip = Equipment::factory()->committee()->create([
+        $this->extinguisherEquip = Equipment::factory()->committee($this->warehouse)->create([
             'code' => 'EQ-EXT',
             'name' => '消火器',
-            'category' => EquipmentCategory::Safety->value,
             'unit' => '本',
-            'storage_location_id' => $this->warehouse->id,
         ]);
 
         $app = GozaApplication::factory()->create([

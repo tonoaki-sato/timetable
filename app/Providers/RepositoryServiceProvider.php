@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Repositories\Contracts\ConeMapRepositoryInterface;
 use App\Repositories\Contracts\EquipmentRepositoryInterface;
 use App\Repositories\Contracts\FeatureSettingRepositoryInterface;
+use App\Repositories\Contracts\FestivalEditionEquipmentRepositoryInterface;
 use App\Repositories\Contracts\FestivalEditionRepositoryInterface;
 use App\Repositories\Contracts\GozaApplicationRepositoryInterface;
 use App\Repositories\Contracts\GozaExtinguisherRepositoryInterface;
@@ -35,6 +36,7 @@ use App\Repositories\Contracts\VisitorMapRepositoryInterface;
 use App\Repositories\Eloquent\ConeMapRepository;
 use App\Repositories\Eloquent\EquipmentRepository;
 use App\Repositories\Eloquent\FeatureSettingRepository;
+use App\Repositories\Eloquent\FestivalEditionEquipmentRepository;
 use App\Repositories\Eloquent\FestivalEditionRepository;
 use App\Repositories\Eloquent\GozaApplicationRepository;
 use App\Repositories\Eloquent\GozaExtinguisherRepository;
@@ -83,6 +85,7 @@ class RepositoryServiceProvider extends ServiceProvider
         LaneRepositoryInterface::class => LaneRepository::class,
         LocationRepositoryInterface::class => LocationRepository::class,
         EquipmentRepositoryInterface::class => EquipmentRepository::class,
+        FestivalEditionEquipmentRepositoryInterface::class => FestivalEditionEquipmentRepository::class,
         LogisticsOperationRepositoryInterface::class => LogisticsOperationRepository::class,
         RentalOrderRepositoryInterface::class => RentalOrderRepository::class,
         UserRepositoryInterface::class => UserRepository::class,

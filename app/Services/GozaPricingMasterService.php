@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Equipment;
 use App\Models\GozaFeeMaster;
 use App\Models\GozaPricingSetting;
 use App\Models\GozaRentalItem;
@@ -41,13 +40,12 @@ class GozaPricingMasterService
     }
 
     /**
-     * ござ市貸出品を新規登録（パイプテント・パイプテント用三方幕は厳密拒否）
+     * ござ市貸出品を新規登録
      *
      * @param  array<string, mixed>  $data
      */
     public function createRentalItem(array $data): GozaRentalItem
     {
-        $this->assertAllowedGozaEquipment((int) $data['equipment_id']);
         $bundledId = isset($data['bundled_rental_item_id']) && $data['bundled_rental_item_id'] !== ''
             ? (int) $data['bundled_rental_item_id']
             : null;
@@ -63,13 +61,12 @@ class GozaPricingMasterService
     }
 
     /**
-     * ござ市貸出品を更新（パイプテント・パイプテント用三方幕は厳密拒否）
+     * ござ市貸出品を更新
      *
      * @param  array<string, mixed>  $data
      */
     public function updateRentalItem(GozaRentalItem $rentalItem, array $data): GozaRentalItem
     {
-        $this->assertAllowedGozaEquipment((int) $data['equipment_id']);
         $bundledId = isset($data['bundled_rental_item_id']) && $data['bundled_rental_item_id'] !== ''
             ? (int) $data['bundled_rental_item_id']
             : null;
@@ -101,21 +98,6 @@ class GozaPricingMasterService
     public function updatePricingSetting(GozaPricingSetting $setting, array $data): GozaPricingSetting
     {
         return $this->gozaMasterRepository->updatePricingSetting($setting, $data);
-    }
-
-    /**
-     * パイプテント・パイプテント用三方幕がござ市貸出品として登録されないことを検証
-     *
-     * @throws ValidationException
-     */
-    protected function assertAllowedGozaEquipment(int $equipmentId): void
-    {
-        $equipment = Equipment::find($equipmentId);
-        if ($equipment === null || ! $equipment->category_enum->isAllowedForGozaRental()) {
-            throw ValidationException::withMessages([
-                'equipment_id' => ['パイプテントおよびパイプテント用横幕・三方幕はござ市出店者への貸出対象外のため登録できません。'],
-            ]);
-        }
     }
 
     /**

@@ -103,12 +103,6 @@ class GozaFeeCalculatorService
                 ]);
             }
 
-            if ($item->equipment !== null && ! $item->equipment->category_enum->isAllowedForGozaRental()) {
-                throw ValidationException::withMessages([
-                    'equipments' => ["「{$item->name}」はござ市出店者への貸出対象外資機材です。"],
-                ]);
-            }
-
             $normalizedEquipments[] = [
                 'item' => $item,
                 'qty' => $qty,

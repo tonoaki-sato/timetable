@@ -14,6 +14,7 @@ readonly class EquipmentRequirementSummaryDTO
         public int $rentalEstimatedSubtotalExclTax = 0,
         public int $personalItemCount = 0,
         public int $personalTotalQuantity = 0,
+        public int $shortageItemCount = 0,
         public int $maxExtinguisherCount = 0,
         public int $maxConeCount = 0,
         public int $approvedGozaApplicationCount = 0,

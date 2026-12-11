@@ -50,7 +50,7 @@ class GozaEquipmentAggregationService
 
         foreach ($registeredRentalItems as $rentalItem) {
             $equipment = $rentalItem->equipment;
-            if (! $equipment || ! $equipment->category_enum->isAllowedForGozaRental()) {
+            if (! $equipment) {
                 continue;
             }
 
@@ -76,8 +76,7 @@ class GozaEquipmentAggregationService
                 $rentalItem = $line->rentalItem;
                 $equipment = $rentalItem?->equipment;
 
-                // パイプテント・パイプテント用三方幕は厳密除外
-                if (! $equipment || ! $equipment->category_enum->isAllowedForGozaRental()) {
+                if (! $equipment) {
                     continue;
                 }
 
@@ -130,7 +129,9 @@ class GozaEquipmentAggregationService
             }
         }
 
-        $sortByOrder = static fn (array $a, array $b): int => ($a['display_order'] <=> $b['display_order']) ?: ($a['equipment_id'] <=> $b['equipment_id']);
+        $sortByOrder = static fn (array $a, array $b): int => ($a['type'] <=> $b['type'])
+            ?: ($a['name'] <=> $b['name'])
+            ?: ($a['equipment_id'] <=> $b['equipment_id']);
         usort($committeeItems, $sortByOrder);
         usort($rentalItems, $sortByOrder);
         usort($otherItems, $sortByOrder);
@@ -190,12 +191,9 @@ class GozaEquipmentAggregationService
             'code' => $equipment->code,
             'name' => $equipment->name,
             'specification' => $equipment->specification,
-            'category' => $equipment->category,
-            'category_label' => $equipment->category_enum->shortLabel(),
             'type' => $equipment->type,
             'stock_unit' => $equipment->unit ?: '個',
             'storage_location_name' => $equipment->storageLocation?->name ?? '番所地下倉庫',
-            'display_order' => (int) $equipment->display_order,
             'total_requested_qty' => 0,
             'total_physical_qty' => 0,
             'total_fee' => 0,

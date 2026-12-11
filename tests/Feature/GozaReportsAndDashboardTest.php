@@ -8,12 +8,12 @@ use App\Actions\Goza\DownloadGozaPermitsPdfAction;
 use App\Actions\Goza\DownloadGozaReceptionLedgerPdfAction;
 use App\Enums\BoothCategory;
 use App\Enums\BoothType;
-use App\Enums\EquipmentCategory;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaAttendanceStatus;
 use App\Enums\Goza\GozaEvaluationGrade;
 use App\Enums\Goza\GozaFireUsageType;
 use App\Enums\Goza\GozaFoodHygieneType;
+use App\Enums\Goza\GozaRentalItemRole;
 use App\Enums\LayoutItemStatus;
 use App\Enums\LayoutItemType;
 use App\Models\Equipment;
@@ -61,11 +61,10 @@ class GozaReportsAndDashboardTest extends TestCase
         $map = LayoutMap::create(['timetable_id' => $this->timetable->id, 'name' => '配置図']);
         $area = LayoutArea::create(['name' => 'A列', 'display_order' => 10, 'is_active' => true]);
 
-        $tarpEquip = Equipment::factory()->committee()->create([
-            'category' => EquipmentCategory::GozaTarpTent->value,
-        ]);
+        $tarpEquip = Equipment::factory()->committee()->create();
         $tarpRental = GozaRentalItem::factory()->create([
             'equipment_id' => $tarpEquip->id,
+            'item_role' => GozaRentalItemRole::TarpTent->value,
             'name' => 'タープ',
             'unit_pack_size' => 1,
         ]);

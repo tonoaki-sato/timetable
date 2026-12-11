@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Enums\EquipmentCategory;
+use App\Enums\Goza\GozaRentalItemRole;
 use App\Models\Equipment;
 use App\Models\GozaFeeMaster;
 use App\Models\GozaPricingSetting;
@@ -45,7 +45,7 @@ class GozaPricingMasterTest extends TestCase
         $this->viewer = User::factory()->create(['role' => 'viewer', 'is_active' => true]);
     }
 
-    public function test_index_renders_pricing_masters_without_pipe_screen_and_with_flexible_weight_unit(): void
+    public function test_index_renders_pricing_masters_with_flexible_weight_unit_and_item_role_select(): void
     {
         $response = $this->actingAs($this->admin)->get(route('goza.pricing.index'));
         $response->assertStatus(200);
@@ -59,11 +59,8 @@ class GozaPricingMasterTest extends TestCase
         $response->assertSee('1セット = 実数 4個');
         $response->assertSee('id="modal-fee-master-form"', false);
         $response->assertSee('id="modal-rental-item-form"', false);
+        $response->assertSee('id="rental_item_role"', false);
         $response->assertSee('id="modal-pricing-setting-form"', false);
-
-        // パイプテント・横幕(三方)が貸出品選択肢・一覧に含まれないこと
-        $response->assertDontSee('横幕(三方)');
-        $response->assertDontSee('パイプテント【天幕カラー】');
 
         $html = (string) $response->getContent();
         $this->assertMatchesRegularExpression('/goza-pricing(?:-[a-zA-Z0-9_-]+)?\.js/', $html);
@@ -84,27 +81,30 @@ class GozaPricingMasterTest extends TestCase
         ])->assertStatus(403);
     }
 
-    public function test_admin_can_revise_fees_settings_and_manage_goza_rental_items_while_blocking_pipe_screens(): void
+    public function test_admin_can_revise_fees_settings_and_manage_goza_rental_items_with_item_role(): void
     {
-        // 1. パイプテント用三方幕・パイプテントの貸出品登録は拒否されること
-        $pipeScreen = Equipment::where('category', EquipmentCategory::PipeScreen->value)->firstOrFail();
-        $pipeTent = Equipment::where('category', EquipmentCategory::PipeTent->value)->firstOrFail();
+        // 1. ガード廃止に伴い、任意の機材を品目役割（item_role）付きで貸出品へ登録可能であること
+        $pipeTent = Equipment::where('code', 'pipe_tent_15x2')->firstOrFail();
+        $this->actingAs($this->admin)->post(route('goza.pricing.rentals.store'), [
+            'equipment_id' => $pipeTent->id,
+            'item_role' => GozaRentalItemRole::Other->value,
+            'name' => '特別テント貸出（運用許可分）',
+            'unit_price' => 8000,
+            'unit_pack_size' => 1,
+            'unit_label' => '張',
+            'is_active' => '1',
+        ])->assertRedirect(route('goza.pricing.index'));
 
-        foreach ([$pipeScreen, $pipeTent] as $forbidden) {
-            $this->actingAs($this->admin)->post(route('goza.pricing.rentals.store'), [
-                'equipment_id' => $forbidden->id,
-                'name' => '禁止品目テスト',
-                'unit_price' => 1000,
-                'unit_pack_size' => 1,
-                'unit_label' => '枚',
-                'is_active' => '1',
-            ])->assertSessionHasErrors('equipment_id');
-        }
+        $specialTent = GozaRentalItem::where('name', '特別テント貸出（運用許可分）')->firstOrFail();
+        $this->assertSame(GozaRentalItemRole::Other->value, $specialTent->item_role);
+        $this->actingAs($this->admin)->delete(route('goza.pricing.rentals.destroy', $specialTent))
+            ->assertRedirect(route('goza.pricing.index'));
 
         // 2. 同一ウエイト資機材へ1:Nで別単位（例: 2個セット）を追加登録・更新・削除できること
         $gozaWeight = Equipment::where('code', 'goza_weight')->firstOrFail();
         $this->actingAs($this->admin)->post(route('goza.pricing.rentals.store'), [
             'equipment_id' => $gozaWeight->id,
+            'item_role' => GozaRentalItemRole::Weight->value,
             'name' => 'ウエイト（2個セット）',
             'unit_price' => 500,
             'unit_pack_size' => 2,
@@ -118,9 +118,11 @@ class GozaPricingMasterTest extends TestCase
         $added = GozaRentalItem::where('name', 'ウエイト（2個セット）')->firstOrFail();
         $this->assertSame(2, $added->unit_pack_size);
         $this->assertSame('組', $added->unit_label);
+        $this->assertSame(GozaRentalItemRole::Weight->value, $added->item_role);
 
         $this->actingAs($this->admin)->put(route('goza.pricing.rentals.update', $added), [
             'equipment_id' => $gozaWeight->id,
+            'item_role' => GozaRentalItemRole::Weight->value,
             'name' => 'ウエイト（2個セット改定）',
             'unit_price' => 600,
             'unit_pack_size' => 2,
@@ -132,6 +134,7 @@ class GozaPricingMasterTest extends TestCase
             'id' => $added->id,
             'unit_price' => 600,
             'unit_label' => '半セット',
+            'item_role' => GozaRentalItemRole::Weight->value,
         ]);
 
         $this->actingAs($this->admin)->delete(route('goza.pricing.rentals.destroy', $added))
@@ -175,6 +178,7 @@ class GozaPricingMasterTest extends TestCase
 
         $this->actingAs($this->admin)->put(route('goza.pricing.rentals.update', $tarp), [
             'equipment_id' => $tarp->equipment_id,
+            'item_role' => $tarp->item_role,
             'bundled_rental_item_id' => $tarp->id,
             'name' => $tarp->name,
             'unit_price' => $tarp->unit_price,

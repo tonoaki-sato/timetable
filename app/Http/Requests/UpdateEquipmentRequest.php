@@ -22,52 +22,15 @@ class UpdateEquipmentRequest extends FormRequest
         $equipment = $this->route('equipment');
         $equipmentId = $equipment instanceof Equipment ? $equipment->id : null;
 
-        return EquipmentValidationRules::rules($equipmentId);
+        return EquipmentValidationRules::rules(
+            ignoreEquipmentId: $equipmentId,
+            type: (string) $this->input('type')
+        );
     }
 
     protected function prepareForValidation(): void
     {
-        $merged = [
-            'checkout_rule' => $this->input('checkout_rule', 'free') ?: 'free',
-        ];
-
-        $rawCode = $this->input('code');
-        if (is_string($rawCode)) {
-            $trimmedCode = trim($rawCode);
-            $merged['code'] = $trimmedCode === '' ? null : $trimmedCode;
-        }
-
-        $rawSpecification = $this->input('specification');
-        if (is_string($rawSpecification)) {
-            $trimmedSpecification = trim($rawSpecification);
-            $merged['specification'] = $trimmedSpecification === '' ? null : $trimmedSpecification;
-        }
-
-        if ($this->input('type') === 'rental') {
-            $merged['storage_location_id'] = null;
-
-            $rawPrice = $this->input('rental_unit_price');
-            $merged['rental_unit_price'] = ($rawPrice === '' || $rawPrice === null) ? null : $rawPrice;
-
-            $rawRevisedAt = $this->input('rental_price_revised_at');
-            $merged['rental_price_revised_at'] = is_string($rawRevisedAt) && trim($rawRevisedAt) !== ''
-                ? trim($rawRevisedAt)
-                : null;
-
-            $rawNote = $this->input('rental_price_revision_note');
-            $merged['rental_price_revision_note'] = is_string($rawNote) && trim($rawNote) !== ''
-                ? trim($rawNote)
-                : null;
-        } else {
-            if ($this->input('storage_location_id') === '') {
-                $merged['storage_location_id'] = null;
-            }
-            $merged['rental_unit_price'] = null;
-            $merged['rental_price_revised_at'] = null;
-            $merged['rental_price_revision_note'] = null;
-        }
-
-        $this->merge($merged);
+        $this->merge(EquipmentValidationRules::normalizeInput($this));
     }
 
     /**

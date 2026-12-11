@@ -2,8 +2,8 @@
 
 namespace App\Actions\Equipment;
 
-use App\Enums\EquipmentCheckoutRule;
 use App\Enums\EquipmentType;
+use App\Models\Staff;
 use App\Repositories\Contracts\EquipmentRepositoryInterface;
 use App\Repositories\Contracts\LocationRepositoryInterface;
 use App\Services\EquipmentService;
@@ -57,9 +57,9 @@ class ImportEquipmentsCsvAction
             ]);
         }
 
-        $rules = EquipmentValidationRules::rules();
         $attributes = EquipmentValidationRules::attributes();
         $locationIdByName = $this->locationRepository->getNameIdMap();
+        $staffIdByName = Staff::query()->pluck('id', 'name')->map(static fn (mixed $id): int => (int) $id)->all();
 
         $validatedRows = [];
         $errors = [];
@@ -79,13 +79,13 @@ class ImportEquipmentsCsvAction
                 $rawSpecification = CsvCellSanitizer::sanitizeTextForImport($row[2] ?? '', '規格・寸法', $lineNumber);
                 $specification = $rawSpecification !== '' ? $rawSpecification : null;
                 $rawType = CsvCellSanitizer::sanitizeTextForImport($row[3] ?? '', '区分', $lineNumber);
-                $rawRule = CsvCellSanitizer::sanitizeTextForImport($row[4] ?? '', '持ち出しルール', $lineNumber);
                 $normalizedType = $this->normalizeType($rawType);
-                $normalizedRule = $this->normalizeCheckoutRule($rawRule);
                 $isRental = $normalizedType === EquipmentType::Rental->value;
-                $rawUnit = CsvCellSanitizer::sanitizeTextForImport($row[5] ?? '', '単位', $lineNumber);
+                $isPersonal = $normalizedType === EquipmentType::Personal->value;
+                $rawUnit = CsvCellSanitizer::sanitizeTextForImport($row[4] ?? '', '単位', $lineNumber);
                 $unit = $rawUnit !== '' ? $rawUnit : '個';
-                $rawStorage = CsvCellSanitizer::sanitizeTextForImport($row[6] ?? '', '定常保管場所', $lineNumber);
+                $rawStorage = CsvCellSanitizer::sanitizeTextForImport($row[5] ?? '', '保管場所', $lineNumber);
+                $rawOwner = CsvCellSanitizer::sanitizeTextForImport($row[6] ?? '', '所有者', $lineNumber);
                 $rawDescription = CsvCellSanitizer::sanitizeTextForImport($row[7] ?? '', '備考', $lineNumber);
                 $description = $rawDescription !== '' ? $rawDescription : null;
             } catch (ValidationException $e) {
@@ -103,23 +103,41 @@ class ImportEquipmentsCsvAction
                 $storageLocationId = $locationIdByName[$rawStorage];
             } else {
                 $storageLocationId = null;
-                $storageError = "{$lineNumber}行目: 定常保管場所「{$rawStorage}」は拠点マスターに登録されていません。";
+                $storageError = "{$lineNumber}行目: 保管場所「{$rawStorage}」は拠点マスターに登録されていません。";
+            }
+
+            $ownerError = null;
+            if (! $isPersonal || $rawOwner === '') {
+                $ownerStaffId = null;
+            } elseif (ctype_digit($rawOwner) && in_array((int) $rawOwner, $staffIdByName, true)) {
+                $ownerStaffId = (int) $rawOwner;
+            } elseif (array_key_exists($rawOwner, $staffIdByName)) {
+                $ownerStaffId = $staffIdByName[$rawOwner];
+            } else {
+                $ownerStaffId = null;
+                $ownerError = "{$lineNumber}行目: 所有者「{$rawOwner}」はスタッフマスターに登録されていません。";
             }
 
             $payload = [
                 'name' => $name,
                 'specification' => $specification,
                 'type' => $normalizedType,
-                'checkout_rule' => $normalizedRule,
                 'unit' => $unit,
                 'storage_location_id' => $storageLocationId,
+                'owner_staff_id' => $ownerStaffId,
                 'description' => $description,
             ];
 
+            $rowId = ctype_digit($rawId) ? (int) $rawId : null;
+            $rules = EquipmentValidationRules::rules(type: $normalizedType);
             $validator = Validator::make($payload, $rules, [], $attributes);
-            if ($storageError !== null || $validator->fails()) {
+
+            if ($storageError !== null || $ownerError !== null || $validator->fails()) {
                 if ($storageError !== null) {
                     $errors[] = $storageError;
+                }
+                if ($ownerError !== null) {
+                    $errors[] = $ownerError;
                 }
                 foreach ($validator->errors()->all() as $msg) {
                     $errors[] = "{$lineNumber}行目: {$msg}";
@@ -129,7 +147,7 @@ class ImportEquipmentsCsvAction
             }
 
             $validatedRows[] = [
-                'id' => ctype_digit($rawId) ? (int) $rawId : null,
+                'id' => $rowId,
                 'data' => $validator->validated(),
             ];
         }
@@ -144,7 +162,6 @@ class ImportEquipmentsCsvAction
             $existingAll = $this->equipmentRepository->getAllOrdered();
             $byId = $existingAll->keyBy('id');
             $byName = $existingAll->keyBy('name');
-            $nextDisplayOrder = $this->equipmentRepository->getMaxDisplayOrder() + 10;
 
             $created = 0;
             $updated = 0;
@@ -161,12 +178,7 @@ class ImportEquipmentsCsvAction
                     $this->equipmentService->updateEquipment($target, $row['data']);
                     $updated++;
                 } else {
-                    $createData = $row['data'];
-                    if (! isset($createData['display_order']) || $createData['display_order'] === null) {
-                        $createData['display_order'] = $nextDisplayOrder;
-                        $nextDisplayOrder += 10;
-                    }
-                    $createdEquipment = $this->equipmentService->createEquipment($createData, $userId);
+                    $createdEquipment = $this->equipmentService->createEquipment($row['data'], $userId);
                     $byId->put($createdEquipment->id, $createdEquipment);
                     $byName->put($createdEquipment->name, $createdEquipment);
                     $created++;
@@ -194,32 +206,9 @@ class ImportEquipmentsCsvAction
         }
 
         return match ($val) {
-            '実行委員会', '実行委員会管理' => EquipmentType::Committee->value,
-            'イベント会社', 'イベント会社レンタル', 'レンタル' => EquipmentType::Rental->value,
-            '私物' => EquipmentType::Personal->value,
-            default => $val,
-        };
-    }
-
-    /**
-     * 持ち出しルール文字列（キーまたは日本語表記）をEnum値へ正規化
-     */
-    protected function normalizeCheckoutRule(string $raw): string
-    {
-        $val = trim($raw);
-        if ($val === '') {
-            return EquipmentCheckoutRule::Free->value;
-        }
-
-        foreach (EquipmentCheckoutRule::cases() as $case) {
-            if (in_array($val, [$case->value, $case->label(), $case->shortLabel()], true)) {
-                return $case->value;
-            }
-        }
-
-        return match ($val) {
-            '自由持出', '自由' => EquipmentCheckoutRule::Free->value,
-            '許可制' => EquipmentCheckoutRule::PermissionRequired->value,
+            '実行委員会', '実行委員会管理', '実行委員会備品' => EquipmentType::Committee->value,
+            'イベント会社', 'イベント会社レンタル', 'レンタル', 'レンタル機材' => EquipmentType::Rental->value,
+            '私物', '個人持込', '個人持込機材' => EquipmentType::Personal->value,
             default => $val,
         };
     }

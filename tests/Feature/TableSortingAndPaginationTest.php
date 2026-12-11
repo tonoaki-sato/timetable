@@ -80,8 +80,8 @@ class TableSortingAndPaginationTest extends TestCase
      */
     public function test_equipments_index_supports_sorting_and_per_page(): void
     {
-        Equipment::factory()->create(['name' => '単位AAA備品', 'unit' => 'A個', 'display_order' => 10, 'created_by' => $this->admin->id]);
-        Equipment::factory()->create(['name' => '単位ZZZ備品', 'unit' => 'Z台', 'display_order' => 20, 'created_by' => $this->admin->id]);
+        Equipment::factory()->committee()->create(['name' => '単位AAA備品', 'unit' => 'A個', 'created_by' => $this->admin->id]);
+        Equipment::factory()->committee()->create(['name' => '単位ZZZ備品', 'unit' => 'Z台', 'created_by' => $this->admin->id]);
 
         $descRes = $this->actingAs($this->admin)->get(route('equipments.index', ['sort' => 'unit', 'direction' => 'desc', 'per_page' => 50]));
         $descRes->assertStatus(200);

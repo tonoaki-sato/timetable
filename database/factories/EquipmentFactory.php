@@ -2,9 +2,9 @@
 
 namespace Database\Factories;
 
-use App\Enums\EquipmentCategory;
 use App\Models\Equipment;
 use App\Models\Location;
+use App\Models\Staff;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -28,25 +28,24 @@ class EquipmentFactory extends Factory
             'code' => null,
             'name' => fake()->randomElement(['カラーコーン', '足踏み式給水設備', 'パイプテント 2K×3K', 'ござ市用テント', '折りたたみ大型台車', '放送設備一式']),
             'specification' => null,
-            'category' => EquipmentCategory::Other->value,
             'type' => $isCommittee ? 'committee' : 'rental',
-            'checkout_rule' => 'free',
             'unit' => fake()->randomElement(['個', '本', '張', '台', '組', '式']),
-            'storage_location_id' => null,
+            'storage_location_id' => $isCommittee ? Location::factory() : null,
+            'owner_staff_id' => null,
             'description' => fake()->optional()->sentence(),
-            'display_order' => fake()->numberBetween(1, 100),
             'created_by' => User::factory(),
         ];
     }
 
     /**
-     * 委員会管理機材
+     * 実行委員会備品
      */
-    public function committee(): static
+    public function committee(?Location $location = null): static
     {
         return $this->state(fn (array $attributes) => [
             'type' => 'committee',
-            'storage_location_id' => null,
+            'storage_location_id' => $location !== null ? $location->id : Location::factory(),
+            'owner_staff_id' => null,
         ]);
     }
 
@@ -58,28 +57,39 @@ class EquipmentFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'type' => 'rental',
             'storage_location_id' => null,
+            'owner_staff_id' => null,
         ]);
     }
 
     /**
-     * 私物（個人持ち込み）資材
+     * 個人持込機材
      */
-    public function personal(): static
+    public function personal(?Staff $owner = null): static
     {
         return $this->state(fn (array $attributes) => [
             'type' => 'personal',
             'storage_location_id' => null,
-            'checkout_rule' => 'leader_only',
+            'owner_staff_id' => $owner !== null ? $owner->id : Staff::factory(),
         ]);
     }
 
     /**
-     * 定常保管場所（拠点マスター）を指定
+     * 保管場所（拠点マスター）を指定
      */
     public function withStorageLocation(?Location $location = null): static
     {
         return $this->state(fn (array $attributes) => [
             'storage_location_id' => $location !== null ? $location->id : Location::factory(),
+        ]);
+    }
+
+    /**
+     * 所有者（スタッフ）を指定
+     */
+    public function withOwner(?Staff $staff = null): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'owner_staff_id' => $staff !== null ? $staff->id : Staff::factory(),
         ]);
     }
 }

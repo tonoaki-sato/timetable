@@ -20,6 +20,7 @@ export default defineConfig({
                 'resources/js/presentation.js',
                 'resources/js/locations.js',
                 'resources/js/equipments.js',
+                'resources/js/equipment-requirements.js',
                 'resources/js/logistics.js',
                 'resources/js/logistics-timeline.js',
                 'resources/js/logistics-lookup.js',

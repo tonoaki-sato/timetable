@@ -44,11 +44,12 @@ return new class extends Migration
             $table->dateTime('updated_at')->nullable();
         });
 
-        // 3. 随時改定 ござ市貸出品単価マスター（equipments とは 1:N、パイプテント・パイプテント用三方幕は除外）
+        // 3. 随時改定 ござ市貸出品単価マスター（equipments とは 1:N）
         Schema::create('goza_rental_items', function (Blueprint $table) {
             $table->id();
             $table->foreignId('equipment_id')->constrained('equipments')->cascadeOnDelete()->comment('資機材マスターID（非UNIQUE: 1:N可）');
             $table->foreignId('bundled_rental_item_id')->nullable()->constrained('goza_rental_items')->nullOnDelete()->comment('基本セット付属貸出品ID（例: タープテント→タープテント用三方幕）');
+            $table->string('item_role', 30)->default('other')->index()->comment('ござ市業務役割: tarp_tent/screen/weight/table/chair/other');
             $table->string('name', 100)->comment('貸出品表示名');
             $table->unsignedInteger('unit_price')->comment('現行: 1単位あたり貸出単価（2日分込み）');
             $table->unsignedSmallInteger('unit_pack_size')->default(1)->comment('在庫換算係数（1貸出単位あたりの実数・デフォルト1）');

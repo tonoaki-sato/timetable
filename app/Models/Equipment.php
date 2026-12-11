@@ -2,8 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\EquipmentCategory;
-use App\Enums\EquipmentCheckoutRule;
 use App\Enums\EquipmentType;
 use App\Presenters\EquipmentPresenter;
 use Database\Factories\EquipmentFactory;
@@ -19,13 +17,11 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'code',
     'name',
     'specification',
-    'category',
     'type',
-    'checkout_rule',
     'unit',
     'storage_location_id',
+    'owner_staff_id',
     'description',
-    'display_order',
     'created_by',
 ])]
 class Equipment extends Model
@@ -88,16 +84,9 @@ class Equipment extends Model
     {
         return [
             'storage_location_id' => 'integer',
-            'display_order' => 'integer',
+            'owner_staff_id' => 'integer',
+            'created_by' => 'integer',
         ];
-    }
-
-    /**
-     * 分類Enumアクセサ
-     */
-    public function getCategoryEnumAttribute(): EquipmentCategory
-    {
-        return EquipmentCategory::tryFrom((string) $this->category) ?? EquipmentCategory::Other;
     }
 
     /**
@@ -109,14 +98,6 @@ class Equipment extends Model
     }
 
     /**
-     * 持出ルールEnumアクセサ
-     */
-    public function getCheckoutRuleEnumAttribute(): EquipmentCheckoutRule
-    {
-        return EquipmentCheckoutRule::tryFrom((string) $this->checkout_rule) ?? EquipmentCheckoutRule::Free;
-    }
-
-    /**
      * 区分ミューテータ（Enum または文字列を受け入れ）
      */
     public function setTypeAttribute(EquipmentType|string|null $value): void
@@ -125,11 +106,11 @@ class Equipment extends Model
     }
 
     /**
-     * 持出ルールミューテータ（Enum または文字列を受け入れ）
+     * 実行委員会備品か判定
      */
-    public function setCheckoutRuleAttribute(EquipmentCheckoutRule|string|null $value): void
+    public function isCommittee(): bool
     {
-        $this->attributes['checkout_rule'] = $value instanceof EquipmentCheckoutRule ? $value->value : (string) $value;
+        return $this->type_enum === EquipmentType::Committee;
     }
 
     /**
@@ -141,7 +122,7 @@ class Equipment extends Model
     }
 
     /**
-     * 私物（個人持ち込み）か判定
+     * 個人持込機材か判定
      */
     public function isPersonal(): bool
     {
@@ -157,11 +138,27 @@ class Equipment extends Model
     }
 
     /**
-     * 定常保管場所（拠点マスター）とのリレーション
+     * 保管場所（拠点マスター）とのリレーション
      */
     public function storageLocation(): BelongsTo
     {
         return $this->belongsTo(Location::class, 'storage_location_id');
+    }
+
+    /**
+     * 所有者（スタッフマスター）とのリレーション
+     */
+    public function ownerStaff(): BelongsTo
+    {
+        return $this->belongsTo(Staff::class, 'owner_staff_id');
+    }
+
+    /**
+     * 開催年次別の必要数量・在庫数・持込数とのリレーション
+     */
+    public function editionEquipments(): HasMany
+    {
+        return $this->hasMany(FestivalEditionEquipment::class, 'equipment_id');
     }
 
     /**
@@ -173,7 +170,7 @@ class Equipment extends Model
     }
 
     /**
-     * 委員会管理機材のみ抽出するスコープ
+     * 委員会備品のみ抽出するスコープ
      */
     public function scopeCommittee(Builder $query): Builder
     {
@@ -189,7 +186,7 @@ class Equipment extends Model
     }
 
     /**
-     * 私物資材のみ抽出するスコープ
+     * 個人持込機材のみ抽出するスコープ
      */
     public function scopePersonal(Builder $query): Builder
     {
@@ -238,18 +235,13 @@ class Equipment extends Model
     }
 
     /**
-     * ござ市貸出対象として登録可能な資機材のみ抽出するスコープ（パイプテント・パイプテント用三方幕除外）
-     */
-    public function scopeGozaRentalEligible(Builder $query): Builder
-    {
-        return $query->whereNotIn('category', EquipmentCategory::gozaDisallowedValues());
-    }
-
-    /**
-     * 表示順でソートするスコープ
+     * デフォルト順（区分 → 品名 → ID の昇順）でソートするスコープ
      */
     public function scopeOrdered(Builder $query): Builder
     {
-        return $query->orderBy('display_order', 'asc')->orderBy('id', 'asc');
+        return $query
+            ->orderBy('equipments.type', 'asc')
+            ->orderBy('equipments.name', 'asc')
+            ->orderBy('equipments.id', 'asc');
     }
 }

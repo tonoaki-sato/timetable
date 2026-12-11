@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Enums\BoothCategory;
 use App\Enums\BoothType;
-use App\Enums\EquipmentCategory;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaAttendanceStatus;
 use App\Enums\Goza\GozaEvaluationGrade;
@@ -13,6 +12,7 @@ use App\Enums\Goza\GozaExtinguisherStatus;
 use App\Enums\Goza\GozaFireUsageType;
 use App\Enums\Goza\GozaIncidentCategory;
 use App\Enums\Goza\GozaIncidentSeverity;
+use App\Enums\Goza\GozaRentalItemRole;
 use App\Enums\LayoutItemStatus;
 use App\Enums\LayoutItemType;
 use App\Models\Equipment;
@@ -87,8 +87,13 @@ class GozaDayOperationsTest extends TestCase
         GozaPricingSetting::factory()->create(['setting_key' => 'garbage_bag_45l_price', 'amount' => 100]);
         GozaPricingSetting::factory()->create(['setting_key' => 'garbage_bag_70l_price', 'amount' => 150]);
 
-        $tableEquip = Equipment::factory()->rental()->create(['category' => EquipmentCategory::GozaTable->value]);
-        $tableRental = GozaRentalItem::factory()->create(['equipment_id' => $tableEquip->id, 'name' => '長机', 'unit_label' => '台']);
+        $tableEquip = Equipment::factory()->rental()->create();
+        $tableRental = GozaRentalItem::factory()->create([
+            'equipment_id' => $tableEquip->id,
+            'item_role' => GozaRentalItemRole::Table->value,
+            'name' => '長机',
+            'unit_label' => '台',
+        ]);
 
         $v1 = Vendor::factory()->create(['name' => '両日出店商店']);
         $v2 = Vendor::factory()->create(['name' => '初日欠席商店']);

@@ -19,19 +19,19 @@ class EquipmentPresenter
     }
 
     /**
-     * 持出ルールラベルを取得
-     */
-    public function checkoutRuleLabel(): string
-    {
-        return $this->equipment->checkout_rule_enum->label();
-    }
-
-    /**
-     * 定常保管場所の拠点名を取得
+     * 保管場所の拠点名を取得
      */
     public function storageLocationName(): ?string
     {
         return $this->equipment->storageLocation?->name;
+    }
+
+    /**
+     * 所有者スタッフ名を取得（個人持込機材のみ）
+     */
+    public function ownerStaffName(): ?string
+    {
+        return $this->equipment->ownerStaff?->name;
     }
 
     /**
@@ -167,16 +167,13 @@ class EquipmentPresenter
             'type_short_label' => $this->equipment->type_enum->shortLabel(),
             'type_icon' => $this->equipment->type_enum->icon(),
             'type_badge_classes' => $this->equipment->type_enum->badgeClasses(),
-            'checkout_rule' => $this->equipment->checkout_rule,
-            'checkout_rule_label' => $this->checkoutRuleLabel(),
-            'checkout_rule_short_label' => $this->equipment->checkout_rule_enum->shortLabel(),
-            'checkout_rule_icon' => $this->equipment->checkout_rule_enum->icon() ?? '',
-            'checkout_rule_badge_classes' => $this->equipment->checkout_rule_enum->badgeClasses(),
             'unit' => $this->equipment->unit,
             'storage_location_id' => $this->equipment->storage_location_id,
             'storage_location_name' => $this->storageLocationName() ?? '',
             'storage_location_is_active' => $this->equipment->storageLocation ? (bool) $this->equipment->storageLocation->is_active : true,
             'resolved_storage_location_label' => $this->resolvedStorageLocationLabel(),
+            'owner_staff_id' => $this->equipment->owner_staff_id,
+            'owner_staff_name' => $this->ownerStaffName() ?? '',
             'description' => $this->equipment->description ?? '',
             'rental_unit_price' => $this->latestRentalUnitPrice(),
             'formatted_rental_unit_price' => $this->formattedRentalUnitPrice() ?? '',
