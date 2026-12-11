@@ -111,9 +111,9 @@
             <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
                 <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                     <tr>
-                        <x-ui.sortable-th column="name" label="品名 / 規格・寸法" defaultSort="type" class="px-4 py-2.5" />
+                        <x-ui.sortable-th column="name" label="品名" defaultSort="type" class="px-4 py-2.5" />
+                        <x-ui.sortable-th column="specification" label="規格・寸法" defaultSort="type" class="px-4 py-2.5" />
                         <x-ui.sortable-th column="type" label="区分" defaultSort="type" class="px-4 py-2.5" />
-                        <x-ui.sortable-th column="unit" label="単位 / 単価(税抜)" defaultSort="type" class="px-4 py-2.5" />
                         <x-ui.sortable-th column="storage_location_id" label="保管場所 / 調達" defaultSort="type" class="px-4 py-2.5" />
                         <x-ui.sortable-th column="owner_staff_id" label="所有者" defaultSort="type" class="px-4 py-2.5" />
                         <th scope="col" class="px-4 py-2.5 whitespace-nowrap text-right">操作</th>
@@ -127,17 +127,23 @@
                         <tr data-equipment-id="{{ $item->id }}" class="hover:bg-slate-50/80 transition">
                             <!-- 品名（詳細モーダル起動） -->
                             <td class="px-4 py-2.5 whitespace-nowrap">
-                                <div class="flex items-center space-x-2 whitespace-nowrap">
-                                    <button type="button"
-                                        class="btn-view-equipment font-bold text-slate-800 hover:text-indigo-600 hover:underline transition cursor-pointer text-left truncate max-w-[260px]"
-                                        data-equipment="{{ $modalPayloadJson }}"
-                                        title="{{ $item->name }}">
-                                        {{ $item->name }}
-                                    </button>
-                                    @if($item->specification)
-                                        <span class="text-[11px] font-mono text-slate-500 shrink-0">{{ $item->specification }}</span>
-                                    @endif
-                                </div>
+                                <button type="button"
+                                    class="btn-view-equipment font-bold text-slate-800 hover:text-indigo-600 hover:underline transition cursor-pointer text-left truncate max-w-[260px] block"
+                                    data-equipment="{{ $modalPayloadJson }}"
+                                    title="{{ $item->name }}">
+                                    {{ $item->name }}
+                                </button>
+                            </td>
+
+                            <!-- 規格・寸法 -->
+                            <td class="px-4 py-2.5 whitespace-nowrap">
+                                @if($item->specification)
+                                    <span class="font-mono text-slate-600 inline-block truncate max-w-[220px] align-bottom" title="{{ $item->specification }}">
+                                        {{ $item->specification }}
+                                    </span>
+                                @else
+                                    <span class="text-slate-300">—</span>
+                                @endif
                             </td>
 
                             <!-- 区分 -->
@@ -145,23 +151,6 @@
                                 <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold {{ $item->type_enum->badgeClasses() }}">
                                     {{ $item->type_enum->icon() }} {{ $item->type_enum->shortLabel() }}
                                 </span>
-                            </td>
-
-                            <!-- 単位 / レンタル単価 -->
-                            <td class="px-4 py-2.5 whitespace-nowrap">
-                                @if($item->isRental())
-                                    @if($item->presenter()->formattedRentalUnitPrice())
-                                        <span class="font-bold font-mono text-sky-800 text-xs">{{ $item->presenter()->formattedRentalUnitPrice() }}</span>
-                                        @if($item->presenter()->latestRentalPriceRevisedAt())
-                                            <span class="text-[10px] font-mono text-slate-400 ml-1">({{ $item->presenter()->latestRentalPriceRevisedAt() }})</span>
-                                        @endif
-                                    @else
-                                        <span class="text-slate-400">単価未設定</span>
-                                        <span class="text-[11px] font-mono text-slate-500 ml-1">({{ $item->unit }})</span>
-                                    @endif
-                                @else
-                                    <span class="font-bold font-mono text-slate-800 text-xs">{{ $item->unit }}</span>
-                                @endif
                             </td>
 
                             <!-- 保管場所 / 調達区分 -->

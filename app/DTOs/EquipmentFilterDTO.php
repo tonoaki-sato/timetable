@@ -8,6 +8,15 @@ readonly class EquipmentFilterDTO
 {
     public const int PER_PAGE = 50;
 
+    /** @var array<int, string> */
+    public const array ALLOWED_SORT_COLUMNS = [
+        'type',
+        'name',
+        'specification',
+        'storage_location_id',
+        'owner_staff_id',
+    ];
+
     public function __construct(
         public ?string $type = null,
         public ?string $keyword = null,
@@ -26,7 +35,7 @@ readonly class EquipmentFilterDTO
         $resolvedSort = TableQueryOptions::resolveSort(
             isset($data['sort']) && $data['sort'] !== '' ? (string) $data['sort'] : null,
             isset($data['direction']) && $data['direction'] !== '' ? (string) $data['direction'] : null,
-            ['type', 'name', 'unit', 'storage_location_id', 'owner_staff_id'],
+            self::ALLOWED_SORT_COLUMNS,
             'type',
             'asc',
         );
