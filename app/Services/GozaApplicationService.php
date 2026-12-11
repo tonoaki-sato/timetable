@@ -3,12 +3,12 @@
 namespace App\Services;
 
 use App\DTOs\GozaApplicationFilterDTO;
-use App\Enums\EquipmentCategory;
 use App\Enums\Goza\GozaApplicationSource;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaBoothCategory;
 use App\Enums\Goza\GozaMemberType;
 use App\Enums\Goza\GozaNotificationStatus;
+use App\Enums\Goza\GozaRentalItemRole;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaRentalItem;
@@ -75,7 +75,7 @@ class GozaApplicationService
     {
         $rentalItems = $this->gozaMasterRepository->getAllRentalItems()->where('is_active', true)->values();
         $weightRentalItems = $rentalItems
-            ->filter(static fn (GozaRentalItem $item): bool => $item->equipment?->category === EquipmentCategory::GozaWeight->value)
+            ->filter(static fn (GozaRentalItem $item): bool => $item->item_role_enum === GozaRentalItemRole::Weight)
             ->values();
 
         return [

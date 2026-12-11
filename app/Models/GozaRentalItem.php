@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Goza\GozaRentalItemRole;
 use Database\Factories\GozaRentalItemFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable([
     'equipment_id',
     'bundled_rental_item_id',
+    'item_role',
     'name',
     'unit_price',
     'unit_pack_size',
@@ -42,6 +44,11 @@ class GozaRentalItem extends Model
             'display_order' => 'integer',
             'revised_at' => 'date',
         ];
+    }
+
+    public function getItemRoleEnumAttribute(): GozaRentalItemRole
+    {
+        return GozaRentalItemRole::tryFrom((string) $this->item_role) ?? GozaRentalItemRole::Other;
     }
 
     public function equipment(): BelongsTo

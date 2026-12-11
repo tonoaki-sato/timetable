@@ -7,6 +7,7 @@ use App\Models\Equipment;
 use App\Models\EquipmentRentalPrice;
 use App\Repositories\Contracts\EquipmentRepositoryInterface;
 use App\Repositories\Contracts\LocationRepositoryInterface;
+use App\Repositories\Contracts\StaffRepositoryInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -15,6 +16,7 @@ class EquipmentService
     public function __construct(
         protected EquipmentRepositoryInterface $equipmentRepository,
         protected LocationRepositoryInterface $locationRepository,
+        protected StaffRepositoryInterface $staffRepository,
     ) {}
 
     /**
@@ -27,12 +29,13 @@ class EquipmentService
         $equipments = $this->equipmentRepository->getPaginated($filter, $perPage);
         $counts = $this->equipmentRepository->getCountsByType();
         $locations = $this->locationRepository->getActiveWithTypeOrdered();
+        $staffList = $this->staffRepository->getActiveStaffMinimal();
 
         return [
             'equipments' => $equipments,
             'locations' => $locations,
+            'staffList' => $staffList,
             'typeFilter' => $filter->type,
-            'checkoutRuleFilter' => $filter->checkoutRule,
             'keyword' => $filter->keyword,
             'totalCount' => $counts['total'],
             'committeeCount' => $counts['committee'],
@@ -42,17 +45,7 @@ class EquipmentService
     }
 
     /**
-     * 資機材の表示順を一括更新
-     *
-     * @param  array<int, int>  $equipmentIds
-     */
-    public function reorderEquipments(array $equipmentIds): void
-    {
-        $this->equipmentRepository->reorder($equipmentIds);
-    }
-
-    /**
-     * 資機材の新規登録（表示順の自動採番およびレンタル単価履歴の記録を含む）
+     * 資機材の新規登録（レンタル単価履歴の記録を含む）
      *
      * @param  array<string, mixed>  $data
      */
@@ -62,10 +55,6 @@ class EquipmentService
 
         if ($userId !== null && empty($data['created_by'])) {
             $data['created_by'] = $userId;
-        }
-
-        if (! isset($data['display_order']) || $data['display_order'] === null) {
-            $data['display_order'] = $this->equipmentRepository->getMaxDisplayOrder() + 10;
         }
 
         return DB::transaction(function () use ($data, $pricePayload, $userId): Equipment {
@@ -159,7 +148,7 @@ class EquipmentService
     }
 
     /**
-     * 資機材の削除（現場配置・ござ市貸出品・システム算定連動対象は削除保護）
+     * 資機材の削除（現場配置・ござ市貸出品・年次管理・システム算定連動対象は削除保護）
      *
      * @throws ValidationException
      */
@@ -180,6 +169,12 @@ class EquipmentService
         if ($equipment->gozaRentalItems()->exists()) {
             throw ValidationException::withMessages([
                 'equipment' => ['この資機材はござ市貸出品マスターで参照中のため削除できません。'],
+            ]);
+        }
+
+        if ($equipment->editionEquipments()->exists()) {
+            throw ValidationException::withMessages([
+                'equipment' => ['この資機材は開催年次別の数量・在庫データに登録されているため削除できません。'],
             ]);
         }
 

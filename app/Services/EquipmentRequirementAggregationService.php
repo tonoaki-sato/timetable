@@ -7,19 +7,23 @@ use App\DTOs\EquipmentRequirementSummaryDTO;
 use App\Enums\EquipmentType;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
+use App\Models\FestivalEditionEquipment;
 use App\Models\LayoutItem;
 use App\Models\LayoutMap;
 use App\Models\Timetable;
+use App\Repositories\Contracts\FestivalEditionEquipmentRepositoryInterface;
 
 class EquipmentRequirementAggregationService
 {
     public function __construct(
         protected GozaEquipmentAggregationService $gozaAggregationService,
         protected ConeMapService $coneMapService,
+        protected FestivalEditionEquipmentRepositoryInterface $editionEquipmentRepository,
     ) {}
 
     /**
-     * 指定開催回次の全資機材必要数を、ござ市確定申込・現場配置（非ござ市）・配置図・消火器算定から自動集計する。
+     * 指定開催回次の全資機材必要数を、ござ市確定申込・現場配置（非ござ市）・配置図・消火器算定および
+     * 年次機材管理テーブル（festival_edition_equipments）から集計する。
      *
      * @return array{
      *   edition: ?FestivalEdition,
@@ -44,9 +48,11 @@ class EquipmentRequirementAggregationService
         }
 
         $equipments = Equipment::query()
-            ->with(['storageLocation', 'latestRentalPrice'])
+            ->with(['storageLocation', 'ownerStaff', 'latestRentalPrice'])
             ->ordered()
             ->get();
+
+        $editionEquipmentMap = $this->editionEquipmentRepository->getMapByEquipmentId($edition);
 
         $codeToEquipmentId = [];
         foreach ($equipments as $eq) {
@@ -141,7 +147,7 @@ class EquipmentRequirementAggregationService
             $extByDay[(int) $extDay['timetable_id']] = (int) $extDay['count'];
         }
 
-        // 6. 資機材ごとの最終必要数算出（ござ市確定分 + 運行日間ピーク合算）
+        // 6. 資機材ごとの最終必要数・在庫/持込過不足算出
         $committeeItems = [];
         $rentalItems = [];
         $personalItems = [];
@@ -180,7 +186,23 @@ class EquipmentRequirementAggregationService
                 }
             }
 
-            $totalRequired = $gozaQty + $peakTotal;
+            $autoRequired = $gozaQty + $peakTotal;
+
+            /** @var FestivalEditionEquipment|null $editionRecord */
+            $editionRecord = $editionEquipmentMap->get($eqId);
+            $manualRequired = $editionRecord?->required_quantity;
+            $totalRequired = $manualRequired ?? $autoRequired;
+
+            $stockQuantity = $equipment->isCommittee() ? $editionRecord?->stock_quantity : null;
+            $bringInQuantity = $equipment->isPersonal() ? $editionRecord?->bring_in_quantity : null;
+
+            $shortageOrSurplus = null;
+            if ($equipment->isCommittee() && $stockQuantity !== null) {
+                $shortageOrSurplus = $stockQuantity - $totalRequired;
+            } elseif ($equipment->isPersonal() && $bringInQuantity !== null) {
+                $shortageOrSurplus = $bringInQuantity - $totalRequired;
+            }
+
             $peakDayLabel = $peakDayNames !== [] ? implode('・', $peakDayNames) : null;
 
             $breakdowns = [];
@@ -250,9 +272,8 @@ class EquipmentRequirementAggregationService
                 : null;
             $estimatedSubtotal = $latestUnitPrice !== null ? $totalRequired * $latestUnitPrice : 0;
 
-            $storageLabel = $equipment->isRental()
-                ? 'イベント会社手配'
-                : ($equipment->storageLocation?->name ?? ($equipment->isPersonal() ? '個人保管（持ち込み）' : '未指定'));
+            $storageLabel = $equipment->presenter()->resolvedStorageLocationLabel();
+            $ownerStaffName = $equipment->isPersonal() ? $equipment->ownerStaff?->name : null;
 
             $dto = new EquipmentRequirementItemDTO(
                 equipment: $equipment,
@@ -263,10 +284,17 @@ class EquipmentRequirementAggregationService
                 type: $equipment->type,
                 unit: $unit,
                 storageLocationName: $storageLabel,
+                ownerStaffName: $ownerStaffName,
                 gozaQuantity: $gozaQty,
                 boothPeakQuantity: $peakBoothQty,
                 calculatedPeakQuantity: $peakCalcQty,
+                autoRequiredQuantity: $autoRequired,
+                manualRequiredQuantity: $manualRequired,
                 totalRequiredQuantity: $totalRequired,
+                stockQuantity: $stockQuantity,
+                bringInQuantity: $bringInQuantity,
+                shortageOrSurplus: $shortageOrSurplus,
+                editionNotes: $editionRecord?->notes,
                 peakDayLabel: $peakDayLabel,
                 latestRentalUnitPrice: $latestUnitPrice,
                 estimatedRentalSubtotal: $estimatedSubtotal,
@@ -302,6 +330,11 @@ class EquipmentRequirementAggregationService
         $rentalEstSubtotal = array_sum(array_map(static fn (EquipmentRequirementItemDTO $i): int => $i->estimatedRentalSubtotal, $rentalItems));
         $personalTotalQty = array_sum(array_map(static fn (EquipmentRequirementItemDTO $i): int => $i->totalRequiredQuantity, $personalItems));
 
+        $shortageCount = count(array_filter(
+            array_merge($committeeItems, $personalItems),
+            static fn (EquipmentRequirementItemDTO $i): bool => $i->shortageOrSurplus !== null && $i->shortageOrSurplus < 0
+        ));
+
         $summary = new EquipmentRequirementSummaryDTO(
             totalRequiredItemCount: count($activeCommittee) + count($activeRental) + count($activePersonal),
             totalRequiredQuantity: $committeeTotalQty + $rentalTotalQty + $personalTotalQty,
@@ -312,6 +345,7 @@ class EquipmentRequirementAggregationService
             rentalEstimatedSubtotalExclTax: $rentalEstSubtotal,
             personalItemCount: count($activePersonal),
             personalTotalQuantity: $personalTotalQty,
+            shortageItemCount: $shortageCount,
             maxExtinguisherCount: (int) ($gozaAgg['summary']['max_extinguisher_count'] ?? 0),
             maxConeCount: (int) ($coneSummary['by_code_max'][Equipment::CODE_SAFETY_CONE] ?? 0),
             approvedGozaApplicationCount: (int) ($gozaAgg['summary']['approved_application_count'] ?? 0),

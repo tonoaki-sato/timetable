@@ -23,8 +23,8 @@ use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
 use App\Models\User;
-use App\Repositories\Contracts\EquipmentRepositoryInterface;
 use App\Repositories\Contracts\LayoutAreaRepositoryInterface;
+use App\Repositories\Contracts\LocationRepositoryInterface;
 use App\Repositories\Contracts\TimetableLaneRepositoryInterface;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
 use App\Services\FeatureSettingService;
@@ -199,14 +199,14 @@ class Phase1PerformanceOptimizationTest extends TestCase
 
     public function test_single_query_reorder_and_bulk_clone_work_accurately(): void
     {
-        $eq1 = Equipment::factory()->create(['display_order' => 10]);
-        $eq2 = Equipment::factory()->create(['display_order' => 20]);
-        $eq3 = Equipment::factory()->create(['display_order' => 30]);
+        $loc1 = Location::factory()->create(['display_order' => 10]);
+        $loc2 = Location::factory()->create(['display_order' => 20]);
+        $loc3 = Location::factory()->create(['display_order' => 30]);
 
-        $eqRepo = app(EquipmentRepositoryInterface::class);
+        $locRepo = app(LocationRepositoryInterface::class);
         DB::flushQueryLog();
         DB::enableQueryLog();
-        $eqRepo->reorder([$eq3->id, $eq1->id, $eq2->id]);
+        $locRepo->reorder([$loc3->id, $loc1->id, $loc2->id]);
         $reorderQueries = DB::getQueryLog();
         DB::disableQueryLog();
 
@@ -214,9 +214,9 @@ class Phase1PerformanceOptimizationTest extends TestCase
             ->filter(fn (array $q): bool => str_starts_with(strtoupper(trim($q['query'])), 'UPDATE'))
             ->count();
         $this->assertSame(1, $updateCount);
-        $this->assertSame(10, $eq3->fresh()->display_order);
-        $this->assertSame(20, $eq1->fresh()->display_order);
-        $this->assertSame(30, $eq2->fresh()->display_order);
+        $this->assertSame(10, $loc3->fresh()->display_order);
+        $this->assertSame(20, $loc1->fresh()->display_order);
+        $this->assertSame(30, $loc2->fresh()->display_order);
 
         // TimetableLaneRepository::reorder も単一UPDATEで動作すること
         $timetable = Timetable::factory()->create(['target_date' => '2026-10-17']);

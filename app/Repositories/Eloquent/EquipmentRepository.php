@@ -8,7 +8,6 @@ use App\Repositories\Contracts\EquipmentRepositoryInterface;
 use App\Support\TableQueryOptions;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\DB;
 use Override;
 
 class EquipmentRepository implements EquipmentRepositoryInterface
@@ -19,40 +18,49 @@ class EquipmentRepository implements EquipmentRepositoryInterface
         $query = Equipment::query()
             ->with([
                 'storageLocation.type',
+                'ownerStaff',
                 'latestRentalPrice',
                 'rentalPrices' => fn ($q) => $q->with('creator')->latestFirst()->limit(20),
             ])
             ->when($filter->type, fn ($q) => $q->where('equipments.type', $filter->type))
-            ->when($filter->checkoutRule, fn ($q) => $q->where('equipments.checkout_rule', $filter->checkoutRule))
             ->when($filter->keyword, fn ($q) => $q->where(function ($sub) use ($filter): void {
                 $sub->where('equipments.name', 'like', "%{$filter->keyword}%")
                     ->orWhere('equipments.specification', 'like', "%{$filter->keyword}%")
                     ->orWhere('equipments.description', 'like', "%{$filter->keyword}%")
-                    ->orWhereHas('storageLocation', fn ($locQ) => $locQ->where('name', 'like', "%{$filter->keyword}%"));
+                    ->orWhereHas('storageLocation', fn ($locQ) => $locQ->where('name', 'like', "%{$filter->keyword}%"))
+                    ->orWhereHas('ownerStaff', fn ($staffQ) => $staffQ->where('name', 'like', "%{$filter->keyword}%"));
             }));
 
         $resolvedSort = TableQueryOptions::resolveSort(
             $filter->sort,
             $filter->direction,
-            ['display_order', 'name', 'type', 'checkout_rule', 'unit', 'storage_location_id'],
-            'display_order',
+            ['type', 'name', 'unit', 'storage_location_id', 'owner_staff_id'],
+            'type',
             'asc',
         );
 
-        if ($resolvedSort['sort'] === 'display_order' && $resolvedSort['direction'] === 'asc') {
-            $query->ordered();
+        if ($resolvedSort['sort'] === 'type') {
+            $query->orderBy('equipments.type', $resolvedSort['direction'])
+                ->orderBy('equipments.name', 'asc')
+                ->orderBy('equipments.id', 'asc');
         } elseif ($resolvedSort['sort'] === 'storage_location_id') {
             $query->leftJoin('locations as storage_loc', 'equipments.storage_location_id', '=', 'storage_loc.id')
                 ->select('equipments.*')
                 ->orderByRaw('CASE WHEN storage_loc.name IS NULL THEN 1 ELSE 0 END ASC')
                 ->orderBy('storage_loc.name', $resolvedSort['direction'])
                 ->orderBy('equipments.id', 'asc');
+        } elseif ($resolvedSort['sort'] === 'owner_staff_id') {
+            $query->leftJoin('staff as owner_st', 'equipments.owner_staff_id', '=', 'owner_st.id')
+                ->select('equipments.*')
+                ->orderByRaw('CASE WHEN owner_st.name IS NULL THEN 1 ELSE 0 END ASC')
+                ->orderBy('owner_st.name', $resolvedSort['direction'])
+                ->orderBy('equipments.id', 'asc');
         } else {
             $query->orderBy('equipments.'.$resolvedSort['sort'], $resolvedSort['direction'])
                 ->orderBy('equipments.id', 'asc');
         }
 
-        return $query->paginate($filter->perPage)->withQueryString();
+        return $query->paginate($perPage)->withQueryString();
     }
 
     #[Override]
@@ -80,7 +88,7 @@ class EquipmentRepository implements EquipmentRepositoryInterface
     #[Override]
     public function getAllOrdered(): Collection
     {
-        return Equipment::with(['storageLocation', 'latestRentalPrice'])->ordered()->get();
+        return Equipment::with(['storageLocation', 'ownerStaff', 'latestRentalPrice'])->ordered()->get();
     }
 
     #[Override]
@@ -99,12 +107,13 @@ class EquipmentRepository implements EquipmentRepositoryInterface
     public function searchQuick(string $keyword, int $limit = 5): Collection
     {
         return Equipment::query()
-            ->with(['storageLocation'])
+            ->with(['storageLocation', 'ownerStaff'])
             ->where(function ($q) use ($keyword): void {
                 $q->where('name', 'like', "%{$keyword}%")
                     ->orWhere('specification', 'like', "%{$keyword}%")
                     ->orWhere('description', 'like', "%{$keyword}%")
-                    ->orWhereHas('storageLocation', fn ($locQ) => $locQ->where('name', 'like', "%{$keyword}%"));
+                    ->orWhereHas('storageLocation', fn ($locQ) => $locQ->where('name', 'like', "%{$keyword}%"))
+                    ->orWhereHas('ownerStaff', fn ($staffQ) => $staffQ->where('name', 'like', "%{$keyword}%"));
             })
             ->ordered()
             ->limit($limit)
@@ -127,34 +136,5 @@ class EquipmentRepository implements EquipmentRepositoryInterface
     public function delete(Equipment $equipment): bool
     {
         return (bool) $equipment->delete();
-    }
-
-    #[Override]
-    public function reorder(array $equipmentIds): void
-    {
-        $cleanIds = array_values(array_unique(array_map('intval', $equipmentIds)));
-        if ($cleanIds === []) {
-            return;
-        }
-
-        $cases = [];
-        $order = 10;
-        foreach ($cleanIds as $id) {
-            $cases[] = "WHEN {$id} THEN {$order}";
-            $order += 10;
-        }
-        $caseSql = 'CASE id '.implode(' ', $cases).' ELSE display_order END';
-
-        DB::transaction(function () use ($cleanIds, $caseSql): void {
-            Equipment::whereIn('id', $cleanIds)->update([
-                'display_order' => DB::raw($caseSql),
-            ]);
-        });
-    }
-
-    #[Override]
-    public function getMaxDisplayOrder(): int
-    {
-        return (int) (Equipment::max('display_order') ?? 0);
     }
 }

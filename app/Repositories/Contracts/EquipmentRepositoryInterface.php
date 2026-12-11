@@ -27,14 +27,14 @@ interface EquipmentRepositoryInterface
     public function getTotalCount(): int;
 
     /**
-     * 全資機材一覧を取得（表示順）
+     * 全資機材一覧を取得（デフォルト順: type → name → id）
      *
      * @return Collection<int, Equipment>
      */
     public function getAllOrdered(): Collection;
 
     /**
-     * レンタル区分の全資機材一覧を取得（現行単価・改定履歴付き、表示順）
+     * レンタル区分の全資機材一覧を取得（現行単価・改定履歴付き、デフォルト順）
      *
      * @return Collection<int, Equipment>
      */
@@ -65,16 +65,4 @@ interface EquipmentRepositoryInterface
      * 資機材を削除
      */
     public function delete(Equipment $equipment): bool;
-
-    /**
-     * 備品の表示順を一括更新
-     *
-     * @param  array<int, int>  $equipmentIds
-     */
-    public function reorder(array $equipmentIds): void;
-
-    /**
-     * 最大の表示順を取得
-     */
-    public function getMaxDisplayOrder(): int;
 }

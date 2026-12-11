@@ -75,6 +75,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (el) el.value = val;
             };
             resetVal('rental_equipment_id', '');
+            resetVal('rental_item_role', 'other');
             resetVal('rental_bundled_rental_item_id', '');
             const bundledSel = document.getElementById('rental_bundled_rental_item_id');
             if (bundledSel) {
@@ -120,6 +121,7 @@ document.addEventListener('DOMContentLoaded', () => {
             };
 
             setVal('rental_equipment_id', payload.equipment_id ?? '');
+            setVal('rental_item_role', payload.item_role || 'other');
             const bundledSel = document.getElementById('rental_bundled_rental_item_id');
             if (bundledSel) {
                 Array.from(bundledSel.options).forEach((opt) => {

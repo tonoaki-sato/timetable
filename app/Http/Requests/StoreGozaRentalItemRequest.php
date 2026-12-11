@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\EquipmentCategory;
+use App\Enums\Goza\GozaRentalItemRole;
 use App\Models\GozaRentalItem;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -21,14 +21,9 @@ class StoreGozaRentalItemRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'equipment_id' => [
-                'required',
-                'integer',
-                Rule::exists('equipments', 'id')->where(function ($query): void {
-                    $query->whereNotIn('category', EquipmentCategory::gozaDisallowedValues());
-                }),
-            ],
+            'equipment_id' => ['required', 'integer', Rule::exists('equipments', 'id')],
             'bundled_rental_item_id' => ['nullable', 'integer', Rule::exists('goza_rental_items', 'id')],
+            'item_role' => ['required', Rule::enum(GozaRentalItemRole::class)],
             'name' => ['required', 'string', 'max:100'],
             'unit_price' => ['required', 'integer', 'min:0', 'max:1000000'],
             'unit_pack_size' => ['required', 'integer', 'min:1', 'max:100'],
@@ -46,6 +41,7 @@ class StoreGozaRentalItemRequest extends FormRequest
         $this->merge([
             'is_active' => $this->boolean('is_active', true),
             'bundled_rental_item_id' => $this->input('bundled_rental_item_id') ?: null,
+            'item_role' => $this->input('item_role') ?: GozaRentalItemRole::Other->value,
         ]);
     }
 
@@ -55,7 +51,7 @@ class StoreGozaRentalItemRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'equipment_id.exists' => '選択した資機材が存在しないか、パイプテント・パイプテント用三方幕などござ市貸出対象外の資機材です。',
+            'equipment_id.exists' => '選択した資機材が存在しません。',
         ];
     }
 
@@ -67,6 +63,7 @@ class StoreGozaRentalItemRequest extends FormRequest
         return [
             'equipment_id' => '紐づく資機材マスター',
             'bundled_rental_item_id' => '基本セット付属貸出品',
+            'item_role' => 'ござ市品目役割',
             'name' => '貸出品表示名',
             'unit_price' => '貸出単価（2日分込み）',
             'unit_pack_size' => '在庫換算係数',

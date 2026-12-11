@@ -201,6 +201,14 @@ class Staff extends Model
     }
 
     /**
+     * 所有する個人持込機材一覧とのリレーション
+     */
+    public function ownedEquipments(): HasMany
+    {
+        return $this->hasMany(Equipment::class, 'owner_staff_id')->ordered();
+    }
+
+    /**
      * 稼働可能スタッフのスコープ
      */
     public function scopeActive(Builder $query): Builder

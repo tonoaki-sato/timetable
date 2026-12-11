@@ -96,8 +96,8 @@
     <section class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
         <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
             <div>
-                <h2 class="text-sm font-bold text-slate-800">🏕️ 現行 ござ市貸出品単価マスター（2日間込み／パイプテント用三方幕除外）</h2>
-                <p class="text-[11px] text-slate-500 mt-0.5">ウエイト等の貸出単位は「個」や「組」を柔軟に設定可能です（在庫換算係数により保有在庫実数を算出）。パイプテント・パイプテント用三方幕は対象外としてシステム上で登録制限されています。</p>
+                <h2 class="text-sm font-bold text-slate-800">🏕️ 現行 ござ市貸出品単価マスター（2日間込み）</h2>
+                <p class="text-[11px] text-slate-500 mt-0.5">ウエイト等の貸出単位は「個」や「組」を柔軟に設定可能です（在庫換算係数により保有在庫実数を算出）。</p>
             </div>
         </div>
         <div class="overflow-x-auto">
@@ -313,11 +313,20 @@
                         <label for="rental_equipment_id" class="block font-bold text-slate-700 mb-1">紐づく資機材マスター <span class="text-red-500">*</span></label>
                         <select id="rental_equipment_id" name="equipment_id" required
                             class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900">
-                            <option value="">資機材を選択してください（パイプテント・パイプ幕は対象外）</option>
+                            <option value="">資機材を選択してください</option>
                             @foreach($eligibleEquipments as $eq)
                                 <option value="{{ $eq->id }}">
                                     {{ $eq->type_enum->shortLabel() }} | {{ $eq->name }}@if($eq->specification)（{{ $eq->specification }}）@endif
                                 </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label for="rental_item_role" class="block font-bold text-slate-700 mb-1">ござ市品目役割 <span class="text-red-500">*</span></label>
+                        <select id="rental_item_role" name="item_role" required
+                            class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900">
+                            @foreach(\App\Enums\Goza\GozaRentalItemRole::cases() as $roleCase)
+                                <option value="{{ $roleCase->value }}">{{ $roleCase->label() }}</option>
                             @endforeach
                         </select>
                     </div>

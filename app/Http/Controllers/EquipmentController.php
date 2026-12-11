@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\DTOs\EquipmentFilterDTO;
-use App\Http\Requests\ReorderEquipmentsRequest;
 use App\Http\Requests\StoreEquipmentRequest;
 use App\Http\Requests\UpdateEquipmentRequest;
 use App\Models\Equipment;
@@ -35,21 +34,6 @@ class EquipmentController extends Controller
     }
 
     /**
-     * 備品の表示順一括更新（ドラッグ＆ドロップ用）
-     */
-    public function reorder(ReorderEquipmentsRequest $request): JsonResponse
-    {
-        $this->authorize('update', Equipment::class);
-
-        $this->equipmentService->reorderEquipments($request->validated('equipment_ids'));
-
-        return response()->json([
-            'success' => true,
-            'message' => '備品の表示順を更新しました。',
-        ]);
-    }
-
-    /**
      * 資機材新規登録処理
      */
     public function store(StoreEquipmentRequest $request): RedirectResponse|JsonResponse
@@ -59,7 +43,7 @@ class EquipmentController extends Controller
         $equipment = $this->equipmentService->createEquipment(
             $request->validated(),
             $request->user()?->id
-        )->load(['storageLocation', 'latestRentalPrice', 'rentalPrices.creator']);
+        )->load(['storageLocation', 'ownerStaff', 'latestRentalPrice', 'rentalPrices.creator']);
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -85,7 +69,7 @@ class EquipmentController extends Controller
             $request->validated(),
             $request->user()?->id
         );
-        $equipment->load(['storageLocation', 'latestRentalPrice', 'rentalPrices.creator']);
+        $equipment->load(['storageLocation', 'ownerStaff', 'latestRentalPrice', 'rentalPrices.creator']);
 
         if ($request->wantsJson()) {
             return response()->json([

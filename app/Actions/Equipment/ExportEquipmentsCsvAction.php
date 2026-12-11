@@ -40,24 +40,23 @@ class ExportEquipmentsCsvAction
                 '備品名',
                 '規格・寸法',
                 '区分',
-                '持ち出しルール',
                 '単位',
-                '定常保管場所',
+                '保管場所',
+                '所有者',
                 '備考',
             ]);
 
             foreach ($equipments as $equipment) {
                 $typeLabel = $equipment->type_enum->label();
-                $ruleLabel = $equipment->checkout_rule_enum->label();
 
                 fputcsv($handle, [
                     $equipment->id,
                     CsvSanitizer::sanitizeForExport($equipment->name),
                     CsvSanitizer::sanitizeForExport($equipment->specification),
                     CsvSanitizer::sanitizeForExport($typeLabel),
-                    CsvSanitizer::sanitizeForExport($ruleLabel),
                     CsvSanitizer::sanitizeForExport($equipment->unit),
                     CsvSanitizer::sanitizeForExport($equipment->presenter()->storageLocationName()),
+                    CsvSanitizer::sanitizeForExport($equipment->presenter()->ownerStaffName()),
                     CsvSanitizer::sanitizeForExport($equipment->description),
                 ]);
             }

@@ -48,6 +48,8 @@ class DownloadEquipmentRequirementsPdfAction
         $filterNeeded = static fn (array $items): array => array_values(array_filter(
             $items,
             static fn (EquipmentRequirementItemDTO $item): bool => $item->totalRequiredQuantity > 0
+                || $item->stockQuantity !== null
+                || $item->bringInQuantity !== null
         ));
 
         return [

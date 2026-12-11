@@ -10,7 +10,6 @@ readonly class EquipmentFilterDTO
 
     public function __construct(
         public ?string $type = null,
-        public ?string $checkoutRule = null,
         public ?string $keyword = null,
         public ?string $sort = null,
         public ?string $direction = null,
@@ -27,14 +26,13 @@ readonly class EquipmentFilterDTO
         $resolvedSort = TableQueryOptions::resolveSort(
             isset($data['sort']) && $data['sort'] !== '' ? (string) $data['sort'] : null,
             isset($data['direction']) && $data['direction'] !== '' ? (string) $data['direction'] : null,
-            ['display_order', 'name', 'type', 'checkout_rule', 'unit', 'storage_location_id'],
-            'display_order',
+            ['type', 'name', 'unit', 'storage_location_id', 'owner_staff_id'],
+            'type',
             'asc',
         );
 
         return new self(
             type: ! empty($data['type']) ? (string) $data['type'] : null,
-            checkoutRule: ! empty($data['checkout_rule']) ? (string) $data['checkout_rule'] : null,
             keyword: ! empty($data['keyword']) ? trim((string) $data['keyword']) : null,
             sort: $resolvedSort['sort'],
             direction: $resolvedSort['direction'],

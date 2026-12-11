@@ -5,7 +5,6 @@ document.addEventListener('DOMContentLoaded', () => {
     initEquipmentFilters();
     initEquipmentDetailModal();
     initEquipmentFormModal();
-    initEquipmentDragAndDropReorder();
 });
 
 /**
@@ -78,8 +77,9 @@ function initEquipmentDetailModal() {
     const specEl = document.getElementById('detail-equipment-specification');
     const typeEl = document.getElementById('detail-equipment-type');
     const unitEl = document.getElementById('detail-equipment-unit');
-    const ruleEl = document.getElementById('detail-equipment-checkout-rule');
     const storageEl = document.getElementById('detail-equipment-storage');
+    const ownerRowEl = document.getElementById('detail-owner-row');
+    const ownerEl = document.getElementById('detail-equipment-owner');
     const descriptionEl = document.getElementById('detail-equipment-description');
     const rentalPriceSection = document.getElementById('detail-rental-price-section');
     const rentalPriceEl = document.getElementById('detail-equipment-rental-price');
@@ -108,18 +108,18 @@ function initEquipmentDetailModal() {
             unitEl.textContent = payload.unit || '—';
         }
 
-        if (ruleEl) {
-            const ruleIcon = payload.checkout_rule_icon ? `${payload.checkout_rule_icon} ` : '';
-            ruleEl.textContent = `${ruleIcon}${payload.checkout_rule_label || '—'}`;
-            ruleEl.className = `inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border mt-0.5 ${payload.checkout_rule_badge_classes || 'bg-slate-100 text-slate-700 border-slate-200'}`;
-        }
-
         if (storageEl) {
             let storageText = payload.resolved_storage_location_label || '未指定';
             if (payload.type !== 'rental' && payload.storage_location_id && payload.storage_location_is_active === false) {
                 storageText += '（無効）';
             }
             storageEl.textContent = storageText;
+        }
+
+        if (ownerRowEl && ownerEl) {
+            const isPersonal = payload.type === 'personal';
+            ownerRowEl.classList.toggle('hidden', !isPersonal);
+            ownerEl.textContent = payload.owner_staff_name || '未設定';
         }
 
         if (descriptionEl) {
@@ -239,9 +239,11 @@ function initEquipmentFormModal() {
     const specInput = document.getElementById('equipment_specification');
     const typeSelect = document.getElementById('equipment_type');
     const unitInput = document.getElementById('equipment_unit');
-    const checkoutRuleSelect = document.getElementById('equipment_checkout_rule');
     const storageSelect = document.getElementById('storage_location_id');
     const storageField = document.getElementById('storage-location-field');
+    const storageRequiredMark = document.getElementById('storage-required-mark');
+    const ownerContainer = document.getElementById('owner-container');
+    const ownerSelect = document.getElementById('owner_staff_id');
     const rentalNotice = document.getElementById('rental-notice');
     const rentalPriceFields = document.getElementById('rental-price-fields');
     const rentalUnitPriceInput = document.getElementById('equipment_rental_unit_price');
@@ -251,14 +253,28 @@ function initEquipmentFormModal() {
 
     const toggleEquipmentType = (type) => {
         const isRental = type === 'rental';
+        const isCommittee = type === 'committee';
+        const isPersonal = type === 'personal';
+
         if (storageField) {
             storageField.classList.toggle('hidden', isRental);
         }
         if (rentalNotice) {
             rentalNotice.classList.toggle('hidden', !isRental);
         }
+        if (storageRequiredMark) {
+            storageRequiredMark.classList.toggle('hidden', !isCommittee);
+        }
         if (storageSelect) {
             storageSelect.disabled = isRental;
+            storageSelect.required = isCommittee;
+        }
+        if (ownerContainer) {
+            ownerContainer.classList.toggle('hidden', !isPersonal);
+        }
+        if (ownerSelect) {
+            ownerSelect.disabled = !isPersonal;
+            ownerSelect.required = isPersonal;
         }
         if (rentalPriceFields) {
             rentalPriceFields.classList.toggle('hidden', !isRental);
@@ -274,9 +290,9 @@ function initEquipmentFormModal() {
         }
     };
 
-    const removeTempStorageOptions = () => {
-        if (!storageSelect) return;
-        storageSelect.querySelectorAll('option[data-temp-option="1"]').forEach((opt) => opt.remove());
+    const removeTempOptions = (selectEl) => {
+        if (!selectEl) return;
+        selectEl.querySelectorAll('option[data-temp-option="1"]').forEach((opt) => opt.remove());
     };
 
     const setTitleText = (text) => {
@@ -308,7 +324,8 @@ function initEquipmentFormModal() {
     const createBtn = document.getElementById('btn-open-create-equipment');
     if (createBtn) {
         createBtn.addEventListener('click', () => {
-            removeTempStorageOptions();
+            removeTempOptions(storageSelect);
+            removeTempOptions(ownerSelect);
 
             const storeUrl = createBtn.dataset.storeUrl || form.action;
             form.action = storeUrl;
@@ -324,8 +341,8 @@ function initEquipmentFormModal() {
             if (specInput) specInput.value = '';
             if (typeSelect) typeSelect.value = 'committee';
             if (unitInput) unitInput.value = '個';
-            if (checkoutRuleSelect) checkoutRuleSelect.value = 'free';
             if (storageSelect) storageSelect.value = '';
+            if (ownerSelect) ownerSelect.value = '';
             if (rentalUnitPriceInput) rentalUnitPriceInput.value = '';
             if (rentalRevisedAtInput) rentalRevisedAtInput.value = new Date().toISOString().slice(0, 10);
             if (rentalRevisionNoteInput) rentalRevisionNoteInput.value = '';
@@ -346,7 +363,8 @@ function initEquipmentFormModal() {
                 return;
             }
 
-            removeTempStorageOptions();
+            removeTempOptions(storageSelect);
+            removeTempOptions(ownerSelect);
 
             const updateUrl = payload.update_url || '';
             form.action = updateUrl;
@@ -363,7 +381,6 @@ function initEquipmentFormModal() {
             if (specInput) specInput.value = payload.specification || '';
             if (typeSelect) typeSelect.value = equipmentType;
             if (unitInput) unitInput.value = payload.unit || '個';
-            if (checkoutRuleSelect) checkoutRuleSelect.value = payload.checkout_rule || 'free';
             if (rentalUnitPriceInput) {
                 rentalUnitPriceInput.value = payload.rental_unit_price !== null && payload.rental_unit_price !== undefined
                     ? String(payload.rental_unit_price)
@@ -394,6 +411,25 @@ function initEquipmentFormModal() {
                 }
 
                 storageSelect.value = locId;
+            }
+
+            if (ownerSelect) {
+                const ownerId = payload.owner_staff_id !== null && payload.owner_staff_id !== undefined
+                    ? String(payload.owner_staff_id)
+                    : '';
+
+                if (ownerId !== '') {
+                    const hasOption = Array.from(ownerSelect.options).some((opt) => opt.value === ownerId);
+                    if (!hasOption) {
+                        const tempOption = document.createElement('option');
+                        tempOption.value = ownerId;
+                        tempOption.textContent = `${payload.owner_staff_name || '選択中のスタッフ'}（停止中）`;
+                        tempOption.dataset.tempOption = '1';
+                        ownerSelect.appendChild(tempOption);
+                    }
+                }
+
+                ownerSelect.value = ownerId;
             }
 
             toggleEquipmentType(equipmentType);
@@ -434,111 +470,4 @@ function initEquipmentFormModal() {
 
         openModal();
     }
-}
-
-/**
- * 3. 備品一覧 ドラッグ＆ドロップによる表示順並び替え
- */
-function initEquipmentDragAndDropReorder() {
-    const container = document.getElementById('equipments-container');
-    if (!container) return;
-
-    let draggedItem = null;
-
-    container.addEventListener('dragstart', (e) => {
-        const item = e.target.closest('[data-equipment-id]');
-        if (!item) return;
-
-        draggedItem = item;
-        item.classList.add('opacity-40', 'bg-indigo-50/70');
-        e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('text/plain', item.dataset.equipmentId || '');
-    });
-
-    container.addEventListener('dragend', (e) => {
-        const item = e.target.closest('[data-equipment-id]');
-        if (item) {
-            item.classList.remove('opacity-40', 'bg-indigo-50/70');
-        }
-        draggedItem = null;
-    });
-
-    container.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        e.dataTransfer.dropEffect = 'move';
-
-        const targetItem = e.target.closest('[data-equipment-id]');
-        if (!targetItem || targetItem === draggedItem) return;
-
-        const rect = targetItem.getBoundingClientRect();
-        const next = (e.clientY - rect.top) / (rect.bottom - rect.top) > 0.5;
-        container.insertBefore(draggedItem, next ? targetItem.nextSibling : targetItem);
-    });
-
-    container.addEventListener('drop', async (e) => {
-        e.preventDefault();
-        if (!draggedItem) return;
-
-        const items = Array.from(container.querySelectorAll('[data-equipment-id]'));
-        const equipmentIds = items.map((el) => parseInt(el.dataset.equipmentId, 10)).filter(Boolean);
-        const reorderUrl = container.dataset.reorderUrl;
-        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-
-        if (!reorderUrl || !csrfToken) return;
-
-        try {
-            const res = await fetch(reorderUrl, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken,
-                    Accept: 'application/json',
-                },
-                body: JSON.stringify({ equipment_ids: equipmentIds }),
-            });
-
-            const data = await res.json();
-            if (data.success) {
-                showToast(data.message || '備品の表示順を更新しました。', 'success');
-            } else {
-                showToast(data.message || '表示順の更新に失敗しました。', 'error');
-            }
-        } catch (err) {
-            console.error('Reorder error:', err);
-            showToast('通信エラーが発生しました。', 'error');
-        }
-    });
-}
-
-function showToast(message, type = 'success') {
-    let toastContainer = document.getElementById('toast-container');
-    if (!toastContainer) {
-        toastContainer = document.createElement('div');
-        toastContainer.id = 'toast-container';
-        toastContainer.className = 'fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none';
-        document.body.appendChild(toastContainer);
-    }
-
-    const toast = document.createElement('div');
-    const bgColor = type === 'success' ? 'bg-emerald-800' : 'bg-red-800';
-    toast.className = `${bgColor} text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-lg transition-all transform translate-y-2 opacity-0 pointer-events-auto flex items-center space-x-2`;
-
-    const iconSpan = document.createElement('span');
-    iconSpan.textContent = type === 'success' ? '✅' : '⚠️';
-
-    const messageSpan = document.createElement('span');
-    messageSpan.textContent = String(message ?? '');
-
-    toast.appendChild(iconSpan);
-    toast.appendChild(messageSpan);
-    toastContainer.appendChild(toast);
-
-    requestAnimationFrame(() => {
-        toast.classList.remove('translate-y-2', 'opacity-0');
-    });
-
-    setTimeout(() => {
-        toast.classList.add('opacity-0', 'translate-y-2');
-        setTimeout(() => toast.remove(), 300);
-    }, 3000);
 }

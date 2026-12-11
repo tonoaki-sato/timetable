@@ -11,6 +11,7 @@ use App\Repositories\Contracts\LocationRepositoryInterface;
 use App\Repositories\Contracts\LocationTypeRepositoryInterface;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Validation\ValidationException;
 
 class LocationService
 {
@@ -147,10 +148,18 @@ class LocationService
     }
 
     /**
-     * 拠点の削除
+     * 拠点の削除（機材・備品の保管場所として参照されている場合は保護）
+     *
+     * @throws ValidationException
      */
     public function deleteLocation(Location $location): bool
     {
+        if ($location->storedEquipments()->exists()) {
+            throw ValidationException::withMessages([
+                'location' => ['この拠点は機材・備品の保管場所として登録されているため削除できません。先に機材の保管場所を変更してください。'],
+            ]);
+        }
+
         return $this->locationRepository->delete($location);
     }
 

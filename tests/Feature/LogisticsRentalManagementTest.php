@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Actions\Rental\DownloadRentalOrderPdfAction;
-use App\Enums\EquipmentCategory;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\RentalLineType;
 use App\Enums\RentalOrderStatus;
@@ -50,9 +49,7 @@ class LogisticsRentalManagementTest extends TestCase
             'code' => 'pipe_tent_15x2',
             'name' => 'パイプテント【天幕カラー】',
             'specification' => '1.5k×2k',
-            'category' => EquipmentCategory::PipeTent->value,
             'unit' => '張',
-            'display_order' => 10,
         ]);
         EquipmentRentalPrice::create([
             'equipment_id' => $this->tent->id,
@@ -66,9 +63,7 @@ class LogisticsRentalManagementTest extends TestCase
             'code' => 'goza_table',
             'name' => 'ベニヤテーブル',
             'specification' => '1800×600 H700',
-            'category' => EquipmentCategory::GozaTable->value,
             'unit' => '台',
-            'display_order' => 20,
         ]);
         EquipmentRentalPrice::create([
             'equipment_id' => $this->table->id,
@@ -81,9 +76,7 @@ class LogisticsRentalManagementTest extends TestCase
         $this->chair = Equipment::factory()->rental()->create([
             'code' => 'goza_chair',
             'name' => '折りたたみイス',
-            'category' => EquipmentCategory::GozaChair->value,
             'unit' => '脚',
-            'display_order' => 30,
         ]);
     }
 
@@ -205,7 +198,6 @@ class LogisticsRentalManagementTest extends TestCase
             'name' => $this->tent->name,
             'specification' => $this->tent->specification,
             'type' => 'rental',
-            'checkout_rule' => 'leader_only',
             'unit' => '張',
             'rental_unit_price' => 9200,
             'rental_price_revised_at' => '2026-09-20',

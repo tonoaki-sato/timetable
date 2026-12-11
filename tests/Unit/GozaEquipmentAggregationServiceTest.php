@@ -2,8 +2,8 @@
 
 namespace Tests\Unit;
 
-use App\Enums\EquipmentCategory;
 use App\Enums\Goza\GozaApplicationStatus;
+use App\Enums\Goza\GozaRentalItemRole;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
@@ -34,17 +34,16 @@ class GozaEquipmentAggregationServiceTest extends TestCase
         $this->warehouse = Location::factory()->create(['name' => '番所地下倉庫']);
     }
 
-    public function test_aggregates_approved_only_and_computes_pack_size_shortage_and_pipe_tent_exclusion(): void
+    public function test_aggregates_approved_only_and_computes_pack_size_quantities(): void
     {
-        // 1. 実行委員会用意: ウエイト (1:N の2プラン + 保有在庫30個に対し36個必要 → 6個不足)
-        $weightEquip = Equipment::factory()->committee()->create([
+        // 1. 実行委員会備品: ウエイト (1:N の2プラン)
+        $weightEquip = Equipment::factory()->committee($this->warehouse)->create([
             'name' => 'ウエイト',
-            'category' => EquipmentCategory::GozaWeight->value,
             'unit' => '個',
-            'storage_location_id' => $this->warehouse->id,
         ]);
         $weightSinglePlan = GozaRentalItem::factory()->create([
             'equipment_id' => $weightEquip->id,
+            'item_role' => GozaRentalItemRole::Weight->value,
             'name' => 'ウエイト（1個単位）',
             'unit_price' => 300,
             'unit_pack_size' => 1,
@@ -52,6 +51,7 @@ class GozaEquipmentAggregationServiceTest extends TestCase
         ]);
         $weightSetPlan = GozaRentalItem::factory()->create([
             'equipment_id' => $weightEquip->id,
+            'item_role' => GozaRentalItemRole::Weight->value,
             'name' => 'ウエイト（4個セット）',
             'unit_price' => 1200,
             'unit_pack_size' => 4,
@@ -61,28 +61,15 @@ class GozaEquipmentAggregationServiceTest extends TestCase
         // 2. レンタル会社発注: 机
         $tableEquip = Equipment::factory()->rental()->create([
             'name' => '長机',
-            'category' => EquipmentCategory::GozaTable->value,
             'unit' => '台',
         ]);
         $tableRental = GozaRentalItem::factory()->create([
             'equipment_id' => $tableEquip->id,
+            'item_role' => GozaRentalItemRole::Table->value,
             'name' => '長机',
             'unit_price' => 1000,
             'unit_pack_size' => 1,
             'unit_label' => '台',
-        ]);
-
-        // 3. パイプテント用三方幕（万一DBに残存していても厳密除外されること）
-        $pipeScreenEquip = Equipment::factory()->rental()->create([
-            'name' => 'パイプテント用三方幕',
-            'category' => EquipmentCategory::PipeScreen->value,
-        ]);
-        $pipeScreenRental = GozaRentalItem::factory()->create([
-            'equipment_id' => $pipeScreenEquip->id,
-            'name' => 'パイプ幕',
-            'unit_price' => 5000,
-            'unit_pack_size' => 1,
-            'unit_label' => '枚',
         ]);
 
         // 確定申込1: 単体ウエイト 12個 + 4個セット 6組(=24個) => 計36個, 机 3台
@@ -113,14 +100,6 @@ class GozaEquipmentAggregationServiceTest extends TestCase
             'unit_pack_size' => 1,
             'unit_label' => '台',
             'subtotal_fee' => 3000,
-        ]);
-        $approvedApp->equipments()->create([
-            'goza_rental_item_id' => $pipeScreenRental->id,
-            'requested_qty' => 2,
-            'unit_price' => 5000,
-            'unit_pack_size' => 1,
-            'unit_label' => '枚',
-            'subtotal_fee' => 10000,
         ]);
 
         // 未確定・キャンセル申込（集計に含めないこと）

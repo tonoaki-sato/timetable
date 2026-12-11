@@ -265,7 +265,7 @@ class ContentSecurityPolicyTest extends TestCase
             'display_order' => 30,
         ]);
         GozaFeeMaster::factory()->create(['booth_category' => 'general']);
-        $cspCommitteeEquip = Equipment::factory()->committee()->create(['category' => 'goza_weight']);
+        $cspCommitteeEquip = Equipment::factory()->committee()->create();
         $cspRentalItem = GozaRentalItem::factory()->create(['equipment_id' => $cspCommitteeEquip->id]);
         GozaPricingSetting::factory()->create(['setting_key' => 'garbage_bag_45l_price']);
         $cspGozaApp = GozaApplication::factory()->create([

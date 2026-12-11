@@ -2,7 +2,6 @@
 
 namespace App\Actions\Goza;
 
-use App\Enums\EquipmentCategory;
 use App\Enums\Goza\GozaApplicationSource;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaBoothCategory;
@@ -11,6 +10,7 @@ use App\Enums\Goza\GozaFireUsageType;
 use App\Enums\Goza\GozaFoodHygieneType;
 use App\Enums\Goza\GozaMemberType;
 use App\Enums\Goza\GozaNotificationStatus;
+use App\Enums\Goza\GozaRentalItemRole;
 use App\Models\FestivalEdition;
 use App\Models\GozaRentalItem;
 use App\Models\Vendor;
@@ -100,7 +100,7 @@ class ImportGozaWebCsvAction
 
         $existingExternalIds = array_flip($this->applicationRepository->findExistingExternalCsvIds($edition->id));
         $allVendors = Vendor::with(['evaluations'])->orderBy('id')->get();
-        $rentalItemsByCategory = $this->mapRentalItemsByEquipmentCategory();
+        $rentalItemsByRole = $this->mapRentalItemsByRole();
         $weightRentalItems = $this->getActiveWeightRentalItems();
         $singleWeightItem = collect($weightRentalItems)->first(static fn (GozaRentalItem $item): bool => (int) $item->unit_pack_size === 1);
 
@@ -177,19 +177,19 @@ class ImportGozaWebCsvAction
                 $tarpQty,
                 $tableQty,
                 $chairQty,
-                $rentalItemsByCategory,
+                $rentalItemsByRole,
                 $csvRentalFee,
             );
 
             $equipmentRequests = [];
             foreach ([
-                EquipmentCategory::GozaTarpTent->value => $tarpQty,
-                EquipmentCategory::GozaTable->value => $tableQty,
-                EquipmentCategory::GozaChair->value => $chairQty,
-            ] as $eqCat => $qty) {
-                if ($qty > 0 && isset($rentalItemsByCategory[$eqCat])) {
+                GozaRentalItemRole::TarpTent->value => $tarpQty,
+                GozaRentalItemRole::Table->value => $tableQty,
+                GozaRentalItemRole::Chair->value => $chairQty,
+            ] as $role => $qty) {
+                if ($qty > 0 && isset($rentalItemsByRole[$role])) {
                     $equipmentRequests[] = [
-                        'goza_rental_item_id' => $rentalItemsByCategory[$eqCat]->id,
+                        'goza_rental_item_id' => $rentalItemsByRole[$role]->id,
                         'requested_qty' => $qty,
                     ];
                 }
@@ -202,7 +202,7 @@ class ImportGozaWebCsvAction
             }
 
             $bundledScreenQty = 0;
-            $tarpRentalItem = $rentalItemsByCategory[EquipmentCategory::GozaTarpTent->value] ?? null;
+            $tarpRentalItem = $rentalItemsByRole[GozaRentalItemRole::TarpTent->value] ?? null;
             if (
                 $boothCategory === GozaBoothCategory::FoodOnsiteCooking
                 && $tarpQty > 0
@@ -718,7 +718,7 @@ class ImportGozaWebCsvAction
     {
         $items = [];
         foreach ($this->gozaMasterRepository->getAllRentalItems() as $item) {
-            if ($item->is_active && $item->equipment?->category === EquipmentCategory::GozaWeight->value) {
+            if ($item->is_active && $item->item_role_enum === GozaRentalItemRole::Weight) {
                 $items[] = $item;
             }
         }
@@ -730,7 +730,7 @@ class ImportGozaWebCsvAction
      * CSV行のレンタル小計から最も整合するウエイト貸出単価品目を自動判定する（4個セット 1,000円 / 単品 250円 等）
      *
      * @param  array<int, GozaRentalItem>  $weightItems
-     * @param  array<string, GozaRentalItem>  $rentalItemsByCategory
+     * @param  array<string, GozaRentalItem>  $rentalItemsByRole
      */
     protected function resolveWeightRentalItemForCsvRow(
         array $weightItems,
@@ -738,7 +738,7 @@ class ImportGozaWebCsvAction
         int $tarpQty,
         int $tableQty,
         int $chairQty,
-        array $rentalItemsByCategory,
+        array $rentalItemsByRole,
         ?int $csvRentalFee,
     ): ?GozaRentalItem {
         if ($weightItems === []) {
@@ -747,9 +747,9 @@ class ImportGozaWebCsvAction
 
         if ($weightQty > 0 && $csvRentalFee !== null) {
             $otherRentalSubtotal =
-                ($tarpQty * (int) ($rentalItemsByCategory[EquipmentCategory::GozaTarpTent->value]->unit_price ?? 0))
-                + ($tableQty * (int) ($rentalItemsByCategory[EquipmentCategory::GozaTable->value]->unit_price ?? 0))
-                + ($chairQty * (int) ($rentalItemsByCategory[EquipmentCategory::GozaChair->value]->unit_price ?? 0));
+                ($tarpQty * (int) ($rentalItemsByRole[GozaRentalItemRole::TarpTent->value]->unit_price ?? 0))
+                + ($tableQty * (int) ($rentalItemsByRole[GozaRentalItemRole::Table->value]->unit_price ?? 0))
+                + ($chairQty * (int) ($rentalItemsByRole[GozaRentalItemRole::Chair->value]->unit_price ?? 0));
 
             $impliedWeightFee = $csvRentalFee - $otherRentalSubtotal;
             $matched = array_values(array_filter(
@@ -780,13 +780,13 @@ class ImportGozaWebCsvAction
     /**
      * @return array<string, GozaRentalItem>
      */
-    protected function mapRentalItemsByEquipmentCategory(): array
+    protected function mapRentalItemsByRole(): array
     {
         $map = [];
         foreach ($this->gozaMasterRepository->getAllRentalItems() as $item) {
-            $category = $item->equipment?->category;
-            if ($category !== null && ! isset($map[$category]) && $item->is_active) {
-                $map[$category] = $item;
+            $role = $item->item_role_enum->value;
+            if ($role !== GozaRentalItemRole::Other->value && ! isset($map[$role]) && $item->is_active) {
+                $map[$role] = $item;
             }
         }
 

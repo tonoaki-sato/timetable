@@ -42,8 +42,7 @@ class GozaMasterRepository implements GozaMasterRepositoryInterface
     public function getGozaRentalEligibleEquipments(): Collection
     {
         return Equipment::query()
-            ->with(['storageLocation'])
-            ->gozaRentalEligible()
+            ->with(['storageLocation', 'ownerStaff'])
             ->ordered()
             ->get();
     }

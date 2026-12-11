@@ -183,11 +183,13 @@ Route::middleware('auth')->group(function () {
 
     // 1. 資機材・備品管理 (Equipment Management & Annual Requirement Summary)
     Route::get('equipments/requirements', [EquipmentRequirementController::class, 'index'])->name('equipments.requirements.index');
+    Route::post('equipments/requirements/bulk-save', [EquipmentRequirementController::class, 'bulkSave'])->name('equipments.requirements.bulk-save');
+    Route::post('equipments/requirements/sync-auto', [EquipmentRequirementController::class, 'syncAuto'])->name('equipments.requirements.sync-auto');
+    Route::post('equipments/requirements/clone-edition', [EquipmentRequirementController::class, 'cloneFromEdition'])->name('equipments.requirements.clone-edition');
     Route::get('equipments/requirements/export-csv', [EquipmentRequirementController::class, 'exportCsv'])->name('equipments.requirements.export-csv');
     Route::get('equipments/requirements/export-pdf', [EquipmentRequirementController::class, 'exportPdf'])->name('equipments.requirements.export-pdf');
     Route::get('equipments/export-csv', [EquipmentCsvController::class, 'export'])->name('equipments.export-csv');
     Route::post('equipments/import-csv', [EquipmentCsvController::class, 'import'])->name('equipments.import-csv');
-    Route::post('equipments/reorder', [EquipmentController::class, 'reorder'])->name('equipments.reorder');
     Route::resource('equipments', EquipmentController::class)->except(['create', 'show', 'edit']);
 
     // 搬入出計画・タイムライン・逆引き・PDF (Logistics)

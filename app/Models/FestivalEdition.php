@@ -77,6 +77,11 @@ class FestivalEdition extends Model
         return $this->hasOne(RentalOrder::class, 'festival_edition_id');
     }
 
+    public function editionEquipments(): HasMany
+    {
+        return $this->hasMany(FestivalEditionEquipment::class, 'festival_edition_id');
+    }
+
     public function scopeOrderedDesc(Builder $query): Builder
     {
         return $query->orderByDesc('year')->orderByDesc('id');

@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Enums\BoothCategory;
-use App\Enums\EquipmentCategory;
+use App\Enums\Goza\GozaRentalItemRole;
 use App\Enums\Goza\GozaVendorRelationType;
 use App\Models\GozaApplication;
 use App\Models\GozaApplicationEquipment;
@@ -328,7 +328,7 @@ class GozaPlacementValidationService
 
         return ! $app->equipments->contains(function (GozaApplicationEquipment $eq): bool {
             return (int) $eq->requested_qty > 0
-                && $eq->rentalItem?->equipment?->category === EquipmentCategory::GozaScreen->value;
+                && $eq->rentalItem?->item_role_enum === GozaRentalItemRole::Screen;
         });
     }
 

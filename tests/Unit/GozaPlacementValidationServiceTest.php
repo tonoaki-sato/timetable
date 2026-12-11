@@ -3,7 +3,7 @@
 namespace Tests\Unit;
 
 use App\Enums\BoothCategory;
-use App\Enums\EquipmentCategory;
+use App\Enums\Goza\GozaRentalItemRole;
 use App\Enums\Goza\GozaVendorRelationType;
 use App\Enums\LayoutItemType;
 use App\Models\Equipment;
@@ -78,11 +78,10 @@ class GozaPlacementValidationServiceTest extends TestCase
         ]);
 
         // 三方幕を正しくレンタル済みの申込
-        $screenEquip = Equipment::factory()->committee()->create([
-            'category' => EquipmentCategory::GozaScreen->value,
-        ]);
+        $screenEquip = Equipment::factory()->committee()->create();
         $screenRental = GozaRentalItem::factory()->create([
             'equipment_id' => $screenEquip->id,
+            'item_role' => GozaRentalItemRole::Screen->value,
         ]);
         $appWithScreen = GozaApplication::factory()->create([
             'vendor_id' => $vendorB->id,
@@ -182,11 +181,10 @@ class GozaPlacementValidationServiceTest extends TestCase
         $this->assertSame('B01', $resMissing['screen_warnings'][0]['item']->code);
 
         // セット付属（subtotal_fee=0, bundled_qty=1）で三方幕明細が登録されると警告が解消すること
-        $screenEquip = Equipment::factory()->committee()->create([
-            'category' => EquipmentCategory::GozaScreen->value,
-        ]);
+        $screenEquip = Equipment::factory()->committee()->create();
         $screenRental = GozaRentalItem::factory()->create([
             'equipment_id' => $screenEquip->id,
+            'item_role' => GozaRentalItemRole::Screen->value,
         ]);
         $appMixed->equipments()->create([
             'goza_rental_item_id' => $screenRental->id,

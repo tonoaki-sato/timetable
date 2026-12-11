@@ -3,11 +3,11 @@
 namespace Tests\Feature;
 
 use App\Enums\BoothType;
-use App\Enums\EquipmentCategory;
 use App\Enums\LayoutItemStatus;
 use App\Enums\LayoutItemType;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
+use App\Models\FestivalEditionEquipment;
 use App\Models\GozaRentalItem;
 use App\Models\LayoutArea;
 use App\Models\LayoutItem;
@@ -16,9 +16,11 @@ use App\Models\LayoutMap;
 use App\Models\Location;
 use App\Models\LocationType;
 use App\Models\LogisticsOperation;
+use App\Models\Staff;
 use App\Models\Timetable;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class EquipmentManagementTest extends TestCase
@@ -61,16 +63,16 @@ class EquipmentManagementTest extends TestCase
             'location_type_id' => $this->storageType->id,
             'name' => '番所地下倉庫',
         ]);
+        $owner = Staff::factory()->create(['name' => '佐藤 外亮']);
 
-        Equipment::factory()->committee()->create([
+        Equipment::factory()->committee($location)->create([
             'name' => '立て看板',
-            'storage_location_id' => $location->id,
         ]);
         Equipment::factory()->rental()->create([
             'name' => '貸出用発電機セット',
             'specification' => '3kVA',
         ]);
-        Equipment::factory()->personal()->create(['name' => '私物折りたたみ台車']);
+        Equipment::factory()->personal($owner)->create(['name' => '私物折りたたみ台車']);
 
         $response = $this->get(route('equipments.index'));
         $response->assertStatus(200);
@@ -82,12 +84,14 @@ class EquipmentManagementTest extends TestCase
         $response->assertSee('イベント会社手配');
         $response->assertSee('私物折りたたみ台車');
         $response->assertSee('個人保管（持ち込み）');
+        $response->assertSee('佐藤 外亮');
 
-        // 画面専用JS・モーダルDOM・拠点セレクト・新項目DOMが存在すること
+        // 画面専用JS・モーダルDOM・拠点/所有者セレクトが存在し、廃止機能が存在しないこと
         $html = (string) $response->getContent();
         $this->assertMatchesRegularExpression('/equipments(?:-[a-zA-Z0-9_-]+)?\.js/', $html);
         $response->assertSee('id="modal-equipment-detail"', false);
         $response->assertSee('id="detail-equipment-specification"', false);
+        $response->assertSee('id="detail-equipment-owner"', false);
         $response->assertSee('id="detail-equipment-rental-price"', false);
         $response->assertSee('id="detail-equipment-price-histories"', false);
         $response->assertSee('id="modal-equipment-form"', false);
@@ -96,8 +100,12 @@ class EquipmentManagementTest extends TestCase
         $response->assertSee('id="btn-open-create-equipment"', false);
         $response->assertSee(route('equipments.requirements.index'), false);
         $response->assertSee('<select id="storage_location_id" name="storage_location_id"', false);
+        $response->assertSee('<select id="owner_staff_id" name="owner_staff_id"', false);
+        $response->assertDontSee('draggable="true"', false);
+        $response->assertDontSee('checkout_rule', false);
+        $response->assertDontSee('持ち出しルール');
 
-        // 委員会管理のみフィルタ
+        // 委員会備品のみフィルタ
         $committeeResponse = $this->get(route('equipments.index', ['type' => 'committee']));
         $committeeResponse->assertSee('立て看板');
         $committeeResponse->assertDontSee('貸出用発電機セット');
@@ -109,7 +117,7 @@ class EquipmentManagementTest extends TestCase
         $rentalResponse->assertDontSee('立て看板');
         $rentalResponse->assertDontSee('私物折りたたみ台車');
 
-        // 私物のみフィルタ
+        // 個人持込のみフィルタ
         $personalResponse = $this->get(route('equipments.index', ['type' => 'personal']));
         $personalResponse->assertSee('私物折りたたみ台車');
         $personalResponse->assertDontSee('立て看板');
@@ -117,9 +125,36 @@ class EquipmentManagementTest extends TestCase
     }
 
     /**
-     * キーワード検索で資材名および定常保管場所（拠点マスター名）で絞り込めること
+     * デフォルト並び順が type → name → id の昇順であること
      */
-    public function test_index_keyword_search_includes_storage_location_name(): void
+    public function test_index_defaults_to_type_name_id_ascending_order(): void
+    {
+        $this->actingAs($this->operator);
+
+        $location = Location::factory()->create(['location_type_id' => $this->storageType->id]);
+        $owner = Staff::factory()->create(['name' => '鈴木 一郎']);
+
+        Equipment::factory()->rental()->create(['name' => 'R_レンタルB']);
+        Equipment::factory()->personal($owner)->create(['name' => 'P_私物A']);
+        Equipment::factory()->committee($location)->create(['name' => 'C_委員会B']);
+        Equipment::factory()->committee($location)->create(['name' => 'C_委員会A']);
+        Equipment::factory()->rental()->create(['name' => 'R_レンタルA']);
+
+        $res = $this->get(route('equipments.index'));
+        $res->assertStatus(200);
+        $res->assertSeeInOrder([
+            'C_委員会A',
+            'C_委員会B',
+            'P_私物A',
+            'R_レンタルA',
+            'R_レンタルB',
+        ]);
+    }
+
+    /**
+     * キーワード検索で品名・保管場所（拠点マスター名）・所有者（スタッフ名）で絞り込めること
+     */
+    public function test_index_keyword_search_includes_storage_location_and_owner_staff_name(): void
     {
         $this->actingAs($this->operator);
 
@@ -131,18 +166,14 @@ class EquipmentManagementTest extends TestCase
             'location_type_id' => $this->storageType->id,
             'name' => 'コミュニティルーム',
         ]);
+        $owner = Staff::factory()->create(['name' => '高橋 太郎']);
 
-        Equipment::factory()->committee()->create([
-            'name' => '特製カラーコーン',
-            'storage_location_id' => $bansho->id,
-        ]);
-        Equipment::factory()->committee()->create([
-            'name' => '誘導看板セット',
-            'storage_location_id' => $community->id,
-        ]);
+        Equipment::factory()->committee($bansho)->create(['name' => '特製カラーコーン']);
+        Equipment::factory()->committee($community)->create(['name' => '誘導看板セット']);
+        Equipment::factory()->personal($owner)->create(['name' => '個人持込工具箱']);
         Equipment::factory()->rental()->create(['name' => '大型パイプテント']);
 
-        // 資材名検索
+        // 品名検索
         $searchRes = $this->get(route('equipments.index', ['keyword' => '特製']));
         $searchRes->assertSee('特製カラーコーン');
         $searchRes->assertDontSee('大型パイプテント');
@@ -152,10 +183,15 @@ class EquipmentManagementTest extends TestCase
         $locationSearchRes->assertSee('誘導看板セット');
         $locationSearchRes->assertDontSee('特製カラーコーン');
         $locationSearchRes->assertDontSee('大型パイプテント');
+
+        // 所有者スタッフ名での検索
+        $ownerSearchRes = $this->get(route('equipments.index', ['keyword' => '高橋']));
+        $ownerSearchRes->assertSee('個人持込工具箱');
+        $ownerSearchRes->assertDontSee('特製カラーコーン');
     }
 
     /**
-     * 定常保管場所列（storage_location_id）による昇順・降順ソートでNULLが末尾配置されること
+     * 保管場所列（storage_location_id）による昇順・降順ソートでNULLが末尾配置されること
      */
     public function test_index_sorts_by_storage_location_id(): void
     {
@@ -170,9 +206,9 @@ class EquipmentManagementTest extends TestCase
             'name' => 'ZZZ倉庫',
         ]);
 
-        Equipment::factory()->committee()->create(['name' => '機材_ZZZ保管', 'storage_location_id' => $locZ->id, 'display_order' => 10]);
-        Equipment::factory()->committee()->create(['name' => '機材_AAA保管', 'storage_location_id' => $locA->id, 'display_order' => 20]);
-        Equipment::factory()->rental()->create(['name' => '機材_レンタル未指定', 'display_order' => 30]);
+        Equipment::factory()->committee($locZ)->create(['name' => '機材_ZZZ保管']);
+        Equipment::factory()->committee($locA)->create(['name' => '機材_AAA保管']);
+        Equipment::factory()->rental()->create(['name' => '機材_レンタル未指定']);
 
         $ascRes = $this->get(route('equipments.index', ['sort' => 'storage_location_id', 'direction' => 'asc']));
         $ascRes->assertStatus(200);
@@ -184,9 +220,9 @@ class EquipmentManagementTest extends TestCase
     }
 
     /**
-     * 実行委員会管理（自前保有）の資材を保管場所指定付きで新規登録できること
+     * 実行委員会備品を保管場所指定付きで新規登録でき、未指定時はバリデーションエラーになること
      */
-    public function test_store_creates_committee_equipment(): void
+    public function test_store_creates_committee_equipment_and_requires_storage_location(): void
     {
         $this->actingAs($this->operator);
 
@@ -194,12 +230,23 @@ class EquipmentManagementTest extends TestCase
             'location_type_id' => $this->storageType->id,
             'name' => '番所倉庫',
         ]);
+        $staff = Staff::factory()->create(['name' => '不要スタッフ']);
 
+        // 保管場所未指定はエラー
+        $this->post(route('equipments.store'), [
+            'name' => '保管場所なし備品',
+            'type' => 'committee',
+            'unit' => '個',
+            'storage_location_id' => '',
+        ])->assertSessionHasErrors('storage_location_id');
+
+        // 正常登録（owner_staff_id が渡されても null 正規化される）
         $response = $this->post(route('equipments.store'), [
             'name' => 'カラーコーン（バー付き）',
             'type' => 'committee',
             'unit' => '本',
             'storage_location_id' => $location->id,
+            'owner_staff_id' => $staff->id,
             'description' => '路上規制用コーン',
         ]);
 
@@ -209,6 +256,7 @@ class EquipmentManagementTest extends TestCase
 
         $this->assertSame('本', $equipment->unit);
         $this->assertSame($location->id, $equipment->storage_location_id);
+        $this->assertNull($equipment->owner_staff_id);
         $this->assertSame('番所倉庫', $equipment->presenter()->storageLocationName());
         $this->assertSame('番所倉庫', $equipment->presenter()->resolvedStorageLocationLabel());
 
@@ -217,15 +265,18 @@ class EquipmentManagementTest extends TestCase
             'type' => 'committee',
             'unit' => '本',
             'storage_location_id' => $location->id,
+            'owner_staff_id' => null,
         ]);
     }
 
     /**
-     * イベント会社レンタル機材および私物機材の新規登録ができること
+     * レンタル機材および個人持込機材（所有者必須・保管場所任意）の新規登録・検証ができること
      */
     public function test_store_creates_rental_and_personal_equipment(): void
     {
         $this->actingAs($this->operator);
+
+        $owner = Staff::factory()->create(['name' => '佐藤 外亮']);
 
         $response = $this->post(route('equipments.store'), [
             'name' => 'パイプテント 2K×3K',
@@ -237,31 +288,48 @@ class EquipmentManagementTest extends TestCase
         $this->assertNotNull($equipment);
         $response->assertRedirect(route('equipments.index'));
         $this->assertNull($equipment->storage_location_id);
+        $this->assertNull($equipment->owner_staff_id);
         $this->assertSame('張', $equipment->unit);
         $this->assertSame('イベント会社手配', $equipment->presenter()->resolvedStorageLocationLabel());
 
-        // 私物（個人持ち込み・拠点未指定）
+        // 個人持込で所有者未指定はエラー
+        $this->post(route('equipments.store'), [
+            'name' => '所有者なし私物',
+            'type' => 'personal',
+            'unit' => '台',
+            'owner_staff_id' => '',
+        ])->assertSessionHasErrors('owner_staff_id');
+
+        // 個人持込（所有者指定・保管場所未指定）
         $personalRes = $this->post(route('equipments.store'), [
             'name' => 'アルミ脚立（私物）',
             'type' => 'personal',
             'unit' => '台',
+            'owner_staff_id' => $owner->id,
             'storage_location_id' => '',
         ]);
 
-        $personalEq = Equipment::where('name', 'アルミ脚立（私物）')->first();
+        $personalEq = Equipment::with('ownerStaff')->where('name', 'アルミ脚立（私物）')->first();
         $this->assertNotNull($personalEq);
         $personalRes->assertRedirect(route('equipments.index'));
         $this->assertTrue($personalEq->isPersonal());
         $this->assertNull($personalEq->storage_location_id);
+        $this->assertSame($owner->id, $personalEq->owner_staff_id);
+        $this->assertSame('佐藤 外亮', $personalEq->presenter()->ownerStaffName());
         $this->assertSame('個人保管（持ち込み）', $personalEq->presenter()->resolvedStorageLocationLabel());
+        $payload = $personalEq->presenter()->toModalPayload();
+        $this->assertSame($owner->id, $payload['owner_staff_id']);
+        $this->assertSame('佐藤 外亮', $payload['owner_staff_name']);
     }
 
     /**
-     * 存在しない拠点IDの指定がバリデーションエラーとなること
+     * 存在しない拠点ID・スタッフIDの指定および更新時の必須制約が機能すること
      */
-    public function test_store_and_update_reject_nonexistent_storage_location_id(): void
+    public function test_store_and_update_validate_location_and_owner_staff(): void
     {
         $this->actingAs($this->operator);
+
+        $location = Location::factory()->create(['location_type_id' => $this->storageType->id]);
 
         $this->post(route('equipments.store'), [
             'name' => '不正拠点機材',
@@ -270,7 +338,21 @@ class EquipmentManagementTest extends TestCase
             'storage_location_id' => 999999,
         ])->assertSessionHasErrors('storage_location_id');
 
-        $equipment = Equipment::factory()->committee()->create();
+        $this->post(route('equipments.store'), [
+            'name' => '不正所有者機材',
+            'type' => 'personal',
+            'unit' => '個',
+            'owner_staff_id' => 999999,
+        ])->assertSessionHasErrors('owner_staff_id');
+
+        $equipment = Equipment::factory()->committee($location)->create();
+
+        $this->put(route('equipments.update', $equipment), [
+            'name' => $equipment->name,
+            'type' => 'committee',
+            'unit' => '個',
+            'storage_location_id' => '',
+        ])->assertSessionHasErrors('storage_location_id');
 
         $this->put(route('equipments.update', $equipment), [
             'name' => $equipment->name,
@@ -278,6 +360,13 @@ class EquipmentManagementTest extends TestCase
             'unit' => '個',
             'storage_location_id' => 999999,
         ])->assertSessionHasErrors('storage_location_id');
+
+        $this->put(route('equipments.update', $equipment), [
+            'name' => $equipment->name,
+            'type' => 'personal',
+            'unit' => '個',
+            'owner_staff_id' => '',
+        ])->assertSessionHasErrors('owner_staff_id');
     }
 
     /**
@@ -319,29 +408,29 @@ class EquipmentManagementTest extends TestCase
     }
 
     /**
-     * 紐づく拠点を削除した際、機材の storage_location_id が null に設定されること（nullOnDelete）
+     * 機材が参照している保管場所拠点および所有者スタッフは削除保護されること
      */
-    public function test_deleting_location_sets_equipment_storage_location_id_to_null(): void
+    public function test_deleting_referenced_location_or_owner_staff_is_blocked(): void
     {
-        $this->actingAs($this->operator);
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $this->actingAs($admin);
 
         $location = Location::factory()->create([
             'location_type_id' => $this->storageType->id,
-            'name' => '削除対象倉庫',
+            'name' => '保護対象倉庫',
         ]);
+        $owner = Staff::factory()->create(['name' => '保護対象スタッフ']);
 
-        $equipment = Equipment::factory()->committee()->create([
-            'name' => '一時保管機材',
-            'storage_location_id' => $location->id,
-        ]);
+        Equipment::factory()->committee($location)->create(['name' => '倉庫紐付き備品']);
+        Equipment::factory()->personal($owner)->create(['name' => '所有者紐付き私物']);
 
-        $this->assertSame($location->id, $equipment->storage_location_id);
+        $this->delete(route('locations.destroy', $location))
+            ->assertSessionHasErrors('location');
+        $this->assertDatabaseHas('locations', ['id' => $location->id]);
 
-        $location->delete();
-        $equipment->refresh();
-
-        $this->assertNull($equipment->storage_location_id);
-        $this->assertSame('未指定', $equipment->presenter()->resolvedStorageLocationLabel());
+        $this->delete(route('staff.destroy', $owner))
+            ->assertSessionHasErrors('staff');
+        $this->assertDatabaseHas('staff', ['id' => $owner->id]);
     }
 
     /**
@@ -383,50 +472,6 @@ class EquipmentManagementTest extends TestCase
     }
 
     /**
-     * 持出ルール付きで新規資材を登録し、持出ルールで台帳を絞り込みできること
-     */
-    public function test_store_and_filter_by_checkout_rule(): void
-    {
-        $this->actingAs($this->operator);
-
-        $location = Location::factory()->create([
-            'location_type_id' => $this->storageType->id,
-            'name' => '番所地下倉庫',
-        ]);
-
-        $response = $this->post(route('equipments.store'), [
-            'name' => '折りたたみ大型台車',
-            'checkout_rule' => 'permission_required',
-            'type' => 'committee',
-            'quantity' => 5,
-            'unit' => '台',
-            'storage_location_id' => $location->id,
-        ]);
-
-        $equipment = Equipment::where('name', '折りたたみ大型台車')->first();
-        $this->assertNotNull($equipment);
-        $response->assertRedirect(route('equipments.index'));
-        $this->assertSame('permission_required', $equipment->checkout_rule);
-
-        Equipment::factory()->create([
-            'name' => '自由持出バケツ',
-            'checkout_rule' => 'free',
-        ]);
-
-        $permResponse = $this->get(route('equipments.index', ['checkout_rule' => 'permission_required']));
-        $permResponse->assertStatus(200);
-        $permResponse->assertSee('折りたたみ大型台車');
-        $permResponse->assertDontSee('自由持出バケツ');
-
-        // 一覧画面に「持ち出しルール」カラムおよびバッジが正しく表示されること
-        $indexResponse = $this->get(route('equipments.index'));
-        $indexResponse->assertStatus(200);
-        $indexResponse->assertSee('持ち出しルール');
-        $indexResponse->assertSee('本陣許可制');
-        $indexResponse->assertSee('自由持出可');
-    }
-
-    /**
      * 一般スタッフ（権限なし）は資材管理の登録・編集・削除ができないこと
      */
     public function test_unauthorized_user_cannot_manage_equipment(): void
@@ -439,7 +484,7 @@ class EquipmentManagementTest extends TestCase
 
         $response = $this->post(route('equipments.store'), [
             'name' => '不正登録',
-            'type' => 'committee',
+            'type' => 'rental',
             'unit' => '個',
         ]);
 
@@ -447,9 +492,9 @@ class EquipmentManagementTest extends TestCase
     }
 
     /**
-     * レンタル機材（type=rental）登録・更新時に、保管場所IDがnullに正規化されること
+     * レンタル機材（type=rental）登録・更新時に、保管場所ID・所有者IDがnullに正規化されること
      */
-    public function test_rental_equipment_clears_default_storage_location(): void
+    public function test_rental_equipment_clears_storage_location_and_owner_staff(): void
     {
         $this->actingAs($this->operator);
 
@@ -457,38 +502,40 @@ class EquipmentManagementTest extends TestCase
             'location_type_id' => $this->storageType->id,
             'name' => '番所地下倉庫',
         ]);
+        $owner = Staff::factory()->create(['name' => '一時所有者']);
 
         $response = $this->post(route('equipments.store'), [
             'name' => '足踏み式給水設備',
             'type' => 'rental',
-            'checkout_rule' => 'leader_only',
             'unit' => '台',
             'storage_location_id' => $location->id,
+            'owner_staff_id' => $owner->id,
         ]);
 
         $equipment = Equipment::where('name', '足踏み式給水設備')->first();
         $this->assertNotNull($equipment);
         $response->assertRedirect(route('equipments.index'));
         $this->assertNull($equipment->storage_location_id);
+        $this->assertNull($equipment->owner_staff_id);
 
         // 委員会管理からレンタルへ更新した場合も保管場所がクリアされること
-        $committeeEq = Equipment::factory()->committee()->create([
-            'storage_location_id' => $location->id,
-        ]);
+        $committeeEq = Equipment::factory()->committee($location)->create();
 
         $this->put(route('equipments.update', $committeeEq), [
             'name' => $committeeEq->name,
             'type' => 'rental',
             'unit' => '台',
             'storage_location_id' => $location->id,
+            'owner_staff_id' => $owner->id,
         ])->assertRedirect(route('equipments.index'));
 
         $committeeEq->refresh();
         $this->assertNull($committeeEq->storage_location_id);
+        $this->assertNull($committeeEq->owner_staff_id);
     }
 
     /**
-     * 初期データ（運行日程・資機材・拠点）が一切ない状態でも資材一覧がエラーなく表示・登録できること
+     * 初期データ（運行日程・資機材・拠点）が一切ない状態でも資材一覧が表示でき、レンタル機材登録や拠点未登録時の委員会備品ガードが機能すること
      */
     public function test_empty_initial_data_renders_equipment_views_cleanly(): void
     {
@@ -503,20 +550,28 @@ class EquipmentManagementTest extends TestCase
             ->assertSee('<select id="equipment_type" name="type"', false)
             ->assertSee('<select id="storage_location_id" name="storage_location_id"', false);
 
+        // 拠点なしでは委員会備品は登録不可
         $this->post(route('equipments.store'), [
-            'name' => '初回登録資材',
+            'name' => '拠点なし委員会備品',
             'type' => 'committee',
             'unit' => '個',
+        ])->assertSessionHasErrors('storage_location_id');
+
+        // レンタル機材は拠点なしでも登録可能
+        $this->post(route('equipments.store'), [
+            'name' => '初回登録レンタル機材',
+            'type' => 'rental',
+            'unit' => '台',
         ])->assertRedirect(route('equipments.index'));
 
         $this->get(route('equipments.index'))
             ->assertStatus(200)
-            ->assertSee('初回登録資材')
-            ->assertSee('未指定');
+            ->assertSee('初回登録レンタル機材')
+            ->assertSee('イベント会社手配');
     }
 
     /**
-     * 廃止された旧タイムテーブル配下ルートおよび別ページ遷移ルートが存在しないこと
+     * 廃止された旧タイムテーブル配下ルート・別ページ遷移ルート・並び替えルートが存在しないこと
      */
     public function test_obsolete_equipment_routes_do_not_exist(): void
     {
@@ -529,57 +584,14 @@ class EquipmentManagementTest extends TestCase
         $this->get("/timetables/{$timetable->id}/equipments")->assertNotFound();
         $this->get("/timetables/{$timetable->id}/equipments/create")->assertNotFound();
 
-        // モーダル完結化により別ページルート（create/show/edit）は廃止（POST/PUT/DELETEルートが存在するため GET は405、/edit は404）
+        // display_order 並び替えAPIは完全削除済み（/equipments/{equipment} に一致するため 405、名前付きルートも不在）
+        $this->assertFalse(Route::has('equipments.reorder'));
+        $this->postJson('/equipments/reorder', ['equipment_ids' => [$equipment->id]])->assertStatus(405);
+
+        // モーダル完結化により別ページルート（create/show/edit）は廃止
         $this->get('/equipments/create')->assertStatus(405);
         $this->get("/equipments/{$equipment->id}")->assertStatus(405);
         $this->get("/equipments/{$equipment->id}/edit")->assertNotFound();
-    }
-
-    /**
-     * ドラッグ＆ドロップAPIで備品の表示順（display_order）が一括更新できること
-     */
-    public function test_reorder_updates_equipment_display_orders(): void
-    {
-        $this->actingAs($this->operator);
-
-        $eq1 = Equipment::factory()->create(['name' => '備品A', 'display_order' => 10]);
-        $eq2 = Equipment::factory()->create(['name' => '備品B', 'display_order' => 20]);
-        $eq3 = Equipment::factory()->create(['name' => '備品C', 'display_order' => 30]);
-
-        $response = $this->postJson(route('equipments.reorder'), [
-            'equipment_ids' => [$eq3->id, $eq1->id, $eq2->id],
-        ]);
-
-        $response->assertStatus(200);
-        $response->assertJson([
-            'success' => true,
-            'message' => '備品の表示順を更新しました。',
-        ]);
-
-        $this->assertSame(10, $eq3->fresh()->display_order);
-        $this->assertSame(20, $eq1->fresh()->display_order);
-        $this->assertSame(30, $eq2->fresh()->display_order);
-    }
-
-    /**
-     * 一般スタッフは備品の表示順を変更できないこと
-     */
-    public function test_general_staff_cannot_reorder_equipments(): void
-    {
-        $regularUser = User::factory()->create([
-            'role' => 'staff',
-            'is_active' => true,
-        ]);
-        $this->actingAs($regularUser);
-
-        $eq1 = Equipment::factory()->create(['name' => '備品A', 'display_order' => 10]);
-        $eq2 = Equipment::factory()->create(['name' => '備品B', 'display_order' => 20]);
-
-        $response = $this->postJson(route('equipments.reorder'), [
-            'equipment_ids' => [$eq2->id, $eq1->id],
-        ]);
-
-        $response->assertForbidden();
     }
 
     /**
@@ -589,12 +601,13 @@ class EquipmentManagementTest extends TestCase
     {
         $this->actingAs($this->operator);
 
+        $location = Location::factory()->create(['location_type_id' => $this->storageType->id]);
+
         // レンタル資機材登録（規格トリムも検証）
         $this->post(route('equipments.store'), [
             'name' => 'パイプテント【天幕カラー】',
             'specification' => ' 1.5k×2k ',
             'type' => 'rental',
-            'checkout_rule' => 'leader_only',
             'unit' => '張',
         ])->assertRedirect(route('equipments.index'));
 
@@ -607,12 +620,13 @@ class EquipmentManagementTest extends TestCase
             'specification' => '   ',
             'type' => 'committee',
             'unit' => 'A個',
+            'storage_location_id' => $location->id,
         ])->assertRedirect(route('equipments.index'));
 
         $smallStock = Equipment::where('name', '備品AAA')->firstOrFail();
         $this->assertNull($smallStock->specification);
 
-        Equipment::factory()->committee()->create([
+        Equipment::factory()->committee($location)->create([
             'name' => '備品ZZZ',
             'specification' => '3kVA',
             'unit' => 'Z台',
@@ -638,7 +652,6 @@ class EquipmentManagementTest extends TestCase
             'name' => 'パイプテント【天幕カラー】',
             'specification' => '2k×3k',
             'type' => 'rental',
-            'checkout_rule' => 'leader_only',
             'unit' => '張',
         ])->assertRedirect(route('equipments.index'));
 
@@ -651,6 +664,7 @@ class EquipmentManagementTest extends TestCase
             'specification' => str_repeat('あ', 101),
             'type' => 'committee',
             'unit' => '',
+            'storage_location_id' => $location->id,
         ])->assertSessionHasErrors(['specification', 'unit']);
     }
 
@@ -661,12 +675,13 @@ class EquipmentManagementTest extends TestCase
     {
         $this->actingAs($this->operator);
 
+        $location = Location::factory()->create(['location_type_id' => $this->storageType->id]);
+
         // 1. レンタル資機材を初回単価付きで登録
         $this->post(route('equipments.store'), [
             'name' => 'パイプテント【単価テスト】',
             'specification' => '1.5k×2k',
             'type' => 'rental',
-            'checkout_rule' => 'leader_only',
             'unit' => '張',
             'rental_unit_price' => 8000,
             'rental_price_revised_at' => '2026-06-01',
@@ -683,7 +698,6 @@ class EquipmentManagementTest extends TestCase
             'name' => 'パイプテント【単価テスト】',
             'specification' => '1.5k×2k',
             'type' => 'rental',
-            'checkout_rule' => 'leader_only',
             'unit' => '張',
             'rental_unit_price' => 9500,
             'rental_price_revised_at' => '2026-09-15',
@@ -707,7 +721,6 @@ class EquipmentManagementTest extends TestCase
             'name' => 'パイプテント【改名テスト】',
             'specification' => '1.5k×2k',
             'type' => 'rental',
-            'checkout_rule' => 'leader_only',
             'unit' => '張',
             'rental_unit_price' => 9500,
             'rental_price_revised_at' => '2026-09-15',
@@ -720,6 +733,7 @@ class EquipmentManagementTest extends TestCase
             'name' => '自前保有テスト備品',
             'type' => 'committee',
             'unit' => '個',
+            'storage_location_id' => $location->id,
             'rental_unit_price' => 5000,
         ])->assertRedirect(route('equipments.index'));
 
@@ -734,9 +748,9 @@ class EquipmentManagementTest extends TestCase
     }
 
     /**
-     * システム固定コード・現場配置使用中・ござ市貸出紐付き資機材は削除が拒否されること
+     * システム固定コード・現場配置使用中・ござ市貸出紐付き・年次管理参照中の資機材は削除が拒否されること
      */
-    public function test_delete_equipment_blocks_system_codes_layout_items_and_goza_rental_items(): void
+    public function test_delete_equipment_blocks_system_codes_layout_items_goza_rental_items_and_edition_records(): void
     {
         $this->actingAs($this->operator);
 
@@ -775,7 +789,6 @@ class EquipmentManagementTest extends TestCase
 
         // 3. ござ市貸出備品マスタ（goza_rental_items）で参照中
         $gozaEq = Equipment::factory()->committee()->create([
-            'category' => EquipmentCategory::GozaWeight->value,
             'name' => 'ござ市紐付き資材',
         ]);
         GozaRentalItem::factory()->create(['equipment_id' => $gozaEq->id]);
@@ -783,26 +796,37 @@ class EquipmentManagementTest extends TestCase
         $this->delete(route('equipments.destroy', $gozaEq))
             ->assertSessionHasErrors('equipment');
         $this->assertDatabaseHas('equipments', ['id' => $gozaEq->id]);
+
+        // 4. 開催年次別の数量・在庫データ（festival_edition_equipments）で参照中
+        $editionEq = Equipment::factory()->committee()->create([
+            'name' => '年次在庫紐付き資材',
+        ]);
+        FestivalEditionEquipment::factory()->create([
+            'equipment_id' => $editionEq->id,
+            'stock_quantity' => 10,
+        ]);
+
+        $this->delete(route('equipments.destroy', $editionEq))
+            ->assertSessionHasErrors('equipment');
+        $this->assertDatabaseHas('equipments', ['id' => $editionEq->id]);
     }
 
     /**
-     * トグル絞り込みUI・検索ボタン/表示件数セレクト削除・50件固定ページネーション・用途分類管理除外・テキスト表示および既存category保護を検証
+     * トグル絞り込みUI・検索ボタン/表示件数セレクト削除・50件固定ページネーション・カテゴリ/持出ルール除外を検証
      */
-    public function test_toggle_filter_fixed_50_per_page_excludes_category_management_and_renders_plain_text(): void
+    public function test_toggle_filter_fixed_50_per_page_excludes_deprecated_columns(): void
     {
         $this->actingAs($this->operator);
 
-        $gozaTent = Equipment::factory()->rental()->create([
-            'name' => '保護対象テント',
-            'category' => EquipmentCategory::GozaTarpTent->value,
-            'checkout_rule' => 'leader_only',
-            'display_order' => 1,
+        $location = Location::factory()->create(['location_type_id' => $this->storageType->id]);
+
+        Equipment::factory()->committee($location)->create([
+            'name' => 'AAA_先頭テスト備品',
         ]);
 
         for ($i = 1; $i <= 50; $i++) {
-            Equipment::factory()->committee()->create([
-                'name' => sprintf('備品テスト%02d', $i),
-                'display_order' => $i + 10,
+            Equipment::factory()->rental()->create([
+                'name' => sprintf('レンタルテスト%02d', $i),
             ]);
         }
 
@@ -815,31 +839,17 @@ class EquipmentManagementTest extends TestCase
         $page1->assertDontSee('name="per_page"', false);
         $this->assertDoesNotMatchRegularExpression('/<button[^>]*type="submit"[^>]*>\s*検索\s*<\/button>/u', (string) $page1->getContent());
         $page1->assertDontSee('id="equipment_category"', false);
-        $page1->assertDontSee('用途分類（規格分離）');
+        $page1->assertDontSee('id="equipment_checkout_rule"', false);
 
-        // 51件中1ページ目は50件表示され、2ページ目に残り1件が出ること
+        // 51件中1ページ目は50件表示され、2ページ目に残り1件が出ること（type昇順で委員会が先、レンタル50が空く）
         $page1->assertSee('全 <span class="font-bold text-slate-700">51</span> 件中', false);
         $page1->assertSee('1〜50 件');
-        $page1->assertDontSee('備品テスト50');
-
-        // 区分と持ち出しルールがバッジクラスなしテキスト表示であること
-        $page1->assertSee('<td class="px-4 py-2.5 whitespace-nowrap text-slate-700 font-medium">', false);
-        $page1->assertSee('🏢 提携レンタル');
-        $page1->assertSee('👑</span> <span>班長限定</span>', false);
+        $page1->assertSee('AAA_先頭テスト備品');
+        $page1->assertDontSee('レンタルテスト50');
 
         $page2 = $this->get(route('equipments.index', ['page' => 2]));
         $page2->assertStatus(200);
         $page2->assertSee('51〜51 件');
-        $page2->assertSee('備品テスト50');
-
-        // 画面フォーム経由（category未送信）で更新しても既存レコードの内部categoryが維持されること
-        $this->put(route('equipments.update', $gozaTent), [
-            'name' => '保護対象テント改',
-            'type' => 'rental',
-            'checkout_rule' => 'leader_only',
-            'unit' => '張',
-        ])->assertRedirect(route('equipments.index'));
-
-        $this->assertSame(EquipmentCategory::GozaTarpTent->value, $gozaTent->fresh()->category);
+        $page2->assertSee('レンタルテスト50');
     }
 }

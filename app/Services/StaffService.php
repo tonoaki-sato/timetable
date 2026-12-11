@@ -10,6 +10,7 @@ use App\Support\StaffNameNormalizer;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class StaffService
 {
@@ -228,10 +229,18 @@ class StaffService
     }
 
     /**
-     * スタッフ削除
+     * スタッフ削除（個人持込機材の所有者として参照されている場合は保護）
+     *
+     * @throws ValidationException
      */
     public function deleteStaff(Staff $staff): bool
     {
+        if ($staff->ownedEquipments()->exists()) {
+            throw ValidationException::withMessages([
+                'staff' => ['このスタッフは個人持込機材の所有者として登録されているため削除できません。先に機材の所有者を変更してください。'],
+            ]);
+        }
+
         return $this->staffRepository->delete($staff);
     }
 

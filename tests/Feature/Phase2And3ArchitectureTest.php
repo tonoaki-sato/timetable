@@ -160,7 +160,7 @@ class Phase2And3ArchitectureTest extends TestCase
             'availability_status' => 'available',
         ]);
         $edition = FestivalEdition::factory()->create();
-        $equipment = Equipment::factory()->create(['created_by' => $user->id]);
+        $equipment = Equipment::factory()->committee($location)->create(['created_by' => $user->id]);
         $operation = LogisticsOperation::factory()->create([
             'festival_edition_id' => $edition->id,
             'from_location_id' => $location->id,
