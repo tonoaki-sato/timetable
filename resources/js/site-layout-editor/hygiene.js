@@ -2,7 +2,7 @@ import { CAD_FONT_FAMILY, HYGIENE_RADIUS_PT } from './constants.js';
 import { createSvgEl, ensureLayers } from './svg-renderer.js';
 
 /**
- * 20m 衛生サークル描画 & 赤枠ブース圏外・店内手洗い例外・三方幕不足・消火器ラベル描画を実行する
+ * 20m 衛生サークル描画 & 赤枠ブース圏外・店内手洗い例外・三方幕不足チェックを実行する
  */
 export function renderHygieneCirclesAndCheck(ctx) {
     const layers = ensureLayers(ctx);
@@ -66,32 +66,6 @@ export function renderHygieneCirclesAndCheck(ctx) {
                     }),
                 );
             }
-        });
-
-        // 紐づく配置に消火器割当がある場合、図面上に消火器コードラベルを描画
-        placements.forEach((p) => {
-            const exCode = p.layout_item?.extinguisher_allocation?.extinguisher_code;
-            if (!exCode) return;
-
-            const lx = parseFloat(p.pos_x) + parseFloat(p.width) - 1;
-            const ly = parseFloat(p.pos_y) - 1.2;
-            const label = createSvgEl('text', {
-                x: lx,
-                y: ly,
-                'text-anchor': 'end',
-                'font-family': CAD_FONT_FAMILY,
-                'font-size': '4.2px',
-                'font-weight': 'bold',
-                'text-rendering': 'geometricPrecision',
-                'paint-order': 'stroke fill',
-                stroke: '#ffffff',
-                'stroke-width': '0.8',
-                'stroke-linejoin': 'round',
-                fill: '#b91c1c',
-                'pointer-events': 'none',
-            });
-            label.textContent = exCode;
-            layers.hygiene.appendChild(label);
         });
     }
 

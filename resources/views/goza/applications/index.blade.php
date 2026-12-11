@@ -558,7 +558,7 @@
                             </select>
                         </div>
                         <div>
-                            <label for="app_fire_usage_type" class="block font-bold text-slate-700 mb-1">火気使用区分（消火器判定軸）</label>
+                            <label for="app_fire_usage_type" class="block font-bold text-slate-700 mb-1">火気使用区分</label>
                             <select id="app_fire_usage_type" name="fire_usage_type" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs">
                                 @foreach(\App\Enums\Goza\GozaFireUsageType::cases() as $fireCase)
                                     <option value="{{ $fireCase->value }}">{{ $fireCase->label() }}</option>
@@ -600,7 +600,7 @@
                         </label>
                         <label class="inline-flex items-center space-x-1.5 cursor-pointer">
                             <input type="checkbox" id="app_is_own_storefront" name="is_own_storefront" value="1" class="rounded border-slate-300 text-indigo-600">
-                            <span class="font-medium text-slate-700">自店舗前出店（消火器除外）</span>
+                            <span class="font-medium text-slate-700">自店舗前出店</span>
                         </label>
                         <label class="inline-flex items-center space-x-1.5 cursor-pointer">
                             <input type="checkbox" id="app_brings_own_screen" name="brings_own_screen" value="1" class="rounded border-slate-300 text-indigo-600">

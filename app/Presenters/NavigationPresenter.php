@@ -125,8 +125,7 @@ class NavigationPresenter
 
     public function isLayoutsGroupActive(): bool
     {
-        return request()->routeIs('timetables.layouts.*')
-            || request()->routeIs('timetables.goza.extinguishers.*');
+        return request()->routeIs('timetables.layouts.*');
     }
 
     public function isMapsGroupActive(): bool

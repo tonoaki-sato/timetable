@@ -100,10 +100,10 @@
                 </a>
 
                 @if($selectedTimetable)
-                    <a href="{{ route('timetables.layouts.index', $selectedTimetable) }}" title="会場配置・消火器（配置一覧・集計／消火器算定・制約）"
+                    <a href="{{ route('timetables.layouts.index', $selectedTimetable) }}" title="会場配置（配置一覧・集計）"
                         class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isLayoutsGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                         <span class="text-base shrink-0">🗺️</span>
-                        <span class="sidebar-label truncate">会場配置・消火器</span>
+                        <span class="sidebar-label truncate">会場配置</span>
                     </a>
                     <a href="{{ route('timetables.site-maps.editor', $selectedTimetable) }}" title="会場図面エディタ（白地図／カラーコーン）"
                         class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isMapsGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">

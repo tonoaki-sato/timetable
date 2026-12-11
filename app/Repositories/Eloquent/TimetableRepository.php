@@ -147,7 +147,6 @@ class TimetableRepository implements TimetableRepositoryInterface
             'coneMapBars',
             'coneMapBarricades',
             'coneMapCallouts',
-            'gozaExtinguisherAllocations',
             'gozaDayCheckins',
             'gozaIncidents',
         ])->find($id);

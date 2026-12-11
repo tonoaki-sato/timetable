@@ -11,7 +11,6 @@ use App\Enums\LogisticsOperationType;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
-use App\Models\GozaExtinguisherAllocation;
 use App\Models\GozaRentalItem;
 use App\Models\Location;
 use App\Models\LogisticsOperation;
@@ -40,8 +39,6 @@ class GozaEquipmentSummaryTest extends TestCase
     protected Equipment $tarpEquip;
 
     protected Equipment $tableEquip;
-
-    protected Equipment $extinguisherEquip;
 
     protected function setUp(): void
     {
@@ -94,12 +91,6 @@ class GozaEquipmentSummaryTest extends TestCase
             'unit_label' => '台',
         ]);
 
-        $this->extinguisherEquip = Equipment::factory()->committee($this->warehouse)->create([
-            'code' => 'EQ-EXT',
-            'name' => '消火器',
-            'unit' => '本',
-        ]);
-
         $app = GozaApplication::factory()->create([
             'festival_edition_id' => $this->edition->id,
             'status' => GozaApplicationStatus::Approved->value,
@@ -119,10 +110,6 @@ class GozaEquipmentSummaryTest extends TestCase
             'unit_pack_size' => 1,
             'unit_label' => '台',
             'subtotal_fee' => 14000,
-        ]);
-
-        GozaExtinguisherAllocation::factory()->count(3)->create([
-            'timetable_id' => $this->day1->id,
         ]);
     }
 
@@ -201,7 +188,7 @@ class GozaEquipmentSummaryTest extends TestCase
             'quantity' => 1,
         ]);
 
-        // 初回同期: 5便（source_key = goza_*）に タープテント8張 + 消火器3本 がそれぞれ登録される
+        // 初回同期: 5便（source_key = goza_*）に タープテント8張 がそれぞれ登録される
         $this->actingAs($this->admin)
             ->post(route('goza.equipments.sync-logistics'), [
                 'festival_edition_id' => $this->edition->id,
@@ -235,8 +222,8 @@ class GozaEquipmentSummaryTest extends TestCase
         $this->assertSame(LogisticsDayPhase::Day2Morning->value, $day2MorningOp->day_phase);
         $this->assertDatabaseHas('logistics_operation_items', [
             'logistics_operation_id' => $day2MorningOp->id,
-            'equipment_id' => $this->extinguisherEquip->id,
-            'quantity' => 3,
+            'equipment_id' => $this->tarpEquip->id,
+            'quantity' => 8,
         ]);
 
         // 再実行しても自動連携便は重複せず5便のまま冪等

@@ -21,7 +21,7 @@ class GozaOperationsCard extends Component
 
     public int $committeeRequiredQty = 0;
 
-    public int $maxExtinguisherCount = 0;
+    public int $rentalRequiredQty = 0;
 
     public function __construct(
         protected GozaEquipmentAggregationService $aggregationService,
@@ -45,7 +45,7 @@ class GozaOperationsCard extends Component
 
             $agg = $this->aggregationService->aggregateForEdition($this->edition);
             $this->committeeRequiredQty = (int) ($agg['summary']['committee_total_physical_qty'] ?? 0);
-            $this->maxExtinguisherCount = (int) ($agg['summary']['max_extinguisher_count'] ?? 0);
+            $this->rentalRequiredQty = (int) ($agg['summary']['rental_total_physical_qty'] ?? 0);
         }
     }
 

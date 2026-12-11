@@ -412,14 +412,6 @@ class Timetable extends Model
     }
 
     /**
-     * 運行情報に紐づくござ市消火器配布計画一覧
-     */
-    public function gozaExtinguisherAllocations(): HasMany
-    {
-        return $this->hasMany(GozaExtinguisherAllocation::class, 'timetable_id');
-    }
-
-    /**
      * 運行情報に紐づくござ市インシデント記録一覧
      */
     public function gozaIncidents(): HasMany

@@ -9,7 +9,6 @@ use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
-use App\Models\GozaExtinguisherAllocation;
 use App\Models\GozaFeeMaster;
 use App\Models\GozaIncident;
 use App\Models\Lane;
@@ -521,18 +520,6 @@ class GlobalSearchService
                     'plan_priority' => 14,
                 ],
                 [
-                    'key' => 'goza_extinguishers',
-                    'icon' => '🧯',
-                    'title' => '区画配置＆消火器算定',
-                    'subtitle' => "{$tt->name} 消火器4ルール算定・相性NG・衛生例外",
-                    'url' => route('timetables.goza.extinguishers.index', $tt),
-                    'badge' => 'ござ市',
-                    'keywords' => '消火器 相性ng 消防署 保健所 三方幕 算定',
-                    'allowed' => $user->can('viewAny', GozaExtinguisherAllocation::class),
-                    'ops_priority' => 14,
-                    'plan_priority' => 13,
-                ],
-                [
                     'key' => 'goza_checkin',
                     'icon' => '📋',
                     'title' => '本陣受付・集金・備品引渡',
@@ -547,11 +534,11 @@ class GlobalSearchService
                 [
                     'key' => 'goza_patrol',
                     'icon' => '🦺',
-                    'title' => '設営巡回＆消火器持参配布',
-                    'subtitle' => "{$tt->name} 10時設営確認・消火器持参・17時回収",
+                    'title' => '設営確認巡回チェック',
+                    'subtitle' => "{$tt->name} 10時設営安全・許可証掲示確認",
                     'url' => route('timetables.goza.setup-patrol.index', $tt),
                     'badge' => '当日ござ市',
-                    'keywords' => '設営巡回 パトロール 消火器 持参 配布 回収',
+                    'keywords' => '設営巡回 パトロール 設営確認 ウエイト 三方幕 許可証',
                     'allowed' => $user->can('viewAny', GozaDayCheckin::class),
                     'ops_priority' => 4,
                     'plan_priority' => 26,

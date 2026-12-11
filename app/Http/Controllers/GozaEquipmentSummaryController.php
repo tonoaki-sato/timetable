@@ -44,7 +44,6 @@ class GozaEquipmentSummaryController extends Controller
             'committeeItems' => $aggregated['committee_items'],
             'rentalItems' => $aggregated['rental_items'],
             'otherItems' => $aggregated['other_items'],
-            'extinguisherByTimetable' => $aggregated['extinguisher_by_timetable'],
             'summary' => $aggregated['summary'],
         ]);
     }
@@ -74,7 +73,7 @@ class GozaEquipmentSummaryController extends Controller
     }
 
     /**
-     * 委員会用意資機材・消火器数量を搬入出計画へ自動反映
+     * 委員会用意資機材を搬入出計画へ自動反映
      */
     public function syncLogistics(SyncGozaLogisticsRequest $request): RedirectResponse
     {

@@ -12,7 +12,6 @@ use App\Http\Requests\UpdateLayoutItemRequest;
 use App\Models\LayoutItem;
 use App\Models\LayoutMap;
 use App\Models\Timetable;
-use App\Services\GozaPlacementValidationService;
 use App\Services\SiteLayoutService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,7 +21,6 @@ class SiteLayoutController extends Controller
 {
     public function __construct(
         protected SiteLayoutService $siteLayoutService,
-        protected GozaPlacementValidationService $placementValidationService,
     ) {}
 
     /**
@@ -45,7 +43,6 @@ class SiteLayoutController extends Controller
         $masterEquipments = $this->siteLayoutService->getEquipmentsForSelect();
         $nextCodeSuggestions = $this->siteLayoutService->getNextCodeSuggestions($map, $areas);
         $unassignedApprovedAppsCount = $this->siteLayoutService->getUnassignedApprovedApplicationsCount($timetable, $map);
-        $placementValidation = $this->placementValidationService->validateForTimetable($timetable);
         $otherTimetables = Timetable::query()
             ->where('id', '!=', $timetable->id)
             ->orderByDesc('target_date')
@@ -69,7 +66,6 @@ class SiteLayoutController extends Controller
             'masterEquipments' => $masterEquipments,
             'nextCodeSuggestions' => $nextCodeSuggestions,
             'unassignedApprovedAppsCount' => $unassignedApprovedAppsCount,
-            'placementValidation' => $placementValidation,
             'otherTimetables' => $otherTimetables,
         ]);
     }

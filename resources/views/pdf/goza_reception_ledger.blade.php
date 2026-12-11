@@ -57,14 +57,13 @@
             font-weight: bold;
             font-size: 7.2pt;
         }
-        .data-table th.col-code { width: 7%; }
-        .data-table th.col-vendor { width: 19%; }
+        .data-table th.col-code { width: 8%; }
+        .data-table th.col-vendor { width: 21%; }
         .data-table th.col-member { width: 9%; }
         .data-table th.col-fee { width: 11%; text-align: right; }
-        .data-table th.col-equip { width: 22%; }
-        .data-table th.col-ext { width: 8%; }
-        .data-table th.col-check { width: 12%; }
-        .data-table th.col-notes { width: 12%; }
+        .data-table th.col-equip { width: 24%; }
+        .data-table th.col-check { width: 13%; }
+        .data-table th.col-notes { width: 14%; }
         .text-right { text-align: right; }
         .paid-tag { color: #047857; font-weight: bold; }
         .due-tag { color: #b91c1c; font-weight: bold; }
@@ -84,7 +83,6 @@
             </th>
             <th class="col-right">
                 <div>出力日時: {{ $generatedAt }}</div>
-                <div>※ 消火器は9時受付渡しではなく10:00〜11:00設営確認時に実行委員がブースへ持参配布</div>
             </th>
         </tr>
     </table>
@@ -97,7 +95,6 @@
                 <th class="col-member">区分</th>
                 <th class="col-fee">請求額(2日分)</th>
                 <th class="col-equip">貸出備品（毎夕返却）</th>
-                <th class="col-ext">消火器</th>
                 <th class="col-check">受付・集金・支給</th>
                 <th class="col-notes">特記・備考</th>
             </tr>
@@ -107,7 +104,6 @@
                 @php
                     /** @var App\Models\GozaApplication $app */
                     $app = $row['application'];
-                    $extCodes = $app->layoutItems->map(fn ($i) => $i->extinguisherAllocation?->extinguisher_code)->filter()->unique()->values()->implode(', ');
                 @endphp
                 <tr>
                     <td>
@@ -138,7 +134,6 @@
                             —
                         @endforelse
                     </td>
-                    <td>{{ $extCodes ?: '対象外' }}</td>
                     <td>
                         <div>[{{ $row['attendance_status'] === 'checked_in' ? '済' : ' ' }}] {{ $row['attendance_enum']->label() }}</div>
                         <div>[{{ $row['permit_anywhere'] ? '済' : ' ' }}] 許可証 / [{{ $row['bags_anywhere'] ? '済' : ' ' }}] 袋×2</div>
@@ -147,7 +142,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="8">確定申込データがありません。</td>
+                    <td colspan="7">確定申込データがありません。</td>
                 </tr>
             @endforelse
         </tbody>

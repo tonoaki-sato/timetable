@@ -233,7 +233,7 @@ class SiteLayoutService
             $item = $this->layoutMapRepository->storeItem($map, $this->normalizeItemPayload($data));
             $this->syncItemEquipments($item, $equipmentsData);
 
-            return $item->fresh(['area', 'vendor', 'gozaApplication', 'extinguisherAllocation', 'equipments.equipment']) ?? $item;
+            return $item->fresh(['area', 'vendor', 'gozaApplication', 'equipments.equipment']) ?? $item;
         });
     }
 
@@ -258,7 +258,7 @@ class SiteLayoutService
             }
             $this->placementResolver->syncPlacementsForLayoutItem($updated, $previousCode, $previousName);
 
-            return $updated->fresh(['area', 'vendor', 'gozaApplication', 'extinguisherAllocation', 'equipments.equipment']) ?? $updated;
+            return $updated->fresh(['area', 'vendor', 'gozaApplication', 'equipments.equipment']) ?? $updated;
         });
     }
 
@@ -361,7 +361,6 @@ class SiteLayoutService
                     'booth_type' => $item->booth_type,
                     'vendor_id' => $item->vendor_id,
                     'goza_application_id' => $item->goza_application_id,
-                    'extinguisher_allocation_id' => null,
                     'booth_units' => $item->booth_units,
                     'fire_usage_type' => $item->fire_usage_type,
                     'is_own_storefront' => $item->is_own_storefront,

@@ -15,7 +15,6 @@ use App\Http\Controllers\GozaApplicationController;
 use App\Http\Controllers\GozaApplicationImportController;
 use App\Http\Controllers\GozaCheckinController;
 use App\Http\Controllers\GozaEquipmentSummaryController;
-use App\Http\Controllers\GozaExtinguisherController;
 use App\Http\Controllers\GozaIncidentController;
 use App\Http\Controllers\GozaPricingController;
 use App\Http\Controllers\GozaReportController;
@@ -240,28 +239,19 @@ Route::middleware('auth')->group(function () {
         Route::delete('timetables/{timetable}/layouts/booths/{item}', [SiteLayoutController::class, 'destroyBooth'])->name('timetables.layouts.booths.destroy');
         Route::post('timetables/{timetable}/layouts/copy-from', [SiteLayoutController::class, 'copyFrom'])->name('timetables.layouts.copy-from');
 
-        // ござ市 消火器算定・配置制約チェック (Goza Extinguisher Allocations)
-        Route::get('timetables/{timetable}/goza/extinguishers', [GozaExtinguisherController::class, 'index'])->name('timetables.goza.extinguishers.index');
-        Route::post('timetables/{timetable}/goza/extinguishers/recalculate', [GozaExtinguisherController::class, 'recalculate'])->name('timetables.goza.extinguishers.recalculate');
-        Route::post('timetables/{timetable}/goza/extinguishers/pair', [GozaExtinguisherController::class, 'pair'])->name('timetables.goza.extinguishers.pair');
-        Route::post('timetables/{timetable}/goza/extinguishers/{gozaExtinguisherAllocation}/split', [GozaExtinguisherController::class, 'split'])->name('timetables.goza.extinguishers.split');
-        Route::patch('timetables/{timetable}/goza/extinguishers/{gozaExtinguisherAllocation}', [GozaExtinguisherController::class, 'update'])->name('timetables.goza.extinguishers.update');
-
         // ござ市 当日受付・設営巡回・インシデント記録 (Goza Day Operations)
         Route::get('timetables/{timetable}/goza/checkin', [GozaCheckinController::class, 'index'])->name('timetables.goza.checkin.index');
         Route::post('timetables/{timetable}/goza/checkin/{application}', [GozaCheckinController::class, 'update'])->name('timetables.goza.checkin.update')->withoutScopedBindings();
         Route::post('timetables/{timetable}/goza/checkin/{application}/handovers', [GozaCheckinController::class, 'updateHandovers'])->name('timetables.goza.checkin.handovers')->withoutScopedBindings();
         Route::get('timetables/{timetable}/goza/setup-patrol', [GozaCheckinController::class, 'setupPatrol'])->name('timetables.goza.setup-patrol.index');
         Route::post('timetables/{timetable}/goza/setup-patrol/{application}/check', [GozaCheckinController::class, 'updateSetupCheck'])->name('timetables.goza.setup-patrol.check')->withoutScopedBindings();
-        Route::post('timetables/{timetable}/goza/setup-patrol/extinguishers/{gozaExtinguisherAllocation}', [GozaCheckinController::class, 'updateExtinguisherDistribution'])->name('timetables.goza.setup-patrol.extinguishers');
         Route::get('timetables/{timetable}/goza/incidents', [GozaIncidentController::class, 'index'])->name('timetables.goza.incidents.index');
         Route::post('timetables/{timetable}/goza/incidents', [GozaIncidentController::class, 'store'])->name('timetables.goza.incidents.store');
         Route::delete('timetables/{timetable}/goza/incidents/{gozaIncident}', [GozaIncidentController::class, 'destroy'])->name('timetables.goza.incidents.destroy');
 
-        // ござ市 各種帳票出力 (Goza Reports: Permits, Health Center, Fire Dept, Reception Ledger)
+        // ござ市 各種帳票出力 (Goza Reports: Permits, Health Center, Reception Ledger)
         Route::get('timetables/{timetable}/goza/reports/permits-pdf', [GozaReportController::class, 'permitsPdf'])->name('timetables.goza.reports.permits-pdf');
         Route::get('timetables/{timetable}/goza/reports/health-center-pdf', [GozaReportController::class, 'healthCenterPdf'])->name('timetables.goza.reports.health-center-pdf');
-        Route::get('timetables/{timetable}/goza/reports/fire-department-pdf', [GozaReportController::class, 'fireDepartmentPdf'])->name('timetables.goza.reports.fire-department-pdf');
         Route::get('timetables/{timetable}/goza/reports/reception-ledger-pdf', [GozaReportController::class, 'receptionLedgerPdf'])->name('timetables.goza.reports.reception-ledger-pdf');
         Route::get('timetables/{timetable}/goza/reports/reception-ledger-csv', [GozaReportController::class, 'receptionLedgerCsv'])->name('timetables.goza.reports.reception-ledger-csv');
 

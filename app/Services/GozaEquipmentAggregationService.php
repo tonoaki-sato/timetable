@@ -8,8 +8,6 @@ use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaRentalItem;
-use App\Models\Timetable;
-use Illuminate\Support\Collection;
 
 class GozaEquipmentAggregationService
 {
@@ -22,7 +20,6 @@ class GozaEquipmentAggregationService
      *   committee_items: array<int, array<string, mixed>>,
      *   rental_items: array<int, array<string, mixed>>,
      *   other_items: array<int, array<string, mixed>>,
-     *   extinguisher_by_timetable: array<int, array{timetable_id: int, name: string, target_date: ?string, count: int}>,
      *   summary: array<string, int>
      * }
      */
@@ -136,9 +133,6 @@ class GozaEquipmentAggregationService
         usort($rentalItems, $sortByOrder);
         usort($otherItems, $sortByOrder);
 
-        $extinguisherByTimetable = $this->collectExtinguisherCounts($edition);
-        $maxExtinguisherCount = collect($extinguisherByTimetable)->max('count') ?? 0;
-
         $committeeActiveItemCount = count(array_filter(
             $committeeItems,
             static fn (array $item): bool => (int) $item['total_physical_qty'] > 0
@@ -149,7 +143,6 @@ class GozaEquipmentAggregationService
             'committee_items' => $committeeItems,
             'rental_items' => $rentalItems,
             'other_items' => $otherItems,
-            'extinguisher_by_timetable' => $extinguisherByTimetable,
             'summary' => [
                 'approved_application_count' => $applications->count(),
                 'committee_active_item_count' => $committeeActiveItemCount,
@@ -157,27 +150,8 @@ class GozaEquipmentAggregationService
                 'rental_total_physical_qty' => (int) collect($rentalItems)->sum('total_physical_qty'),
                 'committee_fee_total' => (int) collect($committeeItems)->sum('total_fee'),
                 'rental_fee_total' => (int) collect($rentalItems)->sum('total_fee'),
-                'max_extinguisher_count' => (int) $maxExtinguisherCount,
             ],
         ];
-    }
-
-    /**
-     * 対象回次の各運行日における消火器算定本数を集計
-     *
-     * @return array<int, array{timetable_id: int, name: string, target_date: ?string, count: int}>
-     */
-    protected function collectExtinguisherCounts(FestivalEdition $edition): array
-    {
-        /** @var Collection<int, Timetable> $timetables */
-        $timetables = $edition->timetables()->withCount('gozaExtinguisherAllocations')->get();
-
-        return $timetables->map(static fn (Timetable $tt): array => [
-            'timetable_id' => $tt->id,
-            'name' => $tt->name,
-            'target_date' => $tt->target_date?->format('Y-m-d'),
-            'count' => (int) $tt->goza_extinguisher_allocations_count,
-        ])->values()->all();
     }
 
     /**
@@ -211,7 +185,6 @@ class GozaEquipmentAggregationService
             'committee_items' => [],
             'rental_items' => [],
             'other_items' => [],
-            'extinguisher_by_timetable' => [],
             'summary' => [
                 'approved_application_count' => 0,
                 'committee_active_item_count' => 0,
@@ -219,7 +192,6 @@ class GozaEquipmentAggregationService
                 'rental_total_physical_qty' => 0,
                 'committee_fee_total' => 0,
                 'rental_fee_total' => 0,
-                'max_extinguisher_count' => 0,
             ],
         ];
     }

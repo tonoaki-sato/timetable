@@ -39,8 +39,6 @@ class Equipment extends Model
 
     public const string CODE_SAFETY_BARRICADE_RESIN = 'safety_barricade_resin';
 
-    public const string CODE_SAFETY_EXTINGUISHER = 'safety_extinguisher';
-
     /**
      * 資材テーブル名明示
      *
@@ -51,7 +49,7 @@ class Equipment extends Model
     protected ?EquipmentPresenter $presenterInstance = null;
 
     /**
-     * 自動算定（カラーコーン配置図・消火器算定）が参照する確定管理コード一覧
+     * 自動算定（カラーコーン配置図）が参照する確定管理コード一覧
      *
      * @return array<int, string>
      */
@@ -63,7 +61,6 @@ class Equipment extends Model
             self::CODE_SAFETY_CONE_BAR,
             self::CODE_SAFETY_BARRICADE_A,
             self::CODE_SAFETY_BARRICADE_RESIN,
-            self::CODE_SAFETY_EXTINGUISHER,
         ];
     }
 

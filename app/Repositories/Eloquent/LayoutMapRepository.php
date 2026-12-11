@@ -140,7 +140,6 @@ class LayoutMapRepository implements LayoutMapRepositoryInterface
             'gozaApplication.vendor',
             'gozaApplication.equipments.rentalItem.equipment',
             'equipments.equipment',
-            'extinguisherAllocation',
             'placements' => function ($pq) use ($timetableId, $siteBaseMapId): void {
                 if ($timetableId !== null) {
                     $pq->where('timetable_id', $timetableId);
@@ -234,7 +233,7 @@ class LayoutMapRepository implements LayoutMapRepositoryInterface
             $data['display_order'] = $maxOrder + 1;
         }
 
-        return LayoutItem::create($data)->fresh(['area', 'vendor', 'gozaApplication', 'extinguisherAllocation', 'equipments.equipment']);
+        return LayoutItem::create($data)->fresh(['area', 'vendor', 'gozaApplication', 'equipments.equipment']);
     }
 
     /**
@@ -245,7 +244,7 @@ class LayoutMapRepository implements LayoutMapRepositoryInterface
     {
         $item->update($data);
 
-        return $item->fresh(['area', 'vendor', 'gozaApplication', 'extinguisherAllocation', 'equipments.equipment']);
+        return $item->fresh(['area', 'vendor', 'gozaApplication', 'equipments.equipment']);
     }
 
     /**

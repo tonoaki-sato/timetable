@@ -1,6 +1,6 @@
 import { requestJsonResult } from '../utils/api.js';
 import { confirmDialog } from '../utils/ui.js';
-import { setSaveStatus, showToast, syncPlacementAlertBadge } from './context.js';
+import { setSaveStatus, showToast } from './context.js';
 import { renderHygieneCirclesAndCheck } from './hygiene.js';
 import { findPlacementNodeElement } from './svg-renderer.js';
 
@@ -24,7 +24,6 @@ export function createPlacementApi(ctx, deps) {
                 deps.inspector.setSingleSelection(data.placement.id);
                 renderHygieneCirclesAndCheck(ctx);
                 deps.inspector.syncSidebarLayoutItems();
-                if (data.placement_alerts) syncPlacementAlertBadge(ctx, data.placement_alerts);
                 if (recordHistory) deps.history.pushHistory({ type: 'create', created: { ...data.placement } });
                 setSaveStatus(ctx, 'saved');
                 return data.placement;
@@ -64,7 +63,6 @@ export function createPlacementApi(ctx, deps) {
             });
             if (!ok) throw new Error(message || '更新失敗');
             if (data.placement) Object.assign(placement, data.placement);
-            if (data.placement_alerts) syncPlacementAlertBadge(ctx, data.placement_alerts);
             if (recordHistory) {
                 const after = [
                     {
@@ -103,7 +101,6 @@ export function createPlacementApi(ctx, deps) {
             if (data.success && Array.isArray(data.placements)) {
                 ctx.state.placements = data.placements;
                 deps.renderer.renderAllPlacements();
-                if (data.placement_alerts) syncPlacementAlertBadge(ctx, data.placement_alerts);
                 if (recordHistory && beforeSnapshot) {
                     deps.history.pushHistory({ type: 'update', before: beforeSnapshot, after: items });
                 }
@@ -135,7 +132,6 @@ export function createPlacementApi(ctx, deps) {
                 deps.inspector.updateSummaryAndInspector();
                 deps.inspector.syncSidebarLayoutItems();
             }
-            if (data.placement_alerts) syncPlacementAlertBadge(ctx, data.placement_alerts);
             if (recordHistory) {
                 deps.history.pushHistory({ type: 'delete', snapshot });
                 showToast(ctx, `「${snapshot.display_text || 'オブジェクト'}」を削除しました`, deps.history.performUndo);
@@ -182,7 +178,6 @@ export function createPlacementApi(ctx, deps) {
                         ctx.state.redoStack = [];
                         ctx.state.inspDisplayTextBefore = null;
                         deps.renderer.renderAllPlacements();
-                        if (data.placement_alerts) syncPlacementAlertBadge(ctx, data.placement_alerts);
                         showToast(ctx, '標準見本配置へ復元しました');
                     }
                     setSaveStatus(ctx, 'saved');
@@ -256,7 +251,6 @@ export function createPlacementApi(ctx, deps) {
                         ctx.state.redoStack = [];
                         ctx.state.inspDisplayTextBefore = null;
                         deps.renderer.renderAllPlacements();
-                        if (data.placement_alerts) syncPlacementAlertBadge(ctx, data.placement_alerts);
                         showToast(ctx, 'すべての配置オブジェクトをクリアしました');
                     }
                     setSaveStatus(ctx, 'saved');

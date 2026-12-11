@@ -26,7 +26,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'booth_type',
     'vendor_id',
     'goza_application_id',
-    'extinguisher_allocation_id',
     'booth_units',
     'fire_usage_type',
     'is_own_storefront',
@@ -60,7 +59,6 @@ class LayoutItem extends Model
             'item_type' => LayoutItemType::class,
             'status' => LayoutItemStatus::class,
             'goza_application_id' => 'integer',
-            'extinguisher_allocation_id' => 'integer',
             'booth_units' => 'decimal:1',
             'is_own_storefront' => 'boolean',
             'has_in_store_handwash' => 'boolean',
@@ -148,14 +146,6 @@ class LayoutItem extends Model
     public function gozaApplication(): BelongsTo
     {
         return $this->belongsTo(GozaApplication::class, 'goza_application_id');
-    }
-
-    /**
-     * 消火器配布割当とのリレーション
-     */
-    public function extinguisherAllocation(): BelongsTo
-    {
-        return $this->belongsTo(GozaExtinguisherAllocation::class, 'extinguisher_allocation_id');
     }
 
     /**

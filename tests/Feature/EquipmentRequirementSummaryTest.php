@@ -20,7 +20,6 @@ use App\Models\EquipmentRentalPrice;
 use App\Models\FestivalEdition;
 use App\Models\FestivalEditionEquipment;
 use App\Models\GozaApplication;
-use App\Models\GozaExtinguisherAllocation;
 use App\Models\GozaRentalItem;
 use App\Models\LayoutArea;
 use App\Models\LayoutItem;
@@ -69,8 +68,6 @@ class EquipmentRequirementSummaryTest extends TestCase
     protected Equipment $coneBar;
 
     protected Equipment $barricadeA;
-
-    protected Equipment $extinguisher;
 
     protected Equipment $unusedEquip;
 
@@ -171,11 +168,6 @@ class EquipmentRequirementSummaryTest extends TestCase
             'code' => Equipment::CODE_SAFETY_BARRICADE_A,
             'name' => 'A型バリケード',
             'unit' => '台',
-        ]);
-        $this->extinguisher = Equipment::factory()->committee($warehouse)->create([
-            'code' => Equipment::CODE_SAFETY_EXTINGUISHER,
-            'name' => '消火器（業務用10型）',
-            'unit' => '本',
         ]);
         $this->unusedEquip = Equipment::factory()->committee($warehouse)->create([
             'code' => 'EQ-UNUSED',
@@ -323,17 +315,9 @@ class EquipmentRequirementSummaryTest extends TestCase
         for ($i = 0; $i < 6; $i++) {
             ConeMapCone::create(['timetable_id' => $this->day2->id, 'site_base_map_id' => $baseMap->id, 'pos_x' => 100 + $i * 10, 'pos_y' => 200]);
         }
-
-        // 消火器（Day1=2本, Day2=5本 => ピーク5本）
-        for ($i = 1; $i <= 2; $i++) {
-            GozaExtinguisherAllocation::factory()->create(['timetable_id' => $this->day1->id, 'extinguisher_code' => "EX-D1-{$i}"]);
-        }
-        for ($i = 1; $i <= 5; $i++) {
-            GozaExtinguisherAllocation::factory()->create(['timetable_id' => $this->day2->id, 'extinguisher_code' => "EX-D2-{$i}"]);
-        }
     }
 
-    public function test_aggregates_goza_booths_cone_map_and_extinguishers_across_editions_without_double_counting(): void
+    public function test_aggregates_goza_booths_and_cone_map_across_editions_without_double_counting(): void
     {
         $service = app(EquipmentRequirementAggregationService::class);
         $result2026 = $service->aggregateForEdition($this->edition2026);
@@ -368,12 +352,10 @@ class EquipmentRequirementSummaryTest extends TestCase
         $this->assertSame(2, $all2026->get($this->coneBar->id)->totalRequiredQuantity);
         // A型バリケード = max(Day1: 1, Day2: 0) = 1
         $this->assertSame(1, $all2026->get($this->barricadeA->id)->totalRequiredQuantity);
-        // 消火器 = max(Day1: 2, Day2: 5) = 5
-        $this->assertSame(5, $all2026->get($this->extinguisher->id)->totalRequiredQuantity);
 
-        // サマリー（2026）：実行委員会備品6品目(30点)、レンタル2品目(13点)
-        $this->assertSame(8, $result2026['summary']->totalRequiredItemCount);
-        $this->assertSame(43, $result2026['summary']->totalRequiredQuantity);
+        // サマリー（2026）：実行委員会備品5品目(25点)、レンタル2品目(13点)
+        $this->assertSame(7, $result2026['summary']->totalRequiredItemCount);
+        $this->assertSame(38, $result2026['summary']->totalRequiredQuantity);
         $this->assertSame(4 * 10000 + 9 * 1500, $result2026['summary']->rentalEstimatedSubtotalExclTax);
 
         // 2027開催回次は独立集計（長机15のみ）
@@ -606,7 +588,7 @@ class EquipmentRequirementSummaryTest extends TestCase
         $this->assertNotNull($equipItem2026);
         $this->assertSame('ok', $equipItem2026->status);
         $this->assertSame(0, $equipItem2026->issueCount);
-        $this->assertStringContainsString('8品目・計 43点', $equipItem2026->summary);
+        $this->assertStringContainsString('7品目・計 38点', $equipItem2026->summary);
         $this->assertSame(
             route('equipments.requirements.index', ['festival_edition_id' => $this->edition2026->id]),
             $equipItem2026->actionUrl

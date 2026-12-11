@@ -49,7 +49,6 @@ readonly class TimetableOverviewDTO
         public int $layoutItemsCount = 0,
         public int $siteMapPlacementsCount = 0,
         public int $coneMapObjectsCount = 0,
-        public int $gozaExtinguishersCount = 0,
         public int $gozaCheckinsCount = 0,
         public int $gozaIncidentsCount = 0,
     ) {}

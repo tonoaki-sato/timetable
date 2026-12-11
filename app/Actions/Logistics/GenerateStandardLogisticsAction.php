@@ -97,7 +97,7 @@ class GenerateStandardLogisticsAction
                     $this->buildEquipItem($equipments, 'タープテント', 20),
                     $this->buildEquipItem($equipments, 'タープテント用三方幕', 15),
                     $this->buildEquipItem($equipments, 'ウエイト（ござ市用）', 60),
-                    $this->buildEquipItem($equipments, '消火器', 10, '設営巡回持参配布用'),
+                    $this->buildEquipItem($equipments, '消火器', 10),
                 ],
             ],
             [
@@ -165,13 +165,13 @@ class GenerateStandardLogisticsAction
                 'operator_type' => LogisticsOperatorType::Committee->value,
                 'lane_id' => $gozaLane?->id,
                 'witness_required' => false,
-                'notes' => '9:00受付開始前に本陣受渡場所へ展開。消火器は10:00〜11:00設営巡回時に持参配布',
+                'notes' => '9:00受付開始前に本陣受渡場所へ展開',
                 'display_order' => 50,
                 'items' => [
                     $this->buildEquipItem($equipments, 'タープテント', 20),
                     $this->buildEquipItem($equipments, 'タープテント用三方幕', 15),
                     $this->buildEquipItem($equipments, 'ウエイト（ござ市用）', 60),
-                    $this->buildEquipItem($equipments, '消火器', 10, '10:00巡回配布'),
+                    $this->buildEquipItem($equipments, '消火器', 10),
                 ],
             ],
             [
@@ -268,7 +268,7 @@ class GenerateStandardLogisticsAction
                 'source_key' => 'goza_day2_morning',
                 'day_phase' => LogisticsDayPhase::Day2Morning->value,
                 'operation_type' => LogisticsOperationType::Move->value,
-                'title' => '2日目朝 ござ市貸出資材・消火器 再展開',
+                'title' => '2日目朝 ござ市貸出資材 再展開',
                 'target_date' => $dates['day2'],
                 'start_time' => '07:30',
                 'end_time' => '08:45',
@@ -279,7 +279,7 @@ class GenerateStandardLogisticsAction
                 'operator_type' => LogisticsOperatorType::Committee->value,
                 'lane_id' => $gozaLane?->id,
                 'witness_required' => false,
-                'notes' => '2日目朝の本陣再貸出準備。消火器は10:00〜11:00巡回で再配布',
+                'notes' => '2日目朝の本陣再貸出準備',
                 'display_order' => 100,
                 'items' => [
                     $this->buildEquipItem($equipments, 'タープテント', 20),

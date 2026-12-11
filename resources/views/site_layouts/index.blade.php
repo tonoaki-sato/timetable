@@ -43,25 +43,6 @@
 
         <x-ui.validation-errors title="入力内容をご確認ください" />
 
-        @if(($placementValidation['summary']['avoid_count'] ?? 0) > 0 || ($placementValidation['summary']['screen_warning_count'] ?? 0) > 0)
-        <div class="bg-red-50 border border-red-200 rounded-xl px-4 py-2.5 text-xs text-red-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div class="space-y-0.5">
-                <div class="font-bold">⚠️ 配置制約アラートが検知されています（相性NG: {{ $placementValidation['summary']['avoid_count'] }}件 ／ 三方幕不足: {{ $placementValidation['summary']['screen_warning_count'] }}件）</div>
-                <div class="text-[11px] text-red-800">
-                    @foreach($placementValidation['avoid_warnings'] as $warn)
-                    <span class="mr-2">• 🚫 [{{ $warn['first_item']->code }}]×[{{ $warn['second_item']->code }}] {{ $warn['proximity_reason'] }}</span>
-                    @endforeach
-                    @foreach($placementValidation['screen_warnings'] as $sw)
-                    <span class="mr-2">• ⛺ [{{ $sw['item']->code }}] 三方幕未確保</span>
-                    @endforeach
-                </div>
-            </div>
-            <a href="{{ route('timetables.goza.extinguishers.index', $timetable) }}" class="px-3 py-1 bg-white border border-red-300 hover:bg-red-100 text-red-800 rounded-lg font-bold shrink-0 text-[11px] transition">
-                詳細・消火器算定を確認 →
-            </a>
-        </div>
-        @endif
-
         <!-- 折りたたみ式 区分・エリア別配置サマリー -->
         <details class="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden group">
             <summary class="px-4 py-2.5 bg-slate-50 hover:bg-slate-100/70 transition flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none text-xs">
@@ -331,11 +312,6 @@
                                     <span class="px-1.5 py-0.5 rounded text-[11px] {{ $item->isBooth() ? 'bg-slate-100 border border-slate-300 text-slate-800' : 'bg-sky-50 border border-sky-300 text-sky-800' }}">
                                         {{ $item->code }}
                                     </span>
-                                    @if($item->extinguisherAllocation)
-                                    <span class="px-1.5 py-0.5 rounded text-[10px] bg-red-50 text-red-800 border border-red-200" title="消火器割当">
-                                        🧯 {{ $item->extinguisherAllocation->extinguisher_code }}
-                                    </span>
-                                    @endif
                                 </div>
                                 <div class="mt-1 font-sans">
                                     @if($item->placements->isNotEmpty())
@@ -760,7 +736,7 @@
                     <div id="gozaBoothFieldsWrapper" class="p-3 bg-orange-50/60 border border-orange-200 rounded-xl space-y-2.5">
                         <div class="text-[11px] font-bold text-orange-900 flex items-center space-x-1">
                             <span>🎪</span>
-                            <span>ござ市 申込連動・消火器算定・衛生特例属性</span>
+                            <span>ござ市 申込連動・火気・衛生特例属性</span>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                             <div class="sm:col-span-2">
@@ -789,7 +765,7 @@
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-center">
                             <div>
-                                <label for="selectFireUsageType" class="block font-bold text-slate-700 mb-1">火気区分（消火器算定用）</label>
+                                <label for="selectFireUsageType" class="block font-bold text-slate-700 mb-1">火気区分</label>
                                 <select id="selectFireUsageType" name="fire_usage_type" class="w-full bg-white border border-slate-300 rounded-lg py-1.5 px-2 text-slate-800 focus:ring-1 focus:ring-indigo-500">
                                     <option value="">（未指定 / 申込から継承）</option>
                                     @foreach($fireUsageTypes as $fireType)
@@ -799,7 +775,7 @@
                             </div>
                             <label class="flex items-center space-x-1.5 font-bold text-slate-700 cursor-pointer pt-4">
                                 <input type="checkbox" id="chkOwnStorefront" name="is_own_storefront" value="1" class="rounded border-slate-300 text-indigo-600">
-                                <span>🏪 商店街自店前（消火器除外）</span>
+                                <span>🏪 商店街自店前</span>
                             </label>
                             <label class="flex items-center space-x-1.5 font-bold text-slate-700 cursor-pointer pt-4">
                                 <input type="checkbox" id="chkInStoreHandwash" name="has_in_store_handwash" value="1" class="rounded border-slate-300 text-indigo-600">
@@ -889,7 +865,7 @@
                         <input type="checkbox" name="overwrite" value="1" class="mt-0.5 rounded border-slate-300 text-indigo-600">
                         <span>
                             <span class="font-bold block">既存の配置を削除して完全に上書きする</span>
-                            <span class="text-[11px] text-slate-500">未チェック時は、まだ存在しない識別コードのみ追加複製します。消火器番号は複製先で再算定してください。</span>
+                            <span class="text-[11px] text-slate-500">未チェック時は、まだ存在しない識別コードのみ追加複製します。</span>
                         </span>
                     </label>
                     <div class="flex items-center justify-end space-x-2 pt-2 border-t border-slate-200">

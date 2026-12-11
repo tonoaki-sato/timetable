@@ -346,7 +346,7 @@
                         </a>
                         <a href="{{ route('timetables.goza.setup-patrol.index', $tt) }}"
                             class="flex items-center justify-between p-2 rounded-lg bg-slate-50 hover:bg-emerald-50 border border-slate-200 font-bold text-slate-800 transition">
-                            <span>🦺 設営巡回・消火器持参</span>
+                            <span>🦺 設営確認巡回</span>
                             <span>→</span>
                         </a>
                         <a href="{{ route('logistics.timeline', ['festival_edition_id' => $tt->festival_edition_id]) }}"

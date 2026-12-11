@@ -54,7 +54,6 @@ return new class extends Migration
             $table->string('booth_type', 50)->nullable()->comment('ブース形態(tent, pipe_tent, open_stall, kitchen_car, partner_building)');
             $table->foreignId('vendor_id')->nullable()->constrained('vendors')->nullOnDelete();
             $table->foreignId('goza_application_id')->nullable()->constrained('goza_applications')->nullOnDelete()->comment('ござ市申込ID');
-            $table->foreignId('extinguisher_allocation_id')->nullable()->constrained('goza_extinguisher_allocations')->nullOnDelete()->comment('消火器配布割当ID');
             $table->decimal('booth_units', 4, 1)->default(1.0)->comment('占有区画数');
             $table->string('fire_usage_type', 20)->default('none')->comment('火気区分: none/electricity_only/fire');
             $table->boolean('is_own_storefront')->default(false)->comment('自店舗前出店フラグ');
@@ -70,7 +69,6 @@ return new class extends Migration
             $table->index(['layout_map_id', 'layout_area_id', 'display_order', 'code'], 'layout_items_map_area_order_code_idx');
             $table->index(['vendor_id', 'item_type', 'code']);
             $table->index('goza_application_id');
-            $table->index('extinguisher_allocation_id');
         });
 
         // 4. 現場配置アイテムの使用資機材（マスター資機材との紐づけ・非ござ市ブースおよび現場設備）

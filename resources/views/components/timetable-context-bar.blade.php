@@ -1,8 +1,6 @@
 @if($timetable)
 @php
     $tabs = $subTabs();
-    $alertSummary = isset($placementAlertSummary) ? $placementAlertSummary() : null;
-    $alertTotal = (int) ($alertSummary['total'] ?? 0);
 @endphp
 <div class="space-y-2 print:hidden">
     @if($tabs !== [])
@@ -16,32 +14,9 @@
                         class="px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition flex items-center space-x-1 {{ $active === $tab['key'] ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}">
                         <span>{{ $tab['icon'] }}</span>
                         <span>{{ $tab['label'] }}</span>
-                        @if($tab['key'] === 'goza-extinguishers' && $alertSummary !== null)
-                            <span data-placement-alert-count
-                                class="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold font-mono {{ $active === $tab['key'] ? 'bg-white/25 text-white' : 'bg-red-100 text-red-700' }} {{ $alertTotal > 0 ? '' : 'hidden' }}">{{ $alertTotal }}</span>
-                        @endif
                     </a>
                 @endforeach
             </div>
-
-            @if($alertSummary !== null)
-            <div class="flex items-center gap-2 shrink-0">
-                <a href="{{ route('timetables.goza.extinguishers.index', $timetable) }}"
-                    data-placement-alert-badge
-                    data-total="{{ $alertTotal }}"
-                    data-avoid-count="{{ $alertSummary['avoid_count'] }}"
-                    data-screen-warning-count="{{ $alertSummary['screen_warning_count'] }}"
-                    data-prefer-unmet-count="{{ $alertSummary['prefer_unmet_count'] }}"
-                    title="相性NG・三方幕不足・優先隣接未達の配置制約件数"
-                    class="px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition inline-flex items-center space-x-1 border {{ $alertTotal > 0 ? 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100' : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' }}">
-                    @if($alertTotal > 0)
-                        <span>⚠️ 制約 {{ $alertTotal }}件</span>
-                    @else
-                        <span>✓ 制約OK</span>
-                    @endif
-                </a>
-            </div>
-            @endif
         </nav>
     @endif
 

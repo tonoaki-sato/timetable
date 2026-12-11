@@ -91,7 +91,7 @@ class FestivalEditionEquipmentService
     }
 
     /**
-     * 自動算定値（ござ市＋現場配置＋配置図＋消火器）を年次必要数量へ一括反映
+     * 自動算定値（ござ市＋現場配置＋配置図）を年次必要数量へ一括反映
      */
     public function syncAutoRequirements(FestivalEdition $edition, ?int $userId = null): int
     {
