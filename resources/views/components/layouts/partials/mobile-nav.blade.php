@@ -184,7 +184,7 @@ $currentUri = request()->getRequestUri();
                     @if($selectedTimetable)
                     <a href="{{ route('timetables.layouts.index', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">🗺️</span>
-                        <span class="font-bold truncate">会場配置・消火器</span>
+                        <span class="font-bold truncate">会場配置</span>
                     </a>
                     <a href="{{ route('timetables.site-maps.editor', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">🎨</span>

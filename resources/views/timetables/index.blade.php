@@ -224,11 +224,6 @@
                                                         <div class="px-2 py-1 text-[10px] font-bold text-orange-700 uppercase tracking-wider bg-orange-50 rounded-lg">
                                                             🎪 ござ市当日
                                                         </div>
-                                                        <a href="{{ route('timetables.goza.extinguishers.index', $timetable) }}"
-                                                            class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
-                                                            <span>🧯</span>
-                                                            <span class="font-medium truncate">消火器算定・区画</span>
-                                                        </a>
                                                         <a href="{{ route('timetables.goza.checkin.index', $timetable) }}"
                                                             class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
                                                             <span>📋</span>
@@ -237,7 +232,7 @@
                                                         <a href="{{ route('timetables.goza.setup-patrol.index', $timetable) }}"
                                                             class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
                                                             <span>🦺</span>
-                                                            <span class="font-medium truncate">設営巡回・消火器</span>
+                                                            <span class="font-medium truncate">設営確認巡回</span>
                                                         </a>
                                                         <a href="{{ route('timetables.goza.incidents.index', $timetable) }}"
                                                             class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">

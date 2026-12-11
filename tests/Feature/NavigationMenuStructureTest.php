@@ -116,7 +116,8 @@ class NavigationMenuStructureTest extends TestCase
         $this->assertStringContainsString(route('goza.applications.index'), $sidebarHtml);
         $this->assertStringContainsString('申込・審査', $sidebarHtml);
         $this->assertStringContainsString(route('timetables.layouts.index', $this->timetable), $sidebarHtml);
-        $this->assertStringContainsString('会場配置・消火器', $sidebarHtml);
+        $this->assertStringContainsString('会場配置', $sidebarHtml);
+        $this->assertStringNotContainsString('会場配置・消火器', $sidebarHtml);
         $this->assertStringContainsString(route('timetables.site-maps.editor', $this->timetable), $sidebarHtml);
         $this->assertStringContainsString('会場図面エディタ', $sidebarHtml);
         $this->assertStringContainsString(route('timetables.goza.checkin.index', $this->timetable), $sidebarHtml);
@@ -129,7 +130,6 @@ class NavigationMenuStructureTest extends TestCase
         $this->assertStringNotContainsString(route('goza.applications.import'), $sidebarHtml);
         $this->assertStringNotContainsString(route('goza.settlement.index'), $sidebarHtml);
         $this->assertStringNotContainsString(route('goza.pricing.index'), $sidebarHtml);
-        $this->assertStringNotContainsString(route('timetables.goza.extinguishers.index', $this->timetable), $sidebarHtml);
         $this->assertStringNotContainsString(route('timetables.goza.setup-patrol.index', $this->timetable), $sidebarHtml);
         $this->assertStringNotContainsString(route('timetables.goza.incidents.index', $this->timetable), $sidebarHtml);
 
@@ -307,7 +307,6 @@ class NavigationMenuStructureTest extends TestCase
             route('layout-areas.index'),
             route('timetables.print-assignments', $this->timetable),
             route('timetables.cone-maps.editor', $this->timetable),
-            route('timetables.goza.extinguishers.index', $this->timetable),
             route('timetables.goza.checkin.index', $this->timetable),
             route('timetables.goza.setup-patrol.index', $this->timetable),
             route('timetables.goza.incidents.index', $this->timetable),
@@ -345,9 +344,13 @@ class NavigationMenuStructureTest extends TestCase
         $response->assertSee('タスク・担当班');
         $response->assertSee('人員配置');
         $response->assertSee('搬入出管理');
-        $response->assertDontSee('会場配置・消火器');
-        $response->assertDontSee('会場図面エディタ');
-        $response->assertDontSee('当日受付・巡回・事案');
+
+        preg_match('/<aside id="app-sidebar".*?<\/aside>/s', $response->getContent(), $sidebarMatches);
+        $this->assertNotEmpty($sidebarMatches);
+        $sidebarHtml = $sidebarMatches[0];
+        $this->assertStringNotContainsString('会場配置', $sidebarHtml);
+        $this->assertStringNotContainsString('会場図面エディタ', $sidebarHtml);
+        $this->assertStringNotContainsString('当日受付・巡回・事案', $sidebarHtml);
 
         $response->assertSee('cursor-not-allowed');
         $response->assertSee('運行日程の登録が必要です');

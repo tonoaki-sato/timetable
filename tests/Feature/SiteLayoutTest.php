@@ -167,7 +167,7 @@ class SiteLayoutTest extends TestCase
         $response->assertSee($this->timetable->name.' 配置一覧・集計');
         $response->assertSee('ござ市、インフラ設備などの配置集計とブース・設備一覧を管理します');
         $response->assertSee('区分別・エリア別サマリー（クリックで展開・一覧絞り込み）');
-        $response->assertSee('消火器算定・制約');
+        $response->assertDontSee('消火器算定・制約');
         $response->assertSee('id="btnOpenCreateItemModal"', false);
         $response->assertDontSee('<span>出展・出店者マスター</span>', false);
         $response->assertDontSee('v1.0');
@@ -214,7 +214,7 @@ class SiteLayoutTest extends TestCase
         $response->assertSee('新規配置追加');
         $response->assertSee('hover:bg-indigo-600 hover:text-white hover:border-indigo-600', false);
         $response->assertDontSee('配置計画に戻る');
-        $response->assertSee('消火器算定・制約');
+        $response->assertDontSee('消火器算定・制約');
         $response->assertSee('配置一覧（全4件）');
         $response->assertSee('A99');
         $response->assertSee('B99');

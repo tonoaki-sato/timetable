@@ -108,9 +108,6 @@ export function createInspector(ctx, deps) {
                 span.textContent = text;
                 inspLedgerFlags.appendChild(span);
             };
-            if (meta.extinguisher_code) {
-                addFlag(`🧯 ${meta.extinguisher_code}`, 'bg-red-50 text-red-700 border-red-200');
-            }
             if (meta.fire_usage_type === 'fire') {
                 addFlag('🔥 火気使用', 'bg-rose-50 text-rose-700 border-rose-200');
             } else if (meta.fire_usage_type === 'electricity_only') {

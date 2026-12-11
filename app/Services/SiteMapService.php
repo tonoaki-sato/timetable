@@ -93,7 +93,6 @@ class SiteMapService
                 'fire_usage_type' => (string) ($item->fire_usage_type ?? 'none'),
                 'is_own_storefront' => (bool) $item->is_own_storefront,
                 'has_in_store_handwash' => (bool) $item->has_in_store_handwash,
-                'extinguisher_code' => $item->extinguisherAllocation?->extinguisher_code,
                 'consultation_memo' => $item->gozaApplication?->consultation_memo,
                 'default_shape_type' => $defaults['shape_type'],
                 'default_color_theme' => $defaults['color_theme'],

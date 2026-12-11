@@ -134,14 +134,6 @@
                     </span>
                     <span class="text-[10px] text-slate-400 shrink-0 ml-1">↗</span>
                 </a>
-                <a href="{{ route('timetables.goza.reports.fire-department-pdf', $timetable) }}" target="_blank"
-                    class="flex items-center justify-between p-2 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group text-xs">
-                    <span class="font-bold text-slate-800 group-hover:text-indigo-700 flex items-center space-x-1.5 truncate">
-                        <span>🚒</span>
-                        <span class="truncate">消防署提出 PDF</span>
-                    </span>
-                    <span class="text-[10px] text-slate-400 shrink-0 ml-1">↗</span>
-                </a>
             </div>
         </div>
     </div>

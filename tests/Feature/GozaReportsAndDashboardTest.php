@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Actions\Goza\DownloadGozaFireDepartmentPdfAction;
 use App\Actions\Goza\DownloadGozaHealthCenterPdfAction;
 use App\Actions\Goza\DownloadGozaPermitsPdfAction;
 use App\Actions\Goza\DownloadGozaReceptionLedgerPdfAction;
@@ -20,7 +19,6 @@ use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
-use App\Models\GozaExtinguisherAllocation;
 use App\Models\GozaRentalItem;
 use App\Models\LayoutArea;
 use App\Models\LayoutItem;
@@ -106,11 +104,6 @@ class GozaReportsAndDashboardTest extends TestCase
             'subtotal_fee' => 4000,
         ]);
 
-        $ext = GozaExtinguisherAllocation::factory()->create([
-            'timetable_id' => $this->timetable->id,
-            'extinguisher_code' => 'EX-01',
-        ]);
-
         LayoutItem::create([
             'layout_map_id' => $map->id,
             'layout_area_id' => $area->id,
@@ -118,7 +111,6 @@ class GozaReportsAndDashboardTest extends TestCase
             'code' => 'A01',
             'vendor_id' => $vendor->id,
             'goza_application_id' => $app->id,
-            'extinguisher_allocation_id' => $ext->id,
             'status' => LayoutItemStatus::Confirmed,
             'category' => BoothCategory::GozaOutdoorCooking->value,
             'booth_type' => BoothType::Tent->value,
@@ -143,12 +135,11 @@ class GozaReportsAndDashboardTest extends TestCase
         ]);
     }
 
-    public function test_all_four_goza_pdfs_generate_valid_pdf_with_preserved_page_margins(): void
+    public function test_all_three_goza_pdfs_generate_valid_pdf_with_preserved_page_margins(): void
     {
         $routes = [
             route('timetables.goza.reports.permits-pdf', $this->timetable),
             route('timetables.goza.reports.health-center-pdf', $this->timetable),
-            route('timetables.goza.reports.fire-department-pdf', $this->timetable),
             route('timetables.goza.reports.reception-ledger-pdf', $this->timetable),
         ];
 
@@ -163,7 +154,6 @@ class GozaReportsAndDashboardTest extends TestCase
         $dompdfs = [
             app(DownloadGozaPermitsPdfAction::class)->renderDompdf($this->timetable),
             app(DownloadGozaHealthCenterPdfAction::class)->renderDompdf($this->timetable, true),
-            app(DownloadGozaFireDepartmentPdfAction::class)->renderDompdf($this->timetable),
             app(DownloadGozaReceptionLedgerPdfAction::class)->renderDompdf($this->timetable, true),
         ];
 
@@ -208,7 +198,8 @@ class GozaReportsAndDashboardTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('ござ市 募集・出店・資機材状況');
         $response->assertSee('2');
-        $response->assertSee('1本');
+        $response->assertSee('レンタル発注:');
+        $response->assertDontSee('消火器最大');
         $this->assertStringNotContainsString('rose-', $response->getContent());
         $response->assertDontSee('不足 1品目');
         $response->assertDontSee('要購入');

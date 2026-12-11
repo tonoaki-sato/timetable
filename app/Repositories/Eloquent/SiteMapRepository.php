@@ -164,7 +164,6 @@ class SiteMapRepository implements SiteMapRepositoryInterface
             ->with([
                 'layoutItem.area',
                 'layoutItem.vendor',
-                'layoutItem.extinguisherAllocation',
                 'layoutItem.gozaApplication.equipments.rentalItem.equipment',
             ])
             ->orderBy('z_index', 'asc')
@@ -198,7 +197,6 @@ class SiteMapRepository implements SiteMapRepositoryInterface
         return $placement->load([
             'layoutItem.area',
             'layoutItem.vendor',
-            'layoutItem.extinguisherAllocation',
             'layoutItem.gozaApplication.equipments.rentalItem.equipment',
         ]);
     }
@@ -228,7 +226,6 @@ class SiteMapRepository implements SiteMapRepositoryInterface
                 'vendor.relations',
                 'vendor.inverseRelations',
                 'area',
-                'extinguisherAllocation',
                 'gozaApplication',
             ])
             ->orderBy('layout_items.display_order', 'asc')

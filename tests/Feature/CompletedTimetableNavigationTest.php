@@ -11,7 +11,6 @@ use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
-use App\Models\GozaExtinguisherAllocation;
 use App\Models\GozaIncident;
 use App\Models\Lane;
 use App\Models\LayoutArea;
@@ -129,10 +128,6 @@ class CompletedTimetableNavigationTest extends TestCase
             'status' => 'approved',
         ]);
 
-        $extinguisher = GozaExtinguisherAllocation::factory()->create([
-            'timetable_id' => $this->completedTimetable->id,
-            'extinguisher_code' => 'EX-901',
-        ]);
         GozaDayCheckin::factory()->create([
             'goza_application_id' => $gozaApp->id,
             'timetable_id' => $this->completedTimetable->id,
@@ -153,7 +148,6 @@ class CompletedTimetableNavigationTest extends TestCase
             'booth_type' => 'tent',
             'vendor_id' => $vendor->id,
             'goza_application_id' => $gozaApp->id,
-            'extinguisher_allocation_id' => $extinguisher->id,
             'fire_usage_type' => 'none',
             'has_in_store_handwash' => false,
         ]);
@@ -221,9 +215,8 @@ class CompletedTimetableNavigationTest extends TestCase
         // 重複ポータルカード（全16画面ポータル）が削除され、主要機能へはコンテキストバーで移動できること
         $response->assertDontSee('全16画面');
         $response->assertSee(route('timetables.layouts.index', $this->completedTimetable), false);
-        $response->assertDontSee(route('timetables.goza.extinguishers.index', $this->completedTimetable), false);
 
-        // 全帳票PDF/CSVリンク（運行4種 + 図面2種 + ござ市5種）
+        // 全帳票PDF/CSVリンク（運行4種 + 図面2種 + ござ市4種）
         $expectedReportLinks = [
             route('timetables.print-matrix', $this->completedTimetable),
             route('timetables.lanes.print', $this->completedTimetable),
@@ -235,7 +228,6 @@ class CompletedTimetableNavigationTest extends TestCase
             route('timetables.goza.reports.reception-ledger-pdf', $this->completedTimetable),
             route('timetables.goza.reports.reception-ledger-csv', $this->completedTimetable),
             route('timetables.goza.reports.health-center-pdf', $this->completedTimetable),
-            route('timetables.goza.reports.fire-department-pdf', $this->completedTimetable),
         ];
         foreach ($expectedReportLinks as $url) {
             $response->assertSee($url);
@@ -283,10 +275,6 @@ class CompletedTimetableNavigationTest extends TestCase
             [
                 'url' => route('timetables.cone-maps.editor', $this->completedTimetable),
                 'active_switch_target' => route('timetables.cone-maps.editor', $this->activeTimetable),
-            ],
-            [
-                'url' => route('timetables.goza.extinguishers.index', $this->completedTimetable),
-                'active_switch_target' => route('timetables.goza.extinguishers.index', $this->activeTimetable),
             ],
             [
                 'url' => route('timetables.goza.checkin.index', $this->completedTimetable),
@@ -337,7 +325,6 @@ class CompletedTimetableNavigationTest extends TestCase
         $response->assertSee(route('timetables.layouts.index', $this->completedTimetable), false);
         $response->assertSee(route('timetables.site-maps.editor', $this->completedTimetable), false);
         $response->assertSee(route('timetables.cone-maps.editor', $this->completedTimetable), false);
-        $response->assertSee(route('timetables.goza.extinguishers.index', $this->completedTimetable), false);
         $response->assertSee(route('timetables.goza.checkin.index', $this->completedTimetable), false);
         $response->assertSee(route('timetables.goza.setup-patrol.index', $this->completedTimetable), false);
         $response->assertSee(route('timetables.goza.incidents.index', $this->completedTimetable), false);

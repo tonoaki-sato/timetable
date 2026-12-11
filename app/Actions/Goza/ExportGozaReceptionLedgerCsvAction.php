@@ -50,7 +50,6 @@ class ExportGozaReceptionLedgerCsvAction
                 '基本ゴミ袋交付状態',
                 '追加ゴミ袋売上',
                 '貸出備品明細',
-                '消火器番号',
                 '備考',
             ]);
 
@@ -58,7 +57,6 @@ class ExportGozaReceptionLedgerCsvAction
                 /** @var GozaApplication $app */
                 $app = $row['application'];
                 $ci = $row['checkin'];
-                $extCodes = $app->layoutItems->map(fn ($i) => $i->extinguisherAllocation?->extinguisher_code)->filter()->unique()->implode(', ');
                 $handoverText = collect($row['handovers'])
                     ->map(static fn (array $h): string => sprintf('%s×%d%s(引%d/返%d)', $h['name'], $h['requested_qty'], $h['unit_label'], $h['delivered_qty'], $h['returned_qty']))
                     ->implode(' / ');
@@ -80,7 +78,6 @@ class ExportGozaReceptionLedgerCsvAction
                     $row['bags_anywhere'] ? '済' : '未',
                     (int) ($ci?->extra_bag_sales_amount ?? 0),
                     CsvSanitizer::sanitizeForExport($handoverText),
-                    CsvSanitizer::sanitizeForExport($extCodes ?: '対象外'),
                     CsvSanitizer::sanitizeForExport($ci?->notes ?? ($app->adjustment_reason ?? '')),
                 ]);
             }

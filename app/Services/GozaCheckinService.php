@@ -4,19 +4,16 @@ namespace App\Services;
 
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaAttendanceStatus;
-use App\Enums\Goza\GozaExtinguisherStatus;
 use App\Enums\LayoutItemType;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
 use App\Models\GozaDayEquipmentHandover;
-use App\Models\GozaExtinguisherAllocation;
 use App\Models\GozaPricingSetting;
 use App\Models\LayoutItem;
 use App\Models\LayoutMap;
 use App\Models\Timetable;
 use Illuminate\Support\Facades\DB;
-use InvalidArgumentException;
 
 class GozaCheckinService
 {
@@ -77,7 +74,7 @@ class GozaCheckinService
                 },
                 'dayCheckins.timetable',
                 'layoutItems' => function ($lq) use ($mapIds): void {
-                    $lq->whereIn('layout_map_id', $mapIds)->with(['area', 'extinguisherAllocation'])->orderBy('code');
+                    $lq->whereIn('layout_map_id', $mapIds)->with(['area'])->orderBy('code');
                 },
             ])
             ->orderBy('application_code')
@@ -412,11 +409,10 @@ class GozaCheckinService
     }
 
     /**
-     * 設営確認（10:00〜11:00）および消火器ブース持参配布・回収（17:00〜）巡回用データを取得
+     * 設営確認（10:00〜11:00）巡回用データを取得
      *
      * @return array{
      *   patrol_booths: array<int, array<string, mixed>>,
-     *   extinguisher_tasks: array<int, array<string, mixed>>,
      *   summary: array<string, int>
      * }
      */
@@ -429,7 +425,7 @@ class GozaCheckinService
             : LayoutItem::query()
                 ->whereIn('layout_map_id', $mapIds)
                 ->where('item_type', LayoutItemType::Booth->value)
-                ->with(['area', 'vendor', 'gozaApplication', 'extinguisherAllocation'])
+                ->with(['area', 'vendor', 'gozaApplication'])
                 ->orderBy('code')
                 ->get();
 
@@ -482,70 +478,18 @@ class GozaCheckinService
 
         usort($patrolBooths, static fn (array $a, array $b): int => strcmp($a['primary_code'], $b['primary_code']));
 
-        // 消火器ブース持参配布・回収タスクリスト
-        $allocations = GozaExtinguisherAllocation::query()
-            ->where('timetable_id', $timetable->id)
-            ->with(['layoutItems' => fn ($q) => $q->with(['area', 'vendor', 'gozaApplication'])->orderBy('code')])
-            ->orderBy('extinguisher_code')
-            ->get();
-
-        $extinguisherTasks = [];
-        $absentSkipCount = 0;
-
-        foreach ($allocations as $alloc) {
-            $boothStates = [];
-            $attendingCount = 0;
-            $absentCount = 0;
-
-            foreach ($alloc->layoutItems as $item) {
-                $checkin = $item->goza_application_id ? $checkinsByAppId->get($item->goza_application_id) : null;
-                $attValue = $checkin?->attendance_status ?? GozaAttendanceStatus::Expected->value;
-                $attEnum = GozaAttendanceStatus::tryFrom($attValue) ?? GozaAttendanceStatus::Expected;
-                $isAbsent = $attEnum->isAbsent();
-
-                if ($isAbsent) {
-                    $absentCount++;
-                } else {
-                    $attendingCount++;
-                }
-
-                $boothStates[] = [
-                    'item' => $item,
-                    'attendance_enum' => $attEnum,
-                    'is_absent' => $isAbsent,
-                ];
-            }
-
-            if ($alloc->layoutItems->isNotEmpty() && $attendingCount === 0) {
-                $deliveryState = 'absent_skip';
-                $deliveryLabel = '欠席のため持参不要';
-                $absentSkipCount++;
-            } elseif ($absentCount > 0 && $attendingCount > 0) {
-                $deliveryState = 'single_attending';
-                $deliveryLabel = '片方欠席・出席ブースへ1本持参';
-            } else {
-                $deliveryState = 'normal';
-                $deliveryLabel = '通常持参配布対象';
-            }
-
-            $extinguisherTasks[] = [
-                'allocation' => $alloc,
-                'booth_states' => $boothStates,
-                'delivery_state' => $deliveryState,
-                'delivery_label' => $deliveryLabel,
-            ];
-        }
+        $patrolTotal = count($patrolBooths);
+        $patrolCompleted = collect($patrolBooths)->filter(fn (array $r): bool => $r['is_completed'])->count();
+        $patrolAbsent = collect($patrolBooths)->filter(fn (array $r): bool => $r['is_absent'])->count();
+        $patrolIncomplete = collect($patrolBooths)->filter(fn (array $r): bool => ! $r['is_completed'] && ! $r['is_absent'])->count();
 
         return [
             'patrol_booths' => $patrolBooths,
-            'extinguisher_tasks' => $extinguisherTasks,
             'summary' => [
-                'patrol_total' => count($patrolBooths),
-                'patrol_completed' => collect($patrolBooths)->filter(fn (array $r): bool => $r['is_completed'])->count(),
-                'extinguisher_total' => $allocations->count(),
-                'extinguisher_distributed' => $allocations->whereIn('distribution_status', [GozaExtinguisherStatus::Distributed->value, GozaExtinguisherStatus::Collected->value])->count(),
-                'extinguisher_collected' => $allocations->where('distribution_status', GozaExtinguisherStatus::Collected->value)->count(),
-                'extinguisher_absent_skip' => $absentSkipCount,
+                'patrol_total' => $patrolTotal,
+                'patrol_completed' => $patrolCompleted,
+                'patrol_incomplete' => $patrolIncomplete,
+                'patrol_absent' => $patrolAbsent,
             ],
         ];
     }
@@ -585,37 +529,6 @@ class GozaCheckinService
     }
 
     /**
-     * 消火器配布・回収更新後のJSONペイロードを構築
-     *
-     * @return array{extinguisher: array<string, mixed>, summary: array<string, int>}
-     */
-    public function buildExtinguisherJsonPayload(Timetable $timetable, GozaExtinguisherAllocation $allocation): array
-    {
-        $data = $this->getSetupPatrolData($timetable);
-        $matched = collect($data['extinguisher_tasks'])->first(
-            static fn (array $t): bool => $t['allocation']->id === $allocation->id
-        );
-
-        /** @var GozaExtinguisherAllocation $alloc */
-        $alloc = $matched ? $matched['allocation'] : $allocation;
-
-        return [
-            'extinguisher' => [
-                'id' => $alloc->id,
-                'extinguisher_code' => $alloc->extinguisher_code,
-                'distribution_status' => (string) $alloc->distribution_status,
-                'distribution_label' => $alloc->distribution_status_enum->label(),
-                'distribution_badge_classes' => $alloc->distribution_status_enum->badgeClasses(),
-                'distributed_at' => $alloc->distributed_at?->format('H:i'),
-                'collected_at' => $alloc->collected_at?->format('H:i'),
-                'delivery_state' => $matched ? (string) $matched['delivery_state'] : 'normal',
-                'delivery_label' => $matched ? (string) $matched['delivery_label'] : '通常持参配布対象',
-            ],
-            'summary' => $data['summary'],
-        ];
-    }
-
-    /**
      * 設営確認（10:00〜11:00）チェック項目を記録
      *
      * @param  array<string, mixed>  $data
@@ -639,40 +552,6 @@ class GozaCheckinService
                 'permit_displayed' => (bool) ($data['permit_displayed'] ?? false),
             ]
         );
-    }
-
-    /**
-     * 消火器ブース持参配布・回収ステータスを更新
-     */
-    public function updateExtinguisherDistribution(
-        Timetable $timetable,
-        GozaExtinguisherAllocation $allocation,
-        string $action,
-    ): GozaExtinguisherAllocation {
-        if ($allocation->timetable_id !== $timetable->id) {
-            throw new InvalidArgumentException('対象運行日の消火器割当ではありません。');
-        }
-
-        if ($action === 'distribute') {
-            $allocation->update([
-                'distribution_status' => GozaExtinguisherStatus::Distributed->value,
-                'distributed_at' => $allocation->distributed_at ?? now(),
-            ]);
-        } elseif ($action === 'collect') {
-            $allocation->update([
-                'distribution_status' => GozaExtinguisherStatus::Collected->value,
-                'distributed_at' => $allocation->distributed_at ?? now(),
-                'collected_at' => $allocation->collected_at ?? now(),
-            ]);
-        } elseif ($action === 'reset') {
-            $allocation->update([
-                'distribution_status' => GozaExtinguisherStatus::Planned->value,
-                'distributed_at' => null,
-                'collected_at' => null,
-            ]);
-        }
-
-        return $allocation->fresh();
     }
 
     /**

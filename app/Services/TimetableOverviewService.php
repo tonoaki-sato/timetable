@@ -127,7 +127,6 @@ class TimetableOverviewService
             + (int) ($timetable->getAttribute('cone_map_bars_count') ?? $timetable->coneMapBars()->count())
             + (int) ($timetable->getAttribute('cone_map_barricades_count') ?? $timetable->coneMapBarricades()->count())
             + (int) ($timetable->getAttribute('cone_map_callouts_count') ?? $timetable->coneMapCallouts()->count());
-        $gozaExtinguishersCount = (int) ($timetable->getAttribute('goza_extinguisher_allocations_count') ?? $timetable->gozaExtinguisherAllocations()->count());
         $gozaCheckinsCount = (int) ($timetable->getAttribute('goza_day_checkins_count') ?? $timetable->gozaDayCheckins()->count());
         $gozaIncidentsCount = (int) ($timetable->getAttribute('goza_incidents_count') ?? $timetable->gozaIncidents()->count());
 
@@ -161,7 +160,6 @@ class TimetableOverviewService
             layoutItemsCount: $layoutItemsCount,
             siteMapPlacementsCount: $siteMapPlacementsCount,
             coneMapObjectsCount: $coneMapObjectsCount,
-            gozaExtinguishersCount: $gozaExtinguishersCount,
             gozaCheckinsCount: $gozaCheckinsCount,
             gozaIncidentsCount: $gozaIncidentsCount,
         );

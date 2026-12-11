@@ -200,23 +200,7 @@ return new class extends Migration
             $table->unique(['goza_application_equipment_id', 'timetable_id'], 'goza_day_equip_handover_unique');
         });
 
-        // 11. ござ市 消火器配布計画・配布回収実績（運行日単位）
-        Schema::create('goza_extinguisher_allocations', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('timetable_id')->constrained('timetables')->cascadeOnDelete();
-            $table->string('extinguisher_code', 30)->comment('消火器管理番号（EX-01等）');
-            $table->string('allocation_type', 20)->default('single')->comment('配布区分: single/shared_pair');
-            $table->string('distribution_status', 20)->default('planned')->comment('状態: planned/distributed/collected');
-            $table->dateTime('distributed_at')->nullable()->comment('設営確認時ブース持参配布時刻');
-            $table->dateTime('collected_at')->nullable()->comment('終了時回収時刻');
-            $table->text('notes')->nullable()->comment('設置・共用メモ');
-            $table->dateTime('created_at')->nullable();
-            $table->dateTime('updated_at')->nullable();
-
-            $table->unique(['timetable_id', 'extinguisher_code'], 'goza_extinguisher_timetable_code_unique');
-        });
-
-        // 12. ござ市 当日受付・集金・ゴミ袋・設営確認
+        // 11. ござ市 当日受付・集金・ゴミ袋・設営確認
         Schema::create('goza_day_checkins', function (Blueprint $table) {
             $table->id();
             $table->foreignId('goza_application_id')->constrained('goza_applications')->cascadeOnDelete();
@@ -242,7 +226,7 @@ return new class extends Migration
             $table->unique(['goza_application_id', 'timetable_id'], 'goza_day_checkin_app_timetable_unique');
         });
 
-        // 13. ござ市 開催中ルール違反・インシデント記録
+        // 12. ござ市 開催中ルール違反・インシデント記録
         Schema::create('goza_incidents', function (Blueprint $table) {
             $table->id();
             $table->foreignId('goza_application_id')->constrained('goza_applications')->cascadeOnDelete();
@@ -266,7 +250,6 @@ return new class extends Migration
     {
         Schema::dropIfExists('goza_incidents');
         Schema::dropIfExists('goza_day_checkins');
-        Schema::dropIfExists('goza_extinguisher_allocations');
         Schema::dropIfExists('goza_day_equipment_handovers');
         Schema::dropIfExists('goza_application_equipments');
         Schema::dropIfExists('goza_application_lines');

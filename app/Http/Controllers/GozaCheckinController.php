@@ -5,11 +5,9 @@ namespace App\Http\Controllers;
 use App\Enums\Goza\GozaAttendanceStatus;
 use App\Http\Requests\Goza\UpdateGozaCheckinRequest;
 use App\Http\Requests\Goza\UpdateGozaEquipmentHandoverRequest;
-use App\Http\Requests\Goza\UpdateGozaExtinguisherDistributionRequest;
 use App\Http\Requests\Goza\UpdateGozaSetupCheckRequest;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
-use App\Models\GozaExtinguisherAllocation;
 use App\Models\Timetable;
 use App\Services\GozaCheckinService;
 use Illuminate\Http\JsonResponse;
@@ -75,7 +73,7 @@ class GozaCheckinController extends Controller
     }
 
     /**
-     * 動線2: 設営確認（10:00〜11:00）＆ 消火器ブース持参配布・回収（17:00〜）巡回画面
+     * 動線2: 設営確認（10:00〜11:00）巡回画面
      */
     public function setupPatrol(Timetable $timetable): View
     {
@@ -86,7 +84,6 @@ class GozaCheckinController extends Controller
         return view('goza.checkin.setup_patrol', [
             'timetable' => $timetable,
             'patrolBooths' => $data['patrol_booths'],
-            'extinguisherTasks' => $data['extinguisher_tasks'],
             'summary' => $data['summary'],
         ]);
     }
@@ -102,30 +99,6 @@ class GozaCheckinController extends Controller
 
         return response()->json([
             'message' => "「{$vendorName}」の設営確認チェックを更新しました。",
-            ...$payload,
-        ]);
-    }
-
-    /**
-     * 設営巡回時の消火器ブース持参配布・回収状態を更新
-     */
-    public function updateExtinguisherDistribution(
-        UpdateGozaExtinguisherDistributionRequest $request,
-        Timetable $timetable,
-        GozaExtinguisherAllocation $gozaExtinguisherAllocation,
-    ): JsonResponse {
-        $action = (string) $request->validated('action');
-        $updated = $this->checkinService->updateExtinguisherDistribution($timetable, $gozaExtinguisherAllocation, $action);
-
-        $actionLabel = match ($action) {
-            'distribute' => 'ブースへ持参配布完了（時刻記録）',
-            'collect' => '回収完了（時刻記録）',
-            default => '配布予定へリセット',
-        };
-        $payload = $this->checkinService->buildExtinguisherJsonPayload($timetable, $updated);
-
-        return response()->json([
-            'message' => "消火器 {$updated->extinguisher_code} を「{$actionLabel}」に更新しました。",
             ...$payload,
         ]);
     }

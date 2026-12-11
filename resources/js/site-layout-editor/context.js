@@ -165,8 +165,6 @@ export function createEditorContext(appEl) {
         btnSubmitDeleteIcon: document.getElementById('btn-submit-delete-icon'),
 
         paletteShapesGrid: document.getElementById('palette-shapes-grid'),
-        placementAlertBadge: document.querySelector('[data-placement-alert-badge]'),
-        placementAlertCount: document.querySelector('[data-placement-alert-count]'),
     };
 
     const config = {
@@ -182,15 +180,6 @@ export function createEditorContext(appEl) {
         iconStoreUrl: appEl.dataset.iconStoreUrl,
         iconBaseUrl: appEl.dataset.iconBaseUrl,
     };
-
-    const initialPlacementAlerts = dom.placementAlertBadge
-        ? {
-              total: Number.parseInt(dom.placementAlertBadge.dataset.total || '0', 10) || 0,
-              avoid_count: Number.parseInt(dom.placementAlertBadge.dataset.avoidCount || '0', 10) || 0,
-              screen_warning_count: Number.parseInt(dom.placementAlertBadge.dataset.screenWarningCount || '0', 10) || 0,
-              prefer_unmet_count: Number.parseInt(dom.placementAlertBadge.dataset.preferUnmetCount || '0', 10) || 0,
-          }
-        : null;
 
     const initialPlacements = parseJsonAttr('initial-placements-data', []);
     const iconDefsList = parseJsonAttr('icon-definitions-data', []);
@@ -241,7 +230,6 @@ export function createEditorContext(appEl) {
         inspTimer: null,
         inspDisplayTextBefore: null,
         toastTimer: null,
-        placementAlerts: initialPlacementAlerts,
     };
 
     const vbParts = config.viewboxStr.split(/\s+/).map(Number);
@@ -292,54 +280,4 @@ export function showToast(ctx, msg, undoCallback = null) {
     toastEl.classList.remove('hidden');
     clearTimeout(ctx.state.toastTimer);
     ctx.state.toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 3500);
-}
-
-/**
- * サブタブバーの配置制約アラートバッジと件数をリアルタイム更新する
- */
-export function syncPlacementAlertBadge(ctx, alerts) {
-    if (!alerts || typeof alerts !== 'object') {
-        return;
-    }
-
-    const total = Number(alerts.total || 0);
-    const avoidCount = Number(alerts.avoid_count || 0);
-    const screenWarningCount = Number(alerts.screen_warning_count || 0);
-    const preferUnmetCount = Number(alerts.prefer_unmet_count || 0);
-    const prevAvoid = ctx.state.placementAlerts?.avoid_count ?? null;
-
-    ctx.state.placementAlerts = {
-        total,
-        avoid_count: avoidCount,
-        screen_warning_count: screenWarningCount,
-        prefer_unmet_count: preferUnmetCount,
-    };
-
-    const { placementAlertBadge, placementAlertCount } = ctx.dom;
-
-    if (placementAlertBadge) {
-        placementAlertBadge.dataset.total = String(total);
-        placementAlertBadge.dataset.avoidCount = String(avoidCount);
-        placementAlertBadge.dataset.screenWarningCount = String(screenWarningCount);
-        placementAlertBadge.dataset.preferUnmetCount = String(preferUnmetCount);
-
-        const baseClasses =
-            'px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition inline-flex items-center space-x-1 border';
-        if (total > 0) {
-            placementAlertBadge.className = `${baseClasses} bg-red-50 text-red-700 border-red-200 hover:bg-red-100`;
-            placementAlertBadge.textContent = `⚠️ 制約 ${total}件`;
-        } else {
-            placementAlertBadge.className = `${baseClasses} bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100`;
-            placementAlertBadge.textContent = '✓ 制約OK';
-        }
-    }
-
-    if (placementAlertCount) {
-        placementAlertCount.textContent = String(total);
-        placementAlertCount.classList.toggle('hidden', total <= 0);
-    }
-
-    if (prevAvoid !== null && avoidCount > prevAvoid) {
-        showToast(ctx, `⚠️ 相性NGの近接制約が ${avoidCount} 件検知されました（消火器算定・制約タブで確認）`);
-    }
 }

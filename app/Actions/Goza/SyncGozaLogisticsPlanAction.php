@@ -34,7 +34,7 @@ class SyncGozaLogisticsPlanAction
     ) {}
 
     /**
-     * 実行委員会用意のござ市貸出資機材および消火器算定本数を、開催回次のござ市関連5便へ自動反映する。
+     * 実行委員会用意のござ市貸出資機材を、開催回次のござ市関連5便へ自動反映する。
      * 手動作成便（source_key = null）を保護するため、source_key 付きの5便のみを安全に更新・生成する。
      *
      * @return array{synced_equipment_count: int, operation_count: int}
@@ -61,40 +61,7 @@ class SyncGozaLogisticsPlanAction
                 'quantity' => (int) $item['total_physical_qty'],
                 'unit' => $item['stock_unit'] ?? $equipment->unit,
                 'quantity_note' => 'ござ市確定需要 '.$item['total_physical_qty'].$item['stock_unit'],
-                'is_extinguisher' => false,
             ];
-        }
-
-        $maxExtinguisher = (int) ($aggregated['summary']['max_extinguisher_count'] ?? 0);
-        if ($maxExtinguisher > 0) {
-            $extinguisherEquip = Equipment::query()
-                ->where('code', Equipment::CODE_SAFETY_EXTINGUISHER)
-                ->first()
-                ?? Equipment::query()
-                    ->where('type', 'committee')
-                    ->where(function ($q): void {
-                        $q->where('name', 'like', '%消火器%')
-                            ->orWhere('code', 'like', '%EXT%');
-                    })
-                    ->orderBy('id')
-                    ->first()
-                ?? Equipment::query()
-                    ->where(function ($q): void {
-                        $q->where('name', 'like', '%消火器%')
-                            ->orWhere('code', 'like', '%EXT%');
-                    })
-                    ->orderBy('id')
-                    ->first();
-
-            if ($extinguisherEquip) {
-                $targets[] = [
-                    'equipment' => $extinguisherEquip,
-                    'quantity' => $maxExtinguisher,
-                    'unit' => $extinguisherEquip->unit ?? '本',
-                    'quantity_note' => "消火器4ルール算定（設営確認10:00持参配布・17:00回収）{$maxExtinguisher}本",
-                    'is_extinguisher' => true,
-                ];
-            }
         }
 
         return DB::transaction(function () use ($edition, $targets, $dates, $stagingLocation, $defaultStorageLocation, $gozaLane): array {
@@ -127,7 +94,7 @@ class SyncGozaLogisticsPlanAction
                     'source_key' => 'goza_day1_morning',
                     'day_phase' => LogisticsDayPhase::Day1Morning->value,
                     'operation_type' => LogisticsOperationType::Move->value,
-                    'title' => 'ござ市資材・消火器 1日目朝 本陣展開',
+                    'title' => 'ござ市資材 1日目朝 本陣展開',
                     'target_date' => $dates['day1'],
                     'start_time' => '07:30',
                     'end_time' => '08:45',
@@ -135,14 +102,14 @@ class SyncGozaLogisticsPlanAction
                     'from_location' => $stagingName,
                     'to_location_id' => null,
                     'to_location' => 'ござ市本陣受渡場所',
-                    'notes' => self::AUTO_NOTE_PREFIX.' 9:00受付開始前の受渡展開（消火器は10:00〜11:00巡回時に配布）',
+                    'notes' => self::AUTO_NOTE_PREFIX.' 9:00受付開始前の受渡展開',
                     'display_order' => 50,
                 ],
                 [
                     'source_key' => 'goza_day1_evening',
                     'day_phase' => LogisticsDayPhase::Day1Evening->value,
                     'operation_type' => LogisticsOperationType::NightStorage->value,
-                    'title' => 'ござ市資材・消火器 1日目終了 夜間保管回収',
+                    'title' => 'ござ市資材 1日目終了 夜間保管回収',
                     'target_date' => $dates['day1'],
                     'start_time' => '17:00',
                     'end_time' => '18:30',
@@ -157,7 +124,7 @@ class SyncGozaLogisticsPlanAction
                     'source_key' => 'goza_day2_morning',
                     'day_phase' => LogisticsDayPhase::Day2Morning->value,
                     'operation_type' => LogisticsOperationType::Move->value,
-                    'title' => 'ござ市資材・消火器 2日目朝 本陣再展開',
+                    'title' => 'ござ市資材 2日目朝 本陣再展開',
                     'target_date' => $dates['day2'],
                     'start_time' => '07:30',
                     'end_time' => '08:45',
@@ -165,14 +132,14 @@ class SyncGozaLogisticsPlanAction
                     'from_location' => $stagingName,
                     'to_location_id' => null,
                     'to_location' => 'ござ市本陣受渡場所',
-                    'notes' => self::AUTO_NOTE_PREFIX.' 2日目朝の本陣再貸出準備（消火器は10:00〜11:00巡回配布）',
+                    'notes' => self::AUTO_NOTE_PREFIX.' 2日目朝の本陣再貸出準備',
                     'display_order' => 100,
                 ],
                 [
                     'source_key' => 'goza_day2_evening',
                     'day_phase' => LogisticsDayPhase::Day2Evening->value,
                     'operation_type' => LogisticsOperationType::ReturnStorage->value,
-                    'title' => "ござ市資材・消火器 2日目終了 最終回収格納（→ {$storageName}）",
+                    'title' => "ござ市資材 2日目終了 最終回収格納（→ {$storageName}）",
                     'target_date' => $dates['day2'],
                     'start_time' => '17:00',
                     'end_time' => '18:30',

@@ -90,7 +90,7 @@ class EquipmentRequirementController extends Controller
     }
 
     /**
-     * 自動算定値（ござ市＋現場配置＋配置図＋消火器）を年次必要数量へ反映
+     * 自動算定値（ござ市＋現場配置＋配置図）を年次必要数量へ反映
      */
     public function syncAuto(Request $request): RedirectResponse
     {

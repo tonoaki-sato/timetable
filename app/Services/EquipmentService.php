@@ -156,7 +156,7 @@ class EquipmentService
     {
         if (in_array((string) $equipment->code, Equipment::systemCalculationCodes(), true)) {
             throw ValidationException::withMessages([
-                'equipment' => ['カラーコーン配置図・消火器算定と連動する標準資機材のため削除できません。'],
+                'equipment' => ['カラーコーン配置図と連動する標準資機材のため削除できません。'],
             ]);
         }
 

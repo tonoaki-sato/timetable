@@ -45,7 +45,7 @@ class DownloadGozaPermitsPdfAction
                 ->whereIn('layout_map_id', $mapIds)
                 ->where('item_type', LayoutItemType::Booth->value)
                 ->whereHas('gozaApplication', fn ($q) => $q->where('status', GozaApplicationStatus::Approved->value))
-                ->with(['area', 'vendor', 'gozaApplication.lines', 'extinguisherAllocation'])
+                ->with(['area', 'vendor', 'gozaApplication.lines'])
                 ->orderBy('code')
                 ->get();
 

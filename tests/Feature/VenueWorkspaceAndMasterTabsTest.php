@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Enums\BoothCategory;
 use App\Enums\BoothType;
-use App\Enums\Goza\GozaVendorRelationType;
 use App\Enums\LayoutItemStatus;
 use App\Enums\LayoutItemType;
 use App\Models\FestivalEdition;
@@ -15,7 +14,6 @@ use App\Models\SiteBaseMap;
 use App\Models\Timetable;
 use App\Models\User;
 use App\Models\Vendor;
-use App\Models\VendorRelation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -65,15 +63,13 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
         ]);
     }
 
-    public function test_venue_five_tabs_and_ok_alert_badge_render_on_all_venue_screens(): void
+    public function test_venue_tabs_render_cleanly_without_extinguisher_or_alert_badge(): void
     {
         $layoutsGroupRoutes = [
             route('timetables.layouts.index', $this->timetable),
-            route('timetables.goza.extinguishers.index', $this->timetable),
         ];
         $layoutsTabLabels = [
             '配置一覧・集計',
-            '消火器算定・制約',
         ];
 
         $mapsGroupRoutes = [
@@ -97,12 +93,9 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
                     $response->assertSee($label);
                 }
 
-                $response->assertSee('data-placement-alert-badge', false);
-                if ($tabLabels === $layoutsTabLabels) {
-                    $response->assertSee('data-placement-alert-count', false);
-                }
-                $response->assertSee('✓ 制約OK');
-                $response->assertSee('bg-emerald-50', false);
+                $response->assertDontSee('消火器算定・制約');
+                $response->assertDontSee('data-placement-alert-badge', false);
+                $response->assertDontSee('data-placement-alert-count', false);
                 $this->assertStringNotContainsString('rose-', $response->getContent());
             }
         }
@@ -136,31 +129,22 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
             $subNavHtml = $navMatches[0];
 
             $this->assertStringContainsString('当日受付・集金', $subNavHtml);
-            $this->assertStringContainsString('設営巡回・消火器', $subNavHtml);
+            $this->assertStringContainsString('設営確認巡回', $subNavHtml);
             $this->assertStringContainsString('インシデント記録', $subNavHtml);
             $this->assertStringNotContainsString('消火器算定・制約', $subNavHtml);
             $this->assertStringNotContainsString('data-placement-alert-badge', $subNavHtml);
         }
     }
 
-    public function test_placement_mutations_return_live_alert_summary_and_detect_cad_proximity(): void
+    public function test_placement_mutations_succeed_without_placement_alerts(): void
     {
         $layoutMap = LayoutMap::create([
             'timetable_id' => $this->timetable->id,
             'name' => '配置図',
         ]);
         $areaNorth = LayoutArea::create(['name' => '北エリア', 'display_order' => 1, 'is_active' => true]);
-        $areaSouth = LayoutArea::create(['name' => '南エリア', 'display_order' => 2, 'is_active' => true]);
 
         $vendorA = Vendor::factory()->create(['name' => '出店者A']);
-        $vendorB = Vendor::factory()->create(['name' => '出店者B']);
-        VendorRelation::create([
-            'vendor_id' => $vendorA->id,
-            'related_vendor_id' => $vendorB->id,
-            'relation_type' => GozaVendorRelationType::Avoid->value,
-            'reason' => '煙・匂い干渉',
-        ]);
-
         $itemA = LayoutItem::create([
             'layout_map_id' => $layoutMap->id,
             'layout_area_id' => $areaNorth->id,
@@ -172,19 +156,7 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
             'booth_type' => BoothType::Tent->value,
         ]);
 
-        $itemB = LayoutItem::create([
-            'layout_map_id' => $layoutMap->id,
-            'layout_area_id' => $areaSouth->id,
-            'item_type' => LayoutItemType::Booth,
-            'code' => 'B90',
-            'vendor_id' => $vendorB->id,
-            'status' => LayoutItemStatus::Confirmed,
-            'category' => BoothCategory::GozaGeneralGoods->value,
-            'booth_type' => BoothType::Tent->value,
-        ]);
-
-        // 1. まず離して配置 (200pt超) -> avoid_count = 0
-        $storeARes = $this->actingAs($this->admin)->postJson(
+        $storeRes = $this->actingAs($this->admin)->postJson(
             route('timetables.site-maps.placements.store', $this->timetable),
             [
                 'shape_type' => 'booth_standard',
@@ -196,68 +168,36 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
                 'layout_item_id' => $itemA->id,
             ]
         );
-        $storeARes->assertCreated()
-            ->assertJsonPath('placement_alerts.avoid_count', 0);
+        $storeRes->assertCreated()->assertJsonPath('success', true);
+        $this->assertArrayNotHasKey('placement_alerts', $storeRes->json());
 
-        $storeBRes = $this->actingAs($this->admin)->postJson(
-            route('timetables.site-maps.placements.store', $this->timetable),
-            [
-                'shape_type' => 'booth_standard',
-                'display_text' => 'B90',
-                'pos_x' => 450,
-                'pos_y' => 450,
-                'width' => 20,
-                'height' => 20,
-                'layout_item_id' => $itemB->id,
-            ]
-        );
-        $storeBRes->assertCreated()
-            ->assertJsonPath('placement_alerts.avoid_count', 0);
-        $placementBId = (int) $storeBRes->json('placement.id');
+        $placementId = (int) $storeRes->json('placement.id');
 
-        // 2. 近接移動 (<= 100pt) -> avoid_count = 1
         $updateRes = $this->actingAs($this->admin)->putJson(
-            route('timetables.site-maps.placements.update', [$this->timetable, $placementBId]),
-            [
-                'pos_x' => 130,
-                'pos_y' => 120,
-            ]
+            route('timetables.site-maps.placements.update', [$this->timetable, $placementId]),
+            ['pos_x' => 130, 'pos_y' => 120]
         );
-        $updateRes->assertOk()
-            ->assertJsonPath('placement_alerts.avoid_count', 1)
-            ->assertJsonPath('placement_alerts.total', 1);
+        $updateRes->assertOk()->assertJsonPath('success', true);
+        $this->assertArrayNotHasKey('placement_alerts', $updateRes->json());
 
-        // 会場タブバーに赤バッジが表示されること（rose-* は使わない）
-        $editorRes = $this->actingAs($this->admin)->get(route('timetables.site-maps.editor', $this->timetable));
-        $editorRes->assertStatus(200)
-            ->assertSee('⚠️ 制約 1件')
-            ->assertSee('bg-red-50', false);
-        $this->assertStringNotContainsString('rose-', $editorRes->getContent());
-
-        // 3. bulkUpdate で離す -> avoid_count = 0
         $bulkRes = $this->actingAs($this->admin)->putJson(
             route('timetables.site-maps.placements.bulk-update', $this->timetable),
-            [
-                'items' => [
-                    ['id' => $placementBId, 'pos_x' => 500, 'pos_y' => 500],
-                ],
-            ]
+            ['items' => [['id' => $placementId, 'pos_x' => 500, 'pos_y' => 500]]]
         );
-        $bulkRes->assertOk()
-            ->assertJsonPath('placement_alerts.avoid_count', 0);
+        $bulkRes->assertOk()->assertJsonPath('success', true);
+        $this->assertArrayNotHasKey('placement_alerts', $bulkRes->json());
 
-        // 4. destroy & clear も placement_alerts を返却すること
         $destroyRes = $this->actingAs($this->admin)->deleteJson(
-            route('timetables.site-maps.placements.destroy', [$this->timetable, $placementBId])
+            route('timetables.site-maps.placements.destroy', [$this->timetable, $placementId])
         );
-        $destroyRes->assertOk()
-            ->assertJsonStructure(['success', 'placement_alerts' => ['total', 'avoid_count', 'screen_warning_count', 'prefer_unmet_count']]);
+        $destroyRes->assertOk()->assertJsonPath('success', true);
+        $this->assertArrayNotHasKey('placement_alerts', $destroyRes->json());
 
         $clearRes = $this->actingAs($this->admin)->postJson(
             route('timetables.site-maps.clear-placements', $this->timetable)
         );
-        $clearRes->assertOk()
-            ->assertJsonPath('placement_alerts.total', 0);
+        $clearRes->assertOk()->assertJsonPath('success', true);
+        $this->assertArrayNotHasKey('placement_alerts', $clearRes->json());
     }
 
     public function test_map_controllers_update_base_map_returns_json_only(): void

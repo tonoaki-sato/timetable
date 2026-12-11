@@ -80,7 +80,7 @@
             <div class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 text-[11px] text-slate-600">
                 <div class="space-y-0.5">
                     <div>
-                        ※ 自動算定 = <strong>ござ市確定申込分</strong>（全日程貸出） ＋ <strong>開催日ピーク最大分</strong>（非ござ市ブース・設備 ＋ カラーコーン配置図 ＋ 消火器算定）
+                        ※ 自動算定 = <strong>ござ市確定申込分</strong>（全日程貸出） ＋ <strong>開催日ピーク最大分</strong>（非ござ市ブース・設備 ＋ カラーコーン配置図）
                     </div>
                     <div class="text-slate-500">
                         確定必要数が空欄の品目は自動算定値をそのまま使用します。手入力または「自動算定を必要数量へ反映」で年次値として保存できます。
@@ -115,7 +115,7 @@
 
                     @if($canEdit)
                         <form method="POST" action="{{ route('equipments.requirements.sync-auto') }}" class="inline"
-                            data-confirm="自動算定結果（ござ市＋会場配置＋配置図＋消火器）を「{{ $selectedEdition->name }}」の必要数量へ反映しますか？&#10;（在庫数・持込数・メモは保持されます）">
+                            data-confirm="自動算定結果（ござ市＋会場配置＋配置図）を「{{ $selectedEdition->name }}」の必要数量へ反映しますか？&#10;（在庫数・持込数・メモは保持されます）">
                             @csrf
                             <input type="hidden" name="festival_edition_id" value="{{ $selectedEdition->id }}">
                             @if($onlyNeeded)
@@ -186,15 +186,14 @@
 
                 <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
                     <div class="text-[11px] font-bold text-slate-500 flex items-center justify-between">
-                        <span>消火器 / カラーコーン最大日</span>
-                        <span class="text-base">🧯</span>
+                        <span>カラーコーン最大日</span>
+                        <span class="text-base">🔺</span>
                     </div>
-                    <div class="mt-1 flex items-baseline space-x-2">
-                        <span class="text-2xl font-bold font-mono text-red-700">{{ $summary->maxExtinguisherCount }}<span class="text-xs font-normal text-slate-500 ml-0.5">本</span></span>
-                        <span class="text-slate-300">/</span>
-                        <span class="text-xl font-bold font-mono text-slate-800">{{ $summary->maxConeCount }}<span class="text-xs font-normal text-slate-500 ml-0.5">個</span></span>
+                    <div class="mt-1 flex items-baseline space-x-1">
+                        <span class="text-2xl font-bold font-mono text-slate-800">{{ $summary->maxConeCount }}</span>
+                        <span class="text-xs text-slate-500">個</span>
                     </div>
-                    <div class="mt-1 text-[10px] text-slate-500">消火器4ルール算定・配置図より自動反映</div>
+                    <div class="mt-1 text-[10px] text-slate-500">カラーコーン配置図より自動反映</div>
                 </div>
             </div>
 
@@ -603,7 +602,7 @@
                 <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-2.5 text-xs">
                     <div class="font-bold text-slate-800 flex items-center space-x-1.5">
                         <span>📐</span>
-                        <span>開催日別 自動算定サマリー（会場配置・カラーコーン配置図・消火器算定）</span>
+                        <span>開催日別 自動算定サマリー（会場配置・カラーコーン配置図）</span>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         @foreach($dailyBreakdown as $day)
@@ -615,13 +614,11 @@
                                     <div class="text-[11px] text-slate-500 mt-0.5">
                                         ブース・設備機材: <strong class="font-mono text-slate-800">{{ $day['booth_equipment_qty'] }}点</strong>
                                         ／ コーン配置: <strong class="font-mono text-slate-800">{{ $day['cone_counts']['safety_cone'] ?? 0 }}個</strong>
-                                        ／ 消火器: <strong class="font-mono text-red-700">{{ $day['extinguisher_count'] }}本</strong>
                                     </div>
                                 </div>
                                 <div class="flex items-center space-x-1.5 text-[11px] font-bold">
                                     <a href="{{ route('timetables.layouts.index', $day['timetable_id']) }}" class="px-2 py-1 rounded bg-white border border-slate-300 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">会場配置</a>
                                     <a href="{{ route('timetables.cone-maps.editor', $day['timetable_id']) }}" class="px-2 py-1 rounded bg-white border border-slate-300 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">コーン図面</a>
-                                    <a href="{{ route('timetables.goza.extinguishers.index', $day['timetable_id']) }}" class="px-2 py-1 rounded bg-white border border-slate-300 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">消火器算定</a>
                                 </div>
                             </div>
                         @endforeach

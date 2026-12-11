@@ -65,7 +65,7 @@
         <x-ui.validation-errors title="入力・連携エラーをご確認ください" />
 
         <!-- KPI サマリーカード -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
                 <div class="text-[11px] font-bold text-slate-500 flex items-center justify-between">
                     <span>出店決定 申込数</span>
@@ -101,18 +101,6 @@
                 </div>
                 <div class="mt-1 text-[10px] text-slate-500">オーバーカム発注対象（確定後発注）</div>
             </div>
-
-            <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-                <div class="text-[11px] font-bold text-slate-500 flex items-center justify-between">
-                    <span>消火器 算定必要本数</span>
-                    <span class="text-base">🧯</span>
-                </div>
-                <div class="mt-1 flex items-baseline space-x-1">
-                    <span class="text-2xl font-bold font-mono text-red-700">{{ $summary['max_extinguisher_count'] }}</span>
-                    <span class="text-xs text-slate-500">本（最大日）</span>
-                </div>
-                <div class="mt-1 text-[10px] text-slate-500">10:00〜11:00設営巡回持参配布対象</div>
-            </div>
         </div>
 
         <!-- 搬入出計画 自動反映パネル -->
@@ -122,7 +110,7 @@
                     <div class="space-y-0.5">
                         <div class="font-bold text-indigo-950 flex items-center space-x-1.5">
                             <span>🔄</span>
-                            <span>「搬入出計画」へ委員会資機材・消火器の確定数量を自動反映</span>
+                            <span>「搬入出計画」へ委員会資機材の確定数量を自動反映</span>
                         </div>
                         <p class="text-[11px] text-indigo-800">
                             前日倉庫出し（番所地下倉庫→一次集積）→1日目朝受渡→1日目夕方返却回収→2日目朝再貸出→2日目終了倉庫格納の5便を自動更新します。
@@ -265,25 +253,6 @@
                 </table>
             </div>
         </div>
-
-        <!-- 日別 消火器算定サマリー -->
-        @if(!empty($extinguisherByTimetable))
-            <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-2 text-xs">
-                <div class="font-bold text-slate-800 flex items-center space-x-1.5">
-                    <span>🧯</span>
-                    <span>開催日別 消火器算定本数（設営確認時持参配布対象）</span>
-                </div>
-                <div class="flex flex-wrap gap-2">
-                    @foreach($extinguisherByTimetable as $row)
-                        <a href="{{ route('timetables.goza.extinguishers.index', $row['timetable_id']) }}"
-                            class="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-300 transition flex items-center space-x-2">
-                            <span class="font-bold text-slate-700">{{ $row['target_date'] ? substr($row['target_date'], 5) . ' ' : '' }}{{ $row['name'] }}</span>
-                            <span class="font-mono font-bold text-red-700">{{ $row['count'] }} 本</span>
-                        </a>
-                    @endforeach
-                </div>
-            </div>
-        @endif
 
     </div>
 </x-layouts.app>

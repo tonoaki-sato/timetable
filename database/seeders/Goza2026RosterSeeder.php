@@ -13,7 +13,6 @@ use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
-use App\Models\GozaExtinguisherAllocation;
 use App\Models\GozaFeeMaster;
 use App\Models\GozaRentalItem;
 use App\Models\LayoutItem;
@@ -333,93 +332,7 @@ class Goza2026RosterSeeder extends Seeder
                 }
             }
 
-            // 2026年1日目・2日目の消火器配置計画（計34件・対象56区画）反映
-            $this->seedExtinguisherAllocations($day1Timetable, $day2Timetable);
         });
-    }
-
-    /**
-     * 2026年（第34回）1日目・2日目の消火器割当と対象コマの紐付けをシードする
-     */
-    private function seedExtinguisherAllocations(?Timetable $day1Timetable, ?Timetable $day2Timetable): void
-    {
-        $day1Plan = [
-            ['code' => 'EX-01', 'type' => 'shared_pair', 'slots' => ['A11', 'A12']],
-            ['code' => 'EX-02', 'type' => 'shared_pair', 'slots' => ['A14', 'A15']],
-            ['code' => 'EX-03', 'type' => 'single', 'slots' => ['A17']],
-            ['code' => 'EX-04', 'type' => 'single', 'slots' => ['A24']],
-            ['code' => 'EX-05', 'type' => 'shared_pair', 'slots' => ['A32', 'A33']],
-            ['code' => 'EX-06', 'type' => 'shared_pair', 'slots' => ['A34', 'A35']],
-            ['code' => 'EX-07', 'type' => 'shared_pair', 'slots' => ['A40', 'A41']],
-            ['code' => 'EX-08', 'type' => 'shared_pair', 'slots' => ['A43', 'A44']],
-            ['code' => 'EX-09', 'type' => 'single', 'slots' => ['A45']],
-            ['code' => 'EX-10', 'type' => 'shared_pair', 'slots' => ['A46', 'A47']],
-            ['code' => 'EX-11', 'type' => 'single', 'slots' => ['A49']],
-            ['code' => 'EX-12', 'type' => 'shared_pair', 'slots' => ['A50', 'A51']],
-            ['code' => 'EX-13', 'type' => 'shared_pair', 'slots' => ['B04', 'B05']],
-            ['code' => 'EX-14', 'type' => 'single', 'slots' => ['B12']],
-            ['code' => 'EX-15', 'type' => 'shared_pair', 'slots' => ['B14', 'B15']],
-            ['code' => 'EX-16', 'type' => 'single', 'slots' => ['B22']],
-            ['code' => 'EX-17', 'type' => 'shared_pair', 'slots' => ['B29', 'B30']],
-        ];
-
-        $day2Plan = array_map(static function (array $entry): array {
-            return match ($entry['code']) {
-                'EX-09' => ['code' => 'EX-09', 'type' => 'shared_pair', 'slots' => ['A45', 'A46']],
-                'EX-10' => ['code' => 'EX-10', 'type' => 'single', 'slots' => ['A47']],
-                'EX-11' => ['code' => 'EX-11', 'type' => 'shared_pair', 'slots' => ['A49', 'A50']],
-                'EX-12' => ['code' => 'EX-12', 'type' => 'single', 'slots' => ['A51']],
-                default => $entry,
-            };
-        }, $day1Plan);
-
-        $schedules = [
-            ['timetable' => $day1Timetable, 'plan' => $day1Plan],
-            ['timetable' => $day2Timetable, 'plan' => $day2Plan],
-        ];
-
-        foreach ($schedules as $schedule) {
-            /** @var Timetable|null $timetable */
-            $timetable = $schedule['timetable'];
-            if ($timetable === null) {
-                continue;
-            }
-
-            $map = LayoutMap::where('timetable_id', $timetable->id)->first();
-            $slotsByCode = $map !== null
-                ? LayoutItem::where('layout_map_id', $map->id)->get()->keyBy('code')
-                : collect();
-
-            foreach ($schedule['plan'] as $entry) {
-                $allocation = GozaExtinguisherAllocation::updateOrCreate(
-                    [
-                        'timetable_id' => $timetable->id,
-                        'extinguisher_code' => $entry['code'],
-                    ],
-                    [
-                        'allocation_type' => $entry['type'],
-                        'distribution_status' => 'planned',
-                        'distributed_at' => null,
-                        'collected_at' => null,
-                        'notes' => null,
-                    ]
-                );
-
-                $slotIds = [];
-                foreach ($entry['slots'] as $slotCode) {
-                    $slot = $slotsByCode->get($slotCode);
-                    if ($slot !== null) {
-                        $slotIds[] = $slot->id;
-                    }
-                }
-
-                if ($slotIds !== []) {
-                    LayoutItem::whereIn('id', $slotIds)->update([
-                        'extinguisher_allocation_id' => $allocation->id,
-                    ]);
-                }
-            }
-        }
     }
 
     /**
@@ -447,7 +360,6 @@ class Goza2026RosterSeeder extends Seeder
             $item->update([
                 'vendor_id' => null,
                 'goza_application_id' => null,
-                'extinguisher_allocation_id' => null,
                 'name' => null,
                 'category' => $isCooking ? BoothCategory::GozaOutdoorCooking->value : BoothCategory::GozaCookedFood->value,
                 'booth_units' => 1.0,

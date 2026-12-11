@@ -22,7 +22,7 @@ class EquipmentRequirementAggregationService
     ) {}
 
     /**
-     * 指定開催回次の全資機材必要数を、ござ市確定申込・現場配置（非ござ市）・配置図・消火器算定および
+     * 指定開催回次の全資機材必要数を、ござ市確定申込・現場配置（非ござ市）・配置図および
      * 年次機材管理テーブル（festival_edition_equipments）から集計する。
      *
      * @return array{
@@ -34,7 +34,6 @@ class EquipmentRequirementAggregationService
      *     timetable_id: int,
      *     name: string,
      *     target_date: ?string,
-     *     extinguisher_count: int,
      *     cone_counts: array<string, int>,
      *     booth_equipment_qty: int
      *   }>,
@@ -140,14 +139,7 @@ class EquipmentRequirementAggregationService
             }
         }
 
-        // 5. 消火器算定（運行日ごと・確定コード safety_extinguisher）
-        $extinguisherEqId = $codeToEquipmentId[Equipment::CODE_SAFETY_EXTINGUISHER] ?? null;
-        $extByDay = [];
-        foreach ($gozaAgg['extinguisher_by_timetable'] as $extDay) {
-            $extByDay[(int) $extDay['timetable_id']] = (int) $extDay['count'];
-        }
-
-        // 6. 資機材ごとの最終必要数・在庫/持込過不足算出
+        // 5. 資機材ごとの最終必要数・在庫/持込過不足算出
         $committeeItems = [];
         $rentalItems = [];
         $personalItems = [];
@@ -168,11 +160,7 @@ class EquipmentRequirementAggregationService
             foreach ($timetables as $tt) {
                 /** @var Timetable $tt */
                 $bQty = (int) ($boothByDayEquip[$tt->id][$eqId]['qty'] ?? 0);
-                $cConeQty = (int) ($coneByDayEquip[$tt->id][$eqId] ?? 0);
-                $cExtQty = ($extinguisherEqId !== null && $eqId === $extinguisherEqId)
-                    ? (int) ($extByDay[$tt->id] ?? 0)
-                    : 0;
-                $calcQty = $cConeQty + $cExtQty;
+                $calcQty = (int) ($coneByDayEquip[$tt->id][$eqId] ?? 0);
                 $dayTotal = $bQty + $calcQty;
 
                 if ($dayTotal > $peakTotal) {
@@ -251,20 +239,6 @@ class EquipmentRequirementAggregationService
                         'url' => route('timetables.cone-maps.editor', $peakTimetable),
                     ];
                 }
-
-                $extPeakQty = ($extinguisherEqId !== null && $eqId === $extinguisherEqId)
-                    ? (int) ($extByDay[$peakTimetable->id] ?? 0)
-                    : 0;
-                if ($extPeakQty > 0) {
-                    $breakdowns[] = [
-                        'source' => 'extinguisher',
-                        'label' => '消火器4ルール算定',
-                        'quantity' => $extPeakQty,
-                        'unit' => $unit,
-                        'detail' => $peakDayLabel ? "{$peakDayLabel} 最大算定" : $peakTimetable->name,
-                        'url' => route('timetables.goza.extinguishers.index', $peakTimetable),
-                    ];
-                }
             }
 
             $latestUnitPrice = $equipment->isRental() && $equipment->latestRentalPrice !== null
@@ -308,14 +282,13 @@ class EquipmentRequirementAggregationService
             };
         }
 
-        // 7. 開催日別サマリー配列構築
+        // 6. 開催日別サマリー配列構築
         $dailyBreakdown = [];
         foreach ($timetables as $tt) {
             $dailyBreakdown[] = [
                 'timetable_id' => $tt->id,
                 'name' => $tt->name,
                 'target_date' => $tt->target_date?->format('Y-m-d'),
-                'extinguisher_count' => (int) ($extByDay[$tt->id] ?? 0),
                 'cone_counts' => $coneSummary['by_timetable'][$tt->id]['counts_by_code'] ?? [],
                 'booth_equipment_qty' => (int) ($boothTotalByDay[$tt->id] ?? 0),
             ];
@@ -346,7 +319,6 @@ class EquipmentRequirementAggregationService
             personalItemCount: count($activePersonal),
             personalTotalQuantity: $personalTotalQty,
             shortageItemCount: $shortageCount,
-            maxExtinguisherCount: (int) ($gozaAgg['summary']['max_extinguisher_count'] ?? 0),
             maxConeCount: (int) ($coneSummary['by_code_max'][Equipment::CODE_SAFETY_CONE] ?? 0),
             approvedGozaApplicationCount: (int) ($gozaAgg['summary']['approved_application_count'] ?? 0),
             timetableCount: $timetables->count(),

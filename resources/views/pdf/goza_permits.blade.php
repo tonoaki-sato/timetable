@@ -145,9 +145,6 @@
                     <th class="col-label">火気・安全設定</th>
                     <td class="col-value">
                         {{ $app?->fire_usage_type_enum->shortLabel() ?? '—' }}
-                        @if($item->extinguisherAllocation)
-                            ／ 消火器番号: <strong>{{ $item->extinguisherAllocation->extinguisher_code }}</strong>（10:00〜11:00巡回時に持参配布）
-                        @endif
                     </td>
                 </tr>
             </table>

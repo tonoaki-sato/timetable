@@ -16,8 +16,6 @@ class ReadinessChecklistService
 {
     public function __construct(
         protected GozaApplicationRepositoryInterface $gozaApplicationRepository,
-        protected GozaPlacementValidationService $placementValidationService,
-        protected GozaExtinguisherCalculatorService $extinguisherCalculatorService,
         protected EquipmentRequirementAggregationService $equipmentRequirementService,
     ) {}
 
@@ -35,8 +33,7 @@ class ReadinessChecklistService
             $this->evaluateLanes($timetable),
             $this->evaluateTasks($timetable),
             $this->evaluateGozaApplications($edition),
-            $this->evaluateLayoutsAndConstraints($timetable, $edition),
-            $this->evaluateExtinguishers($timetable),
+            $this->evaluateLayouts($timetable, $edition),
             $this->evaluateEquipments($edition),
         ];
 
@@ -235,14 +232,14 @@ class ReadinessChecklistService
         );
     }
 
-    protected function evaluateLayoutsAndConstraints(?Timetable $timetable, ?FestivalEdition $edition): ReadinessItemDTO
+    protected function evaluateLayouts(?Timetable $timetable, ?FestivalEdition $edition): ReadinessItemDTO
     {
         if (! $timetable) {
             return new ReadinessItemDTO(
                 key: 'layouts',
                 category: '会場配置',
                 icon: '🗺️',
-                title: '会場配置・制約チェック',
+                title: '会場配置',
                 status: 'warning',
                 summary: '対象運行日が未選択です。',
                 actionLabel: '運行一覧へ',
@@ -250,10 +247,6 @@ class ReadinessChecklistService
                 issueCount: 0,
             );
         }
-
-        $validation = $this->placementValidationService->validateForTimetable($timetable);
-        $avoidCount = (int) ($validation['summary']['avoid_count'] ?? 0);
-        $screenWarnCount = (int) ($validation['summary']['screen_warning_count'] ?? 0);
 
         $unplacedApprovedCount = 0;
         if ($edition) {
@@ -265,29 +258,12 @@ class ReadinessChecklistService
                 ->count();
         }
 
-        $issueCount = $avoidCount + $screenWarnCount + $unplacedApprovedCount;
-
-        if ($avoidCount > 0 || $screenWarnCount > 0) {
-            return new ReadinessItemDTO(
-                key: 'layouts',
-                category: '会場配置',
-                icon: '⚠️',
-                title: '会場配置・制約チェック',
-                status: 'action',
-                summary: "相性NG {$avoidCount}件 ／ 三方幕不足 {$screenWarnCount}件"
-                    .($unplacedApprovedCount > 0 ? " ／ 未配置 {$unplacedApprovedCount}件" : ''),
-                actionLabel: '制約を確認',
-                actionUrl: route('timetables.goza.extinguishers.index', $timetable),
-                issueCount: $issueCount,
-            );
-        }
-
         if ($unplacedApprovedCount > 0) {
             return new ReadinessItemDTO(
                 key: 'layouts',
                 category: '会場配置',
                 icon: '🗺️',
-                title: '会場配置・制約チェック',
+                title: '会場配置',
                 status: 'warning',
                 summary: "確定出店申込のうち {$unplacedApprovedCount}件がコマ未配置です。",
                 actionLabel: '配置一覧へ',
@@ -300,60 +276,11 @@ class ReadinessChecklistService
             key: 'layouts',
             category: '会場配置',
             icon: '🗺️',
-            title: '会場配置・制約チェック',
+            title: '会場配置',
             status: 'ok',
-            summary: '相性NG・三方幕不足・未配置の課題はありません。',
+            summary: '確定出店申込のコマ配置が完了しています。',
             actionLabel: '配置・図面を見る',
             actionUrl: route('timetables.layouts.index', $timetable),
-            issueCount: 0,
-        );
-    }
-
-    protected function evaluateExtinguishers(?Timetable $timetable): ReadinessItemDTO
-    {
-        if (! $timetable) {
-            return new ReadinessItemDTO(
-                key: 'extinguishers',
-                category: '安全防災',
-                icon: '🧯',
-                title: '消火器本数算定',
-                status: 'warning',
-                summary: '対象運行日が未選択です。',
-                actionLabel: '運行一覧へ',
-                actionUrl: route('timetables.index'),
-                issueCount: 0,
-            );
-        }
-
-        $screenData = $this->extinguisherCalculatorService->getScreenData($timetable);
-        $eligibleCount = $screenData['eligible_items']->count();
-        $allocationsCount = $screenData['allocations']->count();
-
-        if ($eligibleCount > 0 && $allocationsCount === 0) {
-            return new ReadinessItemDTO(
-                key: 'extinguishers',
-                category: '安全防災',
-                icon: '🧯',
-                title: '消火器本数算定',
-                status: 'action',
-                summary: "火気対象ブース {$eligibleCount}件に対し、消火器算定が未実行です。",
-                actionLabel: '4ルール算定へ',
-                actionUrl: route('timetables.goza.extinguishers.index', $timetable),
-                issueCount: 1,
-            );
-        }
-
-        return new ReadinessItemDTO(
-            key: 'extinguishers',
-            category: '安全防災',
-            icon: '🧯',
-            title: '消火器本数算定',
-            status: 'ok',
-            summary: $allocationsCount > 0
-                ? "火気対象 {$eligibleCount}件に対し {$allocationsCount}本を算定済みです。"
-                : '火気対象ブースはありません（算定完了）。',
-            actionLabel: '配布計画を見る',
-            actionUrl: route('timetables.goza.extinguishers.index', $timetable),
             issueCount: 0,
         );
     }

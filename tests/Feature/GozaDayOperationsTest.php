@@ -7,8 +7,6 @@ use App\Enums\BoothType;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaAttendanceStatus;
 use App\Enums\Goza\GozaEvaluationGrade;
-use App\Enums\Goza\GozaExtinguisherAllocationType;
-use App\Enums\Goza\GozaExtinguisherStatus;
 use App\Enums\Goza\GozaFireUsageType;
 use App\Enums\Goza\GozaIncidentCategory;
 use App\Enums\Goza\GozaIncidentSeverity;
@@ -20,7 +18,6 @@ use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
 use App\Models\GozaDayEquipmentHandover;
-use App\Models\GozaExtinguisherAllocation;
 use App\Models\GozaIncident;
 use App\Models\GozaPricingSetting;
 use App\Models\GozaRentalItem;
@@ -137,13 +134,7 @@ class GozaDayOperationsTest extends TestCase
             'subtotal_fee' => 1000,
         ]);
 
-        // 両日のブース配置＋1日目の共用消火器
-        $exDay1 = GozaExtinguisherAllocation::factory()->create([
-            'timetable_id' => $this->day1->id,
-            'extinguisher_code' => 'EX-01',
-            'allocation_type' => GozaExtinguisherAllocationType::SharedPair->value,
-        ]);
-
+        // 両日のブース配置
         foreach ([$this->mapDay1, $this->mapDay2] as $map) {
             LayoutItem::create([
                 'layout_map_id' => $map->id,
@@ -152,7 +143,6 @@ class GozaDayOperationsTest extends TestCase
                 'code' => 'A01',
                 'vendor_id' => $v1->id,
                 'goza_application_id' => $this->appNormal->id,
-                'extinguisher_allocation_id' => $map->id === $this->mapDay1->id ? $exDay1->id : null,
                 'status' => LayoutItemStatus::Confirmed,
                 'category' => BoothCategory::GozaOutdoorCooking->value,
                 'booth_type' => BoothType::Tent->value,
@@ -165,7 +155,6 @@ class GozaDayOperationsTest extends TestCase
                 'code' => 'A02',
                 'vendor_id' => $v2->id,
                 'goza_application_id' => $this->appDay1Cancel->id,
-                'extinguisher_allocation_id' => $map->id === $this->mapDay1->id ? $exDay1->id : null,
                 'status' => LayoutItemStatus::Confirmed,
                 'category' => BoothCategory::GozaOutdoorCooking->value,
                 'booth_type' => BoothType::Tent->value,
@@ -315,7 +304,7 @@ class GozaDayOperationsTest extends TestCase
         );
     }
 
-    public function test_setup_patrol_shows_shared_pair_with_one_absent_and_records_extinguisher_delivery_and_collection(): void
+    public function test_setup_patrol_shows_absent_status_and_records_setup_check(): void
     {
         // A02 を1日目当日キャンセルにする
         GozaDayCheckin::create([
@@ -324,13 +313,11 @@ class GozaDayOperationsTest extends TestCase
             'attendance_status' => GozaAttendanceStatus::Cancelled->value,
         ]);
 
-        $ex = GozaExtinguisherAllocation::where('timetable_id', $this->day1->id)->firstOrFail();
-
         $response = $this->actingAs($this->admin)
             ->get(route('timetables.goza.setup-patrol.index', $this->day1));
 
         $response->assertStatus(200);
-        $response->assertSee('片方欠席・出席ブースへ1本持参');
+        $response->assertSee('設営確認巡回');
         $content = $response->getContent();
         $this->assertStringNotContainsString('rose-', $content);
         $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*(?:\bsrc=|\bnonce=))[^>]*>/i', $content);
@@ -348,7 +335,9 @@ class GozaDayOperationsTest extends TestCase
             ->assertOk()
             ->assertJsonPath('booth.application_id', $this->appNormal->id)
             ->assertJsonPath('booth.is_completed', true)
-            ->assertJsonPath('summary.patrol_completed', 1);
+            ->assertJsonPath('summary.patrol_completed', 1)
+            ->assertJsonPath('summary.patrol_incomplete', 0)
+            ->assertJsonPath('summary.patrol_absent', 1);
 
         $this->assertDatabaseHas('goza_day_checkins', [
             'goza_application_id' => $this->appNormal->id,
@@ -357,34 +346,11 @@ class GozaDayOperationsTest extends TestCase
             'screen_checked' => 1,
             'permit_displayed' => 1,
         ]);
-
-        // 消火器ブース持参配布 → 17時回収 → リセット (JSON)
-        $this->actingAs($this->admin)
-            ->postJson(route('timetables.goza.setup-patrol.extinguishers', [$this->day1, $ex]), ['action' => 'distribute'])
-            ->assertOk()
-            ->assertJsonPath('extinguisher.distribution_status', GozaExtinguisherStatus::Distributed->value)
-            ->assertJsonPath('summary.extinguisher_distributed', 1);
-        $this->assertSame(GozaExtinguisherStatus::Distributed->value, $ex->fresh()->distribution_status);
-        $this->assertNotNull($ex->fresh()->distributed_at);
-
-        $this->actingAs($this->admin)
-            ->postJson(route('timetables.goza.setup-patrol.extinguishers', [$this->day1, $ex]), ['action' => 'collect'])
-            ->assertOk()
-            ->assertJsonPath('extinguisher.distribution_status', GozaExtinguisherStatus::Collected->value)
-            ->assertJsonPath('summary.extinguisher_collected', 1);
-        $this->assertSame(GozaExtinguisherStatus::Collected->value, $ex->fresh()->distribution_status);
-        $this->assertNotNull($ex->fresh()->collected_at);
-
-        $this->actingAs($this->admin)
-            ->postJson(route('timetables.goza.setup-patrol.extinguishers', [$this->day1, $ex]), ['action' => 'reset'])
-            ->assertOk()
-            ->assertJsonPath('extinguisher.distribution_status', GozaExtinguisherStatus::Planned->value)
-            ->assertJsonPath('summary.extinguisher_distributed', 0);
     }
 
     public function test_incidents_and_settlement_bulk_evaluations_and_rbac(): void
     {
-        // viewer は受付更新・設営チェック・消火器更新・インシデント登録ともに 403
+        // viewer は受付更新・設営チェック・インシデント登録ともに 403
         $this->actingAs($this->viewer)
             ->postJson(route('timetables.goza.checkin.update', [$this->day1, $this->appNormal]), [
                 'attendance_status' => GozaAttendanceStatus::CheckedIn->value,
@@ -394,13 +360,6 @@ class GozaDayOperationsTest extends TestCase
         $this->actingAs($this->viewer)
             ->postJson(route('timetables.goza.setup-patrol.check', [$this->day1, $this->appNormal]), [
                 'weight_checked' => true,
-            ])
-            ->assertStatus(403);
-
-        $ex = GozaExtinguisherAllocation::where('timetable_id', $this->day1->id)->firstOrFail();
-        $this->actingAs($this->viewer)
-            ->postJson(route('timetables.goza.setup-patrol.extinguishers', [$this->day1, $ex]), [
-                'action' => 'distribute',
             ])
             ->assertStatus(403);
 

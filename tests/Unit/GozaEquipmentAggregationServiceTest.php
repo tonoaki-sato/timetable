@@ -7,10 +7,8 @@ use App\Enums\Goza\GozaRentalItemRole;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
-use App\Models\GozaExtinguisherAllocation;
 use App\Models\GozaRentalItem;
 use App\Models\Location;
-use App\Models\Timetable;
 use App\Services\GozaEquipmentAggregationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -116,18 +114,13 @@ class GozaEquipmentAggregationServiceTest extends TestCase
             'subtotal_fee' => 99000,
         ]);
 
-        $timetable = Timetable::factory()->create(['festival_edition_id' => $this->edition->id]);
-        GozaExtinguisherAllocation::factory()->count(4)->create([
-            'timetable_id' => $timetable->id,
-        ]);
-
         $result = $this->service->aggregateForEdition($this->edition);
 
         $this->assertSame(1, $result['summary']['approved_application_count']);
         $this->assertSame(36, $result['summary']['committee_total_physical_qty']);
         $this->assertSame(1, $result['summary']['committee_active_item_count']);
         $this->assertSame(3, $result['summary']['rental_total_physical_qty']);
-        $this->assertSame(4, $result['summary']['max_extinguisher_count']);
+        $this->assertArrayNotHasKey('max_extinguisher_count', $result['summary']);
 
         $weightRow = $result['committee_items'][0];
         $this->assertSame(36, $weightRow['total_physical_qty']);

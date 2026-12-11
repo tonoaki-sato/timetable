@@ -182,7 +182,7 @@ class EquipmentSeeder extends Seeder
                 'description' => null,
             ],
             [
-                'code' => Equipment::CODE_SAFETY_EXTINGUISHER,
+                'code' => 'safety_extinguisher',
                 'name' => '消火器',
                 'specification' => '10型',
                 'unit' => '本',

@@ -40,7 +40,6 @@ export default defineConfig({
                 'resources/js/goza-pricing.js',
                 'resources/js/goza-applications.js',
                 'resources/js/goza-csv-import.js',
-                'resources/js/goza-extinguishers.js',
                 'resources/js/goza-checkin.js',
                 'resources/js/goza-setup-patrol.js',
                 'resources/js/goza-incidents.js',

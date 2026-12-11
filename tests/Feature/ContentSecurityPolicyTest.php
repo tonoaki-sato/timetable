@@ -11,7 +11,6 @@ use App\Models\EquipmentRentalPrice;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
-use App\Models\GozaExtinguisherAllocation;
 use App\Models\GozaFeeMaster;
 use App\Models\GozaIncident;
 use App\Models\GozaPricingSetting;
@@ -296,10 +295,6 @@ class ContentSecurityPolicyTest extends TestCase
             'vendor_id' => $vendor->id,
             'related_vendor_id' => $otherVendor->id,
         ]);
-        $cspExtinguisher = GozaExtinguisherAllocation::factory()->create([
-            'timetable_id' => $timetable->id,
-            'extinguisher_code' => 'EX-01',
-        ]);
         GozaDayCheckin::factory()->create([
             'goza_application_id' => $cspGozaApp->id,
             'timetable_id' => $timetable->id,
@@ -319,7 +314,6 @@ class ContentSecurityPolicyTest extends TestCase
             'booth_type' => 'tent',
             'vendor_id' => $vendor->id,
             'goza_application_id' => $cspGozaApp->id,
-            'extinguisher_allocation_id' => $cspExtinguisher->id,
             'fire_usage_type' => 'fire',
             'has_in_store_handwash' => true,
         ]);
@@ -364,7 +358,6 @@ class ContentSecurityPolicyTest extends TestCase
             route('site-base-maps.index'),
             route('layout-areas.index'),
             route('timetables.layouts.index', $timetable),
-            route('timetables.goza.extinguishers.index', $timetable),
             route('logistics.index', ['festival_edition_id' => $edition->id]),
             route('logistics.timeline', ['festival_edition_id' => $edition->id]),
             route('logistics.lookup', ['festival_edition_id' => $edition->id]),

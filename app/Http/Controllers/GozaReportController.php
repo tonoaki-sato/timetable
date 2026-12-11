@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\Goza\DownloadGozaFireDepartmentPdfAction;
 use App\Actions\Goza\DownloadGozaHealthCenterPdfAction;
 use App\Actions\Goza\DownloadGozaPermitsPdfAction;
 use App\Actions\Goza\DownloadGozaReceptionLedgerPdfAction;
@@ -20,7 +19,6 @@ class GozaReportController extends Controller
     public function __construct(
         protected DownloadGozaPermitsPdfAction $permitsPdfAction,
         protected DownloadGozaHealthCenterPdfAction $healthCenterPdfAction,
-        protected DownloadGozaFireDepartmentPdfAction $fireDepartmentPdfAction,
         protected DownloadGozaReceptionLedgerPdfAction $receptionLedgerPdfAction,
         protected ExportGozaReceptionLedgerCsvAction $receptionLedgerCsvAction,
         protected ExportGozaSettlementCsvAction $settlementCsvAction,
@@ -39,13 +37,6 @@ class GozaReportController extends Controller
         $includeSensitive = $request->user()?->can('viewSensitive', GozaApplication::class) ?? false;
 
         return $this->healthCenterPdfAction->execute($timetable, $includeSensitive);
-    }
-
-    public function fireDepartmentPdf(Timetable $timetable): Response
-    {
-        $this->authorize('viewAny', GozaApplication::class);
-
-        return $this->fireDepartmentPdfAction->execute($timetable);
     }
 
     public function receptionLedgerPdf(Request $request, Timetable $timetable): Response
