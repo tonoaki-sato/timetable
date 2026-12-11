@@ -34,13 +34,18 @@ class EquipmentRepository implements EquipmentRepositoryInterface
         $resolvedSort = TableQueryOptions::resolveSort(
             $filter->sort,
             $filter->direction,
-            ['type', 'name', 'unit', 'storage_location_id', 'owner_staff_id'],
+            EquipmentFilterDTO::ALLOWED_SORT_COLUMNS,
             'type',
             'asc',
         );
 
         if ($resolvedSort['sort'] === 'type') {
             $query->orderBy('equipments.type', $resolvedSort['direction'])
+                ->orderBy('equipments.name', 'asc')
+                ->orderBy('equipments.id', 'asc');
+        } elseif ($resolvedSort['sort'] === 'specification') {
+            $query->orderByRaw("CASE WHEN equipments.specification IS NULL OR equipments.specification = '' THEN 1 ELSE 0 END ASC")
+                ->orderBy('equipments.specification', $resolvedSort['direction'])
                 ->orderBy('equipments.name', 'asc')
                 ->orderBy('equipments.id', 'asc');
         } elseif ($resolvedSort['sort'] === 'storage_location_id') {

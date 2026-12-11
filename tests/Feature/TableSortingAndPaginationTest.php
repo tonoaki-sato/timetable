@@ -76,16 +76,16 @@ class TableSortingAndPaginationTest extends TestCase
     }
 
     /**
-     * 機材台帳一覧で列ソートおよび表示件数切替が機能すること
+     * 機材台帳一覧で列ソート（規格・寸法）および表示件数が機能すること
      */
     public function test_equipments_index_supports_sorting_and_per_page(): void
     {
-        Equipment::factory()->committee()->create(['name' => '単位AAA備品', 'unit' => 'A個', 'created_by' => $this->admin->id]);
-        Equipment::factory()->committee()->create(['name' => '単位ZZZ備品', 'unit' => 'Z台', 'created_by' => $this->admin->id]);
+        Equipment::factory()->committee()->create(['name' => '規格AAA備品', 'specification' => 'AAA規格', 'created_by' => $this->admin->id]);
+        Equipment::factory()->committee()->create(['name' => '規格ZZZ備品', 'specification' => 'ZZZ規格', 'created_by' => $this->admin->id]);
 
-        $descRes = $this->actingAs($this->admin)->get(route('equipments.index', ['sort' => 'unit', 'direction' => 'desc', 'per_page' => 50]));
+        $descRes = $this->actingAs($this->admin)->get(route('equipments.index', ['sort' => 'specification', 'direction' => 'desc', 'per_page' => 50]));
         $descRes->assertStatus(200);
-        $descRes->assertSeeInOrder(['単位ZZZ備品', '単位AAA備品']);
+        $descRes->assertSeeInOrder(['規格ZZZ備品', '規格AAA備品']);
         $this->assertSame(50, $descRes->viewData('equipments')->perPage());
     }
 

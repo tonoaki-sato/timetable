@@ -86,9 +86,21 @@ class EquipmentManagementTest extends TestCase
         $response->assertSee('個人保管（持ち込み）');
         $response->assertSee('佐藤 外亮');
 
-        // 画面専用JS・モーダルDOM・拠点/所有者セレクトが存在し、廃止機能が存在しないこと
+        // 画面専用JS・モーダルDOM・拠点/所有者セレクトが存在し、廃止機能・旧列見出しが存在しないこと
         $html = (string) $response->getContent();
         $this->assertMatchesRegularExpression('/equipments(?:-[a-zA-Z0-9_-]+)?\.js/', $html);
+        $response->assertSeeInOrder([
+            '品名',
+            '規格・寸法',
+            '区分',
+            '保管場所 / 調達',
+            '所有者',
+            '操作',
+        ]);
+        $response->assertSee('sort=specification', false);
+        $response->assertDontSee('品名 / 規格・寸法');
+        $response->assertDontSee('単位 / 単価(税抜)');
+        $response->assertDontSee('sort=unit', false);
         $response->assertSee('id="modal-equipment-detail"', false);
         $response->assertSee('id="detail-equipment-specification"', false);
         $response->assertSee('id="detail-equipment-owner"', false);
@@ -595,9 +607,9 @@ class EquipmentManagementTest extends TestCase
     }
 
     /**
-     * 規格・寸法（specification）のCRUD・検索・バリデーション、および単位ソートが機能すること
+     * 規格・寸法（specification）のCRUD・検索・バリデーション、および規格・寸法ソート（未設定末尾配置）と旧unitソートのフォールバックが機能すること
      */
-    public function test_specification_crud_search_and_unit_sort(): void
+    public function test_specification_crud_search_and_sort(): void
     {
         $this->actingAs($this->operator);
 
@@ -638,14 +650,23 @@ class EquipmentManagementTest extends TestCase
         $specSearchRes->assertSee('備品ZZZ');
         $specSearchRes->assertDontSee('パイプテント【天幕カラー】');
 
-        // 単位昇順・降順ソート
-        $ascRes = $this->get(route('equipments.index', ['sort' => 'unit', 'direction' => 'asc']));
+        // 規格・寸法の昇順・降順ソート（NULLは常に末尾）
+        $ascRes = $this->get(route('equipments.index', ['sort' => 'specification', 'direction' => 'asc']));
         $ascRes->assertStatus(200);
-        $ascRes->assertSeeInOrder(['備品AAA', '備品ZZZ']);
+        $ascRes->assertSeeInOrder(['パイプテント【天幕カラー】', '備品ZZZ', '備品AAA']);
 
-        $descRes = $this->get(route('equipments.index', ['sort' => 'unit', 'direction' => 'desc']));
+        $descRes = $this->get(route('equipments.index', ['sort' => 'specification', 'direction' => 'desc']));
         $descRes->assertStatus(200);
-        $descRes->assertSeeInOrder(['備品ZZZ', '備品AAA']);
+        $descRes->assertSeeInOrder(['備品ZZZ', 'パイプテント【天幕カラー】', '備品AAA']);
+
+        // 廃止された unit ソートはデフォルト列（type）へフォールバックすること
+        $fallbackAscRes = $this->get(route('equipments.index', ['sort' => 'unit']));
+        $fallbackAscRes->assertStatus(200);
+        $fallbackAscRes->assertSeeInOrder(['備品AAA', '備品ZZZ', 'パイプテント【天幕カラー】']);
+
+        $fallbackDescRes = $this->get(route('equipments.index', ['sort' => 'unit', 'direction' => 'desc']));
+        $fallbackDescRes->assertStatus(200);
+        $fallbackDescRes->assertSeeInOrder(['パイプテント【天幕カラー】', '備品AAA', '備品ZZZ']);
 
         // 更新
         $this->put(route('equipments.update', $tent), [
@@ -740,10 +761,12 @@ class EquipmentManagementTest extends TestCase
         $committee = Equipment::where('name', '自前保有テスト備品')->firstOrFail();
         $this->assertSame(0, $committee->rentalPrices()->count());
 
-        // 5. 一覧画面に現行参考単価と改定日が表示されること
+        // 5. 一覧テーブルには単価列が存在せず、詳細モーダル用ペイロードに現行参考単価と改定日が含まれること
         $indexRes = $this->get(route('equipments.index'));
         $indexRes->assertStatus(200);
-        $indexRes->assertSee('¥9,500 / 張');
+        $indexRes->assertDontSee('単位 / 単価(税抜)');
+        $indexRes->assertDontSee('¥9,500 / 張');
+        $indexRes->assertSee('¥9,500 \/ 張');
         $indexRes->assertSee('2026-09-15');
     }
 
