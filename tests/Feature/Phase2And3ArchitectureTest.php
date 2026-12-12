@@ -3,27 +3,27 @@
 namespace Tests\Feature;
 
 use App\Actions\Auth\AuthenticateUserAction;
-use App\Actions\SiteMap\ApplyStandardSiteMapPresetAction;
 use App\Actions\SiteMap\DownloadSiteMapPdfAction;
 use App\Actions\Timetable\ResolveActiveTimetableRedirectAction;
-use App\DTOs\LayoutItemFilterDTO;
+use App\DTOs\BoothFacilityFilterDTO;
 use App\DTOs\ScheduleFilterDTO;
 use App\DTOs\VendorFilterDTO;
+use App\Enums\BoothFacilityCategory;
 use App\Enums\LaneDispatchStatus;
 use App\Enums\LaneRequestStatus;
 use App\Enums\LaneRequestType;
 use App\Enums\ScheduleCategory;
 use App\Enums\ScheduleStatus;
+use App\Enums\SiteMapShape;
 use App\Enums\TimetableStatus;
 use App\Enums\UserRole;
 use App\Http\Requests\PrintTimetableMatrixRequest;
+use App\Models\Area;
+use App\Models\BoothFacilityMaster;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\Lane;
 use App\Models\LaneRequest;
-use App\Models\LayoutArea;
-use App\Models\LayoutItem;
-use App\Models\LayoutMap;
 use App\Models\Location;
 use App\Models\LocationSchedule;
 use App\Models\LocationType;
@@ -32,7 +32,6 @@ use App\Models\LogisticsOperationItem;
 use App\Models\OrganizationUnit;
 use App\Models\Schedule;
 use App\Models\SiteBaseMap;
-use App\Models\SiteMapIconDefinition;
 use App\Models\SiteMapPlacement;
 use App\Models\Staff;
 use App\Models\Timetable;
@@ -43,9 +42,9 @@ use App\Presenters\LanePresenter;
 use App\Presenters\LogisticsOperationPresenter;
 use App\Presenters\TimetablePresenter;
 use App\Presenters\TimetableTaskPresenter;
-use App\Repositories\Contracts\SiteMapRepositoryInterface;
+use App\Repositories\Contracts\SiteMapPlacementRepositoryInterface;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
-use App\Repositories\Eloquent\SiteMapRepository;
+use App\Repositories\Eloquent\SiteMapPlacementRepository;
 use App\Services\ScheduleService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -79,19 +78,21 @@ class Phase2And3ArchitectureTest extends TestCase
                 ['display_order'],
             ],
             'location_schedules' => [['location_id', 'start_at']],
-            'layout_areas' => [
+            'areas' => [
                 ['is_active', 'display_order', 'id'],
                 ['display_order', 'id'],
                 ['location_id'],
             ],
-            'layout_items' => [
-                ['layout_map_id', 'layout_area_id', 'display_order', 'code'],
-                ['vendor_id', 'item_type', 'code'],
+            'booth_facility_masters' => [
+                ['timetable_id', 'code'],
+                ['timetable_id', 'category'],
+                ['timetable_id', 'area_id', 'code'],
+                ['vendor_id', 'category', 'code'],
             ],
             'site_map_placements' => [
-                ['timetable_id', 'site_base_map_id', 'z_index', 'id'],
-                ['timetable_id', 'site_base_map_id', 'shape_type'],
-                ['shape_type'],
+                ['site_base_map_id', 'booth_facility_master_id'],
+                ['site_base_map_id', 'shape'],
+                ['booth_facility_master_id'],
             ],
         ];
 
@@ -118,9 +119,9 @@ class Phase2And3ArchitectureTest extends TestCase
     public function test_phase2_models_relations_fillable_attributes_and_cascade_delete(): void
     {
         $this->assertNotEmpty((new SiteBaseMap)->getFillable());
-        $this->assertNotEmpty((new SiteMapIconDefinition)->getFillable());
+        $this->assertNotEmpty((new BoothFacilityMaster)->getFillable());
         $this->assertNotEmpty((new SiteMapPlacement)->getFillable());
-        $this->assertInstanceOf(SiteMapRepository::class, app(SiteMapRepositoryInterface::class));
+        $this->assertInstanceOf(SiteMapPlacementRepository::class, app(SiteMapPlacementRepositoryInterface::class));
 
         $user = User::factory()->create(['role' => 'admin', 'is_active' => true]);
         $timetable = Timetable::factory()->create(['created_by' => $user->id]);
@@ -173,19 +174,17 @@ class Phase2And3ArchitectureTest extends TestCase
             'item_name' => $equipment->name,
         ]);
 
-        $layoutMap = LayoutMap::create(['timetable_id' => $timetable->id, 'name' => '配置図']);
-        $area = LayoutArea::create([
+        $area = Area::create([
             'location_id' => $location->id,
             'name' => 'テストエリア',
             'display_order' => 1,
             'is_active' => true,
         ]);
-        $layoutItem = LayoutItem::create([
-            'layout_map_id' => $layoutMap->id,
-            'layout_area_id' => $area->id,
-            'item_type' => 'booth',
+        $master = BoothFacilityMaster::create([
+            'timetable_id' => $timetable->id,
+            'area_id' => $area->id,
             'code' => 'T01',
-            'status' => 'confirmed',
+            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
         ]);
         $baseMap = SiteBaseMap::create([
             'name' => '白地図',
@@ -202,11 +201,9 @@ class Phase2And3ArchitectureTest extends TestCase
         ]);
         $timetable->update(['site_base_map_id' => $baseMap->id]);
         $placement = SiteMapPlacement::create([
-            'timetable_id' => $timetable->id,
             'site_base_map_id' => $baseMap->id,
-            'layout_item_id' => $layoutItem->id,
-            'shape_type' => 'booth_standard',
-            'display_text' => 'T01',
+            'booth_facility_master_id' => $master->id,
+            'shape' => SiteMapShape::BoothWithTent->value,
         ]);
         $independentSchedule = Schedule::factory()->create([
             'created_by' => $user->id,
@@ -219,12 +216,12 @@ class Phase2And3ArchitectureTest extends TestCase
         $this->assertCount(1, $staff->organizationUnitAssignments);
         $this->assertCount(1, $staff->laneRequests);
         $this->assertCount(1, $staff->witnessedLogisticsOperations);
-        $this->assertCount(1, $timetable->layoutMaps);
-        $this->assertSame($layoutMap->id, $timetable->layoutMap?->id);
+        $this->assertCount(1, $timetable->boothFacilityMasters);
+        $this->assertSame($master->id, $timetable->boothFacilityMasters->first()?->id);
         $this->assertCount(1, $timetable->laneRequests);
-        $this->assertCount(1, $layoutItem->placements);
-        $this->assertSame($placement->id, $layoutItem->placements->first()?->id);
-        $this->assertCount(1, $location->layoutAreas);
+        $this->assertCount(1, $master->siteMapPlacements);
+        $this->assertSame($placement->id, $master->siteMapPlacements->first()?->id);
+        $this->assertCount(1, $location->areas);
         $this->assertCount(1, $user->timetables);
         $this->assertCount(1, $user->schedules);
         $this->assertCount(1, $user->resolvedLaneRequests);
@@ -241,9 +238,8 @@ class Phase2And3ArchitectureTest extends TestCase
         $this->assertDatabaseCount('locations', 1);
         $this->assertDatabaseCount('location_schedules', 1);
         $this->assertDatabaseCount('logistics_operations', 1);
-        $this->assertDatabaseCount('layout_maps', 0);
-        $this->assertDatabaseCount('layout_areas', 1);
-        $this->assertDatabaseCount('layout_items', 0);
+        $this->assertDatabaseCount('areas', 1);
+        $this->assertDatabaseCount('booth_facility_masters', 0);
         $this->assertDatabaseCount('site_base_maps', 1);
         $this->assertDatabaseCount('site_map_placements', 0);
         $this->assertDatabaseCount('schedules', 1);
@@ -314,10 +310,10 @@ class Phase2And3ArchitectureTest extends TestCase
         $this->assertNull($vendorFilter->direction);
         $this->assertSame(50, $vendorFilter->perPage);
 
-        $layoutFilter = LayoutItemFilterDTO::fromArray(['item_type' => 'booth', 'area_id' => '5', 'per_page' => '25']);
-        $this->assertSame('booth', $layoutFilter->itemType);
-        $this->assertSame(5, $layoutFilter->areaId);
-        $this->assertSame(25, $layoutFilter->perPage);
+        $masterFilter = BoothFacilityFilterDTO::fromArray(['group' => 'booth', 'area_id' => '5', 'per_page' => '25']);
+        $this->assertSame('booth', $masterFilter->group);
+        $this->assertSame(5, $masterFilter->areaId);
+        $this->assertSame(25, $masterFilter->perPage);
 
         $scheduleFilter = ScheduleFilterDTO::fromArray(['category' => 'committee', 'staff_id' => '12', 'tab' => 'past']);
         $this->assertSame(12, $scheduleFilter->staffId);
@@ -352,7 +348,7 @@ class Phase2And3ArchitectureTest extends TestCase
             $redirectAction->execute(Request::create('/timetable-lanes'), 'timetables.lanes.index')->getTargetUrl()
         );
 
-        // 3. ApplyStandardSiteMapPresetAction & DownloadSiteMapPdfAction
+        // 3. SiteMapPlacement + DownloadSiteMapPdfAction
         $baseMap = SiteBaseMap::create([
             'name' => '平面図',
             'cad_version' => '260927',
@@ -367,18 +363,22 @@ class Phase2And3ArchitectureTest extends TestCase
             'is_active' => true,
         ]);
         $activeTimetable->update(['site_base_map_id' => $baseMap->id]);
-        $insertedCount = app(ApplyStandardSiteMapPresetAction::class)->execute($activeTimetable, $baseMap, [
-            [
-                'shape_type' => 'booth_standard',
-                'display_text' => 'A01',
-                'color_theme' => 'red',
-                'pos_x' => 120.0,
-                'pos_y' => 220.0,
-                'width' => 13.86,
-                'height' => 13.86,
-            ],
+        $archArea = Area::factory()->create();
+        $archMaster = BoothFacilityMaster::create([
+            'timetable_id' => $activeTimetable->id,
+            'area_id' => $archArea->id,
+            'code' => 'A01',
+            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
         ]);
-        $this->assertSame(1, $insertedCount);
+        SiteMapPlacement::create([
+            'site_base_map_id' => $baseMap->id,
+            'booth_facility_master_id' => $archMaster->id,
+            'shape' => SiteMapShape::BoothWithTent->value,
+            'pos_x' => 120.0,
+            'pos_y' => 220.0,
+            'width' => 13.86,
+            'height' => 13.86,
+        ]);
 
         $pdfResponse = app(DownloadSiteMapPdfAction::class)->execute($activeTimetable);
         $this->assertSame('application/pdf', $pdfResponse->headers->get('Content-Type'));
@@ -392,7 +392,7 @@ class Phase2And3ArchitectureTest extends TestCase
         $this->postJson(route('organizations.reorder'), ['ids' => [$u2->id, $u1->id]])->assertOk();
         $this->assertSame(10, $u2->fresh()->display_order);
 
-        // 5. PrintTimetableMatrixRequest の lane_ids パースと DestroySiteMapIconRequest の認可・検証
+        // 5. PrintTimetableMatrixRequest の lane_ids パースと DestroySiteMapPlacementRequest の認可・検証
         $matrixRequest = PrintTimetableMatrixRequest::create('/print-matrix', 'GET', ['lane_ids' => '12,0,-1,34']);
         $this->assertSame([12, 34], $matrixRequest->laneIds());
         $lane = TimetableLane::factory()->create(['timetable_id' => $activeTimetable->id]);
@@ -402,24 +402,13 @@ class Phase2And3ArchitectureTest extends TestCase
             'preview' => 1,
         ]))->assertOk();
 
-        $customIcon = SiteMapIconDefinition::create([
-            'icon_key' => 'custom_arch_test_icon',
-            'name' => 'アーキテストアイコン',
-            'category' => 'facility',
-            'render_style' => 'cad_water',
-            'default_width' => 14.0,
-            'default_height' => 14.0,
-            'is_preset' => false,
-        ]);
+        $placementToDelete = SiteMapPlacement::where('booth_facility_master_id', $archMaster->id)->firstOrFail();
         $viewer = User::factory()->create(['role' => 'viewer', 'is_active' => true]);
         $this->actingAs($viewer)
-            ->deleteJson(route('timetables.site-maps.icons.destroy', [$activeTimetable, $customIcon]), ['force' => true])
+            ->deleteJson(route('timetables.site-maps.placements.destroy', [$activeTimetable, $placementToDelete]))
             ->assertStatus(403);
         $this->actingAs($admin)
-            ->deleteJson(route('timetables.site-maps.icons.destroy', [$activeTimetable, $customIcon]), ['force' => 'invalid'])
-            ->assertStatus(422);
-        $this->actingAs($admin)
-            ->deleteJson(route('timetables.site-maps.icons.destroy', [$activeTimetable, $customIcon]), ['force' => true])
+            ->deleteJson(route('timetables.site-maps.placements.destroy', [$activeTimetable, $placementToDelete]))
             ->assertOk();
 
         // 6. ScheduleService::deleteSchedule() で運行カテゴリ予定も削除可能であること

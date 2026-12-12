@@ -68,12 +68,12 @@ class SiteBaseMapViewerTest extends TestCase
         $response->assertStatus(200);
 
         // タイトルや白地図メタ情報
-        $response->assertSee('白地図配置エディタ');
-        $response->assertSee('A3 1/400 CADベクター図面');
-        $response->assertSee('図面配置サマリー');
+        $response->assertSee('会場図面エディタ');
+        $response->assertSee('A3 1/400 CADベクター白地図');
+        $response->assertSee('配置インスペクタ');
 
         // 主要なDOMコンテナ・ツールバーボタン
-        $response->assertSee('id="site-layout-editor-app"', false);
+        $response->assertSee('id="site-map-editor-app"', false);
         $response->assertSee('id="site-map-canvas-container"', false);
         $response->assertSee('id="site-map-viewport"', false);
         $response->assertSee('id="btn-zoom-in"', false);
@@ -81,7 +81,7 @@ class SiteBaseMapViewerTest extends TestCase
         $response->assertSee('id="btn-zoom-fit"', false);
 
         // 画面専用 Vite JavaScript のアセット読み込み検証（規約遵守）
-        $response->assertSee('site-layout-editor', false);
+        $response->assertSee('site-map-editor', false);
 
         // 厳格な CSP 検証: インライン script タグや onclick ハンドラが存在しないこと
         $content = $response->getContent();

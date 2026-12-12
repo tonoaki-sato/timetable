@@ -4,6 +4,10 @@ namespace Tests\Feature;
 
 use App\Actions\Timetable\CloneTimetableAction;
 use App\DTOs\Timetable\CloneTimetableOptionsDTO;
+use App\Enums\BoothFacilityCategory;
+use App\Enums\SiteMapShape;
+use App\Models\Area;
+use App\Models\BoothFacilityMaster;
 use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
 use App\Models\ConeMapCallout;
@@ -609,11 +613,17 @@ class ConeMapEditorTest extends TestCase
             'body' => '通行止め解除時撤去',
             'color_theme' => 'amber',
         ]);
-        SiteMapPlacement::create([
+        $coneArea = Area::factory()->create();
+        $coneMaster = BoothFacilityMaster::create([
             'timetable_id' => $this->timetable->id,
+            'area_id' => $coneArea->id,
+            'code' => 'A01',
+            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
+        ]);
+        SiteMapPlacement::create([
             'site_base_map_id' => $this->siteBaseMap->id,
-            'shape_type' => 'booth_standard',
-            'display_text' => 'A01',
+            'booth_facility_master_id' => $coneMaster->id,
+            'shape' => SiteMapShape::BoothStandard->value,
             'pos_x' => 725.58,
             'pos_y' => 1017.60,
             'width' => 13.86,
@@ -753,7 +763,7 @@ class ConeMapEditorTest extends TestCase
                 copyLanes: false,
                 copyLaneStaff: false,
                 copyTasks: false,
-                copySiteLayouts: true,
+                copyBoothFacilityMasters: true,
             ),
             $this->admin,
         );

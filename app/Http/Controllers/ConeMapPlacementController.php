@@ -20,14 +20,14 @@ use App\Models\ConeMapCone;
 use App\Models\SiteBaseMap;
 use App\Models\Timetable;
 use App\Services\ConeMapService;
-use App\Services\SiteMapService;
+use App\Services\SiteMapEditorService;
 use Illuminate\Http\JsonResponse;
 
 class ConeMapPlacementController extends Controller
 {
     public function __construct(
         protected ConeMapService $coneMapService,
-        protected SiteMapService $siteMapService,
+        protected SiteMapEditorService $siteMapEditorService,
     ) {}
 
     /**
@@ -37,7 +37,7 @@ class ConeMapPlacementController extends Controller
     {
         $this->authorize('viewAny', SiteBaseMap::class);
 
-        $siteBaseMap = $this->siteMapService->getActiveBaseMap($timetable);
+        $siteBaseMap = $this->siteMapEditorService->getActiveBaseMap($timetable);
         $data = $this->coneMapService->getMapData($timetable, $siteBaseMap);
 
         return response()->json(array_merge(['success' => true], $data));
@@ -50,7 +50,7 @@ class ConeMapPlacementController extends Controller
     {
         $this->authorize('create', SiteBaseMap::class);
 
-        $siteBaseMap = $this->siteMapService->getActiveBaseMap($timetable);
+        $siteBaseMap = $this->siteMapEditorService->getActiveBaseMap($timetable);
         $cone = $this->coneMapService->createCone($timetable, $siteBaseMap, $request->validated());
 
         return response()->json([
@@ -68,7 +68,7 @@ class ConeMapPlacementController extends Controller
         $this->authorize('update', SiteBaseMap::class);
 
         $updated = $this->coneMapService->updateCone($coneMapCone, $request->validated());
-        $siteBaseMap = $this->siteMapService->getActiveBaseMap($timetable);
+        $siteBaseMap = $this->siteMapEditorService->getActiveBaseMap($timetable);
 
         return response()->json([
             'success' => true,
@@ -84,7 +84,7 @@ class ConeMapPlacementController extends Controller
     {
         $this->authorize('update', SiteBaseMap::class);
 
-        $siteBaseMap = $this->siteMapService->getActiveBaseMap($timetable);
+        $siteBaseMap = $this->siteMapEditorService->getActiveBaseMap($timetable);
         $cones = $this->coneMapService->bulkUpdateCones($timetable, $siteBaseMap, $request->validated('items'));
 
         return response()->json([
@@ -103,7 +103,7 @@ class ConeMapPlacementController extends Controller
         $this->authorize('delete', SiteBaseMap::class);
 
         $result = $this->coneMapService->deleteCone($coneMapCone);
-        $siteBaseMap = $this->siteMapService->getActiveBaseMap($timetable);
+        $siteBaseMap = $this->siteMapEditorService->getActiveBaseMap($timetable);
 
         return response()->json([
             'success' => true,
@@ -119,7 +119,7 @@ class ConeMapPlacementController extends Controller
     {
         $this->authorize('create', SiteBaseMap::class);
 
-        $siteBaseMap = $this->siteMapService->getActiveBaseMap($timetable);
+        $siteBaseMap = $this->siteMapEditorService->getActiveBaseMap($timetable);
 
         try {
             $bar = $this->coneMapService->createBar($timetable, $siteBaseMap, $request->validated());
@@ -145,7 +145,7 @@ class ConeMapPlacementController extends Controller
         $this->authorize('update', SiteBaseMap::class);
 
         $updated = $this->coneMapService->updateBar($coneMapBar, $request->validated());
-        $siteBaseMap = $this->siteMapService->getActiveBaseMap($timetable);
+        $siteBaseMap = $this->siteMapEditorService->getActiveBaseMap($timetable);
 
         return response()->json([
             'success' => true,
@@ -162,7 +162,7 @@ class ConeMapPlacementController extends Controller
         $this->authorize('delete', SiteBaseMap::class);
 
         $this->coneMapService->deleteBar($coneMapBar);
-        $siteBaseMap = $this->siteMapService->getActiveBaseMap($timetable);
+        $siteBaseMap = $this->siteMapEditorService->getActiveBaseMap($timetable);
 
         return response()->json([
             'success' => true,
@@ -177,7 +177,7 @@ class ConeMapPlacementController extends Controller
     {
         $this->authorize('create', SiteBaseMap::class);
 
-        $siteBaseMap = $this->siteMapService->getActiveBaseMap($timetable);
+        $siteBaseMap = $this->siteMapEditorService->getActiveBaseMap($timetable);
 
         try {
             $created = $this->coneMapService->createConeLine($timetable, $siteBaseMap, $request->validated());
@@ -203,7 +203,7 @@ class ConeMapPlacementController extends Controller
     {
         $this->authorize('create', SiteBaseMap::class);
 
-        $siteBaseMap = $this->siteMapService->getActiveBaseMap($timetable);
+        $siteBaseMap = $this->siteMapEditorService->getActiveBaseMap($timetable);
         $barricade = $this->coneMapService->createBarricade($timetable, $siteBaseMap, $request->validated());
 
         return response()->json([
@@ -224,7 +224,7 @@ class ConeMapPlacementController extends Controller
         $this->authorize('update', SiteBaseMap::class);
 
         $updated = $this->coneMapService->updateBarricade($coneMapBarricade, $request->validated());
-        $siteBaseMap = $this->siteMapService->getActiveBaseMap($timetable);
+        $siteBaseMap = $this->siteMapEditorService->getActiveBaseMap($timetable);
 
         return response()->json([
             'success' => true,
@@ -240,7 +240,7 @@ class ConeMapPlacementController extends Controller
     {
         $this->authorize('update', SiteBaseMap::class);
 
-        $siteBaseMap = $this->siteMapService->getActiveBaseMap($timetable);
+        $siteBaseMap = $this->siteMapEditorService->getActiveBaseMap($timetable);
         $barricades = $this->coneMapService->bulkUpdateBarricades($timetable, $siteBaseMap, $request->validated('items'));
 
         return response()->json([
@@ -259,7 +259,7 @@ class ConeMapPlacementController extends Controller
         $this->authorize('delete', SiteBaseMap::class);
 
         $this->coneMapService->deleteBarricade($coneMapBarricade);
-        $siteBaseMap = $this->siteMapService->getActiveBaseMap($timetable);
+        $siteBaseMap = $this->siteMapEditorService->getActiveBaseMap($timetable);
 
         return response()->json([
             'success' => true,
@@ -274,7 +274,7 @@ class ConeMapPlacementController extends Controller
     {
         $this->authorize('create', SiteBaseMap::class);
 
-        $siteBaseMap = $this->siteMapService->getActiveBaseMap($timetable);
+        $siteBaseMap = $this->siteMapEditorService->getActiveBaseMap($timetable);
 
         try {
             $callout = $this->coneMapService->createCallout($timetable, $siteBaseMap, $request->validated());
@@ -311,7 +311,7 @@ class ConeMapPlacementController extends Controller
             ], 422);
         }
 
-        $siteBaseMap = $this->siteMapService->getActiveBaseMap($timetable);
+        $siteBaseMap = $this->siteMapEditorService->getActiveBaseMap($timetable);
 
         return response()->json([
             'success' => true,
@@ -328,7 +328,7 @@ class ConeMapPlacementController extends Controller
         $this->authorize('delete', SiteBaseMap::class);
 
         $this->coneMapService->deleteCallout($coneMapCallout);
-        $siteBaseMap = $this->siteMapService->getActiveBaseMap($timetable);
+        $siteBaseMap = $this->siteMapEditorService->getActiveBaseMap($timetable);
 
         return response()->json([
             'success' => true,
@@ -343,7 +343,7 @@ class ConeMapPlacementController extends Controller
     {
         $this->authorize('delete', SiteBaseMap::class);
 
-        $siteBaseMap = $this->siteMapService->getActiveBaseMap($timetable);
+        $siteBaseMap = $this->siteMapEditorService->getActiveBaseMap($timetable);
         $this->coneMapService->clearAll($timetable, $siteBaseMap);
 
         return response()->json([

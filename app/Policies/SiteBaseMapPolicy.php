@@ -6,12 +6,12 @@ use App\Models\SiteBaseMap;
 use App\Models\User;
 
 /**
- * 白地図マスター管理・白地図配置エディタ・カスタムアイコン定義共通ポリシー
+ * 白地図マスター管理専用ポリシー
  */
 class SiteBaseMapPolicy
 {
     /**
-     * 白地図マスター一覧・エディタ・配置一覧・PDFの閲覧権限
+     * 白地図マスター一覧の閲覧権限
      */
     public function viewAny(User $user): bool
     {
@@ -27,7 +27,7 @@ class SiteBaseMapPolicy
     }
 
     /**
-     * 白地図マスター・白地図配置・カスタムアイコンの新規登録権限
+     * 白地図マスターの新規登録権限
      */
     public function create(User $user): bool
     {
@@ -35,7 +35,7 @@ class SiteBaseMapPolicy
     }
 
     /**
-     * 白地図マスター・白地図配置・カスタムアイコンの更新権限
+     * 白地図マスターの更新権限
      */
     public function update(User $user, ?SiteBaseMap $siteBaseMap = null): bool
     {
@@ -43,7 +43,7 @@ class SiteBaseMapPolicy
     }
 
     /**
-     * 白地図マスター・白地図配置・カスタムアイコンの削除権限
+     * 白地図マスターの削除権限
      */
     public function delete(User $user, ?SiteBaseMap $siteBaseMap = null): bool
     {

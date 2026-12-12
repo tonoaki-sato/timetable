@@ -2,8 +2,8 @@
 
 namespace App\Actions\Timetable;
 
+use App\Actions\Timetable\Cloners\TimetableBoothFacilityCloner;
 use App\Actions\Timetable\Cloners\TimetableLaneTaskCloner;
-use App\Actions\Timetable\Cloners\TimetableSiteLayoutCloner;
 use App\DTOs\Timetable\CloneTimetableOptionsDTO;
 use App\Models\Timetable;
 use App\Models\User;
@@ -15,7 +15,7 @@ class CloneTimetableAction
     public function __construct(
         protected TimetableRepositoryInterface $timetableRepository,
         protected TimetableLaneTaskCloner $laneTaskCloner,
-        protected TimetableSiteLayoutCloner $siteLayoutCloner,
+        protected TimetableBoothFacilityCloner $boothFacilityCloner,
     ) {}
 
     /**
@@ -27,7 +27,7 @@ class CloneTimetableAction
      *     counts: array{
      *         lanes: int,
      *         tasks: int,
-     *         layout_items: int,
+     *         booth_facility_masters: int,
      *         placements: int
      *     }
      * }
@@ -66,13 +66,12 @@ class CloneTimetableAction
                 }
             }
 
-            $layoutItemsCount = 0;
+            $boothFacilityMastersCount = 0;
             $placementsCount = 0;
-            if ($options->copySiteLayouts) {
-                [$layoutItemsCount, $placementsCount] = $this->siteLayoutCloner->cloneSiteLayouts(
+            if ($options->copyBoothFacilityMasters) {
+                [$boothFacilityMastersCount, $placementsCount] = $this->boothFacilityCloner->cloneBoothFacilityMastersAndMaps(
                     $source,
-                    $newTimetable,
-                    $creator
+                    $newTimetable
                 );
             }
 
@@ -81,7 +80,7 @@ class CloneTimetableAction
                 'counts' => [
                     'lanes' => $lanesCount,
                     'tasks' => $tasksCount,
-                    'layout_items' => $layoutItemsCount,
+                    'booth_facility_masters' => $boothFacilityMastersCount,
                     'placements' => $placementsCount,
                 ],
             ];

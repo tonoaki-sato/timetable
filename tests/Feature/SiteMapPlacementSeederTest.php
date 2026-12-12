@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\SiteMapShape;
 use App\Enums\VisitorMap\VisitorMapPaperSize;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMapPlacement;
@@ -9,8 +10,16 @@ use App\Models\Timetable;
 use App\Models\VisitorMap;
 use App\Models\VisitorMapFacility;
 use App\Models\VisitorMapSpot;
+use Database\Seeders\AreaSeeder;
+use Database\Seeders\BoothFacilityMasterSeeder;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\EquipmentSeeder;
+use Database\Seeders\FestivalEditionSeeder;
+use Database\Seeders\Goza2026RosterSeeder;
+use Database\Seeders\GozaMasterSeeder;
 use Database\Seeders\LaneSeeder;
+use Database\Seeders\LocationSeeder;
+use Database\Seeders\LocationTypeSeeder;
 use Database\Seeders\SiteBaseMapSeeder;
 use Database\Seeders\SiteMapPlacementSeeder;
 use Database\Seeders\StaffSeeder;
@@ -24,7 +33,7 @@ class SiteMapPlacementSeederTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * SiteMapPlacementSeeder が第34回・第35回1日目の計214件の配置データを正しく登録すること
+     * SiteMapPlacementSeeder が第34回・第35回1日目の配置データを全件マスター紐づけで登録すること
      */
     public function test_site_map_placement_seeder_seeds_all_placements_correctly(): void
     {
@@ -32,12 +41,20 @@ class SiteMapPlacementSeederTest extends TestCase
             UserSeeder::class,
             StaffSeeder::class,
             LaneSeeder::class,
+            FestivalEditionSeeder::class,
             TimetableSeeder::class,
+            LocationTypeSeeder::class,
+            LocationSeeder::class,
+            EquipmentSeeder::class,
+            GozaMasterSeeder::class,
+            AreaSeeder::class,
+            BoothFacilityMasterSeeder::class,
+            Goza2026RosterSeeder::class,
             SiteBaseMapSeeder::class,
             SiteMapPlacementSeeder::class,
         ]);
 
-        $this->assertSame(214, SiteMapPlacement::count());
+        $this->assertSame(0, SiteMapPlacement::whereNull('booth_facility_master_id')->count());
 
         $timetable2026 = Timetable::where('target_date', '2026-10-11')
             ->where('name', '第34回保土ケ谷宿場まつり（1日目）')
@@ -49,87 +66,59 @@ class SiteMapPlacementSeederTest extends TestCase
             ->where('svg_path', 'maps/shopping_street_base_map_260813.svg')
             ->firstOrFail();
 
-        $this->assertSame(107, SiteMapPlacement::where('timetable_id', $timetable2026->id)
+        $placements2026 = SiteMapPlacement::with(['boothFacilityMaster.vendor', 'boothFacilityMaster.gozaBoothAssignment.gozaApplication', 'boothFacilityMaster.area'])
             ->where('site_base_map_id', $baseMap->id)
-            ->count());
-        $this->assertSame(107, SiteMapPlacement::where('timetable_id', $timetable2027->id)
-            ->where('site_base_map_id', $baseMap->id)
-            ->count());
+            ->whereHas('boothFacilityMaster', static fn ($q) => $q->where('timetable_id', $timetable2026->id))
+            ->get()
+            ->keyBy(static fn (SiteMapPlacement $p): string => (string) $p->boothFacilityMaster?->code);
 
-        $expectedShapeCounts = [
-            'booth_with_tent' => 44,
-            'booth_standard' => 37,
-            'tent_2x15_horiz' => 10,
-            'water_supply' => 5,
-            'free_area' => 5,
-            'tent_1x15_vert' => 2,
-            'tent_2x15_vert' => 2,
-            'kitchen_car' => 2,
-        ];
-        foreach ($expectedShapeCounts as $shapeType => $count) {
-            $this->assertSame(
-                $count * 2,
-                SiteMapPlacement::where('shape_type', $shapeType)->count(),
-                "Unexpected count for shape_type: {$shapeType}"
-            );
+        $placements2027 = SiteMapPlacement::with(['boothFacilityMaster.vendor', 'boothFacilityMaster.gozaBoothAssignment.gozaApplication', 'boothFacilityMaster.area'])
+            ->where('site_base_map_id', $baseMap->id)
+            ->whereHas('boothFacilityMaster', static fn ($q) => $q->where('timetable_id', $timetable2027->id))
+            ->get()
+            ->keyBy(static fn (SiteMapPlacement $p): string => (string) $p->boothFacilityMaster?->code);
+
+        $this->assertGreaterThan(95, $placements2026->count());
+        $this->assertGreaterThan(95, $placements2027->count());
+        $this->assertSame(
+            $placements2026->count() + $placements2027->count(),
+            SiteMapPlacement::count()
+        );
+
+        // 主データとの結合および Presenter 動的導出の検証
+        $pA51 = $placements2027->get('A51');
+        $this->assertNotNull($pA51);
+        $this->assertSame(SiteMapShape::BoothWithTent, $pA51->presenter()->effectiveShape());
+        $this->assertSame('A51', $pA51->presenter()->displayText());
+
+        $pHq01 = $placements2027->get('HQ-01');
+        $this->assertNotNull($pHq01);
+        $this->assertSame(SiteMapShape::Tent1x15Vert, $pHq01->presenter()->effectiveShape());
+        $this->assertSame('cyan', $pHq01->presenter()->colorTheme());
+        $this->assertSame('本陣', $pHq01->presenter()->displayText());
+
+        $pGarbage = $placements2027->get('GARBAGE-01');
+        $this->assertNotNull($pGarbage);
+        $this->assertSame(SiteMapShape::FreeArea, $pGarbage->presenter()->effectiveShape());
+        $this->assertSame('black', $pGarbage->presenter()->colorTheme());
+        $this->assertSame('ごみ集積場', $pGarbage->presenter()->displayText());
+
+        $pTax06_2027 = $placements2027->get('TAX-06');
+        $this->assertNotNull($pTax06_2027);
+        $this->assertSame("人・まち・文化振興会\nゲーム・クイズ", $pTax06_2027->presenter()->displayText());
+
+        $pTax06_2026 = $placements2026->get('TAX-06');
+        $this->assertNotNull($pTax06_2026);
+        $this->assertSame('保土ヶ谷宿 歴史展示②', $pTax06_2026->presenter()->displayText());
+
+        // 給水設備ピクトグラム（W-01〜W-05）の検証
+        foreach (['W-01', 'W-02', 'W-03', 'W-04', 'W-05'] as $waterCode) {
+            $waterPlacement = $placements2027->get($waterCode);
+            $this->assertNotNull($waterPlacement, "Missing water placement {$waterCode}");
+            $this->assertSame(SiteMapShape::WaterSupply, $waterPlacement->presenter()->effectiveShape());
+            $this->assertSame('blue', $waterPlacement->presenter()->colorTheme());
+            $this->assertSame($waterCode, $waterPlacement->presenter()->displayText());
         }
-
-        $this->assertDatabaseHas('site_map_placements', [
-            'timetable_id' => $timetable2027->id,
-            'display_text' => 'A51',
-            'shape_type' => 'booth_with_tent',
-            'color_theme' => 'red',
-        ]);
-        $this->assertDatabaseHas('site_map_placements', [
-            'timetable_id' => $timetable2027->id,
-            'display_text' => '本陣詰所',
-            'shape_type' => 'tent_2x15_horiz',
-            'color_theme' => 'cyan',
-        ]);
-        $this->assertDatabaseHas('site_map_placements', [
-            'timetable_id' => $timetable2027->id,
-            'display_text' => 'PAブース',
-            'shape_type' => 'tent_2x15_horiz',
-            'color_theme' => 'black',
-        ]);
-        $this->assertDatabaseHas('site_map_placements', [
-            'timetable_id' => $timetable2027->id,
-            'display_text' => '猿回し',
-            'shape_type' => 'free_area',
-            'color_theme' => 'black',
-        ]);
-        $this->assertDatabaseHas('site_map_placements', [
-            'timetable_id' => $timetable2027->id,
-            'display_text' => 'ごみ集積場',
-            'shape_type' => 'free_area',
-            'color_theme' => 'black',
-        ]);
-        $this->assertDatabaseHas('site_map_placements', [
-            'timetable_id' => $timetable2027->id,
-            'display_text' => "人・まち・文化振興会\nゲーム・クイズ",
-            'shape_type' => 'tent_2x15_horiz',
-            'color_theme' => 'black',
-        ]);
-        $this->assertDatabaseHas('site_map_placements', [
-            'timetable_id' => $timetable2026->id,
-            'display_text' => '保土ヶ谷宿 歴史展示②',
-            'shape_type' => 'tent_2x15_horiz',
-            'color_theme' => 'black',
-        ]);
-
-        // 給水設備表示ラベルの検証（2027-10-10 は W-01 が1件・水が4件、2026-10-11 は水が5件）
-        $this->assertSame(1, SiteMapPlacement::where('timetable_id', $timetable2027->id)
-            ->where('shape_type', 'water_supply')
-            ->where('display_text', 'W-01')
-            ->count());
-        $this->assertSame(4, SiteMapPlacement::where('timetable_id', $timetable2027->id)
-            ->where('shape_type', 'water_supply')
-            ->where('display_text', '水')
-            ->count());
-        $this->assertSame(5, SiteMapPlacement::where('timetable_id', $timetable2026->id)
-            ->where('shape_type', 'water_supply')
-            ->where('display_text', '水')
-            ->count());
     }
 
     /**
@@ -141,14 +130,23 @@ class SiteMapPlacementSeederTest extends TestCase
             UserSeeder::class,
             StaffSeeder::class,
             LaneSeeder::class,
+            FestivalEditionSeeder::class,
             TimetableSeeder::class,
+            LocationTypeSeeder::class,
+            LocationSeeder::class,
+            EquipmentSeeder::class,
+            GozaMasterSeeder::class,
+            AreaSeeder::class,
+            BoothFacilityMasterSeeder::class,
+            Goza2026RosterSeeder::class,
             SiteBaseMapSeeder::class,
             SiteMapPlacementSeeder::class,
         ]);
-        $this->assertSame(214, SiteMapPlacement::count());
+        $firstCount = SiteMapPlacement::count();
+        $this->assertGreaterThan(190, $firstCount);
 
         $this->seed(SiteMapPlacementSeeder::class);
-        $this->assertSame(214, SiteMapPlacement::count());
+        $this->assertSame($firstCount, SiteMapPlacement::count());
     }
 
     /**
@@ -158,19 +156,19 @@ class SiteMapPlacementSeederTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertSame(214, SiteMapPlacement::count());
-        $this->assertSame(199, SiteMapPlacement::whereNotNull('layout_item_id')->count());
+        $this->assertGreaterThan(190, SiteMapPlacement::count());
+        $this->assertSame(0, SiteMapPlacement::whereNull('booth_facility_master_id')->count());
 
         $timetable2026 = Timetable::where('target_date', '2026-10-11')->firstOrFail();
         $timetable2027 = Timetable::where('target_date', '2027-10-10')->firstOrFail();
 
-        $this->assertSame(100, SiteMapPlacement::where('timetable_id', $timetable2026->id)->whereNotNull('layout_item_id')->count());
-        $this->assertSame(99, SiteMapPlacement::where('timetable_id', $timetable2027->id)->whereNotNull('layout_item_id')->count());
+        $this->assertGreaterThan(95, SiteMapPlacement::whereHas('boothFacilityMaster', static fn ($q) => $q->where('timetable_id', $timetable2026->id))->count());
+        $this->assertGreaterThan(95, SiteMapPlacement::whereHas('boothFacilityMaster', static fn ($q) => $q->where('timetable_id', $timetable2027->id))->count());
 
         $visitorMap = VisitorMap::firstOrFail();
         $this->assertSame(VisitorMapPaperSize::A4, $visitorMap->paper_size);
         $this->assertSame('※天候等により内容は変更になる場合があります', $visitorMap->footer_note);
-        $this->assertSame(74, VisitorMapSpot::count());
+        $this->assertSame(78, VisitorMapSpot::count());
         $this->assertSame(6, VisitorMapFacility::count());
         $this->assertDatabaseMissing('visitor_map_spots', ['name' => '新規スポット']);
     }

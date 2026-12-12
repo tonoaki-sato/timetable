@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\SiteMapShape;
+use App\Presenters\SiteMapPlacementPresenter;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -9,16 +11,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * 白地図マッピング配置モデル
+ * 会場図面配置モデル（従: 主テーブル BoothFacilityMaster の白地図上2D幾何配置）
+ *
+ * 枠色・表示テキスト・z順・衛生チェック対象等の業務属性は主テーブルと SiteMapShape から動的導出する。
  *
  * @property int $id
- * @property int $timetable_id
  * @property int $site_base_map_id
- * @property int|null $layout_item_id
- * @property string $shape_type
- * @property string $display_text
+ * @property int $booth_facility_master_id
+ * @property SiteMapShape|string $shape
+ * @property string|null $label_override
  * @property numeric-string|float|null $font_size
- * @property string $color_theme
  * @property numeric-string|float $pos_x
  * @property numeric-string|float $pos_y
  * @property numeric-string|float $width
@@ -28,23 +30,17 @@ use Illuminate\Support\Carbon;
  * @property bool $show_hygiene_circle
  * @property int $arc_start_angle
  * @property int $arc_end_angle
- * @property int $z_index
- * @property string|null $notes
- * @property array<string, mixed>|null $meta_data
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- * @property-read Timetable $timetable
  * @property-read SiteBaseMap $siteBaseMap
- * @property-read LayoutItem|null $layoutItem
+ * @property-read BoothFacilityMaster $boothFacilityMaster
  */
 #[Fillable([
-    'timetable_id',
     'site_base_map_id',
-    'layout_item_id',
-    'shape_type',
-    'display_text',
+    'booth_facility_master_id',
+    'shape',
+    'label_override',
     'font_size',
-    'color_theme',
     'pos_x',
     'pos_y',
     'width',
@@ -54,9 +50,6 @@ use Illuminate\Support\Carbon;
     'show_hygiene_circle',
     'arc_start_angle',
     'arc_end_angle',
-    'z_index',
-    'notes',
-    'meta_data',
 ])]
 class SiteMapPlacement extends Model
 {
@@ -67,15 +60,25 @@ class SiteMapPlacement extends Model
      */
     protected $table = 'site_map_placements';
 
+    protected ?SiteMapPlacementPresenter $presenterInstance = null;
+
+    /**
+     * 表示用 Presenter インスタンスを取得
+     */
+    public function presenter(): SiteMapPlacementPresenter
+    {
+        return $this->presenterInstance ??= new SiteMapPlacementPresenter($this);
+    }
+
     /**
      * @return array<string, string>
      */
     protected function casts(): array
     {
         return [
-            'timetable_id' => 'integer',
             'site_base_map_id' => 'integer',
-            'layout_item_id' => 'integer',
+            'booth_facility_master_id' => 'integer',
+            'shape' => SiteMapShape::class,
             'font_size' => 'decimal:2',
             'pos_x' => 'decimal:2',
             'pos_y' => 'decimal:2',
@@ -86,19 +89,7 @@ class SiteMapPlacement extends Model
             'show_hygiene_circle' => 'boolean',
             'arc_start_angle' => 'integer',
             'arc_end_angle' => 'integer',
-            'z_index' => 'integer',
-            'meta_data' => 'array',
         ];
-    }
-
-    /**
-     * 所属する運行情報 (Timetable)
-     *
-     * @return BelongsTo<Timetable, $this>
-     */
-    public function timetable(): BelongsTo
-    {
-        return $this->belongsTo(Timetable::class, 'timetable_id');
     }
 
     /**
@@ -112,12 +103,24 @@ class SiteMapPlacement extends Model
     }
 
     /**
-     * 紐づく現場ブース・設備レコード (layout_items)
+     * 紐づくブース・設備マスターレコード（主テーブル: 必須）
      *
-     * @return BelongsTo<LayoutItem, $this>
+     * @return BelongsTo<BoothFacilityMaster, $this>
      */
-    public function layoutItem(): BelongsTo
+    public function boothFacilityMaster(): BelongsTo
     {
-        return $this->belongsTo(LayoutItem::class, 'layout_item_id');
+        return $this->belongsTo(BoothFacilityMaster::class, 'booth_facility_master_id');
+    }
+
+    /**
+     * CADシンボル形状 Enum を取得
+     */
+    public function shapeEnum(): SiteMapShape
+    {
+        if ($this->shape instanceof SiteMapShape) {
+            return $this->shape;
+        }
+
+        return SiteMapShape::tryFrom((string) $this->shape) ?? SiteMapShape::BoothWithTent;
     }
 }

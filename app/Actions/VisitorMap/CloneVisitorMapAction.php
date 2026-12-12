@@ -64,7 +64,7 @@ class CloneVisitorMapAction
                 $this->repository->createSpot($cloned, [
                     'visitor_map_category_id' => $spot->visitor_map_category_id ? ($categoryIdMap[$spot->visitor_map_category_id] ?? null) : null,
                     'map_section' => $spot->map_section,
-                    'layout_item_id' => $spot->layout_item_id,
+                    'booth_facility_master_id' => $spot->booth_facility_master_id,
                     'site_map_placement_id' => $spot->site_map_placement_id,
                     'pin_number' => $spot->pin_number,
                     'booth_code' => $spot->booth_code,
@@ -88,7 +88,7 @@ class CloneVisitorMapAction
             foreach ($loaded->facilities as $facility) {
                 $this->repository->createFacility($cloned, [
                     'map_section' => $facility->map_section,
-                    'layout_item_id' => $facility->layout_item_id,
+                    'booth_facility_master_id' => $facility->booth_facility_master_id,
                     'site_map_placement_id' => $facility->site_map_placement_id,
                     'facility_kind' => $facility->facility_kind,
                     'label' => $facility->label,

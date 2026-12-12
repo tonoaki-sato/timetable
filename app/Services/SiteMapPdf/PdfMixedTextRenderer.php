@@ -375,7 +375,7 @@ class PdfMixedTextRenderer
         float $h,
         array $rgb
     ): void {
-        $text = trim((string) $placement->display_text);
+        $text = trim($placement->presenter()->displayText());
         if ($text === '') {
             return;
         }

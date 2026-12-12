@@ -2,14 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Enums\BoothCategory;
+use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
-use App\Enums\LayoutItemStatus;
-use App\Enums\LayoutItemType;
+use App\Enums\SiteMapShape;
+use App\Models\Area;
+use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
-use App\Models\LayoutArea;
-use App\Models\LayoutItem;
-use App\Models\LayoutMap;
 use App\Models\SiteBaseMap;
 use App\Models\Timetable;
 use App\Models\User;
@@ -65,11 +63,11 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
 
     public function test_venue_tabs_render_cleanly_without_extinguisher_or_alert_badge(): void
     {
-        $layoutsGroupRoutes = [
-            route('timetables.layouts.index', $this->timetable),
+        $mastersGroupRoutes = [
+            route('timetables.booth-facility-masters.index', $this->timetable),
         ];
-        $layoutsTabLabels = [
-            '配置一覧・集計',
+        $mastersTabLabels = [
+            'ブース・設備マスター',
         ];
 
         $mapsGroupRoutes = [
@@ -77,12 +75,12 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
             route('timetables.cone-maps.editor', $this->timetable),
         ];
         $mapsTabLabels = [
-            '白地図エディタ',
+            '会場図面エディタ',
             'カラーコーン配置',
         ];
 
         foreach ([
-            [$layoutsGroupRoutes, $layoutsTabLabels],
+            [$mastersGroupRoutes, $mastersTabLabels],
             [$mapsGroupRoutes, $mapsTabLabels],
         ] as [$routes, $tabLabels]) {
             foreach ($routes as $url) {
@@ -138,34 +136,28 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
 
     public function test_placement_mutations_succeed_without_placement_alerts(): void
     {
-        $layoutMap = LayoutMap::create([
-            'timetable_id' => $this->timetable->id,
-            'name' => '配置図',
-        ]);
-        $areaNorth = LayoutArea::create(['name' => '北エリア', 'display_order' => 1, 'is_active' => true]);
+        $areaNorth = Area::create(['name' => '北エリア', 'display_order' => 1, 'is_active' => true]);
 
         $vendorA = Vendor::factory()->create(['name' => '出店者A']);
-        $itemA = LayoutItem::create([
-            'layout_map_id' => $layoutMap->id,
-            'layout_area_id' => $areaNorth->id,
-            'item_type' => LayoutItemType::Booth,
+        $masterA = BoothFacilityMaster::create([
+            'timetable_id' => $this->timetable->id,
+            'area_id' => $areaNorth->id,
             'code' => 'A01',
             'vendor_id' => $vendorA->id,
-            'status' => LayoutItemStatus::Confirmed,
-            'category' => BoothCategory::GozaGeneralGoods->value,
+            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
             'booth_type' => BoothType::Tent->value,
         ]);
 
         $storeRes = $this->actingAs($this->admin)->postJson(
             route('timetables.site-maps.placements.store', $this->timetable),
             [
-                'shape_type' => 'booth_standard',
-                'display_text' => 'A01',
+                'shape' => SiteMapShape::BoothWithTent->value,
+                'label_override' => 'A01',
                 'pos_x' => 100,
                 'pos_y' => 100,
                 'width' => 20,
                 'height' => 20,
-                'layout_item_id' => $itemA->id,
+                'booth_facility_master_id' => $masterA->id,
             ]
         );
         $storeRes->assertCreated()->assertJsonPath('success', true);
@@ -234,7 +226,7 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
             [
                 ['url' => route('equipments.index'), 'label' => '機材・備品'],
                 ['url' => route('locations.index'), 'label' => '拠点マスター'],
-                ['url' => route('layout-areas.index'), 'label' => '会場エリア'],
+                ['url' => route('areas.index'), 'label' => 'エリアマスター'],
                 ['url' => route('site-base-maps.index'), 'label' => '白地図マスター'],
             ],
             [

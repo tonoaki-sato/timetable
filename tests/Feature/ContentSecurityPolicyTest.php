@@ -2,6 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Enums\BoothFacilityCategory;
+use App\Enums\SiteMapShape;
+use App\Models\Area;
+use App\Models\BoothFacilityMaster;
+use App\Models\BoothFacilityMasterEquipment;
 use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
 use App\Models\ConeMapCallout;
@@ -17,16 +22,13 @@ use App\Models\GozaPricingSetting;
 use App\Models\GozaRentalItem;
 use App\Models\Lane;
 use App\Models\LaneRequest;
-use App\Models\LayoutArea;
-use App\Models\LayoutItem;
-use App\Models\LayoutItemEquipment;
-use App\Models\LayoutMap;
 use App\Models\Location;
 use App\Models\LocationSchedule;
 use App\Models\OrganizationUnit;
 use App\Models\RentalOrder;
 use App\Models\RentalOrderLine;
 use App\Models\SiteBaseMap;
+use App\Models\SiteMapPlacement;
 use App\Models\Staff;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
@@ -204,13 +206,9 @@ class ContentSecurityPolicyTest extends TestCase
             'box_y' => 270.0,
             'body' => 'CSP検証用注意事項',
         ]);
-        $layoutArea = LayoutArea::factory()->forLocation($location)->create([
-            'name' => 'CSP検証用会場エリア',
+        $area = Area::factory()->forLocation($location)->create([
+            'name' => 'CSP検証用エリア',
             'notes' => 'CSP検証メモ',
-        ]);
-        $layoutMap = LayoutMap::create([
-            'timetable_id' => $timetable->id,
-            'name' => 'CSP検証配置図',
         ]);
         $vendor = Vendor::create([
             'name' => 'CSP検証出店者',
@@ -303,35 +301,42 @@ class ContentSecurityPolicyTest extends TestCase
             'goza_application_id' => $cspGozaApp->id,
             'timetable_id' => $timetable->id,
         ]);
-        LayoutItem::create([
-            'layout_map_id' => $layoutMap->id,
-            'layout_area_id' => $layoutArea->id,
-            'item_type' => 'booth',
+        $boothMaster = BoothFacilityMaster::create([
+            'timetable_id' => $timetable->id,
+            'area_id' => $area->id,
             'code' => 'A01',
             'name' => 'CSP検証ブース',
-            'status' => 'confirmed',
-            'category' => 'goza_cooked_food',
+            'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
             'booth_type' => 'tent',
             'vendor_id' => $vendor->id,
-            'goza_application_id' => $cspGozaApp->id,
-            'fire_usage_type' => 'fire',
-            'has_in_store_handwash' => true,
         ]);
-        $facilityCspItem = LayoutItem::create([
-            'layout_map_id' => $layoutMap->id,
-            'layout_area_id' => $layoutArea->id,
-            'item_type' => 'facility',
+        $boothMaster->gozaBoothAssignment()->create([
+            'goza_application_id' => $cspGozaApp->id,
+            'booth_units' => 1.0,
+        ]);
+        $facilityMaster = BoothFacilityMaster::create([
+            'timetable_id' => $timetable->id,
+            'area_id' => $area->id,
             'code' => 'HQ-01',
             'name' => 'CSP本部設備',
-            'status' => 'confirmed',
-            'category' => 'headquarters',
+            'category' => BoothFacilityCategory::Headquarters->value,
             'booth_type' => 'tent',
         ]);
-        LayoutItemEquipment::create([
-            'layout_item_id' => $facilityCspItem->id,
+        BoothFacilityMasterEquipment::create([
+            'booth_facility_master_id' => $facilityMaster->id,
             'equipment_id' => $cspRentalEquip->id,
             'quantity' => 3,
             'notes' => 'CSP施設備品テスト',
+        ]);
+        SiteMapPlacement::create([
+            'site_base_map_id' => $baseMap->id,
+            'booth_facility_master_id' => $boothMaster->id,
+            'shape' => SiteMapShape::BoothWithTent->value,
+            'pos_x' => 150.0,
+            'pos_y' => 150.0,
+            'width' => 25.0,
+            'height' => 25.0,
+            'show_hygiene_circle' => true,
         ]);
 
         $inactiveStaff = Staff::factory()->inactive()->create([
@@ -356,8 +361,8 @@ class ContentSecurityPolicyTest extends TestCase
             route('timetables.lanes.index', $timetable),
             route('locations.index'),
             route('site-base-maps.index'),
-            route('layout-areas.index'),
-            route('timetables.layouts.index', $timetable),
+            route('areas.index'),
+            route('timetables.booth-facility-masters.index', $timetable),
             route('logistics.index', ['festival_edition_id' => $edition->id]),
             route('logistics.timeline', ['festival_edition_id' => $edition->id]),
             route('logistics.lookup', ['festival_edition_id' => $edition->id]),

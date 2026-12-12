@@ -2,6 +2,7 @@
 
 namespace App\Services\SiteMapPdf;
 
+use App\Enums\SiteMapShape;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMapPlacement;
 use Dompdf\Adapter\CPDF;
@@ -79,7 +80,9 @@ class BaseMapVectorRenderer
 
         // 凡例「手洗い設備設置 Nヵ所」の動的数値描画
         if ($drawWaterLegend) {
-            $waterCount = $placements->where('shape_type', 'water_supply')->count();
+            $waterCount = $placements->filter(
+                static fn ($p): bool => $p->presenter()->effectiveShape() === SiteMapShape::WaterSupply
+            )->count();
             $canvas->filled_rectangle(82.0, 169.0, 100.0, 10.5, [1.0, 1.0, 1.0]);
             $this->textRenderer->drawMixedText($canvas, 84.30, 170.5, "手洗い設備設置　{$waterCount}ヵ所", $font, 7.8, $labelColor);
         }

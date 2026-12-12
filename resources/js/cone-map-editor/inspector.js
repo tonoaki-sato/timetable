@@ -1,6 +1,6 @@
 import { BARRICADE_SPECS, CALLOUT_COLORS, CONE_COLORS } from './constants.js';
 import { selectionKey } from './context.js';
-import { focusOnSvgPoint } from './viewport.js';
+import { focusOnSvgPoint } from '../shared/svg-map-viewport.js';
 
 /**
  * 選択管理・右インスペクタ・サマリー＆機材在庫比較・注意事項一覧同期

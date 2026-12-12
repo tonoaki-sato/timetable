@@ -5,133 +5,135 @@ namespace App\Http\Controllers;
 use App\Http\Requests\BulkUpdateSiteMapPlacementsRequest;
 use App\Http\Requests\StoreSiteMapPlacementRequest;
 use App\Http\Requests\UpdateSiteMapPlacementRequest;
-use App\Models\SiteBaseMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
-use App\Services\SiteMapService;
+use App\Services\SiteMapPlacementService;
+use DomainException;
 use Illuminate\Http\JsonResponse;
 
 class SiteMapPlacementController extends Controller
 {
     public function __construct(
-        protected SiteMapService $siteMapService,
+        protected SiteMapPlacementService $placementService,
     ) {}
 
     /**
-     * 配置一覧を取得する API
+     * 運行日の現行白地図に配置されたオブジェクト一覧を取得
      */
     public function index(Timetable $timetable): JsonResponse
     {
-        $this->authorize('viewAny', SiteBaseMap::class);
+        $this->authorize('viewAny', SiteMapPlacement::class);
 
-        $siteBaseMap = $this->siteMapService->getActiveBaseMap($timetable);
-        $placements = $this->siteMapService->getPlacements($timetable, $siteBaseMap);
+        $data = $this->placementService->getPlacements($timetable);
 
-        return response()->json([
-            'success' => true,
-            'placements' => $placements,
-        ]);
+        return response()->json(array_merge(['success' => true], $data));
     }
 
     /**
-     * 新規配置を保存する (ドラッグ＆ドロップ配置・複製 API)
+     * ブース・設備マスターから白地図配置を新規作成
      */
     public function store(StoreSiteMapPlacementRequest $request, Timetable $timetable): JsonResponse
     {
-        $this->authorize('create', SiteBaseMap::class);
+        $this->authorize('create', SiteMapPlacement::class);
 
-        $siteBaseMap = $this->siteMapService->getActiveBaseMap($timetable);
+        try {
+            $placement = $this->placementService->place($timetable, $request->validated());
 
-        $placement = $this->siteMapService->createPlacement(
-            $timetable,
-            $siteBaseMap,
-            $request->validated()
-        );
-
-        return response()->json([
-            'success' => true,
-            'placement' => $placement,
-        ], 201);
+            return response()->json([
+                'success' => true,
+                'placement' => $placement->presenter()->toApiArray(),
+            ], 201);
+        } catch (DomainException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
     }
 
     /**
-     * 配置の位置・寸法・回転・属性を更新する API
+     * 単一の配置オブジェクトを更新
      */
-    public function update(UpdateSiteMapPlacementRequest $request, Timetable $timetable, SiteMapPlacement $placement): JsonResponse
-    {
-        $this->authorize('update', SiteBaseMap::class);
+    public function update(
+        UpdateSiteMapPlacementRequest $request,
+        Timetable $timetable,
+        SiteMapPlacement $placement
+    ): JsonResponse {
+        $placement->loadMissing('boothFacilityMaster');
+        if ((int) ($placement->boothFacilityMaster?->timetable_id ?? 0) !== (int) $timetable->id) {
+            abort(404);
+        }
 
-        $updated = $this->siteMapService->updatePlacementGeometry($placement, $request->validated());
+        $this->authorize('update', $placement);
 
-        return response()->json([
-            'success' => true,
-            'placement' => $updated,
-        ]);
+        try {
+            $updated = $this->placementService->update($timetable, $placement, $request->validated());
+
+            return response()->json([
+                'success' => true,
+                'placement' => $updated->presenter()->toApiArray(),
+            ]);
+        } catch (DomainException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
     }
 
     /**
-     * 複数の配置を一括更新する API (一括整列・複数移動・一括カラー変更)
+     * 複数の配置オブジェクトの座標・角度を一括更新
      */
     public function bulkUpdate(BulkUpdateSiteMapPlacementsRequest $request, Timetable $timetable): JsonResponse
     {
-        $this->authorize('update', SiteBaseMap::class);
+        $this->authorize('update', SiteMapPlacement::class);
 
-        $siteBaseMap = $this->siteMapService->getActiveBaseMap($timetable);
-        $placements = $this->siteMapService->bulkUpdatePlacements(
+        $placements = $this->placementService->bulkUpdate(
             $timetable,
-            $siteBaseMap,
             $request->validated('items')
         );
 
         return response()->json([
             'success' => true,
-            'placements' => $placements,
+            'placements' => $placements
+                ->map(static fn (SiteMapPlacement $p): array => $p->presenter()->toApiArray())
+                ->values()
+                ->all(),
         ]);
     }
 
     /**
-     * 配置を削除する API
+     * 単一の配置オブジェクトを解除（マスターレコード自体は残る）
      */
     public function destroy(Timetable $timetable, SiteMapPlacement $placement): JsonResponse
     {
-        $this->authorize('delete', SiteBaseMap::class);
+        $placement->loadMissing('boothFacilityMaster');
+        if ((int) ($placement->boothFacilityMaster?->timetable_id ?? 0) !== (int) $timetable->id) {
+            abort(404);
+        }
 
-        $this->siteMapService->deletePlacement($placement);
+        $this->authorize('delete', $placement);
+
+        $this->placementService->remove($timetable, $placement);
 
         return response()->json([
             'success' => true,
+            'message' => '配置を解除しました。',
         ]);
     }
 
     /**
-     * 標準配置プリセット（添付PDF状態）へリセットする API
-     */
-    public function resetPreset(Timetable $timetable): JsonResponse
-    {
-        $this->authorize('update', SiteBaseMap::class);
-
-        $siteBaseMap = $this->siteMapService->getActiveBaseMap($timetable);
-        $placements = $this->siteMapService->resetToStandardPreset($timetable, $siteBaseMap);
-
-        return response()->json([
-            'success' => true,
-            'placements' => $placements,
-        ]);
-    }
-
-    /**
-     * 全配置オブジェクトを一括削除（クリア）する API
+     * 現行白地図上の配置オブジェクトを全クリア
      */
     public function clear(Timetable $timetable): JsonResponse
     {
-        $this->authorize('delete', SiteBaseMap::class);
+        $this->authorize('delete', SiteMapPlacement::class);
 
-        $siteBaseMap = $this->siteMapService->getActiveBaseMap($timetable);
-        $this->siteMapService->clearPlacements($timetable, $siteBaseMap);
+        $this->placementService->clear($timetable);
 
         return response()->json([
             'success' => true,
-            'placements' => [],
+            'message' => '現在の白地図上の配置をすべて解除しました。',
         ]);
     }
 }

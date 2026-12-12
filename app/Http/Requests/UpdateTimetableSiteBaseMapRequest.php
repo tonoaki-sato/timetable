@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\SiteBaseMap;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateTimetableSiteBaseMapRequest extends FormRequest
 {
@@ -19,7 +20,11 @@ class UpdateTimetableSiteBaseMapRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'site_base_map_id' => ['required', 'integer', 'exists:site_base_maps,id'],
+            'site_base_map_id' => [
+                'required',
+                'integer',
+                Rule::exists('site_base_maps', 'id')->where('is_active', true),
+            ],
         ];
     }
 

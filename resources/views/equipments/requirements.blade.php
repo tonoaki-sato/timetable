@@ -58,7 +58,7 @@
                 ['key' => 'requirements', 'label' => '年次必要数・在庫', 'icon' => '🧮', 'url' => route('equipments.requirements.index', $selectedEdition ? ['festival_edition_id' => $selectedEdition->id] : [])],
                 ['key' => 'equipments', 'label' => '機材・備品', 'icon' => '📦', 'url' => route('equipments.index')],
                 ['key' => 'locations', 'label' => '拠点マスター', 'icon' => '📍', 'url' => route('locations.index')],
-                ['key' => 'layout-areas', 'label' => '会場エリア', 'icon' => '📐', 'url' => route('layout-areas.index')],
+                ['key' => 'areas', 'label' => 'エリアマスター', 'icon' => '📐', 'url' => route('areas.index')],
                 ['key' => 'site-base-maps', 'label' => '白地図マスター', 'icon' => '🗾', 'url' => route('site-base-maps.index')],
             ]" />
 
@@ -617,7 +617,7 @@
                                     </div>
                                 </div>
                                 <div class="flex items-center space-x-1.5 text-[11px] font-bold">
-                                    <a href="{{ route('timetables.layouts.index', $day['timetable_id']) }}" class="px-2 py-1 rounded bg-white border border-slate-300 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">会場配置</a>
+                                    <a href="{{ route('timetables.booth-facility-masters.index', $day['timetable_id']) }}" class="px-2 py-1 rounded bg-white border border-slate-300 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">マスター管理</a>
                                     <a href="{{ route('timetables.cone-maps.editor', $day['timetable_id']) }}" class="px-2 py-1 rounded bg-white border border-slate-300 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">コーン図面</a>
                                 </div>
                             </div>

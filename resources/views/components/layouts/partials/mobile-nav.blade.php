@@ -182,9 +182,9 @@ $currentUri = request()->getRequestUri();
                         <span class="font-bold truncate">申込・審査</span>
                     </a>
                     @if($selectedTimetable)
-                    <a href="{{ route('timetables.layouts.index', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
-                        <span class="text-base shrink-0">🗺️</span>
-                        <span class="font-bold truncate">会場配置</span>
+                    <a href="{{ route('timetables.booth-facility-masters.index', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
+                        <span class="text-base shrink-0">🗂️</span>
+                        <span class="font-bold truncate">ブース・設備マスター</span>
                     </a>
                     <a href="{{ route('timetables.site-maps.editor', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">🎨</span>

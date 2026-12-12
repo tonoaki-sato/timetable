@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Models\SiteBaseMap;
+use App\Models\SiteMapPlacement;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -10,7 +10,7 @@ class BulkUpdateSiteMapPlacementsRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('update', SiteBaseMap::class) ?? false;
+        return $this->user()?->can('update', SiteMapPlacement::class) ?? false;
     }
 
     /**
@@ -27,8 +27,9 @@ class BulkUpdateSiteMapPlacementsRequest extends FormRequest
             'items.*.height' => ['nullable', 'numeric', 'min:1'],
             'items.*.rotation' => ['nullable', 'integer'],
             'items.*.is_rotation_locked' => ['nullable', 'boolean'],
-            'items.*.color_theme' => ['nullable', 'string', 'max:30'],
-            'items.*.display_text' => ['nullable', 'string', 'max:255'],
+            'items.*.show_hygiene_circle' => ['nullable', 'boolean'],
+            'items.*.arc_start_angle' => ['nullable', 'integer'],
+            'items.*.arc_end_angle' => ['nullable', 'integer'],
         ];
     }
 }

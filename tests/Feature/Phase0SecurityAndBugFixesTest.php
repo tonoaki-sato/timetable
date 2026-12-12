@@ -4,14 +4,15 @@ namespace Tests\Feature;
 
 use App\DTOs\LocationListItemData;
 use App\DTOs\LocationStatusEvaluation;
-use App\Enums\BoothCategory;
+use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
 use App\Enums\LocationCurrentStatus;
 use App\Enums\LocationDailyAvailabilityStatus;
+use App\Enums\SiteMapShape;
+use App\Models\Area;
+use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
 use App\Models\LaneRequest;
-use App\Models\LayoutArea;
-use App\Models\LayoutMap;
 use App\Models\Location;
 use App\Models\LocationSchedule;
 use App\Models\LogisticsOperation;
@@ -147,18 +148,13 @@ class Phase0SecurityAndBugFixesTest extends TestCase
             ->assertNotFound();
     }
 
-    public function test_viewer_cannot_mutate_vendors_site_layouts_site_maps_or_lane_requests_while_operator_can(): void
+    public function test_viewer_cannot_mutate_vendors_masters_site_maps_or_lane_requests_while_operator_can(): void
     {
         $viewer = User::factory()->create(['role' => 'viewer', 'is_active' => true]);
         $operator = User::factory()->create(['role' => 'operator', 'is_active' => true]);
 
         $timetable = Timetable::factory()->create();
-        $map = LayoutMap::create([
-            'timetable_id' => $timetable->id,
-            'name' => 'テスト配置図',
-            'version_tag' => 'v1',
-        ]);
-        $area = LayoutArea::create([
+        $area = Area::create([
             'name' => 'Aエリア',
             'display_order' => 1,
             'is_active' => true,
@@ -178,11 +174,27 @@ class Phase0SecurityAndBugFixesTest extends TestCase
         ]);
         $timetable->update(['site_base_map_id' => $baseMap->id]);
         $vendor = Vendor::create(['name' => '既存出店者']);
-        $placement = SiteMapPlacement::create([
+        $master = BoothFacilityMaster::create([
             'timetable_id' => $timetable->id,
+            'area_id' => $area->id,
+            'code' => 'A01',
+            'name' => '既存ブース',
+            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
+            'booth_type' => BoothType::Tent->value,
+            'vendor_id' => $vendor->id,
+        ]);
+        $masterUnplaced = BoothFacilityMaster::create([
+            'timetable_id' => $timetable->id,
+            'area_id' => $area->id,
+            'code' => 'A02',
+            'name' => '未配置ブース',
+            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
+            'booth_type' => BoothType::Tent->value,
+        ]);
+        $placement = SiteMapPlacement::create([
             'site_base_map_id' => $baseMap->id,
-            'shape_type' => 'booth_standard',
-            'display_text' => 'A01',
+            'booth_facility_master_id' => $master->id,
+            'shape' => SiteMapShape::BoothWithTent->value,
             'pos_x' => 100,
             'pos_y' => 100,
             'width' => 13.86,
@@ -203,7 +215,7 @@ class Phase0SecurityAndBugFixesTest extends TestCase
         $this->actingAs($viewer);
         $this->get(route('vendors.index'))->assertOk();
         $this->get(route('vendors.export-csv'))->assertOk();
-        $this->get(route('timetables.layouts.index', $timetable))->assertOk();
+        $this->get(route('timetables.booth-facility-masters.index', $timetable))->assertOk();
         $this->get(route('timetables.site-maps.editor', $timetable))->assertOk();
 
         $this->postJson(route('vendors.store'), ['name' => '不正登録'])->assertStatus(403);
@@ -213,18 +225,17 @@ class Phase0SecurityAndBugFixesTest extends TestCase
             'csv_file' => UploadedFile::fake()->create('vendors.csv', 10, 'text/csv'),
         ])->assertStatus(403);
 
-        $this->post(route('timetables.layouts.booths.store', $timetable), [
-            'item_type' => 'booth',
+        $this->post(route('timetables.booth-facility-masters.store', $timetable), [
             'code' => 'Z99',
-            'layout_area_id' => $area->id,
+            'area_id' => $area->id,
             'name' => '不正ブース',
-            'category' => BoothCategory::GozaCookedFood->value,
+            'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
             'booth_type' => BoothType::Tent->value,
-            'status' => 'confirmed',
         ])->assertStatus(403);
 
         $this->postJson(route('timetables.site-maps.placements.store', $timetable), [
-            'shape_type' => 'booth_standard',
+            'booth_facility_master_id' => $masterUnplaced->id,
+            'shape' => SiteMapShape::BoothWithTent->value,
             'pos_x' => 10,
             'pos_y' => 10,
         ])->assertStatus(403);
@@ -239,11 +250,11 @@ class Phase0SecurityAndBugFixesTest extends TestCase
         $this->postJson(route('site-base-maps.store'), ['name' => '不正白地図'])->assertStatus(403);
         $this->putJson(route('site-base-maps.update', $baseMap), ['name' => '不正白地図'])->assertStatus(403);
         $this->deleteJson(route('site-base-maps.destroy', $baseMap))->assertStatus(403);
-        $this->get(route('layout-areas.index'))->assertOk();
-        $this->postJson(route('layout-areas.store'), ['name' => '不正エリア'])->assertStatus(403);
-        $this->putJson(route('layout-areas.update', $area), ['name' => '不正エリア'])->assertStatus(403);
-        $this->deleteJson(route('layout-areas.destroy', $area))->assertStatus(403);
-        $this->postJson(route('layout-areas.reorder'), ['layout_area_ids' => [$area->id]])->assertStatus(403);
+        $this->get(route('areas.index'))->assertOk();
+        $this->postJson(route('areas.store'), ['name' => '不正エリア'])->assertStatus(403);
+        $this->putJson(route('areas.update', $area), ['name' => '不正エリア'])->assertStatus(403);
+        $this->deleteJson(route('areas.destroy', $area))->assertStatus(403);
+        $this->postJson(route('areas.reorder'), ['area_ids' => [$area->id]])->assertStatus(403);
         $this->patchJson(route('lane-requests.update-status', $laneRequest), [
             'status' => 'approved',
         ])->assertStatus(403);
@@ -251,7 +262,7 @@ class Phase0SecurityAndBugFixesTest extends TestCase
         // operator は登録・更新が可能
         $this->actingAs($operator);
         $this->postJson(route('vendors.store'), ['name' => '正規登録'])->assertOk();
-        $this->postJson(route('layout-areas.store'), ['name' => '正規エリア登録'])->assertOk();
+        $this->postJson(route('areas.store'), ['name' => '正規エリア登録'])->assertOk();
         $this->postJson(route('site-base-maps.store'), [
             'name' => '正規白地図登録',
             'cad_version' => '260813',

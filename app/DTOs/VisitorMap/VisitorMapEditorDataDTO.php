@@ -90,7 +90,7 @@ readonly class VisitorMapEditorDataDTO
                     'category_name' => $catName,
                     'category_color' => $catColor,
                     'map_section' => ($spot->map_section ?? VisitorMapSection::North)->value,
-                    'layout_item_id' => $spot->layout_item_id,
+                    'booth_facility_master_id' => $spot->booth_facility_master_id,
                     'site_map_placement_id' => $spot->site_map_placement_id,
                     'pin_number' => (int) $spot->pin_number,
                     'booth_code' => $spot->booth_code,
@@ -117,7 +117,7 @@ readonly class VisitorMapEditorDataDTO
                 return [
                     'id' => $facility->id,
                     'map_section' => ($facility->map_section ?? VisitorMapSection::North)->value,
-                    'layout_item_id' => $facility->layout_item_id,
+                    'booth_facility_master_id' => $facility->booth_facility_master_id,
                     'site_map_placement_id' => $facility->site_map_placement_id,
                     'facility_kind' => $kind->value,
                     'short_badge' => $kind->shortBadge(),

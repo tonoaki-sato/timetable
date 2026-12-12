@@ -2,7 +2,7 @@
 
 namespace App\Services\SiteBaseMap;
 
-use App\Repositories\Contracts\SiteMapRepositoryInterface;
+use App\Repositories\Contracts\SiteBaseMapRepositoryInterface;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 class SiteBaseMapAssetStorage
 {
     public function __construct(
-        protected SiteMapRepositoryInterface $repository,
+        protected SiteBaseMapRepositoryInterface $repository,
         protected SvgBaseMapSanitizer $sanitizer,
     ) {}
 

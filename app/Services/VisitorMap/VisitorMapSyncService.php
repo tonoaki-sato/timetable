@@ -3,18 +3,20 @@
 namespace App\Services\VisitorMap;
 
 use App\DTOs\VisitorMap\VisitorMapSyncDiffDTO;
-use App\Enums\BoothCategory;
-use App\Enums\FacilityType;
+use App\Enums\BoothFacilityCategory;
 use App\Enums\VisitorMap\VisitorCategoryIcon;
 use App\Enums\VisitorMap\VisitorFacilityKind;
 use App\Enums\VisitorMap\VisitorMapSection;
-use App\Models\LayoutItem;
+use App\Models\BoothFacilityMaster;
 use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
 use App\Models\VisitorMap;
 use App\Models\VisitorMapCategory;
 use App\Models\VisitorMapFacility;
 use App\Models\VisitorMapSpot;
+use App\Repositories\Contracts\BoothFacilityMasterRepositoryInterface;
+use App\Repositories\Contracts\SiteBaseMapRepositoryInterface;
+use App\Repositories\Contracts\SiteMapPlacementRepositoryInterface;
 use App\Repositories\Contracts\VisitorMapRepositoryInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -38,7 +40,14 @@ class VisitorMapSyncService
         protected VisitorMapRepositoryInterface $repository,
         protected SiteMapToVisitorCoordinateMapper $coordinateMapper,
         protected VisitorMapPinLayoutResolver $layoutResolver,
-    ) {}
+        protected ?BoothFacilityMasterRepositoryInterface $masterRepository = null,
+        protected ?SiteBaseMapRepositoryInterface $siteBaseMapRepository = null,
+        protected ?SiteMapPlacementRepositoryInterface $placementRepository = null,
+    ) {
+        $this->masterRepository ??= app(BoothFacilityMasterRepositoryInterface::class);
+        $this->siteBaseMapRepository ??= app(SiteBaseMapRepositoryInterface::class);
+        $this->placementRepository ??= app(SiteMapPlacementRepositoryInterface::class);
+    }
 
     /**
      * 標準5カテゴリが存在することを保証し code => model マップを返す
@@ -81,7 +90,7 @@ class VisitorMapSyncService
                 $this->repository->createSpot($visitorMap, [
                     'visitor_map_category_id' => $entry['category_id'],
                     'map_section' => $entry['map_section'],
-                    'layout_item_id' => $entry['layout_item_id'],
+                    'booth_facility_master_id' => $entry['booth_facility_master_id'],
                     'site_map_placement_id' => $entry['site_map_placement_id'],
                     'pin_number' => $pinNumber,
                     'booth_code' => $entry['booth_code'],
@@ -102,7 +111,7 @@ class VisitorMapSyncService
             foreach ($extracted['facilities'] as $fac) {
                 $this->repository->createFacility($visitorMap, [
                     'map_section' => $fac['map_section'],
-                    'layout_item_id' => $fac['layout_item_id'],
+                    'booth_facility_master_id' => $fac['booth_facility_master_id'],
                     'site_map_placement_id' => $fac['site_map_placement_id'],
                     'facility_kind' => $fac['facility_kind'],
                     'label' => $fac['label'],
@@ -125,7 +134,7 @@ class VisitorMapSyncService
         $categories = $this->ensureDefaultCategories($visitorMap);
         $extracted = $this->extractExpectedEntries($timetable, $categories);
         $existingSpots = $visitorMap->spots()->get();
-        $existingByItemId = $existingSpots->whereNotNull('layout_item_id')->keyBy('layout_item_id');
+        $existingByMasterId = $existingSpots->whereNotNull('booth_facility_master_id')->keyBy('booth_facility_master_id');
 
         $diffItems = [];
         $added = 0;
@@ -136,7 +145,7 @@ class VisitorMapSyncService
 
         foreach ($extracted['spots'] as $entry) {
             /** @var VisitorMapSpot|null $current */
-            $current = $existingByItemId->get($entry['layout_item_id']);
+            $current = $existingByMasterId->get($entry['booth_facility_master_id']);
             if ($current === null) {
                 $current = $existingSpots->first(function (VisitorMapSpot $s) use ($entry): bool {
                     return $s->booth_code !== null && $s->booth_code === $entry['booth_code'];
@@ -146,11 +155,11 @@ class VisitorMapSyncService
             if ($current === null) {
                 $added++;
                 $diffItems[] = [
-                    'key' => 'add_'.$entry['layout_item_id'],
+                    'key' => 'add_'.$entry['booth_facility_master_id'],
                     'action' => 'add',
                     'action_label' => '新規追加',
                     'spot_id' => null,
-                    'layout_item_id' => $entry['layout_item_id'],
+                    'booth_facility_master_id' => $entry['booth_facility_master_id'],
                     'site_map_placement_id' => $entry['site_map_placement_id'],
                     'booth_code' => $entry['booth_code'],
                     'name' => $entry['name'],
@@ -188,7 +197,7 @@ class VisitorMapSyncService
                     'action' => $action,
                     'action_label' => $posChanged ? '位置・情報更新' : '店舗情報変更',
                     'spot_id' => $current->id,
-                    'layout_item_id' => $entry['layout_item_id'],
+                    'booth_facility_master_id' => $entry['booth_facility_master_id'],
                     'site_map_placement_id' => $entry['site_map_placement_id'],
                     'booth_code' => $entry['booth_code'],
                     'name' => $entry['name'],
@@ -204,16 +213,16 @@ class VisitorMapSyncService
             }
         }
 
-        // 会場配置上で消滅・取消になった連動スポットを検知
+        // マスター台帳上で削除になった連動スポットを検知
         foreach ($existingSpots as $existing) {
-            if ($existing->layout_item_id !== null && ! in_array($existing->id, $matchedSpotIds, true)) {
+            if ($existing->booth_facility_master_id !== null && ! in_array($existing->id, $matchedSpotIds, true)) {
                 $removed++;
                 $diffItems[] = [
                     'key' => 'remove_'.$existing->id,
                     'action' => 'remove',
                     'action_label' => '元データから削除/取消',
                     'spot_id' => $existing->id,
-                    'layout_item_id' => $existing->layout_item_id,
+                    'booth_facility_master_id' => $existing->booth_facility_master_id,
                     'site_map_placement_id' => null,
                     'booth_code' => $existing->booth_code,
                     'name' => $existing->name,
@@ -235,7 +244,7 @@ class VisitorMapSyncService
             items: $diffItems,
             facilityItems: array_map(static function (array $f): array {
                 return [
-                    'layout_item_id' => $f['layout_item_id'],
+                    'booth_facility_master_id' => $f['booth_facility_master_id'],
                     'site_map_placement_id' => $f['site_map_placement_id'],
                     'facility_kind' => $f['facility_kind']->value,
                     'label' => $f['label'],
@@ -280,7 +289,7 @@ class VisitorMapSyncService
                     $this->repository->createSpot($visitorMap, [
                         'visitor_map_category_id' => $item['category_id'],
                         'map_section' => VisitorMapSection::from($item['map_section']),
-                        'layout_item_id' => $item['layout_item_id'],
+                        'booth_facility_master_id' => $item['booth_facility_master_id'],
                         'site_map_placement_id' => $item['site_map_placement_id'],
                         'pin_number' => $nextPin++,
                         'booth_code' => $item['booth_code'],
@@ -312,7 +321,7 @@ class VisitorMapSyncService
                 }
 
                 $updatePayload = [
-                    'layout_item_id' => $item['layout_item_id'],
+                    'booth_facility_master_id' => $item['booth_facility_master_id'],
                     'site_map_placement_id' => $item['site_map_placement_id'],
                     'booth_code' => $item['booth_code'],
                     'name' => $item['name'],
@@ -337,9 +346,9 @@ class VisitorMapSyncService
             }
 
             if ($syncFacilities) {
-                $existingFacs = $visitorMap->facilities()->whereNotNull('layout_item_id')->get()->keyBy('layout_item_id');
+                $existingFacs = $visitorMap->facilities()->whereNotNull('booth_facility_master_id')->get()->keyBy('booth_facility_master_id');
                 foreach ($diff->facilityItems as $facItem) {
-                    $fac = $existingFacs->get($facItem['layout_item_id']);
+                    $fac = $existingFacs->get($facItem['booth_facility_master_id']);
                     if ($fac instanceof VisitorMapFacility) {
                         if (! $protectManualEdits) {
                             $this->repository->updateFacility($fac, [
@@ -352,7 +361,7 @@ class VisitorMapSyncService
                     } else {
                         $this->repository->createFacility($visitorMap, [
                             'map_section' => VisitorMapSection::from($facItem['map_section']),
-                            'layout_item_id' => $facItem['layout_item_id'],
+                            'booth_facility_master_id' => $facItem['booth_facility_master_id'],
                             'site_map_placement_id' => $facItem['site_map_placement_id'],
                             'facility_kind' => VisitorFacilityKind::from($facItem['facility_kind']),
                             'label' => $facItem['label'],
@@ -383,20 +392,14 @@ class VisitorMapSyncService
      */
     protected function extractExpectedEntries(Timetable $timetable, Collection $categories): array
     {
-        $items = LayoutItem::query()
-            ->whereHas('layoutMap', fn ($q) => $q->where('timetable_id', $timetable->id))
-            ->with(['area', 'vendor', 'placements' => fn ($q) => $q->where('timetable_id', $timetable->id)])
-            ->orderBy('display_order')
-            ->orderBy('id')
-            ->get();
-
-        $allPlacements = SiteMapPlacement::query()
-            ->where('timetable_id', $timetable->id)
-            ->get();
+        $items = $this->masterRepository->getForTimetable($timetable);
+        $activeBaseMap = $this->siteBaseMapRepository->resolveForTimetable($timetable);
+        $allPlacements = $this->placementRepository->getForTimetableAndBaseMap($timetable, $activeBaseMap);
+        $placementsByMasterId = $allPlacements->keyBy('booth_facility_master_id');
 
         $placementByText = [];
         foreach ($allPlacements as $pl) {
-            $key = mb_strtolower(trim((string) $pl->display_text));
+            $key = mb_strtolower(trim($pl->presenter()->displayText()));
             if ($key !== '' && ! isset($placementByText[$key])) {
                 $placementByText[$key] = $pl;
             }
@@ -408,7 +411,7 @@ class VisitorMapSyncService
 
         foreach ($items as $item) {
             if ($item->isFacility()) {
-                $mappedFacility = $this->buildFacilityEntry($item, $allPlacements, $placementByText);
+                $mappedFacility = $this->buildFacilityEntry($item, $allPlacements, $placementsByMasterId, $placementByText);
                 if ($mappedFacility !== null) {
                     $facilityItems[] = $mappedFacility;
                 }
@@ -426,7 +429,7 @@ class VisitorMapSyncService
         }
 
         // 隣接コマ結合・飛び地分離してスポット配列生成
-        $groupedSpots = $this->groupAdjacentBooths($boothItems, $categories, $placementByText);
+        $groupedSpots = $this->groupAdjacentBooths($boothItems, $categories, $placementsByMasterId, $placementByText);
 
         return $this->layoutResolver->resolveExtractedEntries($groupedSpots, $facilityItems);
     }
@@ -434,17 +437,22 @@ class VisitorMapSyncService
     /**
      * 隣接する同一出店者コマのみ結合し、非隣接（飛び地）は別ピンへ分離
      *
-     * @param  list<LayoutItem>  $boothItems
+     * @param  list<BoothFacilityMaster>  $boothItems
      * @param  Collection<string, VisitorMapCategory>  $categories
+     * @param  Collection<int, SiteMapPlacement>  $placementsByMasterId
      * @param  array<string, SiteMapPlacement>  $placementByText
      * @return list<array<string, mixed>>
      */
-    protected function groupAdjacentBooths(array $boothItems, Collection $categories, array $placementByText): array
-    {
+    protected function groupAdjacentBooths(
+        array $boothItems,
+        Collection $categories,
+        Collection $placementsByMasterId,
+        array $placementByText,
+    ): array {
         // A列・B列・駐車場の視認しやすい順序で整列
-        usort($boothItems, function (LayoutItem $a, LayoutItem $b): int {
+        usort($boothItems, function (BoothFacilityMaster $a, BoothFacilityMaster $b): int {
             return $this->sortWeightForCode((string) $a->code) <=> $this->sortWeightForCode((string) $b->code)
-                ?: ($a->display_order <=> $b->display_order);
+                ?: strcmp((string) $a->code, (string) $b->code);
         });
 
         $groups = [];
@@ -465,13 +473,14 @@ class VisitorMapSyncService
 
         $result = [];
         foreach ($groups as $group) {
-            /** @var list<LayoutItem> $groupItems */
+            /** @var list<BoothFacilityMaster> $groupItems */
             $groupItems = $group['items'];
             $primary = $groupItems[0];
-            $codes = array_map(static fn (LayoutItem $i): string => (string) $i->code, $groupItems);
+            $codes = array_map(static fn (BoothFacilityMaster $i): string => (string) $i->code, $groupItems);
             $boothCode = $this->formatMergedBoothCode($codes);
 
-            $placement = $primary->placements->first()
+            /** @var SiteMapPlacement|null $placement */
+            $placement = $placementsByMasterId->get($primary->id)
                 ?? ($placementByText[mb_strtolower(trim((string) $primary->code))] ?? null)
                 ?? ($placementByText[mb_strtolower(trim((string) $group['name']))] ?? null);
 
@@ -488,7 +497,7 @@ class VisitorMapSyncService
             }
 
             $result[] = [
-                'layout_item_id' => $primary->id,
+                'booth_facility_master_id' => $primary->id,
                 'site_map_placement_id' => $placement?->id,
                 'category_id' => $categoryModel?->id,
                 'map_section' => $mappedPos['map_section'],
@@ -496,7 +505,7 @@ class VisitorMapSyncService
                 'name' => $group['name'],
                 'sub_category' => $primary->area?->name ?? $primary->location_description,
                 'description' => $description !== '' ? $description : null,
-                'is_cancelled' => $primary->status?->value === 'cancelled',
+                'is_cancelled' => false,
                 'pin_x' => $mappedPos['x'],
                 'pin_y' => $mappedPos['y'],
             ];
@@ -506,9 +515,9 @@ class VisitorMapSyncService
     }
 
     /**
-     * @param  list<LayoutItem>  $prevItems
+     * @param  list<BoothFacilityMaster>  $prevItems
      */
-    protected function isAdjacentToPreviousGroup(array $prevItems, LayoutItem $current, string $name, string $code): bool
+    protected function isAdjacentToPreviousGroup(array $prevItems, BoothFacilityMaster $current, string $name, string $code): bool
     {
         $prev = $prevItems[count($prevItems) - 1];
         $prevName = trim((string) ($prev->name ?: $prev->vendor?->name ?? ''));
@@ -577,24 +586,24 @@ class VisitorMapSyncService
         return 5000;
     }
 
-    protected function resolveCategoryCode(LayoutItem $item): string
+    protected function resolveCategoryCode(BoothFacilityMaster $item): string
     {
-        $category = (string) $item->category;
+        $category = $item->categoryEnum();
         $boothType = (string) $item->booth_type;
 
-        if ($boothType === 'kitchen_car' || $category === BoothCategory::CorporateBooth->value) {
+        if ($boothType === 'kitchen_car' || $category === BoothFacilityCategory::CorporateBooth) {
             return 'corporate_kc';
         }
-        if (in_array($category, [BoothCategory::SpecialEvent->value, BoothCategory::SpecialDirect->value], true)) {
+        if (in_array($category, [BoothFacilityCategory::SpecialEvent, BoothFacilityCategory::SpecialDirect], true)) {
             return 'special_event';
         }
-        if ($category === BoothCategory::GozaOutdoorCooking->value) {
+        if ($category === BoothFacilityCategory::GozaOutdoorCooking) {
             return 'outdoor_cooking';
         }
-        if ($category === BoothCategory::GozaCookedFood->value) {
+        if ($category === BoothFacilityCategory::GozaCookedFood) {
             return 'cooked_food';
         }
-        if ($category === BoothCategory::GozaGeneralGoods->value) {
+        if ($category === BoothFacilityCategory::GozaGeneralGoods) {
             return 'general_goods';
         }
 
@@ -602,41 +611,58 @@ class VisitorMapSyncService
     }
 
     /**
-     * 施設アイテムの変換（水道設備・スタッフ控室は除外、本陣は動的施設ピンへ変換）
+     * 施設アイテムの変換（水道設備・スタッフ控室・ごみ集積場は除外、本陣等は動的施設ピンへ変換）
      *
      * @param  Collection<int, SiteMapPlacement>  $allPlacements
+     * @param  Collection<int, SiteMapPlacement>  $placementsByMasterId
      * @param  array<string, SiteMapPlacement>  $placementByText
      * @return array<string, mixed>|null
      */
-    protected function buildFacilityEntry(LayoutItem $item, Collection $allPlacements, array $placementByText): ?array
-    {
-        $facilityType = FacilityType::tryFrom((string) $item->category);
+    protected function buildFacilityEntry(
+        BoothFacilityMaster $item,
+        Collection $allPlacements,
+        Collection $placementsByMasterId,
+        array $placementByText,
+    ): ?array {
+        $category = $item->categoryEnum();
 
-        // 水道設備・スタッフ控室は来場者向けマップに表示しない
-        if ($facilityType === null || in_array($facilityType, [FacilityType::WaterSupply, FacilityType::StaffRoom], true)) {
+        // 水道設備・スタッフ控室・ごみ集積場は来場者向けマップに表示しない
+        if (
+            $category === null
+            || in_array($category, [
+                BoothFacilityCategory::WaterSupply,
+                BoothFacilityCategory::StaffRoom,
+                BoothFacilityCategory::GarbageStation,
+            ], true)
+        ) {
             return null;
         }
 
-        $kind = match ($facilityType) {
-            FacilityType::Headquarters => VisitorFacilityKind::Headquarters,
-            FacilityType::ToiletFree => VisitorFacilityKind::Toilet,
-            FacilityType::ToiletPaid => VisitorFacilityKind::ToiletPaid,
-            FacilityType::NursingRoom => VisitorFacilityKind::Nursing,
-            FacilityType::FirstAid => VisitorFacilityKind::FirstAid,
+        $kind = match ($category) {
+            BoothFacilityCategory::Headquarters => VisitorFacilityKind::Headquarters,
+            BoothFacilityCategory::ToiletFree => VisitorFacilityKind::Toilet,
+            BoothFacilityCategory::ToiletPaid => VisitorFacilityKind::ToiletPaid,
+            BoothFacilityCategory::NursingRoom => VisitorFacilityKind::Nursing,
+            BoothFacilityCategory::FirstAid => VisitorFacilityKind::FirstAid,
+            default => null,
         };
 
-        $placement = $item->placements->first();
+        if ($kind === null) {
+            return null;
+        }
+
+        $placement = $placementsByMasterId->get($item->id);
         if ($placement === null && $kind === VisitorFacilityKind::Headquarters) {
-            $placement = $allPlacements->first(fn (SiteMapPlacement $p): bool => str_contains((string) $p->display_text, '本陣'))
+            $placement = $allPlacements->first(static fn (SiteMapPlacement $p): bool => str_contains($p->presenter()->displayText(), '本陣'))
                 ?? ($placementByText['本陣詰所'] ?? null);
         } elseif ($placement === null && $kind === VisitorFacilityKind::FirstAid) {
-            $placement = $allPlacements->first(fn (SiteMapPlacement $p): bool => str_contains((string) $p->display_text, '救護所'));
+            $placement = $allPlacements->first(static fn (SiteMapPlacement $p): bool => str_contains($p->presenter()->displayText(), '救護所'));
         }
 
         $mapped = $this->coordinateMapper->map($placement, $item);
 
         return [
-            'layout_item_id' => $item->id,
+            'booth_facility_master_id' => $item->id,
             'site_map_placement_id' => $placement?->id,
             'facility_kind' => $kind,
             'label' => $item->name ?: $kind->label(),

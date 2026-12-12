@@ -2,12 +2,11 @@
 
 namespace App\Repositories\Eloquent;
 
+use App\Models\BoothFacilityMaster;
 use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
 use App\Models\ConeMapCallout;
 use App\Models\ConeMapCone;
-use App\Models\LayoutItem;
-use App\Models\LayoutMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
@@ -66,24 +65,19 @@ class TimetableCloneRepository implements TimetableCloneRepositoryInterface
     }
 
     #[Override]
-    public function getLayoutMapsWithItems(int $timetableId): Collection
+    public function getBoothFacilityMasters(int $timetableId): Collection
     {
-        return LayoutMap::with(['items'])
+        return BoothFacilityMaster::with(['equipments', 'gozaBoothAssignment'])
             ->where('timetable_id', $timetableId)
+            ->orderBy('code')
             ->orderBy('id')
             ->get();
     }
 
     #[Override]
-    public function createLayoutMap(array $attributes): LayoutMap
+    public function createBoothFacilityMaster(array $attributes): BoothFacilityMaster
     {
-        return LayoutMap::create($attributes);
-    }
-
-    #[Override]
-    public function createLayoutItem(array $attributes): LayoutItem
-    {
-        return LayoutItem::create($attributes);
+        return BoothFacilityMaster::create($attributes);
     }
 
     #[Override]
@@ -95,11 +89,14 @@ class TimetableCloneRepository implements TimetableCloneRepositoryInterface
     }
 
     #[Override]
-    public function getSiteMapPlacements(int $timetableId): Collection
+    public function getSiteMapPlacements(int $timetableId, ?int $siteBaseMapId = null): Collection
     {
         return SiteMapPlacement::query()
-            ->where('timetable_id', $timetableId)
-            ->orderBy('id')
+            ->join('booth_facility_masters', 'booth_facility_masters.id', '=', 'site_map_placements.booth_facility_master_id')
+            ->where('booth_facility_masters.timetable_id', $timetableId)
+            ->when($siteBaseMapId !== null, fn ($q) => $q->where('site_map_placements.site_base_map_id', $siteBaseMapId))
+            ->select('site_map_placements.*')
+            ->orderBy('site_map_placements.id')
             ->get();
     }
 

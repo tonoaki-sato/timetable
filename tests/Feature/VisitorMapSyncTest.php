@@ -2,13 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Enums\BoothCategory;
-use App\Enums\FacilityType;
-use App\Enums\LayoutItemType;
+use App\Enums\BoothFacilityCategory;
+use App\Enums\SiteMapShape;
+use App\Models\Area;
+use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
-use App\Models\LayoutArea;
-use App\Models\LayoutItem;
-use App\Models\LayoutMap;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
@@ -40,100 +38,79 @@ class VisitorMapSyncTest extends TestCase
             'site_base_map_id' => $baseMap->id,
         ]);
 
-        $layoutMap = LayoutMap::create([
-            'timetable_id' => $timetable->id,
-            'name' => 'テスト配置',
-        ]);
-        $areaA = LayoutArea::create(['name' => 'メイン通りA列（東側歩道）', 'display_order' => 10, 'is_active' => true]);
-        $areaB = LayoutArea::create(['name' => 'メイン通りB列（西側歩道）', 'display_order' => 20, 'is_active' => true]);
+        $areaA = Area::create(['name' => 'メイン通りA列（東側歩道）', 'display_order' => 10, 'is_active' => true]);
+        $areaB = Area::create(['name' => 'メイン通りB列（西側歩道）', 'display_order' => 20, 'is_active' => true]);
 
         // 隣接コマ (A50 + A51) は 1ピンに統合
-        $a51 = LayoutItem::create([
-            'layout_map_id' => $layoutMap->id,
-            'layout_area_id' => $areaA->id,
-            'item_type' => LayoutItemType::Booth,
+        $a51 = BoothFacilityMaster::create([
+            'timetable_id' => $timetable->id,
+            'area_id' => $areaA->id,
             'code' => 'A51',
             'name' => 'La Ray Empanada',
-            'category' => BoothCategory::GozaOutdoorCooking->value,
+            'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
             'notes' => 'エンパナーダ',
-            'display_order' => 10,
         ]);
-        LayoutItem::create([
-            'layout_map_id' => $layoutMap->id,
-            'layout_area_id' => $areaA->id,
-            'item_type' => LayoutItemType::Booth,
+        BoothFacilityMaster::create([
+            'timetable_id' => $timetable->id,
+            'area_id' => $areaA->id,
             'code' => 'A50',
             'name' => 'La Ray Empanada',
-            'category' => BoothCategory::GozaOutdoorCooking->value,
-            'display_order' => 11,
+            'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
         ]);
 
         // 飛び地同一店舗 (A35 と A17) は別ピンに分離
-        LayoutItem::create([
-            'layout_map_id' => $layoutMap->id,
-            'layout_area_id' => $areaA->id,
-            'item_type' => LayoutItemType::Booth,
+        BoothFacilityMaster::create([
+            'timetable_id' => $timetable->id,
+            'area_id' => $areaA->id,
             'code' => 'A35',
             'name' => 'スタンドライカ',
-            'category' => BoothCategory::GozaOutdoorCooking->value,
-            'display_order' => 20,
+            'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
         ]);
-        LayoutItem::create([
-            'layout_map_id' => $layoutMap->id,
-            'layout_area_id' => $areaA->id,
-            'item_type' => LayoutItemType::Booth,
+        BoothFacilityMaster::create([
+            'timetable_id' => $timetable->id,
+            'area_id' => $areaA->id,
             'code' => 'A17',
             'name' => 'スタンドライカ',
-            'category' => BoothCategory::GozaOutdoorCooking->value,
-            'display_order' => 30,
+            'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
         ]);
 
         // 空きコマは除外
-        LayoutItem::create([
-            'layout_map_id' => $layoutMap->id,
-            'layout_area_id' => $areaA->id,
-            'item_type' => LayoutItemType::Booth,
+        BoothFacilityMaster::create([
+            'timetable_id' => $timetable->id,
+            'area_id' => $areaA->id,
             'code' => 'A44',
             'name' => null,
-            'category' => BoothCategory::GozaCookedFood->value,
-            'display_order' => 40,
+            'category' => BoothFacilityCategory::GozaCookedFood->value,
         ]);
 
         // 水道・スタッフ控室は除外、本陣・トイレは描画対象
-        LayoutItem::create([
-            'layout_map_id' => $layoutMap->id,
-            'layout_area_id' => $areaB->id,
-            'item_type' => LayoutItemType::Facility,
+        BoothFacilityMaster::create([
+            'timetable_id' => $timetable->id,
+            'area_id' => $areaB->id,
             'code' => 'W-01',
             'name' => '給水設備①',
-            'category' => FacilityType::WaterSupply->value,
-            'display_order' => 50,
+            'category' => BoothFacilityCategory::WaterSupply->value,
         ]);
-        LayoutItem::create([
-            'layout_map_id' => $layoutMap->id,
-            'layout_area_id' => $areaB->id,
-            'item_type' => LayoutItemType::Facility,
+        BoothFacilityMaster::create([
+            'timetable_id' => $timetable->id,
+            'area_id' => $areaB->id,
             'code' => 'STBY-01',
             'name' => 'スタッフ控室',
-            'category' => FacilityType::StaffRoom->value,
-            'display_order' => 60,
+            'category' => BoothFacilityCategory::StaffRoom->value,
         ]);
-        $hqItem = LayoutItem::create([
-            'layout_map_id' => $layoutMap->id,
-            'layout_area_id' => $areaB->id,
-            'item_type' => LayoutItemType::Facility,
+        $hqItem = BoothFacilityMaster::create([
+            'timetable_id' => $timetable->id,
+            'area_id' => $areaB->id,
             'code' => 'HQ-01',
             'name' => '本陣・運営本部',
-            'category' => FacilityType::Headquarters->value,
-            'display_order' => 70,
+            'category' => BoothFacilityCategory::Headquarters->value,
         ]);
 
         SiteMapPlacement::create([
-            'timetable_id' => $timetable->id,
             'site_base_map_id' => $baseMap->id,
-            'layout_item_id' => $hqItem->id,
-            'shape_type' => 'tent_2x15_horiz',
-            'display_text' => '本陣詰所',
+            'booth_facility_master_id' => $hqItem->id,
+            'shape' => SiteMapShape::Tent2x15Horiz->value,
+            'label_override' => '本陣詰所',
             'pos_x' => 284.70,
             'pos_y' => 723.67,
         ]);

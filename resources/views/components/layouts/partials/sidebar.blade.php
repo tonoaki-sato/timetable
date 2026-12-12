@@ -100,10 +100,10 @@
                 </a>
 
                 @if($selectedTimetable)
-                    <a href="{{ route('timetables.layouts.index', $selectedTimetable) }}" title="会場配置（配置一覧・集計）"
-                        class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isLayoutsGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                        <span class="text-base shrink-0">🗺️</span>
-                        <span class="sidebar-label truncate">会場配置</span>
+                    <a href="{{ route('timetables.booth-facility-masters.index', $selectedTimetable) }}" title="ブース・設備マスター台帳"
+                        class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isBoothFacilityMastersGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                        <span class="text-base shrink-0">🗂️</span>
+                        <span class="sidebar-label truncate">ブース・設備マスター</span>
                     </a>
                     <a href="{{ route('timetables.site-maps.editor', $selectedTimetable) }}" title="会場図面エディタ（白地図／カラーコーン）"
                         class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isMapsGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
@@ -154,7 +154,7 @@
                     <span class="text-base shrink-0">🏪</span>
                     <span class="sidebar-label truncate">出店者・料金設定</span>
                 </a>
-                <a href="{{ route('equipments.index') }}" title="機材・拠点・会場エリア・白地図マスター"
+                <a href="{{ route('equipments.index') }}" title="機材・拠点・エリア・白地図マスター"
                     class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isAssetMasterGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                     <span class="text-base shrink-0">📦</span>
                     <span class="sidebar-label truncate">機材・拠点・会場</span>

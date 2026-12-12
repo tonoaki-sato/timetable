@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'visitor_map_id',
     'visitor_map_category_id',
     'map_section',
-    'layout_item_id',
+    'booth_facility_master_id',
     'site_map_placement_id',
     'pin_number',
     'booth_code',
@@ -54,7 +54,7 @@ class VisitorMapSpot extends Model
             'visitor_map_id' => 'integer',
             'visitor_map_category_id' => 'integer',
             'map_section' => VisitorMapSection::class,
-            'layout_item_id' => 'integer',
+            'booth_facility_master_id' => 'integer',
             'site_map_placement_id' => 'integer',
             'pin_number' => 'integer',
             'is_cancelled' => 'boolean',
@@ -79,9 +79,9 @@ class VisitorMapSpot extends Model
         return $this->belongsTo(VisitorMapCategory::class, 'visitor_map_category_id');
     }
 
-    public function layoutItem(): BelongsTo
+    public function boothFacilityMaster(): BelongsTo
     {
-        return $this->belongsTo(LayoutItem::class, 'layout_item_id');
+        return $this->belongsTo(BoothFacilityMaster::class, 'booth_facility_master_id');
     }
 
     public function siteMapPlacement(): BelongsTo

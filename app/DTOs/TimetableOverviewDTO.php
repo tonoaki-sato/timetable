@@ -45,8 +45,8 @@ readonly class TimetableOverviewDTO
         public array $pendingLaneRequests,
         public bool $hasActiveRoadClosure,
 
-        // 会場配置・図面・ござ市当日実績
-        public int $layoutItemsCount = 0,
+        // ブース・設備マスター・図面・ござ市当日実績
+        public int $boothFacilityMastersCount = 0,
         public int $siteMapPlacementsCount = 0,
         public int $coneMapObjectsCount = 0,
         public int $gozaCheckinsCount = 0,

@@ -2,7 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Enums\BoothFacilityCategory;
+use App\Enums\BoothType;
 use App\Enums\Goza\FestivalEditionStatus;
+use App\Enums\SiteMapShape;
+use App\Models\Area;
+use App\Models\BoothFacilityMaster;
 use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
 use App\Models\ConeMapCallout;
@@ -13,9 +18,6 @@ use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
 use App\Models\GozaIncident;
 use App\Models\Lane;
-use App\Models\LayoutArea;
-use App\Models\LayoutItem;
-use App\Models\LayoutMap;
 use App\Models\Location;
 use App\Models\LogisticsOperation;
 use App\Models\LogisticsOperationItem;
@@ -115,17 +117,15 @@ class CompletedTimetableNavigationTest extends TestCase
         ]);
 
         $location = Location::factory()->create();
-        $area = LayoutArea::factory()->forLocation($location)->create(['name' => '本陣エリア']);
-        $layoutMap = LayoutMap::create([
-            'timetable_id' => $this->completedTimetable->id,
-            'name' => '2025配置図',
-        ]);
+        $area = Area::factory()->forLocation($location)->create(['name' => '本陣エリア']);
 
         $vendor = Vendor::factory()->create(['name' => 'テスト商店']);
         $gozaApp = GozaApplication::factory()->create([
             'festival_edition_id' => $this->edition->id,
             'vendor_id' => $vendor->id,
             'status' => 'approved',
+            'fire_usage_type' => 'none',
+            'has_in_store_handwash' => false,
         ]);
 
         GozaDayCheckin::factory()->create([
@@ -137,30 +137,29 @@ class CompletedTimetableNavigationTest extends TestCase
             'timetable_id' => $this->completedTimetable->id,
         ]);
 
-        $layoutItem = LayoutItem::create([
-            'layout_map_id' => $layoutMap->id,
-            'layout_area_id' => $area->id,
-            'item_type' => 'booth',
+        $master = BoothFacilityMaster::create([
+            'timetable_id' => $this->completedTimetable->id,
+            'area_id' => $area->id,
             'code' => 'Z01',
             'name' => '完了アーカイブ出店',
-            'status' => 'confirmed',
-            'category' => 'general',
-            'booth_type' => 'tent',
+            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
+            'booth_type' => BoothType::Tent->value,
             'vendor_id' => $vendor->id,
+        ]);
+        $master->gozaBoothAssignment()->create([
             'goza_application_id' => $gozaApp->id,
-            'fire_usage_type' => 'none',
-            'has_in_store_handwash' => false,
+            'booth_units' => 1.0,
         ]);
 
         SiteMapPlacement::create([
-            'timetable_id' => $this->completedTimetable->id,
             'site_base_map_id' => $baseMap->id,
-            'layout_item_id' => $layoutItem->id,
+            'booth_facility_master_id' => $master->id,
+            'shape' => SiteMapShape::BoothWithTent->value,
             'pos_x' => 100.0,
             'pos_y' => 100.0,
             'width' => 20.0,
             'height' => 20.0,
-            'label' => 'Z01',
+            'label_override' => 'Z01',
         ]);
 
         $coneA = ConeMapCone::create([
@@ -214,7 +213,7 @@ class CompletedTimetableNavigationTest extends TestCase
 
         // 重複ポータルカード（全16画面ポータル）が削除され、主要機能へはコンテキストバーで移動できること
         $response->assertDontSee('全16画面');
-        $response->assertSee(route('timetables.layouts.index', $this->completedTimetable), false);
+        $response->assertSee(route('timetables.booth-facility-masters.index', $this->completedTimetable), false);
 
         // 全帳票PDF/CSVリンク（運行4種 + 図面2種 + ござ市4種）
         $expectedReportLinks = [
@@ -265,8 +264,8 @@ class CompletedTimetableNavigationTest extends TestCase
                 'active_switch_target' => route('timetables.assignments', $this->activeTimetable),
             ],
             [
-                'url' => route('timetables.layouts.index', $this->completedTimetable),
-                'active_switch_target' => route('timetables.layouts.index', $this->activeTimetable),
+                'url' => route('timetables.booth-facility-masters.index', $this->completedTimetable),
+                'active_switch_target' => route('timetables.booth-facility-masters.index', $this->activeTimetable),
             ],
             [
                 'url' => route('timetables.site-maps.editor', $this->completedTimetable),
@@ -321,8 +320,8 @@ class CompletedTimetableNavigationTest extends TestCase
         $response->assertSee('運行中 (1)');
         $response->assertSee('運行完了 (1)');
 
-        // 完了済み行の管理メニューに配置計画・図面・ござ市リンクが含まれること
-        $response->assertSee(route('timetables.layouts.index', $this->completedTimetable), false);
+        // 完了済み行の管理メニューにマスター・図面・ござ市リンクが含まれること
+        $response->assertSee(route('timetables.booth-facility-masters.index', $this->completedTimetable), false);
         $response->assertSee(route('timetables.site-maps.editor', $this->completedTimetable), false);
         $response->assertSee(route('timetables.cone-maps.editor', $this->completedTimetable), false);
         $response->assertSee(route('timetables.goza.checkin.index', $this->completedTimetable), false);

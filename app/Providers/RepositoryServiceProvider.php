@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Repositories\Contracts\AreaRepositoryInterface;
+use App\Repositories\Contracts\BoothFacilityMasterRepositoryInterface;
 use App\Repositories\Contracts\ConeMapRepositoryInterface;
 use App\Repositories\Contracts\EquipmentRepositoryInterface;
 use App\Repositories\Contracts\FeatureSettingRepositoryInterface;
@@ -11,8 +13,6 @@ use App\Repositories\Contracts\GozaApplicationRepositoryInterface;
 use App\Repositories\Contracts\GozaMasterRepositoryInterface;
 use App\Repositories\Contracts\LaneRepositoryInterface;
 use App\Repositories\Contracts\LaneRequestRepositoryInterface;
-use App\Repositories\Contracts\LayoutAreaRepositoryInterface;
-use App\Repositories\Contracts\LayoutMapRepositoryInterface;
 use App\Repositories\Contracts\LocationRepositoryInterface;
 use App\Repositories\Contracts\LocationScheduleRepositoryInterface;
 use App\Repositories\Contracts\LocationTypeRepositoryInterface;
@@ -20,7 +20,8 @@ use App\Repositories\Contracts\LogisticsOperationRepositoryInterface;
 use App\Repositories\Contracts\OrganizationUnitRepositoryInterface;
 use App\Repositories\Contracts\RentalOrderRepositoryInterface;
 use App\Repositories\Contracts\ScheduleRepositoryInterface;
-use App\Repositories\Contracts\SiteMapRepositoryInterface;
+use App\Repositories\Contracts\SiteBaseMapRepositoryInterface;
+use App\Repositories\Contracts\SiteMapPlacementRepositoryInterface;
 use App\Repositories\Contracts\StaffRepositoryInterface;
 use App\Repositories\Contracts\TimetableCloneRepositoryInterface;
 use App\Repositories\Contracts\TimetableLaneDispatchRepositoryInterface;
@@ -32,6 +33,8 @@ use App\Repositories\Contracts\VendorEvaluationRepositoryInterface;
 use App\Repositories\Contracts\VendorRelationRepositoryInterface;
 use App\Repositories\Contracts\VendorRepositoryInterface;
 use App\Repositories\Contracts\VisitorMapRepositoryInterface;
+use App\Repositories\Eloquent\AreaRepository;
+use App\Repositories\Eloquent\BoothFacilityMasterRepository;
 use App\Repositories\Eloquent\ConeMapRepository;
 use App\Repositories\Eloquent\EquipmentRepository;
 use App\Repositories\Eloquent\FeatureSettingRepository;
@@ -41,8 +44,6 @@ use App\Repositories\Eloquent\GozaApplicationRepository;
 use App\Repositories\Eloquent\GozaMasterRepository;
 use App\Repositories\Eloquent\LaneRepository;
 use App\Repositories\Eloquent\LaneRequestRepository;
-use App\Repositories\Eloquent\LayoutAreaRepository;
-use App\Repositories\Eloquent\LayoutMapRepository;
 use App\Repositories\Eloquent\LocationRepository;
 use App\Repositories\Eloquent\LocationScheduleRepository;
 use App\Repositories\Eloquent\LocationTypeRepository;
@@ -50,7 +51,8 @@ use App\Repositories\Eloquent\LogisticsOperationRepository;
 use App\Repositories\Eloquent\OrganizationUnitRepository;
 use App\Repositories\Eloquent\RentalOrderRepository;
 use App\Repositories\Eloquent\ScheduleRepository;
-use App\Repositories\Eloquent\SiteMapRepository;
+use App\Repositories\Eloquent\SiteBaseMapRepository;
+use App\Repositories\Eloquent\SiteMapPlacementRepository;
 use App\Repositories\Eloquent\StaffRepository;
 use App\Repositories\Eloquent\TimetableCloneRepository;
 use App\Repositories\Eloquent\TimetableLaneDispatchRepository;
@@ -73,7 +75,8 @@ class RepositoryServiceProvider extends ServiceProvider
      */
     private const array BINDINGS = [
         ScheduleRepositoryInterface::class => ScheduleRepository::class,
-        SiteMapRepositoryInterface::class => SiteMapRepository::class,
+        SiteBaseMapRepositoryInterface::class => SiteBaseMapRepository::class,
+        SiteMapPlacementRepositoryInterface::class => SiteMapPlacementRepository::class,
         ConeMapRepositoryInterface::class => ConeMapRepository::class,
         StaffRepositoryInterface::class => StaffRepository::class,
         TimetableRepositoryInterface::class => TimetableRepository::class,
@@ -93,8 +96,8 @@ class RepositoryServiceProvider extends ServiceProvider
         TimetableLaneDispatchRepositoryInterface::class => TimetableLaneDispatchRepository::class,
         OrganizationUnitRepositoryInterface::class => OrganizationUnitRepository::class,
         TimetableCloneRepositoryInterface::class => TimetableCloneRepository::class,
-        LayoutAreaRepositoryInterface::class => LayoutAreaRepository::class,
-        LayoutMapRepositoryInterface::class => LayoutMapRepository::class,
+        AreaRepositoryInterface::class => AreaRepository::class,
+        BoothFacilityMasterRepositoryInterface::class => BoothFacilityMasterRepository::class,
         VendorRepositoryInterface::class => VendorRepository::class,
         VendorEvaluationRepositoryInterface::class => VendorEvaluationRepository::class,
         VendorRelationRepositoryInterface::class => VendorRelationRepository::class,

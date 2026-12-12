@@ -3,18 +3,18 @@
 namespace Tests\Feature;
 
 use App\DTOs\WorkspaceContextDTO;
+use App\Enums\BoothFacilityCategory;
 use App\Enums\Goza\FestivalEditionStatus;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\WorkspaceMode;
+use App\Models\Area;
+use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
 use App\Models\GozaIncident;
 use App\Models\Lane;
 use App\Models\LaneRequest;
-use App\Models\LayoutArea;
-use App\Models\LayoutItem;
-use App\Models\LayoutMap;
 use App\Models\Location;
 use App\Models\Staff;
 use App\Models\Timetable;
@@ -243,17 +243,18 @@ class OperationsDashboardTest extends TestCase
             'status' => GozaApplicationStatus::Approved->value,
         ]);
         $location = Location::factory()->create();
-        $area = LayoutArea::factory()->forLocation($location)->create(['name' => '北側通り']);
-        $map = LayoutMap::create(['timetable_id' => $timetable->id, 'name' => '配置図']);
-        LayoutItem::create([
-            'layout_map_id' => $map->id,
-            'layout_area_id' => $area->id,
-            'item_type' => 'booth',
+        $area = Area::factory()->forLocation($location)->create(['name' => '北側通り']);
+        $master = BoothFacilityMaster::create([
+            'timetable_id' => $timetable->id,
+            'area_id' => $area->id,
             'code' => 'B99',
             'name' => 'たこ焼き道楽ブース',
+            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
             'vendor_id' => $vendor->id,
+        ]);
+        $master->gozaBoothAssignment()->create([
             'goza_application_id' => $app->id,
-            'status' => 'confirmed',
+            'booth_units' => 1.0,
         ]);
 
         // 空検索でもおすすめ画面ショートカットを返す
@@ -275,7 +276,7 @@ class OperationsDashboardTest extends TestCase
         // コマ番号検索
         $boothRes = $this->actingAs($admin)->getJson(route('search.quick', ['q' => 'B99']));
         $boothRes->assertOk();
-        $this->assertContains('layout_items', collect($boothRes->json('groups'))->pluck('key')->all());
+        $this->assertContains('booth_facility_masters', collect($boothRes->json('groups'))->pluck('key')->all());
     }
 
     /**

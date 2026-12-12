@@ -229,11 +229,11 @@
                                         </tr>
                                         <tr class="hover:bg-slate-50/70">
                                             <td class="py-2.5 px-3.5 font-bold">
-                                                <a href="{{ route('timetables.index') }}" class="text-indigo-600 hover:underline">🗺️ 配置計画・配置一覧</a>
+                                                <a href="{{ route('timetables.index') }}" class="text-indigo-600 hover:underline">🗂️ ブース・設備マスター</a>
                                             </td>
-                                            <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/timetables/{id}/layouts</td>
+                                            <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/timetables/{id}/booth-facility-masters</td>
                                             <td class="py-2.5 px-3.5"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">管理者 / 本部</span></td>
-                                            <td class="py-2.5 px-3.5 text-slate-600">ござ市・屋台ブース・現場設備（発電機・給水・救護所等）のエリア別サマリーおよびコマ割り台帳を管理。</td>
+                                            <td class="py-2.5 px-3.5 text-slate-600">ござ市出店ブース・現場設備の基本台帳、コマ割当、資機材を一元管理。</td>
                                         </tr>
                                         <tr class="hover:bg-slate-50/70">
                                             <td class="py-2.5 px-3.5 font-bold">

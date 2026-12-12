@@ -4,14 +4,14 @@ namespace Tests\Feature;
 
 use App\Actions\Equipment\DownloadEquipmentRequirementsPdfAction;
 use App\DTOs\WorkspaceContextDTO;
-use App\Enums\BoothCategory;
+use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
-use App\Enums\FacilityType;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaRentalItemRole;
-use App\Enums\LayoutItemStatus;
-use App\Enums\LayoutItemType;
 use App\Enums\WorkspaceMode;
+use App\Models\Area;
+use App\Models\BoothFacilityMaster;
+use App\Models\BoothFacilityMasterEquipment;
 use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
 use App\Models\ConeMapCone;
@@ -21,10 +21,6 @@ use App\Models\FestivalEdition;
 use App\Models\FestivalEditionEquipment;
 use App\Models\GozaApplication;
 use App\Models\GozaRentalItem;
-use App\Models\LayoutArea;
-use App\Models\LayoutItem;
-use App\Models\LayoutItemEquipment;
-use App\Models\LayoutMap;
 use App\Models\Location;
 use App\Models\SiteBaseMap;
 use App\Models\Staff;
@@ -249,59 +245,54 @@ class EquipmentRequirementSummaryTest extends TestCase
             'subtotal_fee' => 15000,
         ]);
 
-        // 現場配置マップ
-        $area = LayoutArea::create(['name' => '本部エリア', 'display_order' => 1, 'is_active' => true]);
-        $mapDay1 = LayoutMap::create(['timetable_id' => $this->day1->id, 'name' => '1日目配置図']);
-        $mapDay2 = LayoutMap::create(['timetable_id' => $this->day2->id, 'name' => '2日目配置図']);
+        // ブース・設備マスター
+        $area = Area::create(['name' => '本部エリア', 'display_order' => 1, 'is_active' => true]);
 
         // Day1: ござ市連動ブース（直接DBに紐付けても非ござ市集計から除外されること）
-        $gozaBoothDay1 = LayoutItem::create([
-            'layout_map_id' => $mapDay1->id,
-            'layout_area_id' => $area->id,
-            'item_type' => LayoutItemType::Booth,
+        $gozaBoothDay1 = BoothFacilityMaster::create([
+            'timetable_id' => $this->day1->id,
+            'area_id' => $area->id,
             'code' => 'GZ-01',
             'vendor_id' => $vendor->id,
-            'goza_application_id' => $approvedApp->id,
             'name' => 'ござ市連動コマ',
-            'status' => LayoutItemStatus::Confirmed,
             'booth_type' => BoothType::Tent->value,
-            'category' => BoothCategory::GozaGeneralGoods->value,
+            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
         ]);
-        LayoutItemEquipment::create([
-            'layout_item_id' => $gozaBoothDay1->id,
+        $gozaBoothDay1->gozaBoothAssignment()->create([
+            'goza_application_id' => $approvedApp->id,
+            'booth_units' => 1.0,
+        ]);
+        BoothFacilityMasterEquipment::create([
+            'booth_facility_master_id' => $gozaBoothDay1->id,
             'equipment_id' => $this->foldingTable->id,
             'quantity' => 50,
             'notes' => 'ござ市ブースは集計対象外',
         ]);
 
         // Day1: 非ござ市設備 HQ-01（テント4, 長机6, コーン2）
-        $hqDay1 = LayoutItem::create([
-            'layout_map_id' => $mapDay1->id,
-            'layout_area_id' => $area->id,
-            'item_type' => LayoutItemType::Facility,
+        $hqDay1 = BoothFacilityMaster::create([
+            'timetable_id' => $this->day1->id,
+            'area_id' => $area->id,
             'code' => 'HQ-01',
             'name' => '実行委員会本部',
-            'status' => LayoutItemStatus::Confirmed,
-            'category' => FacilityType::Headquarters->value,
+            'category' => BoothFacilityCategory::Headquarters->value,
             'booth_type' => BoothType::Tent->value,
         ]);
-        LayoutItemEquipment::create(['layout_item_id' => $hqDay1->id, 'equipment_id' => $this->pipeTent->id, 'quantity' => 4, 'notes' => '本部2基＋救護2基']);
-        LayoutItemEquipment::create(['layout_item_id' => $hqDay1->id, 'equipment_id' => $this->foldingTable->id, 'quantity' => 6]);
-        LayoutItemEquipment::create(['layout_item_id' => $hqDay1->id, 'equipment_id' => $this->cone->id, 'quantity' => 2, 'notes' => '本部搬入口分']);
+        BoothFacilityMasterEquipment::create(['booth_facility_master_id' => $hqDay1->id, 'equipment_id' => $this->pipeTent->id, 'quantity' => 4, 'notes' => '本部2基＋救護2基']);
+        BoothFacilityMasterEquipment::create(['booth_facility_master_id' => $hqDay1->id, 'equipment_id' => $this->foldingTable->id, 'quantity' => 6]);
+        BoothFacilityMasterEquipment::create(['booth_facility_master_id' => $hqDay1->id, 'equipment_id' => $this->cone->id, 'quantity' => 2, 'notes' => '本部搬入口分']);
 
         // Day2: 非ござ市設備 HQ-02（テント1, 長机1）
-        $hqDay2 = LayoutItem::create([
-            'layout_map_id' => $mapDay2->id,
-            'layout_area_id' => $area->id,
-            'item_type' => LayoutItemType::Facility,
+        $hqDay2 = BoothFacilityMaster::create([
+            'timetable_id' => $this->day2->id,
+            'area_id' => $area->id,
             'code' => 'HQ-02',
             'name' => '2日目本部縮小',
-            'status' => LayoutItemStatus::Confirmed,
-            'category' => FacilityType::Headquarters->value,
+            'category' => BoothFacilityCategory::Headquarters->value,
             'booth_type' => BoothType::Tent->value,
         ]);
-        LayoutItemEquipment::create(['layout_item_id' => $hqDay2->id, 'equipment_id' => $this->pipeTent->id, 'quantity' => 1]);
-        LayoutItemEquipment::create(['layout_item_id' => $hqDay2->id, 'equipment_id' => $this->foldingTable->id, 'quantity' => 1]);
+        BoothFacilityMasterEquipment::create(['booth_facility_master_id' => $hqDay2->id, 'equipment_id' => $this->pipeTent->id, 'quantity' => 1]);
+        BoothFacilityMasterEquipment::create(['booth_facility_master_id' => $hqDay2->id, 'equipment_id' => $this->foldingTable->id, 'quantity' => 1]);
 
         // Day1 コーン配置図（コーン3・ウエイト3 + バー2 + A型バリケード1）=> Day1コーン計=ブース2+図面3=5, ウエイト=3
         $d1c1 = ConeMapCone::create(['timetable_id' => $this->day1->id, 'site_base_map_id' => $baseMap->id, 'pos_x' => 100, 'pos_y' => 100]);

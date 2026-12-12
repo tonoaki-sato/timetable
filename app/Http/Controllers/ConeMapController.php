@@ -7,7 +7,7 @@ use App\Http\Requests\UpdateTimetableSiteBaseMapRequest;
 use App\Models\SiteBaseMap;
 use App\Models\Timetable;
 use App\Services\ConeMapService;
-use App\Services\SiteMapService;
+use App\Services\SiteMapEditorService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,7 +17,7 @@ class ConeMapController extends Controller
 {
     public function __construct(
         protected ConeMapService $coneMapService,
-        protected SiteMapService $siteMapService,
+        protected SiteMapEditorService $siteMapEditorService,
         protected DownloadConeMapPdfAction $downloadPdfAction,
     ) {}
 
@@ -43,7 +43,7 @@ class ConeMapController extends Controller
         $this->authorize('update', SiteBaseMap::class);
 
         try {
-            $updated = $this->siteMapService->switchTimetableBaseMapById(
+            $updated = $this->siteMapEditorService->switchTimetableBaseMapById(
                 $timetable,
                 (int) $request->validated('site_base_map_id')
             );

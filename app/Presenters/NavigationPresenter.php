@@ -111,7 +111,7 @@ class NavigationPresenter
     public function isGozaWorkspaceActive(): bool
     {
         return request()->routeIs('goza.applications.*')
-            || $this->isLayoutsGroupActive()
+            || $this->isBoothFacilityMastersGroupActive()
             || $this->isMapsGroupActive()
             || $this->isVisitorMapsGroupActive()
             || $this->isGozaOpsGroupActive()
@@ -123,9 +123,9 @@ class NavigationPresenter
         return request()->routeIs('visitor-maps.*');
     }
 
-    public function isLayoutsGroupActive(): bool
+    public function isBoothFacilityMastersGroupActive(): bool
     {
-        return request()->routeIs('timetables.layouts.*');
+        return request()->routeIs('timetables.booth-facility-masters.*');
     }
 
     public function isMapsGroupActive(): bool
@@ -178,7 +178,7 @@ class NavigationPresenter
     {
         return request()->routeIs('equipments.*')
             || request()->routeIs('locations.*')
-            || request()->routeIs('layout-areas.*')
+            || request()->routeIs('areas.*')
             || request()->routeIs('site-base-maps.*');
     }
 

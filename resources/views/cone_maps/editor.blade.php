@@ -17,9 +17,9 @@
                     <span>{{ $timetable->name }}</span>
                 </a>
                 <span class="text-slate-300">/</span>
-                <a href="{{ route('timetables.layouts.index', $timetable) }}" class="hover:text-indigo-600 transition flex items-center space-x-1 shrink-0">
-                    <span>🗺️</span>
-                    <span>配置一覧・集計</span>
+                <a href="{{ route('timetables.booth-facility-masters.index', $timetable) }}" class="hover:text-indigo-600 transition flex items-center space-x-1 shrink-0">
+                    <span>🗂️</span>
+                    <span>ブース・設備マスター</span>
                 </a>
                 <span class="text-slate-300">/</span>
                 <span class="text-slate-700 font-bold truncate">🔺 カラーコーン・バリケード配置</span>

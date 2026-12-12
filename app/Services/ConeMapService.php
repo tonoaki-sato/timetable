@@ -17,7 +17,8 @@ use App\Models\FestivalEdition;
 use App\Models\SiteBaseMap;
 use App\Models\Timetable;
 use App\Repositories\Contracts\ConeMapRepositoryInterface;
-use App\Repositories\Contracts\SiteMapRepositoryInterface;
+use App\Repositories\Contracts\SiteBaseMapRepositoryInterface;
+use App\Repositories\Contracts\SiteMapPlacementRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -26,7 +27,8 @@ class ConeMapService
 {
     public function __construct(
         protected ConeMapRepositoryInterface $repository,
-        protected SiteMapRepositoryInterface $siteMapRepository,
+        protected SiteBaseMapRepositoryInterface $siteBaseMapRepository,
+        protected SiteMapPlacementRepositoryInterface $placementRepository,
     ) {}
 
     /**
@@ -34,8 +36,8 @@ class ConeMapService
      */
     public function getEditorData(Timetable $timetable): ConeMapEditorDataDTO
     {
-        $siteBaseMap = $this->siteMapRepository->resolveBaseMapForTimetable($timetable);
-        $availableBaseMaps = $this->siteMapRepository->getActiveBaseMaps();
+        $siteBaseMap = $this->siteBaseMapRepository->resolveForTimetable($timetable);
+        $availableBaseMaps = $this->siteBaseMapRepository->getActiveOrdered();
 
         if (! $availableBaseMaps->contains('id', $siteBaseMap->id)) {
             $availableBaseMaps = (new Collection([$siteBaseMap]))->merge($availableBaseMaps);
@@ -45,7 +47,7 @@ class ConeMapService
         $bars = $this->repository->getBars($timetable, $siteBaseMap);
         $barricades = $this->repository->getBarricades($timetable, $siteBaseMap);
         $callouts = $this->repository->getCallouts($timetable, $siteBaseMap);
-        $boothPlacements = $this->siteMapRepository->getPlacements($timetable, $siteBaseMap);
+        $boothPlacements = $this->placementRepository->getForTimetableAndBaseMap($timetable, $siteBaseMap);
         $summary = $this->buildSummary($cones, $bars, $barricades, $callouts);
 
         return new ConeMapEditorDataDTO(

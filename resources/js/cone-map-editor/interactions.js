@@ -1,6 +1,6 @@
 import { BARRICADE_SPECS, STREET_RAILS_X } from './constants.js';
 import { selectionKey, showToast } from './context.js';
-import { fitToScreen, getSvgCoords, updateTransform, zoomAround } from './viewport.js';
+import { fitToScreen, getSvgCoords, updateTransform, zoomAround } from '../shared/svg-map-viewport.js';
 
 /**
  * キャンバス操作・スナップ・連結プレビュー・D&D・ショートカット管理

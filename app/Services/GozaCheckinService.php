@@ -2,16 +2,15 @@
 
 namespace App\Services;
 
+use App\Enums\BoothFacilityCategory;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaAttendanceStatus;
-use App\Enums\LayoutItemType;
+use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
 use App\Models\GozaDayEquipmentHandover;
 use App\Models\GozaPricingSetting;
-use App\Models\LayoutItem;
-use App\Models\LayoutMap;
 use App\Models\Timetable;
 use Illuminate\Support\Facades\DB;
 
@@ -58,8 +57,6 @@ class GozaCheckinService
             ];
         }
 
-        $mapIds = LayoutMap::query()->where('timetable_id', $timetable->id)->pluck('id');
-
         $applications = GozaApplication::query()
             ->where('festival_edition_id', $editionId)
             ->where('status', GozaApplicationStatus::Approved->value)
@@ -73,8 +70,8 @@ class GozaCheckinService
                     ]);
                 },
                 'dayCheckins.timetable',
-                'layoutItems' => function ($lq) use ($mapIds): void {
-                    $lq->whereIn('layout_map_id', $mapIds)->with(['area'])->orderBy('code');
+                'boothFacilityMasters' => function ($mq) use ($timetable): void {
+                    $mq->where('timetable_id', $timetable->id)->with(['area'])->orderBy('code');
                 },
             ])
             ->orderBy('application_code')
@@ -107,7 +104,7 @@ class GozaCheckinService
             $attendanceValue = $todayCheckin?->attendance_status ?? GozaAttendanceStatus::Expected->value;
             $attendanceEnum = GozaAttendanceStatus::tryFrom($attendanceValue) ?? GozaAttendanceStatus::Expected;
 
-            $boothCodes = $app->layoutItems->pluck('code')->filter()->values()->all();
+            $boothCodes = $app->boothFacilityMasters->pluck('code')->filter()->values()->all();
             $primaryCode = $boothCodes[0] ?? '未配置';
 
             $handovers = [];
@@ -418,18 +415,20 @@ class GozaCheckinService
      */
     public function getSetupPatrolData(Timetable $timetable): array
     {
-        $mapIds = LayoutMap::query()->where('timetable_id', $timetable->id)->pluck('id');
+        $boothItems = BoothFacilityMaster::query()
+            ->where('timetable_id', $timetable->id)
+            ->whereIn('category', BoothFacilityCategory::boothValues())
+            ->whereHas('gozaBoothAssignment')
+            ->with(['area', 'vendor', 'gozaBoothAssignment.gozaApplication'])
+            ->orderBy('code')
+            ->get();
 
-        $boothItems = $mapIds->isEmpty()
-            ? collect()
-            : LayoutItem::query()
-                ->whereIn('layout_map_id', $mapIds)
-                ->where('item_type', LayoutItemType::Booth->value)
-                ->with(['area', 'vendor', 'gozaApplication'])
-                ->orderBy('code')
-                ->get();
-
-        $appIds = $boothItems->pluck('goza_application_id')->filter()->unique()->values()->all();
+        $appIds = $boothItems
+            ->map(static fn (BoothFacilityMaster $m): ?int => $m->gozaBoothAssignment?->goza_application_id)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
         $checkinsByAppId = GozaDayCheckin::query()
             ->where('timetable_id', $timetable->id)
             ->whereIn('goza_application_id', $appIds)
@@ -438,13 +437,14 @@ class GozaCheckinService
 
         // 1申込につき1行巡回（代表ブースコード基準、同一申込が複数コマならまとめて表示）
         $patrolBooths = [];
-        $groupedByApp = $boothItems->filter(fn (LayoutItem $i): bool => $i->goza_application_id !== null)
-            ->groupBy('goza_application_id');
+        $groupedByApp = $boothItems
+            ->filter(static fn (BoothFacilityMaster $m): bool => $m->gozaBoothAssignment !== null)
+            ->groupBy(static fn (BoothFacilityMaster $m): int => (int) $m->gozaBoothAssignment->goza_application_id);
 
         foreach ($groupedByApp as $appId => $items) {
-            /** @var LayoutItem $primary */
+            /** @var BoothFacilityMaster $primary */
             $primary = $items->first();
-            $app = $primary->gozaApplication;
+            $app = $primary->gozaBoothAssignment?->gozaApplication;
             if (! $app || $app->status !== GozaApplicationStatus::Approved->value) {
                 continue;
             }
@@ -453,7 +453,8 @@ class GozaCheckinService
             $attendanceStatus = $checkin?->attendance_status ?? GozaAttendanceStatus::Expected->value;
             $attendanceEnum = GozaAttendanceStatus::tryFrom($attendanceStatus) ?? GozaAttendanceStatus::Expected;
 
-            $needsScreen = (bool) $app->needs_three_side_screen || $primary->category === 'goza_outdoor_cooking';
+            $needsScreen = (bool) $app->needs_three_side_screen
+                || $primary->categoryEnum() === BoothFacilityCategory::GozaOutdoorCooking;
             $weightChecked = (bool) ($checkin?->weight_checked ?? false);
             $screenChecked = (bool) ($checkin?->screen_checked ?? false);
             $permitDisplayed = (bool) ($checkin?->permit_displayed ?? false);

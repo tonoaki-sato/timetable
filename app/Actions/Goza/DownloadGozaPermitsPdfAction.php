@@ -2,11 +2,10 @@
 
 namespace App\Actions\Goza;
 
+use App\Enums\BoothFacilityCategory;
 use App\Enums\Goza\GozaApplicationStatus;
-use App\Enums\LayoutItemType;
+use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
-use App\Models\LayoutItem;
-use App\Models\LayoutMap;
 use App\Models\Timetable;
 use App\Services\PdfService;
 use Dompdf\Dompdf;
@@ -37,17 +36,13 @@ class DownloadGozaPermitsPdfAction
     public function buildViewData(Timetable $timetable): array
     {
         $timetable->loadMissing('festivalEdition');
-        $mapIds = LayoutMap::query()->where('timetable_id', $timetable->id)->pluck('id');
-
-        $boothItems = $mapIds->isEmpty()
-            ? collect()
-            : LayoutItem::query()
-                ->whereIn('layout_map_id', $mapIds)
-                ->where('item_type', LayoutItemType::Booth->value)
-                ->whereHas('gozaApplication', fn ($q) => $q->where('status', GozaApplicationStatus::Approved->value))
-                ->with(['area', 'vendor', 'gozaApplication.lines'])
-                ->orderBy('code')
-                ->get();
+        $boothItems = BoothFacilityMaster::query()
+            ->where('timetable_id', $timetable->id)
+            ->whereIn('category', BoothFacilityCategory::boothValues())
+            ->whereHas('gozaBoothAssignment.gozaApplication', fn ($q) => $q->where('status', GozaApplicationStatus::Approved->value))
+            ->with(['area', 'vendor', 'gozaBoothAssignment.gozaApplication.lines'])
+            ->orderBy('code')
+            ->get();
 
         return [
             'timetable' => $timetable,

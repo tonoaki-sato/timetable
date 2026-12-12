@@ -100,7 +100,7 @@ class ManualTest extends TestCase
         $response->assertSee('全機能一覧・画面カタログ');
         $response->assertSee('組織管理');
         $response->assertSee('出展・出店者マスター');
-        $response->assertSee('配置計画・配置一覧');
+        $response->assertSee('ブース・設備マスター');
         $response->assertSee('白地図配置エディタ');
         $response->assertSee('搬入出計画ボード');
         $response->assertSee('搬入出タイムライン');

@@ -121,7 +121,7 @@ class TimetableOverviewService
         $pendingLaneRequests = $this->laneRequestRepository->getPendingForLanes($laneIds, 6)->all();
 
         // 6. 会場配置・図面・ござ市当日実績件数
-        $layoutItemsCount = (int) ($timetable->getAttribute('layout_items_count') ?? $timetable->layoutItems()->count());
+        $boothFacilityMastersCount = (int) ($timetable->getAttribute('booth_facility_masters_count') ?? $timetable->boothFacilityMasters()->count());
         $siteMapPlacementsCount = (int) ($timetable->getAttribute('placements_count') ?? $timetable->placements()->count());
         $coneMapObjectsCount = (int) ($timetable->getAttribute('cone_map_cones_count') ?? $timetable->coneMapCones()->count())
             + (int) ($timetable->getAttribute('cone_map_bars_count') ?? $timetable->coneMapBars()->count())
@@ -157,7 +157,7 @@ class TimetableOverviewService
             pendingLaneRequestsCount: count($pendingLaneRequests),
             pendingLaneRequests: $pendingLaneRequests,
             hasActiveRoadClosure: $hasActiveRoadClosure,
-            layoutItemsCount: $layoutItemsCount,
+            boothFacilityMastersCount: $boothFacilityMastersCount,
             siteMapPlacementsCount: $siteMapPlacementsCount,
             coneMapObjectsCount: $coneMapObjectsCount,
             gozaCheckinsCount: $gozaCheckinsCount,

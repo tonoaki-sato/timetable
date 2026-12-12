@@ -2,9 +2,9 @@
 
 namespace App\Services\VisitorMap;
 
-use App\Enums\FacilityType;
+use App\Enums\BoothFacilityCategory;
 use App\Enums\VisitorMap\VisitorMapSection;
-use App\Models\LayoutItem;
+use App\Models\BoothFacilityMaster;
 use App\Models\SiteMapPlacement;
 
 class SiteMapToVisitorCoordinateMapper
@@ -26,14 +26,14 @@ class SiteMapToVisitorCoordinateMapper
      *
      * @return array{map_section: VisitorMapSection, x: float, y: float}
      */
-    public function map(?SiteMapPlacement $placement, ?LayoutItem $layoutItem = null): array
+    public function map(?SiteMapPlacement $placement, ?BoothFacilityMaster $master = null): array
     {
         if ($placement !== null) {
-            return $this->mapFromPlacement((float) $placement->pos_x, (float) $placement->pos_y, $layoutItem);
+            return $this->mapFromPlacement((float) $placement->pos_x, (float) $placement->pos_y, $master);
         }
 
-        if ($layoutItem !== null) {
-            return $this->mapFromLayoutItemFallback($layoutItem);
+        if ($master !== null) {
+            return $this->mapFromMasterFallback($master);
         }
 
         return [
@@ -48,11 +48,11 @@ class SiteMapToVisitorCoordinateMapper
      *
      * @return array{map_section: VisitorMapSection, x: float, y: float}
      */
-    public function mapFromPlacement(float $posX, float $posY, ?LayoutItem $layoutItem = null): array
+    public function mapFromPlacement(float $posX, float $posY, ?BoothFacilityMaster $master = null): array
     {
         $isNorthHalf = $posX < 460.0;
-        $code = strtoupper(trim((string) ($layoutItem?->code ?? '')));
-        $areaName = $this->resolveAreaName($layoutItem);
+        $code = strtoupper(trim((string) ($master?->code ?? '')));
+        $areaName = $this->resolveAreaName($master);
         $isMainStreetCode = preg_match('/^[AB]\d+/i', $code) === 1;
         $isKitchenCarCode = str_starts_with($code, 'KC-') || str_contains($areaName, '北川') || str_contains($areaName, '長島');
         $isSsParkingCode = str_starts_with($code, 'SS-') || str_starts_with($code, 'NURSE') || str_contains($areaName, 'S&S');
@@ -84,7 +84,7 @@ class SiteMapToVisitorCoordinateMapper
 
             // 左半面メイン通り（東側A列: pos_x >= 335 / 西側B列: pos_x < 335）
             if ($posX < 335.0) {
-                $isHq = $layoutItem?->category === FacilityType::Headquarters->value
+                $isHq = $master?->categoryEnum() === BoothFacilityCategory::Headquarters
                     || str_starts_with($code, 'HQ-');
                 if ($isHq || ($posY >= 700.0 && $posY <= 740.0 && $posX <= 315.0)) {
                     return [
@@ -157,11 +157,11 @@ class SiteMapToVisitorCoordinateMapper
     }
 
     /**
-     * Placement 未登録時の LayoutItem エリア・コードベースフォールバック写像
+     * Placement 未登録時の BoothFacilityMaster エリア・コードベースフォールバック写像
      *
      * @return array{map_section: VisitorMapSection, x: float, y: float}
      */
-    protected function mapFromLayoutItemFallback(LayoutItem $item): array
+    protected function mapFromMasterFallback(BoothFacilityMaster $item): array
     {
         $code = strtoupper((string) $item->code);
         $areaName = $this->resolveAreaName($item);
@@ -190,7 +190,7 @@ class SiteMapToVisitorCoordinateMapper
             ];
         }
 
-        if (str_starts_with($code, 'HQ-') || $item->category === FacilityType::Headquarters->value) {
+        if (str_starts_with($code, 'HQ-') || $item->categoryEnum() === BoothFacilityCategory::Headquarters) {
             return [
                 'map_section' => VisitorMapSection::North,
                 'x' => 496.0,
@@ -256,13 +256,13 @@ class SiteMapToVisitorCoordinateMapper
         ];
     }
 
-    protected function resolveAreaName(?LayoutItem $layoutItem): string
+    protected function resolveAreaName(?BoothFacilityMaster $master): string
     {
-        if ($layoutItem === null || ! $layoutItem->relationLoaded('area')) {
+        if ($master === null || ! $master->relationLoaded('area')) {
             return '';
         }
 
-        return (string) ($layoutItem->area?->name ?? '');
+        return (string) ($master->area?->name ?? '');
     }
 
     protected function scaleClamped(float $val, float $inMin, float $inMax, float $outMin, float $outMax): float
