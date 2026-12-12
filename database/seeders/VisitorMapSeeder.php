@@ -6,8 +6,8 @@ use App\Enums\VisitorMap\VisitorMapLayoutTemplate;
 use App\Enums\VisitorMap\VisitorMapPaperSize;
 use App\Enums\VisitorMap\VisitorMapStatus;
 use App\Enums\VisitorMap\VisitorMapThemeStyle;
+use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
-use App\Models\LayoutItem;
 use App\Models\Timetable;
 use App\Models\User;
 use App\Models\VisitorMap;
@@ -94,12 +94,14 @@ class VisitorMapSeeder extends Seeder
             }
         }
 
-        // 自動生成された HQ-02 は運用対象外（本陣は HQ-01 のみ描画）
-        $hq02Ids = LayoutItem::query()->where('code', 'HQ-02')->pluck('id');
-        if ($hq02Ids->isNotEmpty()) {
+        // 自動生成された HQ-02 / HQ-03 / STBY-02 / GARBAGE-01 は運用対象外（本陣は HQ-01 のみ描画）
+        $excludedIds = BoothFacilityMaster::query()
+            ->whereIn('code', ['HQ-02', 'HQ-03', 'STBY-02', 'GARBAGE-01'])
+            ->pluck('id');
+        if ($excludedIds->isNotEmpty()) {
             VisitorMapFacility::query()
                 ->where('visitor_map_id', $map->id)
-                ->whereIn('layout_item_id', $hq02Ids)
+                ->whereIn('booth_facility_master_id', $excludedIds)
                 ->delete();
         }
 
@@ -109,9 +111,9 @@ class VisitorMapSeeder extends Seeder
             'NURSE-01' => ['pos_x' => 267.88, 'pos_y' => 288.00],
         ];
 
-        $facilities = $map->facilities()->with('layoutItem')->get();
+        $facilities = $map->facilities()->with('boothFacilityMaster')->get();
         foreach ($facilities as $facility) {
-            $code = $facility->layoutItem?->code;
+            $code = $facility->boothFacilityMaster?->code;
             if ($code !== null && isset($facilityAdjustments[$code])) {
                 $facility->update($facilityAdjustments[$code]);
             }

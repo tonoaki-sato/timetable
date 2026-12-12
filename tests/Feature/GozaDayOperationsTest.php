@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Enums\BoothCategory;
+use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaAttendanceStatus;
@@ -11,8 +11,8 @@ use App\Enums\Goza\GozaFireUsageType;
 use App\Enums\Goza\GozaIncidentCategory;
 use App\Enums\Goza\GozaIncidentSeverity;
 use App\Enums\Goza\GozaRentalItemRole;
-use App\Enums\LayoutItemStatus;
-use App\Enums\LayoutItemType;
+use App\Models\Area;
+use App\Models\BoothFacilityMaster;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
@@ -21,9 +21,6 @@ use App\Models\GozaDayEquipmentHandover;
 use App\Models\GozaIncident;
 use App\Models\GozaPricingSetting;
 use App\Models\GozaRentalItem;
-use App\Models\LayoutArea;
-use App\Models\LayoutItem;
-use App\Models\LayoutMap;
 use App\Models\Timetable;
 use App\Models\User;
 use App\Models\Vendor;
@@ -44,11 +41,7 @@ class GozaDayOperationsTest extends TestCase
 
     protected Timetable $day2;
 
-    protected LayoutMap $mapDay1;
-
-    protected LayoutMap $mapDay2;
-
-    protected LayoutArea $area;
+    protected Area $area;
 
     protected GozaApplication $appNormal;
 
@@ -77,9 +70,7 @@ class GozaDayOperationsTest extends TestCase
             'target_date' => '2026-10-18',
         ]);
 
-        $this->mapDay1 = LayoutMap::create(['timetable_id' => $this->day1->id, 'name' => '1日目配置図']);
-        $this->mapDay2 = LayoutMap::create(['timetable_id' => $this->day2->id, 'name' => '2日目配置図']);
-        $this->area = LayoutArea::create(['name' => 'A列', 'display_order' => 10, 'is_active' => true]);
+        $this->area = Area::create(['name' => 'A列', 'display_order' => 10, 'is_active' => true]);
 
         GozaPricingSetting::factory()->create(['setting_key' => 'garbage_bag_45l_price', 'amount' => 100]);
         GozaPricingSetting::factory()->create(['setting_key' => 'garbage_bag_70l_price', 'amount' => 150]);
@@ -135,30 +126,31 @@ class GozaDayOperationsTest extends TestCase
         ]);
 
         // 両日のブース配置
-        foreach ([$this->mapDay1, $this->mapDay2] as $map) {
-            LayoutItem::create([
-                'layout_map_id' => $map->id,
-                'layout_area_id' => $this->area->id,
-                'item_type' => LayoutItemType::Booth,
+        foreach ([$this->day1, $this->day2] as $timetable) {
+            $m1 = BoothFacilityMaster::create([
+                'timetable_id' => $timetable->id,
+                'area_id' => $this->area->id,
                 'code' => 'A01',
                 'vendor_id' => $v1->id,
-                'goza_application_id' => $this->appNormal->id,
-                'status' => LayoutItemStatus::Confirmed,
-                'category' => BoothCategory::GozaOutdoorCooking->value,
+                'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
                 'booth_type' => BoothType::Tent->value,
-                'fire_usage_type' => GozaFireUsageType::Fire->value,
             ]);
-            LayoutItem::create([
-                'layout_map_id' => $map->id,
-                'layout_area_id' => $this->area->id,
-                'item_type' => LayoutItemType::Booth,
+            $m1->gozaBoothAssignment()->create([
+                'goza_application_id' => $this->appNormal->id,
+                'booth_units' => 1.0,
+            ]);
+
+            $m2 = BoothFacilityMaster::create([
+                'timetable_id' => $timetable->id,
+                'area_id' => $this->area->id,
                 'code' => 'A02',
                 'vendor_id' => $v2->id,
-                'goza_application_id' => $this->appDay1Cancel->id,
-                'status' => LayoutItemStatus::Confirmed,
-                'category' => BoothCategory::GozaOutdoorCooking->value,
+                'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
                 'booth_type' => BoothType::Tent->value,
-                'fire_usage_type' => GozaFireUsageType::Fire->value,
+            ]);
+            $m2->gozaBoothAssignment()->create([
+                'goza_application_id' => $this->appDay1Cancel->id,
+                'booth_units' => 1.0,
             ]);
         }
     }

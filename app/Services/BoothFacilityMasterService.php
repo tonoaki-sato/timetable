@@ -1,0 +1,350 @@
+<?php
+
+namespace App\Services;
+
+use App\DTOs\BoothFacilityFilterDTO;
+use App\DTOs\BoothFacilitySummaryDTO;
+use App\Enums\BoothFacilityCategory;
+use App\Enums\BoothType;
+use App\Models\Area;
+use App\Models\BoothFacilityMaster;
+use App\Models\Equipment;
+use App\Models\GozaApplication;
+use App\Models\SiteBaseMap;
+use App\Models\Timetable;
+use App\Models\Vendor;
+use App\Repositories\Contracts\AreaRepositoryInterface;
+use App\Repositories\Contracts\BoothFacilityMasterRepositoryInterface;
+use App\Repositories\Contracts\EquipmentRepositoryInterface;
+use App\Repositories\Contracts\GozaApplicationRepositoryInterface;
+use App\Repositories\Contracts\SiteBaseMapRepositoryInterface;
+use App\Repositories\Contracts\VendorRepositoryInterface;
+use App\Services\BoothFacility\BoothFacilityCodeSuggester;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
+
+class BoothFacilityMasterService
+{
+    public function __construct(
+        protected BoothFacilityMasterRepositoryInterface $masterRepository,
+        protected AreaRepositoryInterface $areaRepository,
+        protected SiteBaseMapRepositoryInterface $siteBaseMapRepository,
+        protected EquipmentRepositoryInterface $equipmentRepository,
+        protected VendorRepositoryInterface $vendorRepository,
+        protected GozaApplicationRepositoryInterface $gozaApplicationRepository,
+        protected BoothFacilityCodeSuggester $codeSuggester,
+    ) {}
+
+    /**
+     * 運行日で選択可能なエリア一覧を取得
+     *
+     * @return Collection<int, Area>
+     */
+    public function getSelectableAreas(Timetable $timetable): Collection
+    {
+        return $this->areaRepository->getForTimetable($timetable);
+    }
+
+    /**
+     * 運行日の現行白地図マスターを取得（図面配置状態判定用）
+     */
+    public function getActiveBaseMap(Timetable $timetable): SiteBaseMap
+    {
+        return $this->siteBaseMapRepository->resolveForTimetable($timetable);
+    }
+
+    /**
+     * サマリーカード・集計モーダル用 DTO を生成
+     *
+     * @param  Collection<int, Area>  $areas
+     */
+    public function buildSummary(
+        Timetable $timetable,
+        Collection $areas,
+        ?SiteBaseMap $siteBaseMap = null,
+    ): BoothFacilitySummaryDTO {
+        $aggregates = $this->masterRepository->getSummaryAggregates($timetable->id, $siteBaseMap?->id);
+
+        $boothCategories = [];
+        foreach (BoothFacilityCategory::boothCases() as $category) {
+            $boothCategories[$category->value] = [
+                'key' => $category->value,
+                'label' => $category->label(),
+                'icon' => $category->icon(),
+                'count' => $aggregates['categories'][$category->value] ?? 0,
+                'badge' => $category->badgeClasses(),
+            ];
+        }
+
+        $facilityCategories = [];
+        foreach (BoothFacilityCategory::facilityCases() as $category) {
+            $facilityCategories[$category->value] = [
+                'key' => $category->value,
+                'label' => $category->label(),
+                'icon' => $category->icon(),
+                'count' => $aggregates['categories'][$category->value] ?? 0,
+                'badge' => $category->badgeClasses(),
+            ];
+        }
+
+        $areaBoothTypes = [];
+        foreach ($areas as $area) {
+            $types = [];
+            foreach (BoothType::cases() as $boothType) {
+                $types[] = [
+                    'value' => $boothType->value,
+                    'label' => $boothType->label(),
+                    'count' => $aggregates['area_booth_types'][$area->id][$boothType->value] ?? 0,
+                ];
+            }
+
+            $areaBoothTypes[] = [
+                'area_id' => (int) $area->id,
+                'area_name' => (string) $area->name,
+                'is_active' => (bool) $area->is_active,
+                'total_count' => $aggregates['area_totals'][$area->id] ?? 0,
+                'types' => $types,
+            ];
+        }
+
+        return new BoothFacilitySummaryDTO(
+            totalBooths: $aggregates['total_booths'],
+            totalFacilities: $aggregates['total_facilities'],
+            totalMasters: $aggregates['total_masters'],
+            placedCount: $aggregates['placed_count'],
+            unplacedCount: $aggregates['unplaced_count'],
+            boothCategories: $boothCategories,
+            facilityCategories: $facilityCategories,
+            areaTotals: $aggregates['area_totals'],
+            areaBoothTypes: $areaBoothTypes,
+        );
+    }
+
+    /**
+     * 一覧をページネーション取得
+     */
+    public function paginate(
+        Timetable $timetable,
+        BoothFacilityFilterDTO $filter,
+        ?SiteBaseMap $siteBaseMap = null,
+    ): LengthAwarePaginator {
+        return $this->masterRepository->paginate($timetable, $filter, $siteBaseMap?->id);
+    }
+
+    /**
+     * 次期識別コードの入力補助候補を取得
+     *
+     * @param  Collection<int, Area>  $areas
+     * @return array<string, mixed>
+     */
+    public function getNextCodeSuggestions(Timetable $timetable, Collection $areas): array
+    {
+        return $this->codeSuggester->suggestNextCodes($timetable, $areas);
+    }
+
+    /**
+     * 運行日に未割当のござ市承認済み申込件数を取得
+     */
+    public function getUnassignedApprovedApplicationsCount(Timetable $timetable): int
+    {
+        if ($timetable->festival_edition_id === null) {
+            return 0;
+        }
+
+        return $this->gozaApplicationRepository->countUnassignedApprovedForTimetable(
+            $timetable->id,
+            $timetable->festival_edition_id
+        );
+    }
+
+    /**
+     * 資機材マスター一覧（セレクト用）を取得
+     *
+     * @return Collection<int, Equipment>
+     */
+    public function getEquipmentsForSelect(): Collection
+    {
+        return $this->equipmentRepository->getAllOrdered();
+    }
+
+    /**
+     * 出店・出展者一覧（セレクト用）を取得
+     *
+     * @return Collection<int, Vendor>
+     */
+    public function getVendorsForSelect(): Collection
+    {
+        return $this->vendorRepository->getAllForSelect();
+    }
+
+    /**
+     * ござ市承認済み申込一覧（セレクト用）を取得
+     *
+     * @return Collection<int, GozaApplication>
+     */
+    public function getGozaApplicationsForSelect(Timetable $timetable): Collection
+    {
+        if ($timetable->festival_edition_id === null) {
+            return new Collection;
+        }
+
+        return $this->gozaApplicationRepository->getApprovedForEditionForSelect($timetable->festival_edition_id);
+    }
+
+    /**
+     * ブース・設備マスターを新規登録
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function create(Timetable $timetable, array $data): BoothFacilityMaster
+    {
+        return DB::transaction(function () use ($timetable, $data): BoothFacilityMaster {
+            $payload = $this->normalizeMasterPayload($data);
+            $master = $this->masterRepository->create($timetable, $payload);
+
+            $this->syncAssignmentAndEquipments($master, $data);
+
+            return $this->masterRepository->findWithRelations($master->id) ?? $master;
+        });
+    }
+
+    /**
+     * ブース・設備マスターを更新
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function update(BoothFacilityMaster $master, array $data): BoothFacilityMaster
+    {
+        return DB::transaction(function () use ($master, $data): BoothFacilityMaster {
+            $payload = $this->normalizeMasterPayload($data);
+            $updated = $this->masterRepository->update($master, $payload);
+
+            $this->syncAssignmentAndEquipments($updated, $data);
+
+            return $this->masterRepository->findWithRelations($updated->id) ?? $updated;
+        });
+    }
+
+    /**
+     * ブース・設備マスターを削除
+     */
+    public function delete(BoothFacilityMaster $master): void
+    {
+        DB::transaction(function () use ($master): void {
+            $this->masterRepository->delete($master);
+        });
+    }
+
+    /**
+     * リクエスト入力値をマスター保存用配列へ正規化
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function normalizeMasterPayload(array $data): array
+    {
+        $category = BoothFacilityCategory::from((string) $data['category']);
+        $gozaAppId = ! empty($data['goza_application_id']) ? (int) $data['goza_application_id'] : null;
+        $vendorId = ! empty($data['vendor_id']) ? (int) $data['vendor_id'] : null;
+
+        if ($category->isBooth() && $gozaAppId !== null && $vendorId === null) {
+            $app = $this->gozaApplicationRepository->findById($gozaAppId);
+            if ($app !== null && $app->vendor_id !== null) {
+                $vendorId = (int) $app->vendor_id;
+            }
+        }
+
+        $boothType = isset($data['booth_type']) && $data['booth_type'] !== ''
+            ? (string) $data['booth_type']
+            : null;
+
+        if ($category->isFacility() && $boothType !== BoothType::FreeArea->value) {
+            $boothType = null;
+        }
+
+        return [
+            'area_id' => ! empty($data['area_id']) ? (int) $data['area_id'] : null,
+            'code' => strtoupper(trim((string) $data['code'])),
+            'name' => isset($data['name']) && trim((string) $data['name']) !== '' ? trim((string) $data['name']) : null,
+            'category' => $category->value,
+            'booth_type' => $boothType,
+            'vendor_id' => $category->isBooth() ? $vendorId : null,
+            'location_description' => isset($data['location_description']) && trim((string) $data['location_description']) !== ''
+                ? trim((string) $data['location_description'])
+                : null,
+            'notes' => isset($data['notes']) && trim((string) $data['notes']) !== ''
+                ? trim((string) $data['notes'])
+                : null,
+        ];
+    }
+
+    /**
+     * ござ市コマ割当（GozaBoothAssignment）および直接指定資機材を同期
+     *
+     * @param  array<string, mixed>  $data
+     */
+    protected function syncAssignmentAndEquipments(BoothFacilityMaster $master, array $data): void
+    {
+        $gozaAppId = $master->isBooth() && ! empty($data['goza_application_id'])
+            ? (int) $data['goza_application_id']
+            : null;
+
+        if ($gozaAppId !== null) {
+            $boothUnits = isset($data['booth_units']) && $data['booth_units'] !== ''
+                ? (float) $data['booth_units']
+                : 1.0;
+
+            $master->gozaBoothAssignment()->updateOrCreate(
+                ['booth_facility_master_id' => $master->id],
+                [
+                    'goza_application_id' => $gozaAppId,
+                    'booth_units' => $boothUnits,
+                ]
+            );
+            $master->equipments()->delete();
+
+            return;
+        }
+
+        $master->gozaBoothAssignment()->delete();
+        $master->equipments()->delete();
+
+        $equipments = $data['equipments'] ?? [];
+        if (! is_array($equipments)) {
+            return;
+        }
+
+        $merged = [];
+        foreach ($equipments as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $eqId = (int) ($row['equipment_id'] ?? 0);
+            $qty = (int) ($row['quantity'] ?? 0);
+            if ($eqId <= 0 || $qty <= 0) {
+                continue;
+            }
+            $notes = isset($row['notes']) && trim((string) $row['notes']) !== ''
+                ? trim((string) $row['notes'])
+                : null;
+
+            if (isset($merged[$eqId])) {
+                $merged[$eqId]['quantity'] += $qty;
+                if ($notes !== null && $merged[$eqId]['notes'] === null) {
+                    $merged[$eqId]['notes'] = $notes;
+                }
+            } else {
+                $merged[$eqId] = [
+                    'equipment_id' => $eqId,
+                    'quantity' => $qty,
+                    'notes' => $notes,
+                ];
+            }
+        }
+
+        foreach ($merged as $item) {
+            $master->equipments()->create($item);
+        }
+    }
+}

@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable([
     'visitor_map_id',
     'map_section',
-    'layout_item_id',
+    'booth_facility_master_id',
     'site_map_placement_id',
     'facility_kind',
     'label',
@@ -37,7 +37,7 @@ class VisitorMapFacility extends Model
         return [
             'visitor_map_id' => 'integer',
             'map_section' => VisitorMapSection::class,
-            'layout_item_id' => 'integer',
+            'booth_facility_master_id' => 'integer',
             'site_map_placement_id' => 'integer',
             'facility_kind' => VisitorFacilityKind::class,
             'pos_x' => 'float',
@@ -53,9 +53,9 @@ class VisitorMapFacility extends Model
         return $this->belongsTo(VisitorMap::class, 'visitor_map_id');
     }
 
-    public function layoutItem(): BelongsTo
+    public function boothFacilityMaster(): BelongsTo
     {
-        return $this->belongsTo(LayoutItem::class, 'layout_item_id');
+        return $this->belongsTo(BoothFacilityMaster::class, 'booth_facility_master_id');
     }
 
     public function siteMapPlacement(): BelongsTo

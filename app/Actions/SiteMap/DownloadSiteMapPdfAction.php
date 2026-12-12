@@ -3,14 +3,16 @@
 namespace App\Actions\SiteMap;
 
 use App\Models\Timetable;
+use App\Repositories\Contracts\SiteMapPlacementRepositoryInterface;
+use App\Services\SiteMapEditorService;
 use App\Services\SiteMapPdfExporterService;
-use App\Services\SiteMapService;
 use Illuminate\Http\Response;
 
 class DownloadSiteMapPdfAction
 {
     public function __construct(
-        protected SiteMapService $siteMapService,
+        protected SiteMapEditorService $editorService,
+        protected SiteMapPlacementRepositoryInterface $placementRepository,
         protected SiteMapPdfExporterService $pdfExporterService,
     ) {}
 
@@ -19,8 +21,8 @@ class DownloadSiteMapPdfAction
      */
     public function execute(Timetable $timetable): Response
     {
-        $siteBaseMap = $this->siteMapService->getActiveBaseMap($timetable);
-        $placements = $this->siteMapService->getPlacements($timetable, $siteBaseMap);
+        $siteBaseMap = $this->editorService->getActiveBaseMap($timetable);
+        $placements = $this->placementRepository->getForTimetableAndBaseMap($timetable, $siteBaseMap);
 
         $pdfBinary = $this->pdfExporterService->exportA3VectorPdf($siteBaseMap, $placements);
 

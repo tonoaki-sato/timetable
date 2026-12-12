@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\BoothFacilityCategory;
 use App\Enums\Goza\GozaContactMethod;
 use App\Enums\Goza\GozaMemberType;
 use App\Presenters\VendorPresenter;
@@ -67,11 +68,13 @@ class Vendor extends Model
     }
 
     /**
-     * アサインされた配置アイテム（ブース）群とのリレーション (1:N)
+     * アサインされたブース一覧とのリレーション (1:N)
      */
-    public function items(): HasMany
+    public function boothFacilityMasters(): HasMany
     {
-        return $this->hasMany(LayoutItem::class)->where('item_type', 'booth')->orderBy('code', 'asc');
+        return $this->hasMany(BoothFacilityMaster::class, 'vendor_id')
+            ->whereIn('category', BoothFacilityCategory::boothValues())
+            ->orderBy('code', 'asc');
     }
 
     /**

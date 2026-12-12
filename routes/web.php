@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\AreaController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\BoothFacilityMasterController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\ConeMapController;
 use App\Http\Controllers\ConeMapPlacementController;
@@ -23,7 +25,6 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LaneController;
 use App\Http\Controllers\LanePrintController;
 use App\Http\Controllers\LaneRequestController;
-use App\Http\Controllers\LayoutAreaController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\LocationTypeController;
 use App\Http\Controllers\LogisticsLookupController;
@@ -35,9 +36,7 @@ use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\PresentationController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\SiteBaseMapController;
-use App\Http\Controllers\SiteLayoutController;
-use App\Http\Controllers\SiteMapController;
-use App\Http\Controllers\SiteMapIconController;
+use App\Http\Controllers\SiteMapEditorController;
 use App\Http\Controllers\SiteMapPlacementController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StaffCsvController;
@@ -232,12 +231,12 @@ Route::middleware('auth')->group(function () {
     Route::resource('locations', LocationController::class)->except(['create', 'show', 'edit']);
 
     Route::scopeBindings()->group(function () {
-        // 現場配置計画・一覧統合画面 (Site Layout)
-        Route::get('timetables/{timetable}/layouts', [SiteLayoutController::class, 'index'])->name('timetables.layouts.index');
-        Route::post('timetables/{timetable}/layouts/booths', [SiteLayoutController::class, 'storeBooth'])->name('timetables.layouts.booths.store');
-        Route::put('timetables/{timetable}/layouts/booths/{item}', [SiteLayoutController::class, 'updateBooth'])->name('timetables.layouts.booths.update');
-        Route::delete('timetables/{timetable}/layouts/booths/{item}', [SiteLayoutController::class, 'destroyBooth'])->name('timetables.layouts.booths.destroy');
-        Route::post('timetables/{timetable}/layouts/copy-from', [SiteLayoutController::class, 'copyFrom'])->name('timetables.layouts.copy-from');
+        // ブース・設備マスター台帳 (Booth & Facility Masters)
+        Route::get('timetables/{timetable}/booth-facility-masters', [BoothFacilityMasterController::class, 'index'])->name('timetables.booth-facility-masters.index');
+        Route::post('timetables/{timetable}/booth-facility-masters', [BoothFacilityMasterController::class, 'store'])->name('timetables.booth-facility-masters.store');
+        Route::put('timetables/{timetable}/booth-facility-masters/{boothFacilityMaster}', [BoothFacilityMasterController::class, 'update'])->name('timetables.booth-facility-masters.update');
+        Route::delete('timetables/{timetable}/booth-facility-masters/{boothFacilityMaster}', [BoothFacilityMasterController::class, 'destroy'])->name('timetables.booth-facility-masters.destroy');
+        Route::post('timetables/{timetable}/booth-facility-masters/copy-from', [BoothFacilityMasterController::class, 'copyFrom'])->name('timetables.booth-facility-masters.copy-from');
 
         // ござ市 当日受付・設営巡回・インシデント記録 (Goza Day Operations)
         Route::get('timetables/{timetable}/goza/checkin', [GozaCheckinController::class, 'index'])->name('timetables.goza.checkin.index');
@@ -255,21 +254,20 @@ Route::middleware('auth')->group(function () {
         Route::get('timetables/{timetable}/goza/reports/reception-ledger-pdf', [GozaReportController::class, 'receptionLedgerPdf'])->name('timetables.goza.reports.reception-ledger-pdf');
         Route::get('timetables/{timetable}/goza/reports/reception-ledger-csv', [GozaReportController::class, 'receptionLedgerCsv'])->name('timetables.goza.reports.reception-ledger-csv');
 
-        // 白地図マッピングエディタ (Site Map Editor)
-        Route::get('timetables/{timetable}/site-maps/editor', [SiteMapController::class, 'editor'])->name('timetables.site-maps.editor');
-        Route::patch('timetables/{timetable}/site-maps/base-map', [SiteMapController::class, 'updateBaseMap'])->name('timetables.site-maps.base-map.update');
-        Route::get('timetables/{timetable}/site-maps/pdf', [SiteMapController::class, 'exportPdf'])->name('timetables.site-maps.pdf');
-        Route::post('timetables/{timetable}/site-maps/reset-preset', [SiteMapPlacementController::class, 'resetPreset'])->name('timetables.site-maps.reset-preset');
+        // 会場図面エディタ (Site Map Editor)
+        Route::get('timetables/{timetable}/site-maps/editor', [SiteMapEditorController::class, 'editor'])->name('timetables.site-maps.editor');
+        Route::patch('timetables/{timetable}/site-maps/base-map', [SiteMapEditorController::class, 'updateBaseMap'])->name('timetables.site-maps.base-map.update');
+        Route::get('timetables/{timetable}/site-maps/pdf', [SiteMapEditorController::class, 'exportPdf'])->name('timetables.site-maps.pdf');
         Route::post('timetables/{timetable}/site-maps/clear-placements', [SiteMapPlacementController::class, 'clear'])->name('timetables.site-maps.clear-placements');
         Route::get('timetables/{timetable}/site-maps/placements', [SiteMapPlacementController::class, 'index'])->name('timetables.site-maps.placements.index');
         Route::post('timetables/{timetable}/site-maps/placements', [SiteMapPlacementController::class, 'store'])->name('timetables.site-maps.placements.store');
         Route::put('timetables/{timetable}/site-maps/placements-bulk', [SiteMapPlacementController::class, 'bulkUpdate'])->name('timetables.site-maps.placements.bulk-update');
-        Route::put('timetables/{timetable}/site-maps/placements/{placement}', [SiteMapPlacementController::class, 'update'])->name('timetables.site-maps.placements.update');
-        Route::delete('timetables/{timetable}/site-maps/placements/{placement}', [SiteMapPlacementController::class, 'destroy'])->name('timetables.site-maps.placements.destroy');
-        Route::post('timetables/{timetable}/site-maps/icons', [SiteMapIconController::class, 'store'])->name('timetables.site-maps.icons.store');
-        Route::match(['post', 'put'], 'timetables/{timetable}/site-maps/icons/{iconDefinition}', [SiteMapIconController::class, 'update'])->name('timetables.site-maps.icons.update')->withoutScopedBindings();
-        Route::delete('timetables/{timetable}/site-maps/icons/{iconDefinition}', [SiteMapIconController::class, 'destroy'])->name('timetables.site-maps.icons.destroy')->withoutScopedBindings();
-        Route::get('timetables/{timetable}/site-maps/icons/{iconDefinition}/usage', [SiteMapIconController::class, 'usage'])->name('timetables.site-maps.icons.usage')->withoutScopedBindings();
+        Route::put('timetables/{timetable}/site-maps/placements/{placement}', [SiteMapPlacementController::class, 'update'])
+            ->withoutScopedBindings()
+            ->name('timetables.site-maps.placements.update');
+        Route::delete('timetables/{timetable}/site-maps/placements/{placement}', [SiteMapPlacementController::class, 'destroy'])
+            ->withoutScopedBindings()
+            ->name('timetables.site-maps.placements.destroy');
 
         // カラーコーン・バリケード配置エディタ (Cone Map Editor)
         Route::get('timetables/{timetable}/cone-maps/editor', [ConeMapController::class, 'editor'])->name('timetables.cone-maps.editor');
@@ -349,9 +347,9 @@ Route::middleware('auth')->group(function () {
     // 白地図マスター管理 (Site Base Maps)
     Route::resource('site-base-maps', SiteBaseMapController::class)->except(['create', 'show', 'edit']);
 
-    // 会場エリアマスター管理 (Layout Areas)
-    Route::post('layout-areas/reorder', [LayoutAreaController::class, 'reorder'])->name('layout-areas.reorder');
-    Route::resource('layout-areas', LayoutAreaController::class)->except(['create', 'show', 'edit']);
+    // エリアマスター管理 (Areas)
+    Route::post('areas/reorder', [AreaController::class, 'reorder'])->name('areas.reorder');
+    Route::resource('areas', AreaController::class)->except(['create', 'show', 'edit']);
 
     // 宿場まつり来場者向けマップ管理 (Visitor Maps)
     Route::prefix('visitor-maps')->name('visitor-maps.')->group(function () {

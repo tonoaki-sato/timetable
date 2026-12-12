@@ -224,11 +224,11 @@ class Equipment extends Model
     }
 
     /**
-     * 現場配置ブース・設備使用機材とのリレーション
+     * ブース・設備マスター使用機材とのリレーション
      */
-    public function layoutItemEquipments(): HasMany
+    public function boothFacilityMasterEquipments(): HasMany
     {
-        return $this->hasMany(LayoutItemEquipment::class, 'equipment_id');
+        return $this->hasMany(BoothFacilityMasterEquipment::class, 'equipment_id');
     }
 
     /**

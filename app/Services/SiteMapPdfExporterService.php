@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\SiteBaseMap;
 use App\Models\SiteMapPlacement;
-use App\Repositories\Contracts\SiteMapRepositoryInterface;
 use App\Services\SiteMapPdf\BaseMapVectorRenderer;
 use App\Services\SiteMapPdf\PlacementSymbolRenderer;
 use Dompdf\Adapter\CPDF;
@@ -14,7 +13,6 @@ use Illuminate\Database\Eloquent\Collection;
 class SiteMapPdfExporterService
 {
     public function __construct(
-        protected SiteMapRepositoryInterface $siteMapRepository,
         protected BaseMapVectorRenderer $baseMapRenderer,
         protected PlacementSymbolRenderer $symbolRenderer,
     ) {}
@@ -98,8 +96,6 @@ class SiteMapPdfExporterService
             $font = $fontPath;
         }
 
-        $iconDefs = $this->siteMapRepository->getAllIconDefinitions()->keyBy('icon_key');
-
         // 1. 白地図ベースレイヤーの描画
         if ($isLegacyPreset) {
             $this->baseMapRenderer->drawPresetJsonBaseMap($canvas, $font, $placements);
@@ -109,17 +105,15 @@ class SiteMapPdfExporterService
 
         // 2. 給水20m衛生サークルレイヤーの描画 (最背面配置レイヤー)
         foreach ($placements as $placement) {
-            $iconDef = $iconDefs->get($placement->shape_type);
-            $hasHygiene = $placement->shape_type === 'water_supply' || ($iconDef && $iconDef->has_hygiene_circle);
-            if ($hasHygiene && $placement->show_hygiene_circle) {
-                $this->symbolRenderer->drawWaterHygieneCircle($canvas, $placement);
+            if ($placement->presenter()->hasHygieneCircle() && $placement->show_hygiene_circle) {
+                $this->symbolRenderer->drawWaterHygieneCircle($canvas, $placement, $siteBaseMap);
             }
         }
 
-        // 3. 配置オブジェクトレイヤーの描画 (z_index 順)
-        $sorted = $placements->sortBy(fn (SiteMapPlacement $p) => [$p->z_index, $p->id]);
+        // 3. 配置オブジェクトレイヤーの描画 (zIndex 順)
+        $sorted = $placements->sortBy(static fn (SiteMapPlacement $p): array => [$p->presenter()->zIndex(), $p->id]);
         foreach ($sorted as $placement) {
-            $this->symbolRenderer->drawPlacementNode($canvas, $font, $placement, $iconDefs);
+            $this->symbolRenderer->drawPlacementNode($canvas, $font, $placement);
         }
 
         return (string) $dompdf->output();

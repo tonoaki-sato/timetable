@@ -108,7 +108,7 @@
 <body>
     @forelse($boothItems as $item)
         @php
-            $app = $item->gozaApplication;
+            $app = $item->presenter()->gozaApplication();
             $vendorName = $item->presenter()->displayName();
         @endphp
         <div class="permit-card">

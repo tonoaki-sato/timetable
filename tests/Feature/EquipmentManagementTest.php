@@ -2,17 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
-use App\Enums\LayoutItemStatus;
-use App\Enums\LayoutItemType;
+use App\Models\Area;
+use App\Models\BoothFacilityMaster;
+use App\Models\BoothFacilityMasterEquipment;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\FestivalEditionEquipment;
 use App\Models\GozaRentalItem;
-use App\Models\LayoutArea;
-use App\Models\LayoutItem;
-use App\Models\LayoutItemEquipment;
-use App\Models\LayoutMap;
 use App\Models\Location;
 use App\Models\LocationType;
 use App\Models\LogisticsOperation;
@@ -786,22 +784,20 @@ class EquipmentManagementTest extends TestCase
             ->assertSessionHasErrors('equipment');
         $this->assertDatabaseHas('equipments', ['id' => $systemEq->id]);
 
-        // 2. 現場配置ブースで使用中（layout_item_equipments）
+        // 2. ブース・設備マスターで使用中（booth_facility_master_equipments）
         $layoutEq = Equipment::factory()->rental()->create(['name' => '現場配置使用中資材']);
         $timetable = Timetable::factory()->create();
-        $map = LayoutMap::create(['timetable_id' => $timetable->id, 'name' => '検証配置図']);
-        $area = LayoutArea::create(['name' => '検証エリア', 'display_order' => 1, 'is_active' => true]);
-        $item = LayoutItem::create([
-            'layout_map_id' => $map->id,
-            'layout_area_id' => $area->id,
-            'item_type' => LayoutItemType::Facility,
+        $area = Area::create(['name' => '検証エリア', 'display_order' => 1, 'is_active' => true]);
+        $item = BoothFacilityMaster::create([
+            'timetable_id' => $timetable->id,
+            'area_id' => $area->id,
             'code' => 'HQ-01',
             'name' => '本部',
-            'status' => LayoutItemStatus::Confirmed,
+            'category' => BoothFacilityCategory::Headquarters->value,
             'booth_type' => BoothType::Tent->value,
         ]);
-        LayoutItemEquipment::create([
-            'layout_item_id' => $item->id,
+        BoothFacilityMasterEquipment::create([
+            'booth_facility_master_id' => $item->id,
             'equipment_id' => $layoutEq->id,
             'quantity' => 2,
         ]);

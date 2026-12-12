@@ -8,7 +8,7 @@ import {
     CONE_SPEC,
 } from './constants.js';
 import { selectionKey } from './context.js';
-import { getSvgCoords } from './viewport.js';
+import { getSvgCoords } from '../shared/svg-map-viewport.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 

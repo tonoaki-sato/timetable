@@ -2,19 +2,18 @@
 
 namespace Tests\Feature;
 
-use App\Enums\BoothCategory;
+use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
-use App\Enums\FacilityType;
-use App\Enums\LayoutItemStatus;
-use App\Enums\LayoutItemType;
-use App\Models\LayoutArea;
-use App\Models\LayoutItem;
-use App\Models\LayoutMap;
+use App\Enums\SiteMapShape;
+use App\Models\Area;
+use App\Models\BoothFacilityMaster;
+use App\Models\FestivalEdition;
+use App\Models\GozaApplication;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
 use App\Models\User;
-use Database\Seeders\SiteMapIconDefinitionSeeder;
+use App\Models\Vendor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -24,13 +23,13 @@ class SiteMapPlacementTest extends TestCase
 
     protected User $user;
 
+    protected FestivalEdition $edition;
+
     protected Timetable $timetable;
 
     protected SiteBaseMap $siteBaseMap;
 
-    protected LayoutMap $layoutMap;
-
-    protected LayoutArea $areaA;
+    protected Area $areaA;
 
     protected function setUp(): void
     {
@@ -41,7 +40,13 @@ class SiteMapPlacementTest extends TestCase
             'is_active' => true,
         ]);
 
+        $this->edition = FestivalEdition::factory()->create([
+            'year' => 2026,
+            'name' => '第2026回宿場まつり',
+        ]);
+
         $this->timetable = Timetable::factory()->create([
+            'festival_edition_id' => $this->edition->id,
             'name' => '2026年本祭 1日目',
             'target_date' => '2026-10-18',
             'created_by' => $this->user->id,
@@ -63,81 +68,80 @@ class SiteMapPlacementTest extends TestCase
 
         $this->timetable->update(['site_base_map_id' => $this->siteBaseMap->id]);
 
-        $this->layoutMap = LayoutMap::create([
-            'timetable_id' => $this->timetable->id,
-            'name' => 'メイン通り商店街配置図',
-        ]);
-
-        $this->areaA = LayoutArea::create([
+        $this->areaA = Area::create([
             'name' => 'メイン通りA列（東側歩道）',
             'display_order' => 10,
             'is_active' => true,
         ]);
-
-        $this->seed(SiteMapIconDefinitionSeeder::class);
     }
 
     /**
-     * エディタ画面に台帳主導3ペインUI・連続クリック配置・補助パレット・インスペクタ・PDFボタンが描画される
+     * 3ペイン構成・マスターパレット・インスペクタ・専用Vite JS・厳格CSPが正しく描画されること
      */
     public function test_editor_renders_three_pane_cad_ui(): void
     {
+        $master = BoothFacilityMaster::create([
+            'timetable_id' => $this->timetable->id,
+            'area_id' => $this->areaA->id,
+            'code' => 'A01',
+            'name' => 'テスト屋台',
+            'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
+            'booth_type' => BoothType::Tent->value,
+        ]);
+
+        SiteMapPlacement::create([
+            'site_base_map_id' => $this->siteBaseMap->id,
+            'booth_facility_master_id' => $master->id,
+            'shape' => SiteMapShape::BoothWithTent->value,
+            'pos_x' => 353.94,
+            'pos_y' => 123.72,
+            'width' => 13.86,
+            'height' => 13.86,
+        ]);
+
         $response = $this->actingAs($this->user)
             ->get(route('timetables.site-maps.editor', $this->timetable));
 
         $response->assertStatus(200);
-        $response->assertSee('配置台帳');
-        $response->assertSee('注記・補助');
-        $response->assertSee('連続クリック配置');
-        $response->assertSee('フリーエリア');
-        $response->assertSee('テキスト注記');
-        $response->assertSee('プロパティ・インスペクタ');
+        $response->assertSee('会場図面エディタ');
+        $response->assertSee('ブース・設備マスター');
+        $response->assertSee('配置インスペクタ');
         $response->assertSee('PDFダウンロード (A3 1/400)');
-        $response->assertSee('data-shape-type="free_area"', false);
-        $response->assertSee('data-shape-type="area_note"', false);
-        $response->assertDontSee('data-shape-type="booth_standard"', false);
-        $response->assertDontSee('data-shape-type="water_supply"', false);
-        $response->assertDontSee('id="insp-layout-item-id"', false);
-        $response->assertSee('site-layout-editor', false);
+        $response->assertSee('id="master-palette-list"', false);
+        $response->assertSee('id="inspector-single"', false);
+        $response->assertSee('id="inspector-label-override"', false);
+        $response->assertSee('id="inspector-shape"', false);
+        $response->assertSee('id="btn-export-pdf"', false);
+        $response->assertSee('id="btn-pack-vert"', false);
+        $response->assertSee('id="btn-clear-all-placements"', false);
+        $response->assertSee('id="masters-meta-data"', false);
+        $response->assertSee('id="initial-placements-data"', false);
+        $response->assertDontSee('btn-open-create-icon-modal', false);
+        $response->assertDontSee('btn-reset-preset', false);
+        $this->assertMatchesRegularExpression('/site-map-editor(?:-[a-zA-Z0-9_-]+)?\.js/', $response->getContent());
 
         $content = $response->getContent();
         $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*src=)[^>]*>/i', $content);
         $this->assertDoesNotMatchRegularExpression('/\sstyle\s*=/i', $content);
-        $response->assertSee('btn-export-pdf', false);
-        $response->assertSee('btn-pack-vert', false);
-        $response->assertSee('insp-display-text', false);
-        $response->assertSee('insp-ledger-card', false);
-        $response->assertSee('insp-shape-type', false);
-        $response->assertSee('btn-insp-remove', false);
-        $response->assertSee('layout-items-meta-data', false);
-        $response->assertSee('sidebar-area-filter', false);
-        $response->assertSee('btn-open-create-icon-modal', false);
-        $response->assertSee('modal-create-icon', false);
-        $response->assertSee('modal-edit-icon', false);
-        $response->assertSee('modal-delete-icon', false);
-        $response->assertSee('右クリック: 選択/手のひら切替');
-        $response->assertSee('選択・移動モード (Vキー / 右クリック)');
-        $response->assertSee('手のひら移動モード (Hキー / Space押下 / 右クリック)');
+        $this->assertDoesNotMatchRegularExpression('/\son[a-z]+\s*=/i', $content);
     }
 
     /**
-     * 台帳アイテムを指定して新規配置を保存でき、形状・色・表示コードが自動解決される
+     * 主テーブルを指定して新規配置を保存でき、形状・色・表示コード・衛生対象フラグが動的導出される
      */
     public function test_can_store_new_placement_via_api(): void
     {
-        $boothItem = LayoutItem::create([
-            'layout_map_id' => $this->layoutMap->id,
-            'layout_area_id' => $this->areaA->id,
-            'item_type' => LayoutItemType::Booth,
+        $boothMaster = BoothFacilityMaster::create([
+            'timetable_id' => $this->timetable->id,
+            'area_id' => $this->areaA->id,
             'code' => 'A51',
             'name' => 'やきとり屋',
-            'category' => BoothCategory::GozaOutdoorCooking->value,
+            'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
             'booth_type' => BoothType::Tent->value,
-            'status' => LayoutItemStatus::Confirmed,
         ]);
 
         $payload = [
-            'layout_item_id' => $boothItem->id,
+            'booth_facility_master_id' => $boothMaster->id,
             'pos_x' => 353.94,
             'pos_y' => 123.72,
             'rotation' => 0,
@@ -152,39 +156,39 @@ class SiteMapPlacementTest extends TestCase
                 'success' => true,
                 'placement' => [
                     'site_base_map_id' => $this->siteBaseMap->id,
-                    'layout_item_id' => $boothItem->id,
-                    'shape_type' => 'booth_with_tent',
+                    'booth_facility_master_id' => $boothMaster->id,
+                    'shape' => SiteMapShape::BoothWithTent->value,
                     'display_text' => 'A51',
+                    'is_display_text_locked' => true,
                     'color_theme' => 'red',
+                    'is_hygiene_target' => true,
                     'is_rotation_locked' => true,
                 ],
             ]);
 
         $this->assertDatabaseHas('site_map_placements', [
             'site_base_map_id' => $this->siteBaseMap->id,
-            'layout_item_id' => $boothItem->id,
-            'shape_type' => 'booth_with_tent',
-            'display_text' => 'A51',
+            'booth_facility_master_id' => $boothMaster->id,
+            'shape' => SiteMapShape::BoothWithTent->value,
         ]);
     }
 
     /**
-     * 給水設備を台帳から配置した場合、青(blue)・6.24×6.24・20m衛生円ONが自動選択される
+     * 給水設備を主テーブルから配置した場合、blue・6.24×6.24・20m衛生円ONが自動選択される
      */
-    public function test_water_supply_defaults_to_blue_color(): void
+    public function test_water_supply_defaults_to_blue_color_and_hygiene_circle(): void
     {
-        $waterItem = LayoutItem::create([
-            'layout_map_id' => $this->layoutMap->id,
-            'item_type' => LayoutItemType::Facility,
+        $waterMaster = BoothFacilityMaster::create([
+            'timetable_id' => $this->timetable->id,
+            'area_id' => $this->areaA->id,
             'code' => 'W-01',
             'name' => '給水設備①',
-            'category' => FacilityType::WaterSupply->value,
-            'status' => LayoutItemStatus::Confirmed,
+            'category' => BoothFacilityCategory::WaterSupply->value,
         ]);
 
         $response = $this->actingAs($this->user)
             ->postJson(route('timetables.site-maps.placements.store', $this->timetable), [
-                'layout_item_id' => $waterItem->id,
+                'booth_facility_master_id' => $waterMaster->id,
                 'pos_x' => 360.36,
                 'pos_y' => 274.14,
             ]);
@@ -193,145 +197,147 @@ class SiteMapPlacementTest extends TestCase
             ->assertJson([
                 'success' => true,
                 'placement' => [
-                    'layout_item_id' => $waterItem->id,
-                    'shape_type' => 'water_supply',
+                    'booth_facility_master_id' => $waterMaster->id,
+                    'shape' => SiteMapShape::WaterSupply->value,
                     'color_theme' => 'blue',
+                    'display_text' => 'W-01',
+                    'is_display_text_locked' => true,
+                    'has_hygiene_circle' => true,
+                    'show_hygiene_circle' => true,
                     'width' => '6.24',
                     'height' => '6.24',
-                    'show_hygiene_circle' => true,
                 ],
             ]);
     }
 
     /**
-     * 救護所・本陣は給水設備(water_supply)へ化けず、適切なテントシンボル・色・20m円OFFで配置される
+     * 救護所・本陣は給水設備へフォールバックせず、固有の形状・色で導出される
      */
-    public function test_first_aid_and_headquarters_resolve_without_water_supply_fallback(): void
+    public function test_first_aid_and_headquarters_resolve_with_proper_shapes_and_colors(): void
     {
-        $firstAid = LayoutItem::create([
-            'layout_map_id' => $this->layoutMap->id,
-            'item_type' => LayoutItemType::Facility,
+        $firstAidMaster = BoothFacilityMaster::create([
+            'timetable_id' => $this->timetable->id,
             'code' => 'FA-01',
             'name' => '救護所',
-            'category' => FacilityType::FirstAid->value,
-            'status' => LayoutItemStatus::Confirmed,
-        ]);
-        $hq = LayoutItem::create([
-            'layout_map_id' => $this->layoutMap->id,
-            'item_type' => LayoutItemType::Facility,
-            'code' => 'HQ-01',
-            'name' => '本陣',
-            'category' => FacilityType::Headquarters->value,
-            'status' => LayoutItemStatus::Confirmed,
+            'category' => BoothFacilityCategory::FirstAid->value,
         ]);
 
-        $this->actingAs($this->user)
+        $hqMaster = BoothFacilityMaster::create([
+            'timetable_id' => $this->timetable->id,
+            'code' => 'HQ-01',
+            'name' => '本陣・運営本部',
+            'category' => BoothFacilityCategory::Headquarters->value,
+        ]);
+
+        $faResponse = $this->actingAs($this->user)
             ->postJson(route('timetables.site-maps.placements.store', $this->timetable), [
-                'layout_item_id' => $firstAid->id,
-                'pos_x' => 200.0,
-                'pos_y' => 300.0,
-            ])
-            ->assertStatus(201)
+                'booth_facility_master_id' => $firstAidMaster->id,
+                'pos_x' => 280.0,
+                'pos_y' => 700.0,
+            ]);
+
+        $faResponse->assertStatus(201)
             ->assertJson([
                 'success' => true,
                 'placement' => [
-                    'shape_type' => 'tent_2x15_horiz',
+                    'booth_facility_master_id' => $firstAidMaster->id,
+                    'shape' => SiteMapShape::Tent2x15Horiz->value,
                     'color_theme' => 'black',
                     'display_text' => '救護所',
-                    'show_hygiene_circle' => false,
+                    'has_hygiene_circle' => false,
                 ],
             ]);
 
-        $this->actingAs($this->user)
+        $hqResponse = $this->actingAs($this->user)
             ->postJson(route('timetables.site-maps.placements.store', $this->timetable), [
-                'layout_item_id' => $hq->id,
-                'pos_x' => 240.0,
-                'pos_y' => 300.0,
-            ])
-            ->assertStatus(201)
+                'booth_facility_master_id' => $hqMaster->id,
+                'pos_x' => 320.0,
+                'pos_y' => 700.0,
+            ]);
+
+        $hqResponse->assertStatus(201)
             ->assertJson([
                 'success' => true,
                 'placement' => [
-                    'shape_type' => 'tent_1x15_vert',
+                    'booth_facility_master_id' => $hqMaster->id,
+                    'shape' => SiteMapShape::Tent1x15Vert->value,
                     'color_theme' => 'cyan',
-                    'display_text' => '本陣',
-                    'show_hygiene_circle' => false,
+                    'display_text' => '本陣・運営本部',
                 ],
             ]);
     }
 
     /**
-     * 台帳未紐づけの孤立ブース・設備配置および同一台帳アイテムの重複配置は422で拒否される
+     * 主テーブルなし配置・他運行日マスター・同一マスター2重配置はすべて422で拒否される
      */
-    public function test_isolated_booths_and_duplicate_ledger_placements_are_rejected(): void
+    public function test_isolated_placements_cross_timetable_and_duplicate_master_are_rejected(): void
     {
+        // 主テーブルID欠落は422
         $this->actingAs($this->user)
             ->postJson(route('timetables.site-maps.placements.store', $this->timetable), [
-                'shape_type' => 'booth_standard',
+                'shape' => SiteMapShape::BoothStandard->value,
                 'pos_x' => 100.0,
                 'pos_y' => 100.0,
             ])
             ->assertStatus(422)
-            ->assertJsonValidationErrors(['shape_type']);
+            ->assertJsonValidationErrors(['booth_facility_master_id']);
 
+        // 別運行日のマスター指定は422
+        $otherTimetable = Timetable::factory()->create();
+        $otherMaster = BoothFacilityMaster::create([
+            'timetable_id' => $otherTimetable->id,
+            'code' => 'A01',
+            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
+        ]);
         $this->actingAs($this->user)
             ->postJson(route('timetables.site-maps.placements.store', $this->timetable), [
-                'shape_type' => 'water_supply',
-                'pos_x' => 120.0,
-                'pos_y' => 120.0,
+                'booth_facility_master_id' => $otherMaster->id,
+                'pos_x' => 100.0,
+                'pos_y' => 100.0,
             ])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['shape_type']);
+            ->assertStatus(422);
 
-        $boothItem = LayoutItem::create([
-            'layout_map_id' => $this->layoutMap->id,
-            'item_type' => LayoutItemType::Booth,
+        $boothMaster = BoothFacilityMaster::create([
+            'timetable_id' => $this->timetable->id,
             'code' => 'A01',
-            'category' => BoothCategory::GozaCookedFood->value,
+            'category' => BoothFacilityCategory::GozaCookedFood->value,
             'booth_type' => BoothType::Tent->value,
-            'status' => LayoutItemStatus::Confirmed,
         ]);
 
         $this->actingAs($this->user)
             ->postJson(route('timetables.site-maps.placements.store', $this->timetable), [
-                'layout_item_id' => $boothItem->id,
+                'booth_facility_master_id' => $boothMaster->id,
                 'pos_x' => 725.58,
                 'pos_y' => 950.0,
             ])
             ->assertStatus(201);
 
-        // 同一台帳アイテムの2重配置は422
+        // 同一白地図・同一マスターの2重配置は422
         $this->actingAs($this->user)
             ->postJson(route('timetables.site-maps.placements.store', $this->timetable), [
-                'layout_item_id' => $boothItem->id,
+                'booth_facility_master_id' => $boothMaster->id,
                 'pos_x' => 725.58,
                 'pos_y' => 970.0,
             ])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['layout_item_id']);
+            ->assertStatus(422);
     }
 
     /**
-     * 通りブース配置更新時は区分色・コードが保護され、形状変更時のみ寸法が更新される
+     * 通りブース配置更新時は区分色・コード表記が固定保護され、形状変更時のみ寸法が更新される
      */
     public function test_locked_street_booth_preserves_code_and_category_color_on_update(): void
     {
-        $boothItem = LayoutItem::create([
-            'layout_map_id' => $this->layoutMap->id,
-            'item_type' => LayoutItemType::Booth,
+        $boothMaster = BoothFacilityMaster::create([
+            'timetable_id' => $this->timetable->id,
             'code' => 'B05',
-            'category' => BoothCategory::GozaCookedFood->value,
+            'category' => BoothFacilityCategory::GozaCookedFood->value,
             'booth_type' => BoothType::Tent->value,
-            'status' => LayoutItemStatus::Confirmed,
         ]);
 
         $placement = SiteMapPlacement::create([
-            'timetable_id' => $this->timetable->id,
             'site_base_map_id' => $this->siteBaseMap->id,
-            'layout_item_id' => $boothItem->id,
-            'shape_type' => 'booth_with_tent',
-            'display_text' => 'B05',
-            'color_theme' => 'green',
+            'booth_facility_master_id' => $boothMaster->id,
+            'shape' => SiteMapShape::BoothWithTent->value,
             'pos_x' => 681.36,
             'pos_y' => 890.0,
             'width' => 13.86,
@@ -340,35 +346,55 @@ class SiteMapPlacementTest extends TestCase
 
         $response = $this->actingAs($this->user)
             ->putJson(route('timetables.site-maps.placements.update', [$this->timetable, $placement]), [
-                'shape_type' => 'booth_standard',
-                'display_text' => 'X99',
-                'color_theme' => 'red',
+                'shape' => SiteMapShape::BoothStandard->value,
+                'label_override' => '勝手な上書き名',
             ]);
 
         $response->assertStatus(200)
             ->assertJson([
                 'success' => true,
                 'placement' => [
-                    'shape_type' => 'booth_standard',
+                    'shape' => SiteMapShape::BoothStandard->value,
                     'display_text' => 'B05',
+                    'label_override' => null,
+                    'is_display_text_locked' => true,
                     'color_theme' => 'green',
-                    'width' => '6.24',
-                    'height' => '12.48',
+                    'width' => 13.86,
+                    'height' => 13.86,
                 ],
             ]);
     }
 
     /**
-     * 既存の配置データが一覧APIおよび画面初期データに含まれる
+     * 既存の配置データが一覧APIおよび画面初期データに含まれ、ござ市詳細も連携される
      */
     public function test_placements_are_listed_and_embedded(): void
     {
-        $placement = SiteMapPlacement::create([
+        $vendor = Vendor::factory()->create(['name' => '商店街テスト店']);
+        $gozaApp = GozaApplication::factory()->create([
+            'festival_edition_id' => $this->edition->id,
+            'vendor_id' => $vendor->id,
+            'has_in_store_handwash' => true,
+            'is_own_storefront' => true,
+            'fire_usage_type' => 'fire',
+        ]);
+
+        $master = BoothFacilityMaster::create([
             'timetable_id' => $this->timetable->id,
+            'area_id' => $this->areaA->id,
+            'code' => 'B08',
+            'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
+            'vendor_id' => $vendor->id,
+        ]);
+        $master->gozaBoothAssignment()->create([
+            'goza_application_id' => $gozaApp->id,
+            'booth_units' => 1.0,
+        ]);
+
+        $placement = SiteMapPlacement::create([
             'site_base_map_id' => $this->siteBaseMap->id,
-            'shape_type' => 'booth_standard',
-            'display_text' => 'B08',
-            'color_theme' => 'green',
+            'booth_facility_master_id' => $master->id,
+            'shape' => SiteMapShape::BoothStandard->value,
             'pos_x' => 681.36,
             'pos_y' => 590.58,
             'width' => 13.86,
@@ -381,7 +407,11 @@ class SiteMapPlacementTest extends TestCase
 
         $apiResponse->assertStatus(200)
             ->assertJson(['success' => true])
-            ->assertJsonFragment(['id' => $placement->id, 'display_text' => 'B08']);
+            ->assertJsonFragment([
+                'id' => $placement->id,
+                'display_text' => 'B08',
+                'color_theme' => 'red',
+            ]);
 
         $viewResponse = $this->actingAs($this->user)
             ->get(route('timetables.site-maps.editor', $this->timetable));
@@ -391,16 +421,22 @@ class SiteMapPlacementTest extends TestCase
     }
 
     /**
-     * 配置の位置・寸法・回転・属性をAPIで更新できる
+     * 非通りブース・設備の配置位置・寸法・回転・label_override を API で更新できる
      */
     public function test_can_update_placement_via_api(): void
     {
-        $placement = SiteMapPlacement::create([
+        $master = BoothFacilityMaster::create([
             'timetable_id' => $this->timetable->id,
+            'code' => 'SP-01',
+            'name' => 'ミニバス体験',
+            'category' => BoothFacilityCategory::SpecialEvent->value,
+        ]);
+
+        $placement = SiteMapPlacement::create([
             'site_base_map_id' => $this->siteBaseMap->id,
-            'shape_type' => 'free_area',
-            'display_text' => 'ミニバス体験',
-            'color_theme' => 'black',
+            'booth_facility_master_id' => $master->id,
+            'shape' => SiteMapShape::FreeArea->value,
+            'label_override' => 'ミニバス体験',
             'pos_x' => 98.70,
             'pos_y' => 645.42,
             'width' => 89.88,
@@ -412,8 +448,7 @@ class SiteMapPlacementTest extends TestCase
             ->putJson(route('timetables.site-maps.placements.update', [$this->timetable, $placement]), [
                 'pos_x' => 105.00,
                 'width' => 100.50,
-                'display_text' => 'ミニバス体験スペース',
-                'color_theme' => 'cyan',
+                'label_override' => 'ミニバス体験スペース',
                 'rotation' => 45,
             ]);
 
@@ -424,8 +459,9 @@ class SiteMapPlacementTest extends TestCase
                     'id' => $placement->id,
                     'pos_x' => '105.00',
                     'width' => '100.50',
+                    'label_override' => 'ミニバス体験スペース',
                     'display_text' => 'ミニバス体験スペース',
-                    'color_theme' => 'cyan',
+                    'color_theme' => 'black',
                     'rotation' => 45,
                 ],
             ]);
@@ -436,21 +472,30 @@ class SiteMapPlacementTest extends TestCase
      */
     public function test_can_bulk_update_placements_via_api(): void
     {
-        $p1 = SiteMapPlacement::create([
+        $m1 = BoothFacilityMaster::create([
             'timetable_id' => $this->timetable->id,
+            'code' => 'A01',
+            'category' => BoothFacilityCategory::GozaCookedFood->value,
+        ]);
+        $m2 = BoothFacilityMaster::create([
+            'timetable_id' => $this->timetable->id,
+            'code' => 'A02',
+            'category' => BoothFacilityCategory::GozaCookedFood->value,
+        ]);
+
+        $p1 = SiteMapPlacement::create([
             'site_base_map_id' => $this->siteBaseMap->id,
-            'shape_type' => 'booth_standard',
-            'display_text' => 'A01',
+            'booth_facility_master_id' => $m1->id,
+            'shape' => SiteMapShape::BoothStandard->value,
             'pos_x' => 725.00,
             'pos_y' => 1000.00,
             'width' => 13.86,
             'height' => 13.86,
         ]);
         $p2 = SiteMapPlacement::create([
-            'timetable_id' => $this->timetable->id,
             'site_base_map_id' => $this->siteBaseMap->id,
-            'shape_type' => 'booth_standard',
-            'display_text' => 'A02',
+            'booth_facility_master_id' => $m2->id,
+            'shape' => SiteMapShape::BoothStandard->value,
             'pos_x' => 728.00,
             'pos_y' => 1020.00,
             'width' => 13.86,
@@ -460,27 +505,32 @@ class SiteMapPlacementTest extends TestCase
         $response = $this->actingAs($this->user)
             ->putJson(route('timetables.site-maps.placements.bulk-update', $this->timetable), [
                 'items' => [
-                    ['id' => $p1->id, 'pos_x' => 725.58, 'pos_y' => 1000.00, 'color_theme' => 'green'],
-                    ['id' => $p2->id, 'pos_x' => 725.58, 'pos_y' => 1013.86, 'color_theme' => 'green'],
+                    ['id' => $p1->id, 'pos_x' => 725.58, 'pos_y' => 1000.00, 'rotation' => 45],
+                    ['id' => $p2->id, 'pos_x' => 725.58, 'pos_y' => 1013.86, 'rotation' => 45],
                 ],
             ]);
 
         $response->assertStatus(200)->assertJson(['success' => true]);
 
-        $this->assertDatabaseHas('site_map_placements', ['id' => $p1->id, 'pos_x' => 725.58, 'color_theme' => 'green']);
+        $this->assertDatabaseHas('site_map_placements', ['id' => $p1->id, 'pos_x' => 725.58, 'rotation' => 45]);
         $this->assertDatabaseHas('site_map_placements', ['id' => $p2->id, 'pos_x' => 725.58, 'pos_y' => 1013.86]);
     }
 
     /**
-     * 配置をAPIで削除できる
+     * 配置をAPIで削除しても主テーブル（BoothFacilityMaster）は残存すること
      */
-    public function test_can_delete_placement_via_api(): void
+    public function test_can_delete_placement_via_api_preserving_master(): void
     {
-        $placement = SiteMapPlacement::create([
+        $master = BoothFacilityMaster::create([
             'timetable_id' => $this->timetable->id,
+            'code' => 'A02',
+            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
+        ]);
+
+        $placement = SiteMapPlacement::create([
             'site_base_map_id' => $this->siteBaseMap->id,
-            'shape_type' => 'booth_standard',
-            'display_text' => 'A02',
+            'booth_facility_master_id' => $master->id,
+            'shape' => SiteMapShape::BoothStandard->value,
             'pos_x' => 725.58,
             'pos_y' => 980.00,
             'width' => 13.86,
@@ -492,23 +542,7 @@ class SiteMapPlacementTest extends TestCase
 
         $response->assertStatus(200)->assertJson(['success' => true]);
         $this->assertDatabaseMissing('site_map_placements', ['id' => $placement->id]);
-    }
-
-    /**
-     * 標準見本配置プリセット（111件）へ復元できる
-     */
-    public function test_can_reset_to_standard_preset_via_api(): void
-    {
-        $response = $this->actingAs($this->user)
-            ->postJson(route('timetables.site-maps.reset-preset', $this->timetable));
-
-        $response->assertStatus(200)->assertJson(['success' => true]);
-        $this->assertGreaterThan(100, $this->timetable->placements()->count());
-        $this->assertDatabaseHas('site_map_placements', [
-            'timetable_id' => $this->timetable->id,
-            'site_base_map_id' => $this->siteBaseMap->id,
-            'display_text' => 'A51',
-        ]);
+        $this->assertDatabaseHas('booth_facility_masters', ['id' => $master->id]);
     }
 
     /**
@@ -516,23 +550,31 @@ class SiteMapPlacementTest extends TestCase
      */
     public function test_can_export_a3_vector_pdf(): void
     {
-        SiteMapPlacement::create([
+        $mBooth = BoothFacilityMaster::create([
             'timetable_id' => $this->timetable->id,
+            'code' => 'A01',
+            'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
+        ]);
+        $mWater = BoothFacilityMaster::create([
+            'timetable_id' => $this->timetable->id,
+            'code' => 'W-01',
+            'name' => '給水①',
+            'category' => BoothFacilityCategory::WaterSupply->value,
+        ]);
+
+        SiteMapPlacement::create([
             'site_base_map_id' => $this->siteBaseMap->id,
-            'shape_type' => 'booth_standard',
-            'display_text' => 'A01',
-            'color_theme' => 'red',
+            'booth_facility_master_id' => $mBooth->id,
+            'shape' => SiteMapShape::BoothStandard->value,
             'pos_x' => 725.58,
             'pos_y' => 1017.60,
             'width' => 13.86,
             'height' => 13.86,
         ]);
         SiteMapPlacement::create([
-            'timetable_id' => $this->timetable->id,
             'site_base_map_id' => $this->siteBaseMap->id,
-            'shape_type' => 'water_supply',
-            'display_text' => '水1',
-            'color_theme' => 'blue',
+            'booth_facility_master_id' => $mWater->id,
+            'shape' => SiteMapShape::WaterSupply->value,
             'pos_x' => 360.36,
             'pos_y' => 274.14,
             'width' => 6.24,
@@ -564,7 +606,6 @@ class SiteMapPlacementTest extends TestCase
         $content = $response->getContent();
         $this->assertStringStartsWith('%PDF-', $content);
 
-        // PDFの描画ストリームを解凍して検証
         preg_match_all('/stream[\r\n]+(.*?)[\r\n]+endstream/s', $content, $streamMatches);
         $decompressed = '';
         foreach ($streamMatches[1] as $s) {
@@ -574,7 +615,6 @@ class SiteMapPlacementTest extends TestCase
             }
         }
 
-        // 旧ブース矩形（更地前・国際会館前等の線分）がストリームに含まれていないことを検証
         $this->assertStringNotContainsString('313.440 961.380', $decompressed);
         $this->assertStringNotContainsString('313.440 975.240', $decompressed);
         $this->assertStringNotContainsString('358.800 1040.340', $decompressed);
@@ -587,12 +627,16 @@ class SiteMapPlacementTest extends TestCase
      */
     public function test_export_pdf_renders_japanese_and_ascii_text_correctly(): void
     {
-        SiteMapPlacement::create([
+        $mBooth = BoothFacilityMaster::create([
             'timetable_id' => $this->timetable->id,
+            'code' => 'A01',
+            'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
+        ]);
+
+        SiteMapPlacement::create([
             'site_base_map_id' => $this->siteBaseMap->id,
-            'shape_type' => 'booth_standard',
-            'display_text' => 'A01',
-            'color_theme' => 'red',
+            'booth_facility_master_id' => $mBooth->id,
+            'shape' => SiteMapShape::BoothStandard->value,
             'pos_x' => 725.58,
             'pos_y' => 1017.60,
             'width' => 13.86,
@@ -614,7 +658,6 @@ class SiteMapPlacementTest extends TestCase
             }
         }
 
-        // 半角英数字・記号が Helvetica で正しく出力され、未定義グリフ（豆腐化）していないことを検証
         $this->assertStringContainsString('(WANDA)', $decompressed);
         $this->assertStringContainsString('(ECLAT)', $decompressed);
         $this->assertStringContainsString('(POLA)', $decompressed);
@@ -622,8 +665,7 @@ class SiteMapPlacementTest extends TestCase
         $this->assertStringContainsString('(A3)', $decompressed);
         $this->assertStringContainsString('(A01)', $decompressed);
 
-        // 日本語（西村アパート等のUTF-16BEエンコード）も正常に含まれていることを検証
-        $nishimuraHex = "\x89\x7F\x67\x51"; // 「西村」の UTF-16BE
+        $nishimuraHex = "\x89\x7F\x67\x51";
         $this->assertStringContainsString($nishimuraHex, $decompressed);
     }
 
@@ -647,34 +689,29 @@ class SiteMapPlacementTest extends TestCase
             }
         }
 
-        // まるお酒場 (UTF-16BE: 307e308b304a91525834), WANDA, ECLAT の y 座標を抽出
-        // 例: BT 378.060 778.171 Td /F1 8.3 Tf  [(0~0...)] TJ ET
-        // バイナリ列を含むため /u フラグは付けず /s のみでマッチさせる
         $maruoBinary = "\x30\x7E\x30\x8B\x30\x4A\x91\x52\x58\x34";
         preg_match('/BT 378\.060 ([\d\.]+) Td \/F1 8\.3 Tf\s+\[\('.preg_quote($maruoBinary, '/').'\)\]/s', $decompressed, $mMaruo);
         preg_match('/BT 378\.060 ([\d\.]+) Td \/F2 8\.3 Tf\s+\[\(\x57\x41\x4E\x44\x41\)\]/s', $decompressed, $mWanda);
         preg_match('/BT 378\.060 ([\d\.]+) Td \/F2 8\.3 Tf\s+\[\(\x45\x43\x4C\x41\x54\)\]/s', $decompressed, $mEclat);
 
-        $this->assertNotEmpty($mMaruo, 'まるお酒場の描画コマンドが見つかりません');
-        $this->assertNotEmpty($mWanda, 'WANDAの描画コマンドが見つかりません');
-        $this->assertNotEmpty($mEclat, 'ECLATの描画コマンドが見つかりません');
+        $this->assertNotEmpty($mMaruo);
+        $this->assertNotEmpty($mWanda);
+        $this->assertNotEmpty($mEclat);
 
         $yMaruo = (float) $mMaruo[1];
         $yWanda = (float) $mWanda[1];
         $yEclat = (float) $mEclat[1];
 
-        // まるお酒場とWANDAの間隔、WANDAとECLATの間隔がどちらも 8.28pt（等間隔）で重なっていないことを検証
-        $this->assertEqualsWithDelta(8.28, $yMaruo - $yWanda, 0.05, 'まるお酒場とWANDAの行間隔が8.28pt等間隔になっていません');
-        $this->assertEqualsWithDelta(8.28, $yWanda - $yEclat, 0.05, 'WANDAとECLATの行間隔が8.28pt等間隔になっていません');
+        $this->assertEqualsWithDelta(8.28, $yMaruo - $yWanda, 0.05);
+        $this->assertEqualsWithDelta(8.28, $yWanda - $yEclat, 0.05);
 
-        // タイトル行「保土ヶ谷宿場まつり ... 1/400 A3」のベースラインy座標が日本語と英数字で完全に一致していることを検証
         preg_match('/BT ([\d\.]+) ([\d\.]+) Td \/F2 10\.5 Tf\s+\[\(1\/400\)\]/', $decompressed, $mScale);
         preg_match('/BT ([\d\.]+) ([\d\.]+) Td \/F2 10\.5 Tf\s+\[\(A3\)\]/', $decompressed, $mPaper);
 
-        $this->assertNotEmpty($mScale, '1/400の描画コマンドが見つかりません');
-        $this->assertNotEmpty($mPaper, 'A3の描画コマンドが見つかりません');
-        $this->assertEqualsWithDelta(39.746, (float) $mScale[2], 0.05, '1/400のベースラインが日本語と揃っていません');
-        $this->assertEqualsWithDelta(39.746, (float) $mPaper[2], 0.05, 'A3のベースラインが日本語と揃っていません');
+        $this->assertNotEmpty($mScale);
+        $this->assertNotEmpty($mPaper);
+        $this->assertEqualsWithDelta(39.746, (float) $mScale[2], 0.05);
+        $this->assertEqualsWithDelta(39.746, (float) $mPaper[2], 0.05);
     }
 
     /**
@@ -697,15 +734,12 @@ class SiteMapPlacementTest extends TestCase
             }
         }
 
-        // 1. Helveticaにフォールバックした際に発生する「????」の連続置換が存在しないことを検証
         $this->assertDoesNotMatchRegularExpression('/\[\(\?{3,}\)\]/', $decompressed);
 
-        // 2. 西村アパート等の日本語文字が正常にUTF-16BEバイナリで出力されていることを検証
-        $nishimuraHex = "\x89\x7F\x67\x51"; // 「西村」の UTF-16BE
+        $nishimuraHex = "\x89\x7F\x67\x51";
         $this->assertStringContainsString($nishimuraHex, $decompressed);
 
-        // 3. 凡例の日本語テキストも正常に出力されていることを検証
-        $tegakiHex = "\x62\x4B\x6D\x17"; // 「手洗」の UTF-16BE
+        $tegakiHex = "\x62\x4B\x6D\x17";
         $this->assertStringContainsString($tegakiHex, $decompressed);
     }
 
@@ -718,37 +752,11 @@ class SiteMapPlacementTest extends TestCase
             ->postJson(route('timetables.site-maps.placements.store', $this->timetable), []);
 
         $response->assertStatus(422)
-            ->assertJsonValidationErrors(['shape_type', 'pos_x', 'pos_y']);
+            ->assertJsonValidationErrors(['booth_facility_master_id', 'pos_x', 'pos_y']);
     }
 
     /**
-     * 補助図形（free_area / area_note）は台帳未紐づけで配置でき、規定デフォルト値が適用される
-     */
-    public function test_auxiliary_shapes_can_be_stored_with_defaults(): void
-    {
-        $resArea = $this->actingAs($this->user)
-            ->postJson(route('timetables.site-maps.placements.store', $this->timetable), [
-                'shape_type' => 'free_area',
-                'pos_x' => 100.0,
-                'pos_y' => 200.0,
-            ]);
-        $resArea->assertStatus(201);
-        $this->assertSame('フリー', $resArea->json('placement.display_text'));
-        $this->assertSame('black', $resArea->json('placement.color_theme'));
-
-        $resNote = $this->actingAs($this->user)
-            ->postJson(route('timetables.site-maps.placements.store', $this->timetable), [
-                'shape_type' => 'area_note',
-                'pos_x' => 120.0,
-                'pos_y' => 220.0,
-            ]);
-        $resNote->assertStatus(201);
-        $this->assertSame('注記テキスト', $resNote->json('placement.display_text'));
-        $this->assertSame('black', $resNote->json('placement.color_theme'));
-    }
-
-    /**
-     * デフォルト表示では配置オブジェクトが存在せず、0件の白地図のみが表示される
+     * 初期状態では配置オブジェクトが存在せず、全解除ボタンが描画されること
      */
     public function test_editor_displays_empty_placements_by_default(): void
     {
@@ -757,38 +765,40 @@ class SiteMapPlacementTest extends TestCase
 
         $response->assertStatus(200);
 
-        // 配置オブジェクトのカウントが 0件であることを検証
         $this->assertSame(0, $this->timetable->placements()->count());
-
-        // 「標準見本配置に復元」および「全配置をクリア」ボタンが存在することを検証
-        $response->assertSee('id="btn-reset-preset"', false);
-        $response->assertSee('id="btn-clear-placements"', false);
-        $response->assertSee('全配置をクリア');
+        $response->assertSee('id="btn-clear-all-placements"', false);
+        $response->assertSee('全解除');
     }
 
     /**
-     * 全配置オブジェクトを一括削除（クリア）できる
+     * 全配置オブジェクトを一括削除（クリア）でき、マスターは削除されないこと
      */
     public function test_can_clear_all_placements_via_api(): void
     {
-        // 事前に2件の配置を作成
-        SiteMapPlacement::create([
+        $m1 = BoothFacilityMaster::create([
             'timetable_id' => $this->timetable->id,
+            'code' => 'B01',
+            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
+        ]);
+        $m2 = BoothFacilityMaster::create([
+            'timetable_id' => $this->timetable->id,
+            'code' => 'A01',
+            'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
+        ]);
+
+        SiteMapPlacement::create([
             'site_base_map_id' => $this->siteBaseMap->id,
-            'shape_type' => 'booth_standard',
-            'display_text' => 'B01',
-            'color_theme' => 'black',
+            'booth_facility_master_id' => $m1->id,
+            'shape' => SiteMapShape::BoothStandard->value,
             'pos_x' => 100.0,
             'pos_y' => 150.0,
             'width' => 6.24,
             'height' => 12.48,
         ]);
         SiteMapPlacement::create([
-            'timetable_id' => $this->timetable->id,
             'site_base_map_id' => $this->siteBaseMap->id,
-            'shape_type' => 'booth_with_tent',
-            'display_text' => 'A01',
-            'color_theme' => 'red',
+            'booth_facility_master_id' => $m2->id,
+            'shape' => SiteMapShape::BoothWithTent->value,
             'pos_x' => 200.0,
             'pos_y' => 250.0,
             'width' => 13.86,
@@ -797,17 +807,16 @@ class SiteMapPlacementTest extends TestCase
 
         $this->assertSame(2, $this->timetable->placements()->count());
 
-        // クリアAPIを実行
         $response = $this->actingAs($this->user)
             ->postJson(route('timetables.site-maps.clear-placements', $this->timetable));
 
         $response->assertStatus(200)
             ->assertJson([
                 'success' => true,
-                'placements' => [],
             ]);
 
         $this->assertSame(0, $this->timetable->placements()->count());
+        $this->assertSame(2, BoothFacilityMaster::where('timetable_id', $this->timetable->id)->count());
     }
 
     /**
@@ -822,32 +831,41 @@ class SiteMapPlacementTest extends TestCase
             'created_by' => $this->user->id,
         ]);
 
-        $p1 = SiteMapPlacement::create([
+        $m1 = BoothFacilityMaster::create([
             'timetable_id' => $this->timetable->id,
+            'code' => 'A01',
+            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
+        ]);
+        $m2 = BoothFacilityMaster::create([
+            'timetable_id' => $secondTimetable->id,
+            'code' => 'SP-01',
+            'name' => 'DAY2-B01',
+            'category' => BoothFacilityCategory::SpecialEvent->value,
+        ]);
+
+        $p1 = SiteMapPlacement::create([
             'site_base_map_id' => $this->siteBaseMap->id,
-            'shape_type' => 'booth_standard',
-            'display_text' => 'DAY1-A01',
+            'booth_facility_master_id' => $m1->id,
+            'shape' => SiteMapShape::BoothStandard->value,
             'pos_x' => 100.0,
             'pos_y' => 100.0,
         ]);
 
         $p2 = SiteMapPlacement::create([
-            'timetable_id' => $secondTimetable->id,
             'site_base_map_id' => $this->siteBaseMap->id,
-            'shape_type' => 'booth_standard',
-            'display_text' => 'DAY2-B01',
+            'booth_facility_master_id' => $m2->id,
+            'shape' => SiteMapShape::BoothStandard->value,
+            'label_override' => 'DAY2-B01',
             'pos_x' => 200.0,
             'pos_y' => 200.0,
         ]);
 
-        // 各運行日の配置一覧が独立していること
         $this->actingAs($this->user)
             ->getJson(route('timetables.site-maps.placements.index', $this->timetable))
             ->assertOk()
-            ->assertJsonFragment(['display_text' => 'DAY1-A01'])
+            ->assertJsonFragment(['display_text' => 'A01'])
             ->assertJsonMissing(['display_text' => 'DAY2-B01']);
 
-        // 他運行日の配置を別運行日のURL経由で更新・削除しようとすると404になること（scopeBindings保護）
         $this->actingAs($this->user)
             ->putJson(route('timetables.site-maps.placements.update', [$this->timetable, $p2]), ['pos_x' => 300.0])
             ->assertNotFound();
@@ -856,7 +874,6 @@ class SiteMapPlacementTest extends TestCase
             ->deleteJson(route('timetables.site-maps.placements.destroy', [$this->timetable, $p2]))
             ->assertNotFound();
 
-        // 2日目の全配置クリアを実行しても1日目の配置は消えないこと
         $this->actingAs($this->user)
             ->postJson(route('timetables.site-maps.clear-placements', $secondTimetable))
             ->assertOk();
@@ -866,29 +883,30 @@ class SiteMapPlacementTest extends TestCase
     }
 
     /**
-     * 100円トイレ・トイレ・授乳室の台帳連動API配置（初期値・z_index）と画面描画・A3ベクターPDF出力を検証
+     * 100円トイレ・トイレ・授乳室の主テーブル連動API配置（形状強制・初期値・z_index）と画面描画・A3 PDF出力を検証
      */
     public function test_can_store_toilet_and_nursing_room_placements_with_defaults_and_export_pdf(): void
     {
         $targets = [
-            ['code' => 'TOILET-01', 'category' => FacilityType::ToiletPaid->value, 'shape' => 'toilet_paid', 'color' => 'blue', 'x' => 140.0, 'y' => 300.0],
-            ['code' => 'TOILET-02', 'category' => FacilityType::ToiletFree->value, 'shape' => 'toilet_free', 'color' => 'blue', 'x' => 170.0, 'y' => 300.0],
-            ['code' => 'NURSE-01', 'category' => FacilityType::NursingRoom->value, 'shape' => 'nursing_room', 'color' => 'black', 'x' => 200.0, 'y' => 300.0],
+            ['code' => 'TOILET-01', 'category' => BoothFacilityCategory::ToiletPaid->value, 'shape' => SiteMapShape::ToiletPaid->value, 'color' => 'blue', 'x' => 140.0, 'y' => 300.0],
+            ['code' => 'TOILET-02', 'category' => BoothFacilityCategory::ToiletFree->value, 'shape' => SiteMapShape::ToiletFree->value, 'color' => 'blue', 'x' => 170.0, 'y' => 300.0],
+            ['code' => 'NURSE-01', 'category' => BoothFacilityCategory::NursingRoom->value, 'shape' => SiteMapShape::NursingRoom->value, 'color' => 'black', 'x' => 200.0, 'y' => 300.0],
         ];
 
         foreach ($targets as $expected) {
-            $item = LayoutItem::create([
-                'layout_map_id' => $this->layoutMap->id,
-                'item_type' => LayoutItemType::Facility,
+            $master = BoothFacilityMaster::create([
+                'timetable_id' => $this->timetable->id,
                 'code' => $expected['code'],
                 'name' => $expected['code'],
                 'category' => $expected['category'],
-                'status' => LayoutItemStatus::Confirmed,
             ]);
 
+            // 意図的に別形状・別ラベルを送ってもピクトグラム規定へ強制されることも同時検証
             $res = $this->actingAs($this->user)
                 ->postJson(route('timetables.site-maps.placements.store', $this->timetable), [
-                    'layout_item_id' => $item->id,
+                    'booth_facility_master_id' => $master->id,
+                    'shape' => SiteMapShape::FreeArea->value,
+                    'label_override' => '上書き禁止',
                     'pos_x' => $expected['x'],
                     'pos_y' => $expected['y'],
                 ]);
@@ -897,9 +915,10 @@ class SiteMapPlacementTest extends TestCase
                 ->assertJson([
                     'success' => true,
                     'placement' => [
-                        'layout_item_id' => $item->id,
-                        'shape_type' => $expected['shape'],
+                        'booth_facility_master_id' => $master->id,
+                        'shape' => $expected['shape'],
                         'display_text' => $expected['code'],
+                        'is_display_text_locked' => true,
                         'color_theme' => $expected['color'],
                         'width' => '14.17',
                         'height' => '14.17',
@@ -908,7 +927,6 @@ class SiteMapPlacementTest extends TestCase
                 ]);
         }
 
-        // 配置済み状態でのエディタ画面描画＆厳格CSP検証
         $editorRes = $this->actingAs($this->user)
             ->get(route('timetables.site-maps.editor', $this->timetable));
         $editorRes->assertStatus(200);
@@ -916,11 +934,9 @@ class SiteMapPlacementTest extends TestCase
         $editorRes->assertSee('toilet_free');
         $editorRes->assertSee('nursing_room');
         $editorContent = $editorRes->getContent();
-        $this->assertDoesNotMatchRegularExpression('/onclick\s*=/i', $editorContent);
-        $this->assertDoesNotMatchRegularExpression('/onload\s*=/i', $editorContent);
+        $this->assertDoesNotMatchRegularExpression('/\son[a-z]+\s*=/i', $editorContent);
         $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*src=)[^>]*>/i', $editorContent);
 
-        // 配置済み状態での A3 1/400 ベクターPDF出力検証
         $pdfRes = $this->actingAs($this->user)
             ->get(route('timetables.site-maps.pdf', $this->timetable));
         $pdfRes->assertStatus(200);

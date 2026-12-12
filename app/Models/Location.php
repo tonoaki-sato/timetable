@@ -93,11 +93,11 @@ class Location extends Model
     }
 
     /**
-     * この拠点に紐づく配置エリア一覧とのリレーション
+     * この拠点に紐づくエリア一覧とのリレーション
      */
-    public function layoutAreas(): HasMany
+    public function areas(): HasMany
     {
-        return $this->hasMany(LayoutArea::class, 'location_id')->ordered();
+        return $this->hasMany(Area::class, 'location_id')->ordered();
     }
 
     /**

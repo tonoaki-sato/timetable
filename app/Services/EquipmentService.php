@@ -160,9 +160,9 @@ class EquipmentService
             ]);
         }
 
-        if ($equipment->layoutItemEquipments()->exists()) {
+        if ($equipment->boothFacilityMasterEquipments()->exists()) {
             throw ValidationException::withMessages([
-                'equipment' => ['この資機材は現場配置計画のブース・設備で使用中のため削除できません。先に配置計画から紐づけを解除してください。'],
+                'equipment' => ['この資機材はブース・設備マスターで使用中のため削除できません。先にマスターから紐づけを解除してください。'],
             ]);
         }
 

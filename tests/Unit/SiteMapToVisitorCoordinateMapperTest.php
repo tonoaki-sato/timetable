@@ -2,9 +2,9 @@
 
 namespace Tests\Unit;
 
-use App\Enums\FacilityType;
+use App\Enums\BoothFacilityCategory;
 use App\Enums\VisitorMap\VisitorMapSection;
-use App\Models\LayoutItem;
+use App\Models\BoothFacilityMaster;
 use App\Models\SiteMapPlacement;
 use App\Services\VisitorMap\SiteMapToVisitorCoordinateMapper;
 use PHPUnit\Framework\TestCase;
@@ -22,9 +22,9 @@ class SiteMapToVisitorCoordinateMapperTest extends TestCase
         $this->assertLessThan(200.0, $northA['x']);
 
         // 左半面・本陣（西側B列 S&S前駐車場正面）
-        $hqItem = new LayoutItem([
+        $hqItem = new BoothFacilityMaster([
             'code' => 'HQ-01',
-            'category' => FacilityType::Headquarters->value,
+            'category' => BoothFacilityCategory::Headquarters->value,
         ]);
         $hqPlacement = new SiteMapPlacement([
             'pos_x' => 284.70,
@@ -61,7 +61,7 @@ class SiteMapToVisitorCoordinateMapperTest extends TestCase
         $this->assertTrue($bSouthSideRoad['x'] < 340.0 || $bSouthSideRoad['x'] > 394.0);
 
         // 左半面・B20 (pos_x=309.72, pos_y=853.38) が長島駐車場ではなく西側B列へ写像されること
-        $b20Item = new LayoutItem(['code' => 'B20']);
+        $b20Item = new BoothFacilityMaster(['code' => 'B20']);
         $b20Mapped = $mapper->mapFromPlacement(309.72, 853.38, $b20Item);
         $this->assertSame(VisitorMapSection::North, $b20Mapped['map_section']);
         $this->assertSame(188.0, $b20Mapped['y']);

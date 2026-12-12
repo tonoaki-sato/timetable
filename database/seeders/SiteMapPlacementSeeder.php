@@ -2,15 +2,47 @@
 
 namespace Database\Seeders;
 
+use App\Models\BoothFacilityMaster;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
-use App\Repositories\Contracts\SiteMapRepositoryInterface;
-use App\Services\SiteMap\SiteMapPlacementResolver;
 use Illuminate\Database\Seeder;
 
 class SiteMapPlacementSeeder extends Seeder
 {
+    /**
+     * 見本配置IDとブース・設備マスター識別コード（code）の1対1対応表
+     *
+     * @var array<int, array{code: string, label_override: ?string}>
+     */
+    private const array CODE_MAP_BY_ENTRY_ID = [
+        37 => ['code' => 'HQ-01', 'label_override' => '本陣'],
+        38 => ['code' => 'HQ-02', 'label_override' => '本陣'],
+        87 => ['code' => 'W-01', 'label_override' => null],
+        88 => ['code' => 'W-02', 'label_override' => null],
+        89 => ['code' => 'W-03', 'label_override' => null],
+        90 => ['code' => 'W-04', 'label_override' => null],
+        91 => ['code' => 'W-05', 'label_override' => null],
+        92 => ['code' => 'TAX-02', 'label_override' => '税理士会'],
+        93 => ['code' => 'TAX-01', 'label_override' => '防犯'],
+        94 => ['code' => 'FA-01', 'label_override' => null],
+        95 => ['code' => 'SS-02', 'label_override' => "横浜\nエデンの園"],
+        96 => ['code' => 'SP-01', 'label_override' => null],
+        97 => ['code' => 'TAX-03', 'label_override' => '白バイ'],
+        98 => ['code' => 'KC-02', 'label_override' => null],
+        99 => ['code' => 'SP-02', 'label_override' => null],
+        100 => ['code' => 'KC-03', 'label_override' => "水浅青果\nキッチンカー"],
+        101 => ['code' => 'KC-01', 'label_override' => "ハングリータイガー\nキッチンカー"],
+        102 => ['code' => 'HQ-03', 'label_override' => null],
+        103 => ['code' => 'TAX-04', 'label_override' => 'フェイスペイント'],
+        104 => ['code' => 'STBY-02', 'label_override' => "交通局\n控室"],
+        105 => ['code' => 'SS-01', 'label_override' => null],
+        106 => ['code' => 'SP-03', 'label_override' => null],
+        107 => ['code' => 'SP-04', 'label_override' => null],
+        108 => ['code' => 'GARBAGE-01', 'label_override' => null],
+        110 => ['code' => 'TAX-05', 'label_override' => "人・まち・文化振興会\n歴史展示"],
+    ];
+
     /**
      * Run the database seeds.
      */
@@ -37,9 +69,10 @@ class SiteMapPlacementSeeder extends Seeder
 
         foreach ($timetables as $timetable) {
             $placements = $basePlacements;
+            $isEdition34Day1 = $timetable->target_date?->format('Y-m-d') === '2026-10-11';
 
             // 第34回（2026-10-11）では id=109 枠を「保土ヶ谷宿 歴史展示②」（TAX-06）として配置
-            if ($timetable->target_date?->format('Y-m-d') === '2026-10-11') {
+            if ($isEdition34Day1) {
                 foreach ($placements as &$entry) {
                     if ($entry['id'] === 109) {
                         $entry['display_text'] = '保土ヶ谷宿 歴史展示②';
@@ -50,86 +83,67 @@ class SiteMapPlacementSeeder extends Seeder
                 unset($entry);
             }
 
-            // 第35回1日目（2027-10-10）では W-01（給水設備①）の表示ラベルを「W-01」として配置
-            if ($timetable->target_date?->format('Y-m-d') === '2027-10-10') {
-                foreach ($placements as &$entry) {
-                    if ($entry['id'] === 87) {
-                        $entry['display_text'] = 'W-01';
-                    }
-                }
-                unset($entry);
-            }
-
-            $this->seedForTimetable($timetable, $baseMap, $placements);
+            $this->seedForTimetable($timetable, $baseMap, $placements, $isEdition34Day1);
         }
     }
 
     /**
-     * 指定運行日・白地図に対して107件の標準配置をべき等にシードする
+     * 指定運行日・白地図に対して107件の標準配置をべき等にシードする（全件 booth_facility_master_id 紐づけ必須）
      *
      * @param  array<int, array<string, mixed>>  $placements
      */
-    private function seedForTimetable(Timetable $timetable, SiteBaseMap $baseMap, array $placements): void
+    private function seedForTimetable(Timetable $timetable, SiteBaseMap $baseMap, array $placements, bool $isEdition34Day1): void
     {
-        $layoutItems = app(SiteMapRepositoryInterface::class)->getLayoutItemsForTimetable($timetable);
-        $resolver = app(SiteMapPlacementResolver::class);
-        $usedItemIds = [];
+        $mastersByCode = BoothFacilityMaster::query()
+            ->where('timetable_id', $timetable->id)
+            ->get()
+            ->keyBy(static fn (BoothFacilityMaster $m): string => strtoupper(trim((string) $m->code)));
+
+        if ($mastersByCode->isEmpty()) {
+            return;
+        }
 
         foreach ($placements as $data) {
-            $matchedItem = $layoutItems->isNotEmpty()
-                ? $resolver->matchLayoutItemForPreset($data, $layoutItems, $usedItemIds)
-                : null;
-            $layoutItemId = $matchedItem?->id ?? $data['layout_item_id'];
+            $entryId = (int) $data['id'];
+            $labelOverride = null;
 
-            $attributes = [
-                'timetable_id' => $timetable->id,
-                'site_base_map_id' => $baseMap->id,
-                'layout_item_id' => $layoutItemId,
-                'shape_type' => $data['shape_type'],
-                'display_text' => $data['display_text'],
-                'font_size' => $data['font_size'],
-                'color_theme' => $data['color_theme'],
-                'pos_x' => $data['pos_x'],
-                'pos_y' => $data['pos_y'],
-                'width' => $data['width'],
-                'height' => $data['height'],
-                'rotation' => $data['rotation'],
-                'is_rotation_locked' => $data['is_rotation_locked'],
-                'show_hygiene_circle' => $data['show_hygiene_circle'],
-                'arc_start_angle' => $data['arc_start_angle'],
-                'arc_end_angle' => $data['arc_end_angle'],
-                'z_index' => $data['z_index'],
-                'notes' => $data['notes'],
-                'meta_data' => $data['meta_data'],
-            ];
+            if ($entryId === 109) {
+                $targetCode = 'TAX-06';
+                $labelOverride = $isEdition34Day1 ? null : "人・まち・文化振興会\nゲーム・クイズ";
+            } elseif (isset(self::CODE_MAP_BY_ENTRY_ID[$entryId])) {
+                $mapping = self::CODE_MAP_BY_ENTRY_ID[$entryId];
+                $targetCode = $mapping['code'];
+                $labelOverride = $mapping['label_override'];
+            } else {
+                $targetCode = strtoupper(trim((string) $data['display_text']));
+            }
 
-            if ($layoutItemId !== null) {
-                SiteMapPlacement::updateOrCreate(
-                    [
-                        'timetable_id' => $timetable->id,
-                        'site_base_map_id' => $baseMap->id,
-                        'layout_item_id' => $layoutItemId,
-                    ],
-                    $attributes
-                );
-
+            /** @var BoothFacilityMaster|null $master */
+            $master = $mastersByCode->get(strtoupper($targetCode));
+            if (! $master) {
                 continue;
             }
 
-            $existing = SiteMapPlacement::where('timetable_id', $timetable->id)
-                ->where('site_base_map_id', $baseMap->id)
-                ->whereNull('layout_item_id')
-                ->where('shape_type', $data['shape_type'])
-                ->where('display_text', $data['display_text'])
-                ->where('pos_x', $data['pos_x'])
-                ->where('pos_y', $data['pos_y'])
-                ->first();
-
-            if ($existing instanceof SiteMapPlacement) {
-                $existing->update($attributes);
-            } else {
-                SiteMapPlacement::create($attributes);
-            }
+            SiteMapPlacement::updateOrCreate(
+                [
+                    'site_base_map_id' => $baseMap->id,
+                    'booth_facility_master_id' => $master->id,
+                ],
+                [
+                    'shape' => $data['shape_type'],
+                    'label_override' => $labelOverride,
+                    'font_size' => $data['font_size'],
+                    'pos_x' => $data['pos_x'],
+                    'pos_y' => $data['pos_y'],
+                    'width' => $data['width'],
+                    'height' => $data['height'],
+                    'rotation' => $data['rotation'],
+                    'is_rotation_locked' => $data['is_rotation_locked'],
+                    'show_hygiene_circle' => $data['show_hygiene_circle'],
+                    'arc_start_angle' => $data['arc_start_angle'],
+                    'arc_end_angle' => $data['arc_end_angle'],
+                ]
+            );
         }
     }
 
@@ -141,7 +155,6 @@ class SiteMapPlacementSeeder extends Seeder
         return [
             [
                 'id' => 2,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A51',
                 'font_size' => null,
@@ -161,7 +174,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 3,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A50',
                 'font_size' => null,
@@ -181,7 +193,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 4,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A49',
                 'font_size' => null,
@@ -201,7 +212,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 5,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A48',
                 'font_size' => null,
@@ -221,7 +231,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 6,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A47',
                 'font_size' => null,
@@ -241,7 +250,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 7,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'A46',
                 'font_size' => null,
@@ -261,7 +269,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 8,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A45',
                 'font_size' => null,
@@ -281,7 +288,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 9,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'A44',
                 'font_size' => null,
@@ -301,7 +307,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 10,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A43',
                 'font_size' => null,
@@ -321,7 +326,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 11,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A42',
                 'font_size' => null,
@@ -341,7 +345,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 12,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A41',
                 'font_size' => null,
@@ -361,7 +364,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 13,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A40',
                 'font_size' => null,
@@ -381,7 +383,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 14,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A39',
                 'font_size' => null,
@@ -401,7 +402,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 15,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'A38',
                 'font_size' => null,
@@ -421,7 +421,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 16,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'A37',
                 'font_size' => null,
@@ -441,7 +440,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 17,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'A36',
                 'font_size' => null,
@@ -461,7 +459,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 18,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A35',
                 'font_size' => null,
@@ -481,7 +478,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 19,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A34',
                 'font_size' => null,
@@ -501,7 +497,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 20,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A33',
                 'font_size' => null,
@@ -521,7 +516,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 21,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'A32',
                 'font_size' => null,
@@ -541,7 +535,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 22,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A31',
                 'font_size' => null,
@@ -561,7 +554,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 23,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'A30',
                 'font_size' => null,
@@ -581,7 +573,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 25,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'A29',
                 'font_size' => null,
@@ -601,7 +592,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 26,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'A28',
                 'font_size' => null,
@@ -621,7 +611,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 27,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'A27',
                 'font_size' => null,
@@ -641,7 +630,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 28,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'A26',
                 'font_size' => null,
@@ -661,7 +649,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 29,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'B30',
                 'font_size' => null,
@@ -681,7 +668,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 30,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'B29',
                 'font_size' => null,
@@ -701,7 +687,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 31,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'B28',
                 'font_size' => null,
@@ -721,7 +706,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 32,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'B27',
                 'font_size' => null,
@@ -741,7 +725,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 33,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'B26',
                 'font_size' => null,
@@ -761,7 +744,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 34,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'B25',
                 'font_size' => null,
@@ -781,7 +763,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 35,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'B24',
                 'font_size' => null,
@@ -801,7 +782,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 36,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'B23',
                 'font_size' => null,
@@ -821,7 +801,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 37,
-                'layout_item_id' => null,
                 'shape_type' => 'tent_1x15_vert',
                 'display_text' => '本陣',
                 'font_size' => null,
@@ -841,7 +820,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 38,
-                'layout_item_id' => null,
                 'shape_type' => 'tent_1x15_vert',
                 'display_text' => '本陣',
                 'font_size' => null,
@@ -861,7 +839,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 39,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'B22',
                 'font_size' => null,
@@ -881,7 +858,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 40,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'B20',
                 'font_size' => null,
@@ -901,7 +877,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 41,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'B21',
                 'font_size' => null,
@@ -921,7 +896,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 42,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'B19',
                 'font_size' => null,
@@ -941,7 +915,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 43,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'B18',
                 'font_size' => null,
@@ -961,7 +934,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 44,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'B16',
                 'font_size' => null,
@@ -981,7 +953,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 45,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'B17',
                 'font_size' => null,
@@ -1001,7 +972,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 46,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'B15',
                 'font_size' => null,
@@ -1021,7 +991,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 47,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'B14',
                 'font_size' => null,
@@ -1041,7 +1010,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 48,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'A25',
                 'font_size' => null,
@@ -1061,7 +1029,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 49,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A24',
                 'font_size' => null,
@@ -1081,7 +1048,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 50,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A23',
                 'font_size' => null,
@@ -1101,7 +1067,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 51,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A22',
                 'font_size' => null,
@@ -1121,7 +1086,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 52,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'A21',
                 'font_size' => null,
@@ -1141,7 +1105,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 53,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'A20',
                 'font_size' => null,
@@ -1161,7 +1124,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 54,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'A19',
                 'font_size' => null,
@@ -1181,7 +1143,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 55,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'B13',
                 'font_size' => null,
@@ -1201,7 +1162,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 56,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'A18',
                 'font_size' => null,
@@ -1221,7 +1181,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 57,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'B12',
                 'font_size' => null,
@@ -1241,7 +1200,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 58,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'B11',
                 'font_size' => null,
@@ -1261,7 +1219,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 59,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A17',
                 'font_size' => null,
@@ -1281,7 +1238,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 60,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A16',
                 'font_size' => null,
@@ -1301,7 +1257,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 61,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A14',
                 'font_size' => null,
@@ -1321,7 +1276,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 62,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A15',
                 'font_size' => null,
@@ -1341,7 +1295,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 63,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'A13',
                 'font_size' => null,
@@ -1361,7 +1314,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 64,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'B10',
                 'font_size' => null,
@@ -1381,7 +1333,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 65,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'B09',
                 'font_size' => null,
@@ -1401,7 +1352,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 66,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'B08',
                 'font_size' => null,
@@ -1421,7 +1371,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 67,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'B07',
                 'font_size' => null,
@@ -1441,7 +1390,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 68,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A12',
                 'font_size' => null,
@@ -1461,7 +1409,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 69,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A11',
                 'font_size' => null,
@@ -1481,7 +1428,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 70,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'A10',
                 'font_size' => null,
@@ -1501,7 +1447,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 71,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'B06',
                 'font_size' => null,
@@ -1521,7 +1466,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 72,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'A09',
                 'font_size' => null,
@@ -1541,7 +1485,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 73,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A08',
                 'font_size' => null,
@@ -1561,7 +1504,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 74,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A07',
                 'font_size' => null,
@@ -1581,7 +1523,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 75,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'B05',
                 'font_size' => null,
@@ -1601,7 +1542,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 76,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'A06',
                 'font_size' => null,
@@ -1621,7 +1561,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 77,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'B04',
                 'font_size' => null,
@@ -1641,7 +1580,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 78,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A05',
                 'font_size' => null,
@@ -1661,7 +1599,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 79,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A04',
                 'font_size' => null,
@@ -1681,7 +1618,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 80,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A02',
                 'font_size' => null,
@@ -1701,7 +1637,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 81,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_with_tent',
                 'display_text' => 'A03',
                 'font_size' => null,
@@ -1721,7 +1656,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 82,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'B03',
                 'font_size' => null,
@@ -1741,7 +1675,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 83,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'A01',
                 'font_size' => null,
@@ -1761,7 +1694,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 84,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'B02',
                 'font_size' => null,
@@ -1781,7 +1713,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 85,
-                'layout_item_id' => null,
                 'shape_type' => 'booth_standard',
                 'display_text' => 'B01',
                 'font_size' => null,
@@ -1801,7 +1732,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 87,
-                'layout_item_id' => null,
                 'shape_type' => 'water_supply',
                 'display_text' => '水',
                 'font_size' => null,
@@ -1821,7 +1751,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 88,
-                'layout_item_id' => null,
                 'shape_type' => 'water_supply',
                 'display_text' => '水',
                 'font_size' => null,
@@ -1841,7 +1770,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 89,
-                'layout_item_id' => null,
                 'shape_type' => 'water_supply',
                 'display_text' => '水',
                 'font_size' => null,
@@ -1861,7 +1789,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 90,
-                'layout_item_id' => null,
                 'shape_type' => 'water_supply',
                 'display_text' => '水',
                 'font_size' => null,
@@ -1881,7 +1808,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 91,
-                'layout_item_id' => null,
                 'shape_type' => 'water_supply',
                 'display_text' => '水',
                 'font_size' => null,
@@ -1901,7 +1827,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 92,
-                'layout_item_id' => null,
                 'shape_type' => 'tent_2x15_horiz',
                 'display_text' => '税理士会',
                 'font_size' => null,
@@ -1921,7 +1846,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 93,
-                'layout_item_id' => null,
                 'shape_type' => 'tent_2x15_horiz',
                 'display_text' => '防犯',
                 'font_size' => null,
@@ -1941,7 +1865,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 94,
-                'layout_item_id' => null,
                 'shape_type' => 'tent_2x15_horiz',
                 'display_text' => '救護所',
                 'font_size' => null,
@@ -1961,7 +1884,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 95,
-                'layout_item_id' => null,
                 'shape_type' => 'tent_2x15_horiz',
                 'display_text' => "横浜\nエデンの園",
                 'font_size' => null,
@@ -1981,7 +1903,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 96,
-                'layout_item_id' => null,
                 'shape_type' => 'tent_2x15_horiz',
                 'display_text' => '聖隷病院',
                 'font_size' => null,
@@ -2001,7 +1922,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 97,
-                'layout_item_id' => null,
                 'shape_type' => 'free_area',
                 'display_text' => '白バイ',
                 'font_size' => null,
@@ -2021,7 +1941,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 98,
-                'layout_item_id' => null,
                 'shape_type' => 'tent_2x15_vert',
                 'display_text' => '横浜屋',
                 'font_size' => null,
@@ -2041,7 +1960,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 99,
-                'layout_item_id' => null,
                 'shape_type' => 'tent_2x15_horiz',
                 'display_text' => '寺井ブース',
                 'font_size' => null,
@@ -2061,7 +1979,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 100,
-                'layout_item_id' => null,
                 'shape_type' => 'kitchen_car',
                 'display_text' => "水浅青果\nキッチンカー",
                 'font_size' => null,
@@ -2081,7 +1998,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 101,
-                'layout_item_id' => null,
                 'shape_type' => 'kitchen_car',
                 'display_text' => "ハングリータイガー\nキッチンカー",
                 'font_size' => null,
@@ -2101,7 +2017,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 102,
-                'layout_item_id' => null,
                 'shape_type' => 'tent_2x15_horiz',
                 'display_text' => '本陣詰所',
                 'font_size' => null,
@@ -2121,7 +2036,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 103,
-                'layout_item_id' => null,
                 'shape_type' => 'tent_2x15_horiz',
                 'display_text' => 'フェイスペイント',
                 'font_size' => null,
@@ -2141,7 +2055,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 104,
-                'layout_item_id' => null,
                 'shape_type' => 'tent_2x15_vert',
                 'display_text' => "交通局\n控室",
                 'font_size' => null,
@@ -2161,7 +2074,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 105,
-                'layout_item_id' => null,
                 'shape_type' => 'free_area',
                 'display_text' => 'ミニバス体験スペース',
                 'font_size' => null,
@@ -2181,7 +2093,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 106,
-                'layout_item_id' => null,
                 'shape_type' => 'tent_2x15_horiz',
                 'display_text' => 'PAブース',
                 'font_size' => null,
@@ -2201,7 +2112,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 107,
-                'layout_item_id' => null,
                 'shape_type' => 'free_area',
                 'display_text' => '猿回し',
                 'font_size' => null,
@@ -2221,7 +2131,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 108,
-                'layout_item_id' => null,
                 'shape_type' => 'free_area',
                 'display_text' => 'ごみ集積場',
                 'font_size' => null,
@@ -2241,7 +2150,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 109,
-                'layout_item_id' => null,
                 'shape_type' => 'tent_2x15_horiz',
                 'display_text' => "人・まち・文化振興会\nゲーム・クイズ",
                 'font_size' => null,
@@ -2261,7 +2169,6 @@ class SiteMapPlacementSeeder extends Seeder
             ],
             [
                 'id' => 110,
-                'layout_item_id' => null,
                 'shape_type' => 'free_area',
                 'display_text' => "人・まち・文化振興会\n歴史展示",
                 'font_size' => null,

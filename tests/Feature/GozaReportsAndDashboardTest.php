@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Actions\Goza\DownloadGozaHealthCenterPdfAction;
 use App\Actions\Goza\DownloadGozaPermitsPdfAction;
 use App\Actions\Goza\DownloadGozaReceptionLedgerPdfAction;
-use App\Enums\BoothCategory;
+use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaAttendanceStatus;
@@ -13,16 +13,13 @@ use App\Enums\Goza\GozaEvaluationGrade;
 use App\Enums\Goza\GozaFireUsageType;
 use App\Enums\Goza\GozaFoodHygieneType;
 use App\Enums\Goza\GozaRentalItemRole;
-use App\Enums\LayoutItemStatus;
-use App\Enums\LayoutItemType;
+use App\Models\Area;
+use App\Models\BoothFacilityMaster;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
 use App\Models\GozaRentalItem;
-use App\Models\LayoutArea;
-use App\Models\LayoutItem;
-use App\Models\LayoutMap;
 use App\Models\Timetable;
 use App\Models\User;
 use App\Models\Vendor;
@@ -56,8 +53,7 @@ class GozaReportsAndDashboardTest extends TestCase
             'target_date' => '2026-10-17',
         ]);
 
-        $map = LayoutMap::create(['timetable_id' => $this->timetable->id, 'name' => '配置図']);
-        $area = LayoutArea::create(['name' => 'A列', 'display_order' => 10, 'is_active' => true]);
+        $area = Area::create(['name' => 'A列', 'display_order' => 10, 'is_active' => true]);
 
         $tarpEquip = Equipment::factory()->committee()->create();
         $tarpRental = GozaRentalItem::factory()->create([
@@ -104,17 +100,17 @@ class GozaReportsAndDashboardTest extends TestCase
             'subtotal_fee' => 4000,
         ]);
 
-        LayoutItem::create([
-            'layout_map_id' => $map->id,
-            'layout_area_id' => $area->id,
-            'item_type' => LayoutItemType::Booth,
+        $m1 = BoothFacilityMaster::create([
+            'timetable_id' => $this->timetable->id,
+            'area_id' => $area->id,
             'code' => 'A01',
             'vendor_id' => $vendor->id,
-            'goza_application_id' => $app->id,
-            'status' => LayoutItemStatus::Confirmed,
-            'category' => BoothCategory::GozaOutdoorCooking->value,
+            'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
             'booth_type' => BoothType::Tent->value,
-            'fire_usage_type' => GozaFireUsageType::Fire->value,
+        ]);
+        $m1->gozaBoothAssignment()->create([
+            'goza_application_id' => $app->id,
+            'booth_units' => 1.0,
         ]);
 
         GozaDayCheckin::create([
@@ -207,20 +203,20 @@ class GozaReportsAndDashboardTest extends TestCase
 
     public function test_health_center_pdf_excludes_general_goods_booths_of_mixed_applications(): void
     {
-        $map = LayoutMap::where('timetable_id', $this->timetable->id)->firstOrFail();
-        $area = LayoutArea::firstOrFail();
+        $area = Area::firstOrFail();
         $app = GozaApplication::firstOrFail();
 
-        LayoutItem::create([
-            'layout_map_id' => $map->id,
-            'layout_area_id' => $area->id,
-            'item_type' => LayoutItemType::Booth,
+        $m2 = BoothFacilityMaster::create([
+            'timetable_id' => $this->timetable->id,
+            'area_id' => $area->id,
             'code' => 'A02',
             'vendor_id' => $app->vendor_id,
-            'goza_application_id' => $app->id,
-            'status' => LayoutItemStatus::Confirmed,
-            'category' => BoothCategory::GozaGeneralGoods->value,
+            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
             'booth_type' => BoothType::Tent->value,
+        ]);
+        $m2->gozaBoothAssignment()->create([
+            'goza_application_id' => $app->id,
+            'booth_units' => 1.0,
         ]);
 
         $viewData = app(DownloadGozaHealthCenterPdfAction::class)->buildViewData($this->timetable, true);

@@ -2,26 +2,22 @@
 
 namespace Tests\Unit\Presenters;
 
-use App\Enums\BoothCategory;
+use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
-use App\Enums\FacilityType;
 use App\Enums\LaneRequestStatus;
 use App\Enums\LaneRequestType;
-use App\Enums\LayoutItemStatus;
-use App\Enums\LayoutItemType;
 use App\Enums\LogisticsDayPhase;
 use App\Enums\LogisticsOperationStatus;
 use App\Enums\LogisticsOperationType;
 use App\Enums\LogisticsOperatorType;
 use App\Enums\TimetableStatus;
 use App\Enums\UserRole;
+use App\Models\Area;
+use App\Models\BoothFacilityMaster;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\Lane;
 use App\Models\LaneRequest;
-use App\Models\LayoutArea;
-use App\Models\LayoutItem;
-use App\Models\LayoutMap;
 use App\Models\Location;
 use App\Models\LocationSchedule;
 use App\Models\LocationType;
@@ -229,57 +225,45 @@ class ModelPresentersTest extends TestCase
         $this->assertSame(route('site-base-maps.update', $baseMap), $baseMapPayload['update_url']);
 
         $location = Location::factory()->create(['name' => '北川駐車場']);
-        $area = LayoutArea::factory()->create(['name' => '北川エリア', 'location_id' => $location->id]);
+        $area = Area::factory()->create(['name' => '北川エリア', 'location_id' => $location->id]);
         $area->load('location.type');
         $areaPayload = $area->presenter()->toModalPayload();
         $this->assertSame('北川駐車場', $areaPayload['location_name']);
-        $this->assertSame(route('layout-areas.update', $area), $areaPayload['update_url']);
+        $this->assertSame(route('areas.update', $area), $areaPayload['update_url']);
 
-        $user = User::factory()->create();
         $timetable = Timetable::factory()->create();
-        $map = LayoutMap::create([
-            'timetable_id' => $timetable->id,
-            'name' => 'テスト配置図',
-            'version_tag' => 'v1',
-            'created_by' => $user->id,
-        ]);
         $vendor = Vendor::create(['name' => '宿場商店', 'contact_person' => '田中', 'contact' => '090-0000-0000']);
 
-        $boothCategory = BoothCategory::cases()[0];
+        $boothCategory = BoothFacilityCategory::GozaGeneralGoods;
         $boothType = BoothType::cases()[0];
-        $facilityType = FacilityType::cases()[0];
-        $status = LayoutItemStatus::cases()[0];
+        $facilityCategory = BoothFacilityCategory::WaterSupply;
 
-        $boothItem = LayoutItem::create([
-            'layout_map_id' => $map->id,
-            'layout_area_id' => $area->id,
-            'item_type' => LayoutItemType::Booth->value,
+        $boothMaster = BoothFacilityMaster::create([
+            'timetable_id' => $timetable->id,
+            'area_id' => $area->id,
             'code' => 'B-01',
             'name' => null,
-            'status' => $status->value,
             'category' => $boothCategory->value,
             'booth_type' => $boothType->value,
             'vendor_id' => $vendor->id,
         ]);
-        $boothItem->load(['vendor', 'area']);
+        $boothMaster->load(['vendor', 'area']);
 
-        $this->assertSame('宿場商店', $boothItem->presenter()->displayName());
-        $this->assertSame($boothCategory->label(), $boothItem->presenter()->typeLabel());
-        $this->assertSame($status->badgeClasses(), $boothItem->presenter()->statusBadgeClass());
+        $this->assertSame('宿場商店', $boothMaster->presenter()->displayName());
+        $this->assertSame($boothCategory->label(), $boothMaster->presenter()->categoryLabel());
+        $this->assertSame($boothCategory->badgeClasses(), $boothMaster->presenter()->categoryBadgeClasses());
 
-        $facilityItem = LayoutItem::create([
-            'layout_map_id' => $map->id,
-            'layout_area_id' => $area->id,
-            'item_type' => LayoutItemType::Facility->value,
+        $facilityMaster = BoothFacilityMaster::create([
+            'timetable_id' => $timetable->id,
+            'area_id' => $area->id,
             'code' => 'F-01',
             'name' => '給水所',
-            'status' => $status->value,
-            'category' => $facilityType->value,
+            'category' => $facilityCategory->value,
         ]);
-        $this->assertSame('給水所', $facilityItem->presenter()->displayName());
-        $this->assertSame($facilityType->label(), $facilityItem->presenter()->typeLabel());
+        $this->assertSame('給水所', $facilityMaster->presenter()->displayName());
+        $this->assertSame($facilityCategory->label(), $facilityMaster->presenter()->categoryLabel());
 
-        $vendor->load('items.area', 'items.vendor');
+        $vendor->load('boothFacilityMasters.area', 'boothFacilityMasters.vendor');
         $boothsList = $vendor->presenter()->boothsDetailList();
         $this->assertCount(1, $boothsList);
         $this->assertSame('B-01', $boothsList[0]['code']);

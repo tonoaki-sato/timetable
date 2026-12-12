@@ -59,7 +59,7 @@ return new class extends Migration
             $table->foreignId('visitor_map_id')->constrained('visitor_maps')->cascadeOnDelete();
             $table->foreignId('visitor_map_category_id')->nullable()->constrained('visitor_map_categories')->nullOnDelete();
             $table->string('map_section', 20)->default('north');
-            $table->foreignId('layout_item_id')->nullable()->constrained('layout_items')->nullOnDelete();
+            $table->foreignId('booth_facility_master_id')->nullable()->constrained('booth_facility_masters')->nullOnDelete();
             $table->foreignId('site_map_placement_id')->nullable()->constrained('site_map_placements')->nullOnDelete();
             $table->integer('pin_number')->default(1);
             $table->string('booth_code', 40)->nullable();
@@ -86,7 +86,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('visitor_map_id')->constrained('visitor_maps')->cascadeOnDelete();
             $table->string('map_section', 20)->default('north');
-            $table->foreignId('layout_item_id')->nullable()->constrained('layout_items')->nullOnDelete();
+            $table->foreignId('booth_facility_master_id')->nullable()->constrained('booth_facility_masters')->nullOnDelete();
             $table->foreignId('site_map_placement_id')->nullable()->constrained('site_map_placements')->nullOnDelete();
             $table->string('facility_kind', 30);
             $table->string('label', 80)->nullable();

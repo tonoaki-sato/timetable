@@ -201,12 +201,12 @@
                                                 <div class="space-y-2">
                                                     <div class="space-y-0.5">
                                                         <div class="px-2 py-1 text-[10px] font-bold text-emerald-700 uppercase tracking-wider bg-emerald-50 rounded-lg">
-                                                            🗺️ 配置・図面
+                                                            🗂️ マスター・図面
                                                         </div>
-                                                        <a href="{{ route('timetables.layouts.index', $timetable) }}"
+                                                        <a href="{{ route('timetables.booth-facility-masters.index', $timetable) }}"
                                                             class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
-                                                            <span>🗺️</span>
-                                                            <span class="font-medium truncate">配置一覧・集計</span>
+                                                            <span>🗂️</span>
+                                                            <span class="font-medium truncate">ブース・設備マスター</span>
                                                         </a>
                                                         <a href="{{ route('timetables.site-maps.editor', $timetable) }}"
                                                             class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">

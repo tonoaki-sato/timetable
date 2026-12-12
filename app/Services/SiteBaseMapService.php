@@ -4,7 +4,8 @@ namespace App\Services;
 
 use App\Models\SiteBaseMap;
 use App\Repositories\Contracts\ConeMapRepositoryInterface;
-use App\Repositories\Contracts\SiteMapRepositoryInterface;
+use App\Repositories\Contracts\SiteBaseMapRepositoryInterface;
+use App\Repositories\Contracts\SiteMapPlacementRepositoryInterface;
 use App\Services\SiteBaseMap\SiteBaseMapAssetStorage;
 use DomainException;
 use Illuminate\Database\Eloquent\Collection;
@@ -15,8 +16,9 @@ use Throwable;
 class SiteBaseMapService
 {
     public function __construct(
-        protected SiteMapRepositoryInterface $repository,
+        protected SiteBaseMapRepositoryInterface $repository,
         protected SiteBaseMapAssetStorage $assetStorage,
+        protected SiteMapPlacementRepositoryInterface $placementRepository,
         protected ConeMapRepositoryInterface $coneMapRepository,
     ) {}
 
@@ -32,7 +34,7 @@ class SiteBaseMapService
     public function getIndexViewData(): array
     {
         return [
-            'baseMaps' => $this->repository->getAllBaseMapsWithCounts(),
+            'baseMaps' => $this->repository->getAllWithCounts(),
             'existingSvgPaths' => $this->assetStorage->scanMapAssetPaths('svg'),
             'existingPdfPaths' => $this->assetStorage->scanMapAssetPaths('pdf'),
         ];
@@ -73,7 +75,7 @@ class SiteBaseMapService
             }
 
             return DB::transaction(function () use ($data, $svgPath, $pdfPath, $viewbox): SiteBaseMap {
-                $hasAnyDefault = $this->repository->hasDefaultBaseMap();
+                $hasAnyDefault = $this->repository->hasDefault();
                 $isDefault = (bool) ($data['is_default'] ?? false) || ! $hasAnyDefault;
                 $isActive = $isDefault ? true : (bool) ($data['is_active'] ?? true);
 
@@ -81,7 +83,7 @@ class SiteBaseMapService
                     $this->repository->clearDefaultFlagExcept();
                 }
 
-                return $this->repository->createBaseMap([
+                return $this->repository->create([
                     'name' => (string) $data['name'],
                     'cad_version' => (string) $data['cad_version'],
                     'paper_size' => (string) $data['paper_size'],
@@ -167,17 +169,17 @@ class SiteBaseMapService
                     $wantActive = true;
                     $this->repository->clearDefaultFlagExcept($siteBaseMap->id);
                 } elseif ($siteBaseMap->is_default && (! $wantDefault || ! $wantActive)) {
-                    $fallback = $this->repository->findFallbackActiveBaseMap($siteBaseMap->id);
+                    $fallback = $this->repository->findFallbackActive($siteBaseMap->id);
 
                     if (! $fallback) {
                         throw new DomainException('他に有効な白地図が存在しないため、デフォルト白地図を無効化または解除できません。');
                     }
 
-                    $this->repository->updateBaseMap($fallback, ['is_default' => true]);
+                    $this->repository->update($fallback, ['is_default' => true]);
                     $wantDefault = false;
                 }
 
-                return $this->repository->updateBaseMap($siteBaseMap, [
+                return $this->repository->update($siteBaseMap, [
                     'name' => (string) ($data['name'] ?? $siteBaseMap->name),
                     'cad_version' => (string) ($data['cad_version'] ?? $siteBaseMap->cad_version),
                     'paper_size' => (string) ($data['paper_size'] ?? $siteBaseMap->paper_size),
@@ -216,8 +218,8 @@ class SiteBaseMapService
         }
 
         if (
-            $this->repository->countTimetablesUsingBaseMap($siteBaseMap) > 0
-            || $this->repository->countPlacementsUsingBaseMap($siteBaseMap) > 0
+            $this->repository->countTimetablesUsing($siteBaseMap) > 0
+            || $this->placementRepository->countUsingBaseMap($siteBaseMap) > 0
             || $this->coneMapRepository->countItemsUsingBaseMap($siteBaseMap) > 0
         ) {
             throw new DomainException('この白地図は運行日程または配置データで使用中のため削除できません。');
@@ -226,7 +228,7 @@ class SiteBaseMapService
         $svgPath = (string) $siteBaseMap->svg_path;
         $pdfPath = $siteBaseMap->pdf_path ? (string) $siteBaseMap->pdf_path : null;
 
-        $this->repository->deleteBaseMap($siteBaseMap);
+        $this->repository->delete($siteBaseMap);
 
         $this->assetStorage->deleteCustomAssetIfUnused($svgPath);
         if ($pdfPath !== null) {

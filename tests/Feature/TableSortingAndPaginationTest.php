@@ -2,14 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Enums\BoothCategory;
+use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
-use App\Enums\LayoutItemStatus;
-use App\Enums\LayoutItemType;
+use App\Models\Area;
+use App\Models\BoothFacilityMaster;
 use App\Models\Equipment;
-use App\Models\LayoutArea;
-use App\Models\LayoutItem;
-use App\Models\LayoutMap;
 use App\Models\Schedule;
 use App\Models\Staff;
 use App\Models\Timetable;
@@ -131,47 +128,35 @@ class TableSortingAndPaginationTest extends TestCase
     }
 
     /**
-     * 屋台・設備配置一覧で列ソートおよび表示件数切替が機能すること
+     * ブース・設備マスター一覧で列ソートおよび表示件数切替が機能すること
      */
-    public function test_booths_index_supports_sorting_and_per_page(): void
+    public function test_booth_facility_masters_index_supports_sorting_and_per_page(): void
     {
         $timetable = Timetable::factory()->create(['created_by' => $this->admin->id]);
-        $map = LayoutMap::create([
-            'timetable_id' => $timetable->id,
-            'name' => '会場配置図',
-            'version_tag' => 'v1.0',
-            'created_by' => $this->admin->id,
-        ]);
-        $area = LayoutArea::create([
+        $area = Area::create([
             'name' => 'メイン通りA列',
             'display_order' => 10,
             'is_active' => true,
         ]);
 
-        LayoutItem::create([
-            'layout_map_id' => $map->id,
-            'layout_area_id' => $area->id,
-            'item_type' => LayoutItemType::Booth,
+        BoothFacilityMaster::create([
+            'timetable_id' => $timetable->id,
+            'area_id' => $area->id,
             'code' => 'A01',
             'name' => '早番ブース',
-            'category' => BoothCategory::GozaCookedFood->value,
+            'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
             'booth_type' => BoothType::Tent->value,
-            'status' => LayoutItemStatus::Confirmed,
-            'display_order' => 1,
         ]);
-        LayoutItem::create([
-            'layout_map_id' => $map->id,
-            'layout_area_id' => $area->id,
-            'item_type' => LayoutItemType::Booth,
+        BoothFacilityMaster::create([
+            'timetable_id' => $timetable->id,
+            'area_id' => $area->id,
             'code' => 'Z99',
             'name' => '遅番ブース',
-            'category' => BoothCategory::GozaCookedFood->value,
+            'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
             'booth_type' => BoothType::Tent->value,
-            'status' => LayoutItemStatus::Confirmed,
-            'display_order' => 2,
         ]);
 
-        $res = $this->actingAs($this->admin)->get(route('timetables.layouts.index', [
+        $res = $this->actingAs($this->admin)->get(route('timetables.booth-facility-masters.index', [
             'timetable' => $timetable,
             'sort' => 'code',
             'direction' => 'desc',
@@ -179,6 +164,6 @@ class TableSortingAndPaginationTest extends TestCase
         ]));
         $res->assertStatus(200);
         $res->assertSeeInOrder(['Z99', 'A01']);
-        $this->assertSame(25, $res->viewData('items')->perPage());
+        $this->assertSame(25, $res->viewData('masters')->perPage());
     }
 }

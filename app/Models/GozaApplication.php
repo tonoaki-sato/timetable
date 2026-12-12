@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 #[Fillable([
     'festival_edition_id',
@@ -148,9 +149,21 @@ class GozaApplication extends Model
         return $this->hasMany(GozaApplicationEquipment::class, 'goza_application_id')->orderBy('id');
     }
 
-    public function layoutItems(): HasMany
+    public function boothAssignments(): HasMany
     {
-        return $this->hasMany(LayoutItem::class, 'goza_application_id')->orderBy('code');
+        return $this->hasMany(GozaBoothAssignment::class, 'goza_application_id')->orderBy('id');
+    }
+
+    public function boothFacilityMasters(): HasManyThrough
+    {
+        return $this->hasManyThrough(
+            BoothFacilityMaster::class,
+            GozaBoothAssignment::class,
+            'goza_application_id',
+            'id',
+            'id',
+            'booth_facility_master_id'
+        )->orderBy('code');
     }
 
     public function dayCheckins(): HasMany

@@ -4,7 +4,7 @@ import { createConeMapHistory } from './cone-map-editor/history.js';
 import { createConeMapInspector } from './cone-map-editor/inspector.js';
 import { createConeMapInteractions } from './cone-map-editor/interactions.js';
 import { createConeMapRenderer } from './cone-map-editor/svg-renderer.js';
-import { loadSvgMap } from './cone-map-editor/viewport.js';
+import { loadSvgMap } from './shared/svg-map-viewport.js';
 
 /**
  * カラーコーン・バリケード配置エディタ (Cone Map Editor)

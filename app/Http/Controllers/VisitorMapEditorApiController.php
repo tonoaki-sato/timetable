@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\VisitorMap\SyncVisitorMapFromSiteLayoutAction;
+use App\Actions\VisitorMap\SyncVisitorMapFromBoothFacilityMastersAction;
 use App\DTOs\VisitorMap\VisitorMapEditorDataDTO;
 use App\Enums\VisitorMap\VisitorMapSection;
 use App\Http\Requests\VisitorMap\AutoAlignVisitorMapRequest;
@@ -63,8 +63,11 @@ class VisitorMapEditorApiController extends Controller
         ]);
     }
 
-    public function syncApply(SyncVisitorMapRequest $request, VisitorMap $visitorMap, SyncVisitorMapFromSiteLayoutAction $action): JsonResponse
-    {
+    public function syncApply(
+        SyncVisitorMapRequest $request,
+        VisitorMap $visitorMap,
+        SyncVisitorMapFromBoothFacilityMastersAction $action,
+    ): JsonResponse {
         $this->authorize('update', $visitorMap);
 
         $validated = $request->validated();

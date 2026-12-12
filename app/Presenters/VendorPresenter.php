@@ -2,7 +2,7 @@
 
 namespace App\Presenters;
 
-use App\Models\LayoutItem;
+use App\Models\BoothFacilityMaster;
 use App\Models\Vendor;
 use App\Models\VendorEvaluation;
 use App\Models\VendorRelation;
@@ -19,16 +19,17 @@ class VendorPresenter
     }
 
     /**
-     * 詳細モーダル表示用のブース情報配列を取得（site_layouts.booths 用）
+     * 詳細モーダル表示用のブース情報配列を取得
      *
      * @return array<int, array<string, mixed>>
      */
     public function boothsDetailList(): array
     {
-        return $this->vendor->items->map(function (LayoutItem $booth): array {
-            $categoryLabel = $booth->boothCategory()?->label() ?? '';
-            $categoryBadge = $booth->boothCategory()?->badgeClasses() ?? 'bg-slate-100 text-slate-700 border-slate-300';
-            $typeLabel = $booth->boothType()?->label() ?? '';
+        return $this->vendor->boothFacilityMasters->map(function (BoothFacilityMaster $booth): array {
+            $categoryEnum = $booth->categoryEnum();
+            $categoryLabel = $categoryEnum?->label() ?? '';
+            $categoryBadge = $categoryEnum?->badgeClasses() ?? 'bg-slate-100 text-slate-700 border-slate-300';
+            $typeLabel = $booth->boothTypeEnum()?->label() ?? '';
 
             return [
                 'id' => $booth->id,
@@ -38,9 +39,6 @@ class VendorPresenter
                 'category_label' => $categoryLabel,
                 'category_badge' => $categoryBadge,
                 'type_label' => $typeLabel,
-                'status_label' => $booth->status?->label() ?? '確定',
-                'status_icon' => $booth->status?->icon() ?? '🟢',
-                'status_badge' => $booth->status?->badgeClasses() ?? 'bg-emerald-50 text-emerald-700 border-emerald-300',
                 'notes' => $booth->notes ?? '',
             ];
         })->values()->all();

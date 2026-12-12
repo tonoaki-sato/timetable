@@ -23,7 +23,7 @@ class VisitorMapSpotFactory extends Factory
             'visitor_map_id' => VisitorMap::factory(),
             'visitor_map_category_id' => null,
             'map_section' => VisitorMapSection::North,
-            'layout_item_id' => null,
+            'booth_facility_master_id' => null,
             'site_map_placement_id' => null,
             'pin_number' => $this->faker->numberBetween(1, 80),
             'booth_code' => 'A'.$this->faker->numberBetween(1, 51),

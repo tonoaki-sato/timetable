@@ -2,10 +2,10 @@
 
 namespace App\Services\SiteMapPdf;
 
-use App\Models\SiteMapIconDefinition;
+use App\Enums\SiteMapShape;
+use App\Models\SiteBaseMap;
 use App\Models\SiteMapPlacement;
 use Dompdf\Adapter\CPDF;
-use Illuminate\Support\Collection as SupportCollection;
 
 class PlacementSymbolRenderer
 {
@@ -15,13 +15,13 @@ class PlacementSymbolRenderer
     ) {}
 
     /**
-     * 給水設備の半径20m（138pt）衛生チェック円・円弧を描画
+     * 給水設備の半径20m衛生チェック円・円弧を描画（白地図縮尺に応じて動的に半径を算出）
      */
-    public function drawWaterHygieneCircle(CPDF $canvas, SiteMapPlacement $placement): void
+    public function drawWaterHygieneCircle(CPDF $canvas, SiteMapPlacement $placement, ?SiteBaseMap $siteBaseMap = null): void
     {
         $cx = (float) $placement->pos_x + (float) $placement->width / 2;
         $cy = (float) $placement->pos_y + (float) $placement->height / 2;
-        $radius = 138.0;
+        $radius = max(0.1, (float) ($siteBaseMap?->scale_ratio ?? 6.90)) * 20.0;
         $blue = $this->svgParser->colorThemeToRgb('blue');
 
         $startDeg = (int) $placement->arc_start_angle;
@@ -49,22 +49,20 @@ class PlacementSymbolRenderer
     }
 
     /**
-     * 配置オブジェクトをCADベクター図形または画像シンボルとして描画
-     *
-     * @param  SupportCollection<string, SiteMapIconDefinition>|null  $iconDefs
+     * 配置オブジェクトをCADベクター図形として描画
      */
     public function drawPlacementNode(
         CPDF $canvas,
         string $font,
-        SiteMapPlacement $placement,
-        ?SupportCollection $iconDefs = null
+        SiteMapPlacement $placement
     ): void {
         $x = (float) $placement->pos_x;
         $y = (float) $placement->pos_y;
         $w = (float) $placement->width;
         $h = (float) $placement->height;
         $rot = (int) $placement->rotation;
-        $rgb = $this->svgParser->colorThemeToRgb((string) $placement->color_theme);
+        $presenter = $placement->presenter();
+        $rgb = $this->svgParser->colorThemeToRgb($presenter->colorTheme());
 
         $canvas->save();
         if ($rot !== 0) {
@@ -73,33 +71,20 @@ class PlacementSymbolRenderer
             $canvas->rotate($rot, $cx, $cy);
         }
 
-        $shape = $placement->shape_type;
-        $iconDef = $iconDefs?->get($shape);
+        $shape = $presenter->effectiveShape();
 
-        if ($iconDef && $iconDef->render_style === 'image' && $iconDef->icon_asset_path) {
-            $fullPath = public_path($iconDef->icon_asset_path);
-            if (file_exists($fullPath)) {
-                $canvas->image($fullPath, $x, $y, $w, $h);
-            } else {
-                $canvas->rectangle($x, $y, $w, $h, $rgb, 0.5);
-            }
-            if (! empty(trim($placement->display_text))) {
-                $this->textRenderer->drawCenteredTextWithMask($canvas, $font, $placement, $x, $y, $w, $h, $rgb);
-            }
-        } elseif ($shape === 'water_supply') {
+        if ($shape === SiteMapShape::WaterSupply) {
             $this->drawWaterSupplySymbol($canvas, $x, $y, $w, $h);
-        } elseif ($shape === 'toilet_paid') {
+        } elseif ($shape === SiteMapShape::ToiletPaid) {
             $this->drawToiletSymbol($canvas, $x, $y, $w, $h, true);
-        } elseif ($shape === 'toilet_free') {
+        } elseif ($shape === SiteMapShape::ToiletFree) {
             $this->drawToiletSymbol($canvas, $x, $y, $w, $h, false);
-        } elseif ($shape === 'nursing_room') {
+        } elseif ($shape === SiteMapShape::NursingRoom) {
             $this->drawNursingRoomSymbol($canvas, $x, $y, $w, $h);
-        } elseif ($shape === 'area_note') {
-            $this->drawAreaNoteSymbol($canvas, $font, $placement, $x, $y, $w, $h, $rgb);
-        } elseif ($shape === 'free_area') {
+        } elseif ($shape === SiteMapShape::FreeArea) {
             $this->drawHatchRect($canvas, $x, $y, $w, $h, $rgb, 0.42);
             $this->textRenderer->drawCenteredTextWithMask($canvas, $font, $placement, $x, $y, $w, $h, $rgb);
-        } elseif ($shape === 'kitchen_car') {
+        } elseif ($shape === SiteMapShape::KitchenCar) {
             $this->drawKitchenCarSymbol($canvas, $x, $y, $w, $h, $rgb);
             $this->textRenderer->drawCenteredTextWithMask($canvas, $font, $placement, $x, $y, $w, $h, $rgb);
         } else {
@@ -464,30 +449,6 @@ class PlacementSymbolRenderer
         $canvas->line($sx1, $sy1, $sx2, $sy2, $rgb, $sw, [], 'round');
         $canvas->circle($sx1, $sy1, $sw / 2, $rgb, null, [], true);
         $canvas->circle($sx2, $sy2, $sw / 2, $rgb, null, [], true);
-    }
-
-    /**
-     * エリア注記テキスト記号
-     *
-     * @param  array{float, float, float}  $rgb
-     */
-    protected function drawAreaNoteSymbol(
-        CPDF $canvas,
-        string $font,
-        SiteMapPlacement $placement,
-        float $x,
-        float $y,
-        float $w,
-        float $h,
-        array $rgb
-    ): void {
-        $lines = explode("\n", (string) $placement->display_text);
-        $fontSize = $placement->font_size ? (float) $placement->font_size : 6.2;
-        $lineH = $fontSize * 1.25;
-        $canvas->filled_rectangle($x, $y, $w, max($h, count($lines) * $lineH), [1.0, 1.0, 1.0]);
-        foreach ($lines as $idx => $line) {
-            $this->textRenderer->drawMixedText($canvas, $x + 1.0, $y + $idx * $lineH, $line, $font, $fontSize, $rgb);
-        }
     }
 
     /**

@@ -46,4 +46,16 @@ interface GozaApplicationRepositoryInterface
     public function update(GozaApplication $application, array $data): GozaApplication;
 
     public function delete(GozaApplication $application): bool;
+
+    /**
+     * 指定開催回の承認済み申込一覧（セレクト表示・割当用）を取得
+     *
+     * @return Collection<int, GozaApplication>
+     */
+    public function getApprovedForEditionForSelect(int $festivalEditionId): Collection;
+
+    /**
+     * 指定開催回・運行日でまだブース・設備マスターに割り当てられていない承認済み申込件数を取得
+     */
+    public function countUnassignedApprovedForTimetable(int $timetableId, int $festivalEditionId): int;
 }

@@ -2,22 +2,22 @@
 
 namespace App\Http\Requests;
 
-use App\Models\LayoutItem;
-use App\Models\SiteBaseMap;
-use App\Models\SiteMapIconDefinition;
+use App\Enums\SiteMapShape;
+use App\Models\BoothFacilityMaster;
 use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
-use App\Services\SiteMap\SiteMapPlacementResolver;
-use App\Services\SiteMapService;
+use App\Repositories\Contracts\SiteBaseMapRepositoryInterface;
+use App\Repositories\Contracts\SiteMapPlacementRepositoryInterface;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class StoreSiteMapPlacementRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('create', SiteBaseMap::class) ?? false;
+        return $this->user()?->can('create', SiteMapPlacement::class) ?? false;
     }
 
     /**
@@ -26,10 +26,10 @@ class StoreSiteMapPlacementRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'shape_type' => ['required_without:layout_item_id', 'nullable', 'string', 'max:50'],
-            'display_text' => ['nullable', 'string', 'max:255'],
+            'booth_facility_master_id' => ['required', 'integer', 'exists:booth_facility_masters,id'],
+            'shape' => ['nullable', Rule::enum(SiteMapShape::class)],
+            'label_override' => ['nullable', 'string', 'max:120'],
             'font_size' => ['nullable', 'numeric', 'min:2', 'max:36'],
-            'color_theme' => ['nullable', 'string', 'max:30'],
             'pos_x' => ['required', 'numeric'],
             'pos_y' => ['required', 'numeric'],
             'width' => ['nullable', 'numeric', 'min:1'],
@@ -39,15 +39,9 @@ class StoreSiteMapPlacementRequest extends FormRequest
             'show_hygiene_circle' => ['nullable', 'boolean'],
             'arc_start_angle' => ['nullable', 'integer'],
             'arc_end_angle' => ['nullable', 'integer'],
-            'z_index' => ['nullable', 'integer'],
-            'layout_item_id' => ['nullable', 'integer', 'exists:layout_items,id'],
-            'notes' => ['nullable', 'string', 'max:1000'],
         ];
     }
 
-    /**
-     * Configure the validator instance.
-     */
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
@@ -56,42 +50,25 @@ class StoreSiteMapPlacementRequest extends FormRequest
             }
 
             $timetable = $this->route('timetable');
-            if (! $timetable instanceof Timetable) {
+            $masterId = $this->input('booth_facility_master_id');
+
+            if (! $timetable instanceof Timetable || $masterId === null) {
                 return;
             }
 
-            $layoutItemId = $this->input('layout_item_id');
-            if (! empty($layoutItemId)) {
-                $item = LayoutItem::with('layoutMap')->find((int) $layoutItemId);
-                if (! $item || $item->layoutMap?->timetable_id !== $timetable->id) {
-                    $validator->errors()->add('layout_item_id', '指定された配置台帳アイテムはこの運行日に属していません。');
-
-                    return;
-                }
-
-                $activeBaseMap = app(SiteMapService::class)->getActiveBaseMap($timetable);
-                $alreadyPlaced = SiteMapPlacement::query()
-                    ->where('timetable_id', $timetable->id)
-                    ->where('site_base_map_id', $activeBaseMap->id)
-                    ->where('layout_item_id', $item->id)
-                    ->exists();
-
-                if ($alreadyPlaced) {
-                    $validator->errors()->add('layout_item_id', "「{$item->code}」は既にこの白地図へ配置済みです。");
-                }
+            $master = BoothFacilityMaster::find((int) $masterId);
+            if ($master === null || (int) $master->timetable_id !== (int) $timetable->id) {
+                $validator->errors()->add('booth_facility_master_id', '指定されたブース・設備マスターはこの運行日に属していません。');
 
                 return;
             }
 
-            $shapeType = (string) $this->input('shape_type', '');
-            $iconDef = SiteMapIconDefinition::where('icon_key', $shapeType)->first();
-            $resolver = app(SiteMapPlacementResolver::class);
+            $baseMap = app(SiteBaseMapRepositoryInterface::class)->resolveForTimetable($timetable);
+            $exists = app(SiteMapPlacementRepositoryInterface::class)
+                ->existsForBaseMapAndMaster((int) $baseMap->id, (int) $master->id);
 
-            if (! $resolver->isAuxiliaryShape($shapeType, $iconDef)) {
-                $validator->errors()->add(
-                    'shape_type',
-                    'ブースや設備は配置台帳から登録・配置してください（図面上に直接置けるのは注記・フリーエリア・カスタム画像のみです）。'
-                );
+            if ($exists) {
+                $validator->errors()->add('booth_facility_master_id', "「{$master->code}」は既に現在の白地図へ配置済みです。");
             }
         });
     }

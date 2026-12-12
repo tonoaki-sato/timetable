@@ -9,7 +9,7 @@ readonly class CloneTimetableOptionsDTO
         public bool $copyLanes = true,
         public bool $copyLaneStaff = true,
         public bool $copyTasks = true,
-        public bool $copySiteLayouts = true,
+        public bool $copyBoothFacilityMasters = true,
     ) {}
 
     /**
@@ -28,7 +28,7 @@ readonly class CloneTimetableOptionsDTO
             copyLanes: $copyLanes,
             copyLaneStaff: $copyLaneStaff,
             copyTasks: $copyTasks,
-            copySiteLayouts: (bool) ($validated['copy_site_layouts'] ?? true),
+            copyBoothFacilityMasters: (bool) ($validated['copy_booth_facility_masters'] ?? true),
         );
     }
 }

@@ -2,12 +2,11 @@
 
 namespace App\Repositories\Contracts;
 
+use App\Models\BoothFacilityMaster;
 use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
 use App\Models\ConeMapCallout;
 use App\Models\ConeMapCone;
-use App\Models\LayoutItem;
-use App\Models\LayoutMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
@@ -51,25 +50,18 @@ interface TimetableCloneRepositoryInterface
     public function createTimetableTask(array $attributes): TimetableTask;
 
     /**
-     * 複製元の現場配置図面一覧をアイテム付きで取得
+     * 複製元のブース・設備マスター一覧（資機材・ござ市割当付き）を取得
      *
-     * @return Collection<int, LayoutMap>
+     * @return Collection<int, BoothFacilityMaster>
      */
-    public function getLayoutMapsWithItems(int $timetableId): Collection;
+    public function getBoothFacilityMasters(int $timetableId): Collection;
 
     /**
-     * 複製先の現場配置図面を作成
+     * 複製先のブース・設備マスターを作成
      *
      * @param  array<string, mixed>  $attributes
      */
-    public function createLayoutMap(array $attributes): LayoutMap;
-
-    /**
-     * 複製先の配置アイテムを作成
-     *
-     * @param  array<string, mixed>  $attributes
-     */
-    public function createLayoutItem(array $attributes): LayoutItem;
+    public function createBoothFacilityMaster(array $attributes): BoothFacilityMaster;
 
     /**
      * タイムテーブルの使用白地図マスターIDを更新
@@ -81,7 +73,7 @@ interface TimetableCloneRepositoryInterface
      *
      * @return Collection<int, SiteMapPlacement>
      */
-    public function getSiteMapPlacements(int $timetableId): Collection;
+    public function getSiteMapPlacements(int $timetableId, ?int $siteBaseMapId = null): Collection;
 
     /**
      * 白地図配置オブジェクト配列をチャンク単位で一括挿入

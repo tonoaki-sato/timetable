@@ -1,0 +1,272 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\SiteMapShape;
+use App\Models\BoothFacilityMaster;
+use App\Models\SiteMapPlacement;
+use App\Models\Timetable;
+use App\Presenters\BoothFacilityMasterPresenter;
+use App\Repositories\Contracts\BoothFacilityMasterRepositoryInterface;
+use App\Repositories\Contracts\SiteBaseMapRepositoryInterface;
+use App\Repositories\Contracts\SiteMapPlacementRepositoryInterface;
+use DomainException;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
+
+class SiteMapPlacementService
+{
+    public function __construct(
+        protected SiteBaseMapRepositoryInterface $siteBaseMapRepository,
+        protected SiteMapPlacementRepositoryInterface $placementRepository,
+        protected BoothFacilityMasterRepositoryInterface $masterRepository,
+    ) {}
+
+    /**
+     * 配置オブジェクト一覧（APIレスポンス形式）を取得
+     *
+     * @return array{site_base_map_id: int, placements: list<array<string, mixed>>}
+     */
+    public function getPlacements(Timetable $timetable): array
+    {
+        $siteBaseMap = $this->siteBaseMapRepository->resolveForTimetable($timetable);
+        $placements = $this->placementRepository->getForTimetableAndBaseMap($timetable, $siteBaseMap);
+
+        return [
+            'site_base_map_id' => (int) $siteBaseMap->id,
+            'placements' => $placements
+                ->map(static fn (SiteMapPlacement $p): array => $p->presenter()->toApiArray())
+                ->values()
+                ->all(),
+        ];
+    }
+
+    /**
+     * 主テーブル（BoothFacilityMaster）を白地図上へ新規配置
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function place(Timetable $timetable, array $data): SiteMapPlacement
+    {
+        $siteBaseMap = $this->siteBaseMapRepository->resolveForTimetable($timetable);
+        $masterId = (int) $data['booth_facility_master_id'];
+        $master = $this->masterRepository->findWithRelations($masterId);
+
+        if (! $master instanceof BoothFacilityMaster || (int) $master->timetable_id !== (int) $timetable->id) {
+            throw new DomainException('指定されたブース・設備マスターはこの運行日に存在しません。');
+        }
+
+        if ($this->placementRepository->existsForBaseMapAndMaster((int) $siteBaseMap->id, (int) $master->id)) {
+            throw new DomainException('このブース・設備マスターは既に現在の白地図に配置されています。');
+        }
+
+        $category = $master->categoryEnum();
+        $isPictogram = $category?->isPictogramSymbol() ?? false;
+        $isTextLocked = $isPictogram
+            || ($master->isBooth() && BoothFacilityMasterPresenter::isStreetBoothCode((string) $master->code));
+
+        $shape = $isPictogram
+            ? $category->defaultShape($master->boothTypeEnum())
+            : (isset($data['shape']) && $data['shape'] !== ''
+                ? SiteMapShape::from((string) $data['shape'])
+                : ($category?->defaultShape($master->boothTypeEnum()) ?? SiteMapShape::BoothWithTent));
+
+        $width = isset($data['width']) ? (float) $data['width'] : $shape->defaultWidthPt();
+        $height = isset($data['height']) ? (float) $data['height'] : $shape->defaultHeightPt();
+        $rotation = $shape->isRotatable() ? (int) ($data['rotation'] ?? 0) : 0;
+        $labelOverride = ! $isTextLocked && isset($data['label_override']) && trim((string) $data['label_override']) !== ''
+            ? trim((string) $data['label_override'])
+            : null;
+
+        $placement = new SiteMapPlacement([
+            'site_base_map_id' => $siteBaseMap->id,
+            'booth_facility_master_id' => $master->id,
+            'shape' => $shape,
+            'label_override' => $labelOverride,
+            'font_size' => isset($data['font_size']) && $data['font_size'] !== '' ? (float) $data['font_size'] : null,
+            'pos_x' => (float) ($data['pos_x'] ?? 0),
+            'pos_y' => (float) ($data['pos_y'] ?? 0),
+            'width' => $width,
+            'height' => $height,
+            'rotation' => $rotation,
+            'is_rotation_locked' => (bool) ($data['is_rotation_locked'] ?? false),
+            'show_hygiene_circle' => $shape->hasHygieneCircle()
+                ? (bool) ($data['show_hygiene_circle'] ?? true)
+                : false,
+            'arc_start_angle' => (int) ($data['arc_start_angle'] ?? 0),
+            'arc_end_angle' => (int) ($data['arc_end_angle'] ?? 360),
+        ]);
+
+        return $this->placementRepository->save($placement);
+    }
+
+    /**
+     * 配置オブジェクトの位置・サイズ・形状・ラベル上書きを更新
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function update(Timetable $timetable, SiteMapPlacement $placement, array $data): SiteMapPlacement
+    {
+        $placement->loadMissing([
+            'siteBaseMap',
+            'boothFacilityMaster.area',
+            'boothFacilityMaster.vendor',
+            'boothFacilityMaster.gozaBoothAssignment.gozaApplication.equipments.rentalItem.equipment',
+        ]);
+
+        if ((int) ($placement->boothFacilityMaster?->timetable_id ?? 0) !== (int) $timetable->id) {
+            throw new DomainException('指定された配置オブジェクトはこの運行日に属していません。');
+        }
+
+        $master = $placement->boothFacilityMaster;
+        $category = $master?->categoryEnum();
+        $isPictogram = $category?->isPictogramSymbol() ?? false;
+        $isTextLocked = $placement->presenter()->isDisplayTextLocked();
+
+        if (! $isPictogram && isset($data['shape']) && $data['shape'] !== '') {
+            $nextShape = SiteMapShape::from((string) $data['shape']);
+            if (! $nextShape->isPictogram()) {
+                $placement->shape = $nextShape;
+            }
+        } elseif ($isPictogram && $category !== null) {
+            $placement->shape = $category->defaultShape($master->boothTypeEnum());
+        }
+
+        if ($isTextLocked) {
+            $placement->label_override = null;
+        } elseif (array_key_exists('label_override', $data)) {
+            $trimmed = trim((string) ($data['label_override'] ?? ''));
+            $placement->label_override = $trimmed !== '' ? $trimmed : null;
+        }
+
+        if (array_key_exists('font_size', $data)) {
+            $placement->font_size = $data['font_size'] !== null && $data['font_size'] !== ''
+                ? (float) $data['font_size']
+                : null;
+        }
+
+        foreach (['pos_x', 'pos_y', 'width', 'height'] as $floatKey) {
+            if (array_key_exists($floatKey, $data) && $data[$floatKey] !== null) {
+                $placement->{$floatKey} = (float) $data[$floatKey];
+            }
+        }
+
+        $effectiveShape = $placement->presenter()->effectiveShape();
+        if (array_key_exists('rotation', $data) && $data['rotation'] !== null) {
+            $placement->rotation = $effectiveShape->isRotatable() ? (int) $data['rotation'] : 0;
+        } elseif (! $effectiveShape->isRotatable()) {
+            $placement->rotation = 0;
+        }
+
+        if (array_key_exists('is_rotation_locked', $data)) {
+            $placement->is_rotation_locked = (bool) $data['is_rotation_locked'];
+        }
+
+        if (array_key_exists('show_hygiene_circle', $data)) {
+            $placement->show_hygiene_circle = $effectiveShape->hasHygieneCircle() && (bool) $data['show_hygiene_circle'];
+        }
+
+        foreach (['arc_start_angle', 'arc_end_angle'] as $angleKey) {
+            if (array_key_exists($angleKey, $data) && $data[$angleKey] !== null) {
+                $placement->{$angleKey} = (int) $data[$angleKey];
+            }
+        }
+
+        return $this->placementRepository->save($placement);
+    }
+
+    /**
+     * 複数配置オブジェクトの幾何属性を一括更新
+     *
+     * @param  list<array<string, mixed>>  $items
+     * @return Collection<int, SiteMapPlacement>
+     */
+    public function bulkUpdate(Timetable $timetable, array $items): Collection
+    {
+        return DB::transaction(function () use ($timetable, $items): Collection {
+            $siteBaseMap = $this->siteBaseMapRepository->resolveForTimetable($timetable);
+            $ids = array_values(array_unique(array_filter(array_map(
+                static fn (array $item): int => (int) ($item['id'] ?? 0),
+                $items
+            ))));
+
+            if ($ids === []) {
+                return new Collection;
+            }
+
+            $placements = $this->placementRepository
+                ->findByIds($timetable, $siteBaseMap, $ids)
+                ->load([
+                    'siteBaseMap',
+                    'boothFacilityMaster.area',
+                    'boothFacilityMaster.vendor',
+                    'boothFacilityMaster.gozaBoothAssignment.gozaApplication.equipments.rentalItem.equipment',
+                ])
+                ->keyBy('id');
+
+            $updated = [];
+            foreach ($items as $item) {
+                $id = (int) ($item['id'] ?? 0);
+                /** @var SiteMapPlacement|null $placement */
+                $placement = $placements->get($id);
+                if ($placement === null) {
+                    continue;
+                }
+
+                $effectiveShape = $placement->presenter()->effectiveShape();
+
+                foreach (['pos_x', 'pos_y', 'width', 'height'] as $floatKey) {
+                    if (array_key_exists($floatKey, $item) && $item[$floatKey] !== null) {
+                        $placement->{$floatKey} = (float) $item[$floatKey];
+                    }
+                }
+
+                if (array_key_exists('rotation', $item) && $item['rotation'] !== null) {
+                    $placement->rotation = $effectiveShape->isRotatable() ? (int) $item['rotation'] : 0;
+                }
+
+                foreach (['is_rotation_locked', 'show_hygiene_circle'] as $boolKey) {
+                    if (array_key_exists($boolKey, $item)) {
+                        $placement->{$boolKey} = $boolKey === 'show_hygiene_circle'
+                            ? ($effectiveShape->hasHygieneCircle() && (bool) $item[$boolKey])
+                            : (bool) $item[$boolKey];
+                    }
+                }
+
+                foreach (['arc_start_angle', 'arc_end_angle'] as $angleKey) {
+                    if (array_key_exists($angleKey, $item) && $item[$angleKey] !== null) {
+                        $placement->{$angleKey} = (int) $item[$angleKey];
+                    }
+                }
+
+                $this->placementRepository->save($placement, false);
+                $updated[] = $placement;
+            }
+
+            return new Collection($updated);
+        });
+    }
+
+    /**
+     * 単一配置オブジェクトを削除
+     */
+    public function remove(Timetable $timetable, SiteMapPlacement $placement): void
+    {
+        $placement->loadMissing('boothFacilityMaster');
+
+        if ((int) ($placement->boothFacilityMaster?->timetable_id ?? 0) !== (int) $timetable->id) {
+            throw new DomainException('指定された配置オブジェクトはこの運行日に属していません。');
+        }
+
+        $this->placementRepository->delete($placement);
+    }
+
+    /**
+     * 現行白地図上の配置オブジェクトを全消去
+     */
+    public function clear(Timetable $timetable): void
+    {
+        $siteBaseMap = $this->siteBaseMapRepository->resolveForTimetable($timetable);
+        $this->placementRepository->clear($timetable, $siteBaseMap);
+    }
+}

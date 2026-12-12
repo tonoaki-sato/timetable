@@ -192,4 +192,29 @@ class GozaApplicationRepository implements GozaApplicationRepositoryInterface
             ->limit($limit)
             ->get();
     }
+
+    #[Override]
+    public function getApprovedForEditionForSelect(int $festivalEditionId): Collection
+    {
+        return GozaApplication::query()
+            ->with(['vendor', 'equipments.rentalItem.equipment'])
+            ->where('festival_edition_id', $festivalEditionId)
+            ->where('status', GozaApplicationStatus::Approved->value)
+            ->orderBy('application_code')
+            ->get();
+    }
+
+    #[Override]
+    public function countUnassignedApprovedForTimetable(int $timetableId, int $festivalEditionId): int
+    {
+        return GozaApplication::query()
+            ->where('festival_edition_id', $festivalEditionId)
+            ->where('status', GozaApplicationStatus::Approved->value)
+            ->whereDoesntHave('boothAssignments', function (Builder $q) use ($timetableId): void {
+                $q->whereHas('boothFacilityMaster', function (Builder $mq) use ($timetableId): void {
+                    $mq->where('timetable_id', $timetableId);
+                });
+            })
+            ->count();
+    }
 }

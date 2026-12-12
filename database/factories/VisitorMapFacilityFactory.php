@@ -23,7 +23,7 @@ class VisitorMapFacilityFactory extends Factory
         return [
             'visitor_map_id' => VisitorMap::factory(),
             'map_section' => VisitorMapSection::North,
-            'layout_item_id' => null,
+            'booth_facility_master_id' => null,
             'site_map_placement_id' => null,
             'facility_kind' => VisitorFacilityKind::Toilet,
             'label' => '仮設トイレ（無料）',

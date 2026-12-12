@@ -5,13 +5,14 @@ namespace Tests\Feature;
 use App\Actions\Staff\DownloadStaffCardsPdfAction;
 use App\Actions\Timetable\CloneTimetableAction;
 use App\DTOs\Timetable\CloneTimetableOptionsDTO;
+use App\Enums\BoothFacilityCategory;
+use App\Enums\SiteMapShape;
+use App\Models\Area;
+use App\Models\BoothFacilityMaster;
 use App\Models\Equipment;
 use App\Models\FeatureSetting;
 use App\Models\Lane;
 use App\Models\LaneRequest;
-use App\Models\LayoutArea;
-use App\Models\LayoutItem;
-use App\Models\LayoutMap;
 use App\Models\Location;
 use App\Models\LocationSchedule;
 use App\Models\LocationType;
@@ -23,7 +24,7 @@ use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
 use App\Models\User;
-use App\Repositories\Contracts\LayoutAreaRepositoryInterface;
+use App\Repositories\Contracts\AreaRepositoryInterface;
 use App\Repositories\Contracts\LocationRepositoryInterface;
 use App\Repositories\Contracts\TimetableLaneRepositoryInterface;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
@@ -33,7 +34,6 @@ use App\Services\SiteMapPdfExporterService;
 use App\Services\TimetableLaneDispatchService;
 use App\Support\NavigationCache;
 use App\View\Components\TimetableContextBar;
-use Database\Seeders\SiteMapIconDefinitionSeeder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -235,10 +235,10 @@ class Phase1PerformanceOptimizationTest extends TestCase
         $this->assertSame(1, $laneUpdateCount);
         $this->assertSame(10, $lane2->fresh()->display_order);
 
-        // LayoutAreaRepository::reorder も単一UPDATEで動作すること
-        $la1 = LayoutArea::factory()->create(['display_order' => 10]);
-        $la2 = LayoutArea::factory()->create(['display_order' => 20]);
-        $laRepo = app(LayoutAreaRepositoryInterface::class);
+        // AreaRepository::reorder も単一UPDATEで動作すること
+        $la1 = Area::factory()->create(['display_order' => 10]);
+        $la2 = Area::factory()->create(['display_order' => 20]);
+        $laRepo = app(AreaRepositoryInterface::class);
 
         DB::flushQueryLog();
         DB::enableQueryLog();
@@ -270,19 +270,18 @@ class Phase1PerformanceOptimizationTest extends TestCase
             'end_at' => '2026-10-17 17:00:00',
             'availability_status' => 'available',
         ]);
-        $layoutMap = LayoutMap::create(['timetable_id' => $timetable->id, 'name' => '配置図']);
-        $area = LayoutArea::create([
+        $area = Area::create([
             'location_id' => $loc->id,
             'name' => 'エリア1',
             'display_order' => 1,
             'is_active' => true,
         ]);
-        $layoutItem = LayoutItem::create([
-            'layout_map_id' => $layoutMap->id,
-            'layout_area_id' => $area->id,
-            'item_type' => 'booth',
+        $master = BoothFacilityMaster::create([
+            'timetable_id' => $timetable->id,
+            'area_id' => $area->id,
             'code' => 'A01',
-            'status' => 'confirmed',
+            'name' => '焼鳥出店',
+            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
         ]);
         $baseMap = SiteBaseMap::create([
             'name' => '白地図',
@@ -299,12 +298,10 @@ class Phase1PerformanceOptimizationTest extends TestCase
         ]);
         $timetable->update(['site_base_map_id' => $baseMap->id]);
         SiteMapPlacement::create([
-            'timetable_id' => $timetable->id,
             'site_base_map_id' => $baseMap->id,
-            'layout_item_id' => $layoutItem->id,
-            'shape_type' => 'booth_standard',
-            'display_text' => 'A01',
-            'meta_data' => ['note' => '角地', 'power' => true],
+            'booth_facility_master_id' => $master->id,
+            'shape' => SiteMapShape::BoothWithTent->value,
+            'label_override' => 'A01-別名',
         ]);
 
         $result = app(CloneTimetableAction::class)->execute(
@@ -320,13 +317,14 @@ class Phase1PerformanceOptimizationTest extends TestCase
                 copyLanes: true,
                 copyLaneStaff: true,
                 copyTasks: true,
-                copySiteLayouts: true,
+                copyBoothFacilityMasters: true,
             ),
             $user
         );
 
-        $clonedPlacement = SiteMapPlacement::where('timetable_id', $result['timetable']->id)->firstOrFail();
-        $this->assertSame(['note' => '角地', 'power' => true], $clonedPlacement->meta_data);
+        $clonedMaster = BoothFacilityMaster::where('timetable_id', $result['timetable']->id)->firstOrFail();
+        $clonedPlacement = SiteMapPlacement::where('booth_facility_master_id', $clonedMaster->id)->firstOrFail();
+        $this->assertSame('A01-別名', $clonedPlacement->label_override);
         $this->assertSame(1, $result['counts']['tasks']);
         $this->assertSame(1, $result['counts']['placements']);
     }
@@ -345,8 +343,15 @@ class Phase1PerformanceOptimizationTest extends TestCase
         $this->assertStringStartsWith('%PDF-', (string) $pdfResponse->getContent());
 
         // 白地図ベクターPDFを2回連続生成し、静的パースキャッシュが有効でも正常にPDFが生成されること
-        $this->seed(SiteMapIconDefinitionSeeder::class);
         $timetable = Timetable::factory()->create();
+        $area = Area::factory()->create();
+        $master = BoothFacilityMaster::create([
+            'timetable_id' => $timetable->id,
+            'area_id' => $area->id,
+            'code' => 'A01',
+            'name' => '焼鳥',
+            'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
+        ]);
         $baseMap = SiteBaseMap::create([
             'name' => '平面図',
             'cad_version' => '260927',
@@ -362,16 +367,16 @@ class Phase1PerformanceOptimizationTest extends TestCase
         ]);
         $timetable->update(['site_base_map_id' => $baseMap->id]);
         $placement = SiteMapPlacement::create([
-            'timetable_id' => $timetable->id,
             'site_base_map_id' => $baseMap->id,
-            'shape_type' => 'booth_standard',
-            'display_text' => "A01\n焼鳥",
-            'color_theme' => 'red',
+            'booth_facility_master_id' => $master->id,
+            'shape' => SiteMapShape::BoothWithTent->value,
+            'label_override' => "A01\n焼鳥",
             'pos_x' => 725.58,
             'pos_y' => 1017.60,
             'width' => 13.86,
             'height' => 13.86,
         ]);
+        $placement->load(['boothFacilityMaster.vendor', 'boothFacilityMaster.gozaBoothAssignment.gozaApplication', 'boothFacilityMaster.area', 'siteBaseMap']);
 
         $exporter = app(SiteMapPdfExporterService::class);
         $pdf1 = $exporter->exportA3VectorPdf($baseMap, new EloquentCollection([$placement]));

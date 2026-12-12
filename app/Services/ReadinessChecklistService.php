@@ -4,10 +4,7 @@ namespace App\Services;
 
 use App\DTOs\ReadinessItemDTO;
 use App\DTOs\WorkspaceContextDTO;
-use App\Enums\Goza\GozaApplicationStatus;
 use App\Models\FestivalEdition;
-use App\Models\GozaApplication;
-use App\Models\LayoutMap;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Repositories\Contracts\GozaApplicationRepositoryInterface;
@@ -250,37 +247,35 @@ class ReadinessChecklistService
 
         $unplacedApprovedCount = 0;
         if ($edition) {
-            $mapIds = LayoutMap::query()->where('timetable_id', $timetable->id)->pluck('id');
-            $unplacedApprovedCount = GozaApplication::query()
-                ->where('festival_edition_id', $edition->id)
-                ->where('status', GozaApplicationStatus::Approved->value)
-                ->whereDoesntHave('layoutItems', fn ($q) => $q->whereIn('layout_map_id', $mapIds))
-                ->count();
+            $unplacedApprovedCount = $this->gozaApplicationRepository->countUnassignedApprovedForTimetable(
+                $timetable->id,
+                $edition->id
+            );
         }
 
         if ($unplacedApprovedCount > 0) {
             return new ReadinessItemDTO(
                 key: 'layouts',
-                category: '会場配置',
-                icon: '🗺️',
-                title: '会場配置',
+                category: 'ブース・設備マスター',
+                icon: '🗂️',
+                title: 'ブース・設備コマ割当',
                 status: 'warning',
-                summary: "確定出店申込のうち {$unplacedApprovedCount}件がコマ未配置です。",
-                actionLabel: '配置一覧へ',
-                actionUrl: route('timetables.layouts.index', $timetable),
+                summary: "確定出店申込のうち {$unplacedApprovedCount}件がコマ未割当です。",
+                actionLabel: 'マスター管理へ',
+                actionUrl: route('timetables.booth-facility-masters.index', $timetable),
                 issueCount: $unplacedApprovedCount,
             );
         }
 
         return new ReadinessItemDTO(
             key: 'layouts',
-            category: '会場配置',
-            icon: '🗺️',
-            title: '会場配置',
+            category: 'ブース・設備マスター',
+            icon: '🗂️',
+            title: 'ブース・設備コマ割当',
             status: 'ok',
-            summary: '確定出店申込のコマ配置が完了しています。',
-            actionLabel: '配置・図面を見る',
-            actionUrl: route('timetables.layouts.index', $timetable),
+            summary: '確定出店申込のコマ割当が完了しています。',
+            actionLabel: 'マスター・図面を見る',
+            actionUrl: route('timetables.booth-facility-masters.index', $timetable),
             issueCount: 0,
         );
     }

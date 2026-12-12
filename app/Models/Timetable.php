@@ -15,7 +15,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
     'festival_edition_id',
@@ -219,19 +218,13 @@ class Timetable extends Model
     }
 
     /**
-     * 現場配置図面を経由した全配置アイテム（ブース・現場設備）一覧
+     * ブース・設備マスター（主台帳）一覧
+     *
+     * @return HasMany<BoothFacilityMaster, $this>
      */
-    public function layoutItems(): HasManyThrough
+    public function boothFacilityMasters(): HasMany
     {
-        return $this->hasManyThrough(LayoutItem::class, LayoutMap::class);
-    }
-
-    /**
-     * 現場配置アイテム一覧（ルートバインディング用リレーション）
-     */
-    public function items(): HasManyThrough
-    {
-        return $this->layoutItems();
+        return $this->hasMany(BoothFacilityMaster::class, 'timetable_id')->orderBy('code', 'asc');
     }
 
     /**
@@ -330,13 +323,18 @@ class Timetable extends Model
     }
 
     /**
-     * 運行情報に紐づく白地図上の全配置アイテムを取得
+     * 運行情報に紐づく会場図面上の配置一覧（ブース・設備マスター経由）
      *
-     * @return HasMany<SiteMapPlacement, $this>
+     * @return HasManyThrough<SiteMapPlacement, BoothFacilityMaster, $this>
      */
-    public function placements(): HasMany
+    public function placements(): HasManyThrough
     {
-        return $this->hasMany(SiteMapPlacement::class, 'timetable_id');
+        return $this->hasManyThrough(
+            SiteMapPlacement::class,
+            BoothFacilityMaster::class,
+            'timetable_id',
+            'booth_facility_master_id'
+        );
     }
 
     /**
@@ -377,22 +375,6 @@ class Timetable extends Model
     public function coneMapCallouts(): HasMany
     {
         return $this->hasMany(ConeMapCallout::class, 'timetable_id');
-    }
-
-    /**
-     * 運行情報に紐づく配置図面マスター一覧とのリレーション
-     */
-    public function layoutMaps(): HasMany
-    {
-        return $this->hasMany(LayoutMap::class);
-    }
-
-    /**
-     * 運行情報に紐づく配置図面マスターとの1対1リレーション
-     */
-    public function layoutMap(): HasOne
-    {
-        return $this->hasOne(LayoutMap::class);
     }
 
     /**

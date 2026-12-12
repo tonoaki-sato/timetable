@@ -48,7 +48,10 @@ readonly class ConeMapEditorDataDTO
             'bars' => $this->bars,
             'barricades' => $this->barricades,
             'callouts' => $this->callouts,
-            'boothPlacements' => $this->boothPlacements,
+            'boothPlacements' => $this->boothPlacements
+                ->map(static fn (SiteMapPlacement $p): array => $p->presenter()->toApiArray())
+                ->values()
+                ->all(),
             'summary' => $this->summary,
         ];
     }

@@ -2,17 +2,15 @@
 
 namespace Tests\Feature;
 
-use App\Enums\BoothCategory;
+use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
-use App\Enums\LayoutItemStatus;
-use App\Enums\LayoutItemType;
-use App\Models\LayoutItem;
-use App\Models\LayoutMap;
+use App\Enums\SiteMapShape;
+use App\Models\Area;
+use App\Models\BoothFacilityMaster;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
 use App\Models\User;
-use Database\Seeders\SiteMapIconDefinitionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
@@ -70,11 +68,15 @@ class SiteBaseMapMasterTest extends TestCase
             'cad_version' => '250101',
         ]);
         $timetable = Timetable::factory()->create(['site_base_map_id' => $defaultMap->id]);
-        SiteMapPlacement::create([
+        $master = BoothFacilityMaster::create([
             'timetable_id' => $timetable->id,
+            'code' => 'A01',
+            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
+        ]);
+        SiteMapPlacement::create([
             'site_base_map_id' => $defaultMap->id,
-            'shape_type' => 'booth_standard',
-            'display_text' => 'A01',
+            'booth_facility_master_id' => $master->id,
+            'shape' => SiteMapShape::BoothStandard->value,
             'pos_x' => 100.0,
             'pos_y' => 100.0,
         ]);
@@ -256,11 +258,15 @@ SVG;
 
         $placementUsedMap = SiteBaseMap::factory()->create(['name' => '配置参照中白地図']);
         $otherTimetable = Timetable::factory()->create(['site_base_map_id' => $defaultMap->id]);
-        SiteMapPlacement::create([
+        $otherMaster = BoothFacilityMaster::create([
             'timetable_id' => $otherTimetable->id,
+            'code' => 'A01',
+            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
+        ]);
+        SiteMapPlacement::create([
             'site_base_map_id' => $placementUsedMap->id,
-            'shape_type' => 'booth_standard',
-            'display_text' => 'A01',
+            'booth_facility_master_id' => $otherMaster->id,
+            'shape' => SiteMapShape::BoothStandard->value,
         ]);
 
         $unusedSvg = UploadedFile::fake()->createWithContent('unused.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><rect x="0" y="0" width="400" height="400"/></svg>');
@@ -316,8 +322,6 @@ SVG;
      */
     public function test_editor_base_map_switch_isolates_placements_and_exports_custom_pdf(): void
     {
-        $this->seed(SiteMapIconDefinitionSeeder::class);
-
         $defaultMap = SiteBaseMap::factory()->asDefault()->create(['name' => '標準白地図']);
         $inactiveMap = SiteBaseMap::factory()->inactive()->create(['name' => '無効白地図']);
 
@@ -335,30 +339,25 @@ SVG;
         $customMap = SiteBaseMap::where('name', '特設別会場白地図')->firstOrFail();
 
         $timetable = Timetable::factory()->create(['site_base_map_id' => $defaultMap->id]);
-        $layoutMap = LayoutMap::create([
+        $area = Area::factory()->create();
+        $itemA01 = BoothFacilityMaster::create([
             'timetable_id' => $timetable->id,
-            'name' => 'テスト配置台帳',
-        ]);
-        $itemA01 = LayoutItem::create([
-            'layout_map_id' => $layoutMap->id,
-            'item_type' => LayoutItemType::Booth,
+            'area_id' => $area->id,
             'code' => 'A01',
-            'category' => BoothCategory::GozaCookedFood->value,
+            'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
             'booth_type' => BoothType::OpenStall->value,
-            'status' => LayoutItemStatus::Confirmed,
         ]);
-        $itemX01 = LayoutItem::create([
-            'layout_map_id' => $layoutMap->id,
-            'item_type' => LayoutItemType::Booth,
+        $itemX01 = BoothFacilityMaster::create([
+            'timetable_id' => $timetable->id,
+            'area_id' => $area->id,
             'code' => 'X01',
-            'category' => BoothCategory::SpecialEvent->value,
+            'category' => BoothFacilityCategory::SpecialEvent->value,
             'booth_type' => BoothType::OpenStall->value,
-            'status' => LayoutItemStatus::Confirmed,
         ]);
 
         // 標準白地図上に配置を作成
         $this->actingAs($this->operator)->postJson(route('timetables.site-maps.placements.store', $timetable), [
-            'layout_item_id' => $itemA01->id,
+            'booth_facility_master_id' => $itemA01->id,
             'pos_x' => 100.0,
             'pos_y' => 100.0,
         ])->assertStatus(201);
@@ -385,7 +384,7 @@ SVG;
 
         // 新白地図上へ配置して PDF 出力できること
         $this->actingAs($this->operator)->postJson(route('timetables.site-maps.placements.store', $timetable), [
-            'layout_item_id' => $itemX01->id,
+            'booth_facility_master_id' => $itemX01->id,
             'pos_x' => 150.0,
             'pos_y' => 200.0,
         ])->assertStatus(201);

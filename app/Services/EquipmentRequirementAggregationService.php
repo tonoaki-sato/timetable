@@ -5,11 +5,10 @@ namespace App\Services;
 use App\DTOs\EquipmentRequirementItemDTO;
 use App\DTOs\EquipmentRequirementSummaryDTO;
 use App\Enums\EquipmentType;
+use App\Models\BoothFacilityMaster;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\FestivalEditionEquipment;
-use App\Models\LayoutItem;
-use App\Models\LayoutMap;
 use App\Models\Timetable;
 use App\Repositories\Contracts\FestivalEditionEquipmentRepositoryInterface;
 
@@ -79,36 +78,26 @@ class EquipmentRequirementAggregationService
         $timetables = $edition->timetables()->orderBy('target_date')->orderBy('id')->get();
         $timetableIds = $timetables->pluck('id')->all();
 
-        // 3. 非ござ市ブース・現場設備（layout_item_equipments）を運行日ごとに集計
-        $mapsByTimetableId = $timetableIds !== []
-            ? LayoutMap::query()->whereIn('timetable_id', $timetableIds)->get()->keyBy('timetable_id')
-            : collect();
-        $mapIds = $mapsByTimetableId->pluck('id')->all();
-
-        $layoutItemsByMapId = $mapIds !== []
-            ? LayoutItem::query()
-                ->whereIn('layout_map_id', $mapIds)
-                ->whereNull('goza_application_id')
+        // 3. 非ござ市ブース・現場設備（booth_facility_master_equipments）を運行日ごとに集計
+        $mastersByTimetableId = $timetableIds !== []
+            ? BoothFacilityMaster::query()
+                ->whereIn('timetable_id', $timetableIds)
+                ->whereDoesntHave('gozaBoothAssignment')
                 ->whereHas('equipments')
                 ->with(['equipments.equipment', 'area'])
-                ->orderBy('display_order')
                 ->orderBy('code')
                 ->get()
-                ->groupBy('layout_map_id')
+                ->groupBy('timetable_id')
             : collect();
 
         $boothByDayEquip = [];
         $boothTotalByDay = [];
         foreach ($timetables as $tt) {
-            $map = $mapsByTimetableId->get($tt->id);
             $boothTotalByDay[$tt->id] = 0;
-            if ($map === null) {
-                continue;
-            }
-            foreach ($layoutItemsByMapId->get($map->id, collect()) as $layoutItem) {
-                /** @var LayoutItem $layoutItem */
-                $itemLabel = "[{$layoutItem->code}] ".$layoutItem->presenter()->displayName();
-                foreach ($layoutItem->equipments as $le) {
+            foreach ($mastersByTimetableId->get($tt->id, collect()) as $master) {
+                /** @var BoothFacilityMaster $master */
+                $itemLabel = "[{$master->code}] ".$master->presenter()->displayName();
+                foreach ($master->equipments as $le) {
                     $eqId = (int) $le->equipment_id;
                     $qty = (int) $le->quantity;
                     if ($qty <= 0) {
@@ -210,7 +199,7 @@ class EquipmentRequirementAggregationService
             }
 
             if ($peakTimetable !== null && $peakBoothQty > 0) {
-                $layoutUrl = route('timetables.layouts.index', $peakTimetable);
+                $layoutUrl = route('timetables.booth-facility-masters.index', $peakTimetable);
                 foreach ($boothByDayEquip[$peakTimetable->id][$eqId]['items'] ?? [] as $boothRow) {
                     $detailText = $peakDayLabel ? "{$peakDayLabel}" : $peakTimetable->name;
                     if (! empty($boothRow['notes'])) {

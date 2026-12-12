@@ -4,24 +4,24 @@ namespace Tests\Feature;
 
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaBoothCategory;
+use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
 use App\Models\GozaRentalItem;
-use App\Models\LayoutItem;
 use App\Models\Timetable;
 use App\Models\Vendor;
 use App\Services\GozaEquipmentAggregationService;
 use App\Services\GozaSettlementService;
+use Database\Seeders\AreaSeeder;
+use Database\Seeders\BoothFacilityMasterSeeder;
 use Database\Seeders\EquipmentSeeder;
 use Database\Seeders\FestivalEditionSeeder;
 use Database\Seeders\Goza2026RosterSeeder;
 use Database\Seeders\GozaMasterSeeder;
 use Database\Seeders\LaneSeeder;
-use Database\Seeders\LayoutAreaSeeder;
 use Database\Seeders\LocationSeeder;
 use Database\Seeders\LocationTypeSeeder;
-use Database\Seeders\SiteLayoutSeeder;
 use Database\Seeders\StaffSeeder;
 use Database\Seeders\TimetableSeeder;
 use Database\Seeders\UserSeeder;
@@ -44,8 +44,8 @@ class Goza2026RosterSeederTest extends TestCase
             LocationSeeder::class,
             EquipmentSeeder::class,
             GozaMasterSeeder::class,
-            LayoutAreaSeeder::class,
-            SiteLayoutSeeder::class,
+            AreaSeeder::class,
+            BoothFacilityMasterSeeder::class,
         ]);
     }
 
@@ -139,12 +139,13 @@ class Goza2026RosterSeederTest extends TestCase
         $this->assertSame($edition2026->id, $day1->festival_edition_id);
         $this->assertSame($edition2026->id, $day2->festival_edition_id);
 
-        $day1Assigned = LayoutItem::whereHas('layoutMap', static fn ($q) => $q->where('timetable_id', $day1->id))
-            ->whereNotNull('goza_application_id')
+        $day1Assigned = BoothFacilityMaster::with('gozaBoothAssignment')
+            ->where('timetable_id', $day1->id)
+            ->whereHas('gozaBoothAssignment')
             ->get()
             ->keyBy('code');
-        $day2Assigned = LayoutItem::whereHas('layoutMap', static fn ($q) => $q->where('timetable_id', $day2->id))
-            ->whereNotNull('goza_application_id')
+        $day2Assigned = BoothFacilityMaster::where('timetable_id', $day2->id)
+            ->whereHas('gozaBoothAssignment')
             ->get();
 
         $this->assertCount(78, $day1Assigned);
@@ -154,7 +155,7 @@ class Goza2026RosterSeederTest extends TestCase
         $this->assertSame('Café　DolceVita', $day1Assigned->get('A11')?->name);
         $this->assertSame('かたびら・スペース・しばた', $day1Assigned->get('A19')?->name);
         $this->assertSame('かたびら・スペース・しばた', $day1Assigned->get('A20')?->name);
-        $this->assertSame('1.5', (string) $day1Assigned->get('A01')?->booth_units);
+        $this->assertSame('1.5', (string) $day1Assigned->get('A01')?->gozaBoothAssignment?->booth_units);
 
         $otherTimetableIds = $timetables
             ->reject(static fn (Timetable $t): bool => in_array($t->id, [$day1->id, $day2->id], true))
@@ -162,8 +163,8 @@ class Goza2026RosterSeederTest extends TestCase
             ->all();
         $this->assertSame(
             0,
-            LayoutItem::whereHas('layoutMap', static fn ($q) => $q->whereIn('timetable_id', $otherTimetableIds))
-                ->whereNotNull('goza_application_id')
+            BoothFacilityMaster::whereIn('timetable_id', $otherTimetableIds)
+                ->whereHas('gozaBoothAssignment')
                 ->count()
         );
         $this->assertSame(120, GozaDayCheckin::count());
@@ -180,7 +181,7 @@ class Goza2026RosterSeederTest extends TestCase
         $this->assertSame(61, Vendor::count());
         $this->assertSame(61, GozaApplication::where('festival_edition_id', $edition2026->id)->count());
         $this->assertSame(120, GozaDayCheckin::count());
-        $this->assertSame(156, LayoutItem::whereNotNull('goza_application_id')->count());
+        $this->assertSame(156, BoothFacilityMaster::whereHas('gozaBoothAssignment')->count());
 
         $settlement = app(GozaSettlementService::class)->getSettlementData($edition2026);
         $this->assertSame(786750, $settlement['summary']['total_cash_revenue']);

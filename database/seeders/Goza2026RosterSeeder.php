@@ -2,21 +2,18 @@
 
 namespace Database\Seeders;
 
-use App\Enums\BoothCategory;
+use App\Enums\BoothFacilityCategory;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaAttendanceStatus;
-use App\Enums\Goza\GozaFireUsageType;
 use App\Enums\Goza\GozaMemberType;
-use App\Enums\LayoutItemStatus;
-use App\Enums\LayoutItemType;
+use App\Models\BoothFacilityMaster;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
+use App\Models\GozaBoothAssignment;
 use App\Models\GozaDayCheckin;
 use App\Models\GozaFeeMaster;
 use App\Models\GozaRentalItem;
-use App\Models\LayoutItem;
-use App\Models\LayoutMap;
 use App\Models\Timetable;
 use App\Models\Vendor;
 use App\Services\GozaFeeCalculatorService;
@@ -220,21 +217,16 @@ class Goza2026RosterSeeder extends Seeder
                 }
             }
 
-            // 2026年1日目・2日目の現場配置コマ割り（layout_items）反映
+            // 2026年1日目・2日目のブース・設備マスター反映 & ござ市コマ割当登録
             foreach ([$day1Timetable, $day2Timetable] as $timetable) {
                 if ($timetable === null) {
                     continue;
                 }
 
-                $map = LayoutMap::where('timetable_id', $timetable->id)->first();
-                if ($map === null) {
-                    continue;
-                }
+                $this->resetGozaBoothSlots($timetable);
 
-                $this->resetGozaBoothSlots($map);
-
-                $slotsByCode = LayoutItem::where('layout_map_id', $map->id)
-                    ->where('item_type', LayoutItemType::Booth->value)
+                $slotsByCode = BoothFacilityMaster::where('timetable_id', $timetable->id)
+                    ->whereIn('category', BoothFacilityCategory::boothValues())
                     ->get()
                     ->keyBy('code');
 
@@ -251,7 +243,7 @@ class Goza2026RosterSeeder extends Seeder
                     ])));
 
                     foreach ($record['slots'] as $code => $slotCategory) {
-                        /** @var LayoutItem|null $slot */
+                        /** @var BoothFacilityMaster|null $slot */
                         $slot = $slotsByCode->get($code);
                         if ($slot === null) {
                             continue;
@@ -259,16 +251,18 @@ class Goza2026RosterSeeder extends Seeder
 
                         $slot->update([
                             'vendor_id' => $vendor->id,
-                            'goza_application_id' => $application->id,
                             'name' => $vendor->name,
                             'category' => $slotCategory,
-                            'booth_units' => $code === 'A01' ? 1.5 : 1.0,
-                            'fire_usage_type' => $application->fire_usage_type,
-                            'is_own_storefront' => (bool) $application->is_own_storefront,
-                            'has_in_store_handwash' => (bool) $application->has_in_store_handwash,
-                            'status' => LayoutItemStatus::Confirmed->value,
                             'notes' => $slotNotes !== '' ? $slotNotes : null,
                         ]);
+
+                        GozaBoothAssignment::updateOrCreate(
+                            ['booth_facility_master_id' => $slot->id],
+                            [
+                                'goza_application_id' => $application->id,
+                                'booth_units' => $code === 'A01' ? 1.5 : 1.0,
+                            ]
+                        );
                     }
                 }
             }
@@ -338,20 +332,22 @@ class Goza2026RosterSeeder extends Seeder
     /**
      * A01〜A51 / B01〜B30 の既存コマ枠を未割当状態へリセット
      */
-    private function resetGozaBoothSlots(LayoutMap $map): void
+    private function resetGozaBoothSlots(Timetable $timetable): void
     {
         $cookingA = [4, 5, 6, 9, 11, 12, 13, 14, 15, 16, 17, 19, 26, 27, 30, 31, 32, 34, 35, 36, 37, 38, 41, 43, 44, 45, 46, 48, 50, 51];
         $cookingB = [5, 6, 7, 9, 10, 14, 15, 22, 27];
 
-        $items = LayoutItem::where('layout_map_id', $map->id)
-            ->where('item_type', LayoutItemType::Booth->value)
+        $items = BoothFacilityMaster::where('timetable_id', $timetable->id)
+            ->whereIn('category', BoothFacilityCategory::boothValues())
             ->get();
 
+        $resetIds = [];
         foreach ($items as $item) {
             if (preg_match('/^([AB])(\d{2})$/', (string) $item->code, $matches) !== 1) {
                 continue;
             }
 
+            $resetIds[] = $item->id;
             $num = (int) $matches[2];
             $isCooking = $matches[1] === 'A'
                 ? in_array($num, $cookingA, true)
@@ -359,16 +355,14 @@ class Goza2026RosterSeeder extends Seeder
 
             $item->update([
                 'vendor_id' => null,
-                'goza_application_id' => null,
                 'name' => null,
-                'category' => $isCooking ? BoothCategory::GozaOutdoorCooking->value : BoothCategory::GozaCookedFood->value,
-                'booth_units' => 1.0,
-                'fire_usage_type' => GozaFireUsageType::None->value,
-                'is_own_storefront' => false,
-                'has_in_store_handwash' => false,
-                'status' => LayoutItemStatus::Confirmed->value,
+                'category' => $isCooking ? BoothFacilityCategory::GozaOutdoorCooking->value : BoothFacilityCategory::GozaCookedFood->value,
                 'notes' => null,
             ]);
+        }
+
+        if ($resetIds !== []) {
+            GozaBoothAssignment::whereIn('booth_facility_master_id', $resetIds)->delete();
         }
     }
 

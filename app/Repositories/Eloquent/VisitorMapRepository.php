@@ -37,8 +37,8 @@ class VisitorMapRepository implements VisitorMapRepositoryInterface
             'festivalEdition',
             'sourceTimetable',
             'categories' => fn ($q) => $q->orderBy('display_order')->orderBy('id'),
-            'spots' => fn ($q) => $q->with(['category', 'layoutItem', 'siteMapPlacement'])->orderBy('pin_number')->orderBy('display_order')->orderBy('id'),
-            'facilities' => fn ($q) => $q->with(['layoutItem', 'siteMapPlacement'])->orderBy('id'),
+            'spots' => fn ($q) => $q->with(['category', 'boothFacilityMaster', 'siteMapPlacement'])->orderBy('pin_number')->orderBy('display_order')->orderBy('id'),
+            'facilities' => fn ($q) => $q->with(['boothFacilityMaster', 'siteMapPlacement'])->orderBy('id'),
         ]);
     }
 

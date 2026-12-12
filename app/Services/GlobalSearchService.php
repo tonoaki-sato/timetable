@@ -5,6 +5,7 @@ namespace App\Services;
 use App\DTOs\GlobalSearchResultDTO;
 use App\DTOs\WorkspaceContextDTO;
 use App\Enums\WorkspaceMode;
+use App\Models\Area;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
@@ -12,7 +13,6 @@ use App\Models\GozaDayCheckin;
 use App\Models\GozaFeeMaster;
 use App\Models\GozaIncident;
 use App\Models\Lane;
-use App\Models\LayoutArea;
 use App\Models\Location;
 use App\Models\OrganizationUnit;
 use App\Models\Schedule;
@@ -22,9 +22,9 @@ use App\Models\Timetable;
 use App\Models\TimetableTask;
 use App\Models\User;
 use App\Models\Vendor;
+use App\Repositories\Contracts\BoothFacilityMasterRepositoryInterface;
 use App\Repositories\Contracts\EquipmentRepositoryInterface;
 use App\Repositories\Contracts\GozaApplicationRepositoryInterface;
-use App\Repositories\Contracts\LayoutMapRepositoryInterface;
 use App\Repositories\Contracts\ScheduleRepositoryInterface;
 use App\Repositories\Contracts\StaffRepositoryInterface;
 use App\Repositories\Contracts\TimetableTaskRepositoryInterface;
@@ -39,10 +39,10 @@ class GlobalSearchService
         protected ScheduleRepositoryInterface $scheduleRepository,
         protected TimetableTaskRepositoryInterface $timetableTaskRepository,
         protected ?GozaApplicationRepositoryInterface $gozaApplicationRepository = null,
-        protected ?LayoutMapRepositoryInterface $layoutMapRepository = null,
+        protected ?BoothFacilityMasterRepositoryInterface $boothFacilityMasterRepository = null,
     ) {
         $this->gozaApplicationRepository ??= app(GozaApplicationRepositoryInterface::class);
-        $this->layoutMapRepository ??= app(LayoutMapRepositoryInterface::class);
+        $this->boothFacilityMasterRepository ??= app(BoothFacilityMasterRepositoryInterface::class);
     }
 
     /**
@@ -148,37 +148,37 @@ class GlobalSearchService
             }
         }
 
-        // 3. 会場配置コマ・設備
+        // 3. ブース・設備マスター
         if ($context->timetable !== null && $user->can('view', $context->timetable)) {
             $targetTimetableId = $context->timetable->id;
-            $layoutItems = $this->layoutMapRepository->searchQuick($keyword, $targetTimetableId, $limitPerCategory)
+            $masterItems = $this->boothFacilityMasterRepository->searchQuick($keyword, $targetTimetableId, $limitPerCategory)
                 ->map(function ($item) use ($targetTimetableId): array {
                     $subtitle = implode('・', array_filter([
                         $item->area?->name,
-                        $item->presenter()->typeLabel(),
+                        $item->presenter()->categoryLabel(),
                         $item->location_description,
                     ]));
 
                     return (new GlobalSearchResultDTO(
-                        category: 'layout_items',
-                        categoryLabel: '会場配置',
-                        icon: '🗺️',
+                        category: 'booth_facility_masters',
+                        categoryLabel: 'ブース・設備マスター',
+                        icon: '🗂️',
                         title: "[{$item->code}] ".$item->presenter()->displayName(),
-                        subtitle: $subtitle !== '' ? $subtitle : '会場配置一覧',
-                        url: route('timetables.layouts.index', [$targetTimetableId, 'search' => $item->code]),
+                        subtitle: $subtitle !== '' ? $subtitle : 'ブース・設備マスター一覧',
+                        url: route('timetables.booth-facility-masters.index', [$targetTimetableId, 'search' => $item->code]),
                         badge: $item->code,
                     ))->toArray();
                 })
                 ->values()
                 ->all();
 
-            if ($layoutItems !== []) {
-                $total += count($layoutItems);
+            if ($masterItems !== []) {
+                $total += count($masterItems);
                 $groups[] = [
-                    'key' => 'layout_items',
-                    'label' => '会場配置コマ・設備',
-                    'icon' => '🗺️',
-                    'items' => $layoutItems,
+                    'key' => 'booth_facility_masters',
+                    'label' => 'ブース・設備マスター',
+                    'icon' => '🗂️',
+                    'items' => $masterItems,
                 ];
             }
         }
@@ -484,13 +484,13 @@ class GlobalSearchService
                     'plan_priority' => 11,
                 ],
                 [
-                    'key' => 'layouts_booths',
-                    'icon' => '🗺️',
-                    'title' => '会場配置一覧・サマリー',
-                    'subtitle' => "{$tt->name} ござ市コマ割り・設備配置",
-                    'url' => route('timetables.layouts.index', $tt),
-                    'badge' => '会場',
-                    'keywords' => '配置 コマ割り ブース 設備 レイアウト',
+                    'key' => 'booth_facility_masters',
+                    'icon' => '🗂️',
+                    'title' => 'ブース・設備マスター',
+                    'subtitle' => "{$tt->name} ござ市コマ割当・資機材・設備台帳",
+                    'url' => route('timetables.booth-facility-masters.index', $tt),
+                    'badge' => '台帳',
+                    'keywords' => 'ブース 設備 マスター 台帳 コマ割り 資機材',
                     'allowed' => $user->can('view', $tt),
                     'ops_priority' => 18,
                     'plan_priority' => 4,
@@ -728,14 +728,14 @@ class GlobalSearchService
                 'plan_priority' => 33,
             ],
             [
-                'key' => 'layout_areas',
+                'key' => 'areas',
                 'icon' => '📐',
-                'title' => '会場エリアマスター',
-                'subtitle' => '配置計画で共有する会場エリア定義',
-                'url' => route('layout-areas.index'),
+                'title' => 'エリアマスター',
+                'subtitle' => 'ブース・設備マスターで共有するエリア定義',
+                'url' => route('areas.index'),
                 'badge' => 'リソース',
-                'keywords' => '会場エリア ゾーン エリア',
-                'allowed' => $user->can('viewAny', LayoutArea::class),
+                'keywords' => 'エリア マスター ゾーン',
+                'allowed' => $user->can('viewAny', Area::class),
                 'ops_priority' => 91,
                 'plan_priority' => 34,
             ],
