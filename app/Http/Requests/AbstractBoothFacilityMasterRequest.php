@@ -99,10 +99,6 @@ abstract class AbstractBoothFacilityMasterRequest extends FormRequest
             }
 
             $category = BoothFacilityCategory::tryFrom((string) $this->input('category'));
-            $boothType = $this->input('booth_type');
-            if ($category?->isFacility() && $boothType !== null && $boothType !== BoothType::FreeArea->value) {
-                $validator->errors()->add('booth_type', '設備区分では「フリーエリア」以外のブース形態は指定できません。');
-            }
 
             $areaId = $this->input('area_id');
             if ($areaId !== null) {
@@ -152,7 +148,7 @@ abstract class AbstractBoothFacilityMasterRequest extends FormRequest
             'code' => '識別コード',
             'area_id' => '所属エリア',
             'name' => '名称・表示名',
-            'booth_type' => 'ブース形態',
+            'booth_type' => '設置形態',
             'vendor_id' => '出展・出店者',
             'goza_application_id' => 'ござ市申込',
             'booth_units' => '占有区画数',

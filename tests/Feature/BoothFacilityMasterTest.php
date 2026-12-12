@@ -188,4 +188,59 @@ class BoothFacilityMasterTest extends TestCase
         $this->actingAs($this->viewer)->delete(route('timetables.booth-facility-masters.destroy', [$this->timetable, $master]))
             ->assertForbidden();
     }
+
+    public function test_admin_can_store_and_update_facility_with_any_booth_type(): void
+    {
+        $facilityTypes = [
+            ['code' => 'HQ-10', 'category' => BoothFacilityCategory::Headquarters, 'booth_type' => BoothType::PipeTent],
+            ['code' => 'FA-10', 'category' => BoothFacilityCategory::FirstAid, 'booth_type' => BoothType::PartnerBuilding],
+            ['code' => 'W-10', 'category' => BoothFacilityCategory::WaterSupply, 'booth_type' => BoothType::Tent],
+            ['code' => 'STBY-10', 'category' => BoothFacilityCategory::StaffRoom, 'booth_type' => BoothType::KitchenCar],
+            ['code' => 'TOILET-10', 'category' => BoothFacilityCategory::ToiletFree, 'booth_type' => BoothType::OpenStall],
+            ['code' => 'GARBAGE-10', 'category' => BoothFacilityCategory::GarbageStation, 'booth_type' => BoothType::FreeArea],
+            ['code' => 'NURSE-10', 'category' => BoothFacilityCategory::NursingRoom, 'booth_type' => null],
+        ];
+
+        foreach ($facilityTypes as $item) {
+            $this->actingAs($this->admin)->post(route('timetables.booth-facility-masters.store', $this->timetable), [
+                'category' => $item['category']->value,
+                'code' => $item['code'],
+                'area_id' => $this->area->id,
+                'name' => '設備_'.$item['code'],
+                'booth_type' => $item['booth_type']?->value ?? '',
+            ])->assertRedirect(route('timetables.booth-facility-masters.index', $this->timetable));
+
+            $this->assertDatabaseHas('booth_facility_masters', [
+                'timetable_id' => $this->timetable->id,
+                'code' => $item['code'],
+                'category' => $item['category']->value,
+                'booth_type' => $item['booth_type']?->value,
+            ]);
+        }
+
+        $hq = BoothFacilityMaster::where('timetable_id', $this->timetable->id)
+            ->where('code', 'HQ-10')
+            ->firstOrFail();
+
+        $this->actingAs($this->admin)->put(route('timetables.booth-facility-masters.update', [$this->timetable, $hq]), [
+            'category' => BoothFacilityCategory::Headquarters->value,
+            'code' => 'HQ-10',
+            'area_id' => $this->area->id,
+            'name' => '設備_HQ-10',
+            'booth_type' => BoothType::PartnerBuilding->value,
+        ])->assertRedirect(route('timetables.booth-facility-masters.index', $this->timetable));
+
+        $this->assertSame(BoothType::PartnerBuilding->value, $hq->fresh()->booth_type);
+
+        $indexRes = $this->actingAs($this->admin)->get(route('timetables.booth-facility-masters.index', [
+            'timetable' => $this->timetable,
+            'group' => 'facility',
+        ]));
+        $indexRes->assertOk()
+            ->assertSee(BoothType::PartnerBuilding->label())
+            ->assertSee(BoothType::Tent->label())
+            ->assertSee(BoothType::KitchenCar->label())
+            ->assertSee(BoothType::OpenStall->label())
+            ->assertSee(BoothType::FreeArea->label());
+    }
 }
