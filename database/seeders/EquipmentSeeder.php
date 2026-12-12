@@ -276,25 +276,83 @@ class EquipmentSeeder extends Seeder
             ]
         );
 
+        // 2-d. 追加レンタル・委員会備品（2品目）
+        Equipment::updateOrCreate(
+            ['code' => 'pipe_tent_1x15'],
+            [
+                'name' => 'パイプテント【スリム】',
+                'specification' => '1kx1.5k',
+                'type' => 'rental',
+                'unit' => '張',
+                'storage_location_id' => null,
+                'owner_staff_id' => null,
+                'description' => null,
+                'created_by' => $adminId,
+            ]
+        );
+
+        Equipment::updateOrCreate(
+            ['code' => 'blue_sheet'],
+            [
+                'name' => 'ブルーシート',
+                'specification' => null,
+                'type' => 'committee',
+                'unit' => '枚',
+                'storage_location_id' => $banshoUnderground4?->id,
+                'owner_staff_id' => null,
+                'description' => null,
+                'created_by' => $adminId,
+            ]
+        );
+
         // 3. レンタル資機材単価履歴（equipment_rental_prices）
-        $pipeTent = Equipment::where('code', 'pipe_tent_15x2')->first();
-        if ($pipeTent !== null) {
+        $rentalPrices = [
+            ['code' => 'pipe_tent_15x2', 'unit_price' => 8000, 'revised_at' => '2026-12-02'],
+            ['code' => 'rental_cord_reel', 'unit_price' => 1500, 'revised_at' => '2026-12-12'],
+            ['code' => 'rental_dustbox', 'unit_price' => 3000, 'revised_at' => '2026-12-12'],
+            ['code' => 'rental_plastik', 'unit_price' => 4500, 'revised_at' => '2026-12-12'],
+            ['code' => 'goza_table', 'unit_price' => 1200, 'revised_at' => '2026-12-12'],
+            ['code' => 'rental_hammer', 'unit_price' => 2000, 'revised_at' => '2026-12-12'],
+            ['code' => 'rental_low_table', 'unit_price' => 2000, 'revised_at' => '2026-12-12'],
+            ['code' => 'goza_chair', 'unit_price' => 300, 'revised_at' => '2026-12-12'],
+            ['code' => 'rental_stake_rope', 'unit_price' => 500, 'revised_at' => '2026-12-12'],
+            ['code' => 'pipe_screen_1side', 'unit_price' => 2000, 'revised_at' => '2026-12-12'],
+            ['code' => 'pipe_screen_3side', 'unit_price' => 5000, 'revised_at' => '2026-12-12'],
+            ['code' => 'safety_extinguisher', 'unit_price' => 3000, 'revised_at' => '2026-12-12'],
+            ['code' => 'rental_generator', 'unit_price' => 30000, 'revised_at' => '2026-12-12'],
+            ['code' => 'rental_water_tank', 'unit_price' => 800, 'revised_at' => '2026-12-12'],
+            ['code' => 'hygiene_handwash', 'unit_price' => 10000, 'revised_at' => '2026-12-12'],
+            ['code' => 'rental_weight_20kg', 'unit_price' => 500, 'revised_at' => '2026-12-12'],
+            ['code' => 'rental_shaved_ice', 'unit_price' => 20000, 'revised_at' => '2026-12-12'],
+        ];
+
+        $equipmentsByCode = Equipment::query()
+            ->whereIn('code', array_column($rentalPrices, 'code'))
+            ->get()
+            ->keyBy('code');
+
+        foreach ($rentalPrices as $priceDef) {
+            $targetEquipment = $equipmentsByCode->get($priceDef['code']);
+            if ($targetEquipment === null) {
+                continue;
+            }
+
             $existingPrice = EquipmentRentalPrice::query()
-                ->where('equipment_id', $pipeTent->id)
-                ->whereDate('revised_at', '2026-12-02')
+                ->where('equipment_id', $targetEquipment->id)
+                ->whereDate('revised_at', $priceDef['revised_at'])
                 ->first();
 
             if ($existingPrice !== null) {
                 $existingPrice->update([
-                    'unit_price' => 8000,
+                    'unit_price' => $priceDef['unit_price'],
                     'note' => null,
                     'created_by' => $adminId,
                 ]);
             } else {
                 EquipmentRentalPrice::create([
-                    'equipment_id' => $pipeTent->id,
-                    'unit_price' => 8000,
-                    'revised_at' => '2026-12-02',
+                    'equipment_id' => $targetEquipment->id,
+                    'unit_price' => $priceDef['unit_price'],
+                    'revised_at' => $priceDef['revised_at'],
                     'note' => null,
                     'created_by' => $adminId,
                 ]);

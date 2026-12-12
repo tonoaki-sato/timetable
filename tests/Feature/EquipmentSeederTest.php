@@ -31,9 +31,9 @@ class EquipmentSeederTest extends TestCase
     {
         $this->seed(EquipmentSeeder::class);
 
-        $this->assertSame(26, Equipment::count());
-        $this->assertSame(8, Equipment::committee()->count());
-        $this->assertSame(17, Equipment::rental()->count());
+        $this->assertSame(28, Equipment::count());
+        $this->assertSame(9, Equipment::committee()->count());
+        $this->assertSame(18, Equipment::rental()->count());
         $this->assertSame(1, Equipment::personal()->count());
 
         $cone = Equipment::with('storageLocation')->where('name', 'カラーコーン')->first();
@@ -66,6 +66,7 @@ class EquipmentSeederTest extends TestCase
             ['name' => '消火器', 'specification' => '10型', 'unit' => '本'],
             ['name' => 'プラシキ', 'specification' => null, 'unit' => '枚'],
             ['name' => '電動かき氷機', 'specification' => null, 'unit' => '台'],
+            ['name' => 'パイプテント【スリム】', 'specification' => '1kx1.5k', 'unit' => '張'],
         ];
 
         foreach ($expectedRentals as $expected) {
@@ -98,14 +99,30 @@ class EquipmentSeederTest extends TestCase
 
         // 冪等性チェック: 2回目実行でも件数が変わらないこと
         $this->seed(EquipmentSeeder::class);
-        $this->assertSame(26, Equipment::count());
+        $this->assertSame(28, Equipment::count());
 
+        $blueSheet = Equipment::with('storageLocation')->where('code', 'blue_sheet')->firstOrFail();
+        $this->assertSame('committee', $blueSheet->type);
+        $this->assertSame('枚', $blueSheet->unit);
+        $this->assertSame('番所地下倉庫', $blueSheet->storageLocation?->name);
+
+        $this->assertSame(17, EquipmentRentalPrice::count());
         $pipeTent = Equipment::where('code', 'pipe_tent_15x2')->firstOrFail();
         $this->assertSame(1, EquipmentRentalPrice::where('equipment_id', $pipeTent->id)->count());
         $price = EquipmentRentalPrice::where('equipment_id', $pipeTent->id)->firstOrFail();
         $this->assertSame(8000, $price->unit_price);
         $this->assertSame('2026-12-02', $price->revised_at?->format('Y-m-d'));
         $this->assertNull($price->note);
+
+        $cordReel = Equipment::where('code', 'rental_cord_reel')->firstOrFail();
+        $cordReelPrice = EquipmentRentalPrice::where('equipment_id', $cordReel->id)->firstOrFail();
+        $this->assertSame(1500, $cordReelPrice->unit_price);
+        $this->assertSame('2026-12-12', $cordReelPrice->revised_at?->format('Y-m-d'));
+
+        $shavedIce = Equipment::where('code', 'rental_shaved_ice')->firstOrFail();
+        $shavedIcePrice = EquipmentRentalPrice::where('equipment_id', $shavedIce->id)->firstOrFail();
+        $this->assertSame(20000, $shavedIcePrice->unit_price);
+        $this->assertSame('2026-12-12', $shavedIcePrice->revised_at?->format('Y-m-d'));
 
         // 安全設備・コーン配置図集計用の固定コード機材が committee で登録されていること
         foreach ([

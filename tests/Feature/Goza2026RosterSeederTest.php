@@ -57,7 +57,7 @@ class Goza2026RosterSeederTest extends TestCase
         $edition2026 = FestivalEdition::where('year', 2026)->firstOrFail();
         $edition2027 = FestivalEdition::where('year', 2027)->firstOrFail();
 
-        $this->assertSame(61, Vendor::count());
+        $this->assertSame(80, Vendor::count());
         $this->assertSame(
             60,
             GozaApplication::where('festival_edition_id', $edition2026->id)
@@ -157,6 +157,14 @@ class Goza2026RosterSeederTest extends TestCase
         $this->assertSame('かたびら・スペース・しばた', $day1Assigned->get('A20')?->name);
         $this->assertSame('1.5', (string) $day1Assigned->get('A01')?->gozaBoothAssignment?->booth_units);
 
+        $a52 = BoothFacilityMaster::with('vendor')
+            ->where('timetable_id', $day1->id)
+            ->where('code', 'A52')
+            ->firstOrFail();
+        $this->assertSame('保ドック', $a52->name);
+        $this->assertSame('special_direct', $a52->category?->value);
+        $this->assertSame('実行委員会', $a52->vendor?->name);
+
         $otherTimetableIds = $timetables
             ->reject(static fn (Timetable $t): bool => in_array($t->id, [$day1->id, $day2->id], true))
             ->pluck('id')
@@ -178,7 +186,7 @@ class Goza2026RosterSeederTest extends TestCase
 
         $edition2026 = FestivalEdition::where('year', 2026)->firstOrFail();
 
-        $this->assertSame(61, Vendor::count());
+        $this->assertSame(80, Vendor::count());
         $this->assertSame(61, GozaApplication::where('festival_edition_id', $edition2026->id)->count());
         $this->assertSame(120, GozaDayCheckin::count());
         $this->assertSame(156, BoothFacilityMaster::whereHas('gozaBoothAssignment')->count());
@@ -261,7 +269,7 @@ class Goza2026RosterSeederTest extends TestCase
 
         $edition2026 = FestivalEdition::where('year', 2026)->firstOrFail();
 
-        $this->assertSame(61, Vendor::count());
+        $this->assertSame(80, Vendor::count());
         $this->assertSame(0, GozaApplication::where('festival_edition_id', $edition2027->id)->count());
 
         $migratedKawamura = GozaApplication::with('equipments.rentalItem')->findOrFail($kawamuraApp->id);

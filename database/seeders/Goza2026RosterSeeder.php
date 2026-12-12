@@ -347,8 +347,13 @@ class Goza2026RosterSeeder extends Seeder
                 continue;
             }
 
-            $resetIds[] = $item->id;
             $num = (int) $matches[2];
+            $maxNum = $matches[1] === 'A' ? 51 : 30;
+            if ($num < 1 || $num > $maxNum) {
+                continue;
+            }
+
+            $resetIds[] = $item->id;
             $isCooking = $matches[1] === 'A'
                 ? in_array($num, $cookingA, true)
                 : in_array($num, $cookingB, true);
