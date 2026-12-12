@@ -78,12 +78,9 @@ class SiteMapPlacementSeederTest extends TestCase
             ->get()
             ->keyBy(static fn (SiteMapPlacement $p): string => (string) $p->boothFacilityMaster?->code);
 
-        $this->assertGreaterThan(95, $placements2026->count());
-        $this->assertGreaterThan(95, $placements2027->count());
-        $this->assertSame(
-            $placements2026->count() + $placements2027->count(),
-            SiteMapPlacement::count()
-        );
+        $this->assertSame(104, $placements2026->count());
+        $this->assertSame(107, $placements2027->count());
+        $this->assertSame(211, SiteMapPlacement::count());
 
         // 主データとの結合および Presenter 動的導出の検証
         $pA51 = $placements2027->get('A51');
@@ -156,20 +153,25 @@ class SiteMapPlacementSeederTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertGreaterThan(190, SiteMapPlacement::count());
+        $this->assertSame(211, SiteMapPlacement::count());
         $this->assertSame(0, SiteMapPlacement::whereNull('booth_facility_master_id')->count());
 
         $timetable2026 = Timetable::where('target_date', '2026-10-11')->firstOrFail();
         $timetable2027 = Timetable::where('target_date', '2027-10-10')->firstOrFail();
 
-        $this->assertGreaterThan(95, SiteMapPlacement::whereHas('boothFacilityMaster', static fn ($q) => $q->where('timetable_id', $timetable2026->id))->count());
-        $this->assertGreaterThan(95, SiteMapPlacement::whereHas('boothFacilityMaster', static fn ($q) => $q->where('timetable_id', $timetable2027->id))->count());
+        $this->assertSame(104, SiteMapPlacement::whereHas('boothFacilityMaster', static fn ($q) => $q->where('timetable_id', $timetable2026->id))->count());
+        $this->assertSame(107, SiteMapPlacement::whereHas('boothFacilityMaster', static fn ($q) => $q->where('timetable_id', $timetable2027->id))->count());
 
         $visitorMap = VisitorMap::firstOrFail();
         $this->assertSame(VisitorMapPaperSize::A4, $visitorMap->paper_size);
         $this->assertSame('※天候等により内容は変更になる場合があります', $visitorMap->footer_note);
         $this->assertSame(78, VisitorMapSpot::count());
         $this->assertSame(6, VisitorMapFacility::count());
+        $this->assertSame(4, VisitorMapFacility::whereNull('booth_facility_master_id')->count());
+        $this->assertSame(2, VisitorMapFacility::whereNotNull('booth_facility_master_id')->count());
+        $kc04Spot = VisitorMapSpot::where('booth_code', 'KC-04')->firstOrFail();
+        $this->assertSame('牽引車カフェ', $kc04Spot->name);
+        $this->assertNull($kc04Spot->booth_facility_master_id);
         $this->assertDatabaseMissing('visitor_map_spots', ['name' => '新規スポット']);
     }
 }

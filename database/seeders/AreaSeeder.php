@@ -58,6 +58,20 @@ class AreaSeeder extends Seeder
                 'display_order' => 50,
                 'is_active' => true,
             ],
+            [
+                'name' => '税務署ステージ',
+                'location_id' => null,
+                'notes' => null,
+                'display_order' => 51,
+                'is_active' => true,
+            ],
+            [
+                'name' => 'S&S建屋内',
+                'location_id' => null,
+                'notes' => null,
+                'display_order' => 52,
+                'is_active' => true,
+            ],
         ];
 
         foreach ($areas as $area) {
