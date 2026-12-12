@@ -37,9 +37,13 @@ class BoothFacilityCategoryTest extends TestCase
         $this->assertSame('black', BoothFacilityCategory::GarbageStation->mapColorTheme());
 
         $this->assertSame(SiteMapShape::WaterSupply, BoothFacilityCategory::WaterSupply->defaultShape());
+        $this->assertSame(SiteMapShape::WaterSupply, BoothFacilityCategory::WaterSupply->defaultShape(BoothType::Tent));
         $this->assertSame(SiteMapShape::KitchenCar, BoothFacilityCategory::CorporateBooth->defaultShape(BoothType::KitchenCar));
         $this->assertSame(SiteMapShape::FreeArea, BoothFacilityCategory::GarbageStation->defaultShape());
         $this->assertSame(SiteMapShape::FreeArea, BoothFacilityCategory::SpecialEvent->defaultShape(BoothType::FreeArea));
+        $this->assertSame(SiteMapShape::Tent2x15Horiz, BoothFacilityCategory::Headquarters->defaultShape(BoothType::PipeTent));
+        $this->assertSame(SiteMapShape::FreeArea, BoothFacilityCategory::Headquarters->defaultShape(BoothType::FreeArea));
+        $this->assertSame(SiteMapShape::Tent1x15Vert, BoothFacilityCategory::Headquarters->defaultShape(BoothType::Tent));
 
         $this->assertTrue(BoothFacilityCategory::WaterSupply->isPictogramSymbol());
         $this->assertFalse(BoothFacilityCategory::Headquarters->isPictogramSymbol());

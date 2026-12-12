@@ -261,20 +261,6 @@ function initMasterFormModal() {
         rowVendor?.classList.toggle('hidden', !isBooth);
         gozaWrapper?.classList.toggle('hidden', !isBooth);
 
-        if (selectBoothType) {
-            Array.from(selectBoothType.options).forEach((opt) => {
-                if (opt.value === '' || opt.value === 'free_area') {
-                    opt.hidden = false;
-                    opt.disabled = false;
-                } else {
-                    opt.hidden = !isBooth;
-                    opt.disabled = !isBooth;
-                }
-            });
-            if (!isBooth && selectBoothType.value !== '' && selectBoothType.value !== 'free_area') {
-                selectBoothType.value = '';
-            }
-        }
         syncGozaEquipmentLock();
     };
 

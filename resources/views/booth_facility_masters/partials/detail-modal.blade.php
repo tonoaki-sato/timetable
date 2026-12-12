@@ -27,7 +27,7 @@
                     <span id="detail-master-category" class="font-bold text-slate-800">—</span>
                 </div>
                 <div>
-                    <span class="text-[10px] text-slate-400 font-bold block">ブース形態</span>
+                    <span class="text-[10px] text-slate-400 font-bold block">設置形態</span>
                     <span id="detail-master-booth-type" class="font-bold text-slate-800">—</span>
                 </div>
                 <div>

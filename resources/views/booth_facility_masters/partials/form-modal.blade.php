@@ -35,7 +35,7 @@
                 @csrf
                 <input type="hidden" name="_method" id="masterFormMethod" value="POST">
 
-                <!-- 1. 区分 ＆ ブース形態 -->
+                <!-- 1. 区分 ＆ 設置形態 -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label for="selectMasterCategory" class="block font-bold text-slate-700 mb-1">

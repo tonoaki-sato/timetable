@@ -213,8 +213,18 @@ enum BoothFacilityCategory: string
     public function defaultShape(?BoothType $boothType = null): SiteMapShape
     {
         if ($this->isFacility()) {
-            if (! $this->isPictogramSymbol() && $boothType === BoothType::FreeArea) {
-                return SiteMapShape::FreeArea;
+            if (! $this->isPictogramSymbol()) {
+                $shapedByType = match ($boothType) {
+                    BoothType::KitchenCar => SiteMapShape::KitchenCar,
+                    BoothType::PipeTent => SiteMapShape::Tent2x15Horiz,
+                    BoothType::OpenStall => SiteMapShape::BoothStandard,
+                    BoothType::FreeArea => SiteMapShape::FreeArea,
+                    default => null,
+                };
+
+                if ($shapedByType !== null) {
+                    return $shapedByType;
+                }
             }
 
             return match ($this) {

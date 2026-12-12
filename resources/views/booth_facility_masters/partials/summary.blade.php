@@ -81,7 +81,7 @@
             </div>
         </div>
 
-        <!-- エリア別 ブース形態内訳 -->
+        <!-- エリア別 設置形態内訳 -->
         <div class="space-y-2">
             <div class="text-xs font-bold text-slate-700 flex items-center space-x-1">
                 <span>⛺</span>

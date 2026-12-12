@@ -259,10 +259,6 @@ class BoothFacilityMasterService
             ? (string) $data['booth_type']
             : null;
 
-        if ($category->isFacility() && $boothType !== BoothType::FreeArea->value) {
-            $boothType = null;
-        }
-
         return [
             'area_id' => ! empty($data['area_id']) ? (int) $data['area_id'] : null,
             'code' => strtoupper(trim((string) $data['code'])),
