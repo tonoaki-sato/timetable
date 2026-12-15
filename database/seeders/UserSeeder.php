@@ -21,7 +21,7 @@ class UserSeeder extends Seeder
                 'password' => Hash::make('p9MPGrzfit4fRN2T'),
                 'role' => 'admin',
                 'is_active' => true,
-                'last_login_at' => '2026-12-12 19:35:27',
+                'last_login_at' => '2026-12-16 08:21:25',
             ]
         );
     }
