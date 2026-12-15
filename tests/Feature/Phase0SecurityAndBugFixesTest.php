@@ -19,6 +19,7 @@ use App\Models\LogisticsOperation;
 use App\Models\LogisticsOperationItem;
 use App\Models\OrganizationUnit;
 use App\Models\SiteBaseMap;
+use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Staff;
 use App\Models\Timetable;
@@ -137,7 +138,8 @@ class Phase0SecurityAndBugFixesTest extends TestCase
     public function test_profile_redirect_works_and_legacy_vendor_route_returns_not_found(): void
     {
         $operator = User::factory()->create(['role' => 'operator', 'is_active' => true]);
-        $timetable = Timetable::factory()->create();
+        $edition = FestivalEdition::factory()->create();
+        $timetable = Timetable::factory()->create(['festival_edition_id' => $edition->id]);
 
         $this->actingAs($operator)
             ->get(route('profile'))
@@ -153,7 +155,8 @@ class Phase0SecurityAndBugFixesTest extends TestCase
         $viewer = User::factory()->create(['role' => 'viewer', 'is_active' => true]);
         $operator = User::factory()->create(['role' => 'operator', 'is_active' => true]);
 
-        $timetable = Timetable::factory()->create();
+        $edition = FestivalEdition::factory()->create();
+        $timetable = Timetable::factory()->create(['festival_edition_id' => $edition->id]);
         $area = Area::create([
             'name' => 'Aエリア',
             'display_order' => 1,
@@ -172,7 +175,10 @@ class Phase0SecurityAndBugFixesTest extends TestCase
             'is_default' => true,
             'is_active' => true,
         ]);
-        $timetable->update(['site_base_map_id' => $baseMap->id]);
+        $siteMap = SiteMap::factory()->boothFacility()->create([
+            'festival_edition_id' => $edition->id,
+            'site_base_map_id' => $baseMap->id,
+        ]);
         $vendor = Vendor::create(['name' => '既存出店者']);
         $master = BoothFacilityMaster::create([
             'timetable_id' => $timetable->id,
@@ -192,7 +198,7 @@ class Phase0SecurityAndBugFixesTest extends TestCase
             'booth_type' => BoothType::Tent->value,
         ]);
         $placement = SiteMapPlacement::create([
-            'site_base_map_id' => $baseMap->id,
+            'site_map_id' => $siteMap->id,
             'booth_facility_master_id' => $master->id,
             'shape' => SiteMapShape::BoothWithTent->value,
             'pos_x' => 100,
@@ -216,7 +222,7 @@ class Phase0SecurityAndBugFixesTest extends TestCase
         $this->get(route('vendors.index'))->assertOk();
         $this->get(route('vendors.export-csv'))->assertOk();
         $this->get(route('timetables.booth-facility-masters.index', $timetable))->assertOk();
-        $this->get(route('timetables.site-maps.editor', $timetable))->assertOk();
+        $this->get(route('site-maps.editor', $siteMap))->assertOk();
 
         $this->postJson(route('vendors.store'), ['name' => '不正登録'])->assertStatus(403);
         $this->putJson(route('vendors.update', $vendor), ['name' => '不正更新'])->assertStatus(403);
@@ -233,18 +239,18 @@ class Phase0SecurityAndBugFixesTest extends TestCase
             'booth_type' => BoothType::Tent->value,
         ])->assertStatus(403);
 
-        $this->postJson(route('timetables.site-maps.placements.store', $timetable), [
+        $this->postJson(route('site-maps.booth-placements.store', $siteMap), [
             'booth_facility_master_id' => $masterUnplaced->id,
             'shape' => SiteMapShape::BoothWithTent->value,
             'pos_x' => 10,
             'pos_y' => 10,
         ])->assertStatus(403);
-        $this->putJson(route('timetables.site-maps.placements.update', [$timetable, $placement]), [
+        $this->putJson(route('site-maps.booth-placements.update', [$siteMap, $placement]), [
             'pos_x' => 20,
         ])->assertStatus(403);
-        $this->deleteJson(route('timetables.site-maps.placements.destroy', [$timetable, $placement]))
+        $this->deleteJson(route('site-maps.booth-placements.destroy', [$siteMap, $placement]))
             ->assertStatus(403);
-        $this->postJson(route('timetables.site-maps.clear-placements', $timetable))
+        $this->postJson(route('site-maps.booth-placements.clear', $siteMap))
             ->assertStatus(403);
         $this->get(route('site-base-maps.index'))->assertOk();
         $this->postJson(route('site-base-maps.store'), ['name' => '不正白地図'])->assertStatus(403);

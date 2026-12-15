@@ -9,14 +9,16 @@ use App\Models\BoothFacilityMaster;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\FestivalEditionEquipment;
+use App\Models\SiteMap;
 use App\Models\Timetable;
 use App\Repositories\Contracts\FestivalEditionEquipmentRepositoryInterface;
+use App\Services\SiteMap\ConeMapEquipmentSyncService;
 
 class EquipmentRequirementAggregationService
 {
     public function __construct(
         protected GozaEquipmentAggregationService $gozaAggregationService,
-        protected ConeMapService $coneMapService,
+        protected ConeMapEquipmentSyncService $coneMapSyncService,
         protected FestivalEditionEquipmentRepositoryInterface $editionEquipmentRepository,
     ) {}
 
@@ -115,18 +117,10 @@ class EquipmentRequirementAggregationService
             }
         }
 
-        // 4. カラーコーン配置図（運行日ごと・確定コード別）
-        $coneSummary = $this->coneMapService->getEditionPlacementSummary($edition);
-        $coneByDayEquip = [];
-        foreach ($coneSummary['by_timetable'] as $ttId => $coneDay) {
-            foreach ($coneDay['counts_by_code'] as $code => $qty) {
-                $eqId = $codeToEquipmentId[$code] ?? null;
-                if ($eqId === null || $qty <= 0) {
-                    continue;
-                }
-                $coneByDayEquip[$ttId][$eqId] = ($coneByDayEquip[$ttId][$eqId] ?? 0) + (int) $qty;
-            }
-        }
+        // 4. カラーコーン配置図（開催年次の全カラーコーン図面から機材別ピーク最大値を取得）
+        $coneSummary = $this->coneMapSyncService->getEditionPeakSummary($edition);
+        $conePeakByEquipId = $coneSummary['peak_by_equipment_id'];
+        $peakSiteMapByEquipId = $coneSummary['peak_site_map_by_equipment_id'];
 
         // 5. 資機材ごとの最終必要数・在庫/持込過不足算出
         $committeeItems = [];
@@ -149,21 +143,18 @@ class EquipmentRequirementAggregationService
             foreach ($timetables as $tt) {
                 /** @var Timetable $tt */
                 $bQty = (int) ($boothByDayEquip[$tt->id][$eqId]['qty'] ?? 0);
-                $calcQty = (int) ($coneByDayEquip[$tt->id][$eqId] ?? 0);
-                $dayTotal = $bQty + $calcQty;
-
-                if ($dayTotal > $peakTotal) {
-                    $peakTotal = $dayTotal;
+                if ($bQty > $peakTotal) {
+                    $peakTotal = $bQty;
                     $peakBoothQty = $bQty;
-                    $peakCalcQty = $calcQty;
                     $peakTimetable = $tt;
                     $peakDayNames = [$tt->name];
-                } elseif ($dayTotal > 0 && $dayTotal === $peakTotal) {
+                } elseif ($bQty > 0 && $bQty === $peakTotal) {
                     $peakDayNames[] = $tt->name;
                 }
             }
 
-            $autoRequired = $gozaQty + $peakTotal;
+            $peakCalcQty = (int) ($conePeakByEquipId[$eqId] ?? 0);
+            $autoRequired = $gozaQty + $peakBoothQty + $peakCalcQty;
 
             /** @var FestivalEditionEquipment|null $editionRecord */
             $editionRecord = $editionEquipmentMap->get($eqId);
@@ -216,18 +207,20 @@ class EquipmentRequirementAggregationService
                 }
             }
 
-            if ($peakTimetable !== null) {
-                $conePeakQty = (int) ($coneByDayEquip[$peakTimetable->id][$eqId] ?? 0);
-                if ($conePeakQty > 0) {
-                    $breakdowns[] = [
-                        'source' => 'cone_map',
-                        'label' => 'カラーコーン配置図',
-                        'quantity' => $conePeakQty,
-                        'unit' => $unit,
-                        'detail' => $peakDayLabel ? "{$peakDayLabel} 最大配置" : $peakTimetable->name,
-                        'url' => route('timetables.cone-maps.editor', $peakTimetable),
-                    ];
-                }
+            if ($peakCalcQty > 0) {
+                /** @var SiteMap|null $peakSiteMap */
+                $peakSiteMap = $peakSiteMapByEquipId[$eqId] ?? null;
+                $coneEditorUrl = $peakSiteMap !== null
+                    ? route('site-maps.editor', $peakSiteMap)
+                    : route('site-maps.index', ['festival_edition_id' => $edition->id, 'map_type' => 'cone']);
+                $breakdowns[] = [
+                    'source' => 'cone_map',
+                    'label' => 'カラーコーン配置図',
+                    'quantity' => $peakCalcQty,
+                    'unit' => $unit,
+                    'detail' => $peakSiteMap !== null ? "{$peakSiteMap->title} 最大配置" : '年次ピーク配置',
+                    'url' => $coneEditorUrl,
+                ];
             }
 
             $latestUnitPrice = $equipment->isRental() && $equipment->latestRentalPrice !== null
@@ -278,7 +271,7 @@ class EquipmentRequirementAggregationService
                 'timetable_id' => $tt->id,
                 'name' => $tt->name,
                 'target_date' => $tt->target_date?->format('Y-m-d'),
-                'cone_counts' => $coneSummary['by_timetable'][$tt->id]['counts_by_code'] ?? [],
+                'cone_counts' => $coneSummary['peak_by_code'] ?? [],
                 'booth_equipment_qty' => (int) ($boothTotalByDay[$tt->id] ?? 0),
             ];
         }
@@ -308,7 +301,7 @@ class EquipmentRequirementAggregationService
             personalItemCount: count($activePersonal),
             personalTotalQuantity: $personalTotalQty,
             shortageItemCount: $shortageCount,
-            maxConeCount: (int) ($coneSummary['by_code_max'][Equipment::CODE_SAFETY_CONE] ?? 0),
+            maxConeCount: (int) ($coneSummary['peak_by_code'][Equipment::CODE_SAFETY_CONE] ?? 0),
             approvedGozaApplicationCount: (int) ($gozaAgg['summary']['approved_application_count'] ?? 0),
             timetableCount: $timetables->count(),
         );

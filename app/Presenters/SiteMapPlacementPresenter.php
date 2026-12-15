@@ -154,7 +154,7 @@ class SiteMapPlacementPresenter
 
         return [
             'id' => (int) $this->placement->id,
-            'site_base_map_id' => (int) $this->placement->site_base_map_id,
+            'site_map_id' => (int) $this->placement->site_map_id,
             'booth_facility_master_id' => (int) $this->placement->booth_facility_master_id,
             'shape' => $shape->value,
             'label_override' => $this->placement->label_override,
@@ -176,6 +176,8 @@ class SiteMapPlacementPresenter
             'arc_end_angle' => (int) $this->placement->arc_end_angle,
             'booth_facility_master' => $master ? [
                 'id' => (int) $master->id,
+                'timetable_id' => (int) $master->timetable_id,
+                'timetable_name' => $master->timetable?->name,
                 'code' => (string) $master->code,
                 'name' => $master->name,
                 'category' => $master->categoryEnum()?->value,

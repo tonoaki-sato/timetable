@@ -30,8 +30,7 @@ class SiteBaseMapPresenter
      *     is_active: bool,
      *     is_preset_asset: bool,
      *     notes: ?string,
-     *     timetables_count: int,
-     *     placements_count: int,
+     *     site_maps_count: int,
      *     update_url: string,
      *     destroy_url: string
      * }
@@ -55,8 +54,7 @@ class SiteBaseMapPresenter
             'is_active' => (bool) $this->siteBaseMap->is_active,
             'is_preset_asset' => $this->siteBaseMap->isPresetAsset(),
             'notes' => $this->siteBaseMap->notes,
-            'timetables_count' => (int) ($this->siteBaseMap->timetables_count ?? $this->siteBaseMap->timetables()->count()),
-            'placements_count' => (int) ($this->siteBaseMap->placements_count ?? $this->siteBaseMap->placements()->count()),
+            'site_maps_count' => (int) ($this->siteBaseMap->site_maps_count ?? $this->siteBaseMap->siteMaps()->count()),
             'update_url' => route('site-base-maps.update', $this->siteBaseMap),
             'destroy_url' => route('site-base-maps.destroy', $this->siteBaseMap),
         ];

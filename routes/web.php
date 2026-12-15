@@ -4,8 +4,6 @@ use App\Http\Controllers\AreaController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\BoothFacilityMasterController;
 use App\Http\Controllers\CalendarController;
-use App\Http\Controllers\ConeMapController;
-use App\Http\Controllers\ConeMapPlacementController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\EquipmentCsvController;
@@ -36,8 +34,10 @@ use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\PresentationController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\SiteBaseMapController;
-use App\Http\Controllers\SiteMapEditorController;
-use App\Http\Controllers\SiteMapPlacementController;
+use App\Http\Controllers\SiteMapBoothPlacementController;
+use App\Http\Controllers\SiteMapConeObjectController;
+use App\Http\Controllers\SiteMapController;
+use App\Http\Controllers\SiteMapLogisticsObjectController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StaffCsvController;
 use App\Http\Controllers\StaffJoinController;
@@ -253,43 +253,60 @@ Route::middleware('auth')->group(function () {
         Route::get('timetables/{timetable}/goza/reports/health-center-pdf', [GozaReportController::class, 'healthCenterPdf'])->name('timetables.goza.reports.health-center-pdf');
         Route::get('timetables/{timetable}/goza/reports/reception-ledger-pdf', [GozaReportController::class, 'receptionLedgerPdf'])->name('timetables.goza.reports.reception-ledger-pdf');
         Route::get('timetables/{timetable}/goza/reports/reception-ledger-csv', [GozaReportController::class, 'receptionLedgerCsv'])->name('timetables.goza.reports.reception-ledger-csv');
+    });
 
-        // 会場図面エディタ (Site Map Editor)
-        Route::get('timetables/{timetable}/site-maps/editor', [SiteMapEditorController::class, 'editor'])->name('timetables.site-maps.editor');
-        Route::patch('timetables/{timetable}/site-maps/base-map', [SiteMapEditorController::class, 'updateBaseMap'])->name('timetables.site-maps.base-map.update');
-        Route::get('timetables/{timetable}/site-maps/pdf', [SiteMapEditorController::class, 'exportPdf'])->name('timetables.site-maps.pdf');
-        Route::post('timetables/{timetable}/site-maps/clear-placements', [SiteMapPlacementController::class, 'clear'])->name('timetables.site-maps.clear-placements');
-        Route::get('timetables/{timetable}/site-maps/placements', [SiteMapPlacementController::class, 'index'])->name('timetables.site-maps.placements.index');
-        Route::post('timetables/{timetable}/site-maps/placements', [SiteMapPlacementController::class, 'store'])->name('timetables.site-maps.placements.store');
-        Route::put('timetables/{timetable}/site-maps/placements-bulk', [SiteMapPlacementController::class, 'bulkUpdate'])->name('timetables.site-maps.placements.bulk-update');
-        Route::put('timetables/{timetable}/site-maps/placements/{placement}', [SiteMapPlacementController::class, 'update'])
-            ->withoutScopedBindings()
-            ->name('timetables.site-maps.placements.update');
-        Route::delete('timetables/{timetable}/site-maps/placements/{placement}', [SiteMapPlacementController::class, 'destroy'])
-            ->withoutScopedBindings()
-            ->name('timetables.site-maps.placements.destroy');
+    // 統合白地図（開催年次別・複数図面管理・エディタ・動的A3 PDF出力）
+    Route::prefix('site-maps')->name('site-maps.')->group(function () {
+        Route::get('/', [SiteMapController::class, 'index'])->name('index');
+        Route::post('/', [SiteMapController::class, 'store'])->name('store');
+        Route::delete('/{siteMap}', [SiteMapController::class, 'destroy'])->name('destroy');
+        Route::get('/{siteMap}/editor', [SiteMapController::class, 'editor'])->name('editor');
+        Route::get('/{siteMap}/preview-data', [SiteMapController::class, 'previewData'])->name('preview-data');
+        Route::get('/{siteMap}/pdf', [SiteMapController::class, 'pdf'])->name('pdf');
 
-        // カラーコーン・バリケード配置エディタ (Cone Map Editor)
-        Route::get('timetables/{timetable}/cone-maps/editor', [ConeMapController::class, 'editor'])->name('timetables.cone-maps.editor');
-        Route::patch('timetables/{timetable}/cone-maps/base-map', [ConeMapController::class, 'updateBaseMap'])->name('timetables.cone-maps.base-map.update');
-        Route::get('timetables/{timetable}/cone-maps/pdf', [ConeMapController::class, 'exportPdf'])->name('timetables.cone-maps.pdf');
-        Route::get('timetables/{timetable}/cone-maps/data', [ConeMapPlacementController::class, 'index'])->name('timetables.cone-maps.data.index');
-        Route::post('timetables/{timetable}/cone-maps/clear', [ConeMapPlacementController::class, 'clear'])->name('timetables.cone-maps.clear');
-        Route::post('timetables/{timetable}/cone-maps/cones', [ConeMapPlacementController::class, 'storeCone'])->name('timetables.cone-maps.cones.store');
-        Route::put('timetables/{timetable}/cone-maps/cones-bulk', [ConeMapPlacementController::class, 'bulkUpdateCones'])->name('timetables.cone-maps.cones.bulk-update');
-        Route::put('timetables/{timetable}/cone-maps/cones/{coneMapCone}', [ConeMapPlacementController::class, 'updateCone'])->name('timetables.cone-maps.cones.update');
-        Route::delete('timetables/{timetable}/cone-maps/cones/{coneMapCone}', [ConeMapPlacementController::class, 'destroyCone'])->name('timetables.cone-maps.cones.destroy');
-        Route::post('timetables/{timetable}/cone-maps/bars', [ConeMapPlacementController::class, 'storeBar'])->name('timetables.cone-maps.bars.store');
-        Route::put('timetables/{timetable}/cone-maps/bars/{coneMapBar}', [ConeMapPlacementController::class, 'updateBar'])->name('timetables.cone-maps.bars.update');
-        Route::delete('timetables/{timetable}/cone-maps/bars/{coneMapBar}', [ConeMapPlacementController::class, 'destroyBar'])->name('timetables.cone-maps.bars.destroy');
-        Route::post('timetables/{timetable}/cone-maps/cone-lines', [ConeMapPlacementController::class, 'storeConeLine'])->name('timetables.cone-maps.cone-lines.store');
-        Route::post('timetables/{timetable}/cone-maps/barricades', [ConeMapPlacementController::class, 'storeBarricade'])->name('timetables.cone-maps.barricades.store');
-        Route::put('timetables/{timetable}/cone-maps/barricades-bulk', [ConeMapPlacementController::class, 'bulkUpdateBarricades'])->name('timetables.cone-maps.barricades.bulk-update');
-        Route::put('timetables/{timetable}/cone-maps/barricades/{coneMapBarricade}', [ConeMapPlacementController::class, 'updateBarricade'])->name('timetables.cone-maps.barricades.update');
-        Route::delete('timetables/{timetable}/cone-maps/barricades/{coneMapBarricade}', [ConeMapPlacementController::class, 'destroyBarricade'])->name('timetables.cone-maps.barricades.destroy');
-        Route::post('timetables/{timetable}/cone-maps/callouts', [ConeMapPlacementController::class, 'storeCallout'])->name('timetables.cone-maps.callouts.store');
-        Route::put('timetables/{timetable}/cone-maps/callouts/{coneMapCallout}', [ConeMapPlacementController::class, 'updateCallout'])->name('timetables.cone-maps.callouts.update');
-        Route::delete('timetables/{timetable}/cone-maps/callouts/{coneMapCallout}', [ConeMapPlacementController::class, 'destroyCallout'])->name('timetables.cone-maps.callouts.destroy');
+        Route::scopeBindings()->group(function () {
+            // 1. ブース・設備配置図 リアルタイムAPI
+            Route::get('/{siteMap}/booth-placements', [SiteMapBoothPlacementController::class, 'index'])->name('booth-placements.index');
+            Route::post('/{siteMap}/booth-placements', [SiteMapBoothPlacementController::class, 'store'])->name('booth-placements.store');
+            Route::put('/{siteMap}/booth-placements-bulk', [SiteMapBoothPlacementController::class, 'bulkUpdate'])->name('booth-placements.bulk-update');
+            Route::put('/{siteMap}/booth-placements/{placement}', [SiteMapBoothPlacementController::class, 'update'])->name('booth-placements.update');
+            Route::delete('/{siteMap}/booth-placements/{placement}', [SiteMapBoothPlacementController::class, 'destroy'])->name('booth-placements.destroy');
+            Route::post('/{siteMap}/booth-placements/clear', [SiteMapBoothPlacementController::class, 'clear'])->name('booth-placements.clear');
+
+            // 2. カラーコーン配置図 リアルタイムAPI
+            Route::get('/{siteMap}/cone-data', [SiteMapConeObjectController::class, 'data'])->name('cone.data');
+            Route::post('/{siteMap}/cone-clear', [SiteMapConeObjectController::class, 'clear'])->name('cone.clear');
+            Route::post('/{siteMap}/cones', [SiteMapConeObjectController::class, 'storeCone'])->name('cones.store');
+            Route::put('/{siteMap}/cones-bulk', [SiteMapConeObjectController::class, 'bulkUpdateCones'])->name('cones.bulk-update');
+            Route::put('/{siteMap}/cones/{coneMapCone}', [SiteMapConeObjectController::class, 'updateCone'])->name('cones.update');
+            Route::delete('/{siteMap}/cones/{coneMapCone}', [SiteMapConeObjectController::class, 'destroyCone'])->name('cones.destroy');
+            Route::post('/{siteMap}/cone-lines', [SiteMapConeObjectController::class, 'storeConeLine'])->name('cone-lines.store');
+            Route::post('/{siteMap}/cone-bars', [SiteMapConeObjectController::class, 'storeBar'])->name('cone-bars.store');
+            Route::put('/{siteMap}/cone-bars/{coneMapBar}', [SiteMapConeObjectController::class, 'updateBar'])->name('cone-bars.update');
+            Route::delete('/{siteMap}/cone-bars/{coneMapBar}', [SiteMapConeObjectController::class, 'destroyBar'])->name('cone-bars.destroy');
+            Route::post('/{siteMap}/cone-barricades', [SiteMapConeObjectController::class, 'storeBarricade'])->name('cone-barricades.store');
+            Route::put('/{siteMap}/cone-barricades-bulk', [SiteMapConeObjectController::class, 'bulkUpdateBarricades'])->name('cone-barricades.bulk-update');
+            Route::put('/{siteMap}/cone-barricades/{coneMapBarricade}', [SiteMapConeObjectController::class, 'updateBarricade'])->name('cone-barricades.update');
+            Route::delete('/{siteMap}/cone-barricades/{coneMapBarricade}', [SiteMapConeObjectController::class, 'destroyBarricade'])->name('cone-barricades.destroy');
+            Route::post('/{siteMap}/cone-callouts', [SiteMapConeObjectController::class, 'storeCallout'])->name('cone-callouts.store');
+            Route::put('/{siteMap}/cone-callouts/{coneMapCallout}', [SiteMapConeObjectController::class, 'updateCallout'])->name('cone-callouts.update');
+            Route::delete('/{siteMap}/cone-callouts/{coneMapCallout}', [SiteMapConeObjectController::class, 'destroyCallout'])->name('cone-callouts.destroy');
+
+            // 3. 搬入・搬出経路図 リアルタイムAPI
+            Route::get('/{siteMap}/logistics-data', [SiteMapLogisticsObjectController::class, 'data'])->name('logistics.data');
+            Route::post('/{siteMap}/logistics-clear', [SiteMapLogisticsObjectController::class, 'clear'])->name('logistics.clear');
+            Route::post('/{siteMap}/logistics-routes', [SiteMapLogisticsObjectController::class, 'storeRoute'])->name('logistics-routes.store');
+            Route::post('/{siteMap}/logistics-routes/reorder', [SiteMapLogisticsObjectController::class, 'reorderRoutes'])->name('logistics-routes.reorder');
+            Route::put('/{siteMap}/logistics-routes/{logisticsRoute}', [SiteMapLogisticsObjectController::class, 'updateRoute'])->name('logistics-routes.update');
+            Route::delete('/{siteMap}/logistics-routes/{logisticsRoute}', [SiteMapLogisticsObjectController::class, 'destroyRoute'])->name('logistics-routes.destroy');
+            Route::put('/{siteMap}/logistics-routes/{logisticsRoute}/equipments', [SiteMapLogisticsObjectController::class, 'syncRouteEquipments'])->name('logistics-routes.equipments.sync');
+            Route::post('/{siteMap}/logistics-points', [SiteMapLogisticsObjectController::class, 'storePoint'])->name('logistics-points.store');
+            Route::put('/{siteMap}/logistics-points/{logisticsPoint}', [SiteMapLogisticsObjectController::class, 'updatePoint'])->name('logistics-points.update');
+            Route::delete('/{siteMap}/logistics-points/{logisticsPoint}', [SiteMapLogisticsObjectController::class, 'destroyPoint'])->name('logistics-points.destroy');
+            Route::post('/{siteMap}/logistics-callouts', [SiteMapLogisticsObjectController::class, 'storeCallout'])->name('logistics-callouts.store');
+            Route::put('/{siteMap}/logistics-callouts/{logisticsCallout}', [SiteMapLogisticsObjectController::class, 'updateCallout'])->name('logistics-callouts.update');
+            Route::delete('/{siteMap}/logistics-callouts/{logisticsCallout}', [SiteMapLogisticsObjectController::class, 'destroyCallout'])->name('logistics-callouts.destroy');
+        });
     });
 
     // 出展・出店者マスター管理 (Vendors + 評価履歴 + 相性・配置関係)

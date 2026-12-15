@@ -143,10 +143,6 @@ class TimetableRepository implements TimetableRepositoryInterface
         ])->withCount([
             'boothFacilityMasters',
             'placements',
-            'coneMapCones',
-            'coneMapBars',
-            'coneMapBarricades',
-            'coneMapCallouts',
             'gozaDayCheckins',
             'gozaIncidents',
         ])->find($id);

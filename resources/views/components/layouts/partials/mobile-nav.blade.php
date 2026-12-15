@@ -186,10 +186,12 @@ $currentUri = request()->getRequestUri();
                         <span class="text-base shrink-0">🗂️</span>
                         <span class="font-bold truncate">ブース・設備マスター</span>
                     </a>
-                    <a href="{{ route('timetables.site-maps.editor', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
-                        <span class="text-base shrink-0">🎨</span>
-                        <span class="font-bold truncate">会場図面エディタ</span>
+                    @endif
+                    <a href="{{ route('site-maps.index', $editionQuery) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
+                        <span class="text-base shrink-0">🗺️</span>
+                        <span class="font-bold truncate">白地図</span>
                     </a>
+                    @if($selectedTimetable)
                     <a href="{{ route('timetables.goza.checkin.index', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">🧾</span>
                         <span class="font-bold truncate">当日受付・巡回・事案</span>

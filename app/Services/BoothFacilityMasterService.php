@@ -6,18 +6,19 @@ use App\DTOs\BoothFacilityFilterDTO;
 use App\DTOs\BoothFacilitySummaryDTO;
 use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
+use App\Enums\SiteMapType;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
 use App\Models\Equipment;
 use App\Models\GozaApplication;
-use App\Models\SiteBaseMap;
+use App\Models\SiteMap;
 use App\Models\Timetable;
 use App\Models\Vendor;
 use App\Repositories\Contracts\AreaRepositoryInterface;
 use App\Repositories\Contracts\BoothFacilityMasterRepositoryInterface;
 use App\Repositories\Contracts\EquipmentRepositoryInterface;
 use App\Repositories\Contracts\GozaApplicationRepositoryInterface;
-use App\Repositories\Contracts\SiteBaseMapRepositoryInterface;
+use App\Repositories\Contracts\SiteMapRepositoryInterface;
 use App\Repositories\Contracts\VendorRepositoryInterface;
 use App\Services\BoothFacility\BoothFacilityCodeSuggester;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -29,7 +30,7 @@ class BoothFacilityMasterService
     public function __construct(
         protected BoothFacilityMasterRepositoryInterface $masterRepository,
         protected AreaRepositoryInterface $areaRepository,
-        protected SiteBaseMapRepositoryInterface $siteBaseMapRepository,
+        protected SiteMapRepositoryInterface $siteMapRepository,
         protected EquipmentRepositoryInterface $equipmentRepository,
         protected VendorRepositoryInterface $vendorRepository,
         protected GozaApplicationRepositoryInterface $gozaApplicationRepository,
@@ -47,11 +48,18 @@ class BoothFacilityMasterService
     }
 
     /**
-     * 運行日の現行白地図マスターを取得（図面配置状態判定用）
+     * 開催年次の最新ブース・設備配置図を取得（図面配置状態判定・リンク用）
      */
-    public function getActiveBaseMap(Timetable $timetable): SiteBaseMap
+    public function getActiveBoothSiteMap(Timetable $timetable): ?SiteMap
     {
-        return $this->siteBaseMapRepository->resolveForTimetable($timetable);
+        if ($timetable->festival_edition_id === null) {
+            return null;
+        }
+
+        return $this->siteMapRepository->findLatestForEditionAndType(
+            (int) $timetable->festival_edition_id,
+            SiteMapType::BoothFacility
+        );
     }
 
     /**
@@ -62,9 +70,9 @@ class BoothFacilityMasterService
     public function buildSummary(
         Timetable $timetable,
         Collection $areas,
-        ?SiteBaseMap $siteBaseMap = null,
+        ?SiteMap $siteMap = null,
     ): BoothFacilitySummaryDTO {
-        $aggregates = $this->masterRepository->getSummaryAggregates($timetable->id, $siteBaseMap?->id);
+        $aggregates = $this->masterRepository->getSummaryAggregates($timetable->id, $siteMap?->id);
 
         $boothCategories = [];
         foreach (BoothFacilityCategory::boothCases() as $category) {
@@ -127,9 +135,9 @@ class BoothFacilityMasterService
     public function paginate(
         Timetable $timetable,
         BoothFacilityFilterDTO $filter,
-        ?SiteBaseMap $siteBaseMap = null,
+        ?SiteMap $siteMap = null,
     ): LengthAwarePaginator {
-        return $this->masterRepository->paginate($timetable, $filter, $siteBaseMap?->id);
+        return $this->masterRepository->paginate($timetable, $filter, $siteMap?->id);
     }
 
     /**

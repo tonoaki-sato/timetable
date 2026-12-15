@@ -208,15 +208,10 @@
                                                             <span>🗂️</span>
                                                             <span class="font-medium truncate">ブース・設備マスター</span>
                                                         </a>
-                                                        <a href="{{ route('timetables.site-maps.editor', $timetable) }}"
+                                                        <a href="{{ route('site-maps.index', array_filter(['festival_edition_id' => $timetable->festival_edition_id])) }}"
                                                             class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
-                                                            <span>🎨</span>
-                                                            <span class="font-medium truncate">白地図エディタ</span>
-                                                        </a>
-                                                        <a href="{{ route('timetables.cone-maps.editor', $timetable) }}"
-                                                            class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
-                                                            <span>🔺</span>
-                                                            <span class="font-medium truncate">カラーコーン配置</span>
+                                                            <span>🗺️</span>
+                                                            <span class="font-medium truncate">白地図一覧・エディタ</span>
                                                         </a>
                                                     </div>
 

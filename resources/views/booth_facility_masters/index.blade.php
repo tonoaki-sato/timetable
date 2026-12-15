@@ -20,10 +20,15 @@
                 <span class="text-slate-700 font-bold truncate">🗂️ ブース・設備マスター</span>
             </x-slot:breadcrumbs>
 
+            @php
+                $siteMapUrl = $activeBoothSiteMap
+                    ? route('site-maps.editor', $activeBoothSiteMap)
+                    : route('site-maps.index', array_filter(['festival_edition_id' => $timetable->festival_edition_id, 'map_type' => 'booth_facility']));
+            @endphp
             <x-slot:actions>
-                <x-ui.button variant="header-action" :href="route('timetables.site-maps.editor', $timetable)">
+                <x-ui.button variant="header-action" :href="$siteMapUrl">
                     <span>🎨</span>
-                    <span>会場図面エディタへ{{ $summary->unplacedCount > 0 ? '（未配置 ' . $summary->unplacedCount . '件）' : '（配置完了）' }}</span>
+                    <span>白地図エディタへ{{ $summary->unplacedCount > 0 ? '（未配置 ' . $summary->unplacedCount . '件）' : '（配置完了）' }}</span>
                 </x-ui.button>
                 @if($otherTimetables->isNotEmpty())
                     <x-ui.button variant="header-action" id="btnOpenCopyMastersModal">
@@ -205,17 +210,25 @@
                                         </span>
                                     </div>
                                     <div class="mt-1 font-sans">
+                                        @php
+                                            $focusUrl = $activeBoothSiteMap
+                                                ? route('site-maps.editor', [$activeBoothSiteMap, 'focus_master' => $master->id])
+                                                : route('site-maps.index', array_filter(['festival_edition_id' => $timetable->festival_edition_id, 'map_type' => 'booth_facility']));
+                                            $placeUrl = $activeBoothSiteMap
+                                                ? route('site-maps.editor', [$activeBoothSiteMap, 'place_master' => $master->id])
+                                                : route('site-maps.index', array_filter(['festival_edition_id' => $timetable->festival_edition_id, 'map_type' => 'booth_facility']));
+                                        @endphp
                                         @if($master->siteMapPlacements->isNotEmpty())
-                                            <a href="{{ route('timetables.site-maps.editor', [$timetable, 'focus_master' => $master->id]) }}"
+                                            <a href="{{ $focusUrl }}"
                                                 class="inline-flex items-center space-x-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition"
-                                                title="会場図面エディタでこのオブジェクトにフォーカス">
+                                                title="白地図エディタでこのオブジェクトにフォーカス">
                                                 <span>🗺️</span>
                                                 <span>図面配置済</span>
                                             </a>
                                         @else
-                                            <a href="{{ route('timetables.site-maps.editor', [$timetable, 'place_master' => $master->id]) }}"
+                                            <a href="{{ $placeUrl }}"
                                                 class="inline-flex items-center space-x-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 transition"
-                                                title="会場図面エディタで配置待機状態で開く">
+                                                title="白地図エディタで配置待機状態で開く">
                                                 <span>⬜</span>
                                                 <span>未配置</span>
                                             </a>

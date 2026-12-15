@@ -82,6 +82,11 @@ class FestivalEdition extends Model
         return $this->hasMany(FestivalEditionEquipment::class, 'festival_edition_id');
     }
 
+    public function siteMaps(): HasMany
+    {
+        return $this->hasMany(SiteMap::class, 'festival_edition_id');
+    }
+
     public function scopeOrderedDesc(Builder $query): Builder
     {
         return $query->orderByDesc('year')->orderByDesc('id');

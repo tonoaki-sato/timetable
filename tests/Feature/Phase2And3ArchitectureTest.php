@@ -32,6 +32,7 @@ use App\Models\LogisticsOperationItem;
 use App\Models\OrganizationUnit;
 use App\Models\Schedule;
 use App\Models\SiteBaseMap;
+use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Staff;
 use App\Models\Timetable;
@@ -90,8 +91,8 @@ class Phase2And3ArchitectureTest extends TestCase
                 ['vendor_id', 'category', 'code'],
             ],
             'site_map_placements' => [
-                ['site_base_map_id', 'booth_facility_master_id'],
-                ['site_base_map_id', 'shape'],
+                ['site_map_id', 'booth_facility_master_id'],
+                ['site_map_id', 'shape'],
                 ['booth_facility_master_id'],
             ],
         ];
@@ -199,9 +200,12 @@ class Phase2And3ArchitectureTest extends TestCase
             'is_default' => true,
             'is_active' => true,
         ]);
-        $timetable->update(['site_base_map_id' => $baseMap->id]);
-        $placement = SiteMapPlacement::create([
+        $siteMap = SiteMap::factory()->boothFacility()->create([
+            'festival_edition_id' => $edition->id,
             'site_base_map_id' => $baseMap->id,
+        ]);
+        $placement = SiteMapPlacement::create([
+            'site_map_id' => $siteMap->id,
             'booth_facility_master_id' => $master->id,
             'shape' => SiteMapShape::BoothWithTent->value,
         ]);
@@ -362,7 +366,12 @@ class Phase2And3ArchitectureTest extends TestCase
             'is_default' => true,
             'is_active' => true,
         ]);
-        $activeTimetable->update(['site_base_map_id' => $baseMap->id]);
+        $archEdition = FestivalEdition::factory()->create();
+        $activeTimetable->update(['festival_edition_id' => $archEdition->id]);
+        $archSiteMap = SiteMap::factory()->boothFacility()->create([
+            'festival_edition_id' => $archEdition->id,
+            'site_base_map_id' => $baseMap->id,
+        ]);
         $archArea = Area::factory()->create();
         $archMaster = BoothFacilityMaster::create([
             'timetable_id' => $activeTimetable->id,
@@ -371,7 +380,7 @@ class Phase2And3ArchitectureTest extends TestCase
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
         ]);
         SiteMapPlacement::create([
-            'site_base_map_id' => $baseMap->id,
+            'site_map_id' => $archSiteMap->id,
             'booth_facility_master_id' => $archMaster->id,
             'shape' => SiteMapShape::BoothWithTent->value,
             'pos_x' => 120.0,
@@ -380,7 +389,7 @@ class Phase2And3ArchitectureTest extends TestCase
             'height' => 13.86,
         ]);
 
-        $pdfResponse = app(DownloadSiteMapPdfAction::class)->execute($activeTimetable);
+        $pdfResponse = app(DownloadSiteMapPdfAction::class)->execute($archSiteMap);
         $this->assertSame('application/pdf', $pdfResponse->headers->get('Content-Type'));
         $this->assertStringStartsWith('%PDF-', (string) $pdfResponse->getContent());
 
@@ -405,10 +414,10 @@ class Phase2And3ArchitectureTest extends TestCase
         $placementToDelete = SiteMapPlacement::where('booth_facility_master_id', $archMaster->id)->firstOrFail();
         $viewer = User::factory()->create(['role' => 'viewer', 'is_active' => true]);
         $this->actingAs($viewer)
-            ->deleteJson(route('timetables.site-maps.placements.destroy', [$activeTimetable, $placementToDelete]))
+            ->deleteJson(route('site-maps.booth-placements.destroy', [$archSiteMap, $placementToDelete]))
             ->assertStatus(403);
         $this->actingAs($admin)
-            ->deleteJson(route('timetables.site-maps.placements.destroy', [$activeTimetable, $placementToDelete]))
+            ->deleteJson(route('site-maps.booth-placements.destroy', [$archSiteMap, $placementToDelete]))
             ->assertOk();
 
         // 6. ScheduleService::deleteSchedule() で運行カテゴリ予定も削除可能であること

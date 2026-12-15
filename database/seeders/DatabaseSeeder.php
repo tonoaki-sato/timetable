@@ -54,7 +54,10 @@ class DatabaseSeeder extends Seeder
         // 12. カラーコーン・コーンバー・バリケード配置初期データ
         $this->call(ConeMapSeeder::class);
 
-        // 13. 宿場まつり来場者向けマップ初期データ
+        // 13. 搬入・搬出経路図初期データ
+        $this->call(SiteMapLogisticsSeeder::class);
+
+        // 14. 宿場まつり来場者向けマップ初期データ
         $this->call(VisitorMapSeeder::class);
     }
 }

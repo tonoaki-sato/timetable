@@ -25,12 +25,12 @@ class BaseMapVectorRenderer
     /**
      * 白地図ベース（道路・建物枠・3大駐車場詳細・凡例・タイトル枠・修正済建物名）を描画
      *
-     * @param  Collection<int, SiteMapPlacement>  $placements
+     * @param  Collection<int, SiteMapPlacement>|null  $placements
      */
     public function drawPresetJsonBaseMap(
         CPDF $canvas,
         string $font,
-        Collection $placements,
+        ?Collection $placements = null,
         bool $drawWaterLegend = true
     ): void {
         $parsedBaseMap = $this->loadParsedBaseMapData();
@@ -79,7 +79,7 @@ class BaseMapVectorRenderer
         }
 
         // 凡例「手洗い設備設置 Nヵ所」の動的数値描画
-        if ($drawWaterLegend) {
+        if ($drawWaterLegend && $placements !== null) {
             $waterCount = $placements->filter(
                 static fn ($p): bool => $p->presenter()->effectiveShape() === SiteMapShape::WaterSupply
             )->count();

@@ -85,8 +85,7 @@ class TimetableManagementTest extends TestCase
             $response->assertSee(route('timetables.tasks.index', $timetableA));
             $response->assertSee(route('timetables.assignments', $timetableA));
             $response->assertSee(route('timetables.booth-facility-masters.index', $timetableA));
-            $response->assertSee(route('timetables.site-maps.editor', $timetableA));
-            $response->assertSee(route('timetables.cone-maps.editor', $timetableA));
+            $response->assertSee(route('site-maps.index'));
             $response->assertSee(route('timetables.goza.checkin.index', $timetableA));
             $response->assertSee(route('timetables.goza.setup-patrol.index', $timetableA));
             $response->assertSee(route('timetables.goza.incidents.index', $timetableA));

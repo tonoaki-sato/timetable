@@ -69,28 +69,20 @@
 
     <!-- 会場図面・ござ市 各種帳票 -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 pt-2 border-t border-slate-100">
-        <!-- 会場図面 PDF (A3 1/400) -->
+        <!-- 会場図面一覧・PDF (A3 1/400) -->
         <div class="lg:col-span-4 space-y-1.5">
             <div class="text-[11px] font-bold text-slate-600 flex items-center space-x-1">
                 <span>🗺️</span>
-                <span>会場図面 PDF（A3 1/400）</span>
+                <span>白地図・会場図面（A3 1/400）</span>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-1.5">
-                <a href="{{ route('timetables.site-maps.pdf', $timetable) }}" target="_blank"
+                <a href="{{ route('site-maps.index', array_filter(['festival_edition_id' => $timetable->festival_edition_id])) }}"
                     class="flex items-center justify-between p-2 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group text-xs">
                     <span class="font-bold text-slate-800 group-hover:text-indigo-700 flex items-center space-x-1.5 truncate">
-                        <span>🎨</span>
-                        <span class="truncate">白地図配置図 PDF</span>
+                        <span>🗺️</span>
+                        <span class="truncate">白地図一覧・PDFダウンロード</span>
                     </span>
-                    <span class="text-[10px] text-slate-400 shrink-0 ml-1">↗</span>
-                </a>
-                <a href="{{ route('timetables.cone-maps.pdf', ['timetable' => $timetable, 'emphasis' => 1, 'show_booths' => 0]) }}" target="_blank"
-                    class="flex items-center justify-between p-2 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group text-xs">
-                    <span class="font-bold text-slate-800 group-hover:text-indigo-700 flex items-center space-x-1.5 truncate">
-                        <span>🔺</span>
-                        <span class="truncate">カラーコーン配置図 PDF</span>
-                    </span>
-                    <span class="text-[10px] text-slate-400 shrink-0 ml-1">↗</span>
+                    <span class="text-[10px] text-slate-400 shrink-0 ml-1">→</span>
                 </a>
             </div>
         </div>

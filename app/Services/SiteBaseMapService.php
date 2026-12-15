@@ -3,9 +3,7 @@
 namespace App\Services;
 
 use App\Models\SiteBaseMap;
-use App\Repositories\Contracts\ConeMapRepositoryInterface;
 use App\Repositories\Contracts\SiteBaseMapRepositoryInterface;
-use App\Repositories\Contracts\SiteMapPlacementRepositoryInterface;
 use App\Services\SiteBaseMap\SiteBaseMapAssetStorage;
 use DomainException;
 use Illuminate\Database\Eloquent\Collection;
@@ -18,8 +16,6 @@ class SiteBaseMapService
     public function __construct(
         protected SiteBaseMapRepositoryInterface $repository,
         protected SiteBaseMapAssetStorage $assetStorage,
-        protected SiteMapPlacementRepositoryInterface $placementRepository,
-        protected ConeMapRepositoryInterface $coneMapRepository,
     ) {}
 
     /**
@@ -217,12 +213,8 @@ class SiteBaseMapService
             throw new DomainException('デフォルト白地図は削除できません。先に別の白地図をデフォルトに設定してください。');
         }
 
-        if (
-            $this->repository->countTimetablesUsing($siteBaseMap) > 0
-            || $this->placementRepository->countUsingBaseMap($siteBaseMap) > 0
-            || $this->coneMapRepository->countItemsUsingBaseMap($siteBaseMap) > 0
-        ) {
-            throw new DomainException('この白地図は運行日程または配置データで使用中のため削除できません。');
+        if ($this->repository->countSiteMapsUsing($siteBaseMap) > 0) {
+            throw new DomainException('この白地図は図面データで使用中のため削除できません。');
         }
 
         $svgPath = (string) $siteBaseMap->svg_path;

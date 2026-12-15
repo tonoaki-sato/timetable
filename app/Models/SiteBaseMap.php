@@ -81,63 +81,13 @@ class SiteBaseMap extends Model
     }
 
     /**
-     * この白地図を使用している運行情報一覧
+     * この白地図を使用している統合図面一覧
      *
-     * @return HasMany<Timetable, $this>
+     * @return HasMany<SiteMap, $this>
      */
-    public function timetables(): HasMany
+    public function siteMaps(): HasMany
     {
-        return $this->hasMany(Timetable::class, 'site_base_map_id');
-    }
-
-    /**
-     * 白地図上に配置されたオブジェクト群
-     *
-     * @return HasMany<SiteMapPlacement, $this>
-     */
-    public function placements(): HasMany
-    {
-        return $this->hasMany(SiteMapPlacement::class, 'site_base_map_id');
-    }
-
-    /**
-     * 白地図上に配置されたカラーコーン群
-     *
-     * @return HasMany<ConeMapCone, $this>
-     */
-    public function coneMapCones(): HasMany
-    {
-        return $this->hasMany(ConeMapCone::class, 'site_base_map_id');
-    }
-
-    /**
-     * 白地図上に配置されたコーンバー群
-     *
-     * @return HasMany<ConeMapBar, $this>
-     */
-    public function coneMapBars(): HasMany
-    {
-        return $this->hasMany(ConeMapBar::class, 'site_base_map_id');
-    }
-
-    /**
-     * 白地図上に配置されたバリケード群
-     *
-     * @return HasMany<ConeMapBarricade, $this>
-     */
-    public function coneMapBarricades(): HasMany
-    {
-        return $this->hasMany(ConeMapBarricade::class, 'site_base_map_id');
-    }
-
-    /**
-     * 白地図上に配置された吹き出し（注意事項）群
-     *
-     * @return HasMany<ConeMapCallout, $this>
-     */
-    public function coneMapCallouts(): HasMany
-    {
-        return $this->hasMany(ConeMapCallout::class, 'site_base_map_id');
+        return $this->hasMany(SiteMap::class, 'site_base_map_id');
     }
 
     /**

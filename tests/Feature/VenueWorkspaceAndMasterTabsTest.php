@@ -9,6 +9,7 @@ use App\Models\Area;
 use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
 use App\Models\SiteBaseMap;
+use App\Models\SiteMap;
 use App\Models\Timetable;
 use App\Models\User;
 use App\Models\Vendor;
@@ -28,6 +29,10 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
     private SiteBaseMap $baseMap;
 
     private SiteBaseMap $altBaseMap;
+
+    private SiteMap $boothSiteMap;
+
+    private SiteMap $coneSiteMap;
 
     protected function setUp(): void
     {
@@ -55,9 +60,20 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
 
         $this->timetable = Timetable::factory()->create([
             'festival_edition_id' => $this->edition->id,
-            'site_base_map_id' => $this->baseMap->id,
             'name' => '本祭1日目',
             'target_date' => '2026-10-17',
+        ]);
+
+        $this->boothSiteMap = SiteMap::factory()->boothFacility()->create([
+            'festival_edition_id' => $this->edition->id,
+            'site_base_map_id' => $this->baseMap->id,
+            'title' => 'ブース・設備配置図テスト',
+        ]);
+
+        $this->coneSiteMap = SiteMap::factory()->cone()->create([
+            'festival_edition_id' => $this->edition->id,
+            'site_base_map_id' => $this->baseMap->id,
+            'title' => 'カラーコーン配置図テスト',
         ]);
     }
 
@@ -71,12 +87,11 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
         ];
 
         $mapsGroupRoutes = [
-            route('timetables.site-maps.editor', $this->timetable),
-            route('timetables.cone-maps.editor', $this->timetable),
+            route('site-maps.editor', $this->boothSiteMap),
+            route('site-maps.editor', $this->coneSiteMap),
         ];
         $mapsTabLabels = [
-            '会場図面エディタ',
-            'カラーコーン配置',
+            '配置図',
         ];
 
         foreach ([
@@ -100,12 +115,12 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
 
         // マップエディタから data-csrf-token 属性が撤去されていること
         $siteMapHtml = $this->actingAs($this->admin)
-            ->get(route('timetables.site-maps.editor', $this->timetable))
+            ->get(route('site-maps.editor', $this->boothSiteMap))
             ->getContent();
         $this->assertStringNotContainsString('data-csrf-token=', $siteMapHtml);
 
         $coneMapHtml = $this->actingAs($this->admin)
-            ->get(route('timetables.cone-maps.editor', $this->timetable))
+            ->get(route('site-maps.editor', $this->coneSiteMap))
             ->getContent();
         $this->assertStringNotContainsString('data-csrf-token=', $coneMapHtml);
     }
@@ -149,7 +164,7 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
         ]);
 
         $storeRes = $this->actingAs($this->admin)->postJson(
-            route('timetables.site-maps.placements.store', $this->timetable),
+            route('site-maps.booth-placements.store', $this->boothSiteMap),
             [
                 'shape' => SiteMapShape::BoothWithTent->value,
                 'label_override' => 'A01',
@@ -166,49 +181,30 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
         $placementId = (int) $storeRes->json('placement.id');
 
         $updateRes = $this->actingAs($this->admin)->putJson(
-            route('timetables.site-maps.placements.update', [$this->timetable, $placementId]),
+            route('site-maps.booth-placements.update', [$this->boothSiteMap, $placementId]),
             ['pos_x' => 130, 'pos_y' => 120]
         );
         $updateRes->assertOk()->assertJsonPath('success', true);
         $this->assertArrayNotHasKey('placement_alerts', $updateRes->json());
 
         $bulkRes = $this->actingAs($this->admin)->putJson(
-            route('timetables.site-maps.placements.bulk-update', $this->timetable),
+            route('site-maps.booth-placements.bulk-update', $this->boothSiteMap),
             ['items' => [['id' => $placementId, 'pos_x' => 500, 'pos_y' => 500]]]
         );
         $bulkRes->assertOk()->assertJsonPath('success', true);
         $this->assertArrayNotHasKey('placement_alerts', $bulkRes->json());
 
         $destroyRes = $this->actingAs($this->admin)->deleteJson(
-            route('timetables.site-maps.placements.destroy', [$this->timetable, $placementId])
+            route('site-maps.booth-placements.destroy', [$this->boothSiteMap, $placementId])
         );
         $destroyRes->assertOk()->assertJsonPath('success', true);
         $this->assertArrayNotHasKey('placement_alerts', $destroyRes->json());
 
         $clearRes = $this->actingAs($this->admin)->postJson(
-            route('timetables.site-maps.clear-placements', $this->timetable)
+            route('site-maps.booth-placements.clear', $this->boothSiteMap)
         );
         $clearRes->assertOk()->assertJsonPath('success', true);
         $this->assertArrayNotHasKey('placement_alerts', $clearRes->json());
-    }
-
-    public function test_map_controllers_update_base_map_returns_json_only(): void
-    {
-        $siteRes = $this->actingAs($this->admin)->patchJson(
-            route('timetables.site-maps.base-map.update', $this->timetable),
-            ['site_base_map_id' => $this->altBaseMap->id]
-        );
-        $siteRes->assertOk()
-            ->assertJsonPath('success', true)
-            ->assertJsonPath('site_base_map.id', $this->altBaseMap->id);
-
-        $coneRes = $this->actingAs($this->admin)->patchJson(
-            route('timetables.cone-maps.base-map.update', $this->timetable),
-            ['site_base_map_id' => $this->baseMap->id]
-        );
-        $coneRes->assertOk()
-            ->assertJsonPath('success', true)
-            ->assertJsonPath('site_base_map.id', $this->baseMap->id);
     }
 
     public function test_all_seven_master_and_operation_section_tabs_groups_render_with_strict_csp(): void

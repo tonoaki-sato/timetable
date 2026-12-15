@@ -11,8 +11,7 @@ use Illuminate\Support\Carbon;
  * 吹き出し（注意事項）モデル
  *
  * @property int $id
- * @property int $timetable_id
- * @property int $site_base_map_id
+ * @property int $site_map_id
  * @property int|null $target_cone_id
  * @property int|null $target_barricade_id
  * @property numeric-string|float $anchor_x
@@ -27,14 +26,12 @@ use Illuminate\Support\Carbon;
  * @property numeric-string|float|null $font_size
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- * @property-read Timetable $timetable
- * @property-read SiteBaseMap $siteBaseMap
+ * @property-read SiteMap $siteMap
  * @property-read ConeMapCone|null $targetCone
  * @property-read ConeMapBarricade|null $targetBarricade
  */
 #[Fillable([
-    'timetable_id',
-    'site_base_map_id',
+    'site_map_id',
     'target_cone_id',
     'target_barricade_id',
     'anchor_x',
@@ -61,8 +58,7 @@ class ConeMapCallout extends Model
     protected function casts(): array
     {
         return [
-            'timetable_id' => 'integer',
-            'site_base_map_id' => 'integer',
+            'site_map_id' => 'integer',
             'target_cone_id' => 'integer',
             'target_barricade_id' => 'integer',
             'anchor_x' => 'decimal:2',
@@ -76,23 +72,13 @@ class ConeMapCallout extends Model
     }
 
     /**
-     * 所属する運行情報
+     * 所属する統合白地図図面
      *
-     * @return BelongsTo<Timetable, $this>
+     * @return BelongsTo<SiteMap, $this>
      */
-    public function timetable(): BelongsTo
+    public function siteMap(): BelongsTo
     {
-        return $this->belongsTo(Timetable::class, 'timetable_id');
-    }
-
-    /**
-     * 所属する白地図マスター
-     *
-     * @return BelongsTo<SiteBaseMap, $this>
-     */
-    public function siteBaseMap(): BelongsTo
-    {
-        return $this->belongsTo(SiteBaseMap::class, 'site_base_map_id');
+        return $this->belongsTo(SiteMap::class, 'site_map_id');
     }
 
     /**

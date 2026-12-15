@@ -24,7 +24,14 @@ interface BoothFacilityMasterRepositoryInterface
      *   area_booth_types: array<int, array<string, int>>
      * }
      */
-    public function getSummaryAggregates(int $timetableId, ?int $siteBaseMapId = null): array;
+    public function getSummaryAggregates(int $timetableId, ?int $siteMapId = null): array;
+
+    /**
+     * 指定開催年次配下の全運行日のブース・設備マスター一覧を取得（統合白地図エディタ用）
+     *
+     * @return Collection<int, BoothFacilityMaster>
+     */
+    public function getForFestivalEdition(int $festivalEditionId): Collection;
 
     /**
      * ブース・設備マスター一覧をページネーション取得（絞り込み・検索・ソート対応）
@@ -32,7 +39,7 @@ interface BoothFacilityMasterRepositoryInterface
     public function paginate(
         Timetable $timetable,
         BoothFacilityFilterDTO $filter,
-        ?int $siteBaseMapId = null,
+        ?int $siteMapId = null,
     ): LengthAwarePaginator;
 
     /**

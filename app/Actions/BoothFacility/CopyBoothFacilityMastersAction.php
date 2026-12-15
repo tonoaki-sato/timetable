@@ -82,19 +82,15 @@ class CopyBoothFacilityMastersAction
 
             $placementsCount = 0;
 
-            if ($options->copyMapPlacements && $oldToNewMasterId !== []) {
-                if ($options->syncBaseMapOnPlacementCopy && $source->site_base_map_id !== null) {
-                    $this->cloneRepository->updateTimetableBaseMap($target, (int) $source->site_base_map_id);
-                }
-
+            if ($options->copyMapPlacements && $sameEdition && $oldToNewMasterId !== []) {
                 $sourcePlacements = $this->cloneRepository->getSiteMapPlacements($source->id);
                 $existingPairs = [];
                 if (! $options->overwrite) {
                     $targetPlacements = SiteMapPlacement::query()
                         ->whereIn('booth_facility_master_id', array_values($oldToNewMasterId))
-                        ->get(['site_base_map_id', 'booth_facility_master_id']);
+                        ->get(['site_map_id', 'booth_facility_master_id']);
                     foreach ($targetPlacements as $tp) {
-                        $existingPairs[$tp->site_base_map_id.'-'.$tp->booth_facility_master_id] = true;
+                        $existingPairs[$tp->site_map_id.'-'.$tp->booth_facility_master_id] = true;
                     }
                 }
 
@@ -102,19 +98,23 @@ class CopyBoothFacilityMastersAction
                 $now = now()->format('Y-m-d H:i:s');
 
                 foreach ($sourcePlacements as $sourcePlacement) {
+                    if ((int) ($sourcePlacement->siteMap?->festival_edition_id ?? 0) !== (int) $target->festival_edition_id) {
+                        continue;
+                    }
+
                     $newMasterId = $oldToNewMasterId[$sourcePlacement->booth_facility_master_id] ?? null;
                     if ($newMasterId === null) {
                         continue;
                     }
 
-                    $pairKey = $sourcePlacement->site_base_map_id.'-'.$newMasterId;
+                    $pairKey = $sourcePlacement->site_map_id.'-'.$newMasterId;
                     if (isset($existingPairs[$pairKey])) {
                         continue;
                     }
                     $existingPairs[$pairKey] = true;
 
                     $placementRows[] = [
-                        'site_base_map_id' => $sourcePlacement->site_base_map_id,
+                        'site_map_id' => $sourcePlacement->site_map_id,
                         'booth_facility_master_id' => $newMasterId,
                         'shape' => $sourcePlacement->shape instanceof \BackedEnum
                             ? $sourcePlacement->shape->value

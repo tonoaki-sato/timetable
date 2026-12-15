@@ -28,6 +28,7 @@ use App\Models\OrganizationUnit;
 use App\Models\RentalOrder;
 use App\Models\RentalOrderLine;
 use App\Models\SiteBaseMap;
+use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Staff;
 use App\Models\Timetable;
@@ -168,37 +169,53 @@ class ContentSecurityPolicyTest extends TestCase
             'note' => 'CSP検証用改定メモ',
             'created_by' => $user->id,
         ]);
+        $edition = FestivalEdition::factory()->create(['year' => 2026]);
+        $timetable->update(['festival_edition_id' => $edition->id]);
         $baseMap = SiteBaseMap::factory()->asDefault()->create([
             'name' => 'CSP検証用白地図',
         ]);
-        $coneA = ConeMapCone::create([
-            'timetable_id' => $timetable->id,
+        $boothSiteMap = SiteMap::factory()->boothFacility()->create([
+            'festival_edition_id' => $edition->id,
             'site_base_map_id' => $baseMap->id,
+            'title' => 'CSP検証ブース配置図',
+        ]);
+        $coneSiteMap = SiteMap::factory()->cone()->create([
+            'festival_edition_id' => $edition->id,
+            'site_base_map_id' => $baseMap->id,
+            'title' => 'CSP検証コーン配置図',
+        ]);
+        $logisticsSiteMap = SiteMap::factory()->logisticsRoute()->create([
+            'festival_edition_id' => $edition->id,
+            'site_base_map_id' => $baseMap->id,
+            'title' => 'CSP検証搬入搬出経路図',
+        ]);
+        $coneA = ConeMapCone::create([
+            'site_map_id' => $coneSiteMap->id,
+            'equipment_id' => $cspRentalEquip->id,
             'pos_x' => 300.0,
             'pos_y' => 300.0,
         ]);
         $coneB = ConeMapCone::create([
-            'timetable_id' => $timetable->id,
-            'site_base_map_id' => $baseMap->id,
+            'site_map_id' => $coneSiteMap->id,
+            'equipment_id' => $cspRentalEquip->id,
             'pos_x' => 314.17,
             'pos_y' => 300.0,
         ]);
         ConeMapBar::create([
-            'timetable_id' => $timetable->id,
-            'site_base_map_id' => $baseMap->id,
+            'site_map_id' => $coneSiteMap->id,
+            'equipment_id' => $cspRentalEquip->id,
             'start_cone_id' => $coneA->id,
             'end_cone_id' => $coneB->id,
         ]);
         ConeMapBarricade::create([
-            'timetable_id' => $timetable->id,
-            'site_base_map_id' => $baseMap->id,
+            'site_map_id' => $coneSiteMap->id,
+            'equipment_id' => $cspRentalEquip->id,
             'barricade_type' => 'type_a',
             'pos_x' => 350.0,
             'pos_y' => 350.0,
         ]);
         ConeMapCallout::create([
-            'timetable_id' => $timetable->id,
-            'site_base_map_id' => $baseMap->id,
+            'site_map_id' => $coneSiteMap->id,
             'target_cone_id' => $coneA->id,
             'anchor_x' => 300.0,
             'anchor_y' => 300.0,
@@ -215,8 +232,6 @@ class ContentSecurityPolicyTest extends TestCase
             'contact_person' => '検証 太郎',
             'contact' => '090-0000-1111',
         ]);
-        $edition = FestivalEdition::factory()->create(['year' => 2026]);
-        $timetable->update(['festival_edition_id' => $edition->id]);
         $cspRentalOrder = RentalOrder::create([
             'festival_edition_id' => $edition->id,
             'vendor_name' => '株式会社オーバーカム',
@@ -329,7 +344,7 @@ class ContentSecurityPolicyTest extends TestCase
             'notes' => 'CSP施設備品テスト',
         ]);
         SiteMapPlacement::create([
-            'site_base_map_id' => $baseMap->id,
+            'site_map_id' => $boothSiteMap->id,
             'booth_facility_master_id' => $boothMaster->id,
             'shape' => SiteMapShape::BoothWithTent->value,
             'pos_x' => 150.0,
@@ -367,8 +382,10 @@ class ContentSecurityPolicyTest extends TestCase
             route('logistics.timeline', ['festival_edition_id' => $edition->id]),
             route('logistics.lookup', ['festival_edition_id' => $edition->id]),
             route('logistics.rentals.index', ['festival_edition_id' => $edition->id]),
-            route('timetables.site-maps.editor', $timetable),
-            route('timetables.cone-maps.editor', $timetable),
+            route('site-maps.index'),
+            route('site-maps.editor', $boothSiteMap),
+            route('site-maps.editor', $coneSiteMap),
+            route('site-maps.editor', $logisticsSiteMap),
             route('timetables.tasks.index', $timetable),
             route('timetables.assignments', $timetable),
             route('staff.index'),

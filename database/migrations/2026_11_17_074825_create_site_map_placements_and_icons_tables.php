@@ -11,10 +11,26 @@ return new class extends Migration
      */
     public function up(): void
     {
-        // 会場図面配置テーブル (site_map_placements) — 主テーブル BoothFacilityMaster の従テーブル
+        // 統合白地図図面ヘッダテーブル（開催年次ごとに複数図面・種別管理、版管理なし）
+        Schema::create('site_maps', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('festival_edition_id')->constrained('festival_editions')->cascadeOnDelete();
+            $table->foreignId('site_base_map_id')->constrained('site_base_maps')->restrictOnDelete();
+            $table->string('title', 120)->comment('図面タイトル');
+            $table->string('map_type', 40)->comment('図面種別 (SiteMapType Enum)');
+            $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
+
+            $table->index(['festival_edition_id', 'map_type', 'id'], 'site_maps_edition_type_id_idx');
+            $table->index('site_base_map_id', 'site_maps_base_map_idx');
+        });
+
+        // 会場図面配置テーブル (site_map_placements) — ブース・設備配置図データ
         Schema::create('site_map_placements', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('site_base_map_id')->constrained('site_base_maps')->restrictOnDelete();
+            $table->foreignId('site_map_id')->constrained('site_maps')->cascadeOnDelete();
             $table->foreignId('booth_facility_master_id')->constrained('booth_facility_masters')->cascadeOnDelete();
             $table->string('shape', 50)->default('booth_with_tent')->comment('CADシンボル形状 (SiteMapShape Enum)');
             $table->string('label_override', 255)->nullable()->comment('図面表示テキスト上書き（改行・略称用。null時は主データ参照）');
@@ -31,8 +47,8 @@ return new class extends Migration
             $table->dateTime('created_at')->nullable();
             $table->dateTime('updated_at')->nullable();
 
-            $table->unique(['site_base_map_id', 'booth_facility_master_id'], 'site_map_placements_map_bfm_unique');
-            $table->index(['site_base_map_id', 'shape'], 'site_map_placements_map_shape_idx');
+            $table->unique(['site_map_id', 'booth_facility_master_id'], 'site_map_placements_map_bfm_unique');
+            $table->index(['site_map_id', 'shape'], 'site_map_placements_map_shape_idx');
             $table->index('booth_facility_master_id');
         });
     }
@@ -43,5 +59,6 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('site_map_placements');
+        Schema::dropIfExists('site_maps');
     }
 };

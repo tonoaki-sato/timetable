@@ -2,9 +2,8 @@
 
 namespace App\Repositories\Eloquent;
 
-use App\Models\SiteBaseMap;
+use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
-use App\Models\Timetable;
 use App\Repositories\Contracts\SiteMapPlacementRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Override;
@@ -15,22 +14,20 @@ class SiteMapPlacementRepository implements SiteMapPlacementRepositoryInterface
      * @var list<string>
      */
     private const array PLACEMENT_RELATIONS = [
-        'siteBaseMap',
+        'siteMap',
         'boothFacilityMaster.area',
         'boothFacilityMaster.vendor',
+        'boothFacilityMaster.timetable',
         'boothFacilityMaster.gozaBoothAssignment.gozaApplication.equipments.rentalItem.equipment',
     ];
 
     #[Override]
-    public function getForTimetableAndBaseMap(Timetable $timetable, SiteBaseMap $siteBaseMap): Collection
+    public function getForSiteMap(SiteMap $siteMap): Collection
     {
         $sorted = SiteMapPlacement::query()
-            ->join('booth_facility_masters', 'booth_facility_masters.id', '=', 'site_map_placements.booth_facility_master_id')
-            ->where('booth_facility_masters.timetable_id', $timetable->id)
-            ->where('site_map_placements.site_base_map_id', $siteBaseMap->id)
-            ->select('site_map_placements.*')
+            ->where('site_map_id', $siteMap->id)
             ->with(self::PLACEMENT_RELATIONS)
-            ->orderBy('site_map_placements.id', 'asc')
+            ->orderBy('id', 'asc')
             ->get()
             ->sortBy(static fn (SiteMapPlacement $p): array => [$p->presenter()->zIndex(), $p->id]);
 
@@ -38,19 +35,33 @@ class SiteMapPlacementRepository implements SiteMapPlacementRepositoryInterface
     }
 
     #[Override]
-    public function findByIds(Timetable $timetable, SiteBaseMap $siteBaseMap, array $ids): Collection
+    public function findByIds(SiteMap $siteMap, array $ids): Collection
     {
         if ($ids === []) {
             return new Collection;
         }
 
         return SiteMapPlacement::query()
-            ->join('booth_facility_masters', 'booth_facility_masters.id', '=', 'site_map_placements.booth_facility_master_id')
-            ->where('booth_facility_masters.timetable_id', $timetable->id)
-            ->where('site_map_placements.site_base_map_id', $siteBaseMap->id)
-            ->whereIn('site_map_placements.id', $ids)
-            ->select('site_map_placements.*')
+            ->where('site_map_id', $siteMap->id)
+            ->whereIn('id', $ids)
             ->get();
+    }
+
+    #[Override]
+    public function findForSiteMap(SiteMap $siteMap, int $placementId): ?SiteMapPlacement
+    {
+        return SiteMapPlacement::query()
+            ->where('site_map_id', $siteMap->id)
+            ->find($placementId);
+    }
+
+    #[Override]
+    public function findForSiteMapAndMaster(SiteMap $siteMap, int $masterId): ?SiteMapPlacement
+    {
+        return SiteMapPlacement::query()
+            ->where('site_map_id', $siteMap->id)
+            ->where('booth_facility_master_id', $masterId)
+            ->first();
     }
 
     #[Override]
@@ -72,27 +83,20 @@ class SiteMapPlacementRepository implements SiteMapPlacementRepositoryInterface
     }
 
     #[Override]
-    public function clear(Timetable $timetable, SiteBaseMap $siteBaseMap): bool
+    public function clearForSiteMap(SiteMap $siteMap): bool
     {
         SiteMapPlacement::query()
-            ->where('site_base_map_id', $siteBaseMap->id)
-            ->whereHas('boothFacilityMaster', static fn ($q) => $q->where('timetable_id', $timetable->id))
+            ->where('site_map_id', $siteMap->id)
             ->delete();
 
         return true;
     }
 
     #[Override]
-    public function countUsingBaseMap(SiteBaseMap $siteBaseMap): int
-    {
-        return $siteBaseMap->placements()->count();
-    }
-
-    #[Override]
-    public function existsForBaseMapAndMaster(int $siteBaseMapId, int $masterId): bool
+    public function existsForSiteMapAndMaster(int $siteMapId, int $masterId): bool
     {
         return SiteMapPlacement::query()
-            ->where('site_base_map_id', $siteBaseMapId)
+            ->where('site_map_id', $siteMapId)
             ->where('booth_facility_master_id', $masterId)
             ->exists();
     }

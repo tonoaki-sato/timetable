@@ -11,8 +11,8 @@ use Illuminate\Support\Carbon;
  * コーン間連結コーンバーモデル（単独配置不可・必ず2本のコーン間を連結）
  *
  * @property int $id
- * @property int $timetable_id
- * @property int $site_base_map_id
+ * @property int $site_map_id
+ * @property int $equipment_id
  * @property int $start_cone_id
  * @property int $end_cone_id
  * @property string $bar_style
@@ -22,14 +22,14 @@ use Illuminate\Support\Carbon;
  * @property string|null $notes
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- * @property-read Timetable $timetable
- * @property-read SiteBaseMap $siteBaseMap
+ * @property-read SiteMap $siteMap
+ * @property-read Equipment $equipment
  * @property-read ConeMapCone $startCone
  * @property-read ConeMapCone $endCone
  */
 #[Fillable([
-    'timetable_id',
-    'site_base_map_id',
+    'site_map_id',
+    'equipment_id',
     'start_cone_id',
     'end_cone_id',
     'bar_style',
@@ -61,8 +61,8 @@ class ConeMapBar extends Model
     protected function casts(): array
     {
         return [
-            'timetable_id' => 'integer',
-            'site_base_map_id' => 'integer',
+            'site_map_id' => 'integer',
+            'equipment_id' => 'integer',
             'start_cone_id' => 'integer',
             'end_cone_id' => 'integer',
             'length_cm' => 'decimal:2',
@@ -71,23 +71,23 @@ class ConeMapBar extends Model
     }
 
     /**
-     * 所属する運行情報
+     * 所属する統合白地図図面
      *
-     * @return BelongsTo<Timetable, $this>
+     * @return BelongsTo<SiteMap, $this>
      */
-    public function timetable(): BelongsTo
+    public function siteMap(): BelongsTo
     {
-        return $this->belongsTo(Timetable::class, 'timetable_id');
+        return $this->belongsTo(SiteMap::class, 'site_map_id');
     }
 
     /**
-     * 所属する白地図マスター
+     * コーンバー機材マスター
      *
-     * @return BelongsTo<SiteBaseMap, $this>
+     * @return BelongsTo<Equipment, $this>
      */
-    public function siteBaseMap(): BelongsTo
+    public function equipment(): BelongsTo
     {
-        return $this->belongsTo(SiteBaseMap::class, 'site_base_map_id');
+        return $this->belongsTo(Equipment::class, 'equipment_id');
     }
 
     /**

@@ -11,6 +11,7 @@ use App\Models\Area;
 use App\Models\BoothFacilityMaster;
 use App\Models\Equipment;
 use App\Models\FeatureSetting;
+use App\Models\FestivalEdition;
 use App\Models\Lane;
 use App\Models\LaneRequest;
 use App\Models\Location;
@@ -18,6 +19,7 @@ use App\Models\LocationSchedule;
 use App\Models\LocationType;
 use App\Models\Schedule;
 use App\Models\SiteBaseMap;
+use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Staff;
 use App\Models\Timetable;
@@ -34,7 +36,6 @@ use App\Services\SiteMapPdfExporterService;
 use App\Services\TimetableLaneDispatchService;
 use App\Support\NavigationCache;
 use App\View\Components\TimetableContextBar;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -296,9 +297,14 @@ class Phase1PerformanceOptimizationTest extends TestCase
             'is_default' => true,
             'is_active' => true,
         ]);
-        $timetable->update(['site_base_map_id' => $baseMap->id]);
-        SiteMapPlacement::create([
+        $edition = FestivalEdition::factory()->create();
+        $timetable->update(['festival_edition_id' => $edition->id]);
+        $siteMap = SiteMap::factory()->boothFacility()->create([
+            'festival_edition_id' => $edition->id,
             'site_base_map_id' => $baseMap->id,
+        ]);
+        SiteMapPlacement::create([
+            'site_map_id' => $siteMap->id,
             'booth_facility_master_id' => $master->id,
             'shape' => SiteMapShape::BoothWithTent->value,
             'label_override' => 'A01-別名',
@@ -306,6 +312,7 @@ class Phase1PerformanceOptimizationTest extends TestCase
 
         $result = app(CloneTimetableAction::class)->execute(
             [
+                'festival_edition_id' => $edition->id,
                 'target_date' => '2026-10-18',
                 'name' => '2日目 本祭',
                 'start_time' => '08:00:00',
@@ -343,7 +350,8 @@ class Phase1PerformanceOptimizationTest extends TestCase
         $this->assertStringStartsWith('%PDF-', (string) $pdfResponse->getContent());
 
         // 白地図ベクターPDFを2回連続生成し、静的パースキャッシュが有効でも正常にPDFが生成されること
-        $timetable = Timetable::factory()->create();
+        $pdfEdition = FestivalEdition::factory()->create();
+        $timetable = Timetable::factory()->create(['festival_edition_id' => $pdfEdition->id]);
         $area = Area::factory()->create();
         $master = BoothFacilityMaster::create([
             'timetable_id' => $timetable->id,
@@ -365,9 +373,12 @@ class Phase1PerformanceOptimizationTest extends TestCase
             'is_default' => true,
             'is_active' => true,
         ]);
-        $timetable->update(['site_base_map_id' => $baseMap->id]);
-        $placement = SiteMapPlacement::create([
+        $pdfSiteMap = SiteMap::factory()->boothFacility()->create([
+            'festival_edition_id' => $pdfEdition->id,
             'site_base_map_id' => $baseMap->id,
+        ]);
+        SiteMapPlacement::create([
+            'site_map_id' => $pdfSiteMap->id,
             'booth_facility_master_id' => $master->id,
             'shape' => SiteMapShape::BoothWithTent->value,
             'label_override' => "A01\n焼鳥",
@@ -376,11 +387,10 @@ class Phase1PerformanceOptimizationTest extends TestCase
             'width' => 13.86,
             'height' => 13.86,
         ]);
-        $placement->load(['boothFacilityMaster.vendor', 'boothFacilityMaster.gozaBoothAssignment.gozaApplication', 'boothFacilityMaster.area', 'siteBaseMap']);
 
         $exporter = app(SiteMapPdfExporterService::class);
-        $pdf1 = $exporter->exportA3VectorPdf($baseMap, new EloquentCollection([$placement]));
-        $pdf2 = $exporter->exportA3VectorPdf($baseMap, new EloquentCollection([$placement]));
+        $pdf1 = $exporter->exportA3VectorPdf($pdfSiteMap);
+        $pdf2 = $exporter->exportA3VectorPdf($pdfSiteMap);
 
         $this->assertStringStartsWith('%PDF-', $pdf1);
         $this->assertStringStartsWith('%PDF-', $pdf2);

@@ -3,7 +3,6 @@
 namespace App\Repositories\Eloquent;
 
 use App\Models\SiteBaseMap;
-use App\Models\Timetable;
 use App\Repositories\Contracts\SiteBaseMapRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Override;
@@ -14,7 +13,7 @@ class SiteBaseMapRepository implements SiteBaseMapRepositoryInterface
     public function getAllWithCounts(): Collection
     {
         return SiteBaseMap::query()
-            ->withCount(['timetables', 'placements'])
+            ->withCount('siteMaps')
             ->orderByDesc('is_default')
             ->orderByDesc('is_active')
             ->orderBy('id')
@@ -66,36 +65,6 @@ class SiteBaseMapRepository implements SiteBaseMapRepositoryInterface
     }
 
     #[Override]
-    public function resolveForTimetable(Timetable $timetable): SiteBaseMap
-    {
-        if ($timetable->site_base_map_id !== null) {
-            $assigned = $timetable->siteBaseMap()->first();
-            if ($assigned !== null) {
-                return $assigned;
-            }
-        }
-
-        return $this->getOrCreateDefault();
-    }
-
-    #[Override]
-    public function findForTimetableOrFail(Timetable $timetable): SiteBaseMap
-    {
-        if ($timetable->site_base_map_id !== null) {
-            $assigned = $timetable->siteBaseMap()->first();
-            if ($assigned !== null) {
-                return $assigned;
-            }
-        }
-
-        return SiteBaseMap::query()
-            ->where('is_active', true)
-            ->orderByDesc('is_default')
-            ->orderBy('id')
-            ->firstOrFail();
-    }
-
-    #[Override]
     public function create(array $data): SiteBaseMap
     {
         return SiteBaseMap::create($data);
@@ -125,9 +94,9 @@ class SiteBaseMapRepository implements SiteBaseMapRepositoryInterface
     }
 
     #[Override]
-    public function countTimetablesUsing(SiteBaseMap $siteBaseMap): int
+    public function countSiteMapsUsing(SiteBaseMap $siteBaseMap): int
     {
-        return $siteBaseMap->timetables()->count();
+        return $siteBaseMap->siteMaps()->count();
     }
 
     #[Override]

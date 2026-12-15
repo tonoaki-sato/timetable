@@ -38,6 +38,7 @@ class CloneTimetableAction
 
         return DB::transaction(function () use ($source, $attributes, $options, $creator): array {
             $timetableData = [
+                'festival_edition_id' => $attributes['festival_edition_id'] ?? $source->festival_edition_id,
                 'target_date' => $attributes['target_date'],
                 'name' => $attributes['name'],
                 'description' => $attributes['description'] ?? null,
