@@ -2,8 +2,10 @@
 
 namespace Database\Seeders;
 
+use App\Enums\SiteMapType;
 use App\Models\BoothFacilityMaster;
 use App\Models\SiteBaseMap;
+use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
 use Illuminate\Database\Seeder;
@@ -94,6 +96,10 @@ class SiteMapPlacementSeeder extends Seeder
      */
     private function seedForTimetable(Timetable $timetable, SiteBaseMap $baseMap, array $placements, bool $isEdition34Day1): void
     {
+        if ($timetable->festival_edition_id === null) {
+            return;
+        }
+
         $mastersByCode = BoothFacilityMaster::query()
             ->where('timetable_id', $timetable->id)
             ->get()
@@ -102,6 +108,22 @@ class SiteMapPlacementSeeder extends Seeder
         if ($mastersByCode->isEmpty()) {
             return;
         }
+
+        $edition = $timetable->festivalEdition;
+        $mapTitle = $edition !== null
+            ? "{$edition->name} ブース・設備配置図（1日目）"
+            : "{$timetable->name} ブース・設備配置図";
+
+        $siteMap = SiteMap::updateOrCreate(
+            [
+                'festival_edition_id' => $timetable->festival_edition_id,
+                'map_type' => SiteMapType::BoothFacility->value,
+                'title' => $mapTitle,
+            ],
+            [
+                'site_base_map_id' => $baseMap->id,
+            ]
+        );
 
         foreach ($placements as $data) {
             $entryId = (int) $data['id'];
@@ -126,7 +148,7 @@ class SiteMapPlacementSeeder extends Seeder
 
             SiteMapPlacement::updateOrCreate(
                 [
-                    'site_base_map_id' => $baseMap->id,
+                    'site_map_id' => $siteMap->id,
                     'booth_facility_master_id' => $master->id,
                 ],
                 [

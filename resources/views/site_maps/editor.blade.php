@@ -1,75 +1,105 @@
-<x-layouts.app :title="$timetable->name . ' 会場図面エディタ (A3 1/400)'">
+@php
+    $presenter = $siteMap->presenter();
+    $isBooth = $mapType === App\Enums\SiteMapType::BoothFacility;
+    $isCone = $mapType === App\Enums\SiteMapType::Cone;
+    $isLogistics = $mapType === App\Enums\SiteMapType::LogisticsRoute;
+@endphp
+
+<x-layouts.app :title="$siteMap->title . ' - 白地図エディタ'">
     <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-3 space-y-2.5">
 
         <!-- ページヘッダー -->
         <x-page-header
-            :title="$timetable->name . ' 会場図面エディタ'"
-            icon="🎨"
-            description="ブース・設備マスターで管理するオブジェクトをA3 1/400 CADベクター白地図へ配置し、PDF出力します">
+            :title="$siteMap->title"
+            :icon="$mapType->icon()"
+            :description="$mapType->description()">
             <x-slot:breadcrumbs>
-                <a href="{{ route('timetables.index') }}" class="hover:text-indigo-600 transition flex items-center space-x-1 shrink-0">
-                    <span>⏱️</span>
-                    <span>運行情報一覧</span>
+                <a href="{{ route('site-maps.index', ['festival_edition_id' => $siteMap->festival_edition_id]) }}"
+                    class="hover:text-indigo-600 transition flex items-center space-x-1 shrink-0">
+                    <span>🗺️</span>
+                    <span>白地図一覧</span>
                 </a>
                 <span class="text-slate-300">/</span>
-                <a href="{{ route('timetables.show', $timetable) }}" class="hover:text-indigo-600 transition flex items-center space-x-1 shrink-0">
-                    <span>📅</span>
-                    <span>{{ $timetable->name }}</span>
-                </a>
-                <span class="text-slate-300">/</span>
-                <a href="{{ route('timetables.booth-facility-masters.index', $timetable) }}" class="hover:text-indigo-600 transition flex items-center space-x-1 shrink-0">
-                    <span>🗂️</span>
-                    <span>ブース・設備マスター</span>
-                </a>
-                <span class="text-slate-300">/</span>
-                <span class="text-slate-700 font-bold truncate">🎨 会場図面エディタ</span>
+                <span class="text-slate-700 font-bold truncate">{{ $siteMap->title }}</span>
             </x-slot:breadcrumbs>
 
+            <x-slot:badges>
+                <span class="px-2 py-0.5 rounded-full text-xs font-bold border {{ $mapType->badgeClasses() }} whitespace-nowrap">
+                    {{ $mapType->icon() }} {{ $mapType->label() }}
+                </span>
+                <span class="px-2 py-0.5 rounded-md text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">
+                    🗓️ {{ $presenter->editionLabel() }}
+                </span>
+                <span class="px-2 py-0.5 rounded-md text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200 whitespace-nowrap">
+                    🗾 {{ $siteBaseMap->name }}
+                </span>
+            </x-slot:badges>
+
             <x-slot:actions>
-                <x-ui.button variant="header-action" :href="route('timetables.booth-facility-masters.index', $timetable)">
-                    <span>🗂️</span>
-                    <span>ブース・設備マスター</span>
+                <x-ui.button variant="header-action" :href="route('site-maps.index', ['festival_edition_id' => $siteMap->festival_edition_id])">
+                    <span>←</span>
+                    <span>一覧へ戻る</span>
                 </x-ui.button>
-                <x-ui.button variant="header-action" id="btn-export-pdf" :href="route('timetables.site-maps.pdf', $timetable)">
+                <x-ui.button variant="header-action" id="btn-export-pdf" :href="route('site-maps.pdf', $siteMap)" target="_blank">
                     <span>📥</span>
                     <span>PDFダウンロード (A3 1/400)</span>
                 </x-ui.button>
             </x-slot:actions>
         </x-page-header>
 
-        <!-- 運行日コンテキストバー -->
-        <x-timetable-context-bar :timetable="$timetable" active="site-maps" />
-
-        <!-- エディタ全体コンテナ -->
+        <!-- 統合白地図エディタ全体コンテナ -->
         <div id="site-map-editor-app"
             class="flex flex-col space-y-2"
+            data-site-map-id="{{ $siteMap->id }}"
+            data-festival-edition-id="{{ $siteMap->festival_edition_id }}"
+            data-map-type="{{ $mapType->value }}"
             data-base-map-id="{{ $siteBaseMap->id }}"
             data-svg-url="{{ asset($siteBaseMap->svg_path) }}"
             data-scale-ratio="{{ $siteBaseMap->scale_ratio }}"
             data-viewbox="{{ $siteBaseMap->viewbox }}"
-            data-masters-index-url="{{ route('timetables.booth-facility-masters.index', $timetable) }}"
-            data-store-url="{{ route('timetables.site-maps.placements.store', $timetable) }}"
-            data-bulk-url="{{ route('timetables.site-maps.placements.bulk-update', $timetable) }}"
-            data-placements-url="{{ route('timetables.site-maps.placements.index', $timetable) }}"
-            data-clear-url="{{ route('timetables.site-maps.clear-placements', $timetable) }}"
-            data-base-map-update-url="{{ route('timetables.site-maps.base-map.update', $timetable) }}">
+            data-pdf-base-url="{{ route('site-maps.pdf', $siteMap) }}"
+            data-can-edit="{{ auth()->user()?->can('update', $siteMap) ? '1' : '0' }}"
+            data-payload="{{ json_encode($payload, JSON_UNESCAPED_UNICODE) }}">
 
-            @include('site_maps.partials.editor-toolbar', [
-                'siteBaseMap' => $siteBaseMap,
-                'availableBaseMaps' => $availableBaseMaps,
-            ])
+            <!-- 上部種別別ツールバー -->
+            @if($isBooth)
+                @include('site_maps.partials.booth-toolbar', [
+                    'siteMap' => $siteMap,
+                    'siteBaseMap' => $siteBaseMap,
+                ])
+            @elseif($isCone)
+                @include('site_maps.partials.cone-toolbar', [
+                    'siteMap' => $siteMap,
+                    'siteBaseMap' => $siteBaseMap,
+                ])
+            @elseif($isLogistics)
+                @include('site_maps.partials.logistics-toolbar', [
+                    'siteMap' => $siteMap,
+                    'siteBaseMap' => $siteBaseMap,
+                ])
+            @endif
 
             <!-- 3ペイン・メインワークスペース -->
             <div class="flex flex-col lg:flex-row gap-2.5 items-stretch">
+                <!-- 1. 左ペイン（種別別パーシャル） -->
+                @if($isBooth)
+                    @include('site_maps.partials.booth-left-pane', [
+                        'siteMap' => $siteMap,
+                        'payload' => $payload,
+                    ])
+                @elseif($isCone)
+                    @include('site_maps.partials.cone-left-pane', [
+                        'siteMap' => $siteMap,
+                        'payload' => $payload,
+                    ])
+                @elseif($isLogistics)
+                    @include('site_maps.partials.logistics-left-pane', [
+                        'siteMap' => $siteMap,
+                        'payload' => $payload,
+                    ])
+                @endif
 
-                @include('site_maps.partials.editor-left-pane', [
-                    'masters' => $masters,
-                    'areas' => $areas,
-                    'mastersMeta' => $mastersMeta,
-                    'siteBaseMap' => $siteBaseMap,
-                ])
-
-                <!-- 2. 中央ペイン: 白地図SVGベクターキャンバス -->
+                <!-- 2. 中央ペイン: 白地図SVGベクターキャンバス（全種別共通） -->
                 <main class="flex-1 min-w-0 relative bg-slate-200/80 border border-slate-300 rounded-2xl shadow-inner overflow-hidden h-[78vh] min-h-[600px]">
                     <div id="site-map-canvas-container" class="relative w-full h-full overflow-hidden select-none cursor-default">
                         <!-- ローディング -->
@@ -86,7 +116,7 @@
                         <!-- 範囲選択ラバーバンド矩形 -->
                         <div id="marquee-selection-box" class="hidden absolute z-30 border-2 border-indigo-600 bg-indigo-500/15 pointer-events-none"></div>
 
-                        <!-- インライン文字上書き入力オーバーレイ (非通りブースダブルクリック時) -->
+                        <!-- インライン文字上書き入力オーバーレイ -->
                         <textarea id="inline-text-editor" rows="2"
                             class="hidden absolute z-40 px-1.5 py-0.5 text-xs font-bold text-center bg-white border-2 border-indigo-600 rounded shadow-lg focus:outline-none resize-none"></textarea>
                     </div>
@@ -100,32 +130,39 @@
                         <button type="button" id="editor-toast-undo" class="hidden text-indigo-300 hover:text-indigo-200 underline cursor-pointer">元に戻す</button>
                     </div>
 
-                    <!-- ヘルプチップ -->
-                    <div class="absolute bottom-2.5 right-3 z-10 px-2.5 py-1 bg-slate-900/75 text-white rounded-lg text-[10px] font-medium pointer-events-none flex items-center space-x-2">
-                        <span>右クリック: 選択/手のひら切替</span>
-                        <span class="text-slate-400">|</span>
-                        <span>Shift+選択/範囲: 複数選択</span>
-                        <span class="text-slate-400">|</span>
-                        <span>Ctrl+D: 次を隣接配置</span>
-                        <span class="text-slate-400">|</span>
-                        <span>Space+ドラッグ: 画面移動</span>
-                        <span class="text-slate-400">|</span>
-                        <span>矢印キー: 微調整</span>
+                    <!-- 下部ステータスガイドバー -->
+                    <div class="absolute bottom-2 left-2 right-2 z-10 pointer-events-none flex items-center justify-between text-[10px] text-slate-600">
+                        <div class="bg-white/90 backdrop-blur-xs px-2.5 py-1 rounded-lg border border-slate-200 shadow-xs pointer-events-auto truncate max-w-full">
+                            @if($isBooth)
+                                💡 左ペインからD&amp;Dまたはクリック配置 / ドラッグ移動 / Shift+ドラッグ範囲選択 / Space+ドラッグ移動 / Wheel拡大縮小 / Ctrl+D隣接配置 / Delete削除
+                            @elseif($isCone)
+                                💡 単独コーン・2m連結配置・バー連結・バリケード・吹き出し / Shift+クリック複数選択 / Space+ドラッグ移動 / Wheel拡大縮小 / Ctrl+Z戻す
+                            @else
+                                💡 左ペイン「＋経路を追加」→ 地図上で連続クリックしダブルクリック（または完了ボタン）で経路確定 / 頂点ドラッグ移動 / 拠点ポイント・吹き出し配置
+                            @endif
+                        </div>
                     </div>
                 </main>
 
-                @include('site_maps.partials.editor-inspector-pane', [
-                    'selectableShapes' => $selectableShapes,
-                ])
+                <!-- 3. 右ペイン（種別別インスペクタパーシャル） -->
+                @if($isBooth)
+                    @include('site_maps.partials.booth-inspector-pane', [
+                        'selectableShapes' => App\Enums\SiteMapShape::selectableCases(),
+                    ])
+                @elseif($isCone)
+                    @include('site_maps.partials.cone-inspector-pane', [
+                        'siteMap' => $siteMap,
+                        'payload' => $payload,
+                    ])
+                @elseif($isLogistics)
+                    @include('site_maps.partials.logistics-inspector-pane', [
+                        'siteMap' => $siteMap,
+                        'payload' => $payload,
+                    ])
+                @endif
             </div>
         </div>
     </div>
 
-    {{-- 初期配置・形状・マスターデータの安全な埋め込み (JSON) --}}
-    <div id="initial-placements-data" class="hidden" data-json="{{ json_encode($serializedPlacements) }}"></div>
-    <div id="shapes-meta-data" class="hidden" data-json="{{ json_encode($shapesMeta) }}"></div>
-    <div id="masters-meta-data" class="hidden" data-json="{{ json_encode($mastersMeta) }}"></div>
-
-    {{-- 厳格な CSP 対応: 専用スクリプトをスロット末尾で @vite 経由読み込み --}}
     @vite(['resources/js/site-map-editor.js'])
 </x-layouts.app>

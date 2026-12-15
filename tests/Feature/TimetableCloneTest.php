@@ -8,6 +8,7 @@ use App\Enums\LaneType;
 use App\Enums\SiteMapShape;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
+use App\Models\FestivalEdition;
 use App\Models\Lane;
 use App\Models\LaneRequest;
 use App\Models\Location;
@@ -15,6 +16,7 @@ use App\Models\LocationSchedule;
 use App\Models\LocationType;
 use App\Models\Schedule;
 use App\Models\SiteBaseMap;
+use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Staff;
 use App\Models\Timetable;
@@ -56,7 +58,9 @@ class TimetableCloneTest extends TestCase
      */
     private function createSourceTimetableDataset(): array
     {
+        $edition = FestivalEdition::factory()->create(['year' => 2026]);
         $sourceTimetable = Timetable::factory()->create([
+            'festival_edition_id' => $edition->id,
             'name' => '2025年本祭 1日目',
             'target_date' => '2025-10-18',
             'start_time' => '08:00:00',
@@ -162,9 +166,12 @@ class TimetableCloneTest extends TestCase
             'is_default' => true,
             'is_active' => true,
         ]);
-        $sourceTimetable->update(['site_base_map_id' => $siteBaseMap->id]);
-        SiteMapPlacement::create([
+        $siteMap = SiteMap::factory()->boothFacility()->create([
+            'festival_edition_id' => $edition->id,
             'site_base_map_id' => $siteBaseMap->id,
+        ]);
+        SiteMapPlacement::create([
+            'site_map_id' => $siteMap->id,
             'booth_facility_master_id' => $master->id,
             'shape' => SiteMapShape::BoothWithTent->value,
             'label_override' => 'A-01 カフェ',
@@ -186,7 +193,7 @@ class TimetableCloneTest extends TestCase
             'reason' => '前年応援要請',
         ]);
 
-        return compact('sourceTimetable', 'leadStaff', 'fixedStaff', 'vendor', 'locationA', 'locationB', 'master');
+        return compact('edition', 'siteMap', 'sourceTimetable', 'leadStaff', 'fixedStaff', 'vendor', 'locationA', 'locationB', 'master');
     }
 
     /**
@@ -234,8 +241,9 @@ class TimetableCloneTest extends TestCase
         $dataset = $this->createSourceTimetableDataset();
         $source = $dataset['sourceTimetable'];
 
-        // 2025-10-18 から 2027-10-18（未来日）へ複製
+        // 2025-10-18 から 2027-10-18（同一開催年次の別日）へ複製
         $response = $this->actingAs($this->operator)->post(route('timetables.store'), [
+            'festival_edition_id' => $dataset['edition']->id,
             'source_timetable_id' => $source->id,
             'target_date' => '2027-10-18',
             'name' => '2026年本祭 1日目',
@@ -290,12 +298,11 @@ class TimetableCloneTest extends TestCase
         $this->assertSame($dataset['master']->area_id, $newMaster->area_id);
         $this->assertSame($dataset['vendor']->id, $newMaster->vendor_id);
 
-        // 白地図マスターは重複コピーされず、参照IDと配置オブジェクトのみ複製されること
+        // 白地図マスターは重複コピーされず、同一図面上に配置オブジェクトのみ複製されること
         $this->assertSame(1, SiteBaseMap::count());
-        $this->assertSame($source->site_base_map_id, $newTimetable->site_base_map_id);
         $newPlacement = SiteMapPlacement::where('booth_facility_master_id', $newMaster->id)->first();
         $this->assertNotNull($newPlacement);
-        $this->assertSame($source->site_base_map_id, $newPlacement->site_base_map_id);
+        $this->assertSame($dataset['siteMap']->id, $newPlacement->site_map_id);
         $this->assertSame($newMaster->id, $newPlacement->booth_facility_master_id);
 
         // 7. 当日運用ログ (LaneRequest / TimetableLaneDispatch) は複製されないこと
@@ -340,7 +347,6 @@ class TimetableCloneTest extends TestCase
         // ブース・設備マスター・白地図配置はコピーされず、既存の白地図マスターも維持されること
         $this->assertSame(0, BoothFacilityMaster::where('timetable_id', $newTimetable->id)->count());
         $this->assertSame(1, SiteBaseMap::count());
-        $this->assertNull($newTimetable->site_base_map_id);
         $this->assertSame(0, SiteMapPlacement::whereHas('boothFacilityMaster', fn ($q) => $q->where('timetable_id', $newTimetable->id))->count());
     }
 

@@ -23,6 +23,7 @@ use App\Models\GozaApplication;
 use App\Models\GozaRentalItem;
 use App\Models\Location;
 use App\Models\SiteBaseMap;
+use App\Models\SiteMap;
 use App\Models\Staff;
 use App\Models\Timetable;
 use App\Models\User;
@@ -93,19 +94,16 @@ class EquipmentRequirementSummaryTest extends TestCase
 
         $this->day1 = Timetable::factory()->create([
             'festival_edition_id' => $this->edition2026->id,
-            'site_base_map_id' => $baseMap->id,
             'name' => '本祭1日目',
             'target_date' => '2026-10-17',
         ]);
         $this->day2 = Timetable::factory()->create([
             'festival_edition_id' => $this->edition2026->id,
-            'site_base_map_id' => $baseMap->id,
             'name' => '本祭2日目',
             'target_date' => '2026-10-18',
         ]);
         $this->edition2027Day1 = Timetable::factory()->create([
             'festival_edition_id' => $this->edition2027->id,
-            'site_base_map_id' => $baseMap->id,
             'name' => '2027本祭1日目',
             'target_date' => '2027-10-16',
         ]);
@@ -280,7 +278,6 @@ class EquipmentRequirementSummaryTest extends TestCase
         ]);
         BoothFacilityMasterEquipment::create(['booth_facility_master_id' => $hqDay1->id, 'equipment_id' => $this->pipeTent->id, 'quantity' => 4, 'notes' => '本部2基＋救護2基']);
         BoothFacilityMasterEquipment::create(['booth_facility_master_id' => $hqDay1->id, 'equipment_id' => $this->foldingTable->id, 'quantity' => 6]);
-        BoothFacilityMasterEquipment::create(['booth_facility_master_id' => $hqDay1->id, 'equipment_id' => $this->cone->id, 'quantity' => 2, 'notes' => '本部搬入口分']);
 
         // Day2: 非ござ市設備 HQ-02（テント1, 長机1）
         $hqDay2 = BoothFacilityMaster::create([
@@ -294,17 +291,28 @@ class EquipmentRequirementSummaryTest extends TestCase
         BoothFacilityMasterEquipment::create(['booth_facility_master_id' => $hqDay2->id, 'equipment_id' => $this->pipeTent->id, 'quantity' => 1]);
         BoothFacilityMasterEquipment::create(['booth_facility_master_id' => $hqDay2->id, 'equipment_id' => $this->foldingTable->id, 'quantity' => 1]);
 
-        // Day1 コーン配置図（コーン3・ウエイト3 + バー2 + A型バリケード1）=> Day1コーン計=ブース2+図面3=5, ウエイト=3
-        $d1c1 = ConeMapCone::create(['timetable_id' => $this->day1->id, 'site_base_map_id' => $baseMap->id, 'pos_x' => 100, 'pos_y' => 100]);
-        $d1c2 = ConeMapCone::create(['timetable_id' => $this->day1->id, 'site_base_map_id' => $baseMap->id, 'pos_x' => 120, 'pos_y' => 100]);
-        $d1c3 = ConeMapCone::create(['timetable_id' => $this->day1->id, 'site_base_map_id' => $baseMap->id, 'pos_x' => 140, 'pos_y' => 100]);
-        ConeMapBar::create(['timetable_id' => $this->day1->id, 'site_base_map_id' => $baseMap->id, 'start_cone_id' => $d1c1->id, 'end_cone_id' => $d1c2->id]);
-        ConeMapBar::create(['timetable_id' => $this->day1->id, 'site_base_map_id' => $baseMap->id, 'start_cone_id' => $d1c2->id, 'end_cone_id' => $d1c3->id]);
-        ConeMapBarricade::create(['timetable_id' => $this->day1->id, 'site_base_map_id' => $baseMap->id, 'barricade_type' => 'type_a', 'pos_x' => 200, 'pos_y' => 200]);
+        $coneMap1 = SiteMap::factory()->cone()->create([
+            'festival_edition_id' => $this->edition2026->id,
+            'site_base_map_id' => $baseMap->id,
+            'title' => '1日目カラーコーン配置図',
+        ]);
+        $coneMap2 = SiteMap::factory()->cone()->create([
+            'festival_edition_id' => $this->edition2026->id,
+            'site_base_map_id' => $baseMap->id,
+            'title' => '2日目カラーコーン配置図',
+        ]);
 
-        // Day2 コーン配置図（コーン6・ウエイト6）=> Day2コーン計=図面6 > Day1計5, ウエイト=6 > Day1の3
+        // 図面1（コーン3・ウエイト3 + バー2 + A型バリケード1）
+        $d1c1 = ConeMapCone::create(['site_map_id' => $coneMap1->id, 'equipment_id' => $this->cone->id, 'weight_equipment_id' => $this->coneWeight->id, 'pos_x' => 100, 'pos_y' => 100]);
+        $d1c2 = ConeMapCone::create(['site_map_id' => $coneMap1->id, 'equipment_id' => $this->cone->id, 'weight_equipment_id' => $this->coneWeight->id, 'pos_x' => 120, 'pos_y' => 100]);
+        $d1c3 = ConeMapCone::create(['site_map_id' => $coneMap1->id, 'equipment_id' => $this->cone->id, 'weight_equipment_id' => $this->coneWeight->id, 'pos_x' => 140, 'pos_y' => 100]);
+        ConeMapBar::create(['site_map_id' => $coneMap1->id, 'equipment_id' => $this->coneBar->id, 'start_cone_id' => $d1c1->id, 'end_cone_id' => $d1c2->id]);
+        ConeMapBar::create(['site_map_id' => $coneMap1->id, 'equipment_id' => $this->coneBar->id, 'start_cone_id' => $d1c2->id, 'end_cone_id' => $d1c3->id]);
+        ConeMapBarricade::create(['site_map_id' => $coneMap1->id, 'equipment_id' => $this->barricadeA->id, 'barricade_type' => 'type_a', 'pos_x' => 200, 'pos_y' => 200]);
+
+        // 図面2（コーン6・ウエイト6）=> コーンピーク最大値=6, ウエイト=6
         for ($i = 0; $i < 6; $i++) {
-            ConeMapCone::create(['timetable_id' => $this->day2->id, 'site_base_map_id' => $baseMap->id, 'pos_x' => 100 + $i * 10, 'pos_y' => 200]);
+            ConeMapCone::create(['site_map_id' => $coneMap2->id, 'equipment_id' => $this->cone->id, 'weight_equipment_id' => $this->coneWeight->id, 'pos_x' => 100 + $i * 10, 'pos_y' => 200]);
         }
     }
 

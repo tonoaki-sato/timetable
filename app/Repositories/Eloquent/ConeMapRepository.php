@@ -6,8 +6,7 @@ use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
 use App\Models\ConeMapCallout;
 use App\Models\ConeMapCone;
-use App\Models\SiteBaseMap;
-use App\Models\Timetable;
+use App\Models\SiteMap;
 use App\Repositories\Contracts\ConeMapRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Override;
@@ -15,35 +14,33 @@ use Override;
 class ConeMapRepository implements ConeMapRepositoryInterface
 {
     #[Override]
-    public function getCones(Timetable $timetable, SiteBaseMap $siteBaseMap): Collection
+    public function getCones(SiteMap $siteMap): Collection
     {
         return ConeMapCone::query()
-            ->where('timetable_id', $timetable->id)
-            ->where('site_base_map_id', $siteBaseMap->id)
+            ->where('site_map_id', $siteMap->id)
+            ->with(['equipment', 'weightEquipment'])
             ->orderBy('id')
             ->get();
     }
 
     #[Override]
-    public function findConesByIds(Timetable $timetable, SiteBaseMap $siteBaseMap, array $ids): Collection
+    public function findConesByIds(SiteMap $siteMap, array $ids): Collection
     {
         if ($ids === []) {
             return new Collection;
         }
 
         return ConeMapCone::query()
-            ->where('timetable_id', $timetable->id)
-            ->where('site_base_map_id', $siteBaseMap->id)
+            ->where('site_map_id', $siteMap->id)
             ->whereIn('id', $ids)
             ->get();
     }
 
     #[Override]
-    public function findConeById(Timetable $timetable, SiteBaseMap $siteBaseMap, int $id): ?ConeMapCone
+    public function findConeById(SiteMap $siteMap, int $id): ?ConeMapCone
     {
         return ConeMapCone::query()
-            ->where('timetable_id', $timetable->id)
-            ->where('site_base_map_id', $siteBaseMap->id)
+            ->where('site_map_id', $siteMap->id)
             ->find($id);
     }
 
@@ -52,7 +49,7 @@ class ConeMapRepository implements ConeMapRepositoryInterface
     {
         $cone->save();
 
-        return $cone;
+        return $cone->fresh(['equipment', 'weightEquipment']) ?? $cone;
     }
 
     #[Override]
@@ -62,13 +59,21 @@ class ConeMapRepository implements ConeMapRepositoryInterface
     }
 
     #[Override]
-    public function getBars(Timetable $timetable, SiteBaseMap $siteBaseMap): Collection
+    public function getBars(SiteMap $siteMap): Collection
     {
         return ConeMapBar::query()
-            ->where('timetable_id', $timetable->id)
-            ->where('site_base_map_id', $siteBaseMap->id)
+            ->where('site_map_id', $siteMap->id)
+            ->with('equipment')
             ->orderBy('id')
             ->get();
+    }
+
+    #[Override]
+    public function findBarById(SiteMap $siteMap, int $id): ?ConeMapBar
+    {
+        return ConeMapBar::query()
+            ->where('site_map_id', $siteMap->id)
+            ->find($id);
     }
 
     #[Override]
@@ -88,7 +93,7 @@ class ConeMapRepository implements ConeMapRepositoryInterface
     {
         $bar->save();
 
-        return $bar;
+        return $bar->fresh('equipment') ?? $bar;
     }
 
     #[Override]
@@ -107,35 +112,33 @@ class ConeMapRepository implements ConeMapRepositoryInterface
     }
 
     #[Override]
-    public function getBarricades(Timetable $timetable, SiteBaseMap $siteBaseMap): Collection
+    public function getBarricades(SiteMap $siteMap): Collection
     {
         return ConeMapBarricade::query()
-            ->where('timetable_id', $timetable->id)
-            ->where('site_base_map_id', $siteBaseMap->id)
+            ->where('site_map_id', $siteMap->id)
+            ->with('equipment')
             ->orderBy('id')
             ->get();
     }
 
     #[Override]
-    public function findBarricadesByIds(Timetable $timetable, SiteBaseMap $siteBaseMap, array $ids): Collection
+    public function findBarricadesByIds(SiteMap $siteMap, array $ids): Collection
     {
         if ($ids === []) {
             return new Collection;
         }
 
         return ConeMapBarricade::query()
-            ->where('timetable_id', $timetable->id)
-            ->where('site_base_map_id', $siteBaseMap->id)
+            ->where('site_map_id', $siteMap->id)
             ->whereIn('id', $ids)
             ->get();
     }
 
     #[Override]
-    public function findBarricadeById(Timetable $timetable, SiteBaseMap $siteBaseMap, int $id): ?ConeMapBarricade
+    public function findBarricadeById(SiteMap $siteMap, int $id): ?ConeMapBarricade
     {
         return ConeMapBarricade::query()
-            ->where('timetable_id', $timetable->id)
-            ->where('site_base_map_id', $siteBaseMap->id)
+            ->where('site_map_id', $siteMap->id)
             ->find($id);
     }
 
@@ -144,7 +147,7 @@ class ConeMapRepository implements ConeMapRepositoryInterface
     {
         $barricade->save();
 
-        return $barricade;
+        return $barricade->fresh('equipment') ?? $barricade;
     }
 
     #[Override]
@@ -154,13 +157,20 @@ class ConeMapRepository implements ConeMapRepositoryInterface
     }
 
     #[Override]
-    public function getCallouts(Timetable $timetable, SiteBaseMap $siteBaseMap): Collection
+    public function getCallouts(SiteMap $siteMap): Collection
     {
         return ConeMapCallout::query()
-            ->where('timetable_id', $timetable->id)
-            ->where('site_base_map_id', $siteBaseMap->id)
+            ->where('site_map_id', $siteMap->id)
             ->orderBy('id')
             ->get();
+    }
+
+    #[Override]
+    public function findCalloutById(SiteMap $siteMap, int $id): ?ConeMapCallout
+    {
+        return ConeMapCallout::query()
+            ->where('site_map_id', $siteMap->id)
+            ->find($id);
     }
 
     #[Override]
@@ -200,35 +210,11 @@ class ConeMapRepository implements ConeMapRepositoryInterface
     }
 
     #[Override]
-    public function clearAll(Timetable $timetable, SiteBaseMap $siteBaseMap): void
+    public function clearAll(SiteMap $siteMap): void
     {
-        ConeMapCallout::query()
-            ->where('timetable_id', $timetable->id)
-            ->where('site_base_map_id', $siteBaseMap->id)
-            ->delete();
-
-        ConeMapBar::query()
-            ->where('timetable_id', $timetable->id)
-            ->where('site_base_map_id', $siteBaseMap->id)
-            ->delete();
-
-        ConeMapBarricade::query()
-            ->where('timetable_id', $timetable->id)
-            ->where('site_base_map_id', $siteBaseMap->id)
-            ->delete();
-
-        ConeMapCone::query()
-            ->where('timetable_id', $timetable->id)
-            ->where('site_base_map_id', $siteBaseMap->id)
-            ->delete();
-    }
-
-    #[Override]
-    public function countItemsUsingBaseMap(SiteBaseMap $siteBaseMap): int
-    {
-        return $siteBaseMap->coneMapCones()->count()
-            + $siteBaseMap->coneMapBars()->count()
-            + $siteBaseMap->coneMapBarricades()->count()
-            + $siteBaseMap->coneMapCallouts()->count();
+        ConeMapCallout::query()->where('site_map_id', $siteMap->id)->delete();
+        ConeMapBar::query()->where('site_map_id', $siteMap->id)->delete();
+        ConeMapBarricade::query()->where('site_map_id', $siteMap->id)->delete();
+        ConeMapCone::query()->where('site_map_id', $siteMap->id)->delete();
     }
 }

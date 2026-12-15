@@ -137,6 +137,9 @@ class BoothFacilityMasterPresenter
 
         return [
             'id' => (int) $this->master->id,
+            'timetable_id' => (int) $timetable->id,
+            'timetable_name' => (string) $timetable->name,
+            'timetable_date' => $timetable->target_date?->format('Y-m-d'),
             'code' => (string) $this->master->code,
             'name' => (string) ($this->master->name ?? ''),
             'display_name' => $this->displayName(),
@@ -187,6 +190,9 @@ class BoothFacilityMasterPresenter
 
         return [
             'id' => (int) $this->master->id,
+            'timetable_id' => (int) $timetable->id,
+            'timetable_name' => (string) $timetable->name,
+            'timetable_date' => $timetable->target_date?->format('Y-m-d'),
             'code' => (string) $this->master->code,
             'display_name' => $this->displayName(),
             'record_group' => $this->master->isFacility() ? 'facility' : 'booth',

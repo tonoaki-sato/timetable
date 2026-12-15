@@ -13,6 +13,7 @@ use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaBoothAssignment;
 use App\Models\SiteBaseMap;
+use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
 use App\Models\Vendor;
@@ -28,6 +29,10 @@ class SiteMapPlacementPresenterTest extends TestCase
         $edition = FestivalEdition::factory()->create();
         $timetable = Timetable::factory()->create(['festival_edition_id' => $edition->id]);
         $baseMap = SiteBaseMap::factory()->create();
+        $siteMap = SiteMap::factory()->boothFacility()->create([
+            'festival_edition_id' => $edition->id,
+            'site_base_map_id' => $baseMap->id,
+        ]);
         $area = Area::factory()->create(['name' => 'メイン通りA列']);
         $vendor = Vendor::factory()->create(['name' => '焼鳥ほどがや']);
 
@@ -56,7 +61,7 @@ class SiteMapPlacementPresenterTest extends TestCase
         ]);
 
         $placement = SiteMapPlacement::create([
-            'site_base_map_id' => $baseMap->id,
+            'site_map_id' => $siteMap->id,
             'booth_facility_master_id' => $master->id,
             'shape' => SiteMapShape::BoothWithTent,
             'label_override' => '勝手に上書き',
@@ -80,6 +85,9 @@ class SiteMapPlacementPresenterTest extends TestCase
     {
         $timetable = Timetable::factory()->create();
         $baseMap = SiteBaseMap::factory()->create();
+        $siteMap = SiteMap::factory()->boothFacility()->create([
+            'site_base_map_id' => $baseMap->id,
+        ]);
 
         $taxBooth = BoothFacilityMaster::create([
             'timetable_id' => $timetable->id,
@@ -90,7 +98,7 @@ class SiteMapPlacementPresenterTest extends TestCase
         ]);
 
         $taxPlacement = SiteMapPlacement::create([
-            'site_base_map_id' => $baseMap->id,
+            'site_map_id' => $siteMap->id,
             'booth_facility_master_id' => $taxBooth->id,
             'shape' => SiteMapShape::Tent2x15Horiz,
             'label_override' => '防犯',
@@ -112,7 +120,7 @@ class SiteMapPlacementPresenterTest extends TestCase
         ]);
 
         $waterPlacement = SiteMapPlacement::create([
-            'site_base_map_id' => $baseMap->id,
+            'site_map_id' => $siteMap->id,
             'booth_facility_master_id' => $water->id,
             'shape' => SiteMapShape::FreeArea, // 不正形状が保存されていてもピクトグラムへ強制導出
             'label_override' => '水道テスト',

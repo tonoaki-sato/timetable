@@ -6,8 +6,7 @@ use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
 use App\Models\ConeMapCallout;
 use App\Models\ConeMapCone;
-use App\Models\SiteBaseMap;
-use App\Models\Timetable;
+use App\Models\SiteMap;
 use Illuminate\Database\Eloquent\Collection;
 
 interface ConeMapRepositoryInterface
@@ -15,15 +14,15 @@ interface ConeMapRepositoryInterface
     /**
      * @return Collection<int, ConeMapCone>
      */
-    public function getCones(Timetable $timetable, SiteBaseMap $siteBaseMap): Collection;
+    public function getCones(SiteMap $siteMap): Collection;
 
     /**
      * @param  array<int, int>  $ids
      * @return Collection<int, ConeMapCone>
      */
-    public function findConesByIds(Timetable $timetable, SiteBaseMap $siteBaseMap, array $ids): Collection;
+    public function findConesByIds(SiteMap $siteMap, array $ids): Collection;
 
-    public function findConeById(Timetable $timetable, SiteBaseMap $siteBaseMap, int $id): ?ConeMapCone;
+    public function findConeById(SiteMap $siteMap, int $id): ?ConeMapCone;
 
     public function saveCone(ConeMapCone $cone): ConeMapCone;
 
@@ -32,7 +31,9 @@ interface ConeMapRepositoryInterface
     /**
      * @return Collection<int, ConeMapBar>
      */
-    public function getBars(Timetable $timetable, SiteBaseMap $siteBaseMap): Collection;
+    public function getBars(SiteMap $siteMap): Collection;
+
+    public function findBarById(SiteMap $siteMap, int $id): ?ConeMapBar;
 
     /**
      * 指定コーンに接続されているバー一覧を取得
@@ -50,15 +51,15 @@ interface ConeMapRepositoryInterface
     /**
      * @return Collection<int, ConeMapBarricade>
      */
-    public function getBarricades(Timetable $timetable, SiteBaseMap $siteBaseMap): Collection;
+    public function getBarricades(SiteMap $siteMap): Collection;
 
     /**
      * @param  array<int, int>  $ids
      * @return Collection<int, ConeMapBarricade>
      */
-    public function findBarricadesByIds(Timetable $timetable, SiteBaseMap $siteBaseMap, array $ids): Collection;
+    public function findBarricadesByIds(SiteMap $siteMap, array $ids): Collection;
 
-    public function findBarricadeById(Timetable $timetable, SiteBaseMap $siteBaseMap, int $id): ?ConeMapBarricade;
+    public function findBarricadeById(SiteMap $siteMap, int $id): ?ConeMapBarricade;
 
     public function saveBarricade(ConeMapBarricade $barricade): ConeMapBarricade;
 
@@ -67,7 +68,9 @@ interface ConeMapRepositoryInterface
     /**
      * @return Collection<int, ConeMapCallout>
      */
-    public function getCallouts(Timetable $timetable, SiteBaseMap $siteBaseMap): Collection;
+    public function getCallouts(SiteMap $siteMap): Collection;
+
+    public function findCalloutById(SiteMap $siteMap, int $id): ?ConeMapCallout;
 
     public function saveCallout(ConeMapCallout $callout): ConeMapCallout;
 
@@ -84,12 +87,7 @@ interface ConeMapRepositoryInterface
     public function syncCalloutAnchorsForBarricade(ConeMapBarricade $barricade): void;
 
     /**
-     * 運行情報・白地図上の全カラーコーン・バリケード関連配置をクリア
+     * 図面上の全カラーコーン・バリケード関連配置をクリア
      */
-    public function clearAll(Timetable $timetable, SiteBaseMap $siteBaseMap): void;
-
-    /**
-     * 指定白地図を使用しているカラーコーン・バリケード配置の総件数を取得
-     */
-    public function countItemsUsingBaseMap(SiteBaseMap $siteBaseMap): int;
+    public function clearAll(SiteMap $siteMap): void;
 }

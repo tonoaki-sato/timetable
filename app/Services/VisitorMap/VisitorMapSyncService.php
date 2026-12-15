@@ -4,6 +4,7 @@ namespace App\Services\VisitorMap;
 
 use App\DTOs\VisitorMap\VisitorMapSyncDiffDTO;
 use App\Enums\BoothFacilityCategory;
+use App\Enums\SiteMapType;
 use App\Enums\VisitorMap\VisitorCategoryIcon;
 use App\Enums\VisitorMap\VisitorFacilityKind;
 use App\Enums\VisitorMap\VisitorMapSection;
@@ -15,8 +16,8 @@ use App\Models\VisitorMapCategory;
 use App\Models\VisitorMapFacility;
 use App\Models\VisitorMapSpot;
 use App\Repositories\Contracts\BoothFacilityMasterRepositoryInterface;
-use App\Repositories\Contracts\SiteBaseMapRepositoryInterface;
 use App\Repositories\Contracts\SiteMapPlacementRepositoryInterface;
+use App\Repositories\Contracts\SiteMapRepositoryInterface;
 use App\Repositories\Contracts\VisitorMapRepositoryInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -41,11 +42,11 @@ class VisitorMapSyncService
         protected SiteMapToVisitorCoordinateMapper $coordinateMapper,
         protected VisitorMapPinLayoutResolver $layoutResolver,
         protected ?BoothFacilityMasterRepositoryInterface $masterRepository = null,
-        protected ?SiteBaseMapRepositoryInterface $siteBaseMapRepository = null,
+        protected ?SiteMapRepositoryInterface $siteMapRepository = null,
         protected ?SiteMapPlacementRepositoryInterface $placementRepository = null,
     ) {
         $this->masterRepository ??= app(BoothFacilityMasterRepositoryInterface::class);
-        $this->siteBaseMapRepository ??= app(SiteBaseMapRepositoryInterface::class);
+        $this->siteMapRepository ??= app(SiteMapRepositoryInterface::class);
         $this->placementRepository ??= app(SiteMapPlacementRepositoryInterface::class);
     }
 
@@ -393,8 +394,12 @@ class VisitorMapSyncService
     protected function extractExpectedEntries(Timetable $timetable, Collection $categories): array
     {
         $items = $this->masterRepository->getForTimetable($timetable);
-        $activeBaseMap = $this->siteBaseMapRepository->resolveForTimetable($timetable);
-        $allPlacements = $this->placementRepository->getForTimetableAndBaseMap($timetable, $activeBaseMap);
+        $boothSiteMap = $timetable->festival_edition_id !== null
+            ? $this->siteMapRepository->findLatestForEditionAndType((int) $timetable->festival_edition_id, SiteMapType::BoothFacility)
+            : null;
+        $allPlacements = $boothSiteMap !== null
+            ? $this->placementRepository->getForSiteMap($boothSiteMap)
+            : new Collection;
         $placementsByMasterId = $allPlacements->keyBy('booth_facility_master_id');
 
         $placementByText = [];

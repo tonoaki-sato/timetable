@@ -8,6 +8,7 @@ use App\Models\Area;
 use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
 use App\Models\SiteBaseMap;
+use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
 use App\Models\User;
@@ -33,9 +34,12 @@ class VisitorMapSyncTest extends TestCase
     {
         $edition = FestivalEdition::factory()->create(['year' => 2026]);
         $baseMap = SiteBaseMap::factory()->asDefault()->create();
-        $timetable = Timetable::factory()->create([
+        $siteMap = SiteMap::factory()->boothFacility()->create([
             'festival_edition_id' => $edition->id,
             'site_base_map_id' => $baseMap->id,
+        ]);
+        $timetable = Timetable::factory()->create([
+            'festival_edition_id' => $edition->id,
         ]);
 
         $areaA = Area::create(['name' => 'メイン通りA列（東側歩道）', 'display_order' => 10, 'is_active' => true]);
@@ -107,7 +111,7 @@ class VisitorMapSyncTest extends TestCase
         ]);
 
         SiteMapPlacement::create([
-            'site_base_map_id' => $baseMap->id,
+            'site_map_id' => $siteMap->id,
             'booth_facility_master_id' => $hqItem->id,
             'shape' => SiteMapShape::Tent2x15Horiz->value,
             'label_override' => '本陣詰所',

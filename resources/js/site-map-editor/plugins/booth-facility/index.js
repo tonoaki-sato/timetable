@@ -1,0 +1,45 @@
+import { getSvgCoords, loadSvgMap } from '../../../shared/svg-map-viewport.js';
+import { createPlacementApi } from './api.js';
+import { createBoothEditorContext } from './context.js';
+import { createHistory } from './history.js';
+import { renderHygieneCirclesAndCheck } from './hygiene.js';
+import { createInspector } from './inspector.js';
+import { createInteractions } from './interactions.js';
+import { createSvgRenderer } from './svg-renderer.js';
+
+export function initBoothFacilityPlugin(appEl) {
+    const ctx = createBoothEditorContext(appEl);
+    ctx.getSvgCoords = (clientX, clientY) => getSvgCoords(ctx, clientX, clientY);
+
+    const deps = {};
+    deps.inspector = createInspector(ctx, deps);
+    deps.history = createHistory(ctx, deps);
+    deps.api = createPlacementApi(ctx, deps);
+    deps.interactions = createInteractions(ctx, deps);
+
+    deps.renderer = createSvgRenderer(ctx, {
+        onNodeMouseDown: (e, placement) => deps.interactions.handleNodeMouseDown(e, placement),
+        onNodeDblClick: (e, placement) => {
+            e.stopPropagation();
+            if (ctx.state.toolMode === 'pan' || ctx.state.spacePressed) return;
+            deps.inspector.openInlineTextEditor(placement);
+        },
+        onNodeMouseEnter: (e, placement) => deps.inspector.showHoverTooltip(e, placement),
+        onNodeMouseMove: (e) => deps.inspector.moveHoverTooltip(e),
+        onNodeMouseLeave: () => deps.inspector.hideHoverTooltip(),
+        onAfterRenderAll: () => {
+            renderHygieneCirclesAndCheck(ctx);
+            deps.inspector.updateInspector();
+            deps.inspector.syncSidebarMasters();
+        },
+    });
+
+    deps.inspector.bindInspectorEvents();
+    deps.api.bindBaseMapAndClearActions();
+    deps.interactions.bindInteractionEvents();
+
+    loadSvgMap(ctx, () => {
+        deps.renderer.renderAllPlacements();
+        deps.interactions.handleInitialUrlIntent();
+    });
+}

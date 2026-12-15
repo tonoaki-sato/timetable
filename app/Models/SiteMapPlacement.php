@@ -16,7 +16,7 @@ use Illuminate\Support\Carbon;
  * 枠色・表示テキスト・z順・衛生チェック対象等の業務属性は主テーブルと SiteMapShape から動的導出する。
  *
  * @property int $id
- * @property int $site_base_map_id
+ * @property int $site_map_id
  * @property int $booth_facility_master_id
  * @property SiteMapShape|string $shape
  * @property string|null $label_override
@@ -32,11 +32,11 @@ use Illuminate\Support\Carbon;
  * @property int $arc_end_angle
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- * @property-read SiteBaseMap $siteBaseMap
+ * @property-read SiteMap $siteMap
  * @property-read BoothFacilityMaster $boothFacilityMaster
  */
 #[Fillable([
-    'site_base_map_id',
+    'site_map_id',
     'booth_facility_master_id',
     'shape',
     'label_override',
@@ -76,7 +76,7 @@ class SiteMapPlacement extends Model
     protected function casts(): array
     {
         return [
-            'site_base_map_id' => 'integer',
+            'site_map_id' => 'integer',
             'booth_facility_master_id' => 'integer',
             'shape' => SiteMapShape::class,
             'font_size' => 'decimal:2',
@@ -93,13 +93,13 @@ class SiteMapPlacement extends Model
     }
 
     /**
-     * 所属する白地図マスター
+     * 所属する統合白地図図面
      *
-     * @return BelongsTo<SiteBaseMap, $this>
+     * @return BelongsTo<SiteMap, $this>
      */
-    public function siteBaseMap(): BelongsTo
+    public function siteMap(): BelongsTo
     {
-        return $this->belongsTo(SiteBaseMap::class, 'site_base_map_id');
+        return $this->belongsTo(SiteMap::class, 'site_map_id');
     }
 
     /**

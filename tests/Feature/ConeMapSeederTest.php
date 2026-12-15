@@ -2,13 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Enums\SiteMapType;
 use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
 use App\Models\ConeMapCone;
 use App\Models\SiteBaseMap;
+use App\Models\SiteMap;
 use App\Models\Timetable;
 use Database\Seeders\ConeMapSeeder;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\EquipmentSeeder;
+use Database\Seeders\FestivalEditionSeeder;
 use Database\Seeders\LaneSeeder;
 use Database\Seeders\SiteBaseMapSeeder;
 use Database\Seeders\StaffSeeder;
@@ -30,7 +34,9 @@ class ConeMapSeederTest extends TestCase
             UserSeeder::class,
             StaffSeeder::class,
             LaneSeeder::class,
+            FestivalEditionSeeder::class,
             TimetableSeeder::class,
+            EquipmentSeeder::class,
             SiteBaseMapSeeder::class,
             ConeMapSeeder::class,
         ]);
@@ -49,16 +55,19 @@ class ConeMapSeederTest extends TestCase
             ->where('svg_path', 'maps/shopping_street_base_map_260813.svg')
             ->firstOrFail();
 
-        foreach ([$timetable2026, $timetable2027] as $timetable) {
-            $this->assertSame(88, ConeMapCone::where('timetable_id', $timetable->id)
-                ->where('site_base_map_id', $baseMap->id)
-                ->count());
-            $this->assertSame(46, ConeMapBar::where('timetable_id', $timetable->id)
-                ->where('site_base_map_id', $baseMap->id)
-                ->count());
-            $this->assertSame(2, ConeMapBarricade::where('timetable_id', $timetable->id)
-                ->where('site_base_map_id', $baseMap->id)
-                ->count());
+        $siteMap2026 = SiteMap::where('festival_edition_id', $timetable2026->festival_edition_id)
+            ->where('map_type', SiteMapType::Cone->value)
+            ->where('site_base_map_id', $baseMap->id)
+            ->firstOrFail();
+        $siteMap2027 = SiteMap::where('festival_edition_id', $timetable2027->festival_edition_id)
+            ->where('map_type', SiteMapType::Cone->value)
+            ->where('site_base_map_id', $baseMap->id)
+            ->firstOrFail();
+
+        foreach ([$siteMap2026, $siteMap2027] as $siteMap) {
+            $this->assertSame(88, ConeMapCone::where('site_map_id', $siteMap->id)->count());
+            $this->assertSame(46, ConeMapBar::where('site_map_id', $siteMap->id)->count());
+            $this->assertSame(2, ConeMapBarricade::where('site_map_id', $siteMap->id)->count());
         }
 
         $coneIds = ConeMapCone::pluck('id')->all();
@@ -68,28 +77,28 @@ class ConeMapSeederTest extends TestCase
         }
 
         $this->assertDatabaseHas('cone_map_cones', [
-            'timetable_id' => $timetable2027->id,
+            'site_map_id' => $siteMap2027->id,
             'pos_x' => 370.04,
             'pos_y' => 167.32,
             'color' => 'red',
             'group_key' => 'ea96dafd-62d4-416b-9988-abe64cc8e72f',
         ]);
         $this->assertDatabaseHas('cone_map_cones', [
-            'timetable_id' => $timetable2026->id,
+            'site_map_id' => $siteMap2026->id,
             'pos_x' => 370.04,
             'pos_y' => 167.32,
             'color' => 'red',
             'group_key' => 'ea96dafd-62d4-416b-9988-abe64cc8e72f',
         ]);
         $this->assertDatabaseHas('cone_map_barricades', [
-            'timetable_id' => $timetable2027->id,
+            'site_map_id' => $siteMap2027->id,
             'barricade_type' => 'resin_pipe',
             'pos_x' => 711.45,
             'pos_y' => 1073.56,
             'rotation' => 0,
         ]);
         $this->assertDatabaseHas('cone_map_barricades', [
-            'timetable_id' => $timetable2026->id,
+            'site_map_id' => $siteMap2026->id,
             'barricade_type' => 'resin_pipe',
             'pos_x' => 340.27,
             'pos_y' => 64.73,
@@ -106,7 +115,9 @@ class ConeMapSeederTest extends TestCase
             UserSeeder::class,
             StaffSeeder::class,
             LaneSeeder::class,
+            FestivalEditionSeeder::class,
             TimetableSeeder::class,
+            EquipmentSeeder::class,
             SiteBaseMapSeeder::class,
             ConeMapSeeder::class,
         ]);

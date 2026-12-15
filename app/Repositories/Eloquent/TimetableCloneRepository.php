@@ -3,12 +3,7 @@
 namespace App\Repositories\Eloquent;
 
 use App\Models\BoothFacilityMaster;
-use App\Models\ConeMapBar;
-use App\Models\ConeMapBarricade;
-use App\Models\ConeMapCallout;
-use App\Models\ConeMapCone;
 use App\Models\SiteMapPlacement;
-use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
 use App\Repositories\Contracts\TimetableCloneRepositoryInterface;
@@ -81,20 +76,13 @@ class TimetableCloneRepository implements TimetableCloneRepositoryInterface
     }
 
     #[Override]
-    public function updateTimetableBaseMap(Timetable $timetable, int $siteBaseMapId): void
-    {
-        $timetable->update([
-            'site_base_map_id' => $siteBaseMapId,
-        ]);
-    }
-
-    #[Override]
-    public function getSiteMapPlacements(int $timetableId, ?int $siteBaseMapId = null): Collection
+    public function getSiteMapPlacements(int $timetableId, ?int $siteMapId = null): Collection
     {
         return SiteMapPlacement::query()
             ->join('booth_facility_masters', 'booth_facility_masters.id', '=', 'site_map_placements.booth_facility_master_id')
             ->where('booth_facility_masters.timetable_id', $timetableId)
-            ->when($siteBaseMapId !== null, fn ($q) => $q->where('site_map_placements.site_base_map_id', $siteBaseMapId))
+            ->when($siteMapId !== null, fn ($q) => $q->where('site_map_placements.site_map_id', $siteMapId))
+            ->with('siteMap')
             ->select('site_map_placements.*')
             ->orderBy('site_map_placements.id')
             ->get();
@@ -104,66 +92,6 @@ class TimetableCloneRepository implements TimetableCloneRepositoryInterface
     public function insertSiteMapPlacements(array $rows): void
     {
         $this->chunkInsert(SiteMapPlacement::class, $rows);
-    }
-
-    #[Override]
-    public function getConeMapCones(int $timetableId): Collection
-    {
-        return ConeMapCone::query()
-            ->where('timetable_id', $timetableId)
-            ->orderBy('id')
-            ->get();
-    }
-
-    #[Override]
-    public function createConeMapCone(array $attributes): ConeMapCone
-    {
-        return ConeMapCone::create($attributes);
-    }
-
-    #[Override]
-    public function getConeMapBars(int $timetableId): Collection
-    {
-        return ConeMapBar::query()
-            ->where('timetable_id', $timetableId)
-            ->orderBy('id')
-            ->get();
-    }
-
-    #[Override]
-    public function insertConeMapBars(array $rows): void
-    {
-        $this->chunkInsert(ConeMapBar::class, $rows);
-    }
-
-    #[Override]
-    public function getConeMapBarricades(int $timetableId): Collection
-    {
-        return ConeMapBarricade::query()
-            ->where('timetable_id', $timetableId)
-            ->orderBy('id')
-            ->get();
-    }
-
-    #[Override]
-    public function createConeMapBarricade(array $attributes): ConeMapBarricade
-    {
-        return ConeMapBarricade::create($attributes);
-    }
-
-    #[Override]
-    public function getConeMapCallouts(int $timetableId): Collection
-    {
-        return ConeMapCallout::query()
-            ->where('timetable_id', $timetableId)
-            ->orderBy('id')
-            ->get();
-    }
-
-    #[Override]
-    public function insertConeMapCallouts(array $rows): void
-    {
-        $this->chunkInsert(ConeMapCallout::class, $rows);
     }
 
     /**

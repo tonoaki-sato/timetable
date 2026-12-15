@@ -45,9 +45,9 @@ class BoothFacilityMasterController extends Controller
         ]));
 
         $areas = $this->masterService->getSelectableAreas($timetable);
-        $activeBaseMap = $this->masterService->getActiveBaseMap($timetable);
-        $summary = $this->masterService->buildSummary($timetable, $areas, $activeBaseMap);
-        $masters = $this->masterService->paginate($timetable, $filter, $activeBaseMap);
+        $activeBoothSiteMap = $this->masterService->getActiveBoothSiteMap($timetable);
+        $summary = $this->masterService->buildSummary($timetable, $areas, $activeBoothSiteMap);
+        $masters = $this->masterService->paginate($timetable, $filter, $activeBoothSiteMap);
 
         $equipments = $this->masterService->getEquipmentsForSelect();
         $vendors = $this->masterService->getVendorsForSelect();
@@ -65,7 +65,7 @@ class BoothFacilityMasterController extends Controller
             'summary' => $summary,
             'masters' => $masters,
             'areas' => $areas,
-            'activeBaseMap' => $activeBaseMap,
+            'activeBoothSiteMap' => $activeBoothSiteMap,
             'categories' => BoothFacilityCategory::cases(),
             'boothCategories' => BoothFacilityCategory::boothCases(),
             'facilityCategories' => BoothFacilityCategory::facilityCases(),
@@ -148,7 +148,6 @@ class BoothFacilityMasterController extends Controller
             targetTimetable: $timetable,
             overwrite: (bool) $validated['overwrite'],
             copyMapPlacements: (bool) $validated['copy_map_placements'],
-            syncBaseMapOnPlacementCopy: true,
         ));
 
         return redirect()

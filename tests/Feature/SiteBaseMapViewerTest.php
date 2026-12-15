@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\FestivalEdition;
 use App\Models\SiteBaseMap;
-use App\Models\Timetable;
+use App\Models\SiteMap;
 use App\Models\User;
+use App\Repositories\Contracts\SiteBaseMapRepositoryInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -14,7 +16,7 @@ class SiteBaseMapViewerTest extends TestCase
 
     protected User $user;
 
-    protected Timetable $timetable;
+    protected FestivalEdition $edition;
 
     protected function setUp(): void
     {
@@ -25,10 +27,9 @@ class SiteBaseMapViewerTest extends TestCase
             'is_active' => true,
         ]);
 
-        $this->timetable = Timetable::factory()->create([
-            'name' => '2026年本祭 1日目',
-            'target_date' => '2026-10-18',
-            'created_by' => $this->user->id,
+        $this->edition = FestivalEdition::factory()->create([
+            'year' => 2026,
+            'name' => '第34回 2026年本祭',
         ]);
     }
 
@@ -37,7 +38,10 @@ class SiteBaseMapViewerTest extends TestCase
      */
     public function test_guest_is_redirected_to_login(): void
     {
-        $response = $this->get(route('timetables.site-maps.editor', $this->timetable));
+        $siteMap = SiteMap::factory()->boothFacility()->create([
+            'festival_edition_id' => $this->edition->id,
+        ]);
+        $response = $this->get(route('site-maps.editor', $siteMap));
 
         $response->assertRedirect(route('login'));
     }
@@ -62,14 +66,20 @@ class SiteBaseMapViewerTest extends TestCase
             'is_active' => true,
         ]);
 
+        $siteMap = SiteMap::factory()->boothFacility()->create([
+            'festival_edition_id' => $this->edition->id,
+            'site_base_map_id' => $siteBaseMap->id,
+            'title' => 'ブース・設備配置図テスト',
+        ]);
+
         $response = $this->actingAs($this->user)
-            ->get(route('timetables.site-maps.editor', $this->timetable));
+            ->get(route('site-maps.editor', $siteMap));
 
         $response->assertStatus(200);
 
         // タイトルや白地図メタ情報
-        $response->assertSee('会場図面エディタ');
-        $response->assertSee('A3 1/400 CADベクター白地図');
+        $response->assertSee('ブース・設備配置図テスト');
+        $response->assertSee('商店街平面図 260813版 A3 1/400');
         $response->assertSee('配置インスペクタ');
 
         // 主要なDOMコンテナ・ツールバーボタン
@@ -92,30 +102,18 @@ class SiteBaseMapViewerTest extends TestCase
     }
 
     /**
-     * 白地図未登録の場合はデフォルト白地図が1件だけ作成され、複数の運行日程で共有される
+     * 白地図未登録の場合はデフォルト白地図が1件だけ作成され、複数の図面で共有される
      */
-    public function test_editor_creates_default_base_map_if_none_exists_and_shares_across_timetables(): void
+    public function test_default_base_map_is_created_once_and_shared_across_site_maps(): void
     {
         $this->assertDatabaseCount('site_base_maps', 0);
 
-        $secondTimetable = Timetable::factory()->create([
-            'name' => '2026年本祭 2日目',
-            'target_date' => '2026-10-19',
-            'created_by' => $this->user->id,
-        ]);
+        $repo = app(SiteBaseMapRepositoryInterface::class);
+        $defaultA = $repo->getOrCreateDefault();
+        $defaultB = $repo->getOrCreateDefault();
 
-        $response1 = $this->actingAs($this->user)
-            ->get(route('timetables.site-maps.editor', $this->timetable));
-
-        $response1->assertStatus(200);
         $this->assertDatabaseCount('site_base_maps', 1);
-
-        // 別日程でエディタを開いても同一デフォルト白地図が共有され重複生成されないこと
-        $response2 = $this->actingAs($this->user)
-            ->get(route('timetables.site-maps.editor', $secondTimetable));
-
-        $response2->assertStatus(200);
-        $this->assertDatabaseCount('site_base_maps', 1);
+        $this->assertSame($defaultA->id, $defaultB->id);
 
         $this->assertDatabaseHas('site_base_maps', [
             'name' => '保土ヶ谷宿場まつり 平面図 1/400 A3',

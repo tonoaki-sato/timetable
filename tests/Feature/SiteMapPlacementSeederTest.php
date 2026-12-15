@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Enums\SiteMapShape;
+use App\Enums\SiteMapType;
 use App\Enums\VisitorMap\VisitorMapPaperSize;
 use App\Models\SiteBaseMap;
+use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
 use App\Models\VisitorMap;
@@ -65,15 +67,23 @@ class SiteMapPlacementSeederTest extends TestCase
         $baseMap = SiteBaseMap::where('cad_version', '260813')
             ->where('svg_path', 'maps/shopping_street_base_map_260813.svg')
             ->firstOrFail();
+        $siteMap2026 = SiteMap::where('festival_edition_id', $timetable2026->festival_edition_id)
+            ->where('map_type', SiteMapType::BoothFacility->value)
+            ->where('site_base_map_id', $baseMap->id)
+            ->firstOrFail();
+        $siteMap2027 = SiteMap::where('festival_edition_id', $timetable2027->festival_edition_id)
+            ->where('map_type', SiteMapType::BoothFacility->value)
+            ->where('site_base_map_id', $baseMap->id)
+            ->firstOrFail();
 
         $placements2026 = SiteMapPlacement::with(['boothFacilityMaster.vendor', 'boothFacilityMaster.gozaBoothAssignment.gozaApplication', 'boothFacilityMaster.area'])
-            ->where('site_base_map_id', $baseMap->id)
+            ->where('site_map_id', $siteMap2026->id)
             ->whereHas('boothFacilityMaster', static fn ($q) => $q->where('timetable_id', $timetable2026->id))
             ->get()
             ->keyBy(static fn (SiteMapPlacement $p): string => (string) $p->boothFacilityMaster?->code);
 
         $placements2027 = SiteMapPlacement::with(['boothFacilityMaster.vendor', 'boothFacilityMaster.gozaBoothAssignment.gozaApplication', 'boothFacilityMaster.area'])
-            ->where('site_base_map_id', $baseMap->id)
+            ->where('site_map_id', $siteMap2027->id)
             ->whereHas('boothFacilityMaster', static fn ($q) => $q->where('timetable_id', $timetable2027->id))
             ->get()
             ->keyBy(static fn (SiteMapPlacement $p): string => (string) $p->boothFacilityMaster?->code);

@@ -11,8 +11,8 @@ use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
 use App\Models\ConeMapCallout;
 use App\Models\ConeMapCone;
+use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
-use App\Models\Timetable;
 use Dompdf\Adapter\CPDF;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -300,7 +300,7 @@ class ConeMapSymbolRenderer
     public function drawLegendBox(
         CPDF $canvas,
         string $font,
-        Timetable $timetable,
+        SiteMap $siteMap,
         ConeMapSummaryDTO $summary,
         bool $enhanced
     ): void {
@@ -320,15 +320,18 @@ class ConeMapSymbolRenderer
         $canvas->filled_rectangle($x, $y, $w, 16.0, [0.945, 0.961, 0.976]);
         $canvas->line($x, $y + 16.0, $x + $w, $y + 16.0, $border, 0.6);
 
-        $dateStr = $timetable->target_date ? $timetable->target_date->format('Y/m/d') : '';
+        $editionLabel = $siteMap->festivalEdition?->name ?? '';
+        $titleText = $editionLabel !== ''
+            ? "{$siteMap->title} ({$editionLabel})"
+            : $siteMap->title;
         $modeLabel = $enhanced ? '視認強調表示' : '1/400実寸表示';
         $this->textRenderer->drawMixedText(
             $canvas,
             $x + 6.0,
             $y + 4.0,
-            "カラーコーン・バリケード配置図 ({$dateStr})",
+            $this->textRenderer->truncateMixedText($canvas, $titleText, $font, 7.2, $w - 72.0),
             $font,
-            7.4,
+            7.2,
             $dark
         );
         $this->textRenderer->drawMixedText(

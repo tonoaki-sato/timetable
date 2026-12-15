@@ -105,12 +105,13 @@
                         <span class="text-base shrink-0">🗂️</span>
                         <span class="sidebar-label truncate">ブース・設備マスター</span>
                     </a>
-                    <a href="{{ route('timetables.site-maps.editor', $selectedTimetable) }}" title="会場図面エディタ（白地図／カラーコーン）"
-                        class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isMapsGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                        <span class="text-base shrink-0">🎨</span>
-                        <span class="sidebar-label truncate">会場図面エディタ</span>
-                    </a>
                 @endif
+
+                <a href="{{ route('site-maps.index', $editionQuery) }}" title="白地図（ブース配置・カラーコーン・搬入搬出経路）"
+                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isMapsGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                    <span class="text-base shrink-0">🗺️</span>
+                    <span class="sidebar-label truncate">白地図</span>
+                </a>
 
                 <a href="{{ route('visitor-maps.index', $editionQuery) }}" title="宿場まつり来場者向けマップ（PDF作成・編集・プレビュー）"
                     class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isVisitorMapsGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">

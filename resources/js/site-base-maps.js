@@ -296,9 +296,9 @@ function initSiteBaseMapFormModal() {
             setTitleText('白地図の編集');
             if (submitBtn) submitBtn.textContent = '変更内容を保存する';
 
-            const placementsCount = Number(payload.placements_count ?? 0);
-            if (placementsCount > 0) {
-                if (warningCountEl) warningCountEl.textContent = String(placementsCount);
+            const siteMapsCount = Number(payload.site_maps_count ?? 0);
+            if (siteMapsCount > 0) {
+                if (warningCountEl) warningCountEl.textContent = String(siteMapsCount);
                 warningBanner?.classList.remove('hidden');
             } else {
                 warningBanner?.classList.add('hidden');

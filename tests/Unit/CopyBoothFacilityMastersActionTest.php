@@ -16,6 +16,7 @@ use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaBoothAssignment;
 use App\Models\SiteBaseMap;
+use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
 use App\Models\Vendor;
@@ -31,10 +32,13 @@ class CopyBoothFacilityMastersActionTest extends TestCase
         $edition = FestivalEdition::factory()->create();
         $otherEdition = FestivalEdition::factory()->create();
         $baseMap = SiteBaseMap::factory()->create();
+        $siteMap = SiteMap::factory()->boothFacility()->create([
+            'festival_edition_id' => $edition->id,
+            'site_base_map_id' => $baseMap->id,
+        ]);
 
         $source = Timetable::factory()->create([
             'festival_edition_id' => $edition->id,
-            'site_base_map_id' => $baseMap->id,
         ]);
         $sameEditionTarget = Timetable::factory()->create([
             'festival_edition_id' => $edition->id,
@@ -85,7 +89,7 @@ class CopyBoothFacilityMastersActionTest extends TestCase
         ]);
 
         SiteMapPlacement::create([
-            'site_base_map_id' => $baseMap->id,
+            'site_map_id' => $siteMap->id,
             'booth_facility_master_id' => $boothMaster->id,
             'shape' => SiteMapShape::BoothWithTent,
             'pos_x' => 353.94,
@@ -102,18 +106,16 @@ class CopyBoothFacilityMastersActionTest extends TestCase
             targetTimetable: $sameEditionTarget,
             overwrite: false,
             copyMapPlacements: true,
-            syncBaseMapOnPlacementCopy: true,
         ));
 
         $this->assertSame(2, $sameResult['masters_count']);
         $this->assertSame(1, $sameResult['placements_count']);
-        $this->assertSame($baseMap->id, $sameEditionTarget->fresh()->site_base_map_id);
 
         $copiedBooth = BoothFacilityMaster::where('timetable_id', $sameEditionTarget->id)->where('code', 'A01')->firstOrFail();
         $this->assertNotNull($copiedBooth->gozaBoothAssignment);
         $this->assertSame($app->id, $copiedBooth->gozaBoothAssignment->goza_application_id);
         $this->assertDatabaseHas('site_map_placements', [
-            'site_base_map_id' => $baseMap->id,
+            'site_map_id' => $siteMap->id,
             'booth_facility_master_id' => $copiedBooth->id,
         ]);
 

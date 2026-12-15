@@ -2,11 +2,16 @@
 
 namespace Database\Seeders;
 
+use App\Enums\BarricadeType;
+use App\Enums\SiteMapType;
 use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
 use App\Models\ConeMapCone;
 use App\Models\SiteBaseMap;
+use App\Models\SiteMap;
 use App\Models\Timetable;
+use App\Services\SiteMap\ConeMapEquipmentPaletteResolver;
+use App\Services\SiteMap\ConeMapEquipmentSyncService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -1312,23 +1317,60 @@ class ConeMapSeeder extends Seeder
             ],
         ];
 
+        $paletteResolver = app(ConeMapEquipmentPaletteResolver::class);
+        $syncService = app(ConeMapEquipmentSyncService::class);
+        $coneEquipmentId = $paletteResolver->resolveConeEquipmentId();
+        $weightEquipmentId = $paletteResolver->resolveWeightEquipmentId();
+        $barEquipmentId = $paletteResolver->resolveBarEquipmentId();
+        $barricadeAEquipmentId = $paletteResolver->resolveBarricadeEquipmentId(BarricadeType::TypeA->value);
+        $barricadeResinEquipmentId = $paletteResolver->resolveBarricadeEquipmentId(BarricadeType::ResinPipe->value);
+
         foreach ($timetables as $timetable) {
-            DB::transaction(function () use ($timetable, $baseMap, $cones, $bars, $barricades): void {
-                ConeMapBar::where('timetable_id', $timetable->id)
-                    ->where('site_base_map_id', $baseMap->id)
-                    ->delete();
-                ConeMapCone::where('timetable_id', $timetable->id)
-                    ->where('site_base_map_id', $baseMap->id)
-                    ->delete();
-                ConeMapBarricade::where('timetable_id', $timetable->id)
-                    ->where('site_base_map_id', $baseMap->id)
-                    ->delete();
+            if ($timetable->festival_edition_id === null) {
+                continue;
+            }
+
+            $edition = $timetable->festivalEdition;
+            $mapTitle = $edition !== null
+                ? "{$edition->name} カラーコーン配置図（1日目）"
+                : "{$timetable->name} カラーコーン配置図";
+
+            DB::transaction(function () use (
+                $timetable,
+                $edition,
+                $baseMap,
+                $mapTitle,
+                $cones,
+                $bars,
+                $barricades,
+                $coneEquipmentId,
+                $weightEquipmentId,
+                $barEquipmentId,
+                $barricadeAEquipmentId,
+                $barricadeResinEquipmentId,
+                $syncService
+            ): void {
+                $siteMap = SiteMap::updateOrCreate(
+                    [
+                        'festival_edition_id' => $timetable->festival_edition_id,
+                        'map_type' => SiteMapType::Cone->value,
+                        'title' => $mapTitle,
+                    ],
+                    [
+                        'site_base_map_id' => $baseMap->id,
+                    ]
+                );
+
+                ConeMapBar::where('site_map_id', $siteMap->id)->delete();
+                ConeMapCone::where('site_map_id', $siteMap->id)->delete();
+                ConeMapBarricade::where('site_map_id', $siteMap->id)->delete();
 
                 $coneIdMap = [];
                 foreach ($cones as $data) {
                     $cone = ConeMapCone::create([
-                        'timetable_id' => $timetable->id,
-                        'site_base_map_id' => $baseMap->id,
+                        'site_map_id' => $siteMap->id,
+                        'equipment_id' => $coneEquipmentId,
+                        'weight_equipment_id' => $weightEquipmentId,
                         'pos_x' => $data['pos_x'],
                         'pos_y' => $data['pos_y'],
                         'color' => $data['color'],
@@ -1347,8 +1389,8 @@ class ConeMapSeeder extends Seeder
                     }
 
                     ConeMapBar::create([
-                        'timetable_id' => $timetable->id,
-                        'site_base_map_id' => $baseMap->id,
+                        'site_map_id' => $siteMap->id,
+                        'equipment_id' => $barEquipmentId,
                         'start_cone_id' => $startConeId,
                         'end_cone_id' => $endConeId,
                         'bar_style' => $data['bar_style'],
@@ -1360,9 +1402,13 @@ class ConeMapSeeder extends Seeder
                 }
 
                 foreach ($barricades as $data) {
+                    $equipId = $data['barricade_type'] === BarricadeType::ResinPipe->value
+                        ? $barricadeResinEquipmentId
+                        : $barricadeAEquipmentId;
+
                     ConeMapBarricade::create([
-                        'timetable_id' => $timetable->id,
-                        'site_base_map_id' => $baseMap->id,
+                        'site_map_id' => $siteMap->id,
+                        'equipment_id' => $equipId,
                         'barricade_type' => $data['barricade_type'],
                         'pos_x' => $data['pos_x'],
                         'pos_y' => $data['pos_y'],
@@ -1370,6 +1416,10 @@ class ConeMapSeeder extends Seeder
                         'label' => $data['label'],
                         'notes' => $data['notes'],
                     ]);
+                }
+
+                if ($edition !== null) {
+                    $syncService->syncRequiredQuantitiesForEdition($edition);
                 }
             });
         }

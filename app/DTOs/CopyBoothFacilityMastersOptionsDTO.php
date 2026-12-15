@@ -11,6 +11,5 @@ readonly class CopyBoothFacilityMastersOptionsDTO
         public Timetable $targetTimetable,
         public bool $overwrite = false,
         public bool $copyMapPlacements = true,
-        public bool $syncBaseMapOnPlacementCopy = true,
     ) {}
 }

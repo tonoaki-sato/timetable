@@ -3,13 +3,12 @@
 namespace App\Repositories\Contracts;
 
 use App\Models\SiteBaseMap;
-use App\Models\Timetable;
 use Illuminate\Database\Eloquent\Collection;
 
 interface SiteBaseMapRepositoryInterface
 {
     /**
-     * 運行情報数・配置数カウント付きで全白地図マスターを取得
+     * 統合図面数カウント付きで全白地図マスターを取得
      *
      * @return Collection<int, SiteBaseMap>
      */
@@ -31,16 +30,6 @@ interface SiteBaseMapRepositoryInterface
      * 有効なデフォルト白地図マスターを取得（存在しない場合は標準白地図を作成）
      */
     public function getOrCreateDefault(): SiteBaseMap;
-
-    /**
-     * 運行情報で使用する白地図マスターを解決（未設定時はデフォルト白地図を取得・作成）
-     */
-    public function resolveForTimetable(Timetable $timetable): SiteBaseMap;
-
-    /**
-     * 運行情報で使用する白地図マスターを取得（存在しない場合は例外）
-     */
-    public function findForTimetableOrFail(Timetable $timetable): SiteBaseMap;
 
     /**
      * 白地図マスターを作成
@@ -67,9 +56,9 @@ interface SiteBaseMapRepositoryInterface
     public function clearDefaultFlagExcept(?int $exceptId = null): void;
 
     /**
-     * 指定白地図を使用している運行情報件数を取得
+     * 指定白地図を使用している統合図面件数を取得
      */
-    public function countTimetablesUsing(SiteBaseMap $siteBaseMap): int;
+    public function countSiteMapsUsing(SiteBaseMap $siteBaseMap): int;
 
     /**
      * デフォルト白地図が既に存在するか判定

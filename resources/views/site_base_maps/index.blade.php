@@ -70,7 +70,7 @@
                     @forelse($baseMaps as $map)
                         @php
                             $payloadJson = json_encode($map->presenter()->toModalPayload(), JSON_UNESCAPED_UNICODE);
-                            $inUse = $map->timetables_count > 0 || $map->placements_count > 0;
+                            $inUse = ($map->site_maps_count ?? 0) > 0;
                         @endphp
                         <tr data-base-map-id="{{ $map->id }}" class="hover:bg-slate-50/80 transition cursor-default">
                             <!-- 白地図名称（閲覧専用詳細モーダル起動） -->
@@ -140,7 +140,7 @@
                                                 🔒 デフォルト
                                             </span>
                                         @elseif($inUse)
-                                            <span class="px-2 py-1 text-[11px] text-slate-400 cursor-not-allowed" title="運行日程または配置データで使用中のため削除できません">
+                                            <span class="px-2 py-1 text-[11px] text-slate-400 cursor-not-allowed" title="図面データで使用中のため削除できません">
                                                 🔒 使用中
                                             </span>
                                         @else
@@ -295,7 +295,7 @@
                             <span>既存配置データの座標ズレにご注意ください</span>
                         </div>
                         <p class="text-[11px] leading-relaxed">
-                            この白地図には既に <strong id="edit-placement-warning-count">0</strong> 件の配置オブジェクトが紐づいています。縮尺比率・viewBox・SVG図面を変更すると既存配置の位置がズレる場合があります。図面を改訂する場合は「新規白地図を追加」から別レコードとして登録することを推奨します。
+                            この白地図には既に <strong id="edit-placement-warning-count">0</strong> 枚の統合図面が紐づいています。縮尺比率・viewBox・SVG図面を変更すると既存配置の位置がズレる場合があります。図面を改訂する場合は「新規白地図を追加」から別レコードとして登録することを推奨します。
                         </p>
                     </div>
 

@@ -24,7 +24,6 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
     'start_time',
     'end_time',
     'goza_reception_start_time',
-    'site_base_map_id',
     'road_periods',
     'festival_periods',
     'created_by',
@@ -79,7 +78,6 @@ class Timetable extends Model
         return [
             'festival_edition_id' => 'integer',
             'target_date' => 'date',
-            'site_base_map_id' => 'integer',
             'road_periods' => 'array',
             'festival_periods' => 'array',
         ];
@@ -313,16 +311,6 @@ class Timetable extends Model
     }
 
     /**
-     * この運行情報で使用する白地図マスター
-     *
-     * @return BelongsTo<SiteBaseMap, $this>
-     */
-    public function siteBaseMap(): BelongsTo
-    {
-        return $this->belongsTo(SiteBaseMap::class, 'site_base_map_id');
-    }
-
-    /**
      * 運行情報に紐づく会場図面上の配置一覧（ブース・設備マスター経由）
      *
      * @return HasManyThrough<SiteMapPlacement, BoothFacilityMaster, $this>
@@ -335,46 +323,6 @@ class Timetable extends Model
             'timetable_id',
             'booth_facility_master_id'
         );
-    }
-
-    /**
-     * 運行情報に紐づくカラーコーン配置一覧
-     *
-     * @return HasMany<ConeMapCone, $this>
-     */
-    public function coneMapCones(): HasMany
-    {
-        return $this->hasMany(ConeMapCone::class, 'timetable_id');
-    }
-
-    /**
-     * 運行情報に紐づくコーンバー配置一覧
-     *
-     * @return HasMany<ConeMapBar, $this>
-     */
-    public function coneMapBars(): HasMany
-    {
-        return $this->hasMany(ConeMapBar::class, 'timetable_id');
-    }
-
-    /**
-     * 運行情報に紐づくバリケード配置一覧
-     *
-     * @return HasMany<ConeMapBarricade, $this>
-     */
-    public function coneMapBarricades(): HasMany
-    {
-        return $this->hasMany(ConeMapBarricade::class, 'timetable_id');
-    }
-
-    /**
-     * 運行情報に紐づく吹き出し（注意事項）一覧
-     *
-     * @return HasMany<ConeMapCallout, $this>
-     */
-    public function coneMapCallouts(): HasMany
-    {
-        return $this->hasMany(ConeMapCallout::class, 'timetable_id');
     }
 
     /**

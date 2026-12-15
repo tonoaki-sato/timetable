@@ -52,8 +52,7 @@ class NavigationPresenter
     {
         return request()->routeIs('timetable.index')
             || request()->routeIs('logistics.timeline')
-            || request()->routeIs('timetables.site-maps.*')
-            || request()->routeIs('timetables.cone-maps.*')
+            || request()->routeIs('site-maps.editor')
             || request()->routeIs('visitor-maps.editor')
             || request()->routeIs('visitor-maps.preview');
     }
@@ -130,8 +129,7 @@ class NavigationPresenter
 
     public function isMapsGroupActive(): bool
     {
-        return request()->routeIs('timetables.site-maps.*')
-            || request()->routeIs('timetables.cone-maps.*');
+        return request()->routeIs('site-maps.*');
     }
 
     public function isGozaOpsGroupActive(): bool

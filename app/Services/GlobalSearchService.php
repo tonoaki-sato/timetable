@@ -17,6 +17,7 @@ use App\Models\Location;
 use App\Models\OrganizationUnit;
 use App\Models\Schedule;
 use App\Models\SiteBaseMap;
+use App\Models\SiteMap;
 use App\Models\Staff;
 use App\Models\Timetable;
 use App\Models\TimetableTask;
@@ -314,6 +315,41 @@ class GlobalSearchService
             }
         }
 
+        // 7b. 白地図図面タイトル検索
+        if ($user->can('viewAny', SiteMap::class)) {
+            $siteMapItems = SiteMap::query()
+                ->with('festivalEdition')
+                ->where('title', 'like', '%'.$keyword.'%')
+                ->orderByDesc('id')
+                ->limit($limitPerCategory)
+                ->get()
+                ->map(static function (SiteMap $siteMap): array {
+                    $typeEnum = $siteMap->mapTypeEnum();
+
+                    return (new GlobalSearchResultDTO(
+                        category: 'site_maps',
+                        categoryLabel: '白地図',
+                        icon: $typeEnum->icon(),
+                        title: $siteMap->title,
+                        subtitle: ($siteMap->festivalEdition?->name ?? '年次未設定').'・'.$typeEnum->label(),
+                        url: route('site-maps.editor', $siteMap),
+                        badge: $typeEnum->shortLabel(),
+                    ))->toArray();
+                })
+                ->values()
+                ->all();
+
+            if ($siteMapItems !== []) {
+                $total += count($siteMapItems);
+                $groups[] = [
+                    'key' => 'site_maps',
+                    'label' => '白地図・会場図面',
+                    'icon' => '🗺️',
+                    'items' => $siteMapItems,
+                ];
+            }
+        }
+
         // 8. 作業タスク
         if ($user->can('viewAny', TimetableTask::class)) {
             $taskItems = $this->timetableTaskRepository->searchQuick($keyword, $limitPerCategory)
@@ -496,30 +532,6 @@ class GlobalSearchService
                     'plan_priority' => 4,
                 ],
                 [
-                    'key' => 'site_maps',
-                    'icon' => '🎨',
-                    'title' => '白地図エディタ (A3 1/400)',
-                    'subtitle' => "{$tt->name} ベクター図面ブース配置・PDF出力",
-                    'url' => route('timetables.site-maps.editor', $tt),
-                    'badge' => '会場',
-                    'keywords' => '白地図 図面 cad svg pdf 衛生圏 20m',
-                    'allowed' => $user->can('viewAny', SiteBaseMap::class),
-                    'ops_priority' => 22,
-                    'plan_priority' => 5,
-                ],
-                [
-                    'key' => 'cone_maps',
-                    'icon' => '🔺',
-                    'title' => 'カラーコーン配置エディタ',
-                    'subtitle' => "{$tt->name} コーン・バリケード図面",
-                    'url' => route('timetables.cone-maps.editor', $tt),
-                    'badge' => '会場',
-                    'keywords' => 'カラーコーン バリケード コーンバー 規制 図面',
-                    'allowed' => $user->can('viewAny', SiteBaseMap::class),
-                    'ops_priority' => 24,
-                    'plan_priority' => 14,
-                ],
-                [
                     'key' => 'goza_checkin',
                     'icon' => '📋',
                     'title' => '本陣受付・集金・備品引渡',
@@ -559,6 +571,18 @@ class GlobalSearchService
         }
 
         $catalog = array_merge($catalog, [
+            [
+                'key' => 'site_maps',
+                'icon' => '🗺️',
+                'title' => '白地図一覧・エディタ (A3 1/400)',
+                'subtitle' => 'ブース配置図・カラーコーン配置図・搬入搬出経路図の管理・編集',
+                'url' => route('site-maps.index', $edQuery),
+                'badge' => '会場',
+                'keywords' => '白地図 図面 cad svg pdf カラーコーン 搬入 搬出 経路 衛生圏',
+                'allowed' => $user->can('viewAny', SiteMap::class),
+                'ops_priority' => 22,
+                'plan_priority' => 5,
+            ],
             [
                 'key' => 'goza_applications',
                 'icon' => '📝',

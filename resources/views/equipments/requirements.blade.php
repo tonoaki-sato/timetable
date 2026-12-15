@@ -618,7 +618,7 @@
                                 </div>
                                 <div class="flex items-center space-x-1.5 text-[11px] font-bold">
                                     <a href="{{ route('timetables.booth-facility-masters.index', $day['timetable_id']) }}" class="px-2 py-1 rounded bg-white border border-slate-300 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">マスター管理</a>
-                                    <a href="{{ route('timetables.cone-maps.editor', $day['timetable_id']) }}" class="px-2 py-1 rounded bg-white border border-slate-300 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">コーン図面</a>
+                                    <a href="{{ route('site-maps.index', ['festival_edition_id' => $selectedEdition->id, 'map_type' => 'cone']) }}" class="px-2 py-1 rounded bg-white border border-slate-300 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">コーン図面</a>
                                 </div>
                             </div>
                         @endforeach

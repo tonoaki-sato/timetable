@@ -22,6 +22,7 @@ use App\Models\Location;
 use App\Models\LogisticsOperation;
 use App\Models\LogisticsOperationItem;
 use App\Models\SiteBaseMap;
+use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Staff;
 use App\Models\Timetable;
@@ -71,7 +72,6 @@ class CompletedTimetableNavigationTest extends TestCase
 
         $this->completedTimetable = Timetable::factory()->create([
             'festival_edition_id' => $this->edition->id,
-            'site_base_map_id' => $baseMap->id,
             'name' => '2025年 1日目 本祭',
             'target_date' => '2025-10-12',
             'start_time' => '08:30:00',
@@ -79,11 +79,21 @@ class CompletedTimetableNavigationTest extends TestCase
         ]);
 
         $this->activeTimetable = Timetable::factory()->create([
-            'site_base_map_id' => $baseMap->id,
             'name' => '2026年 1日目 本祭',
             'target_date' => '2026-10-11',
             'start_time' => '08:30:00',
             'end_time' => '18:00:00',
+        ]);
+
+        $completedBoothMap = SiteMap::factory()->boothFacility()->create([
+            'festival_edition_id' => $this->edition->id,
+            'site_base_map_id' => $baseMap->id,
+            'title' => '2025 ブース・設備配置図',
+        ]);
+        $completedConeMap = SiteMap::factory()->cone()->create([
+            'festival_edition_id' => $this->edition->id,
+            'site_base_map_id' => $baseMap->id,
+            'title' => '2025 カラーコーン配置図',
         ]);
 
         // 完了済み運行日に紐づく全カテゴリのデータを作成
@@ -152,7 +162,7 @@ class CompletedTimetableNavigationTest extends TestCase
         ]);
 
         SiteMapPlacement::create([
-            'site_base_map_id' => $baseMap->id,
+            'site_map_id' => $completedBoothMap->id,
             'booth_facility_master_id' => $master->id,
             'shape' => SiteMapShape::BoothWithTent->value,
             'pos_x' => 100.0,
@@ -163,33 +173,32 @@ class CompletedTimetableNavigationTest extends TestCase
         ]);
 
         $coneA = ConeMapCone::create([
-            'timetable_id' => $this->completedTimetable->id,
-            'site_base_map_id' => $baseMap->id,
+            'site_map_id' => $completedConeMap->id,
+            'equipment_id' => $equipment->id,
             'pos_x' => 120.0,
             'pos_y' => 120.0,
         ]);
         $coneB = ConeMapCone::create([
-            'timetable_id' => $this->completedTimetable->id,
-            'site_base_map_id' => $baseMap->id,
+            'site_map_id' => $completedConeMap->id,
+            'equipment_id' => $equipment->id,
             'pos_x' => 135.0,
             'pos_y' => 120.0,
         ]);
         ConeMapBar::create([
-            'timetable_id' => $this->completedTimetable->id,
-            'site_base_map_id' => $baseMap->id,
+            'site_map_id' => $completedConeMap->id,
+            'equipment_id' => $equipment->id,
             'start_cone_id' => $coneA->id,
             'end_cone_id' => $coneB->id,
         ]);
         ConeMapBarricade::create([
-            'timetable_id' => $this->completedTimetable->id,
-            'site_base_map_id' => $baseMap->id,
+            'site_map_id' => $completedConeMap->id,
+            'equipment_id' => $equipment->id,
             'barricade_type' => 'type_a',
             'pos_x' => 160.0,
             'pos_y' => 160.0,
         ]);
         ConeMapCallout::create([
-            'timetable_id' => $this->completedTimetable->id,
-            'site_base_map_id' => $baseMap->id,
+            'site_map_id' => $completedConeMap->id,
             'target_cone_id' => $coneA->id,
             'anchor_x' => 120.0,
             'anchor_y' => 120.0,
@@ -215,14 +224,13 @@ class CompletedTimetableNavigationTest extends TestCase
         $response->assertDontSee('全16画面');
         $response->assertSee(route('timetables.booth-facility-masters.index', $this->completedTimetable), false);
 
-        // 全帳票PDF/CSVリンク（運行4種 + 図面2種 + ござ市4種）
+        // 全帳票PDF/CSVリンク（運行4種 + 白地図一覧 + ござ市4種）
         $expectedReportLinks = [
             route('timetables.print-matrix', $this->completedTimetable),
             route('timetables.lanes.print', $this->completedTimetable),
             route('logistics.print', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
             route('timetables.print-assignments', $this->completedTimetable),
-            route('timetables.site-maps.pdf', $this->completedTimetable),
-            route('timetables.cone-maps.pdf', ['timetable' => $this->completedTimetable, 'emphasis' => 1, 'show_booths' => 0]),
+            route('site-maps.index', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
             route('timetables.goza.reports.permits-pdf', $this->completedTimetable),
             route('timetables.goza.reports.reception-ledger-pdf', $this->completedTimetable),
             route('timetables.goza.reports.reception-ledger-csv', $this->completedTimetable),
@@ -266,14 +274,6 @@ class CompletedTimetableNavigationTest extends TestCase
             [
                 'url' => route('timetables.booth-facility-masters.index', $this->completedTimetable),
                 'active_switch_target' => route('timetables.booth-facility-masters.index', $this->activeTimetable),
-            ],
-            [
-                'url' => route('timetables.site-maps.editor', $this->completedTimetable),
-                'active_switch_target' => route('timetables.site-maps.editor', $this->activeTimetable),
-            ],
-            [
-                'url' => route('timetables.cone-maps.editor', $this->completedTimetable),
-                'active_switch_target' => route('timetables.cone-maps.editor', $this->activeTimetable),
             ],
             [
                 'url' => route('timetables.goza.checkin.index', $this->completedTimetable),
@@ -320,10 +320,9 @@ class CompletedTimetableNavigationTest extends TestCase
         $response->assertSee('運行中 (1)');
         $response->assertSee('運行完了 (1)');
 
-        // 完了済み行の管理メニューにマスター・図面・ござ市リンクが含まれること
+        // 完了済み行の管理メニューにマスター・白地図一覧・ござ市リンクが含まれること
         $response->assertSee(route('timetables.booth-facility-masters.index', $this->completedTimetable), false);
-        $response->assertSee(route('timetables.site-maps.editor', $this->completedTimetable), false);
-        $response->assertSee(route('timetables.cone-maps.editor', $this->completedTimetable), false);
+        $response->assertSee(route('site-maps.index', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]), false);
         $response->assertSee(route('timetables.goza.checkin.index', $this->completedTimetable), false);
         $response->assertSee(route('timetables.goza.setup-patrol.index', $this->completedTimetable), false);
         $response->assertSee(route('timetables.goza.incidents.index', $this->completedTimetable), false);

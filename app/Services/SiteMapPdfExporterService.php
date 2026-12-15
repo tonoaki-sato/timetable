@@ -2,19 +2,18 @@
 
 namespace App\Services;
 
-use App\Models\SiteBaseMap;
-use App\Models\SiteMapPlacement;
+use App\Enums\SiteMapType;
+use App\Models\SiteMap;
+use App\Services\SiteMap\SiteMapTypeRegistry;
 use App\Services\SiteMapPdf\BaseMapVectorRenderer;
-use App\Services\SiteMapPdf\PlacementSymbolRenderer;
 use Dompdf\Adapter\CPDF;
 use Dompdf\Dompdf;
-use Illuminate\Database\Eloquent\Collection;
 
 class SiteMapPdfExporterService
 {
     public function __construct(
         protected BaseMapVectorRenderer $baseMapRenderer,
-        protected PlacementSymbolRenderer $symbolRenderer,
+        protected SiteMapTypeRegistry $typeRegistry,
     ) {}
 
     /**
@@ -40,12 +39,15 @@ class SiteMapPdfExporterService
     }
 
     /**
-     * 白地図と全配置オブジェクトから A3 1/400 ベクターPDFバイナリを生成する
+     * 統合白地図図面からオンデマンドで A3 ベクターPDFバイナリを生成する
      *
-     * @param  Collection<int, SiteMapPlacement>  $placements
+     * @param  array<string, mixed>  $options
      */
-    public function exportA3VectorPdf(SiteBaseMap $siteBaseMap, Collection $placements): string
+    public function exportA3VectorPdf(SiteMap $siteMap, array $options = []): string
     {
+        $siteMap->loadMissing(['festivalEdition', 'siteBaseMap']);
+        $siteBaseMap = $siteMap->siteBaseMap;
+
         $fontPath = $this->getJapaneseFontPath();
         $fontDir = storage_path('fonts');
         if (! is_dir($fontDir)) {
@@ -53,13 +55,12 @@ class SiteMapPdfExporterService
         }
 
         $dompdf = new Dompdf;
-        $options = $dompdf->getOptions();
-        $options->setFontDir($fontDir);
-        $options->setFontCache($fontDir);
-        $options->setChroot(base_path());
-        $options->setIsRemoteEnabled(true);
+        $domOptions = $dompdf->getOptions();
+        $domOptions->setFontDir($fontDir);
+        $domOptions->setFontCache($fontDir);
+        $domOptions->setChroot(base_path());
+        $domOptions->setIsRemoteEnabled(true);
 
-        // 既に japanesefont が登録されている場合は不要な再登録（w+ でのUFM再生成）をスキップ
         $existingFont = $dompdf->getFontMetrics()->getFont('japanesefont', 'normal');
         if (! $existingFont) {
             $html = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>'
@@ -80,7 +81,6 @@ class SiteMapPdfExporterService
         $dompdf->setPaper([0, 0, $paperDims['width'], $paperDims['height']], 'portrait');
         $dompdf->render();
 
-        // 初回生成時のWebサーバー・CLI間の所有権不一致（Permission denied）を防止
         if (! $existingFont) {
             foreach (glob($fontDir.'/*') ?: [] as $file) {
                 if (is_file($file)) {
@@ -96,25 +96,23 @@ class SiteMapPdfExporterService
             $font = $fontPath;
         }
 
-        // 1. 白地図ベースレイヤーの描画
+        $mapType = $siteMap->mapTypeEnum();
         if ($isLegacyPreset) {
-            $this->baseMapRenderer->drawPresetJsonBaseMap($canvas, $font, $placements);
+            $placementsForLegend = $mapType === SiteMapType::BoothFacility
+                ? $siteMap->placements()->with('boothFacilityMaster')->get()
+                : null;
+            $this->baseMapRenderer->drawPresetJsonBaseMap(
+                $canvas,
+                $font,
+                $placementsForLegend,
+                $mapType === SiteMapType::BoothFacility
+            );
         } else {
             $this->baseMapRenderer->drawSvgFallbackBaseMap($canvas, $siteBaseMap);
         }
 
-        // 2. 給水20m衛生サークルレイヤーの描画 (最背面配置レイヤー)
-        foreach ($placements as $placement) {
-            if ($placement->presenter()->hasHygieneCircle() && $placement->show_hygiene_circle) {
-                $this->symbolRenderer->drawWaterHygieneCircle($canvas, $placement, $siteBaseMap);
-            }
-        }
-
-        // 3. 配置オブジェクトレイヤーの描画 (zIndex 順)
-        $sorted = $placements->sortBy(static fn (SiteMapPlacement $p): array => [$p->presenter()->zIndex(), $p->id]);
-        foreach ($sorted as $placement) {
-            $this->symbolRenderer->drawPlacementNode($canvas, $font, $placement);
-        }
+        $handler = $this->typeRegistry->resolve($mapType);
+        $handler->renderPdfLayer($canvas, $font, $siteMap, $options);
 
         return (string) $dompdf->output();
     }

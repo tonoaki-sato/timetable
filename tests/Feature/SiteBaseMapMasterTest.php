@@ -7,7 +7,9 @@ use App\Enums\BoothType;
 use App\Enums\SiteMapShape;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
+use App\Models\FestivalEdition;
 use App\Models\SiteBaseMap;
+use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
 use App\Models\User;
@@ -67,14 +69,17 @@ class SiteBaseMapMasterTest extends TestCase
             'name' => '旧版平面図',
             'cad_version' => '250101',
         ]);
-        $timetable = Timetable::factory()->create(['site_base_map_id' => $defaultMap->id]);
+        $timetable = Timetable::factory()->create();
+        $siteMap = SiteMap::factory()->boothFacility()->create([
+            'site_base_map_id' => $defaultMap->id,
+        ]);
         $master = BoothFacilityMaster::create([
             'timetable_id' => $timetable->id,
             'code' => 'A01',
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
         ]);
         SiteMapPlacement::create([
-            'site_base_map_id' => $defaultMap->id,
+            'site_map_id' => $siteMap->id,
             'booth_facility_master_id' => $master->id,
             'shape' => SiteMapShape::BoothStandard->value,
             'pos_x' => 100.0,
@@ -248,26 +253,13 @@ SVG;
     }
 
     /**
-     * 削除保護（デフォルト・運行日参照中・配置参照中は拒否、未使用非デフォルトは削除＆カスタムファイル削除）
+     * 削除保護（デフォルト・図面参照中・配置参照中は拒否、未使用非デフォルトは削除＆カスタムファイル削除）
      */
     public function test_delete_protection_and_cleanup_for_unused_custom_map(): void
     {
         $defaultMap = SiteBaseMap::factory()->asDefault()->create(['name' => '標準白地図']);
-        $timetableUsedMap = SiteBaseMap::factory()->create(['name' => '日程参照中白地図']);
-        Timetable::factory()->create(['site_base_map_id' => $timetableUsedMap->id]);
-
-        $placementUsedMap = SiteBaseMap::factory()->create(['name' => '配置参照中白地図']);
-        $otherTimetable = Timetable::factory()->create(['site_base_map_id' => $defaultMap->id]);
-        $otherMaster = BoothFacilityMaster::create([
-            'timetable_id' => $otherTimetable->id,
-            'code' => 'A01',
-            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
-        ]);
-        SiteMapPlacement::create([
-            'site_base_map_id' => $placementUsedMap->id,
-            'booth_facility_master_id' => $otherMaster->id,
-            'shape' => SiteMapShape::BoothStandard->value,
-        ]);
+        $siteMapUsedMap = SiteBaseMap::factory()->create(['name' => '図面参照中白地図']);
+        SiteMap::factory()->boothFacility()->create(['site_base_map_id' => $siteMapUsedMap->id]);
 
         $unusedSvg = UploadedFile::fake()->createWithContent('unused.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><rect x="0" y="0" width="400" height="400"/></svg>');
         $this->actingAs($this->operator)->post(route('site-base-maps.store'), [
@@ -285,12 +277,10 @@ SVG;
 
         // 1. デフォルトは削除不可
         $this->actingAs($this->operator)->deleteJson(route('site-base-maps.destroy', $defaultMap))->assertStatus(422);
-        // 2. 運行日程参照中は削除不可
-        $this->actingAs($this->operator)->deleteJson(route('site-base-maps.destroy', $timetableUsedMap))->assertStatus(422);
-        // 3. 配置参照中は削除不可
-        $this->actingAs($this->operator)->deleteJson(route('site-base-maps.destroy', $placementUsedMap))->assertStatus(422);
+        // 2. 統合図面参照中は削除不可
+        $this->actingAs($this->operator)->deleteJson(route('site-base-maps.destroy', $siteMapUsedMap))->assertStatus(422);
 
-        // 4. 未使用・非デフォルトは削除成功＆カスタムSVGファイルも削除
+        // 3. 未使用・非デフォルトは削除成功＆カスタムSVGファイルも削除
         $this->actingAs($this->operator)->deleteJson(route('site-base-maps.destroy', $unusedMap))
             ->assertOk()
             ->assertJson(['success' => true]);
@@ -300,27 +290,30 @@ SVG;
     }
 
     /**
-     * 権限検証: viewerは一覧閲覧のみ可で登録・更新・削除・白地図切替は403
+     * 権限検証: viewerは一覧閲覧のみ可で登録・更新・削除・図面作成は403
      */
     public function test_authorization_prevents_viewer_from_mutating_base_maps(): void
     {
         $map = SiteBaseMap::factory()->asDefault()->create();
         $secondMap = SiteBaseMap::factory()->create();
-        $timetable = Timetable::factory()->create(['site_base_map_id' => $map->id]);
+        $edition = FestivalEdition::factory()->create();
 
         $this->actingAs($this->viewer)->get(route('site-base-maps.index'))->assertOk();
         $this->actingAs($this->viewer)->postJson(route('site-base-maps.store'), ['name' => 'NG'])->assertStatus(403);
         $this->actingAs($this->viewer)->putJson(route('site-base-maps.update', $map), ['name' => 'NG'])->assertStatus(403);
         $this->actingAs($this->viewer)->deleteJson(route('site-base-maps.destroy', $secondMap))->assertStatus(403);
-        $this->actingAs($this->viewer)->patchJson(route('timetables.site-maps.base-map.update', $timetable), [
+        $this->actingAs($this->viewer)->post(route('site-maps.store'), [
+            'festival_edition_id' => $edition->id,
             'site_base_map_id' => $secondMap->id,
-        ])->assertStatus(403);
+            'title' => 'NG図面',
+            'map_type' => 'booth_facility',
+        ])->assertForbidden();
     }
 
     /**
-     * エディタでの使用白地図切替・配置分離・カスタムSVGでのPDF出力が正常動作する
+     * 別白地図で作成した統合図面の配置分離・カスタムSVGでのPDF出力が正常動作する
      */
-    public function test_editor_base_map_switch_isolates_placements_and_exports_custom_pdf(): void
+    public function test_editor_custom_base_map_isolates_placements_and_exports_custom_pdf(): void
     {
         $defaultMap = SiteBaseMap::factory()->asDefault()->create(['name' => '標準白地図']);
         $inactiveMap = SiteBaseMap::factory()->inactive()->create(['name' => '無効白地図']);
@@ -338,7 +331,8 @@ SVG;
         ]);
         $customMap = SiteBaseMap::where('name', '特設別会場白地図')->firstOrFail();
 
-        $timetable = Timetable::factory()->create(['site_base_map_id' => $defaultMap->id]);
+        $edition = FestivalEdition::factory()->create();
+        $timetable = Timetable::factory()->create(['festival_edition_id' => $edition->id]);
         $area = Area::factory()->create();
         $itemA01 = BoothFacilityMaster::create([
             'timetable_id' => $timetable->id,
@@ -355,41 +349,50 @@ SVG;
             'booth_type' => BoothType::OpenStall->value,
         ]);
 
+        $defaultSiteMap = SiteMap::factory()->boothFacility()->create([
+            'festival_edition_id' => $edition->id,
+            'site_base_map_id' => $defaultMap->id,
+            'title' => '標準会場配置図',
+        ]);
+
         // 標準白地図上に配置を作成
-        $this->actingAs($this->operator)->postJson(route('timetables.site-maps.placements.store', $timetable), [
+        $this->actingAs($this->operator)->postJson(route('site-maps.booth-placements.store', $defaultSiteMap), [
             'booth_facility_master_id' => $itemA01->id,
             'pos_x' => 100.0,
             'pos_y' => 100.0,
         ])->assertStatus(201);
 
-        // 無効化された白地図への切替は422で拒否
-        $this->actingAs($this->operator)->patchJson(route('timetables.site-maps.base-map.update', $timetable), [
+        // 無効化された白地図での図面作成は422で拒否
+        $this->actingAs($this->operator)->postJson(route('site-maps.store'), [
+            'festival_edition_id' => $edition->id,
             'site_base_map_id' => $inactiveMap->id,
+            'title' => '無効白地図図面',
+            'map_type' => 'booth_facility',
         ])->assertStatus(422);
 
-        // 特設別会場白地図へ切り替え
-        $this->actingAs($this->operator)->patchJson(route('timetables.site-maps.base-map.update', $timetable), [
+        // カスタム白地図を使った別図面を作成
+        $this->actingAs($this->operator)->post(route('site-maps.store'), [
+            'festival_edition_id' => $edition->id,
             'site_base_map_id' => $customMap->id,
-        ])->assertOk()->assertJson([
-            'success' => true,
-            'site_base_map' => ['id' => $customMap->id],
-        ]);
+            'title' => '特設会場配置図',
+            'map_type' => 'booth_facility',
+        ])->assertRedirect();
 
-        $this->assertSame($customMap->id, $timetable->fresh()->site_base_map_id);
+        $customSiteMap = SiteMap::where('title', '特設会場配置図')->firstOrFail();
 
-        // 切替後は旧白地図の配置 (A01) が混在せず 0 件となる
-        $this->actingAs($this->operator)->getJson(route('timetables.site-maps.placements.index', $timetable))
+        // 別図面側には標準図面の配置 (A01) が混在せず 0 件となる
+        $this->actingAs($this->operator)->getJson(route('site-maps.booth-placements.index', $customSiteMap))
             ->assertOk()
             ->assertJson(['success' => true, 'placements' => []]);
 
-        // 新白地図上へ配置して PDF 出力できること
-        $this->actingAs($this->operator)->postJson(route('timetables.site-maps.placements.store', $timetable), [
+        // カスタム白地図図面上へ配置して PDF 出力できること
+        $this->actingAs($this->operator)->postJson(route('site-maps.booth-placements.store', $customSiteMap), [
             'booth_facility_master_id' => $itemX01->id,
             'pos_x' => 150.0,
             'pos_y' => 200.0,
         ])->assertStatus(201);
 
-        $pdfRes = $this->actingAs($this->operator)->get(route('timetables.site-maps.pdf', $timetable));
+        $pdfRes = $this->actingAs($this->operator)->get(route('site-maps.pdf', $customSiteMap));
         $pdfRes->assertOk();
         $pdfRes->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', (string) $pdfRes->getContent());

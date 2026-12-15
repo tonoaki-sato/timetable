@@ -118,8 +118,8 @@ class NavigationMenuStructureTest extends TestCase
         $this->assertStringContainsString(route('timetables.booth-facility-masters.index', $this->timetable), $sidebarHtml);
         $this->assertStringContainsString('ブース・設備マスター', $sidebarHtml);
         $this->assertStringNotContainsString('会場配置・消火器', $sidebarHtml);
-        $this->assertStringContainsString(route('timetables.site-maps.editor', $this->timetable), $sidebarHtml);
-        $this->assertStringContainsString('会場図面エディタ', $sidebarHtml);
+        $this->assertStringContainsString(route('site-maps.index', ['festival_edition_id' => $this->timetable->festival_edition_id]), $sidebarHtml);
+        $this->assertStringContainsString('白地図', $sidebarHtml);
         $this->assertStringContainsString(route('timetables.goza.checkin.index', $this->timetable), $sidebarHtml);
         $this->assertStringContainsString('当日受付・巡回・事案', $sidebarHtml);
         $this->assertStringContainsString(route('goza.equipments.summary'), $sidebarHtml);
@@ -306,7 +306,7 @@ class NavigationMenuStructureTest extends TestCase
             route('site-base-maps.index'),
             route('areas.index'),
             route('timetables.print-assignments', $this->timetable),
-            route('timetables.cone-maps.editor', $this->timetable),
+            route('site-maps.index'),
             route('timetables.goza.checkin.index', $this->timetable),
             route('timetables.goza.setup-patrol.index', $this->timetable),
             route('timetables.goza.incidents.index', $this->timetable),
@@ -349,7 +349,7 @@ class NavigationMenuStructureTest extends TestCase
         $this->assertNotEmpty($sidebarMatches);
         $sidebarHtml = $sidebarMatches[0];
         $this->assertStringNotContainsString('ブース・設備マスター', $sidebarHtml);
-        $this->assertStringNotContainsString('会場図面エディタ', $sidebarHtml);
+        $this->assertStringContainsString(route('site-maps.index'), $sidebarHtml);
         $this->assertStringNotContainsString('当日受付・巡回・事案', $sidebarHtml);
 
         $response->assertSee('cursor-not-allowed');

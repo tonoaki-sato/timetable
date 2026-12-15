@@ -27,7 +27,7 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
     ];
 
     #[Override]
-    public function getSummaryAggregates(int $timetableId, ?int $siteBaseMapId = null): array
+    public function getSummaryAggregates(int $timetableId, ?int $siteMapId = null): array
     {
         $categoryRows = BoothFacilityMaster::where('timetable_id', $timetableId)
             ->selectRaw('category, COUNT(*) as aggregate_count')
@@ -76,9 +76,9 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
         }
 
         $placedCount = BoothFacilityMaster::where('timetable_id', $timetableId)
-            ->whereHas('siteMapPlacements', function (Builder $pq) use ($siteBaseMapId): void {
-                if ($siteBaseMapId !== null) {
-                    $pq->where('site_base_map_id', $siteBaseMapId);
+            ->whereHas('siteMapPlacements', function (Builder $pq) use ($siteMapId): void {
+                if ($siteMapId !== null) {
+                    $pq->where('site_map_id', $siteMapId);
                 }
             })
             ->count();
@@ -99,14 +99,14 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
     public function paginate(
         Timetable $timetable,
         BoothFacilityFilterDTO $filter,
-        ?int $siteBaseMapId = null,
+        ?int $siteMapId = null,
     ): LengthAwarePaginator {
         $relations = array_merge(self::DEFAULT_RELATIONS, [
-            'siteMapPlacements' => function ($pq) use ($siteBaseMapId): void {
-                if ($siteBaseMapId !== null) {
-                    $pq->where('site_base_map_id', $siteBaseMapId);
+            'siteMapPlacements' => function ($pq) use ($siteMapId): void {
+                if ($siteMapId !== null) {
+                    $pq->where('site_map_id', $siteMapId);
                 }
-                $pq->select(['id', 'booth_facility_master_id', 'site_base_map_id', 'shape', 'pos_x', 'pos_y']);
+                $pq->select(['id', 'booth_facility_master_id', 'site_map_id', 'shape', 'pos_x', 'pos_y']);
             },
         ]);
 
@@ -130,9 +130,9 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
         }
 
         if ($filter->placementStatus !== null) {
-            $scopePlacement = function (Builder $pq) use ($siteBaseMapId): void {
-                if ($siteBaseMapId !== null) {
-                    $pq->where('site_base_map_id', $siteBaseMapId);
+            $scopePlacement = function (Builder $pq) use ($siteMapId): void {
+                if ($siteMapId !== null) {
+                    $pq->where('site_map_id', $siteMapId);
                 }
             };
 
@@ -194,6 +194,21 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
             ->leftJoin('areas', 'areas.id', '=', 'booth_facility_masters.area_id')
             ->where('booth_facility_masters.timetable_id', $timetable->id)
             ->select('booth_facility_masters.*')
+            ->orderByRaw('COALESCE(areas.display_order, 999999) ASC')
+            ->orderBy('booth_facility_masters.code', 'asc')
+            ->get();
+    }
+
+    #[Override]
+    public function getForFestivalEdition(int $festivalEditionId): Collection
+    {
+        return BoothFacilityMaster::query()
+            ->with(array_merge(self::DEFAULT_RELATIONS, ['timetable']))
+            ->join('timetables', 'timetables.id', '=', 'booth_facility_masters.timetable_id')
+            ->leftJoin('areas', 'areas.id', '=', 'booth_facility_masters.area_id')
+            ->where('timetables.festival_edition_id', $festivalEditionId)
+            ->select('booth_facility_masters.*')
+            ->orderBy('timetables.target_date', 'asc')
             ->orderByRaw('COALESCE(areas.display_order, 999999) ASC')
             ->orderBy('booth_facility_masters.code', 'asc')
             ->get();

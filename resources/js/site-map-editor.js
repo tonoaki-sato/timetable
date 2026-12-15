@@ -1,51 +1,23 @@
-import { getSvgCoords, loadSvgMap } from './shared/svg-map-viewport.js';
-import { createPlacementApi } from './site-map-editor/api.js';
-import { createEditorContext } from './site-map-editor/context.js';
-import { createHistory } from './site-map-editor/history.js';
-import { renderHygieneCirclesAndCheck } from './site-map-editor/hygiene.js';
-import { createInspector } from './site-map-editor/inspector.js';
-import { createInteractions } from './site-map-editor/interactions.js';
-import { createSvgRenderer } from './site-map-editor/svg-renderer.js';
+import { initBoothFacilityPlugin } from './site-map-editor/plugins/booth-facility/index.js';
+import { initConePlugin } from './site-map-editor/plugins/cone/index.js';
+import { initLogisticsRoutePlugin } from './site-map-editor/plugins/logistics-route/index.js';
 
 /**
- * 会場図面エディタ (Site Map Editor) - ブース・設備マスター従属型 3ペイン CADエディタ
+ * 統合白地図エディタ エントリポイント
+ * data-map-type ("booth_facility" | "cone" | "logistics_route") に応じて種別プラグインを起動する
  */
 document.addEventListener('DOMContentLoaded', () => {
     const appEl = document.getElementById('site-map-editor-app');
     if (!appEl) return;
 
-    const ctx = createEditorContext(appEl);
-    ctx.getSvgCoords = (clientX, clientY) => getSvgCoords(ctx, clientX, clientY);
-
-    const deps = {};
-    deps.inspector = createInspector(ctx, deps);
-    deps.history = createHistory(ctx, deps);
-    deps.api = createPlacementApi(ctx, deps);
-    deps.interactions = createInteractions(ctx, deps);
-
-    deps.renderer = createSvgRenderer(ctx, {
-        onNodeMouseDown: (e, placement) => deps.interactions.handleNodeMouseDown(e, placement),
-        onNodeDblClick: (e, placement) => {
-            e.stopPropagation();
-            if (ctx.state.toolMode === 'pan' || ctx.state.spacePressed) return;
-            deps.inspector.openInlineTextEditor(placement);
-        },
-        onNodeMouseEnter: (e, placement) => deps.inspector.showHoverTooltip(e, placement),
-        onNodeMouseMove: (e) => deps.inspector.moveHoverTooltip(e),
-        onNodeMouseLeave: () => deps.inspector.hideHoverTooltip(),
-        onAfterRenderAll: () => {
-            renderHygieneCirclesAndCheck(ctx);
-            deps.inspector.updateInspector();
-            deps.inspector.syncSidebarMasters();
-        },
-    });
-
-    deps.inspector.bindInspectorEvents();
-    deps.api.bindBaseMapAndClearActions();
-    deps.interactions.bindInteractionEvents();
-
-    loadSvgMap(ctx, () => {
-        deps.renderer.renderAllPlacements();
-        deps.interactions.handleInitialUrlIntent();
-    });
+    const mapType = appEl.dataset.mapType;
+    if (mapType === 'booth_facility') {
+        initBoothFacilityPlugin(appEl);
+    } else if (mapType === 'cone') {
+        initConePlugin(appEl);
+    } else if (mapType === 'logistics_route') {
+        initLogisticsRoutePlugin(appEl);
+    } else {
+        console.error(`Unknown site map type: ${mapType}`);
+    }
 });
