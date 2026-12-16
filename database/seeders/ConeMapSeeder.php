@@ -1332,7 +1332,7 @@ class ConeMapSeeder extends Seeder
 
             $edition = $timetable->festivalEdition;
             $mapTitle = $edition !== null
-                ? "{$edition->name} カラーコーン配置図（1日目）"
+                ? "{$edition->name} カラーコーン配置図"
                 : "{$timetable->name} カラーコーン配置図";
 
             DB::transaction(function () use (
