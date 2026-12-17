@@ -417,24 +417,40 @@ export function createInteractions(ctx, deps) {
                 const target = state.placements.find((p) => p.id === state.resizeId);
                 if (!target) return;
 
-                const rad = -(state.resizeOrig.rot * Math.PI) / 180;
-                const ldx = dx * Math.cos(rad) - dy * Math.sin(rad);
-                const ldy = dx * Math.sin(rad) + dy * Math.cos(rad);
+                const theta = (state.resizeOrig.rot * Math.PI) / 180;
+                const cos = Math.cos(theta);
+                const sin = Math.sin(theta);
+                const ldx = dx * cos + dy * sin;
+                const ldy = -dx * sin + dy * cos;
                 const minS = 7.0;
 
-                let { x, y, w, h } = state.resizeOrig;
-                if (state.resizeHandle.includes('r')) w = Math.max(minS, w + ldx);
-                if (state.resizeHandle.includes('b')) h = Math.max(minS, h + ldy);
-                if (state.resizeHandle.includes('l')) {
-                    const nw = Math.max(minS, w - ldx);
-                    x += w - nw;
-                    w = nw;
+                const { x: origX, y: origY, w: origW, h: origH } = state.resizeOrig;
+                let w = origW;
+                let h = origH;
+                let localShiftX = 0;
+                let localShiftY = 0;
+
+                if (state.resizeHandle.includes('e')) {
+                    w = Math.max(minS, origW + ldx);
+                    localShiftX = (w - origW) / 2;
                 }
-                if (state.resizeHandle.includes('t')) {
-                    const nh = Math.max(minS, h - ldy);
-                    y += h - nh;
-                    h = nh;
+                if (state.resizeHandle.includes('s')) {
+                    h = Math.max(minS, origH + ldy);
+                    localShiftY = (h - origH) / 2;
                 }
+                if (state.resizeHandle.includes('w')) {
+                    w = Math.max(minS, origW - ldx);
+                    localShiftX = (origW - w) / 2;
+                }
+                if (state.resizeHandle.includes('n')) {
+                    h = Math.max(minS, origH - ldy);
+                    localShiftY = (origH - h) / 2;
+                }
+
+                const worldShiftX = localShiftX * cos - localShiftY * sin;
+                const worldShiftY = localShiftX * sin + localShiftY * cos;
+                const x = origX + origW / 2 + worldShiftX - w / 2;
+                const y = origY + origH / 2 + worldShiftY - h / 2;
 
                 target.pos_x = Math.round(x * 100) / 100;
                 target.pos_y = Math.round(y * 100) / 100;

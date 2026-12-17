@@ -95,6 +95,8 @@ class SiteMapPdfExporterService
         if (! $font) {
             $font = $fontPath;
         }
+        $fallbackFont = $dompdf->getFontMetrics()->getFont('DejaVu Sans', 'normal') ?: null;
+        $fallbackBoldFont = $dompdf->getFontMetrics()->getFont('DejaVu Sans', 'bold') ?: $fallbackFont;
 
         $mapType = $siteMap->mapTypeEnum();
         if ($isLegacyPreset) {
@@ -108,7 +110,7 @@ class SiteMapPdfExporterService
                 $mapType === SiteMapType::BoothFacility
             );
         } else {
-            $this->baseMapRenderer->drawSvgFallbackBaseMap($canvas, $siteBaseMap);
+            $this->baseMapRenderer->drawSvgFallbackBaseMap($canvas, $siteBaseMap, $font, $fallbackFont, $fallbackBoldFont);
         }
 
         $handler = $this->typeRegistry->resolve($mapType);

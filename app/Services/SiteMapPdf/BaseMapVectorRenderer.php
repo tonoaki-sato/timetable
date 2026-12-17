@@ -89,10 +89,15 @@ class BaseMapVectorRenderer
     }
 
     /**
-     * カスタムSVG白地図ファイルから基本図形（path/rect/line/polygon/polyline）をパースして描画
+     * カスタムSVG白地図ファイルから基本図形・破線・円・テキストをパースして描画
      */
-    public function drawSvgFallbackBaseMap(CPDF $canvas, SiteBaseMap $siteBaseMap): void
-    {
+    public function drawSvgFallbackBaseMap(
+        CPDF $canvas,
+        SiteBaseMap $siteBaseMap,
+        ?string $font = null,
+        ?string $fallbackFont = null,
+        ?string $fallbackBoldFont = null,
+    ): void {
         $svgFullPath = public_path((string) $siteBaseMap->svg_path);
         if (! is_file($svgFullPath)) {
             return;
@@ -122,7 +127,19 @@ class BaseMapVectorRenderer
             $offsetY = (float) $vbParts[1];
         }
 
-        $this->renderSvgNodeForPdf($canvas, $dom->documentElement, 'none', '#1e293b', 0.5, $offsetX, $offsetY);
+        $this->renderSvgNodeForPdf(
+            $canvas,
+            $dom->documentElement,
+            'none',
+            '#1e293b',
+            0.5,
+            [],
+            $offsetX,
+            $offsetY,
+            $font,
+            $fallbackFont,
+            $fallbackBoldFont,
+        );
     }
 
     /**
@@ -186,7 +203,9 @@ class BaseMapVectorRenderer
     }
 
     /**
-     * SVGノードツリーを再帰走査して基本ベクター図形を描画
+     * SVGノードツリーを再帰走査して基本ベクター図形・破線・テキストを描画
+     *
+     * @param  list<float>  $inheritedDash
      */
     protected function renderSvgNodeForPdf(
         CPDF $canvas,
@@ -194,8 +213,12 @@ class BaseMapVectorRenderer
         string $inheritedFill,
         string $inheritedStroke,
         float $inheritedStrokeWidth,
+        array $inheritedDash,
         float $offsetX,
-        float $offsetY
+        float $offsetY,
+        ?string $font = null,
+        ?string $fallbackFont = null,
+        ?string $fallbackBoldFont = null,
     ): void {
         $tag = strtolower((string) ($element->localName ?: $element->nodeName));
         if (in_array($tag, ['defs', 'style', 'script', 'metadata', 'title', 'desc'], true)) {
@@ -207,6 +230,9 @@ class BaseMapVectorRenderer
         $strokeW = $element->hasAttribute('stroke-width')
             ? max(0.1, (float) $element->getAttribute('stroke-width'))
             : $inheritedStrokeWidth;
+        $dashStyle = $element->hasAttribute('stroke-dasharray')
+            ? $this->parseStrokeDashArray($element->getAttribute('stroke-dasharray'))
+            : $inheritedDash;
 
         $fillRgb = $this->svgParser->parseSvgColor($fillAttr);
         $strokeRgb = $this->svgParser->parseSvgColor($strokeAttr);
@@ -221,7 +247,19 @@ class BaseMapVectorRenderer
                     $canvas->filled_rectangle($rx, $ry, $rw, $rh, $fillRgb);
                 }
                 if ($strokeRgb !== null) {
-                    $canvas->rectangle($rx, $ry, $rw, $rh, $strokeRgb, $strokeW);
+                    $canvas->rectangle($rx, $ry, $rw, $rh, $strokeRgb, $strokeW, $dashStyle);
+                }
+            }
+        } elseif ($tag === 'circle') {
+            $cx = (float) $element->getAttribute('cx') - $offsetX;
+            $cy = (float) $element->getAttribute('cy') - $offsetY;
+            $r = (float) $element->getAttribute('r');
+            if ($r > 0) {
+                if ($fillRgb !== null) {
+                    $canvas->circle($cx, $cy, $r, $fillRgb, null, [], true);
+                }
+                if ($strokeRgb !== null) {
+                    $canvas->circle($cx, $cy, $r, $strokeRgb, $strokeW, $dashStyle, false);
                 }
             }
         } elseif ($tag === 'line') {
@@ -232,7 +270,8 @@ class BaseMapVectorRenderer
                     (float) $element->getAttribute('x2') - $offsetX,
                     (float) $element->getAttribute('y2') - $offsetY,
                     $strokeRgb,
-                    $strokeW
+                    $strokeW,
+                    $dashStyle
                 );
             }
         } elseif ($tag === 'polygon' || $tag === 'polyline') {
@@ -243,11 +282,11 @@ class BaseMapVectorRenderer
                 }
                 if ($strokeRgb !== null) {
                     for ($i = 0; $i < count($points) - 2; $i += 2) {
-                        $canvas->line($points[$i], $points[$i + 1], $points[$i + 2], $points[$i + 3], $strokeRgb, $strokeW);
+                        $canvas->line($points[$i], $points[$i + 1], $points[$i + 2], $points[$i + 3], $strokeRgb, $strokeW, $dashStyle);
                     }
                     if ($tag === 'polygon' && count($points) >= 6) {
                         $last = count($points) - 2;
-                        $canvas->line($points[$last], $points[$last + 1], $points[0], $points[1], $strokeRgb, $strokeW);
+                        $canvas->line($points[$last], $points[$last + 1], $points[0], $points[1], $strokeRgb, $strokeW, $dashStyle);
                     }
                 }
             }
@@ -267,16 +306,135 @@ class BaseMapVectorRenderer
                 }
                 if ($strokeRgb !== null) {
                     for ($i = 0; $i < count($poly) - 2; $i += 2) {
-                        $canvas->line($poly[$i], $poly[$i + 1], $poly[$i + 2], $poly[$i + 3], $strokeRgb, $strokeW);
+                        $canvas->line($poly[$i], $poly[$i + 1], $poly[$i + 2], $poly[$i + 3], $strokeRgb, $strokeW, $dashStyle);
                     }
                 }
             }
+        } elseif ($tag === 'text' && $font !== null) {
+            $this->renderSvgTextElementForPdf($canvas, $element, $fillRgb, $offsetX, $offsetY, $font, $fallbackFont, $fallbackBoldFont);
         }
 
         foreach ($element->childNodes as $child) {
             if ($child instanceof \DOMElement) {
-                $this->renderSvgNodeForPdf($canvas, $child, $fillAttr, $strokeAttr, $strokeW, $offsetX, $offsetY);
+                $this->renderSvgNodeForPdf(
+                    $canvas,
+                    $child,
+                    $fillAttr,
+                    $strokeAttr,
+                    $strokeW,
+                    $dashStyle,
+                    $offsetX,
+                    $offsetY,
+                    $font,
+                    $fallbackFont,
+                    $fallbackBoldFont,
+                );
             }
+        }
+    }
+
+    /**
+     * SVG `stroke-dasharray` 属性値を CPDF の破線パターン配列へ変換
+     *
+     * @return list<float>
+     */
+    protected function parseStrokeDashArray(string $rawDash): array
+    {
+        $trimmed = trim($rawDash);
+        if ($trimmed === '' || strtolower($trimmed) === 'none') {
+            return [];
+        }
+
+        if (preg_match_all('/\d+(?:\.\d+)?/', $trimmed, $matches) === false) {
+            return [];
+        }
+
+        return array_values(array_map(
+            static fn (string $v): float => max(0.2, (float) $v),
+            $matches[0]
+        ));
+    }
+
+    /**
+     * SVG `<text>` 要素を回転・配置指定を含めて CPDF キャンバスへ描画
+     *
+     * @param  array{float, float, float}|null  $fillRgb
+     */
+    protected function renderSvgTextElementForPdf(
+        CPDF $canvas,
+        \DOMElement $element,
+        ?array $fillRgb,
+        float $offsetX,
+        float $offsetY,
+        string $font,
+        ?string $fallbackFont,
+        ?string $fallbackBoldFont,
+    ): void {
+        $text = trim((string) $element->textContent);
+        if ($text === '') {
+            return;
+        }
+
+        $tx = (float) $element->getAttribute('x') - $offsetX;
+        $ty = (float) $element->getAttribute('y') - $offsetY;
+
+        $rawFontSize = trim($element->getAttribute('font-size'));
+        $parsedSize = (float) preg_replace('/[^0-9.]/', '', $rawFontSize);
+        $fontSize = $parsedSize > 0.0 ? max(4.0, $parsedSize) : 8.0;
+
+        $weightAttr = strtolower(trim($element->getAttribute('font-weight')));
+        $isBold = $weightAttr === 'bold' || (is_numeric($weightAttr) && (int) $weightAttr >= 700);
+        $textColor = $fillRgb ?? [0.059, 0.090, 0.165];
+
+        $anchor = strtolower(trim($element->getAttribute('text-anchor')));
+        $drawX = $tx;
+        if ($anchor === 'middle' || $anchor === 'end') {
+            $measuredWidth = $this->textRenderer->measureMixedTextWidth(
+                $canvas,
+                $text,
+                $font,
+                $fontSize,
+                $fallbackFont,
+                $isBold,
+                $fallbackBoldFont,
+            );
+            $drawX -= $anchor === 'middle' ? $measuredWidth / 2.0 : $measuredWidth;
+        }
+
+        $rotDeg = 0.0;
+        $rotCx = $tx;
+        $rotCy = $ty;
+        $transformAttr = trim($element->getAttribute('transform'));
+        if ($transformAttr !== ''
+            && preg_match('/rotate\(\s*([-\d.]+)(?:[\s,]+([-\d.]+)[\s,]+([-\d.]+))?\s*\)/', $transformAttr, $rotMatch) === 1
+        ) {
+            $rotDeg = (float) $rotMatch[1];
+            if (isset($rotMatch[2], $rotMatch[3])) {
+                $rotCx = (float) $rotMatch[2] - $offsetX;
+                $rotCy = (float) $rotMatch[3] - $offsetY;
+            }
+        }
+
+        if ($rotDeg !== 0.0) {
+            $canvas->save();
+            $canvas->rotate($rotDeg, $rotCx, $rotCy);
+        }
+
+        $this->textRenderer->drawMixedTextAtBaseline(
+            $canvas,
+            $drawX,
+            $ty,
+            $text,
+            $font,
+            $fontSize,
+            $textColor,
+            $fallbackFont,
+            $isBold,
+            $fallbackBoldFont,
+        );
+
+        if ($rotDeg !== 0.0) {
+            $canvas->restore();
         }
     }
 }

@@ -397,4 +397,66 @@ SVG;
         $pdfRes->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', (string) $pdfRes->getContent());
     }
+
+    /**
+     * キッズ村白地図で統合図面を開き、ブース配置およびテキスト・破線・円を含むベクターPDF出力が正常動作する
+     */
+    public function test_kids_village_base_map_editor_and_vector_pdf_export_work_with_svg_text_and_shapes(): void
+    {
+        $kidsBaseMap = SiteBaseMap::create([
+            'name' => 'キッズ村（イコット広場）平面図 261216版 A3 1/400',
+            'cad_version' => '261216',
+            'paper_size' => 'A3',
+            'scale_ratio' => 7.0866,
+            'width_meters' => 118.80,
+            'height_meters' => 168.00,
+            'svg_path' => 'maps/kids_village_base_map_261216.svg',
+            'pdf_path' => 'maps/kids_village_base_map_261216.pdf',
+            'viewbox' => '0 0 842 1191',
+            'is_default' => false,
+            'is_active' => true,
+        ]);
+
+        $edition = FestivalEdition::factory()->create(['year' => 2026, 'name' => '第34回テスト']);
+        $timetable = Timetable::factory()->create(['festival_edition_id' => $edition->id]);
+        $kidsArea = Area::factory()->create(['name' => 'キッズ村']);
+        $kidsBooth = BoothFacilityMaster::create([
+            'timetable_id' => $timetable->id,
+            'area_id' => $kidsArea->id,
+            'code' => 'SP-05',
+            'name' => 'ぎんがむら',
+            'category' => BoothFacilityCategory::SpecialEvent->value,
+            'booth_type' => BoothType::Tent->value,
+        ]);
+
+        $kidsSiteMap = SiteMap::factory()->boothFacility()->create([
+            'festival_edition_id' => $edition->id,
+            'site_base_map_id' => $kidsBaseMap->id,
+            'title' => '第34回テスト キッズ村 ブース・設備配置図',
+        ]);
+
+        $editorRes = $this->actingAs($this->operator)->get(route('site-maps.editor', $kidsSiteMap));
+        $editorRes->assertOk()
+            ->assertSee('第34回テスト キッズ村 ブース・設備配置図')
+            ->assertSee('キッズ村（イコット広場）平面図 261216版 A3 1/400')
+            ->assertSee('maps/kids_village_base_map_261216.svg', false)
+            ->assertSee('site-map-editor', false);
+
+        $editorHtml = (string) $editorRes->getContent();
+        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*(?:\bsrc=|\bnonce=))[^>]*>/i', $editorHtml);
+        $this->assertDoesNotMatchRegularExpression('/\son[a-z]+\s*=/i', $editorHtml);
+
+        $this->actingAs($this->operator)->postJson(route('site-maps.booth-placements.store', $kidsSiteMap), [
+            'booth_facility_master_id' => $kidsBooth->id,
+            'pos_x' => 350.0,
+            'pos_y' => 550.0,
+        ])->assertStatus(201);
+
+        $pdfRes = $this->actingAs($this->operator)->get(route('site-maps.pdf', $kidsSiteMap));
+        $pdfRes->assertOk();
+        $pdfRes->assertHeader('Content-Type', 'application/pdf');
+        $pdfBinary = (string) $pdfRes->getContent();
+        $this->assertStringStartsWith('%PDF-', $pdfBinary);
+        $this->assertGreaterThan(10000, strlen($pdfBinary));
+    }
 }

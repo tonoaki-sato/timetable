@@ -7,6 +7,7 @@ use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
 use App\Models\User;
 use App\Repositories\Contracts\SiteBaseMapRepositoryInterface;
+use App\Services\SiteBaseMap\SvgBaseMapSanitizer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -241,14 +242,28 @@ class SiteBaseMapViewerTest extends TestCase
         }
 
         $this->assertSame(0, $jsonHatchCount, '白地図JSON内に消し忘れの斜線ハッチングが残存してはならない');
-        $this->assertCount(1510, $svgDs);
-        $this->assertCount(1510, $jsonDs);
+        $this->assertCount(1373, $svgDs);
+        $this->assertCount(1373, $jsonDs);
         $this->assertSame($svgDs, $jsonDs, '白地図SVGとJSONのパス配列が1対1で一致していること');
 
         // 削除済みの長島駐車場中央右寄り不要矩形が残存していないことを検証
         $removedNagashimaRect = 'M 205.32 899.16 L 238.50 899.16 L 238.50 886.74 L 205.32 886.74 Z M 238.50 899.16';
         $this->assertNotContains($removedNagashimaRect, $svgDs, '長島駐車場の不要矩形がSVGに残存してはならない');
         $this->assertNotContains($removedNagashimaRect, $jsonDs, '長島駐車場の不要矩形がJSONに残存してはならない');
+
+        // 削除済みの長島駐車場テーブル・パイプ椅子図形（全8卓・48脚）が残存していないことを検証
+        $removedNagashimaTableChairPaths = [
+            'M 155.40 918.60 L 155.16 917.58 L 154.44 916.86 L 153.48 916.62 L 152.46 916.86 L 151.86 917.52',
+            'M 151.38 916.62 L 151.38 912.48',
+            'M 174.78 918.60 L 174.54 917.58 L 173.82 916.86 L 172.80 916.62 L 171.84 916.86 L 171.18 917.52',
+            'M 183.18 916.62 L 183.18 912.48',
+            'M 155.40 936.54 L 155.16 935.58 L 154.44 934.86 L 153.48 934.62 L 152.46 934.86 L 151.86 935.52',
+            'M 215.70 934.62 L 215.70 930.42',
+        ];
+        foreach ($removedNagashimaTableChairPaths as $tableChairD) {
+            $this->assertNotContains($tableChairD, $svgDs, "長島駐車場のテーブル・椅子図形 {$tableChairD} がSVGに残存してはならない");
+            $this->assertNotContains($tableChairD, $jsonDs, "長島駐車場のテーブル・椅子図形 {$tableChairD} がJSONに残存してはならない");
+        }
 
         // 削除済みのS&S前駐車場の不要な寸法線（縦・横の鍵線）が残存していないことを検証
         $removedSsDimensionLines = [
@@ -270,11 +285,15 @@ class SiteBaseMapViewerTest extends TestCase
             $jsonData['labels'] ?? []
         );
 
-        $this->assertCount(82, $svgLabels);
-        $this->assertCount(82, $jsonLabels);
+        $this->assertCount(80, $svgLabels);
+        $this->assertCount(80, $jsonLabels);
         $this->assertSame($svgLabels, $jsonLabels, '白地図SVGとJSONのラベル配列が1対1で一致していること');
         $this->assertNotContains('(手洗い建物内対応)', $svgLabels, '不要なラベルがSVGに残存してはならない');
         $this->assertNotContains('(手洗い建物内対応)', $jsonLabels, '不要なラベルがJSONに残存してはならない');
+        $this->assertNotContains('テーブル　L1800　　　8台', $svgLabels, '不要なテーブルラベルがSVGに残存してはならない');
+        $this->assertNotContains('テーブル　L1800　　　8台', $jsonLabels, '不要なテーブルラベルがJSONに残存してはならない');
+        $this->assertNotContains('パイプ椅子　　　　　48脚', $svgLabels, '不要なパイプ椅子ラベルがSVGに残存してはならない');
+        $this->assertNotContains('パイプ椅子　　　　　48脚', $jsonLabels, '不要なパイプ椅子ラベルがJSONに残存してはならない');
 
         // 道路西側のHermoniaがアパートへ更新され、東側のHermoniaは1件保持されていることを検証
         $this->assertContains('アパート', $svgLabels);
@@ -288,10 +307,13 @@ class SiteBaseMapViewerTest extends TestCase
             array_slice($svgLabels, $stokeIndex + 1, 4)
         );
 
-        // 誤削除されてはならない正当な斜線構造線が保持されていることを検証
+        // 誤削除されてはならない正当な斜線構造線および駐車場区画線が保持されていることを検証
         $preservedLines = [
             'M 69.30 954.42 L 77.70 962.82',
             'M 95.40 897.12 L 60.84 881.22',
+            'M 77.04 915.00 L 309.72 915.00',
+            'M 160.02 949.62 L 160.02 916.08 L 175.56 916.08',
+            'M 176.64 949.62 L 176.64 916.08 L 192.18 916.08',
         ];
         foreach ($preservedLines as $lineD) {
             $this->assertContains($lineD, $svgDs, "正当な構造線 {$lineD} がSVGに保持されていること");
@@ -323,5 +345,85 @@ class SiteBaseMapViewerTest extends TestCase
         $angle = fmod(rad2deg(atan2($dy, $dx)) + 360.0, 180.0);
 
         return ($angle >= 42.0 && $angle <= 48.0) || ($angle >= 132.0 && $angle <= 138.0);
+    }
+
+    /**
+     * キッズ村（イコット広場）白地図SVG/PDFが存在し、構造・必須ラベル・食品衛生凡例除外・サニタイズ準拠を満たすことを検証
+     */
+    public function test_kids_village_base_map_svg_is_valid_clean_and_sanitizable(): void
+    {
+        $svgPath = public_path('maps/kids_village_base_map_261216.svg');
+        $pdfPath = public_path('maps/kids_village_base_map_261216.pdf');
+
+        $this->assertFileExists($svgPath);
+        $this->assertFileExists($pdfPath);
+        $this->assertStringStartsWith('%PDF-', (string) file_get_contents($pdfPath));
+
+        $svgContent = (string) file_get_contents($svgPath);
+        $dom = new \DOMDocument('1.0', 'UTF-8');
+        $loaded = $dom->loadXML($svgContent, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $this->assertTrue($loaded, 'キッズ村白地図SVGをXMLとしてパースできること');
+
+        $root = $dom->documentElement;
+        $this->assertNotNull($root);
+        $this->assertSame('0 0 842 1191', $root->getAttribute('viewBox'));
+        $this->assertSame('geometricPrecision', $root->getAttribute('shape-rendering'));
+        $this->assertSame('geometricPrecision', $root->getAttribute('text-rendering'));
+
+        $groupIds = [];
+        foreach ($dom->getElementsByTagName('g') as $group) {
+            if ($group->hasAttribute('id')) {
+                $groupIds[] = $group->getAttribute('id');
+            }
+        }
+        $this->assertContains('base-map-cad-lines', $groupIds);
+        $this->assertContains('base-map-building-labels', $groupIds);
+
+        $labels = [];
+        foreach ($dom->getElementsByTagName('text') as $textEl) {
+            $labels[] = trim((string) $textEl->textContent);
+        }
+
+        foreach ([
+            'イコット広場（キッズ村会場）',
+            'フェンス',
+            'ビオトープ（ビオガーデン）',
+            '出入口',
+            'イコットハウス',
+            '第三自転車',
+            '駐車場',
+            '遍照寺',
+            'セント・メリー幼稚園',
+            '横浜銀行',
+            '横浜銀行駐車場',
+            '砂川ビル',
+            '横濱美人ジャンヌ',
+            '保土ケ谷法人会',
+            'ライオンズプラザ保土ヶ谷',
+            'ハックドラッグ',
+            'コルサム保土ヶ谷',
+            '小野江眼科',
+            'イーアイ',
+            'メゾン',
+            '月見台',
+            'La Vita',
+            'Felice',
+            'あだち小児科',
+            '藤田荘',
+            '保土ヶ谷宿場まつり　キッズ村（イコット広場）　平面図　1/400　A3',
+        ] as $expectedLabel) {
+            $this->assertContains($expectedLabel, $labels, "必須ラベル「{$expectedLabel}」が含まれていること");
+        }
+
+        // 旧校舎・食品衛生凡例および危険要素が含まれないこと
+        $this->assertStringNotContainsString('旧校舎', $svgContent);
+        $this->assertStringNotContainsString('調理を行う屋外飲食', $svgContent);
+        $this->assertStringNotContainsString('手洗い設備設置', $svgContent);
+        $this->assertStringNotContainsString('<script', strtolower($svgContent));
+        $this->assertDoesNotMatchRegularExpression('/\son[a-z]+\s*=/i', $svgContent);
+
+        // SvgBaseMapSanitizer で正常抽出できること
+        $sanitized = app(SvgBaseMapSanitizer::class)->sanitizeAndExtract($svgContent);
+        $this->assertSame('0 0 842 1191', $sanitized['viewbox']);
     }
 }
