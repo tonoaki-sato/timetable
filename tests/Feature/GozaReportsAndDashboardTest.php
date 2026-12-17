@@ -13,6 +13,7 @@ use App\Enums\Goza\GozaEvaluationGrade;
 use App\Enums\Goza\GozaFireUsageType;
 use App\Enums\Goza\GozaFoodHygieneType;
 use App\Enums\Goza\GozaRentalItemRole;
+use App\Enums\ParticipationDay;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
 use App\Models\Equipment;
@@ -101,12 +102,13 @@ class GozaReportsAndDashboardTest extends TestCase
         ]);
 
         $m1 = BoothFacilityMaster::create([
-            'timetable_id' => $this->timetable->id,
+            'festival_edition_id' => $this->edition->id,
             'area_id' => $area->id,
             'code' => 'A01',
             'vendor_id' => $vendor->id,
             'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
             'booth_type' => BoothType::Tent->value,
+            'participation_days' => ParticipationDay::Both->value,
         ]);
         $m1->gozaBoothAssignment()->create([
             'goza_application_id' => $app->id,
@@ -207,7 +209,7 @@ class GozaReportsAndDashboardTest extends TestCase
         $app = GozaApplication::firstOrFail();
 
         $m2 = BoothFacilityMaster::create([
-            'timetable_id' => $this->timetable->id,
+            'festival_edition_id' => $this->edition->id,
             'area_id' => $area->id,
             'code' => 'A02',
             'vendor_id' => $app->vendor_id,
@@ -224,5 +226,55 @@ class GozaReportsAndDashboardTest extends TestCase
 
         $this->assertContains('A01', $codes);
         $this->assertNotContains('A02', $codes);
+    }
+
+    public function test_pdfs_filter_booths_by_participation_day(): void
+    {
+        $area = Area::firstOrFail();
+        $app = GozaApplication::firstOrFail();
+        $day2 = Timetable::factory()->create([
+            'festival_edition_id' => $this->edition->id,
+            'target_date' => '2026-10-18',
+        ]);
+
+        $day1Only = BoothFacilityMaster::create([
+            'festival_edition_id' => $this->edition->id,
+            'area_id' => $area->id,
+            'code' => 'A11',
+            'vendor_id' => $app->vendor_id,
+            'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
+            'booth_type' => BoothType::Tent->value,
+            'participation_days' => ParticipationDay::Day1->value,
+        ]);
+        $day1Only->gozaBoothAssignment()->create(['goza_application_id' => $app->id, 'booth_units' => 1.0]);
+
+        $day2Only = BoothFacilityMaster::create([
+            'festival_edition_id' => $this->edition->id,
+            'area_id' => $area->id,
+            'code' => 'A12',
+            'vendor_id' => $app->vendor_id,
+            'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
+            'booth_type' => BoothType::Tent->value,
+            'participation_days' => ParticipationDay::Day2->value,
+        ]);
+        $day2Only->gozaBoothAssignment()->create(['goza_application_id' => $app->id, 'booth_units' => 1.0]);
+
+        $healthDay1 = collect(app(DownloadGozaHealthCenterPdfAction::class)->buildViewData($this->timetable, true)['foodItems'])->pluck('code')->all();
+        $healthDay2 = collect(app(DownloadGozaHealthCenterPdfAction::class)->buildViewData($day2, true)['foodItems'])->pluck('code')->all();
+        $this->assertContains('A01', $healthDay1);
+        $this->assertContains('A11', $healthDay1);
+        $this->assertNotContains('A12', $healthDay1);
+        $this->assertContains('A01', $healthDay2);
+        $this->assertContains('A12', $healthDay2);
+        $this->assertNotContains('A11', $healthDay2);
+
+        $permitsDay1 = collect(app(DownloadGozaPermitsPdfAction::class)->buildViewData($this->timetable)['boothItems'])->pluck('code')->all();
+        $permitsDay2 = collect(app(DownloadGozaPermitsPdfAction::class)->buildViewData($day2)['boothItems'])->pluck('code')->all();
+        $this->assertContains('A01', $permitsDay1);
+        $this->assertContains('A11', $permitsDay1);
+        $this->assertNotContains('A12', $permitsDay1);
+        $this->assertContains('A01', $permitsDay2);
+        $this->assertContains('A12', $permitsDay2);
+        $this->assertNotContains('A11', $permitsDay2);
     }
 }

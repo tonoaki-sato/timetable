@@ -231,27 +231,22 @@ class ReadinessChecklistService
 
     protected function evaluateLayouts(?Timetable $timetable, ?FestivalEdition $edition): ReadinessItemDTO
     {
-        if (! $timetable) {
+        if (! $edition) {
             return new ReadinessItemDTO(
                 key: 'layouts',
                 category: '会場配置',
                 icon: '🗺️',
                 title: '会場配置',
                 status: 'warning',
-                summary: '対象運行日が未選択です。',
-                actionLabel: '運行一覧へ',
-                actionUrl: route('timetables.index'),
+                summary: '対象開催回次が未選択です。',
+                actionLabel: '開催回次管理へ',
+                actionUrl: route('festival-editions.index'),
                 issueCount: 0,
             );
         }
 
-        $unplacedApprovedCount = 0;
-        if ($edition) {
-            $unplacedApprovedCount = $this->gozaApplicationRepository->countUnassignedApprovedForTimetable(
-                $timetable->id,
-                $edition->id
-            );
-        }
+        $unplacedApprovedCount = $this->gozaApplicationRepository->countUnassignedApprovedForEdition($edition->id);
+        $mastersUrl = route('booth-facility-masters.index', ['festival_edition_id' => $edition->id]);
 
         if ($unplacedApprovedCount > 0) {
             return new ReadinessItemDTO(
@@ -262,7 +257,7 @@ class ReadinessChecklistService
                 status: 'warning',
                 summary: "確定出店申込のうち {$unplacedApprovedCount}件がコマ未割当です。",
                 actionLabel: 'マスター管理へ',
-                actionUrl: route('timetables.booth-facility-masters.index', $timetable),
+                actionUrl: $mastersUrl,
                 issueCount: $unplacedApprovedCount,
             );
         }
@@ -275,7 +270,7 @@ class ReadinessChecklistService
             status: 'ok',
             summary: '確定出店申込のコマ割当が完了しています。',
             actionLabel: 'マスター・図面を見る',
-            actionUrl: route('timetables.booth-facility-masters.index', $timetable),
+            actionUrl: $mastersUrl,
             issueCount: 0,
         );
     }

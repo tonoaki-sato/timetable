@@ -6,6 +6,7 @@ use App\DTOs\GlobalSearchResultDTO;
 use App\DTOs\WorkspaceContextDTO;
 use App\Enums\WorkspaceMode;
 use App\Models\Area;
+use App\Models\BoothFacilityMaster;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
@@ -150,13 +151,14 @@ class GlobalSearchService
         }
 
         // 3. ブース・設備マスター
-        if ($context->timetable !== null && $user->can('view', $context->timetable)) {
-            $targetTimetableId = $context->timetable->id;
-            $masterItems = $this->boothFacilityMasterRepository->searchQuick($keyword, $targetTimetableId, $limitPerCategory)
-                ->map(function ($item) use ($targetTimetableId): array {
+        if ($context->edition !== null && $user->can('viewAny', BoothFacilityMaster::class)) {
+            $targetEditionId = $context->edition->id;
+            $masterItems = $this->boothFacilityMasterRepository->searchQuick($keyword, $targetEditionId, $limitPerCategory)
+                ->map(function (BoothFacilityMaster $item) use ($targetEditionId): array {
                     $subtitle = implode('・', array_filter([
                         $item->area?->name,
                         $item->presenter()->categoryLabel(),
+                        $item->presenter()->participationDayLabel(),
                         $item->location_description,
                     ]));
 
@@ -166,7 +168,7 @@ class GlobalSearchService
                         icon: '🗂️',
                         title: "[{$item->code}] ".$item->presenter()->displayName(),
                         subtitle: $subtitle !== '' ? $subtitle : 'ブース・設備マスター一覧',
-                        url: route('timetables.booth-facility-masters.index', [$targetTimetableId, 'search' => $item->code]),
+                        url: route('booth-facility-masters.index', ['festival_edition_id' => $targetEditionId, 'search' => $item->code]),
                         badge: $item->code,
                     ))->toArray();
                 })
@@ -520,18 +522,6 @@ class GlobalSearchService
                     'plan_priority' => 11,
                 ],
                 [
-                    'key' => 'booth_facility_masters',
-                    'icon' => '🗂️',
-                    'title' => 'ブース・設備マスター',
-                    'subtitle' => "{$tt->name} ござ市コマ割当・資機材・設備台帳",
-                    'url' => route('timetables.booth-facility-masters.index', $tt),
-                    'badge' => '台帳',
-                    'keywords' => 'ブース 設備 マスター 台帳 コマ割り 資機材',
-                    'allowed' => $user->can('view', $tt),
-                    'ops_priority' => 18,
-                    'plan_priority' => 4,
-                ],
-                [
                     'key' => 'goza_checkin',
                     'icon' => '📋',
                     'title' => '本陣受付・集金・備品引渡',
@@ -571,6 +561,18 @@ class GlobalSearchService
         }
 
         $catalog = array_merge($catalog, [
+            [
+                'key' => 'booth_facility_masters',
+                'icon' => '🗂️',
+                'title' => 'ブース・設備マスター',
+                'subtitle' => ($ed ? "{$ed->name} " : '').'ござ市コマ割当・資機材・設備台帳',
+                'url' => route('booth-facility-masters.index', $edQuery),
+                'badge' => '台帳',
+                'keywords' => 'ブース 設備 マスター 台帳 コマ割り 資機材 参加日程',
+                'allowed' => $user->can('viewAny', BoothFacilityMaster::class),
+                'ops_priority' => 18,
+                'plan_priority' => 4,
+            ],
             [
                 'key' => 'site_maps',
                 'icon' => '🗺️',

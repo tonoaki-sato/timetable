@@ -3,7 +3,7 @@
         <div class="flex items-center space-x-2 font-bold text-slate-800">
             <span class="w-4 text-center text-slate-400 group-open:rotate-90 transition-transform duration-150 inline-block">▶</span>
             <span>📊</span>
-            <span>区分別・エリア別サマリー（クリックで展開・一覧絞り込み）</span>
+            <span>区分別・参加日程別・エリア別サマリー（クリックで展開・一覧絞り込み）</span>
         </div>
         <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono font-bold">
             <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -20,6 +20,11 @@
             <span class="px-2 py-0.5 rounded-md bg-cyan-50 text-cyan-800 border border-cyan-200">
                 🚰 現場設備 {{ $summary->totalFacilities }}箇所
             </span>
+            @foreach($participationDays as $pDay)
+                <span class="px-2 py-0.5 rounded-md border {{ $pDay->badgeClasses() }}">
+                    {{ $pDay->icon() }} {{ $pDay->label() }} {{ $summary->participationDayCounts[$pDay->value] ?? 0 }}件
+                </span>
+            @endforeach
             <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200">
                 📐 {{ $areas->count() }}エリア
             </span>
@@ -35,14 +40,14 @@
                         <span>🎪</span>
                         <span>出店ブース区分 (全{{ $summary->totalBooths }}件)</span>
                     </span>
-                    <a href="{{ route('timetables.booth-facility-masters.index', [$timetable, 'group' => 'booth']) }}"
+                    <a href="{{ route('booth-facility-masters.index', ['festival_edition_id' => $edition->id, 'group' => 'booth']) }}"
                         class="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 hover:underline transition">
                         ブースのみ表示 →
                     </a>
                 </div>
                 <div class="grid grid-cols-2 gap-1.5 text-xs">
                     @foreach($summary->boothCategories as $key => $cat)
-                        <a href="{{ route('timetables.booth-facility-masters.index', [$timetable, 'group' => 'booth', 'category' => $cat['key'] ?? $key]) }}"
+                        <a href="{{ route('booth-facility-masters.index', ['festival_edition_id' => $edition->id, 'group' => 'booth', 'category' => $cat['key'] ?? $key]) }}"
                             class="flex items-center justify-between px-2 py-1 bg-slate-50 hover:bg-indigo-50 border border-slate-100 hover:border-indigo-200 rounded-lg transition group/chip">
                             <span class="text-[11px] text-slate-600 group-hover/chip:text-indigo-700 truncate flex items-center space-x-1 font-medium">
                                 <span>{{ $cat['icon'] }}</span>
@@ -61,14 +66,14 @@
                         <span>🚰</span>
                         <span>現場設備区分 (全{{ $summary->totalFacilities }}箇所)</span>
                     </span>
-                    <a href="{{ route('timetables.booth-facility-masters.index', [$timetable, 'group' => 'facility']) }}"
+                    <a href="{{ route('booth-facility-masters.index', ['festival_edition_id' => $edition->id, 'group' => 'facility']) }}"
                         class="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 hover:underline transition">
                         設備のみ表示 →
                     </a>
                 </div>
                 <div class="grid grid-cols-2 gap-1.5 text-xs">
                     @foreach($summary->facilityCategories as $key => $fac)
-                        <a href="{{ route('timetables.booth-facility-masters.index', [$timetable, 'group' => 'facility', 'category' => $fac['key'] ?? $key]) }}"
+                        <a href="{{ route('booth-facility-masters.index', ['festival_edition_id' => $edition->id, 'group' => 'facility', 'category' => $fac['key'] ?? $key]) }}"
                             class="flex items-center justify-between px-2 py-1 bg-slate-50 hover:bg-cyan-50 border border-slate-100 hover:border-cyan-200 rounded-lg transition group/chip">
                             <span class="text-[11px] text-slate-600 group-hover/chip:text-cyan-800 flex items-center space-x-1 truncate font-medium">
                                 <span>{{ $fac['icon'] }}</span>
@@ -101,7 +106,7 @@
                                 <span class="font-mono text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">
                                     全{{ $abt['total_count'] }}件
                                 </span>
-                                <a href="{{ route('timetables.booth-facility-masters.index', [$timetable, 'area_id' => $abt['area_id']]) }}"
+                                <a href="{{ route('booth-facility-masters.index', ['festival_edition_id' => $edition->id, 'area_id' => $abt['area_id']]) }}"
                                     class="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 hover:underline transition">
                                     絞込 →
                                 </a>

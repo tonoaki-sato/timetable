@@ -15,6 +15,8 @@ document.addEventListener('DOMContentLoaded', () => {
 function initFilters() {
     const groupBtns = document.getElementById('group-filter-buttons');
     const hiddenGroup = document.getElementById('hiddenFilterGroup');
+    const participationBtns = document.getElementById('participation-day-filter-buttons');
+    const hiddenParticipation = document.getElementById('hiddenParticipationDays');
     const placementBtns = document.getElementById('placement-status-filter-buttons');
     const hiddenPlacement = document.getElementById('hiddenPlacementStatus');
     const filterForm = document.getElementById('filterForm');
@@ -31,6 +33,16 @@ function initFilters() {
         });
     }
 
+    if (participationBtns && hiddenParticipation) {
+        participationBtns.querySelectorAll('.participation-filter-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const val = btn.dataset.participationFilter || '';
+                hiddenParticipation.value = val === 'all' ? '' : val;
+                filterForm.submit();
+            });
+        });
+    }
+
     if (placementBtns && hiddenPlacement) {
         placementBtns.querySelectorAll('.placement-filter-btn').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -41,7 +53,7 @@ function initFilters() {
         });
     }
 
-    filterForm.querySelectorAll('select[name="area_id"], select[name="category"]').forEach((selectEl) => {
+    filterForm.querySelectorAll('select[name="festival_edition_id"], select[name="area_id"], select[name="category"]').forEach((selectEl) => {
         selectEl.addEventListener('change', () => {
             filterForm.submit();
         });
@@ -60,6 +72,7 @@ function initDetailModal() {
     const areaEl = document.getElementById('detail-master-area');
     const nameEl = document.getElementById('detail-master-name');
     const categoryEl = document.getElementById('detail-master-category');
+    const participationDayEl = document.getElementById('detail-master-participation-day');
     const boothTypeEl = document.getElementById('detail-master-booth-type');
     const vendorEl = document.getElementById('detail-master-vendor');
     const locationEl = document.getElementById('detail-master-location');
@@ -99,6 +112,7 @@ function initDetailModal() {
             if (areaEl) areaEl.textContent = payload.area_name || '未設定';
             if (nameEl) nameEl.textContent = payload.display_name || '—';
             if (categoryEl) categoryEl.textContent = `${payload.category_icon || ''} ${payload.category_label || '—'}`.trim();
+            if (participationDayEl) participationDayEl.textContent = `${payload.participation_day_icon || ''} ${payload.participation_day_label || '両日'}`.trim();
             if (boothTypeEl) boothTypeEl.textContent = payload.booth_type_label || '—';
             if (vendorEl) vendorEl.textContent = payload.vendor_name || '—';
             if (locationEl) locationEl.textContent = payload.location_description || '—';
@@ -156,6 +170,7 @@ function initMasterFormModal() {
     const formMethod = document.getElementById('masterFormMethod');
 
     const selectCategory = document.getElementById('selectMasterCategory');
+    const selectParticipationDays = document.getElementById('selectParticipationDays');
     const selectBoothType = document.getElementById('selectBoothType');
     const inputCode = document.getElementById('inputMasterCode');
     const btnAutoSuggestCode = document.getElementById('btnAutoSuggestCode');
@@ -405,6 +420,7 @@ function initMasterFormModal() {
         if (submitBtn) submitBtn.textContent = '➕ 登録する';
 
         if (selectCategory) selectCategory.selectedIndex = 0;
+        if (selectParticipationDays) selectParticipationDays.value = 'both';
         if (selectBoothType) selectBoothType.value = 'tent';
         syncAreaOptions('');
         if (selectArea) selectArea.value = '';
@@ -444,6 +460,7 @@ function initMasterFormModal() {
             if (submitBtn) submitBtn.textContent = '💾 変更を保存する';
 
             if (selectCategory && payload.category) selectCategory.value = payload.category;
+            if (selectParticipationDays) selectParticipationDays.value = payload.participation_days || 'both';
             if (selectBoothType) selectBoothType.value = payload.booth_type || '';
             syncAreaOptions(payload.area_id || '');
             if (selectArea) selectArea.value = payload.area_id || '';

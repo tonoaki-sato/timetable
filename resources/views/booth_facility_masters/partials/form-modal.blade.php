@@ -25,18 +25,19 @@
 
         <!-- スクロール本文 -->
         <div class="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0">
-            <form id="masterEditForm" method="POST" action="{{ route('timetables.booth-facility-masters.store', $timetable) }}"
-                data-timetable-id="{{ $timetable->id }}"
-                data-store-url="{{ route('timetables.booth-facility-masters.store', $timetable) }}"
-                data-base-update-url="{{ url('timetables/' . $timetable->id . '/booth-facility-masters') }}"
+            <form id="masterEditForm" method="POST" action="{{ route('booth-facility-masters.store') }}"
+                data-festival-edition-id="{{ $edition->id }}"
+                data-store-url="{{ route('booth-facility-masters.store') }}"
+                data-base-update-url="{{ url('booth-facility-masters') }}"
                 data-next-codes="{{ json_encode($nextCodeSuggestions) }}"
                 data-master-equipments="{{ json_encode($masterEquipmentsPayload, JSON_UNESCAPED_UNICODE) }}"
                 class="space-y-3.5 text-xs">
                 @csrf
                 <input type="hidden" name="_method" id="masterFormMethod" value="POST">
+                <input type="hidden" name="festival_edition_id" id="masterFormEditionId" value="{{ $edition->id }}">
 
-                <!-- 1. 区分 ＆ 設置形態 -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <!-- 1. 区分 ＆ 参加日程 ＆ 設置形態 -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                         <label for="selectMasterCategory" class="block font-bold text-slate-700 mb-1">
                             区分（ブース / 設備） <span class="text-red-500">*</span>
@@ -57,6 +58,19 @@
                                     </option>
                                 @endforeach
                             </optgroup>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="selectParticipationDays" class="block font-bold text-slate-700 mb-1">
+                            参加日程 <span class="text-red-500">*</span>
+                        </label>
+                        <select id="selectParticipationDays" name="participation_days" required
+                            class="w-full bg-slate-50 border border-slate-300 rounded-lg py-1.5 px-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-indigo-500">
+                            @foreach($participationDays as $pDay)
+                                <option value="{{ $pDay->value }}" @selected($pDay === App\Enums\ParticipationDay::Both)>
+                                    {{ $pDay->icon() }} {{ $pDay->label() }}
+                                </option>
+                            @endforeach
                         </select>
                     </div>
                     <div id="rowBoothTypeSelect">

@@ -25,7 +25,6 @@ class UpdateVisitorMapRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'source_timetable_id' => ['nullable', 'integer', 'exists:timetables,id'],
             'title' => ['required', 'string', 'max:120'],
             'subtitle' => ['nullable', 'string', 'max:200'],
             'status' => ['required', 'string', Rule::in(VisitorMapStatus::values())],

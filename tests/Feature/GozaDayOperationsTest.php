@@ -11,6 +11,7 @@ use App\Enums\Goza\GozaFireUsageType;
 use App\Enums\Goza\GozaIncidentCategory;
 use App\Enums\Goza\GozaIncidentSeverity;
 use App\Enums\Goza\GozaRentalItemRole;
+use App\Enums\ParticipationDay;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
 use App\Models\Equipment;
@@ -125,34 +126,34 @@ class GozaDayOperationsTest extends TestCase
             'subtotal_fee' => 1000,
         ]);
 
-        // 両日のブース配置
-        foreach ([$this->day1, $this->day2] as $timetable) {
-            $m1 = BoothFacilityMaster::create([
-                'timetable_id' => $timetable->id,
-                'area_id' => $this->area->id,
-                'code' => 'A01',
-                'vendor_id' => $v1->id,
-                'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
-                'booth_type' => BoothType::Tent->value,
-            ]);
-            $m1->gozaBoothAssignment()->create([
-                'goza_application_id' => $this->appNormal->id,
-                'booth_units' => 1.0,
-            ]);
+        // 両日のブース配置（開催回次単位・デフォルト両日）
+        $m1 = BoothFacilityMaster::create([
+            'festival_edition_id' => $this->edition->id,
+            'area_id' => $this->area->id,
+            'code' => 'A01',
+            'vendor_id' => $v1->id,
+            'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
+            'booth_type' => BoothType::Tent->value,
+            'participation_days' => ParticipationDay::Both->value,
+        ]);
+        $m1->gozaBoothAssignment()->create([
+            'goza_application_id' => $this->appNormal->id,
+            'booth_units' => 1.0,
+        ]);
 
-            $m2 = BoothFacilityMaster::create([
-                'timetable_id' => $timetable->id,
-                'area_id' => $this->area->id,
-                'code' => 'A02',
-                'vendor_id' => $v2->id,
-                'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
-                'booth_type' => BoothType::Tent->value,
-            ]);
-            $m2->gozaBoothAssignment()->create([
-                'goza_application_id' => $this->appDay1Cancel->id,
-                'booth_units' => 1.0,
-            ]);
-        }
+        $m2 = BoothFacilityMaster::create([
+            'festival_edition_id' => $this->edition->id,
+            'area_id' => $this->area->id,
+            'code' => 'A02',
+            'vendor_id' => $v2->id,
+            'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
+            'booth_type' => BoothType::Tent->value,
+            'participation_days' => ParticipationDay::Both->value,
+        ]);
+        $m2->gozaBoothAssignment()->create([
+            'goza_application_id' => $this->appDay1Cancel->id,
+            'booth_units' => 1.0,
+        ]);
     }
 
     public function test_two_day_reception_prevents_double_billing_and_supports_day1_cancel_to_day2_participation(): void
@@ -445,5 +446,62 @@ class GozaDayOperationsTest extends TestCase
             ->assertJsonPath('deleted_id', $incident->id)
             ->assertJsonPath('total_count', 0);
         $this->assertDatabaseMissing('goza_incidents', ['id' => $incident->id]);
+    }
+
+    public function test_participation_day_scoping_controls_setup_patrol_visibility(): void
+    {
+        $vDay1 = Vendor::factory()->create(['name' => '1日目限定商店']);
+        $appDay1 = GozaApplication::factory()->create([
+            'festival_edition_id' => $this->edition->id,
+            'vendor_id' => $vDay1->id,
+            'status' => GozaApplicationStatus::Approved->value,
+        ]);
+        $mDay1 = BoothFacilityMaster::create([
+            'festival_edition_id' => $this->edition->id,
+            'area_id' => $this->area->id,
+            'code' => 'DAY1-ONLY',
+            'name' => '1日目限定ブース',
+            'vendor_id' => $vDay1->id,
+            'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
+            'booth_type' => BoothType::Tent->value,
+            'participation_days' => ParticipationDay::Day1->value,
+        ]);
+        $mDay1->gozaBoothAssignment()->create([
+            'goza_application_id' => $appDay1->id,
+            'booth_units' => 1.0,
+        ]);
+
+        $vDay2 = Vendor::factory()->create(['name' => '2日目限定商店']);
+        $appDay2 = GozaApplication::factory()->create([
+            'festival_edition_id' => $this->edition->id,
+            'vendor_id' => $vDay2->id,
+            'status' => GozaApplicationStatus::Approved->value,
+        ]);
+        $mDay2 = BoothFacilityMaster::create([
+            'festival_edition_id' => $this->edition->id,
+            'area_id' => $this->area->id,
+            'code' => 'DAY2-ONLY',
+            'name' => '2日目限定ブース',
+            'vendor_id' => $vDay2->id,
+            'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
+            'booth_type' => BoothType::Tent->value,
+            'participation_days' => ParticipationDay::Day2->value,
+        ]);
+        $mDay2->gozaBoothAssignment()->create([
+            'goza_application_id' => $appDay2->id,
+            'booth_units' => 1.0,
+        ]);
+
+        $day1Patrol = $this->actingAs($this->admin)->get(route('timetables.goza.setup-patrol.index', $this->day1));
+        $day1Patrol->assertOk()
+            ->assertSee('A01')
+            ->assertSee('DAY1-ONLY')
+            ->assertDontSee('DAY2-ONLY');
+
+        $day2Patrol = $this->actingAs($this->admin)->get(route('timetables.goza.setup-patrol.index', $this->day2));
+        $day2Patrol->assertOk()
+            ->assertSee('A01')
+            ->assertSee('DAY2-ONLY')
+            ->assertDontSee('DAY1-ONLY');
     }
 }

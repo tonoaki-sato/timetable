@@ -277,8 +277,10 @@ class Phase1PerformanceOptimizationTest extends TestCase
             'display_order' => 1,
             'is_active' => true,
         ]);
+        $edition = FestivalEdition::factory()->create();
+        $timetable->update(['festival_edition_id' => $edition->id]);
         $master = BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
             'code' => 'A01',
             'name' => '焼鳥出店',
@@ -297,8 +299,6 @@ class Phase1PerformanceOptimizationTest extends TestCase
             'is_default' => true,
             'is_active' => true,
         ]);
-        $edition = FestivalEdition::factory()->create();
-        $timetable->update(['festival_edition_id' => $edition->id]);
         $siteMap = SiteMap::factory()->boothFacility()->create([
             'festival_edition_id' => $edition->id,
             'site_base_map_id' => $baseMap->id,
@@ -324,16 +324,13 @@ class Phase1PerformanceOptimizationTest extends TestCase
                 copyLanes: true,
                 copyLaneStaff: true,
                 copyTasks: true,
-                copyBoothFacilityMasters: true,
             ),
             $user
         );
 
-        $clonedMaster = BoothFacilityMaster::where('timetable_id', $result['timetable']->id)->firstOrFail();
-        $clonedPlacement = SiteMapPlacement::where('booth_facility_master_id', $clonedMaster->id)->firstOrFail();
-        $this->assertSame('A01-別名', $clonedPlacement->label_override);
         $this->assertSame(1, $result['counts']['tasks']);
-        $this->assertSame(1, $result['counts']['placements']);
+        $this->assertSame(1, BoothFacilityMaster::where('festival_edition_id', $edition->id)->count());
+        $this->assertSame(1, SiteMapPlacement::count());
     }
 
     public function test_staff_cards_and_site_map_pdf_exporters_work_with_optimizations(): void
@@ -354,7 +351,7 @@ class Phase1PerformanceOptimizationTest extends TestCase
         $timetable = Timetable::factory()->create(['festival_edition_id' => $pdfEdition->id]);
         $area = Area::factory()->create();
         $master = BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $pdfEdition->id,
             'area_id' => $area->id,
             'code' => 'A01',
             'name' => '焼鳥',

@@ -80,7 +80,7 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
     public function test_venue_tabs_render_cleanly_without_extinguisher_or_alert_badge(): void
     {
         $mastersGroupRoutes = [
-            route('timetables.booth-facility-masters.index', $this->timetable),
+            route('booth-facility-masters.index', ['festival_edition_id' => $this->edition->id]),
         ];
         $mastersTabLabels = [
             'ブース・設備マスター',
@@ -155,7 +155,7 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
 
         $vendorA = Vendor::factory()->create(['name' => '出店者A']);
         $masterA = BoothFacilityMaster::create([
-            'timetable_id' => $this->timetable->id,
+            'festival_edition_id' => $this->edition->id,
             'area_id' => $areaNorth->id,
             'code' => 'A01',
             'vendor_id' => $vendorA->id,

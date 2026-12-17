@@ -55,7 +55,7 @@ interface GozaApplicationRepositoryInterface
     public function getApprovedForEditionForSelect(int $festivalEditionId): Collection;
 
     /**
-     * 指定開催回・運行日でまだブース・設備マスターに割り当てられていない承認済み申込件数を取得
+     * 指定開催回でまだブース・設備マスターに割り当てられていない承認済み申込件数を取得
      */
-    public function countUnassignedApprovedForTimetable(int $timetableId, int $festivalEditionId): int;
+    public function countUnassignedApprovedForEdition(int $festivalEditionId): int;
 }

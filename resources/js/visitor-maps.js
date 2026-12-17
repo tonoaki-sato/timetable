@@ -13,7 +13,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const submitBtn = document.getElementById('btn-submit-visitor-map');
 
     const fieldEdition = document.getElementById('field-festival-edition-id');
-    const fieldTimetable = document.getElementById('field-source-timetable-id');
+    const populateGroup = document.getElementById('field-populate-masters-group');
+    const fieldPopulate = document.getElementById('field-populate-from-masters');
     const fieldTitle = document.getElementById('field-title');
     const fieldSubtitle = document.getElementById('field-subtitle');
     const fieldStatus = document.getElementById('field-status');
@@ -41,6 +42,12 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (fieldEdition) {
             fieldEdition.disabled = false;
+        }
+        if (populateGroup) {
+            populateGroup.classList.remove('hidden');
+        }
+        if (fieldPopulate) {
+            fieldPopulate.checked = true;
         }
         if (fieldTitle) {
             fieldTitle.value = '';
@@ -79,8 +86,8 @@ document.addEventListener('DOMContentLoaded', () => {
             fieldEdition.value = String(payload.festival_edition_id || '');
             fieldEdition.disabled = true;
         }
-        if (fieldTimetable) {
-            fieldTimetable.value = payload.source_timetable_id ? String(payload.source_timetable_id) : '';
+        if (populateGroup) {
+            populateGroup.classList.add('hidden');
         }
         if (fieldTitle) {
             fieldTitle.value = payload.title || '';

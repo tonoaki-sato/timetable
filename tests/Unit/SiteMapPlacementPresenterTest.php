@@ -45,7 +45,7 @@ class SiteMapPlacementPresenterTest extends TestCase
         ]);
 
         $master = BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
             'code' => 'A05',
             'name' => '焼鳥ほどがや',
@@ -83,14 +83,15 @@ class SiteMapPlacementPresenterTest extends TestCase
 
     public function test_non_street_booth_allows_label_override_and_pictogram_forces_shape(): void
     {
-        $timetable = Timetable::factory()->create();
+        $edition = FestivalEdition::factory()->create();
         $baseMap = SiteBaseMap::factory()->create();
         $siteMap = SiteMap::factory()->boothFacility()->create([
+            'festival_edition_id' => $edition->id,
             'site_base_map_id' => $baseMap->id,
         ]);
 
         $taxBooth = BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'code' => 'TAX-01',
             'name' => '防犯協会特設テント',
             'category' => BoothFacilityCategory::SpecialEvent,
@@ -113,7 +114,7 @@ class SiteMapPlacementPresenterTest extends TestCase
         $this->assertSame('black', $taxPlacement->presenter()->colorTheme());
 
         $water = BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'code' => 'W-01',
             'name' => '水道1',
             'category' => BoothFacilityCategory::WaterSupply,

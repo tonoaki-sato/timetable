@@ -2,6 +2,7 @@
 
 namespace App\Services\SiteMap\Handlers;
 
+use App\Enums\ParticipationDay;
 use App\Enums\SiteMapShape;
 use App\Enums\SiteMapType;
 use App\Models\BoothFacilityMaster;
@@ -33,11 +34,8 @@ class BoothFacilityMapHandler implements SiteMapTypeHandlerInterface
     #[Override]
     public function buildEditorPayload(SiteMap $siteMap): array
     {
-        $siteMap->loadMissing(['festivalEdition.timetables', 'siteBaseMap']);
+        $siteMap->loadMissing(['festivalEdition', 'siteBaseMap']);
         $edition = $siteMap->festivalEdition;
-        $timetables = $edition !== null
-            ? $edition->timetables()->orderBy('target_date')->orderBy('id')->get()
-            : collect();
 
         $placements = $this->placementRepository->getForSiteMap($siteMap);
         $masters = $edition !== null
@@ -51,15 +49,19 @@ class BoothFacilityMapHandler implements SiteMapTypeHandlerInterface
             ->all();
 
         $mastersMeta = $masters
-            ->map(static fn (BoothFacilityMaster $master): array => $master->presenter()->toEditorMeta($master->timetable))
+            ->map(static fn (BoothFacilityMaster $master): array => $master->presenter()->toEditorMeta())
             ->values()
             ->all();
 
-        $timetableOptions = $timetables->map(static fn ($tt): array => [
-            'id' => (int) $tt->id,
-            'name' => (string) $tt->name,
-            'target_date' => $tt->target_date?->format('Y-m-d'),
-        ])->values()->all();
+        $participationDayOptions = array_map(
+            static fn (ParticipationDay $day): array => [
+                'value' => $day->value,
+                'label' => $day->label(),
+                'icon' => $day->icon(),
+                'badge' => $day->badgeClasses(),
+            ],
+            ParticipationDay::cases()
+        );
 
         $areaOptions = $areas->map(static fn ($area): array => [
             'id' => (int) $area->id,
@@ -70,7 +72,7 @@ class BoothFacilityMapHandler implements SiteMapTypeHandlerInterface
             'shapes_meta' => SiteMapShape::allMetadataByKey(),
             'placements' => $serializedPlacements,
             'masters_meta' => $mastersMeta,
-            'timetables' => $timetableOptions,
+            'participation_days' => $participationDayOptions,
             'areas' => $areaOptions,
             'endpoints' => [
                 'placements_index' => route('site-maps.booth-placements.index', $siteMap),

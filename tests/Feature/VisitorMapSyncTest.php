@@ -47,7 +47,7 @@ class VisitorMapSyncTest extends TestCase
 
         // 隣接コマ (A50 + A51) は 1ピンに統合
         $a51 = BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $areaA->id,
             'code' => 'A51',
             'name' => 'La Ray Empanada',
@@ -55,7 +55,7 @@ class VisitorMapSyncTest extends TestCase
             'notes' => 'エンパナーダ',
         ]);
         BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $areaA->id,
             'code' => 'A50',
             'name' => 'La Ray Empanada',
@@ -64,14 +64,14 @@ class VisitorMapSyncTest extends TestCase
 
         // 飛び地同一店舗 (A35 と A17) は別ピンに分離
         BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $areaA->id,
             'code' => 'A35',
             'name' => 'スタンドライカ',
             'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
         ]);
         BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $areaA->id,
             'code' => 'A17',
             'name' => 'スタンドライカ',
@@ -80,7 +80,7 @@ class VisitorMapSyncTest extends TestCase
 
         // 空きコマは除外
         BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $areaA->id,
             'code' => 'A44',
             'name' => null,
@@ -89,21 +89,21 @@ class VisitorMapSyncTest extends TestCase
 
         // 水道・スタッフ控室は除外、本陣・トイレは描画対象
         BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $areaB->id,
             'code' => 'W-01',
             'name' => '給水設備①',
             'category' => BoothFacilityCategory::WaterSupply->value,
         ]);
         BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $areaB->id,
             'code' => 'STBY-01',
             'name' => 'スタッフ控室',
             'category' => BoothFacilityCategory::StaffRoom->value,
         ]);
         $hqItem = BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $areaB->id,
             'code' => 'HQ-01',
             'name' => '本陣・運営本部',
@@ -121,7 +121,7 @@ class VisitorMapSyncTest extends TestCase
 
         $this->actingAs($this->operator)->post(route('visitor-maps.store'), [
             'festival_edition_id' => $edition->id,
-            'source_timetable_id' => $timetable->id,
+            'populate_from_masters' => true,
             'title' => '同期テストマップ',
         ])->assertRedirect();
 

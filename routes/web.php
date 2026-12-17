@@ -230,14 +230,16 @@ Route::middleware('auth')->group(function () {
     Route::post('locations/reorder', [LocationController::class, 'reorder'])->name('locations.reorder');
     Route::resource('locations', LocationController::class)->except(['create', 'show', 'edit']);
 
-    Route::scopeBindings()->group(function () {
-        // ブース・設備マスター台帳 (Booth & Facility Masters)
-        Route::get('timetables/{timetable}/booth-facility-masters', [BoothFacilityMasterController::class, 'index'])->name('timetables.booth-facility-masters.index');
-        Route::post('timetables/{timetable}/booth-facility-masters', [BoothFacilityMasterController::class, 'store'])->name('timetables.booth-facility-masters.store');
-        Route::put('timetables/{timetable}/booth-facility-masters/{boothFacilityMaster}', [BoothFacilityMasterController::class, 'update'])->name('timetables.booth-facility-masters.update');
-        Route::delete('timetables/{timetable}/booth-facility-masters/{boothFacilityMaster}', [BoothFacilityMasterController::class, 'destroy'])->name('timetables.booth-facility-masters.destroy');
-        Route::post('timetables/{timetable}/booth-facility-masters/copy-from', [BoothFacilityMasterController::class, 'copyFrom'])->name('timetables.booth-facility-masters.copy-from');
+    // ブース・設備マスター台帳 (開催年次単位)
+    Route::prefix('booth-facility-masters')->name('booth-facility-masters.')->group(function () {
+        Route::get('/', [BoothFacilityMasterController::class, 'index'])->name('index');
+        Route::post('/', [BoothFacilityMasterController::class, 'store'])->name('store');
+        Route::put('/{boothFacilityMaster}', [BoothFacilityMasterController::class, 'update'])->name('update');
+        Route::delete('/{boothFacilityMaster}', [BoothFacilityMasterController::class, 'destroy'])->name('destroy');
+        Route::post('/copy-from', [BoothFacilityMasterController::class, 'copyFrom'])->name('copy-from');
+    });
 
+    Route::scopeBindings()->group(function () {
         // ござ市 当日受付・設営巡回・インシデント記録 (Goza Day Operations)
         Route::get('timetables/{timetable}/goza/checkin', [GozaCheckinController::class, 'index'])->name('timetables.goza.checkin.index');
         Route::post('timetables/{timetable}/goza/checkin/{application}', [GozaCheckinController::class, 'update'])->name('timetables.goza.checkin.update')->withoutScopedBindings();

@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\DTOs\TimetableOverviewDTO;
+use App\Models\BoothFacilityMaster;
 use App\Models\LogisticsOperation;
+use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
 use App\Models\TimetableTask;
 use App\Repositories\Contracts\LaneRequestRepositoryInterface;
@@ -121,8 +123,18 @@ class TimetableOverviewService
         $pendingLaneRequests = $this->laneRequestRepository->getPendingForLanes($laneIds, 6)->all();
 
         // 6. 会場配置・図面・ござ市当日実績件数
-        $boothFacilityMastersCount = (int) ($timetable->getAttribute('booth_facility_masters_count') ?? $timetable->boothFacilityMasters()->count());
-        $siteMapPlacementsCount = (int) ($timetable->getAttribute('placements_count') ?? $timetable->placements()->count());
+        $boothFacilityMastersCount = 0;
+        $siteMapPlacementsCount = 0;
+        if ($timetable->festival_edition_id !== null) {
+            $dayNumber = $timetable->resolveEditionDayNumber();
+            $dayMasterQuery = BoothFacilityMaster::query()
+                ->where('festival_edition_id', $timetable->festival_edition_id)
+                ->forParticipationDayNumber($dayNumber);
+            $boothFacilityMastersCount = (clone $dayMasterQuery)->count();
+            $siteMapPlacementsCount = SiteMapPlacement::query()
+                ->whereIn('booth_facility_master_id', (clone $dayMasterQuery)->select('id'))
+                ->count();
+        }
         $gozaCheckinsCount = (int) ($timetable->getAttribute('goza_day_checkins_count') ?? $timetable->gozaDayCheckins()->count());
         $gozaIncidentsCount = (int) ($timetable->getAttribute('goza_incidents_count') ?? $timetable->gozaIncidents()->count());
 

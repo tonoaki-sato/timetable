@@ -320,7 +320,7 @@ export function createInteractions(ctx, deps) {
             btnZoomOut,
             btnZoom100,
             btnZoomFit,
-            paletteTimetableFilter,
+            paletteParticipationFilter,
             paletteSearch,
             paletteStatusTabs,
         } = ctx.dom;
@@ -769,7 +769,7 @@ export function createInteractions(ctx, deps) {
             });
         });
 
-        paletteTimetableFilter?.addEventListener('change', deps.inspector.syncSidebarMasters);
+        paletteParticipationFilter?.addEventListener('change', deps.inspector.syncSidebarMasters);
         paletteSearch?.addEventListener('input', deps.inspector.syncSidebarMasters);
 
         document.querySelectorAll('.master-palette-item').forEach((item) => {

@@ -37,7 +37,7 @@
                     <span id="inspector-master-category" class="px-1.5 py-0.5 rounded text-[10px] font-bold border bg-slate-100 text-slate-700">—</span>
                 </div>
                 <div id="inspector-master-name" class="font-bold text-slate-900 text-xs leading-snug">—</div>
-                <div id="inspector-master-timetable" class="text-[10px] text-slate-500">—</div>
+                <div id="inspector-master-participation-day" class="text-[10px] text-slate-500">—</div>
                 <div class="flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t border-slate-200/70">
                     <span id="inspector-master-area">—</span>
                     <a id="inspector-master-edit-link" href="#" class="font-bold text-indigo-600 hover:text-indigo-800 hover:underline">

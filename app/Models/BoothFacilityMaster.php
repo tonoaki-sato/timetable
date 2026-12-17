@@ -4,8 +4,10 @@ namespace App\Models;
 
 use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
+use App\Enums\ParticipationDay;
 use App\Presenters\BoothFacilityMasterPresenter;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,14 +16,15 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
- * ブース・設備マスターモデル（主: 運行日ごとの出店ブース・現場設備コア台帳）
+ * ブース・設備マスターモデル（主: 開催年次ごとの出店ブース・現場設備コア台帳）
  *
  * @property int $id
- * @property int $timetable_id
+ * @property int $festival_edition_id
  * @property int|null $area_id
  * @property string $code
  * @property string|null $name
  * @property BoothFacilityCategory|null $category
+ * @property ParticipationDay|null $participation_days
  * @property string|null $booth_type
  * @property int|null $vendor_id
  * @property string|null $location_description
@@ -30,11 +33,12 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  */
 #[Fillable([
-    'timetable_id',
+    'festival_edition_id',
     'area_id',
     'code',
     'name',
     'category',
+    'participation_days',
     'booth_type',
     'vendor_id',
     'location_description',
@@ -43,6 +47,13 @@ use Illuminate\Support\Carbon;
 class BoothFacilityMaster extends Model
 {
     use HasFactory;
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'participation_days' => ParticipationDay::Both->value,
+    ];
 
     protected ?BoothFacilityMasterPresenter $presenterInstance = null;
 
@@ -60,9 +71,10 @@ class BoothFacilityMaster extends Model
     protected function casts(): array
     {
         return [
-            'timetable_id' => 'integer',
+            'festival_edition_id' => 'integer',
             'area_id' => 'integer',
             'category' => BoothFacilityCategory::class,
+            'participation_days' => ParticipationDay::class,
             'vendor_id' => 'integer',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
@@ -70,13 +82,13 @@ class BoothFacilityMaster extends Model
     }
 
     /**
-     * 所属する運行日程とのリレーション
+     * 所属する開催年次とのリレーション
      *
-     * @return BelongsTo<Timetable, $this>
+     * @return BelongsTo<FestivalEdition, $this>
      */
-    public function timetable(): BelongsTo
+    public function festivalEdition(): BelongsTo
     {
-        return $this->belongsTo(Timetable::class);
+        return $this->belongsTo(FestivalEdition::class, 'festival_edition_id');
     }
 
     /**
@@ -135,6 +147,32 @@ class BoothFacilityMaster extends Model
     public function gozaApplication(): ?GozaApplication
     {
         return $this->gozaBoothAssignment?->gozaApplication;
+    }
+
+    /**
+     * 参加日程 Enum を取得（未設定時はデフォルト両日）
+     */
+    public function participationDayEnum(): ParticipationDay
+    {
+        if ($this->participation_days instanceof ParticipationDay) {
+            return $this->participation_days;
+        }
+
+        return $this->participation_days
+            ? (ParticipationDay::tryFrom((string) $this->participation_days) ?? ParticipationDay::Both)
+            : ParticipationDay::Both;
+    }
+
+    /**
+     * 開催日番号（1=1日目, 2=2日目）に該当するブース・設備に絞り込むスコープ
+     */
+    public function scopeForParticipationDayNumber(Builder $query, ?int $dayNumber): Builder
+    {
+        if ($dayNumber === null) {
+            return $query;
+        }
+
+        return $query->whereIn('booth_facility_masters.participation_days', ParticipationDay::valuesForDayNumber($dayNumber));
     }
 
     /**

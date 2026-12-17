@@ -78,26 +78,22 @@ class EquipmentRequirementAggregationService
 
         // 2. 対象開催回次の運行日一覧
         $timetables = $edition->timetables()->orderBy('target_date')->orderBy('id')->get();
-        $timetableIds = $timetables->pluck('id')->all();
 
-        // 3. 非ござ市ブース・現場設備（booth_facility_master_equipments）を運行日ごとに集計
-        $mastersByTimetableId = $timetableIds !== []
-            ? BoothFacilityMaster::query()
-                ->whereIn('timetable_id', $timetableIds)
-                ->whereDoesntHave('gozaBoothAssignment')
-                ->whereHas('equipments')
-                ->with(['equipments.equipment', 'area'])
-                ->orderBy('code')
-                ->get()
-                ->groupBy('timetable_id')
-            : collect();
+        // 3. 非ござ市ブース・現場設備（booth_facility_master_equipments）を参加日程に応じて運行日ごとに集計
+        $editionMasters = BoothFacilityMaster::query()
+            ->where('festival_edition_id', $edition->id)
+            ->whereDoesntHave('gozaBoothAssignment')
+            ->whereHas('equipments')
+            ->with(['equipments.equipment', 'area'])
+            ->orderBy('code')
+            ->get();
 
         $boothByDayEquip = [];
         $boothTotalByDay = [];
-        foreach ($timetables as $tt) {
-            $boothTotalByDay[$tt->id] = 0;
-            foreach ($mastersByTimetableId->get($tt->id, collect()) as $master) {
-                /** @var BoothFacilityMaster $master */
+        $editionFallbackByEquip = [];
+
+        if ($timetables->isEmpty()) {
+            foreach ($editionMasters as $master) {
                 $itemLabel = "[{$master->code}] ".$master->presenter()->displayName();
                 foreach ($master->equipments as $le) {
                     $eqId = (int) $le->equipment_id;
@@ -105,14 +101,41 @@ class EquipmentRequirementAggregationService
                     if ($qty <= 0) {
                         continue;
                     }
-                    $boothByDayEquip[$tt->id][$eqId]['qty'] = ($boothByDayEquip[$tt->id][$eqId]['qty'] ?? 0) + $qty;
-                    $boothByDayEquip[$tt->id][$eqId]['items'][] = [
+                    $editionFallbackByEquip[$eqId]['qty'] = ($editionFallbackByEquip[$eqId]['qty'] ?? 0) + $qty;
+                    $editionFallbackByEquip[$eqId]['items'][] = [
                         'label' => $itemLabel,
                         'quantity' => $qty,
                         'unit' => $le->equipment?->unit ?: '個',
                         'notes' => $le->notes,
                     ];
-                    $boothTotalByDay[$tt->id] += $qty;
+                }
+            }
+        } else {
+            foreach ($timetables->values() as $dayIndex => $tt) {
+                $dayNumber = $dayIndex + 1;
+                $boothTotalByDay[$tt->id] = 0;
+
+                foreach ($editionMasters as $master) {
+                    if (! $master->participationDayEnum()->appliesToDayNumber($dayNumber)) {
+                        continue;
+                    }
+
+                    $itemLabel = "[{$master->code}] ".$master->presenter()->displayName();
+                    foreach ($master->equipments as $le) {
+                        $eqId = (int) $le->equipment_id;
+                        $qty = (int) $le->quantity;
+                        if ($qty <= 0) {
+                            continue;
+                        }
+                        $boothByDayEquip[$tt->id][$eqId]['qty'] = ($boothByDayEquip[$tt->id][$eqId]['qty'] ?? 0) + $qty;
+                        $boothByDayEquip[$tt->id][$eqId]['items'][] = [
+                            'label' => $itemLabel,
+                            'quantity' => $qty,
+                            'unit' => $le->equipment?->unit ?: '個',
+                            'notes' => $le->notes,
+                        ];
+                        $boothTotalByDay[$tt->id] += $qty;
+                    }
                 }
             }
         }
@@ -140,16 +163,20 @@ class EquipmentRequirementAggregationService
             $peakTimetable = null;
             $peakDayNames = [];
 
-            foreach ($timetables as $tt) {
-                /** @var Timetable $tt */
-                $bQty = (int) ($boothByDayEquip[$tt->id][$eqId]['qty'] ?? 0);
-                if ($bQty > $peakTotal) {
-                    $peakTotal = $bQty;
-                    $peakBoothQty = $bQty;
-                    $peakTimetable = $tt;
-                    $peakDayNames = [$tt->name];
-                } elseif ($bQty > 0 && $bQty === $peakTotal) {
-                    $peakDayNames[] = $tt->name;
+            if ($timetables->isEmpty()) {
+                $peakBoothQty = (int) ($editionFallbackByEquip[$eqId]['qty'] ?? 0);
+            } else {
+                foreach ($timetables as $tt) {
+                    /** @var Timetable $tt */
+                    $bQty = (int) ($boothByDayEquip[$tt->id][$eqId]['qty'] ?? 0);
+                    if ($bQty > $peakTotal) {
+                        $peakTotal = $bQty;
+                        $peakBoothQty = $bQty;
+                        $peakTimetable = $tt;
+                        $peakDayNames = [$tt->name];
+                    } elseif ($bQty > 0 && $bQty === $peakTotal) {
+                        $peakDayNames[] = $tt->name;
+                    }
                 }
             }
 
@@ -189,8 +216,23 @@ class EquipmentRequirementAggregationService
                 ];
             }
 
-            if ($peakTimetable !== null && $peakBoothQty > 0) {
-                $layoutUrl = route('timetables.booth-facility-masters.index', $peakTimetable);
+            $mastersIndexUrl = route('booth-facility-masters.index', ['festival_edition_id' => $edition->id]);
+            if ($timetables->isEmpty() && $peakBoothQty > 0) {
+                foreach ($editionFallbackByEquip[$eqId]['items'] ?? [] as $boothRow) {
+                    $detailText = $edition->name;
+                    if (! empty($boothRow['notes'])) {
+                        $detailText .= " ({$boothRow['notes']})";
+                    }
+                    $breakdowns[] = [
+                        'source' => 'booth',
+                        'label' => $boothRow['label'],
+                        'quantity' => (int) $boothRow['quantity'],
+                        'unit' => $unit,
+                        'detail' => $detailText,
+                        'url' => $mastersIndexUrl,
+                    ];
+                }
+            } elseif ($peakTimetable !== null && $peakBoothQty > 0) {
                 foreach ($boothByDayEquip[$peakTimetable->id][$eqId]['items'] ?? [] as $boothRow) {
                     $detailText = $peakDayLabel ? "{$peakDayLabel}" : $peakTimetable->name;
                     if (! empty($boothRow['notes'])) {
@@ -202,7 +244,7 @@ class EquipmentRequirementAggregationService
                         'quantity' => (int) $boothRow['quantity'],
                         'unit' => $unit,
                         'detail' => $detailText,
-                        'url' => $layoutUrl,
+                        'url' => $mastersIndexUrl,
                     ];
                 }
             }

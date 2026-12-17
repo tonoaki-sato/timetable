@@ -11,7 +11,6 @@ use App\Enums\Goza\GozaVendorRelationType;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
-use App\Models\Timetable;
 use App\Models\User;
 use App\Models\Vendor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -127,9 +126,7 @@ class VendorManagementTest extends TestCase
      */
     public function test_vendor_multiple_booths(): void
     {
-        $timetable = Timetable::factory()->create([
-            'created_by' => $this->user->id,
-        ]);
+        $edition = FestivalEdition::factory()->create();
 
         $areaA = Area::create([
             'name' => 'メイン通りA列',
@@ -151,7 +148,7 @@ class VendorManagementTest extends TestCase
 
         // コマ1: A01（テント・調理済品・新鮮野菜）
         $booth1 = BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $areaA->id,
             'vendor_id' => $vendor->id,
             'code' => 'A01',
@@ -163,7 +160,7 @@ class VendorManagementTest extends TestCase
 
         // コマ2: A03（テント・調理済品・漬物加工品）
         $booth2 = BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $areaA->id,
             'vendor_id' => $vendor->id,
             'code' => 'A03',
@@ -175,7 +172,7 @@ class VendorManagementTest extends TestCase
 
         // コマ3: KC-03（キッチンカー・企業ブース・生搾りジュース）
         $booth3 = BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $areaPark->id,
             'vendor_id' => $vendor->id,
             'code' => 'KC-03',

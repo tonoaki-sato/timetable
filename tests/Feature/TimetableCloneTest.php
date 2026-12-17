@@ -144,7 +144,7 @@ class TimetableCloneTest extends TestCase
             'is_active' => true,
         ]);
         $master = BoothFacilityMaster::create([
-            'timetable_id' => $sourceTimetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
             'code' => 'A-01',
             'name' => 'カフェブース',
@@ -212,7 +212,7 @@ class TimetableCloneTest extends TestCase
             ->assertSee('modal-timetable-form')
             ->assertSee('id="modal_source_timetable_id"', false)
             ->assertSee('id="modal_copy_lanes"', false)
-            ->assertSee('id="modal_copy_booth_facility_masters"', false)
+            ->assertDontSee('id="modal_copy_booth_facility_masters"', false)
             ->assertDontSee('btn-reset-to-blank')
             ->assertDontSee('白紙作成に戻す');
 
@@ -259,7 +259,6 @@ class TimetableCloneTest extends TestCase
             'copy_lanes' => '1',
             'copy_lane_staff' => '1',
             'copy_tasks' => '1',
-            'copy_booth_facility_masters' => '1',
         ]);
 
         $newTimetable = Timetable::where('target_date', '2027-10-18')->first();
@@ -291,19 +290,11 @@ class TimetableCloneTest extends TestCase
         // 4. Location はマスター管理のため、運行情報複製時に重複作成されないこと
         $this->assertSame(2, Location::count());
 
-        // 5. BoothFacilityMaster (マスターArea参照・vendor_id維持) & SiteMapPlacement (booth_facility_master_id リマップ)
+        // 5. 開催年次スコープの BoothFacilityMaster / SiteMapPlacement は運行情報複製では増えないこと
         $this->assertSame(1, Area::count());
-        $newMaster = BoothFacilityMaster::where('timetable_id', $newTimetable->id)->first();
-        $this->assertNotNull($newMaster);
-        $this->assertSame($dataset['master']->area_id, $newMaster->area_id);
-        $this->assertSame($dataset['vendor']->id, $newMaster->vendor_id);
-
-        // 白地図マスターは重複コピーされず、同一図面上に配置オブジェクトのみ複製されること
+        $this->assertSame(1, BoothFacilityMaster::where('festival_edition_id', $dataset['edition']->id)->count());
         $this->assertSame(1, SiteBaseMap::count());
-        $newPlacement = SiteMapPlacement::where('booth_facility_master_id', $newMaster->id)->first();
-        $this->assertNotNull($newPlacement);
-        $this->assertSame($dataset['siteMap']->id, $newPlacement->site_map_id);
-        $this->assertSame($newMaster->id, $newPlacement->booth_facility_master_id);
+        $this->assertSame(1, SiteMapPlacement::where('site_map_id', $dataset['siteMap']->id)->count());
 
         // 7. 当日運用ログ (LaneRequest / TimetableLaneDispatch) は複製されないこと
         $this->assertSame(0, LaneRequest::where('timetable_id', $newTimetable->id)->count());
@@ -327,7 +318,6 @@ class TimetableCloneTest extends TestCase
             'copy_lanes' => '1',
             'copy_lane_staff' => '0',
             'copy_tasks' => '1',
-            'copy_booth_facility_masters' => '0',
         ])->assertRedirect();
 
         $newTimetable = Timetable::where('target_date', '2026-10-19')->firstOrFail();
@@ -344,10 +334,10 @@ class TimetableCloneTest extends TestCase
         $newTask = TimetableTask::where('timetable_id', $newTimetable->id)->first();
         $this->assertNotNull($newTask);
 
-        // ブース・設備マスター・白地図配置はコピーされず、既存の白地図マスターも維持されること
-        $this->assertSame(0, BoothFacilityMaster::where('timetable_id', $newTimetable->id)->count());
+        // ブース・設備マスター・白地図配置は運行複製では増えず、既存の白地図マスターも維持されること
+        $this->assertSame(1, BoothFacilityMaster::where('festival_edition_id', $dataset['edition']->id)->count());
         $this->assertSame(1, SiteBaseMap::count());
-        $this->assertSame(0, SiteMapPlacement::whereHas('boothFacilityMaster', fn ($q) => $q->where('timetable_id', $newTimetable->id))->count());
+        $this->assertSame(1, SiteMapPlacement::count());
     }
 
     /**
@@ -459,7 +449,6 @@ class TimetableCloneTest extends TestCase
             'copy_lanes' => '1',
             'copy_lane_staff' => '1',
             'copy_tasks' => '1',
-            'copy_booth_facility_masters' => '0',
         ])->assertRedirect();
 
         $cloned = Timetable::where('target_date', '2026-11-01')->firstOrFail();
@@ -499,7 +488,6 @@ class TimetableCloneTest extends TestCase
             'copy_lanes' => '1',
             'copy_lane_staff' => '0',
             'copy_tasks' => '1',
-            'copy_booth_facility_masters' => '0',
         ])->assertRedirect();
 
         $clonedNoStaff = Timetable::where('target_date', '2026-11-02')->firstOrFail();
@@ -520,7 +508,6 @@ class TimetableCloneTest extends TestCase
             'copy_lanes' => '0',
             'copy_lane_staff' => '1',
             'copy_tasks' => '1',
-            'copy_booth_facility_masters' => '0',
         ])->assertRedirect();
 
         $clonedNoLanes = Timetable::where('target_date', '2026-11-03')->firstOrFail();

@@ -39,7 +39,6 @@ class StoreTimetableRequest extends FormRequest
             'copy_lanes',
             'copy_lane_staff',
             'copy_tasks',
-            'copy_booth_facility_masters',
         ] as $copyFlag) {
             if ($this->has($copyFlag)) {
                 $this->merge([
@@ -76,7 +75,6 @@ class StoreTimetableRequest extends FormRequest
             'copy_lanes' => ['nullable', 'boolean'],
             'copy_lane_staff' => ['nullable', 'boolean'],
             'copy_tasks' => ['nullable', 'boolean'],
-            'copy_booth_facility_masters' => ['nullable', 'boolean'],
         ];
     }
 

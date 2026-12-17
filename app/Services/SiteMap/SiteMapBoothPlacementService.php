@@ -55,8 +55,7 @@ class SiteMapBoothPlacementService
             throw new DomainException('指定されたブース・設備マスターが存在しません。');
         }
 
-        $master->loadMissing('timetable');
-        if ((int) ($master->timetable?->festival_edition_id ?? 0) !== (int) $siteMap->festival_edition_id) {
+        if ((int) $master->festival_edition_id !== (int) $siteMap->festival_edition_id) {
             throw new DomainException('指定されたブース・設備マスターはこの図面の開催年次に属していません。');
         }
 
@@ -125,7 +124,7 @@ class SiteMapBoothPlacementService
             'siteMap',
             'boothFacilityMaster.area',
             'boothFacilityMaster.vendor',
-            'boothFacilityMaster.timetable',
+            'boothFacilityMaster.festivalEdition',
             'boothFacilityMaster.gozaBoothAssignment.gozaApplication.equipments.rentalItem.equipment',
         ]);
 
@@ -217,7 +216,7 @@ class SiteMapBoothPlacementService
                     'siteMap',
                     'boothFacilityMaster.area',
                     'boothFacilityMaster.vendor',
-                    'boothFacilityMaster.timetable',
+                    'boothFacilityMaster.festivalEdition',
                     'boothFacilityMaster.gozaBoothAssignment.gozaApplication.equipments.rentalItem.equipment',
                 ])
                 ->keyBy('id');

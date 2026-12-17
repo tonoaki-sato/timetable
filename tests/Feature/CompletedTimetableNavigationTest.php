@@ -148,7 +148,7 @@ class CompletedTimetableNavigationTest extends TestCase
         ]);
 
         $master = BoothFacilityMaster::create([
-            'timetable_id' => $this->completedTimetable->id,
+            'festival_edition_id' => $this->edition->id,
             'area_id' => $area->id,
             'code' => 'Z01',
             'name' => '完了アーカイブ出店',
@@ -222,7 +222,7 @@ class CompletedTimetableNavigationTest extends TestCase
 
         // 重複ポータルカード（全16画面ポータル）が削除され、主要機能へはコンテキストバーで移動できること
         $response->assertDontSee('全16画面');
-        $response->assertSee(route('timetables.booth-facility-masters.index', $this->completedTimetable), false);
+        $response->assertSee(route('booth-facility-masters.index', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]), false);
 
         // 全帳票PDF/CSVリンク（運行4種 + 白地図一覧 + ござ市4種）
         $expectedReportLinks = [
@@ -272,10 +272,6 @@ class CompletedTimetableNavigationTest extends TestCase
                 'active_switch_target' => route('timetables.assignments', $this->activeTimetable),
             ],
             [
-                'url' => route('timetables.booth-facility-masters.index', $this->completedTimetable),
-                'active_switch_target' => route('timetables.booth-facility-masters.index', $this->activeTimetable),
-            ],
-            [
                 'url' => route('timetables.goza.checkin.index', $this->completedTimetable),
                 'active_switch_target' => route('timetables.goza.checkin.index', $this->activeTimetable),
             ],
@@ -321,7 +317,7 @@ class CompletedTimetableNavigationTest extends TestCase
         $response->assertSee('運行完了 (1)');
 
         // 完了済み行の管理メニューにマスター・白地図一覧・ござ市リンクが含まれること
-        $response->assertSee(route('timetables.booth-facility-masters.index', $this->completedTimetable), false);
+        $response->assertSee(route('booth-facility-masters.index', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]), false);
         $response->assertSee(route('site-maps.index', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]), false);
         $response->assertSee(route('timetables.goza.checkin.index', $this->completedTimetable), false);
         $response->assertSee(route('timetables.goza.setup-patrol.index', $this->completedTimetable), false);

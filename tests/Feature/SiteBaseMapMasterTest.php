@@ -11,7 +11,6 @@ use App\Models\FestivalEdition;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
-use App\Models\Timetable;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -69,12 +68,13 @@ class SiteBaseMapMasterTest extends TestCase
             'name' => '旧版平面図',
             'cad_version' => '250101',
         ]);
-        $timetable = Timetable::factory()->create();
+        $edition = FestivalEdition::factory()->create();
         $siteMap = SiteMap::factory()->boothFacility()->create([
+            'festival_edition_id' => $edition->id,
             'site_base_map_id' => $defaultMap->id,
         ]);
         $master = BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'code' => 'A01',
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
         ]);
@@ -332,17 +332,16 @@ SVG;
         $customMap = SiteBaseMap::where('name', '特設別会場白地図')->firstOrFail();
 
         $edition = FestivalEdition::factory()->create();
-        $timetable = Timetable::factory()->create(['festival_edition_id' => $edition->id]);
         $area = Area::factory()->create();
         $itemA01 = BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
             'code' => 'A01',
             'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
             'booth_type' => BoothType::OpenStall->value,
         ]);
         $itemX01 = BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
             'code' => 'X01',
             'category' => BoothFacilityCategory::SpecialEvent->value,
@@ -418,10 +417,9 @@ SVG;
         ]);
 
         $edition = FestivalEdition::factory()->create(['year' => 2026, 'name' => '第34回テスト']);
-        $timetable = Timetable::factory()->create(['festival_edition_id' => $edition->id]);
         $kidsArea = Area::factory()->create(['name' => 'キッズ村']);
         $kidsBooth = BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $kidsArea->id,
             'code' => 'SP-05',
             'name' => 'ぎんがむら',

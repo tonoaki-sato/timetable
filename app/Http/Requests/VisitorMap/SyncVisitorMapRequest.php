@@ -20,7 +20,6 @@ class SyncVisitorMapRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'timetable_id' => ['nullable', 'integer', 'exists:timetables,id'],
             'selected_keys' => ['nullable', 'array'],
             'selected_keys.*' => ['string', 'max:80'],
             'protect_manual_edits' => ['nullable', 'boolean'],

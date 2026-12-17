@@ -79,13 +79,13 @@ class SiteMapPlacementSeederTest extends TestCase
 
         $placements2026 = SiteMapPlacement::with(['boothFacilityMaster.vendor', 'boothFacilityMaster.gozaBoothAssignment.gozaApplication', 'boothFacilityMaster.area'])
             ->where('site_map_id', $siteMap2026->id)
-            ->whereHas('boothFacilityMaster', static fn ($q) => $q->where('timetable_id', $timetable2026->id))
+            ->whereHas('boothFacilityMaster', static fn ($q) => $q->where('festival_edition_id', $timetable2026->festival_edition_id))
             ->get()
             ->keyBy(static fn (SiteMapPlacement $p): string => (string) $p->boothFacilityMaster?->code);
 
         $placements2027 = SiteMapPlacement::with(['boothFacilityMaster.vendor', 'boothFacilityMaster.gozaBoothAssignment.gozaApplication', 'boothFacilityMaster.area'])
             ->where('site_map_id', $siteMap2027->id)
-            ->whereHas('boothFacilityMaster', static fn ($q) => $q->where('timetable_id', $timetable2027->id))
+            ->whereHas('boothFacilityMaster', static fn ($q) => $q->where('festival_edition_id', $timetable2027->festival_edition_id))
             ->get()
             ->keyBy(static fn (SiteMapPlacement $p): string => (string) $p->boothFacilityMaster?->code);
 
@@ -196,8 +196,8 @@ class SiteMapPlacementSeederTest extends TestCase
         $timetable2026 = Timetable::where('target_date', '2026-10-11')->firstOrFail();
         $timetable2027 = Timetable::where('target_date', '2027-10-10')->firstOrFail();
 
-        $this->assertSame(104, SiteMapPlacement::whereHas('boothFacilityMaster', static fn ($q) => $q->where('timetable_id', $timetable2026->id))->count());
-        $this->assertSame(107, SiteMapPlacement::whereHas('boothFacilityMaster', static fn ($q) => $q->where('timetable_id', $timetable2027->id))->count());
+        $this->assertSame(104, SiteMapPlacement::whereHas('boothFacilityMaster', static fn ($q) => $q->where('festival_edition_id', $timetable2026->festival_edition_id))->count());
+        $this->assertSame(107, SiteMapPlacement::whereHas('boothFacilityMaster', static fn ($q) => $q->where('festival_edition_id', $timetable2027->festival_edition_id))->count());
 
         $visitorMap = VisitorMap::firstOrFail();
         $this->assertSame(VisitorMapPaperSize::A4, $visitorMap->paper_size);

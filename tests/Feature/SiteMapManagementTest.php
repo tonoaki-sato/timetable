@@ -12,7 +12,6 @@ use App\Models\SiteMap;
 use App\Models\SiteMapLogisticsPoint;
 use App\Models\SiteMapLogisticsRoute;
 use App\Models\SiteMapPlacement;
-use App\Models\Timetable;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -158,9 +157,8 @@ class SiteMapManagementTest extends TestCase
 
     public function test_preview_data_endpoint_returns_type_specific_json_for_all_types(): void
     {
-        $timetable = Timetable::factory()->create(['festival_edition_id' => $this->editionA->id]);
         $master = BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $this->editionA->id,
             'code' => 'A01',
             'name' => 'プレビュー検証ブース',
             'category' => 'goza_general_goods',

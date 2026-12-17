@@ -49,7 +49,7 @@ export function createInspector(ctx, deps) {
             inspMasterCode,
             inspMasterCategory,
             inspMasterName,
-            inspMasterTimetable,
+            inspMasterParticipationDay,
             inspMasterArea,
             inspMasterEditLink,
             inspGozaBox,
@@ -62,11 +62,10 @@ export function createInspector(ctx, deps) {
             inspMasterCategory.textContent = meta ? `${meta.category_icon || ''} ${meta.category_label || ''}`.trim() : '—';
         }
         if (inspMasterName) inspMasterName.textContent = meta?.display_name || placement.display_text || '—';
-        if (inspMasterTimetable) {
-            const ttLabel = meta?.timetable_name
-                ? `${meta.timetable_name}${meta.timetable_date ? ` (${meta.timetable_date})` : ''}`
-                : '—';
-            inspMasterTimetable.textContent = ttLabel;
+        if (inspMasterParticipationDay) {
+            const pIcon = meta?.participation_day_icon || '';
+            const pLabel = meta?.participation_day_label || placement.booth_facility_master?.participation_day_label || '両日';
+            inspMasterParticipationDay.textContent = `参加日程: ${pIcon} ${pLabel}`.trim();
         }
         if (inspMasterArea) inspMasterArea.textContent = meta?.area_name || 'エリア未設定';
         if (inspMasterEditLink) {
@@ -254,9 +253,9 @@ export function createInspector(ctx, deps) {
     }
 
     function syncSidebarMasters() {
-        const { paletteTimetableFilter, paletteSearch, paletteCountBadge } = ctx.dom;
+        const { paletteParticipationFilter, paletteSearch, paletteCountBadge } = ctx.dom;
         const usedIds = new Set(ctx.state.placements.map((p) => String(p.booth_facility_master_id)));
-        const selectedTimetableId = (paletteTimetableFilter?.value || '').trim();
+        const selectedParticipation = (paletteParticipationFilter?.value || '').trim();
         const kw = (paletteSearch?.value || '').trim().toLowerCase();
         const filterMode = ctx.state.paletteFilter || 'all';
         const pendingId = ctx.state.pendingMasterId ? String(ctx.state.pendingMasterId) : null;
@@ -293,14 +292,19 @@ export function createInspector(ctx, deps) {
                 }
             }
 
-            const timetableMatch = !selectedTimetableId || (el.dataset.timetableId || '') === selectedTimetableId;
+            const pDay = el.dataset.participationDays || 'both';
+            const participationMatch =
+                !selectedParticipation ||
+                (selectedParticipation === 'day1_active' && (pDay === 'both' || pDay === 'day1')) ||
+                (selectedParticipation === 'day2_active' && (pDay === 'both' || pDay === 'day2')) ||
+                pDay === selectedParticipation;
             const textMatch = !kw || (el.dataset.search || '').includes(kw);
             const statusMatch =
                 filterMode === 'all' ||
                 (filterMode === 'placed' && placed) ||
                 (filterMode === 'unplaced' && !placed);
 
-            el.classList.toggle('hidden', !(timetableMatch && textMatch && statusMatch));
+            el.classList.toggle('hidden', !(participationMatch && textMatch && statusMatch));
         });
 
         document.querySelectorAll('.master-area-group').forEach((groupEl) => {

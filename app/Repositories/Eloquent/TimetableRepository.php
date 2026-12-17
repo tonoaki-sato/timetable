@@ -141,8 +141,6 @@ class TimetableRepository implements TimetableRepositoryInterface
                     ->with(['timetableLane.lane']);
             },
         ])->withCount([
-            'boothFacilityMasters',
-            'placements',
             'gozaDayCheckins',
             'gozaIncidents',
         ])->find($id);
@@ -265,8 +263,6 @@ class TimetableRepository implements TimetableRepositoryInterface
         return Timetable::withCount([
             'timetableLanes',
             'tasks',
-            'boothFacilityMasters',
-            'placements',
         ])->find($id);
     }
 }

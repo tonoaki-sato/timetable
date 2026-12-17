@@ -27,14 +27,15 @@ return new class extends Migration
             $table->index('location_id');
         });
 
-        // 2. ブース・設備マスター（主: 運行日ごとの出店ブース・現場設備コア台帳）
+        // 2. ブース・設備マスター（主: 開催年次ごとの出店ブース・現場設備コア台帳）
         Schema::create('booth_facility_masters', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('timetable_id')->constrained('timetables')->cascadeOnDelete();
+            $table->foreignId('festival_edition_id')->constrained('festival_editions')->cascadeOnDelete();
             $table->foreignId('area_id')->nullable()->constrained('areas')->restrictOnDelete();
             $table->string('code', 30)->comment('識別コード（コマ番号 A01〜 または 設備コード W-01〜）');
             $table->string('name')->nullable()->comment('名称（ブース個別表示名または設備名。未入力時ブースはvendor名を表示）');
             $table->string('category', 50)->comment('統合区分（BoothFacilityCategory: 出店区分6種 / 設備種別8種）');
+            $table->string('participation_days', 20)->default('both')->comment('参加日程（ParticipationDay: both=両日 / day1=1日目 / day2=2日目）');
             $table->string('booth_type', 50)->nullable()->comment('設置形態(tent, pipe_tent, open_stall, kitchen_car, partner_building, free_area)');
             $table->foreignId('vendor_id')->nullable()->constrained('vendors')->nullOnDelete();
             $table->string('location_description')->nullable()->comment('近接店舗・建物・設置場所の目安');
@@ -42,9 +43,10 @@ return new class extends Migration
             $table->dateTime('created_at')->nullable();
             $table->dateTime('updated_at')->nullable();
 
-            $table->unique(['timetable_id', 'code'], 'bfm_timetable_code_unique');
-            $table->index(['timetable_id', 'category'], 'bfm_timetable_category_idx');
-            $table->index(['timetable_id', 'area_id', 'code'], 'bfm_timetable_area_code_idx');
+            $table->unique(['festival_edition_id', 'code'], 'bfm_edition_code_unique');
+            $table->index(['festival_edition_id', 'category'], 'bfm_edition_category_idx');
+            $table->index(['festival_edition_id', 'participation_days'], 'bfm_edition_participation_idx');
+            $table->index(['festival_edition_id', 'area_id', 'code'], 'bfm_edition_area_code_idx');
             $table->index(['vendor_id', 'category', 'code'], 'bfm_vendor_category_code_idx');
         });
 

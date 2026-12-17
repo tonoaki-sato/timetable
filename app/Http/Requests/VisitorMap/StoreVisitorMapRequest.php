@@ -24,7 +24,7 @@ class StoreVisitorMapRequest extends FormRequest
     {
         return [
             'festival_edition_id' => ['required', 'integer', 'exists:festival_editions,id'],
-            'source_timetable_id' => ['nullable', 'integer', 'exists:timetables,id'],
+            'populate_from_masters' => ['nullable', 'boolean'],
             'title' => ['required', 'string', 'max:120'],
             'subtitle' => ['nullable', 'string', 'max:200'],
             'status' => ['nullable', 'string', Rule::in(VisitorMapStatus::values())],

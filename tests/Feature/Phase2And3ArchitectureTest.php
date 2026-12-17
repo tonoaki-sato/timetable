@@ -85,9 +85,10 @@ class Phase2And3ArchitectureTest extends TestCase
                 ['location_id'],
             ],
             'booth_facility_masters' => [
-                ['timetable_id', 'code'],
-                ['timetable_id', 'category'],
-                ['timetable_id', 'area_id', 'code'],
+                ['festival_edition_id', 'code'],
+                ['festival_edition_id', 'category'],
+                ['festival_edition_id', 'participation_days'],
+                ['festival_edition_id', 'area_id', 'code'],
                 ['vendor_id', 'category', 'code'],
             ],
             'site_map_placements' => [
@@ -182,7 +183,7 @@ class Phase2And3ArchitectureTest extends TestCase
             'is_active' => true,
         ]);
         $master = BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
             'code' => 'T01',
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
@@ -220,8 +221,8 @@ class Phase2And3ArchitectureTest extends TestCase
         $this->assertCount(1, $staff->organizationUnitAssignments);
         $this->assertCount(1, $staff->laneRequests);
         $this->assertCount(1, $staff->witnessedLogisticsOperations);
-        $this->assertCount(1, $timetable->boothFacilityMasters);
-        $this->assertSame($master->id, $timetable->boothFacilityMasters->first()?->id);
+        $this->assertCount(1, $edition->boothFacilityMasters);
+        $this->assertSame($master->id, $edition->boothFacilityMasters->first()?->id);
         $this->assertCount(1, $timetable->laneRequests);
         $this->assertCount(1, $master->siteMapPlacements);
         $this->assertSame($placement->id, $master->siteMapPlacements->first()?->id);
@@ -243,11 +244,16 @@ class Phase2And3ArchitectureTest extends TestCase
         $this->assertDatabaseCount('location_schedules', 1);
         $this->assertDatabaseCount('logistics_operations', 1);
         $this->assertDatabaseCount('areas', 1);
-        $this->assertDatabaseCount('booth_facility_masters', 0);
+        $this->assertDatabaseCount('booth_facility_masters', 1);
         $this->assertDatabaseCount('site_base_maps', 1);
-        $this->assertDatabaseCount('site_map_placements', 0);
+        $this->assertDatabaseCount('site_map_placements', 1);
         $this->assertDatabaseCount('schedules', 1);
         $this->assertDatabaseHas('schedules', ['id' => $independentSchedule->id]);
+
+        // 開催回次削除時はブース・設備マスターと配置もカスケード削除されること
+        $edition->delete();
+        $this->assertDatabaseCount('booth_facility_masters', 0);
+        $this->assertDatabaseCount('site_map_placements', 0);
     }
 
     public function test_phase3_enums_dtos_and_presenters_work_consistently(): void
@@ -374,7 +380,7 @@ class Phase2And3ArchitectureTest extends TestCase
         ]);
         $archArea = Area::factory()->create();
         $archMaster = BoothFacilityMaster::create([
-            'timetable_id' => $activeTimetable->id,
+            'festival_edition_id' => $archEdition->id,
             'area_id' => $archArea->id,
             'code' => 'A01',
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,

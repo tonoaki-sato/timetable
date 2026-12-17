@@ -21,4 +21,11 @@ class UpdateBoothFacilityMasterRequest extends AbstractBoothFacilityMasterReques
 
         return $master instanceof BoothFacilityMaster ? (int) $master->id : null;
     }
+
+    protected function resolveFestivalEditionId(): ?int
+    {
+        $master = $this->route('boothFacilityMaster');
+
+        return $master instanceof BoothFacilityMaster ? (int) $master->festival_edition_id : null;
+    }
 }

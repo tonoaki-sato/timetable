@@ -5,9 +5,9 @@ namespace App\Http\Requests;
 use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
 use App\Enums\Goza\GozaApplicationStatus;
+use App\Enums\ParticipationDay;
 use App\Models\Area;
 use App\Models\GozaApplication;
-use App\Models\Timetable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -16,6 +16,8 @@ use Illuminate\Validation\Validator;
 abstract class AbstractBoothFacilityMasterRequest extends FormRequest
 {
     abstract protected function ignoreMasterId(): ?int;
+
+    abstract protected function resolveFestivalEditionId(): ?int;
 
     /**
      * 入力値の正規化
@@ -26,6 +28,11 @@ abstract class AbstractBoothFacilityMasterRequest extends FormRequest
             $this->merge([
                 'code' => strtoupper(trim((string) $this->input('code'))),
             ]);
+        }
+
+        $rawParticipation = $this->input('participation_days');
+        if ($rawParticipation === null || trim((string) $rawParticipation) === '') {
+            $this->merge(['participation_days' => ParticipationDay::Both->value]);
         }
 
         foreach (['area_id', 'booth_type', 'vendor_id', 'goza_application_id', 'booth_units'] as $nullableKey) {
@@ -58,12 +65,11 @@ abstract class AbstractBoothFacilityMasterRequest extends FormRequest
      */
     public function rules(): array
     {
-        $timetable = $this->route('timetable');
-        $timetableId = $timetable instanceof Timetable ? $timetable->id : null;
+        $editionId = $this->resolveFestivalEditionId();
 
         $codeRules = ['required', 'string', 'max:30'];
-        if ($timetableId !== null) {
-            $unique = Rule::unique('booth_facility_masters', 'code')->where('timetable_id', $timetableId);
+        if ($editionId !== null) {
+            $unique = Rule::unique('booth_facility_masters', 'code')->where('festival_edition_id', $editionId);
             if ($this->ignoreMasterId() !== null) {
                 $unique->ignore($this->ignoreMasterId());
             }
@@ -72,6 +78,7 @@ abstract class AbstractBoothFacilityMasterRequest extends FormRequest
 
         return [
             'category' => ['required', Rule::enum(BoothFacilityCategory::class)],
+            'participation_days' => ['required', Rule::enum(ParticipationDay::class)],
             'code' => $codeRules,
             'area_id' => ['nullable', 'integer', Rule::exists('areas', 'id')],
             'name' => ['nullable', 'string', 'max:255'],
@@ -126,13 +133,9 @@ abstract class AbstractBoothFacilityMasterRequest extends FormRequest
                     return;
                 }
 
-                $timetable = $this->route('timetable');
-                if (
-                    $timetable instanceof Timetable
-                    && $timetable->festival_edition_id !== null
-                    && (int) $app->festival_edition_id !== (int) $timetable->festival_edition_id
-                ) {
-                    $validator->errors()->add('goza_application_id', '対象運行日と異なる開催回次のござ市申込は割り当てできません。');
+                $editionId = $this->resolveFestivalEditionId();
+                if ($editionId !== null && (int) $app->festival_edition_id !== $editionId) {
+                    $validator->errors()->add('goza_application_id', '対象開催回次と異なるござ市申込は割り当てできません。');
                 }
             }
         });
@@ -144,7 +147,9 @@ abstract class AbstractBoothFacilityMasterRequest extends FormRequest
     public function attributes(): array
     {
         return [
+            'festival_edition_id' => '開催回次',
             'category' => '区分',
+            'participation_days' => '参加日程',
             'code' => '識別コード',
             'area_id' => '所属エリア',
             'name' => '名称・表示名',

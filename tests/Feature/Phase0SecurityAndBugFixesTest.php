@@ -181,7 +181,7 @@ class Phase0SecurityAndBugFixesTest extends TestCase
         ]);
         $vendor = Vendor::create(['name' => '既存出店者']);
         $master = BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
             'code' => 'A01',
             'name' => '既存ブース',
@@ -190,7 +190,7 @@ class Phase0SecurityAndBugFixesTest extends TestCase
             'vendor_id' => $vendor->id,
         ]);
         $masterUnplaced = BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
             'code' => 'A02',
             'name' => '未配置ブース',
@@ -221,7 +221,7 @@ class Phase0SecurityAndBugFixesTest extends TestCase
         $this->actingAs($viewer);
         $this->get(route('vendors.index'))->assertOk();
         $this->get(route('vendors.export-csv'))->assertOk();
-        $this->get(route('timetables.booth-facility-masters.index', $timetable))->assertOk();
+        $this->get(route('booth-facility-masters.index', ['festival_edition_id' => $edition->id]))->assertOk();
         $this->get(route('site-maps.editor', $siteMap))->assertOk();
 
         $this->postJson(route('vendors.store'), ['name' => '不正登録'])->assertStatus(403);
@@ -231,7 +231,8 @@ class Phase0SecurityAndBugFixesTest extends TestCase
             'csv_file' => UploadedFile::fake()->create('vendors.csv', 10, 'text/csv'),
         ])->assertStatus(403);
 
-        $this->post(route('timetables.booth-facility-masters.store', $timetable), [
+        $this->post(route('booth-facility-masters.store'), [
+            'festival_edition_id' => $edition->id,
             'code' => 'Z99',
             'area_id' => $area->id,
             'name' => '不正ブース',

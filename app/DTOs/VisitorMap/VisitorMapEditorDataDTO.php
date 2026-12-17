@@ -42,8 +42,6 @@ readonly class VisitorMapEditorDataDTO
                 'id' => $visitorMap->id,
                 'festival_edition_id' => $visitorMap->festival_edition_id,
                 'festival_edition_name' => $visitorMap->festivalEdition?->name,
-                'source_timetable_id' => $visitorMap->source_timetable_id,
-                'source_timetable_name' => $visitorMap->sourceTimetable?->name,
                 'title' => $visitorMap->title,
                 'subtitle' => $visitorMap->subtitle,
                 'status' => ($visitorMap->status ?? VisitorMapStatus::Draft)->value,

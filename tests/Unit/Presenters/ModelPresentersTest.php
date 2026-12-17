@@ -231,7 +231,8 @@ class ModelPresentersTest extends TestCase
         $this->assertSame('北川駐車場', $areaPayload['location_name']);
         $this->assertSame(route('areas.update', $area), $areaPayload['update_url']);
 
-        $timetable = Timetable::factory()->create();
+        $edition = FestivalEdition::factory()->create();
+        $timetable = Timetable::factory()->create(['festival_edition_id' => $edition->id]);
         $vendor = Vendor::create(['name' => '宿場商店', 'contact_person' => '田中', 'contact' => '090-0000-0000']);
 
         $boothCategory = BoothFacilityCategory::GozaGeneralGoods;
@@ -239,7 +240,7 @@ class ModelPresentersTest extends TestCase
         $facilityCategory = BoothFacilityCategory::WaterSupply;
 
         $boothMaster = BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
             'code' => 'B-01',
             'name' => null,
@@ -252,9 +253,10 @@ class ModelPresentersTest extends TestCase
         $this->assertSame('宿場商店', $boothMaster->presenter()->displayName());
         $this->assertSame($boothCategory->label(), $boothMaster->presenter()->categoryLabel());
         $this->assertSame($boothCategory->badgeClasses(), $boothMaster->presenter()->categoryBadgeClasses());
+        $this->assertSame('両日', $boothMaster->presenter()->participationDayLabel());
 
         $facilityMaster = BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
             'code' => 'F-01',
             'name' => '給水所',

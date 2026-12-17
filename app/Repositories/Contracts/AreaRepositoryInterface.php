@@ -3,7 +3,7 @@
 namespace App\Repositories\Contracts;
 
 use App\Models\Area;
-use App\Models\Timetable;
+use App\Models\FestivalEdition;
 use Illuminate\Database\Eloquent\Collection;
 
 interface AreaRepositoryInterface
@@ -23,12 +23,12 @@ interface AreaRepositoryInterface
     public function getActiveOrdered(): Collection;
 
     /**
-     * 指定運行日で選択対象となるエリア一覧を取得
-     * （有効な全エリア＋当該運行日のブース・設備マスターで使用中の無効エリア）
+     * 指定開催年次で選択対象となるエリア一覧を取得
+     * （有効な全エリア＋当該開催年次のブース・設備マスターで使用中の無効エリア）
      *
      * @return Collection<int, Area>
      */
-    public function getForTimetable(Timetable $timetable, bool $withScopedMasters = false): Collection;
+    public function getForFestivalEdition(FestivalEdition $edition, bool $withScopedMasters = false): Collection;
 
     /**
      * IDによるエリア取得

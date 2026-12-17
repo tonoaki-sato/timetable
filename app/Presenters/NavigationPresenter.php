@@ -124,7 +124,7 @@ class NavigationPresenter
 
     public function isBoothFacilityMastersGroupActive(): bool
     {
-        return request()->routeIs('timetables.booth-facility-masters.*');
+        return request()->routeIs('booth-facility-masters.*');
     }
 
     public function isMapsGroupActive(): bool

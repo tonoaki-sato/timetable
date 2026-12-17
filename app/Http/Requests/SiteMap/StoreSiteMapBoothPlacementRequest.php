@@ -59,8 +59,8 @@ class StoreSiteMapBoothPlacementRequest extends AbstractSiteMapObjectRequest
                 return;
             }
 
-            $master = BoothFacilityMaster::with('timetable')->find((int) $masterId);
-            if ($master === null || (int) ($master->timetable?->festival_edition_id ?? 0) !== (int) $siteMap->festival_edition_id) {
+            $master = BoothFacilityMaster::find((int) $masterId);
+            if ($master === null || (int) $master->festival_edition_id !== (int) $siteMap->festival_edition_id) {
                 $validator->errors()->add('booth_facility_master_id', '指定されたブース・設備マスターはこの図面の開催年次に属していません。');
 
                 return;

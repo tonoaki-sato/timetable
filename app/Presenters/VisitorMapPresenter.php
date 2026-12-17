@@ -104,7 +104,6 @@ class VisitorMapPresenter
         return [
             'id' => $this->visitorMap->id,
             'festival_edition_id' => $this->visitorMap->festival_edition_id,
-            'source_timetable_id' => $this->visitorMap->source_timetable_id,
             'title' => $this->visitorMap->title,
             'subtitle' => $this->visitorMap->subtitle,
             'status' => ($this->visitorMap->status ?? VisitorMapStatus::Draft)->value,

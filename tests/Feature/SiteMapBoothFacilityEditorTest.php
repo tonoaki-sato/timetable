@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
+use App\Enums\ParticipationDay;
 use App\Enums\SiteMapShape;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
@@ -63,22 +64,24 @@ class SiteMapBoothFacilityEditorTest extends TestCase
         $this->area = Area::factory()->create(['name' => 'A列エリア']);
     }
 
-    public function test_editor_loads_masters_across_multiple_timetables_in_edition_and_passes_strict_csp(): void
+    public function test_editor_loads_masters_for_edition_with_participation_days_and_passes_strict_csp(): void
     {
         $mDay1 = BoothFacilityMaster::create([
-            'timetable_id' => $this->day1->id,
+            'festival_edition_id' => $this->edition->id,
             'area_id' => $this->area->id,
             'code' => 'A01',
             'name' => '1日目出店',
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
+            'participation_days' => ParticipationDay::Day1->value,
             'booth_type' => BoothType::Tent->value,
         ]);
         BoothFacilityMaster::create([
-            'timetable_id' => $this->day2->id,
+            'festival_edition_id' => $this->edition->id,
             'area_id' => $this->area->id,
             'code' => 'B01',
             'name' => '2日目出店',
             'category' => BoothFacilityCategory::GozaCookedFood->value,
+            'participation_days' => ParticipationDay::Day2->value,
             'booth_type' => BoothType::OpenStall->value,
         ]);
         SiteMapPlacement::create([
@@ -94,13 +97,13 @@ class SiteMapBoothFacilityEditorTest extends TestCase
         $res = $this->actingAs($this->operator)->get(route('site-maps.editor', $this->siteMap));
         $res->assertOk()
             ->assertSee('統合ブース・設備配置図テスト')
-            ->assertSee('id="master-palette-timetable-filter"', false)
-            ->assertSee('本祭1日目')
-            ->assertSee('本祭2日目')
+            ->assertSee('id="master-palette-participation-filter"', false)
+            ->assertSee('1日目')
+            ->assertSee('2日目')
             ->assertSee('1日目出店')
             ->assertSee('2日目出店')
-            ->assertSee('data-timetable-id="'.$this->day1->id.'"', false)
-            ->assertSee('data-timetable-id="'.$this->day2->id.'"', false);
+            ->assertSee('data-participation-days="day1"', false)
+            ->assertSee('data-participation-days="day2"', false);
 
         $html = (string) $res->getContent();
         $this->assertMatchesRegularExpression('/site-map-editor(?:-[a-zA-Z0-9_-]+)?\.js/', $html);
@@ -112,16 +115,15 @@ class SiteMapBoothFacilityEditorTest extends TestCase
     public function test_booth_placement_crud_bulk_clear_rejects_other_edition_master_and_wrong_map_type(): void
     {
         $master1 = BoothFacilityMaster::create([
-            'timetable_id' => $this->day1->id,
+            'festival_edition_id' => $this->edition->id,
             'area_id' => $this->area->id,
             'code' => 'A01',
             'name' => '配置対象A',
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
             'booth_type' => BoothType::Tent->value,
         ]);
-        $otherTimetable = Timetable::factory()->create(['festival_edition_id' => $this->otherEdition->id]);
         $otherMaster = BoothFacilityMaster::create([
-            'timetable_id' => $otherTimetable->id,
+            'festival_edition_id' => $this->otherEdition->id,
             'area_id' => $this->area->id,
             'code' => 'Z99',
             'name' => '他年次マスター',

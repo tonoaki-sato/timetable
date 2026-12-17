@@ -49,7 +49,41 @@ class FestivalEdition extends Model
 
     public function timetables(): HasMany
     {
-        return $this->hasMany(Timetable::class, 'festival_edition_id')->orderBy('target_date');
+        return $this->hasMany(Timetable::class, 'festival_edition_id')->orderBy('target_date')->orderBy('id');
+    }
+
+    /**
+     * @return HasMany<BoothFacilityMaster, $this>
+     */
+    public function boothFacilityMasters(): HasMany
+    {
+        return $this->hasMany(BoothFacilityMaster::class, 'festival_edition_id')->orderBy('code');
+    }
+
+    /**
+     * 指定運行日程がこの開催回次の何日目（1始まり）に該当するか解決
+     */
+    public function resolveDayNumberForTimetable(Timetable $timetable): ?int
+    {
+        if ((int) $timetable->festival_edition_id !== (int) $this->id) {
+            return null;
+        }
+
+        $orderedIds = $this->relationLoaded('timetables')
+            ? $this->timetables
+                ->sortBy(static fn (Timetable $t): array => [$t->target_date?->format('Y-m-d') ?? '9999-12-31', (int) $t->id])
+                ->pluck('id')
+                ->values()
+                ->all()
+            : $this->timetables()
+                ->orderBy('target_date')
+                ->orderBy('id')
+                ->pluck('id')
+                ->all();
+
+        $index = array_search((int) $timetable->id, array_map('intval', $orderedIds), true);
+
+        return $index === false ? null : ($index + 1);
     }
 
     public function gozaApplications(): HasMany

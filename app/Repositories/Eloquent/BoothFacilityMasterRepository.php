@@ -4,8 +4,9 @@ namespace App\Repositories\Eloquent;
 
 use App\DTOs\BoothFacilityFilterDTO;
 use App\Enums\BoothFacilityCategory;
+use App\Enums\ParticipationDay;
 use App\Models\BoothFacilityMaster;
-use App\Models\Timetable;
+use App\Models\FestivalEdition;
 use App\Repositories\Contracts\BoothFacilityMasterRepositoryInterface;
 use App\Support\TableQueryOptions;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -21,20 +22,26 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
     private const array DEFAULT_RELATIONS = [
         'area',
         'vendor',
+        'festivalEdition',
         'gozaBoothAssignment.gozaApplication.vendor',
         'gozaBoothAssignment.gozaApplication.equipments.rentalItem.equipment',
         'equipments.equipment',
     ];
 
     #[Override]
-    public function getSummaryAggregates(int $timetableId, ?int $siteMapId = null): array
+    public function getSummaryAggregates(int $festivalEditionId, ?int $siteMapId = null): array
     {
-        $categoryRows = BoothFacilityMaster::where('timetable_id', $timetableId)
+        $categoryRows = BoothFacilityMaster::where('festival_edition_id', $festivalEditionId)
             ->selectRaw('category, COUNT(*) as aggregate_count')
             ->groupBy('category')
             ->get();
 
-        $areaTypeRows = BoothFacilityMaster::where('timetable_id', $timetableId)
+        $dayRows = BoothFacilityMaster::where('festival_edition_id', $festivalEditionId)
+            ->selectRaw('participation_days, COUNT(*) as aggregate_count')
+            ->groupBy('participation_days')
+            ->get();
+
+        $areaTypeRows = BoothFacilityMaster::where('festival_edition_id', $festivalEditionId)
             ->selectRaw('area_id, booth_type, COUNT(*) as aggregate_count')
             ->groupBy('area_id', 'booth_type')
             ->get();
@@ -58,6 +65,21 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
             }
         }
 
+        $participationDays = [
+            ParticipationDay::Both->value => 0,
+            ParticipationDay::Day1->value => 0,
+            ParticipationDay::Day2->value => 0,
+        ];
+        foreach ($dayRows as $row) {
+            $dayValue = $row->participation_days instanceof \BackedEnum
+                ? $row->participation_days->value
+                : (string) $row->participation_days;
+            if ($dayValue === '') {
+                $dayValue = ParticipationDay::Both->value;
+            }
+            $participationDays[$dayValue] = ($participationDays[$dayValue] ?? 0) + (int) $row->aggregate_count;
+        }
+
         $areaTotals = [];
         $areaBoothTypes = [];
 
@@ -75,7 +97,7 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
             }
         }
 
-        $placedCount = BoothFacilityMaster::where('timetable_id', $timetableId)
+        $placedCount = BoothFacilityMaster::where('festival_edition_id', $festivalEditionId)
             ->whereHas('siteMapPlacements', function (Builder $pq) use ($siteMapId): void {
                 if ($siteMapId !== null) {
                     $pq->where('site_map_id', $siteMapId);
@@ -90,6 +112,7 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
             'placed_count' => $placedCount,
             'unplaced_count' => max(0, $totalMasters - $placedCount),
             'categories' => $categories,
+            'participation_days' => $participationDays,
             'area_totals' => $areaTotals,
             'area_booth_types' => $areaBoothTypes,
         ];
@@ -97,7 +120,7 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
 
     #[Override]
     public function paginate(
-        Timetable $timetable,
+        FestivalEdition $edition,
         BoothFacilityFilterDTO $filter,
         ?int $siteMapId = null,
     ): LengthAwarePaginator {
@@ -112,7 +135,7 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
 
         $query = BoothFacilityMaster::with($relations)
             ->leftJoin('areas', 'areas.id', '=', 'booth_facility_masters.area_id')
-            ->where('booth_facility_masters.timetable_id', $timetable->id)
+            ->where('booth_facility_masters.festival_edition_id', $edition->id)
             ->select('booth_facility_masters.*');
 
         if ($filter->group === 'booth') {
@@ -127,6 +150,10 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
 
         if ($filter->category !== null && $filter->category !== '') {
             $query->where('booth_facility_masters.category', $filter->category);
+        }
+
+        if ($filter->participationDays !== null && $filter->participationDays !== '') {
+            $query->where('booth_facility_masters.participation_days', $filter->participationDays);
         }
 
         if ($filter->placementStatus !== null) {
@@ -160,7 +187,7 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
         $resolved = TableQueryOptions::resolveSort(
             $filter->sort,
             $filter->direction,
-            ['default', 'code', 'area_id', 'name', 'category', 'booth_type'],
+            ['default', 'code', 'area_id', 'name', 'category', 'participation_days', 'booth_type'],
             'default',
             'asc',
         );
@@ -182,33 +209,14 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
     }
 
     #[Override]
-    public function getForTimetable(Timetable $timetable): Collection
+    public function getForFestivalEdition(int $festivalEditionId, ?int $dayNumber = null): Collection
     {
         return BoothFacilityMaster::query()
-            ->with([
-                'vendor.relations',
-                'vendor.inverseRelations',
-                'area',
-                'gozaBoothAssignment.gozaApplication',
-            ])
+            ->with(array_merge(self::DEFAULT_RELATIONS, ['vendor.relations', 'vendor.inverseRelations']))
             ->leftJoin('areas', 'areas.id', '=', 'booth_facility_masters.area_id')
-            ->where('booth_facility_masters.timetable_id', $timetable->id)
+            ->where('booth_facility_masters.festival_edition_id', $festivalEditionId)
+            ->when($dayNumber !== null, fn (Builder $q) => $q->forParticipationDayNumber($dayNumber))
             ->select('booth_facility_masters.*')
-            ->orderByRaw('COALESCE(areas.display_order, 999999) ASC')
-            ->orderBy('booth_facility_masters.code', 'asc')
-            ->get();
-    }
-
-    #[Override]
-    public function getForFestivalEdition(int $festivalEditionId): Collection
-    {
-        return BoothFacilityMaster::query()
-            ->with(array_merge(self::DEFAULT_RELATIONS, ['timetable']))
-            ->join('timetables', 'timetables.id', '=', 'booth_facility_masters.timetable_id')
-            ->leftJoin('areas', 'areas.id', '=', 'booth_facility_masters.area_id')
-            ->where('timetables.festival_edition_id', $festivalEditionId)
-            ->select('booth_facility_masters.*')
-            ->orderBy('timetables.target_date', 'asc')
             ->orderByRaw('COALESCE(areas.display_order, 999999) ASC')
             ->orderBy('booth_facility_masters.code', 'asc')
             ->get();
@@ -221,9 +229,9 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
     }
 
     #[Override]
-    public function create(Timetable $timetable, array $data): BoothFacilityMaster
+    public function create(FestivalEdition $edition, array $data): BoothFacilityMaster
     {
-        $data['timetable_id'] = $timetable->id;
+        $data['festival_edition_id'] = $edition->id;
 
         return BoothFacilityMaster::create($data)->fresh(self::DEFAULT_RELATIONS);
     }
@@ -243,13 +251,13 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
     }
 
     #[Override]
-    public function searchQuick(string $keyword, ?int $timetableId = null, int $limit = 5): Collection
+    public function searchQuick(string $keyword, ?int $festivalEditionId = null, int $limit = 5): Collection
     {
         $kw = '%'.trim($keyword).'%';
 
         return BoothFacilityMaster::query()
-            ->with(['area', 'vendor', 'timetable'])
-            ->when($timetableId !== null, fn (Builder $q) => $q->where('timetable_id', $timetableId))
+            ->with(['area', 'vendor', 'festivalEdition'])
+            ->when($festivalEditionId !== null, fn (Builder $q) => $q->where('festival_edition_id', $festivalEditionId))
             ->where(function (Builder $q) use ($kw): void {
                 $q->where('code', 'like', $kw)
                     ->orWhere('name', 'like', $kw)

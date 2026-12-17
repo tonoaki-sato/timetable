@@ -4,14 +4,14 @@ namespace App\Repositories\Contracts;
 
 use App\DTOs\BoothFacilityFilterDTO;
 use App\Models\BoothFacilityMaster;
-use App\Models\Timetable;
+use App\Models\FestivalEdition;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 
 interface BoothFacilityMasterRepositoryInterface
 {
     /**
-     * 運行日単位のブース・設備マスター集計値（区分別・エリア×形態別・図面配置件数）を DB 側で集計して取得
+     * 開催年次単位のブース・設備マスター集計値（区分別・参加日程別・エリア×形態別・図面配置件数）を DB 側で集計して取得
      *
      * @return array{
      *   total_booths: int,
@@ -20,34 +20,28 @@ interface BoothFacilityMasterRepositoryInterface
      *   placed_count: int,
      *   unplaced_count: int,
      *   categories: array<string, int>,
+     *   participation_days: array<string, int>,
      *   area_totals: array<int, int>,
      *   area_booth_types: array<int, array<string, int>>
      * }
      */
-    public function getSummaryAggregates(int $timetableId, ?int $siteMapId = null): array;
+    public function getSummaryAggregates(int $festivalEditionId, ?int $siteMapId = null): array;
 
     /**
-     * 指定開催年次配下の全運行日のブース・設備マスター一覧を取得（統合白地図エディタ用）
+     * 指定開催年次配下のブース・設備マスター一覧を取得（統合白地図エディタ・同期等用、任意で日番号フィルタ可）
      *
      * @return Collection<int, BoothFacilityMaster>
      */
-    public function getForFestivalEdition(int $festivalEditionId): Collection;
+    public function getForFestivalEdition(int $festivalEditionId, ?int $dayNumber = null): Collection;
 
     /**
      * ブース・設備マスター一覧をページネーション取得（絞り込み・検索・ソート対応）
      */
     public function paginate(
-        Timetable $timetable,
+        FestivalEdition $edition,
         BoothFacilityFilterDTO $filter,
         ?int $siteMapId = null,
     ): LengthAwarePaginator;
-
-    /**
-     * 指定運行日に属するブース・設備マスター全件を関連データ付きで取得
-     *
-     * @return Collection<int, BoothFacilityMaster>
-     */
-    public function getForTimetable(Timetable $timetable): Collection;
 
     /**
      * IDでブース・設備マスターを取得（関連データ付き）
@@ -59,7 +53,7 @@ interface BoothFacilityMasterRepositoryInterface
      *
      * @param  array<string, mixed>  $data
      */
-    public function create(Timetable $timetable, array $data): BoothFacilityMaster;
+    public function create(FestivalEdition $edition, array $data): BoothFacilityMaster;
 
     /**
      * ブース・設備マスターを更新
@@ -78,5 +72,5 @@ interface BoothFacilityMasterRepositoryInterface
      *
      * @return Collection<int, BoothFacilityMaster>
      */
-    public function searchQuick(string $keyword, ?int $timetableId = null, int $limit = 5): Collection;
+    public function searchQuick(string $keyword, ?int $festivalEditionId = null, int $limit = 5): Collection;
 }

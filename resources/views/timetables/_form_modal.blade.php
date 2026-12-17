@@ -87,17 +87,6 @@
                                         <p class="text-[10px] text-slate-500 mt-0.5">時間枠・作業内容・必要人数を引き継ぐ</p>
                                     </div>
                                 </label>
-
-                                <!-- ブース・設備マスター＆白地図 -->
-                                <label data-clone-option-item class="flex items-start space-x-2 p-2 bg-white rounded-lg border border-indigo-200/80 cursor-pointer select-none">
-                                    <input type="hidden" name="copy_booth_facility_masters" value="0">
-                                    <input type="checkbox" id="modal_copy_booth_facility_masters" name="copy_booth_facility_masters" value="1" checked
-                                        class="w-4 h-4 mt-0.5 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
-                                    <div class="min-w-0 flex-1">
-                                        <div class="font-bold text-slate-900">🗂️ ブース・設備マスター＆図面配置</div>
-                                        <p class="text-[10px] text-slate-500 mt-0.5">ブース・設備・CAD図面配置を引き継ぐ</p>
-                                    </div>
-                                </label>
                             </div>
                         </div>
                     </div>

@@ -7,12 +7,12 @@ use App\Enums\BoothType;
 use App\Enums\EquipmentType;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaFireUsageType;
+use App\Enums\ParticipationDay;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
-use App\Models\Timetable;
 use App\Models\User;
 use App\Models\Vendor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -28,8 +28,6 @@ class BoothFacilityMasterTest extends TestCase
 
     private FestivalEdition $edition;
 
-    private Timetable $timetable;
-
     private Area $area;
 
     protected function setUp(): void
@@ -39,7 +37,6 @@ class BoothFacilityMasterTest extends TestCase
         $this->admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
         $this->viewer = User::factory()->create(['role' => 'viewer', 'is_active' => true]);
         $this->edition = FestivalEdition::factory()->create();
-        $this->timetable = Timetable::factory()->create(['festival_edition_id' => $this->edition->id]);
         $this->area = Area::factory()->create(['name' => 'メイン通りA列']);
     }
 
@@ -55,11 +52,12 @@ class BoothFacilityMasterTest extends TestCase
         ]);
 
         $booth = BoothFacilityMaster::create([
-            'timetable_id' => $this->timetable->id,
+            'festival_edition_id' => $this->edition->id,
             'area_id' => $this->area->id,
             'code' => 'BOOTH-ONLY-01',
             'name' => '屋外模擬店テスト屋号',
             'category' => BoothFacilityCategory::GozaOutdoorCooking,
+            'participation_days' => ParticipationDay::Day1->value,
             'booth_type' => BoothType::Tent->value,
             'vendor_id' => $vendor->id,
         ]);
@@ -69,35 +67,51 @@ class BoothFacilityMasterTest extends TestCase
         ]);
 
         BoothFacilityMaster::create([
-            'timetable_id' => $this->timetable->id,
+            'festival_edition_id' => $this->edition->id,
             'area_id' => $this->area->id,
             'code' => 'GARBAGE-01',
             'name' => 'ごみ集積場',
             'category' => BoothFacilityCategory::GarbageStation,
+            'participation_days' => ParticipationDay::Day2->value,
         ]);
 
-        $response = $this->actingAs($this->admin)->get(route('timetables.booth-facility-masters.index', $this->timetable));
+        $response = $this->actingAs($this->admin)->get(route('booth-facility-masters.index', [
+            'festival_edition_id' => $this->edition->id,
+        ]));
 
         $response->assertOk()
             ->assertSee('ブース・設備マスター')
             ->assertSee('BOOTH-ONLY-01')
             ->assertSee('屋外模擬店テスト屋号')
             ->assertSee('GARBAGE-01')
+            ->assertSee('1日目')
+            ->assertSee('2日目')
             ->assertSee('店内手洗')
             ->assertSee('id="btnOpenCreateMasterModal"', false)
             ->assertSee('id="modal-master-form"', false)
             ->assertSee('id="modal-master-detail"', false)
+            ->assertSee('id="selectParticipationDays"', false)
+            ->assertSee('id="participation-day-filter-buttons"', false)
             ->assertSee('booth-facility-masters-', false);
 
         // 設備フィルタ検証
-        $facilityRes = $this->actingAs($this->admin)->get(route('timetables.booth-facility-masters.index', [
-            'timetable' => $this->timetable,
+        $facilityRes = $this->actingAs($this->admin)->get(route('booth-facility-masters.index', [
+            'festival_edition_id' => $this->edition->id,
             'group' => 'facility',
         ]));
         $facilityRes->assertOk()
             ->assertSee('GARBAGE-01')
             ->assertDontSee('BOOTH-ONLY-01')
             ->assertDontSee('屋外模擬店テスト屋号');
+
+        // 参加日程フィルタ検証
+        $day1Res = $this->actingAs($this->admin)->get(route('booth-facility-masters.index', [
+            'festival_edition_id' => $this->edition->id,
+            'participation_days' => ParticipationDay::Day1->value,
+        ]));
+        $day1Res->assertOk()
+            ->assertSee('BOOTH-ONLY-01')
+            ->assertDontSee('GARBAGE-01');
     }
 
     public function test_admin_can_store_update_delete_booth_and_facility_masters(): void
@@ -114,8 +128,9 @@ class BoothFacilityMasterTest extends TestCase
             'unit' => '脚',
         ]);
 
-        // ござ市ブース登録（GozaBoothAssignment 生成）
-        $this->actingAs($this->admin)->post(route('timetables.booth-facility-masters.store', $this->timetable), [
+        // ござ市ブース登録（参加日程未指定時はデフォルト 'both'、GozaBoothAssignment 生成）
+        $this->actingAs($this->admin)->post(route('booth-facility-masters.store'), [
+            'festival_edition_id' => $this->edition->id,
             'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
             'code' => 'a10',
             'area_id' => $this->area->id,
@@ -123,9 +138,10 @@ class BoothFacilityMasterTest extends TestCase
             'booth_type' => BoothType::Tent->value,
             'goza_application_id' => $app->id,
             'booth_units' => '2.0',
-        ])->assertRedirect(route('timetables.booth-facility-masters.index', $this->timetable));
+        ])->assertRedirect(route('booth-facility-masters.index', ['festival_edition_id' => $this->edition->id]));
 
-        $createdBooth = BoothFacilityMaster::where('timetable_id', $this->timetable->id)->where('code', 'A10')->firstOrFail();
+        $createdBooth = BoothFacilityMaster::where('festival_edition_id', $this->edition->id)->where('code', 'A10')->firstOrFail();
+        $this->assertSame(ParticipationDay::Both, $createdBooth->participation_days);
         $this->assertSame($vendor->id, $createdBooth->vendor_id);
         $this->assertDatabaseHas('goza_booth_assignments', [
             'booth_facility_master_id' => $createdBooth->id,
@@ -133,59 +149,101 @@ class BoothFacilityMasterTest extends TestCase
             'booth_units' => 2.0,
         ]);
 
-        // 現場設備登録（資機材紐づけ）
-        $this->actingAs($this->admin)->post(route('timetables.booth-facility-masters.store', $this->timetable), [
+        // 現場設備登録（1日目のみ、資機材紐づけ）
+        $this->actingAs($this->admin)->post(route('booth-facility-masters.store'), [
+            'festival_edition_id' => $this->edition->id,
             'category' => BoothFacilityCategory::Headquarters->value,
+            'participation_days' => ParticipationDay::Day1->value,
             'code' => 'HQ-01',
             'area_id' => $this->area->id,
             'name' => '本陣',
             'equipments' => [
                 ['equipment_id' => $eq->id, 'quantity' => 4, 'notes' => '受付'],
             ],
-        ])->assertRedirect(route('timetables.booth-facility-masters.index', $this->timetable));
+        ])->assertRedirect(route('booth-facility-masters.index', ['festival_edition_id' => $this->edition->id]));
 
-        $hq = BoothFacilityMaster::where('timetable_id', $this->timetable->id)->where('code', 'HQ-01')->firstOrFail();
+        $hq = BoothFacilityMaster::where('festival_edition_id', $this->edition->id)->where('code', 'HQ-01')->firstOrFail();
+        $this->assertSame(ParticipationDay::Day1, $hq->participation_days);
         $this->assertDatabaseHas('booth_facility_master_equipments', [
             'booth_facility_master_id' => $hq->id,
             'equipment_id' => $eq->id,
             'quantity' => 4,
         ]);
 
-        // 更新
-        $this->actingAs($this->admin)->put(route('timetables.booth-facility-masters.update', [$this->timetable, $hq]), [
+        // 更新（参加日程を 2日目へ変更）
+        $this->actingAs($this->admin)->put(route('booth-facility-masters.update', $hq), [
+            'festival_edition_id' => $this->edition->id,
             'category' => BoothFacilityCategory::Headquarters->value,
+            'participation_days' => ParticipationDay::Day2->value,
             'code' => 'HQ-01',
             'area_id' => $this->area->id,
             'name' => '本陣本部',
             'equipments' => [
                 ['equipment_id' => $eq->id, 'quantity' => 6, 'notes' => '拡張'],
             ],
-        ])->assertRedirect(route('timetables.booth-facility-masters.index', $this->timetable));
+        ])->assertRedirect(route('booth-facility-masters.index', ['festival_edition_id' => $this->edition->id]));
 
-        $this->assertSame('本陣本部', $hq->fresh()->name);
+        $hqFresh = $hq->fresh();
+        $this->assertSame('本陣本部', $hqFresh->name);
+        $this->assertSame(ParticipationDay::Day2, $hqFresh->participation_days);
         $this->assertSame(6, $hq->equipments()->first()->quantity);
 
         // 削除
-        $this->actingAs($this->admin)->delete(route('timetables.booth-facility-masters.destroy', [$this->timetable, $hq]))
-            ->assertRedirect(route('timetables.booth-facility-masters.index', $this->timetable));
+        $this->actingAs($this->admin)->delete(route('booth-facility-masters.destroy', $hq))
+            ->assertRedirect(route('booth-facility-masters.index', ['festival_edition_id' => $this->edition->id]));
         $this->assertDatabaseMissing('booth_facility_masters', ['id' => $hq->id]);
     }
 
-    public function test_viewer_cannot_mutate_booth_facility_masters(): void
+    public function test_code_uniqueness_is_scoped_by_festival_edition(): void
     {
-        $master = BoothFacilityMaster::create([
-            'timetable_id' => $this->timetable->id,
+        $otherEdition = FestivalEdition::factory()->create();
+
+        BoothFacilityMaster::create([
+            'festival_edition_id' => $this->edition->id,
             'area_id' => $this->area->id,
             'code' => 'A01',
             'category' => BoothFacilityCategory::GozaGeneralGoods,
         ]);
 
-        $this->actingAs($this->viewer)->get(route('timetables.booth-facility-masters.index', $this->timetable))->assertOk();
-        $this->actingAs($this->viewer)->post(route('timetables.booth-facility-masters.store', $this->timetable), [
+        // 同一開催回次では重複コード登録を拒否
+        $this->actingAs($this->admin)->post(route('booth-facility-masters.store'), [
+            'festival_edition_id' => $this->edition->id,
+            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
+            'code' => 'A01',
+        ])->assertSessionHasErrors('code');
+
+        // 別開催回次では同一コードを登録可能
+        $this->actingAs($this->admin)->post(route('booth-facility-masters.store'), [
+            'festival_edition_id' => $otherEdition->id,
+            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
+            'code' => 'A01',
+        ])->assertRedirect(route('booth-facility-masters.index', ['festival_edition_id' => $otherEdition->id]));
+
+        $this->assertDatabaseHas('booth_facility_masters', [
+            'festival_edition_id' => $otherEdition->id,
+            'code' => 'A01',
+            'participation_days' => ParticipationDay::Both->value,
+        ]);
+    }
+
+    public function test_viewer_cannot_mutate_booth_facility_masters(): void
+    {
+        $master = BoothFacilityMaster::create([
+            'festival_edition_id' => $this->edition->id,
+            'area_id' => $this->area->id,
+            'code' => 'A01',
+            'category' => BoothFacilityCategory::GozaGeneralGoods,
+        ]);
+
+        $this->actingAs($this->viewer)->get(route('booth-facility-masters.index', [
+            'festival_edition_id' => $this->edition->id,
+        ]))->assertOk();
+        $this->actingAs($this->viewer)->post(route('booth-facility-masters.store'), [
+            'festival_edition_id' => $this->edition->id,
             'category' => BoothFacilityCategory::GarbageStation->value,
             'code' => 'G-01',
         ])->assertForbidden();
-        $this->actingAs($this->viewer)->delete(route('timetables.booth-facility-masters.destroy', [$this->timetable, $master]))
+        $this->actingAs($this->viewer)->delete(route('booth-facility-masters.destroy', $master))
             ->assertForbidden();
     }
 
@@ -202,38 +260,42 @@ class BoothFacilityMasterTest extends TestCase
         ];
 
         foreach ($facilityTypes as $item) {
-            $this->actingAs($this->admin)->post(route('timetables.booth-facility-masters.store', $this->timetable), [
+            $this->actingAs($this->admin)->post(route('booth-facility-masters.store'), [
+                'festival_edition_id' => $this->edition->id,
                 'category' => $item['category']->value,
                 'code' => $item['code'],
                 'area_id' => $this->area->id,
                 'name' => '設備_'.$item['code'],
                 'booth_type' => $item['booth_type']?->value ?? '',
-            ])->assertRedirect(route('timetables.booth-facility-masters.index', $this->timetable));
+            ])->assertRedirect(route('booth-facility-masters.index', ['festival_edition_id' => $this->edition->id]));
 
             $this->assertDatabaseHas('booth_facility_masters', [
-                'timetable_id' => $this->timetable->id,
+                'festival_edition_id' => $this->edition->id,
                 'code' => $item['code'],
                 'category' => $item['category']->value,
                 'booth_type' => $item['booth_type']?->value,
+                'participation_days' => ParticipationDay::Both->value,
             ]);
         }
 
-        $hq = BoothFacilityMaster::where('timetable_id', $this->timetable->id)
+        $hq = BoothFacilityMaster::where('festival_edition_id', $this->edition->id)
             ->where('code', 'HQ-10')
             ->firstOrFail();
 
-        $this->actingAs($this->admin)->put(route('timetables.booth-facility-masters.update', [$this->timetable, $hq]), [
+        $this->actingAs($this->admin)->put(route('booth-facility-masters.update', $hq), [
+            'festival_edition_id' => $this->edition->id,
             'category' => BoothFacilityCategory::Headquarters->value,
+            'participation_days' => ParticipationDay::Both->value,
             'code' => 'HQ-10',
             'area_id' => $this->area->id,
             'name' => '設備_HQ-10',
             'booth_type' => BoothType::PartnerBuilding->value,
-        ])->assertRedirect(route('timetables.booth-facility-masters.index', $this->timetable));
+        ])->assertRedirect(route('booth-facility-masters.index', ['festival_edition_id' => $this->edition->id]));
 
         $this->assertSame(BoothType::PartnerBuilding->value, $hq->fresh()->booth_type);
 
-        $indexRes = $this->actingAs($this->admin)->get(route('timetables.booth-facility-masters.index', [
-            'timetable' => $this->timetable,
+        $indexRes = $this->actingAs($this->admin)->get(route('booth-facility-masters.index', [
+            'festival_edition_id' => $this->edition->id,
             'group' => 'facility',
         ]));
         $indexRes->assertOk()

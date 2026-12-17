@@ -4,12 +4,13 @@ namespace Tests\Feature;
 
 use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
+use App\Enums\ParticipationDay;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
 use App\Models\Equipment;
+use App\Models\FestivalEdition;
 use App\Models\Schedule;
 use App\Models\Staff;
-use App\Models\Timetable;
 use App\Models\User;
 use App\Models\Vendor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -132,7 +133,7 @@ class TableSortingAndPaginationTest extends TestCase
      */
     public function test_booth_facility_masters_index_supports_sorting_and_per_page(): void
     {
-        $timetable = Timetable::factory()->create(['created_by' => $this->admin->id]);
+        $edition = FestivalEdition::factory()->create();
         $area = Area::create([
             'name' => 'メイン通りA列',
             'display_order' => 10,
@@ -140,24 +141,26 @@ class TableSortingAndPaginationTest extends TestCase
         ]);
 
         BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
             'code' => 'A01',
             'name' => '早番ブース',
             'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
+            'participation_days' => ParticipationDay::Day2->value,
             'booth_type' => BoothType::Tent->value,
         ]);
         BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
             'code' => 'Z99',
             'name' => '遅番ブース',
             'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
+            'participation_days' => ParticipationDay::Day1->value,
             'booth_type' => BoothType::Tent->value,
         ]);
 
-        $res = $this->actingAs($this->admin)->get(route('timetables.booth-facility-masters.index', [
-            'timetable' => $timetable,
+        $res = $this->actingAs($this->admin)->get(route('booth-facility-masters.index', [
+            'festival_edition_id' => $edition->id,
             'sort' => 'code',
             'direction' => 'desc',
             'per_page' => 25,
@@ -165,5 +168,13 @@ class TableSortingAndPaginationTest extends TestCase
         $res->assertStatus(200);
         $res->assertSeeInOrder(['Z99', 'A01']);
         $this->assertSame(25, $res->viewData('masters')->perPage());
+
+        $daySortRes = $this->actingAs($this->admin)->get(route('booth-facility-masters.index', [
+            'festival_edition_id' => $edition->id,
+            'sort' => 'participation_days',
+            'direction' => 'asc',
+        ]));
+        $daySortRes->assertStatus(200);
+        $daySortRes->assertSeeInOrder(['Z99', 'A01']);
     }
 }

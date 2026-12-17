@@ -115,7 +115,7 @@ class NavigationMenuStructureTest extends TestCase
         // ござ市・会場のスリム化後4リンクと開催回次設定入口が含まれていること
         $this->assertStringContainsString(route('goza.applications.index'), $sidebarHtml);
         $this->assertStringContainsString('申込・審査', $sidebarHtml);
-        $this->assertStringContainsString(route('timetables.booth-facility-masters.index', $this->timetable), $sidebarHtml);
+        $this->assertStringContainsString(route('booth-facility-masters.index', ['festival_edition_id' => $this->timetable->festival_edition_id]), $sidebarHtml);
         $this->assertStringContainsString('ブース・設備マスター', $sidebarHtml);
         $this->assertStringNotContainsString('会場配置・消火器', $sidebarHtml);
         $this->assertStringContainsString(route('site-maps.index', ['festival_edition_id' => $this->timetable->festival_edition_id]), $sidebarHtml);
@@ -348,7 +348,8 @@ class NavigationMenuStructureTest extends TestCase
         preg_match('/<aside id="app-sidebar".*?<\/aside>/s', $response->getContent(), $sidebarMatches);
         $this->assertNotEmpty($sidebarMatches);
         $sidebarHtml = $sidebarMatches[0];
-        $this->assertStringNotContainsString('ブース・設備マスター', $sidebarHtml);
+        $this->assertStringContainsString('ブース・設備マスター', $sidebarHtml);
+        $this->assertStringContainsString(route('booth-facility-masters.index', ['festival_edition_id' => $this->timetable->festival_edition_id]), $sidebarHtml);
         $this->assertStringContainsString(route('site-maps.index'), $sidebarHtml);
         $this->assertStringNotContainsString('当日受付・巡回・事案', $sidebarHtml);
 

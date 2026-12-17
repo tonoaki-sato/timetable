@@ -36,13 +36,19 @@ class DownloadGozaPermitsPdfAction
     public function buildViewData(Timetable $timetable): array
     {
         $timetable->loadMissing('festivalEdition');
-        $boothItems = BoothFacilityMaster::query()
-            ->where('timetable_id', $timetable->id)
-            ->whereIn('category', BoothFacilityCategory::boothValues())
-            ->whereHas('gozaBoothAssignment.gozaApplication', fn ($q) => $q->where('status', GozaApplicationStatus::Approved->value))
-            ->with(['area', 'vendor', 'gozaBoothAssignment.gozaApplication.lines'])
-            ->orderBy('code')
-            ->get();
+        $editionId = $timetable->festival_edition_id;
+        $dayNumber = $timetable->resolveEditionDayNumber();
+
+        $boothItems = $editionId !== null
+            ? BoothFacilityMaster::query()
+                ->where('festival_edition_id', $editionId)
+                ->forParticipationDayNumber($dayNumber)
+                ->whereIn('category', BoothFacilityCategory::boothValues())
+                ->whereHas('gozaBoothAssignment.gozaApplication', fn ($q) => $q->where('status', GozaApplicationStatus::Approved->value))
+                ->with(['area', 'vendor', 'gozaBoothAssignment.gozaApplication.lines'])
+                ->orderBy('code')
+                ->get()
+            : collect();
 
         return [
             'timetable' => $timetable,

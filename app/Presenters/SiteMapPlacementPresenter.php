@@ -176,8 +176,9 @@ class SiteMapPlacementPresenter
             'arc_end_angle' => (int) $this->placement->arc_end_angle,
             'booth_facility_master' => $master ? [
                 'id' => (int) $master->id,
-                'timetable_id' => (int) $master->timetable_id,
-                'timetable_name' => $master->timetable?->name,
+                'festival_edition_id' => (int) $master->festival_edition_id,
+                'participation_days' => $master->participationDayEnum()->value,
+                'participation_day_label' => $master->participationDayEnum()->label(),
                 'code' => (string) $master->code,
                 'name' => $master->name,
                 'category' => $master->categoryEnum()?->value,

@@ -6,9 +6,9 @@ use App\Enums\Goza\GozaFireUsageType;
 use App\Enums\SiteMapShape;
 use App\Models\BoothFacilityMaster;
 use App\Models\BoothFacilityMasterEquipment;
+use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaApplicationEquipment;
-use App\Models\Timetable;
 
 class BoothFacilityMasterPresenter
 {
@@ -54,6 +54,30 @@ class BoothFacilityMasterPresenter
     public function categoryBadgeClasses(): string
     {
         return $this->master->categoryEnum()?->badgeClasses() ?? 'bg-indigo-50 text-indigo-700 border-indigo-200';
+    }
+
+    /**
+     * 参加日程の日本語ラベルを取得
+     */
+    public function participationDayLabel(): string
+    {
+        return $this->master->participationDayEnum()->label();
+    }
+
+    /**
+     * 参加日程のアイコンを取得
+     */
+    public function participationDayIcon(): string
+    {
+        return $this->master->participationDayEnum()->icon();
+    }
+
+    /**
+     * 参加日程バッジのCSSクラスを取得
+     */
+    public function participationDayBadgeClasses(): string
+    {
+        return $this->master->participationDayEnum()->badgeClasses();
     }
 
     /**
@@ -129,17 +153,17 @@ class BoothFacilityMasterPresenter
      *
      * @return array<string, mixed>
      */
-    public function toModalPayload(Timetable $timetable): array
+    public function toModalPayload(FestivalEdition $edition): array
     {
         $assignment = $this->master->gozaBoothAssignment;
         $app = $assignment?->gozaApplication;
         $fireEnum = $app?->fire_usage_type_enum ?? GozaFireUsageType::None;
+        $participationDay = $this->master->participationDayEnum();
 
         return [
             'id' => (int) $this->master->id,
-            'timetable_id' => (int) $timetable->id,
-            'timetable_name' => (string) $timetable->name,
-            'timetable_date' => $timetable->target_date?->format('Y-m-d'),
+            'festival_edition_id' => (int) $edition->id,
+            'festival_edition_name' => (string) $edition->name,
             'code' => (string) $this->master->code,
             'name' => (string) ($this->master->name ?? ''),
             'display_name' => $this->displayName(),
@@ -150,6 +174,10 @@ class BoothFacilityMasterPresenter
             'category_label' => $this->categoryLabel(),
             'category_icon' => $this->categoryIcon(),
             'category_badge' => $this->categoryBadgeClasses(),
+            'participation_days' => $participationDay->value,
+            'participation_day_label' => $participationDay->label(),
+            'participation_day_icon' => $participationDay->icon(),
+            'participation_day_badge' => $participationDay->badgeClasses(),
             'booth_type' => (string) ($this->master->booth_type ?? ''),
             'booth_type_label' => $this->master->boothTypeEnum()?->label() ?? '—',
             'vendor_id' => $this->master->vendor_id !== null ? (string) $this->master->vendor_id : '',
@@ -165,8 +193,8 @@ class BoothFacilityMasterPresenter
             'notes' => (string) ($this->master->notes ?? ''),
             'equipments' => $this->editableEquipmentsPayload(),
             'resolved_equipments' => $this->resolvedEquipmentSummaries(),
-            'update_url' => route('timetables.booth-facility-masters.update', [$timetable, $this->master]),
-            'destroy_url' => route('timetables.booth-facility-masters.destroy', [$timetable, $this->master]),
+            'update_url' => route('booth-facility-masters.update', $this->master),
+            'destroy_url' => route('booth-facility-masters.destroy', $this->master),
         ];
     }
 
@@ -175,10 +203,11 @@ class BoothFacilityMasterPresenter
      *
      * @return array<string, mixed>
      */
-    public function toEditorMeta(Timetable $timetable): array
+    public function toEditorMeta(): array
     {
         $categoryEnum = $this->master->categoryEnum();
         $boothTypeEnum = $this->master->boothTypeEnum();
+        $participationDay = $this->master->participationDayEnum();
         $defaultShape = $categoryEnum?->defaultShape($boothTypeEnum) ?? SiteMapShape::BoothWithTent;
         $colorTheme = $categoryEnum?->mapColorTheme($boothTypeEnum) ?? 'black';
         $assignment = $this->master->gozaBoothAssignment;
@@ -190,9 +219,7 @@ class BoothFacilityMasterPresenter
 
         return [
             'id' => (int) $this->master->id,
-            'timetable_id' => (int) $timetable->id,
-            'timetable_name' => (string) $timetable->name,
-            'timetable_date' => $timetable->target_date?->format('Y-m-d'),
+            'festival_edition_id' => (int) $this->master->festival_edition_id,
             'code' => (string) $this->master->code,
             'display_name' => $this->displayName(),
             'record_group' => $this->master->isFacility() ? 'facility' : 'booth',
@@ -202,6 +229,10 @@ class BoothFacilityMasterPresenter
             'category_label' => $this->categoryLabel(),
             'category_icon' => $this->categoryIcon(),
             'category_badge' => $this->categoryBadgeClasses(),
+            'participation_days' => $participationDay->value,
+            'participation_day_label' => $participationDay->label(),
+            'participation_day_icon' => $participationDay->icon(),
+            'participation_day_badge' => $participationDay->badgeClasses(),
             'booth_type' => $this->master->booth_type,
             'booth_type_label' => $boothTypeEnum?->label() ?? '—',
             'vendor_name' => $this->master->vendor?->name,
@@ -220,8 +251,8 @@ class BoothFacilityMasterPresenter
             'is_display_text_locked' => $isTextLocked,
             'is_hygiene_target' => $categoryEnum?->isHygieneTarget() ?? false,
             'is_pictogram' => $isPictogram,
-            'edit_url' => route('timetables.booth-facility-masters.index', [
-                'timetable' => $timetable,
+            'edit_url' => route('booth-facility-masters.index', [
+                'festival_edition_id' => $this->master->festival_edition_id,
                 'search' => $this->master->code,
             ]),
         ];

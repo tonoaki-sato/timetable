@@ -5,7 +5,7 @@ namespace App\Services\BoothFacility;
 use App\Enums\BoothFacilityCategory;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
-use App\Models\Timetable;
+use App\Models\FestivalEdition;
 use App\Repositories\Contracts\BoothFacilityMasterRepositoryInterface;
 use Illuminate\Support\Collection;
 
@@ -25,9 +25,9 @@ class BoothFacilityCodeSuggester
      *   default_booth: string
      * }
      */
-    public function suggestNextCodes(Timetable $timetable, Collection $areas): array
+    public function suggestNextCodes(FestivalEdition $edition, Collection $areas): array
     {
-        $masters = $this->masterRepository->getForTimetable($timetable);
+        $masters = $this->masterRepository->getForFestivalEdition($edition->id);
         $usedCodes = $masters
             ->pluck('code')
             ->map(static fn (mixed $code): string => strtoupper(trim((string) $code)))

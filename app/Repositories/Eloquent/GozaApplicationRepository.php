@@ -205,14 +205,14 @@ class GozaApplicationRepository implements GozaApplicationRepositoryInterface
     }
 
     #[Override]
-    public function countUnassignedApprovedForTimetable(int $timetableId, int $festivalEditionId): int
+    public function countUnassignedApprovedForEdition(int $festivalEditionId): int
     {
         return GozaApplication::query()
             ->where('festival_edition_id', $festivalEditionId)
             ->where('status', GozaApplicationStatus::Approved->value)
-            ->whereDoesntHave('boothAssignments', function (Builder $q) use ($timetableId): void {
-                $q->whereHas('boothFacilityMaster', function (Builder $mq) use ($timetableId): void {
-                    $mq->where('timetable_id', $timetableId);
+            ->whereDoesntHave('boothAssignments', function (Builder $q) use ($festivalEditionId): void {
+                $q->whereHas('boothFacilityMaster', function (Builder $mq) use ($festivalEditionId): void {
+                    $mq->where('festival_edition_id', $festivalEditionId);
                 });
             })
             ->count();

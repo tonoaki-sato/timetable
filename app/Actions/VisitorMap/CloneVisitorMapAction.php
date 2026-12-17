@@ -24,7 +24,6 @@ class CloneVisitorMapAction
 
             $cloned = $this->repository->createMap([
                 'festival_edition_id' => $loaded->festival_edition_id,
-                'source_timetable_id' => $loaded->source_timetable_id,
                 'title' => $loaded->title.'（複製）',
                 'subtitle' => $loaded->subtitle,
                 'status' => VisitorMapStatus::Draft->value,

@@ -27,15 +27,17 @@ class CopyBoothFacilityMastersRequest extends FormRequest
      */
     public function rules(): array
     {
-        $targetTimetable = $this->route('timetable');
-        $targetId = is_object($targetTimetable) ? $targetTimetable->id : $targetTimetable;
-
         return [
-            'source_timetable_id' => [
+            'target_festival_edition_id' => [
                 'required',
                 'integer',
-                Rule::exists('timetables', 'id'),
-                Rule::notIn([$targetId]),
+                Rule::exists('festival_editions', 'id'),
+            ],
+            'source_festival_edition_id' => [
+                'required',
+                'integer',
+                Rule::exists('festival_editions', 'id'),
+                'different:target_festival_edition_id',
             ],
             'overwrite' => ['nullable', 'boolean'],
             'copy_map_placements' => ['nullable', 'boolean'],
@@ -48,7 +50,8 @@ class CopyBoothFacilityMastersRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'source_timetable_id' => '複製元の運行日程',
+            'target_festival_edition_id' => '複製先の開催回次',
+            'source_festival_edition_id' => '複製元の開催回次',
             'overwrite' => '既存マスターの上書き',
             'copy_map_placements' => '会場図面配置座標の複製',
         ];

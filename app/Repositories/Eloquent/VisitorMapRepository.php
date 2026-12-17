@@ -15,7 +15,7 @@ class VisitorMapRepository implements VisitorMapRepositoryInterface
     public function getFilteredWithCounts(?int $festivalEditionId = null, ?string $status = null): Collection
     {
         $query = VisitorMap::query()
-            ->with(['festivalEdition', 'sourceTimetable', 'creator'])
+            ->with(['festivalEdition', 'creator'])
             ->withCount(['spots'])
             ->orderByDesc('updated_at')
             ->orderByDesc('id');
@@ -35,7 +35,6 @@ class VisitorMapRepository implements VisitorMapRepositoryInterface
     {
         return $visitorMap->load([
             'festivalEdition',
-            'sourceTimetable',
             'categories' => fn ($q) => $q->orderBy('display_order')->orderBy('id'),
             'spots' => fn ($q) => $q->with(['category', 'boothFacilityMaster', 'siteMapPlacement'])->orderBy('pin_number')->orderBy('display_order')->orderBy('id'),
             'facilities' => fn ($q) => $q->with(['boothFacilityMaster', 'siteMapPlacement'])->orderBy('id'),

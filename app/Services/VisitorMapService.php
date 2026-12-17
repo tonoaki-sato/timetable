@@ -7,11 +7,9 @@ use App\Enums\VisitorMap\VisitorMapLayoutTemplate;
 use App\Enums\VisitorMap\VisitorMapPaperSize;
 use App\Enums\VisitorMap\VisitorMapStatus;
 use App\Enums\VisitorMap\VisitorMapThemeStyle;
-use App\Models\Timetable;
 use App\Models\User;
 use App\Models\VisitorMap;
 use App\Repositories\Contracts\FestivalEditionRepositoryInterface;
-use App\Repositories\Contracts\TimetableRepositoryInterface;
 use App\Repositories\Contracts\VisitorMapRepositoryInterface;
 use App\Services\VisitorMap\VisitorMapAssetStorage;
 use App\Services\VisitorMap\VisitorMapSyncService;
@@ -24,7 +22,6 @@ class VisitorMapService
     public function __construct(
         protected VisitorMapRepositoryInterface $repository,
         protected FestivalEditionRepositoryInterface $editionRepository,
-        protected TimetableRepositoryInterface $timetableRepository,
         protected VisitorMapSyncService $syncService,
         protected VisitorMapAssetStorage $assetStorage,
     ) {}
@@ -39,16 +36,9 @@ class VisitorMapService
         $editions = $this->editionRepository->getAllWithCounts();
         $maps = $this->repository->getFilteredWithCounts($festivalEditionId, $status);
 
-        $timetables = Timetable::query()
-            ->with('festivalEdition')
-            ->orderByDesc('target_date')
-            ->orderBy('id')
-            ->get();
-
         return [
             'visitorMaps' => $maps,
             'editions' => $editions,
-            'timetables' => $timetables,
             'selectedEditionId' => $festivalEditionId,
             'selectedStatus' => $status,
             'statuses' => VisitorMapStatus::cases(),
@@ -62,18 +52,15 @@ class VisitorMapService
     }
 
     /**
-     * 来場者マップを新規作成（参照元日程指定時は白地図位置・会場配置を取り込み）
+     * 来場者マップを新規作成（初期データ取込有効時は開催年次のブース・設備マスター／白地図を取り込み）
      *
      * @param  array<string, mixed>  $data
      */
     public function createMap(array $data, ?User $creator = null): VisitorMap
     {
         return DB::transaction(function () use ($data, $creator): VisitorMap {
-            $sourceTimetableId = ! empty($data['source_timetable_id']) ? (int) $data['source_timetable_id'] : null;
-
             $map = $this->repository->createMap([
                 'festival_edition_id' => (int) $data['festival_edition_id'],
-                'source_timetable_id' => $sourceTimetableId,
                 'title' => (string) $data['title'],
                 'subtitle' => $data['subtitle'] ?? '2026年10月11日(日)・12日(月・祝) 11:00〜17:00（通行止め 10:00〜18:00）',
                 'status' => $data['status'] ?? VisitorMapStatus::Draft->value,
@@ -90,13 +77,8 @@ class VisitorMapService
                 'created_by' => $creator?->id,
             ]);
 
-            if ($sourceTimetableId !== null) {
-                $timetable = Timetable::find($sourceTimetableId);
-                if ($timetable instanceof Timetable) {
-                    $this->syncService->initialPopulateFromTimetable($map, $timetable);
-                } else {
-                    $this->syncService->ensureDefaultCategories($map);
-                }
+            if (! empty($data['populate_from_masters'])) {
+                $this->syncService->initialPopulateFromEdition($map);
             } else {
                 $this->syncService->ensureDefaultCategories($map);
             }
@@ -124,10 +106,6 @@ class VisitorMapService
             'footer_note' => array_key_exists('footer_note', $data) ? $data['footer_note'] : $visitorMap->footer_note,
             'credit_text' => array_key_exists('credit_text', $data) ? $data['credit_text'] : $visitorMap->credit_text,
         ];
-
-        if (array_key_exists('source_timetable_id', $data)) {
-            $payload['source_timetable_id'] = ! empty($data['source_timetable_id']) ? (int) $data['source_timetable_id'] : null;
-        }
 
         return $this->repository->updateMap($visitorMap, $payload);
     }

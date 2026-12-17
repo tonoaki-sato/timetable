@@ -8,7 +8,6 @@ use App\Enums\VisitorMap\VisitorMapSection;
 use App\Http\Requests\VisitorMap\AutoAlignVisitorMapRequest;
 use App\Http\Requests\VisitorMap\RestoreVisitorMapPositionsRequest;
 use App\Http\Requests\VisitorMap\SyncVisitorMapRequest;
-use App\Models\Timetable;
 use App\Models\VisitorMap;
 use App\Repositories\Contracts\VisitorMapRepositoryInterface;
 use App\Services\VisitorMap\VisitorMapPinLayoutResolver;
@@ -43,19 +42,7 @@ class VisitorMapEditorApiController extends Controller
     {
         $this->authorize('update', $visitorMap);
 
-        $timetableId = $request->filled('timetable_id')
-            ? (int) $request->input('timetable_id')
-            : $visitorMap->source_timetable_id;
-
-        $timetable = $timetableId ? Timetable::find($timetableId) : null;
-        if (! $timetable instanceof Timetable) {
-            return response()->json([
-                'success' => false,
-                'message' => '参照元の運行日程が指定されていません。',
-            ], 422);
-        }
-
-        $diff = $this->syncService->previewDiff($visitorMap, $timetable);
+        $diff = $this->syncService->previewDiff($visitorMap);
 
         return response()->json([
             'success' => true,
@@ -71,21 +58,9 @@ class VisitorMapEditorApiController extends Controller
         $this->authorize('update', $visitorMap);
 
         $validated = $request->validated();
-        $timetableId = ! empty($validated['timetable_id'])
-            ? (int) $validated['timetable_id']
-            : $visitorMap->source_timetable_id;
-
-        $timetable = $timetableId ? Timetable::find($timetableId) : null;
-        if (! $timetable instanceof Timetable) {
-            return response()->json([
-                'success' => false,
-                'message' => '参照元の運行日程が指定されていません。',
-            ], 422);
-        }
 
         $appliedCount = $action->execute(
             visitorMap: $visitorMap,
-            timetable: $timetable,
             selectedKeys: $validated['selected_keys'] ?? null,
             protectManualEdits: array_key_exists('protect_manual_edits', $validated) ? (bool) $validated['protect_manual_edits'] : true,
             syncFacilities: array_key_exists('sync_facilities', $validated) ? (bool) $validated['sync_facilities'] : true,

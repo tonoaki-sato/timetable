@@ -5,8 +5,8 @@ namespace Tests\Feature;
 use App\Enums\BoothFacilityCategory;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
+use App\Models\FestivalEdition;
 use App\Models\Location;
-use App\Models\Timetable;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -81,9 +81,9 @@ class AreaMasterTest extends TestCase
         $this->assertSame(20, $area1->fresh()->display_order);
 
         // 使用中は削除不可
-        $timetable = Timetable::factory()->create();
+        $edition = FestivalEdition::factory()->create();
         BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $area1->id,
             'code' => 'KC-01',
             'category' => BoothFacilityCategory::CorporateBooth,

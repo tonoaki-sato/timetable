@@ -38,6 +38,7 @@ class VendorPresenter
                 'area' => $booth->area?->name ?? '通り',
                 'category_label' => $categoryLabel,
                 'category_badge' => $categoryBadge,
+                'participation_day_label' => $booth->presenter()->participationDayLabel(),
                 'type_label' => $typeLabel,
                 'notes' => $booth->notes ?? '',
             ];

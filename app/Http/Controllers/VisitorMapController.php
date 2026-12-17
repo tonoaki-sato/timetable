@@ -8,7 +8,6 @@ use App\DTOs\VisitorMap\VisitorMapEditorDataDTO;
 use App\Http\Requests\VisitorMap\StoreVisitorMapRequest;
 use App\Http\Requests\VisitorMap\UpdateVisitorBaseMapRequest;
 use App\Http\Requests\VisitorMap\UpdateVisitorMapRequest;
-use App\Models\Timetable;
 use App\Models\VisitorMap;
 use App\Repositories\Contracts\VisitorMapRepositoryInterface;
 use App\Services\VisitorMap\VisitorMapPrintLayoutCalculator;
@@ -135,15 +134,10 @@ class VisitorMapController extends Controller
         $this->authorize('view', $visitorMap);
 
         $loaded = $this->repository->loadEditorAggregate($visitorMap);
-        $timetables = Timetable::query()
-            ->where('festival_edition_id', $loaded->festival_edition_id)
-            ->orderBy('target_date')
-            ->get();
 
         return view('visitor_maps.editor', [
             'visitorMap' => $loaded,
             'editorData' => VisitorMapEditorDataDTO::fromModel($loaded)->toArray(),
-            'timetables' => $timetables,
         ]);
     }
 

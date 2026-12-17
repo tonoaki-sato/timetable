@@ -8,6 +8,7 @@ use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaRentalItemRole;
+use App\Enums\ParticipationDay;
 use App\Enums\WorkspaceMode;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
@@ -248,13 +249,14 @@ class EquipmentRequirementSummaryTest extends TestCase
 
         // Day1: ござ市連動ブース（直接DBに紐付けても非ござ市集計から除外されること）
         $gozaBoothDay1 = BoothFacilityMaster::create([
-            'timetable_id' => $this->day1->id,
+            'festival_edition_id' => $this->edition2026->id,
             'area_id' => $area->id,
             'code' => 'GZ-01',
             'vendor_id' => $vendor->id,
             'name' => 'ござ市連動コマ',
             'booth_type' => BoothType::Tent->value,
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
+            'participation_days' => ParticipationDay::Day1->value,
         ]);
         $gozaBoothDay1->gozaBoothAssignment()->create([
             'goza_application_id' => $approvedApp->id,
@@ -267,26 +269,28 @@ class EquipmentRequirementSummaryTest extends TestCase
             'notes' => 'ござ市ブースは集計対象外',
         ]);
 
-        // Day1: 非ござ市設備 HQ-01（テント4, 長机6, コーン2）
+        // Day1: 非ござ市設備 HQ-01（テント4, 長机6）
         $hqDay1 = BoothFacilityMaster::create([
-            'timetable_id' => $this->day1->id,
+            'festival_edition_id' => $this->edition2026->id,
             'area_id' => $area->id,
             'code' => 'HQ-01',
             'name' => '実行委員会本部',
             'category' => BoothFacilityCategory::Headquarters->value,
             'booth_type' => BoothType::Tent->value,
+            'participation_days' => ParticipationDay::Day1->value,
         ]);
         BoothFacilityMasterEquipment::create(['booth_facility_master_id' => $hqDay1->id, 'equipment_id' => $this->pipeTent->id, 'quantity' => 4, 'notes' => '本部2基＋救護2基']);
         BoothFacilityMasterEquipment::create(['booth_facility_master_id' => $hqDay1->id, 'equipment_id' => $this->foldingTable->id, 'quantity' => 6]);
 
         // Day2: 非ござ市設備 HQ-02（テント1, 長机1）
         $hqDay2 = BoothFacilityMaster::create([
-            'timetable_id' => $this->day2->id,
+            'festival_edition_id' => $this->edition2026->id,
             'area_id' => $area->id,
             'code' => 'HQ-02',
             'name' => '2日目本部縮小',
             'category' => BoothFacilityCategory::Headquarters->value,
             'booth_type' => BoothType::Tent->value,
+            'participation_days' => ParticipationDay::Day2->value,
         ]);
         BoothFacilityMasterEquipment::create(['booth_facility_master_id' => $hqDay2->id, 'equipment_id' => $this->pipeTent->id, 'quantity' => 1]);
         BoothFacilityMasterEquipment::create(['booth_facility_master_id' => $hqDay2->id, 'equipment_id' => $this->foldingTable->id, 'quantity' => 1]);
@@ -619,5 +623,52 @@ class EquipmentRequirementSummaryTest extends TestCase
         $this->post(route('equipments.requirements.bulk-save'))->assertRedirect(route('login'));
         $this->post(route('equipments.requirements.sync-auto'))->assertRedirect(route('login'));
         $this->post(route('equipments.requirements.clone-edition'))->assertRedirect(route('login'));
+    }
+
+    public function test_booth_peak_aggregation_handles_day1_day2_and_both_participation_schedules(): void
+    {
+        $area = Area::firstOrFail();
+
+        // 両日参加の共通救護所 FA-BOTH に長机 1 脚を追加 => Day1: 6+1=7, Day2: 1+1=2 => ピーク7
+        $faBoth = BoothFacilityMaster::create([
+            'festival_edition_id' => $this->edition2026->id,
+            'area_id' => $area->id,
+            'code' => 'FA-BOTH',
+            'name' => '両日救護所',
+            'category' => BoothFacilityCategory::FirstAid->value,
+            'participation_days' => ParticipationDay::Both->value,
+        ]);
+        BoothFacilityMasterEquipment::create([
+            'booth_facility_master_id' => $faBoth->id,
+            'equipment_id' => $this->foldingTable->id,
+            'quantity' => 1,
+        ]);
+
+        // 2日目限定の設備 HQ-DAY2-EX にパイプテント 5 基 => Day1: 4, Day2: 1+5=6 => ピーク6
+        $hqDay2Extra = BoothFacilityMaster::create([
+            'festival_edition_id' => $this->edition2026->id,
+            'area_id' => $area->id,
+            'code' => 'HQ-DAY2-EX',
+            'name' => '2日目追加テント',
+            'category' => BoothFacilityCategory::Headquarters->value,
+            'participation_days' => ParticipationDay::Day2->value,
+        ]);
+        BoothFacilityMasterEquipment::create([
+            'booth_facility_master_id' => $hqDay2Extra->id,
+            'equipment_id' => $this->pipeTent->id,
+            'quantity' => 5,
+        ]);
+
+        $service = app(EquipmentRequirementAggregationService::class);
+        $result = $service->aggregateForEdition($this->edition2026);
+        $all = collect(array_merge($result['committee_items'], $result['rental_items'], $result['personal_items']))
+            ->keyBy('equipmentId');
+
+        $tableDto = $all->get($this->foldingTable->id);
+        $this->assertSame(7, $tableDto->boothPeakQuantity);
+        $this->assertSame(10, $tableDto->autoRequiredQuantity); // ござ市3 + ピーク7
+
+        $tentDto = $all->get($this->pipeTent->id);
+        $this->assertSame(6, $tentDto->boothPeakQuantity);
     }
 }

@@ -14,7 +14,6 @@ return new class extends Migration
         Schema::create('visitor_maps', function (Blueprint $table) {
             $table->id();
             $table->foreignId('festival_edition_id')->constrained('festival_editions')->cascadeOnDelete();
-            $table->foreignId('source_timetable_id')->nullable()->constrained('timetables')->nullOnDelete();
             $table->string('title', 120);
             $table->string('subtitle', 200)->nullable();
             $table->string('status', 20)->default('draft');

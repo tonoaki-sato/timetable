@@ -786,10 +786,10 @@ class EquipmentManagementTest extends TestCase
 
         // 2. ブース・設備マスターで使用中（booth_facility_master_equipments）
         $layoutEq = Equipment::factory()->rental()->create(['name' => '現場配置使用中資材']);
-        $timetable = Timetable::factory()->create();
+        $edition = FestivalEdition::factory()->create();
         $area = Area::create(['name' => '検証エリア', 'display_order' => 1, 'is_active' => true]);
         $item = BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
             'code' => 'HQ-01',
             'name' => '本部',

@@ -9,8 +9,8 @@ readonly class VisitorMapSyncDiffDTO
      * @param  list<array<string, mixed>>  $facilityItems
      */
     public function __construct(
-        public int $sourceTimetableId,
-        public string $sourceTimetableName,
+        public int $festivalEditionId,
+        public string $festivalEditionName,
         public array $items,
         public array $facilityItems,
         public int $addedCount,
@@ -25,8 +25,8 @@ readonly class VisitorMapSyncDiffDTO
     public function toArray(): array
     {
         return [
-            'source_timetable_id' => $this->sourceTimetableId,
-            'source_timetable_name' => $this->sourceTimetableName,
+            'festival_edition_id' => $this->festivalEditionId,
+            'festival_edition_name' => $this->festivalEditionName,
             'items' => $this->items,
             'facility_items' => $this->facilityItems,
             'summary' => [

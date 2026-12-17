@@ -217,7 +217,7 @@
                 <input type="hidden" name="_method" id="form-visitor-map-method" value="POST">
 
                 <div class="p-5 space-y-3.5">
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                         <div>
                             <label for="field-festival-edition-id" class="block text-[11px] font-bold text-slate-700 mb-1">
                                 開催回次 <span class="text-red-500">*</span>
@@ -231,17 +231,13 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div>
-                            <label for="field-source-timetable-id" class="block text-[11px] font-bold text-slate-700 mb-1">初期データ参照元の運行日程（任意）</label>
-                            <select name="source_timetable_id" id="field-source-timetable-id"
-                                class="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition cursor-pointer">
-                                <option value="">参照なし（空マップから作成）</option>
-                                @foreach($timetables as $tt)
-                                    <option value="{{ $tt->id }}">
-                                        {{ $tt->festivalEdition?->name }} - {{ $tt->name }} ({{ $tt->target_date?->format('Y-m-d') }})
-                                    </option>
-                                @endforeach
-                            </select>
+                        <div id="field-populate-masters-group" class="pb-0.5">
+                            <label for="field-populate-from-masters" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-indigo-50/70 border border-indigo-200 text-[11px] font-bold text-indigo-900 cursor-pointer">
+                                <input type="hidden" name="populate_from_masters" value="0">
+                                <input type="checkbox" name="populate_from_masters" id="field-populate-from-masters" value="1" checked
+                                    class="h-3.5 w-3.5 rounded border border-indigo-400 accent-indigo-600 cursor-pointer">
+                                <span>ブース・設備マスター／白地図から初期スポットを取込</span>
+                            </label>
                         </div>
                     </div>
 

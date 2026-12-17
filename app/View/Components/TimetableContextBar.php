@@ -22,7 +22,6 @@ class TimetableContextBar extends Component
             in_array($this->active, ['matrix', 'show'], true) => 'matrix',
             in_array($this->active, ['lanes', 'tasks'], true) => 'tasks',
             $this->active === 'assignments' => 'assignments',
-            $this->active === 'booth-facility-masters' => 'booth-facility-masters',
             in_array($this->active, ['goza-checkin', 'goza-setup-patrol', 'goza-incidents'], true) => 'goza',
             default => 'matrix',
         };
@@ -50,9 +49,6 @@ class TimetableContextBar extends Component
             ],
             'assignments' => [
                 ['key' => 'assignments', 'label' => '班別配置・応援派遣', 'icon' => '🧑‍🤝‍🧑', 'url' => route('timetables.assignments', $this->timetable)],
-            ],
-            'booth-facility-masters' => [
-                ['key' => 'booth-facility-masters', 'label' => 'ブース・設備マスター', 'icon' => '🗂️', 'url' => route('timetables.booth-facility-masters.index', $this->timetable)],
             ],
             'goza' => [
                 ['key' => 'goza-checkin', 'label' => '当日受付・集金', 'icon' => '🧾', 'url' => route('timetables.goza.checkin.index', $this->timetable)],

@@ -18,7 +18,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'festival_edition_id',
-    'source_timetable_id',
     'title',
     'subtitle',
     'status',
@@ -59,7 +58,6 @@ class VisitorMap extends Model
     {
         return [
             'festival_edition_id' => 'integer',
-            'source_timetable_id' => 'integer',
             'status' => VisitorMapStatus::class,
             'layout_template' => VisitorMapLayoutTemplate::class,
             'paper_size' => VisitorMapPaperSize::class,
@@ -73,11 +71,6 @@ class VisitorMap extends Model
     public function festivalEdition(): BelongsTo
     {
         return $this->belongsTo(FestivalEdition::class, 'festival_edition_id');
-    }
-
-    public function sourceTimetable(): BelongsTo
-    {
-        return $this->belongsTo(Timetable::class, 'source_timetable_id');
     }
 
     public function creator(): BelongsTo

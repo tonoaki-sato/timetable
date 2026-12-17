@@ -28,7 +28,7 @@ export function createBoothEditorContext(appEl) {
 
         // 左ペイン（マスター参照パレット & 衛生チェック）
         paletteCountBadge: document.getElementById('palette-count-badge'),
-        paletteTimetableFilter: document.getElementById('master-palette-timetable-filter'),
+        paletteParticipationFilter: document.getElementById('master-palette-participation-filter'),
         paletteSearch: document.getElementById('master-palette-search'),
         paletteStatusTabs: document.querySelectorAll('#palette-status-tabs .palette-tab-btn'),
         paletteList: document.getElementById('master-palette-list'),
@@ -45,7 +45,7 @@ export function createBoothEditorContext(appEl) {
         inspMasterCode: document.getElementById('inspector-master-code'),
         inspMasterCategory: document.getElementById('inspector-master-category'),
         inspMasterName: document.getElementById('inspector-master-name'),
-        inspMasterTimetable: document.getElementById('inspector-master-timetable'),
+        inspMasterParticipationDay: document.getElementById('inspector-master-participation-day'),
         inspMasterArea: document.getElementById('inspector-master-area'),
         inspMasterEditLink: document.getElementById('inspector-master-edit-link'),
         inspGozaBox: document.getElementById('inspector-goza-box'),

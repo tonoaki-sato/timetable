@@ -23,7 +23,7 @@ class AreaPresenter
      *     display_order: int,
      *     is_active: bool,
      *     booth_facility_masters_count: int,
-     *     timetables_count: int,
+     *     festival_editions_count: int,
      *     update_url: string,
      *     destroy_url: string
      * }
@@ -40,7 +40,7 @@ class AreaPresenter
             'display_order' => (int) $this->area->display_order,
             'is_active' => (bool) $this->area->is_active,
             'booth_facility_masters_count' => (int) ($this->area->booth_facility_masters_count ?? $this->area->boothFacilityMasters()->count()),
-            'timetables_count' => (int) ($this->area->timetables_count ?? $this->area->boothFacilityMasters()->distinct()->count('timetable_id')),
+            'festival_editions_count' => (int) ($this->area->festival_editions_count ?? $this->area->boothFacilityMasters()->distinct()->count('festival_edition_id')),
             'update_url' => route('areas.update', $this->area),
             'destroy_url' => route('areas.destroy', $this->area),
         ];

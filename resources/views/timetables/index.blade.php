@@ -203,7 +203,7 @@
                                                         <div class="px-2 py-1 text-[10px] font-bold text-emerald-700 uppercase tracking-wider bg-emerald-50 rounded-lg">
                                                             🗂️ マスター・図面
                                                         </div>
-                                                        <a href="{{ route('timetables.booth-facility-masters.index', $timetable) }}"
+                                                        <a href="{{ route('booth-facility-masters.index', array_filter(['festival_edition_id' => $timetable->festival_edition_id])) }}"
                                                             class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
                                                             <span>🗂️</span>
                                                             <span class="font-medium truncate">ブース・設備マスター</span>

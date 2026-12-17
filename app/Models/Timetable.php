@@ -14,7 +14,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 #[Fillable([
     'festival_edition_id',
@@ -216,16 +215,6 @@ class Timetable extends Model
     }
 
     /**
-     * ブース・設備マスター（主台帳）一覧
-     *
-     * @return HasMany<BoothFacilityMaster, $this>
-     */
-    public function boothFacilityMasters(): HasMany
-    {
-        return $this->hasMany(BoothFacilityMaster::class, 'timetable_id')->orderBy('code', 'asc');
-    }
-
-    /**
      * 運行完了状態かどうか
      */
     public function isCompleted(?Carbon $now = null): bool
@@ -311,26 +300,32 @@ class Timetable extends Model
     }
 
     /**
-     * 運行情報に紐づく会場図面上の配置一覧（ブース・設備マスター経由）
-     *
-     * @return HasManyThrough<SiteMapPlacement, BoothFacilityMaster, $this>
-     */
-    public function placements(): HasManyThrough
-    {
-        return $this->hasManyThrough(
-            SiteMapPlacement::class,
-            BoothFacilityMaster::class,
-            'timetable_id',
-            'booth_facility_master_id'
-        );
-    }
-
-    /**
      * 所属する開催回次とのリレーション
      */
     public function festivalEdition(): BelongsTo
     {
         return $this->belongsTo(FestivalEdition::class, 'festival_edition_id');
+    }
+
+    /**
+     * 所属開催回次における開催日番号（1=1日目, 2=2日目）を解決
+     */
+    public function resolveEditionDayNumber(): ?int
+    {
+        if ($this->festival_edition_id === null) {
+            return null;
+        }
+
+        $orderedIds = self::query()
+            ->where('festival_edition_id', $this->festival_edition_id)
+            ->orderBy('target_date')
+            ->orderBy('id')
+            ->pluck('id')
+            ->all();
+
+        $index = array_search((int) $this->id, array_map('intval', $orderedIds), true);
+
+        return $index === false ? null : ($index + 1);
     }
 
     /**

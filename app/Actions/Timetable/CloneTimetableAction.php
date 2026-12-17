@@ -2,7 +2,6 @@
 
 namespace App\Actions\Timetable;
 
-use App\Actions\Timetable\Cloners\TimetableBoothFacilityCloner;
 use App\Actions\Timetable\Cloners\TimetableLaneTaskCloner;
 use App\DTOs\Timetable\CloneTimetableOptionsDTO;
 use App\Models\Timetable;
@@ -15,7 +14,6 @@ class CloneTimetableAction
     public function __construct(
         protected TimetableRepositoryInterface $timetableRepository,
         protected TimetableLaneTaskCloner $laneTaskCloner,
-        protected TimetableBoothFacilityCloner $boothFacilityCloner,
     ) {}
 
     /**
@@ -26,9 +24,7 @@ class CloneTimetableAction
      *     timetable: Timetable,
      *     counts: array{
      *         lanes: int,
-     *         tasks: int,
-     *         booth_facility_masters: int,
-     *         placements: int
+     *         tasks: int
      *     }
      * }
      */
@@ -67,22 +63,11 @@ class CloneTimetableAction
                 }
             }
 
-            $boothFacilityMastersCount = 0;
-            $placementsCount = 0;
-            if ($options->copyBoothFacilityMasters) {
-                [$boothFacilityMastersCount, $placementsCount] = $this->boothFacilityCloner->cloneBoothFacilityMastersAndMaps(
-                    $source,
-                    $newTimetable
-                );
-            }
-
             return [
                 'timetable' => $newTimetable,
                 'counts' => [
                     'lanes' => $lanesCount,
                     'tasks' => $tasksCount,
-                    'booth_facility_masters' => $boothFacilityMastersCount,
-                    'placements' => $placementsCount,
                 ],
             ];
         });

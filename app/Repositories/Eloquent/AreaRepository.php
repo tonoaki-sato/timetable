@@ -4,7 +4,7 @@ namespace App\Repositories\Eloquent;
 
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
-use App\Models\Timetable;
+use App\Models\FestivalEdition;
 use App\Repositories\Contracts\AreaRepositoryInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -20,8 +20,8 @@ class AreaRepository implements AreaRepositoryInterface
             ->with(['location.type'])
             ->withCount(['boothFacilityMasters'])
             ->addSelect([
-                'timetables_count' => BoothFacilityMaster::query()
-                    ->selectRaw('COUNT(DISTINCT timetable_id)')
+                'festival_editions_count' => BoothFacilityMaster::query()
+                    ->selectRaw('COUNT(DISTINCT festival_edition_id)')
                     ->whereColumn('booth_facility_masters.area_id', 'areas.id'),
             ])
             ->ordered()
@@ -35,16 +35,16 @@ class AreaRepository implements AreaRepositoryInterface
     }
 
     #[Override]
-    public function getForTimetable(Timetable $timetable, bool $withScopedMasters = false): Collection
+    public function getForFestivalEdition(FestivalEdition $edition, bool $withScopedMasters = false): Collection
     {
         $query = Area::query()
-            ->where(function (Builder $q) use ($timetable): void {
+            ->where(function (Builder $q) use ($edition): void {
                 $q->where('is_active', true)
-                    ->orWhereExists(function ($sub) use ($timetable): void {
+                    ->orWhereExists(function ($sub) use ($edition): void {
                         $sub->selectRaw('1')
                             ->from('booth_facility_masters')
                             ->whereColumn('booth_facility_masters.area_id', 'areas.id')
-                            ->where('booth_facility_masters.timetable_id', $timetable->id);
+                            ->where('booth_facility_masters.festival_edition_id', $edition->id);
                     });
             })
             ->ordered();
@@ -52,8 +52,8 @@ class AreaRepository implements AreaRepositoryInterface
         if ($withScopedMasters) {
             $query->with([
                 'location',
-                'boothFacilityMasters' => function ($q) use ($timetable): void {
-                    $q->where('timetable_id', $timetable->id)
+                'boothFacilityMasters' => function ($q) use ($edition): void {
+                    $q->where('festival_edition_id', $edition->id)
                         ->with('vendor')
                         ->orderBy('code', 'asc');
                 },

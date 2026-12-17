@@ -46,6 +46,7 @@ class GozaCheckinService
     public function getReceptionData(Timetable $timetable): array
     {
         $editionId = $timetable->festival_edition_id ?? FestivalEdition::orderedDesc()->value('id');
+        $dayNumber = $timetable->resolveEditionDayNumber();
         $bagPrices = $this->getCurrentBagPrices();
 
         if (! $editionId) {
@@ -70,8 +71,11 @@ class GozaCheckinService
                     ]);
                 },
                 'dayCheckins.timetable',
-                'boothFacilityMasters' => function ($mq) use ($timetable): void {
-                    $mq->where('timetable_id', $timetable->id)->with(['area'])->orderBy('code');
+                'boothFacilityMasters' => function ($mq) use ($editionId, $dayNumber): void {
+                    $mq->where('festival_edition_id', $editionId)
+                        ->forParticipationDayNumber($dayNumber)
+                        ->with(['area'])
+                        ->orderBy('code');
                 },
             ])
             ->orderBy('application_code')
@@ -415,13 +419,19 @@ class GozaCheckinService
      */
     public function getSetupPatrolData(Timetable $timetable): array
     {
-        $boothItems = BoothFacilityMaster::query()
-            ->where('timetable_id', $timetable->id)
-            ->whereIn('category', BoothFacilityCategory::boothValues())
-            ->whereHas('gozaBoothAssignment')
-            ->with(['area', 'vendor', 'gozaBoothAssignment.gozaApplication'])
-            ->orderBy('code')
-            ->get();
+        $editionId = $timetable->festival_edition_id ?? FestivalEdition::orderedDesc()->value('id');
+        $dayNumber = $timetable->resolveEditionDayNumber();
+
+        $boothItems = $editionId
+            ? BoothFacilityMaster::query()
+                ->where('festival_edition_id', $editionId)
+                ->forParticipationDayNumber($dayNumber)
+                ->whereIn('category', BoothFacilityCategory::boothValues())
+                ->whereHas('gozaBoothAssignment')
+                ->with(['area', 'vendor', 'gozaBoothAssignment.gozaApplication'])
+                ->orderBy('code')
+                ->get()
+            : collect();
 
         $appIds = $boothItems
             ->map(static fn (BoothFacilityMaster $m): ?int => $m->gozaBoothAssignment?->goza_application_id)

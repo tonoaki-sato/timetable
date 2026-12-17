@@ -10,7 +10,6 @@ use App\Enums\VisitorMap\VisitorFacilityKind;
 use App\Enums\VisitorMap\VisitorMapSection;
 use App\Models\BoothFacilityMaster;
 use App\Models\SiteMapPlacement;
-use App\Models\Timetable;
 use App\Models\VisitorMap;
 use App\Models\VisitorMapCategory;
 use App\Models\VisitorMapFacility;
@@ -77,13 +76,13 @@ class VisitorMapSyncService
     }
 
     /**
-     * 指定運行日程の会場配置・白地図データから初回スポット＆施設を生成
+     * 指定開催年次の会場配置・白地図データから初回スポット＆施設を生成
      */
-    public function initialPopulateFromTimetable(VisitorMap $visitorMap, Timetable $timetable): void
+    public function initialPopulateFromEdition(VisitorMap $visitorMap): void
     {
-        DB::transaction(function () use ($visitorMap, $timetable): void {
+        DB::transaction(function () use ($visitorMap): void {
             $categories = $this->ensureDefaultCategories($visitorMap);
-            $extracted = $this->extractExpectedEntries($timetable, $categories);
+            $extracted = $this->extractExpectedEntries($visitorMap, $categories);
 
             $pinNumber = 1;
             $order = 10;
@@ -130,10 +129,11 @@ class VisitorMapSyncService
     /**
      * 会場配置・白地図と現在の来場者マップの差分を算出（プレビュー用）
      */
-    public function previewDiff(VisitorMap $visitorMap, Timetable $timetable): VisitorMapSyncDiffDTO
+    public function previewDiff(VisitorMap $visitorMap): VisitorMapSyncDiffDTO
     {
+        $visitorMap->loadMissing('festivalEdition');
         $categories = $this->ensureDefaultCategories($visitorMap);
-        $extracted = $this->extractExpectedEntries($timetable, $categories);
+        $extracted = $this->extractExpectedEntries($visitorMap, $categories);
         $existingSpots = $visitorMap->spots()->get();
         $existingByMasterId = $existingSpots->whereNotNull('booth_facility_master_id')->keyBy('booth_facility_master_id');
 
@@ -240,8 +240,8 @@ class VisitorMapSyncService
         }
 
         return new VisitorMapSyncDiffDTO(
-            sourceTimetableId: $timetable->id,
-            sourceTimetableName: $timetable->name,
+            festivalEditionId: (int) $visitorMap->festival_edition_id,
+            festivalEditionName: (string) ($visitorMap->festivalEdition?->name ?? '開催回次'),
             items: $diffItems,
             facilityItems: array_map(static function (array $f): array {
                 return [
@@ -270,15 +270,14 @@ class VisitorMapSyncService
      */
     public function applyDiff(
         VisitorMap $visitorMap,
-        Timetable $timetable,
         ?array $selectedKeys = null,
         bool $protectManualEdits = true,
         bool $syncFacilities = true,
     ): int {
-        $diff = $this->previewDiff($visitorMap, $timetable);
+        $diff = $this->previewDiff($visitorMap);
         $appliedCount = 0;
 
-        DB::transaction(function () use ($visitorMap, $timetable, $diff, $selectedKeys, $protectManualEdits, $syncFacilities, &$appliedCount): void {
+        DB::transaction(function () use ($visitorMap, $diff, $selectedKeys, $protectManualEdits, $syncFacilities, &$appliedCount): void {
             $nextPin = $this->repository->getNextPinNumber($visitorMap);
 
             foreach ($diff->items as $item) {
@@ -377,26 +376,22 @@ class VisitorMapSyncService
                 }
             }
 
-            if ($visitorMap->source_timetable_id !== $timetable->id) {
-                $this->repository->updateMap($visitorMap, ['source_timetable_id' => $timetable->id]);
-            }
         });
 
         return $appliedCount;
     }
 
     /**
-     * Timetable から来場者マップ掲載対象のスポット（隣接コマ統合・飛び地分離）・施設（水道・控室除外）を抽出
+     * 開催年次から来場者マップ掲載対象のスポット（隣接コマ統合・飛び地分離）・施設（水道・控室除外）を抽出
      *
      * @param  Collection<string, VisitorMapCategory>  $categories
      * @return array{spots: list<array<string, mixed>>, facilities: list<array<string, mixed>>}
      */
-    protected function extractExpectedEntries(Timetable $timetable, Collection $categories): array
+    protected function extractExpectedEntries(VisitorMap $visitorMap, Collection $categories): array
     {
-        $items = $this->masterRepository->getForTimetable($timetable);
-        $boothSiteMap = $timetable->festival_edition_id !== null
-            ? $this->siteMapRepository->findLatestForEditionAndType((int) $timetable->festival_edition_id, SiteMapType::BoothFacility)
-            : null;
+        $editionId = (int) $visitorMap->festival_edition_id;
+        $items = $this->masterRepository->getForFestivalEdition($editionId);
+        $boothSiteMap = $this->siteMapRepository->findLatestForEditionAndType($editionId, SiteMapType::BoothFacility);
         $allPlacements = $boothSiteMap !== null
             ? $this->placementRepository->getForSiteMap($boothSiteMap)
             : new Collection;

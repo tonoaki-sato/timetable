@@ -245,7 +245,7 @@ class OperationsDashboardTest extends TestCase
         $location = Location::factory()->create();
         $area = Area::factory()->forLocation($location)->create(['name' => '北側通り']);
         $master = BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
             'code' => 'B99',
             'name' => 'たこ焼き道楽ブース',

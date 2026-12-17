@@ -17,7 +17,7 @@ class SiteMapPlacementRepository implements SiteMapPlacementRepositoryInterface
         'siteMap',
         'boothFacilityMaster.area',
         'boothFacilityMaster.vendor',
-        'boothFacilityMaster.timetable',
+        'boothFacilityMaster.festivalEdition',
         'boothFacilityMaster.gozaBoothAssignment.gozaApplication.equipments.rentalItem.equipment',
     ];
 

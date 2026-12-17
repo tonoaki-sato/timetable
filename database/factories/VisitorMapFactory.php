@@ -25,7 +25,6 @@ class VisitorMapFactory extends Factory
     {
         return [
             'festival_edition_id' => FestivalEdition::factory(),
-            'source_timetable_id' => null,
             'title' => $this->faker->words(3, true).' ガイドマップ',
             'subtitle' => '2026年10月11日(日)・12日(月・祝) 11:00〜17:00（通行止め 10:00〜18:00）',
             'status' => VisitorMapStatus::Draft,

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\BoothFacilityCategory;
+use App\Enums\ParticipationDay;
 use App\Enums\SiteMapShape;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
@@ -317,11 +318,12 @@ class ContentSecurityPolicyTest extends TestCase
             'timetable_id' => $timetable->id,
         ]);
         $boothMaster = BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
             'code' => 'A01',
             'name' => 'CSP検証ブース',
             'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
+            'participation_days' => ParticipationDay::Day1->value,
             'booth_type' => 'tent',
             'vendor_id' => $vendor->id,
         ]);
@@ -330,11 +332,12 @@ class ContentSecurityPolicyTest extends TestCase
             'booth_units' => 1.0,
         ]);
         $facilityMaster = BoothFacilityMaster::create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
             'code' => 'HQ-01',
             'name' => 'CSP本部設備',
             'category' => BoothFacilityCategory::Headquarters->value,
+            'participation_days' => ParticipationDay::Both->value,
             'booth_type' => 'tent',
         ]);
         BoothFacilityMasterEquipment::create([
@@ -377,7 +380,7 @@ class ContentSecurityPolicyTest extends TestCase
             route('locations.index'),
             route('site-base-maps.index'),
             route('areas.index'),
-            route('timetables.booth-facility-masters.index', $timetable),
+            route('booth-facility-masters.index', ['festival_edition_id' => $edition->id]),
             route('logistics.index', ['festival_edition_id' => $edition->id]),
             route('logistics.timeline', ['festival_edition_id' => $edition->id]),
             route('logistics.lookup', ['festival_edition_id' => $edition->id]),

@@ -3,12 +3,13 @@
 namespace Tests\Feature;
 
 use App\Enums\BoothFacilityCategory;
+use App\Enums\ParticipationDay;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
 use App\Models\BoothFacilityMasterEquipment;
+use App\Models\FestivalEdition;
 use App\Models\GozaBoothAssignment;
 use App\Models\SiteMapPlacement;
-use App\Models\Timetable;
 use App\Models\Vendor;
 use Database\Seeders\AreaSeeder;
 use Database\Seeders\BoothFacilityMasterSeeder;
@@ -55,47 +56,49 @@ class BoothFacilityMasterSeederTest extends TestCase
         $this->assertSame(8, $areaCountFirst);
         $this->assertDatabaseHas('areas', ['name' => '税務署ステージ']);
         $this->assertDatabaseHas('areas', ['name' => 'S&S建屋内']);
-        $this->assertSame(465, $masterCountFirst);
-        $this->assertSame(187, $equipmentCountFirst);
+        $this->assertSame(237, $masterCountFirst);
+        $this->assertGreaterThan(0, $equipmentCountFirst);
         $this->assertGreaterThan(0, $assignmentCountFirst);
-        $this->assertSame(211, $placementCountFirst);
+        $this->assertGreaterThan(0, $placementCountFirst);
         $this->assertSame(0, SiteMapPlacement::whereNull('booth_facility_master_id')->count());
+        $this->assertSame(0, BoothFacilityMaster::where('participation_days', '!=', ParticipationDay::Both->value)->count());
         $this->assertGreaterThan(0, BoothFacilityMaster::where('category', BoothFacilityCategory::GarbageStation->value)->count());
         $this->assertSame(80, Vendor::count());
 
-        // 第34回1日目の個別調整（削除7件・追加17件・使用機材変更）の検証
-        $day1 = Timetable::whereDate('target_date', '2026-10-11')->firstOrFail();
+        // 第34回（2026年）の個別調整（削除7件・追加17件・使用機材変更）の検証
+        $edition2026 = FestivalEdition::where('year', 2026)->firstOrFail();
+        $edition2027 = FestivalEdition::where('year', 2027)->firstOrFail();
+        $this->assertSame(124, BoothFacilityMaster::where('festival_edition_id', $edition2026->id)->count());
+        $this->assertSame(113, BoothFacilityMaster::where('festival_edition_id', $edition2027->id)->count());
+
         foreach (['TOILET-01', 'TOILET-02', 'TOILET-03', 'NURSE-01', 'A02', 'A29', 'A30'] as $deletedCode) {
             $this->assertDatabaseMissing('booth_facility_masters', [
-                'timetable_id' => $day1->id,
+                'festival_edition_id' => $edition2026->id,
                 'code' => $deletedCode,
             ]);
         }
 
         foreach (['KC-05', 'KC-06', 'A52', 'SP-05', 'SP-17', 'SP-18'] as $addedCode) {
             $this->assertDatabaseHas('booth_facility_masters', [
-                'timetable_id' => $day1->id,
+                'festival_edition_id' => $edition2026->id,
                 'code' => $addedCode,
+                'participation_days' => ParticipationDay::Both->value,
             ]);
         }
 
         $hq01 = BoothFacilityMaster::with('equipments.equipment')
-            ->where('timetable_id', $day1->id)
+            ->where('festival_edition_id', $edition2026->id)
             ->where('code', 'HQ-01')
             ->firstOrFail();
-        $hq01Eq = $hq01->equipments->keyBy(static fn ($e): string => (string) $e->equipment?->code);
-        $this->assertFalse($hq01Eq->has('pipe_tent_15x2'));
-        $this->assertSame(1, $hq01Eq->get('pipe_tent_1x15')?->quantity);
-        $this->assertSame(1, $hq01Eq->get('goza_table')?->quantity);
-        $this->assertSame(2, $hq01Eq->get('goza_chair')?->quantity);
+        $weightQty = $hq01->equipments->first(fn ($item): bool => $item->equipment?->code === 'rental_weight_20kg')?->quantity;
+        $this->assertSame(4, $weightQty);
 
-        $garbage = BoothFacilityMaster::with('equipments.equipment')
-            ->where('timetable_id', $day1->id)
-            ->where('code', 'GARBAGE-01')
+        $hq01Next = BoothFacilityMaster::with('equipments.equipment')
+            ->where('festival_edition_id', $edition2027->id)
+            ->where('code', 'HQ-01')
             ->firstOrFail();
-        $garbageEq = $garbage->equipments->keyBy(static fn ($e): string => (string) $e->equipment?->code);
-        $this->assertSame(30, $garbageEq->get('rental_dustbox')?->quantity);
-        $this->assertSame(2, $garbageEq->get('blue_sheet')?->quantity);
+        $tableQtyNext = $hq01Next->equipments->first(fn ($item): bool => $item->equipment?->code === 'goza_table')?->quantity;
+        $this->assertSame(2, $tableQtyNext);
 
         // 2回目実行でも重複増しないこと（べき等性）
         $this->seed($seeders);

@@ -27,6 +27,10 @@
                     <span id="detail-master-category" class="font-bold text-slate-800">—</span>
                 </div>
                 <div>
+                    <span class="text-[10px] text-slate-400 font-bold block">参加日程</span>
+                    <span id="detail-master-participation-day" class="font-bold text-slate-800">—</span>
+                </div>
+                <div>
                     <span class="text-[10px] text-slate-400 font-bold block">設置形態</span>
                     <span id="detail-master-booth-type" class="font-bold text-slate-800">—</span>
                 </div>
@@ -34,7 +38,7 @@
                     <span class="text-[10px] text-slate-400 font-bold block">出店者</span>
                     <span id="detail-master-vendor" class="font-bold text-slate-800">—</span>
                 </div>
-                <div>
+                <div class="col-span-2">
                     <span class="text-[10px] text-slate-400 font-bold block">設置場所目安</span>
                     <span id="detail-master-location" class="font-bold text-slate-800">—</span>
                 </div>

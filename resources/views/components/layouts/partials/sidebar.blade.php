@@ -99,13 +99,11 @@
                     <span class="sidebar-label truncate">申込・審査</span>
                 </a>
 
-                @if($selectedTimetable)
-                    <a href="{{ route('timetables.booth-facility-masters.index', $selectedTimetable) }}" title="ブース・設備マスター台帳"
-                        class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isBoothFacilityMastersGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                        <span class="text-base shrink-0">🗂️</span>
-                        <span class="sidebar-label truncate">ブース・設備マスター</span>
-                    </a>
-                @endif
+                <a href="{{ route('booth-facility-masters.index', $editionQuery) }}" title="ブース・設備マスター台帳"
+                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isBoothFacilityMastersGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                    <span class="text-base shrink-0">🗂️</span>
+                    <span class="sidebar-label truncate">ブース・設備マスター</span>
+                </a>
 
                 <a href="{{ route('site-maps.index', $editionQuery) }}" title="白地図（ブース配置・カラーコーン・搬入搬出経路）"
                     class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isMapsGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">

@@ -6,7 +6,6 @@ import { requestFormData, requestJson } from './api.js';
 export function initEditorModals(state, setStatus) {
     const syncModal = document.getElementById('modal-sync-diff');
     const baseMapModal = document.getElementById('modal-base-map');
-    const syncTimetableSelect = document.getElementById('sync-timetable-select');
     const syncListEl = document.getElementById('sync-diff-list');
     const syncSummaryEl = document.getElementById('sync-diff-summary');
     const syncProtectCheckbox = document.getElementById('sync-protect-manual');
@@ -26,14 +25,11 @@ export function initEditorModals(state, setStatus) {
         syncSummaryEl.textContent = '差分を計算中...';
         syncListEl.innerHTML = '';
 
-        const ttId = syncTimetableSelect?.value || '';
-        const url = ttId ? `${state.routes.syncPreview}?timetable_id=${encodeURIComponent(ttId)}` : state.routes.syncPreview;
-
         try {
-            const res = await requestJson(url);
+            const res = await requestJson(state.routes.syncPreview);
             const diff = res.diff;
             const s = diff.summary || {};
-            syncSummaryEl.textContent = `${diff.source_timetable_name} との差分: 新規 ${s.added || 0} / 位置・変更 ${s.moved || 0} / 情報更新 ${s.updated || 0} / 取消 ${s.removed || 0}`;
+            syncSummaryEl.textContent = `${diff.festival_edition_name} との差分: 新規 ${s.added || 0} / 位置・変更 ${s.moved || 0} / 情報更新 ${s.updated || 0} / 取消 ${s.removed || 0}`;
 
             if (!diff.items || diff.items.length === 0) {
                 const empty = document.createElement('div');
@@ -94,7 +90,6 @@ export function initEditorModals(state, setStatus) {
         try {
             setStatus('差分を同期中...');
             const res = await requestJson(state.routes.syncApply, 'POST', {
-                timetable_id: syncTimetableSelect?.value ? Number(syncTimetableSelect.value) : null,
                 selected_keys: selectedKeys,
                 protect_manual_edits: Boolean(syncProtectCheckbox?.checked),
                 sync_facilities: true,
