@@ -119,7 +119,7 @@
                         <div class="permit-edition">{{ $edition?->name ?? 'ござ市' }} ／ 対象運行日: {{ $timetable->target_date?->format('Y年m月d日') ?? $timetable->name }}</div>
                     </th>
                     <th class="col-code">
-                        <span class="booth-code-box">{{ $item->code }}</span>
+                        <span class="booth-code-box">{{ $item->presenter()->primaryPlacementCode() ?? '未配置' }}</span>
                     </th>
                 </tr>
             </table>
@@ -131,7 +131,7 @@
                 </tr>
                 <tr>
                     <th class="col-label">申込番号 / 区分</th>
-                    <td class="col-value">{{ $app?->application_code ?? '—' }} ／ {{ $app?->presenter()->boothSummaryText() ?? $item->presenter()->typeLabel() }}</td>
+                    <td class="col-value">{{ $app?->application_code ?? '—' }} ／ {{ $app?->presenter()->boothSummaryText() ?? $item->presenter()->categoryLabel() }}</td>
                 </tr>
                 <tr>
                     <th class="col-label">配置エリア・場所</th>

@@ -188,22 +188,18 @@
                         </div>
 
                         <!-- キーワード検索 -->
-                        <div class="flex-1 min-w-[200px]">
-                            <input type="text" name="search" value="{{ $filter->search ?? '' }}" placeholder="識別コード・名称・出店者名・設置場所・備考で検索..."
-                                class="w-full bg-slate-50 border border-slate-300 rounded-lg text-xs py-1 px-2.5 text-slate-800 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-indigo-500 placeholder:text-slate-400">
+                        <div class="relative flex-1 min-w-[220px]">
+                            <label for="filterSearch" class="sr-only">キーワード検索</label>
+                            <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none" aria-hidden="true">🔍</span>
+                            <input type="search" id="filterSearch" name="search" value="{{ $filter->search ?? '' }}" placeholder="名称・出店者名・設置場所・備考で検索..."
+                                class="w-full pl-8 pr-2.5 bg-white border border-slate-300 rounded-lg text-xs py-1 text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-indigo-500 placeholder:text-slate-400">
                         </div>
 
-                        <div class="flex items-center space-x-1.5 shrink-0">
-                            <button type="submit" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition shadow-2xs cursor-pointer">
-                                絞り込み
-                            </button>
-                            @if($filter->areaId !== null || $filter->group !== null || $filter->category !== null || $filter->participationDays !== null || $filter->placementStatus !== null || $filter->search !== null)
-                                <a href="{{ route('booth-facility-masters.index', ['festival_edition_id' => $edition->id]) }}" class="px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-100 text-slate-600 rounded-lg text-xs font-medium transition">
-                                    クリア
-                                </a>
-                            @endif
-                            <x-ui.per-page-select :options="[25, 50, 100]" :default="50" />
-                        </div>
+                        @if($filter->areaId !== null || $filter->group !== null || $filter->category !== null || $filter->participationDays !== null || $filter->placementStatus !== null || $filter->search !== null)
+                            <a href="{{ route('booth-facility-masters.index', ['festival_edition_id' => $edition->id]) }}" class="px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-100 text-slate-600 rounded-lg text-xs font-medium transition shrink-0">
+                                クリア
+                            </a>
+                        @endif
                     </div>
                 </form>
             </div>
@@ -224,13 +220,11 @@
                     <table class="w-full text-left text-xs border-collapse">
                         <thead>
                             <tr class="bg-slate-50/80 border-b border-slate-200 text-slate-600 font-semibold">
-                                <x-ui.sortable-th column="code" label="コード" defaultSort="default" class="py-2.5 px-3" />
+                                <x-ui.sortable-th column="name" label="名称 / 出店者" defaultSort="default" class="py-2.5 px-3 min-w-[240px] w-[30%]" />
                                 <x-ui.sortable-th column="area_id" label="エリア" defaultSort="default" class="py-2.5 px-3" />
-                                <x-ui.sortable-th column="name" label="名称 / 出店者" defaultSort="default" class="py-2.5 px-3" />
                                 <x-ui.sortable-th column="category" label="区分" defaultSort="default" class="py-2.5 px-3" />
-                                <x-ui.sortable-th column="participation_days" label="参加日程" defaultSort="default" class="py-2.5 px-3" />
-                                <x-ui.sortable-th column="booth_type" label="形態" defaultSort="default" class="py-2.5 px-3" />
-                                <th class="py-2.5 px-3">内容 / 割当・資機材</th>
+                                <th class="py-2.5 px-3 text-center whitespace-nowrap">日程・形態・配置</th>
+                                <th class="py-2.5 px-3">内容 / 割当</th>
                                 <th class="py-2.5 px-3 text-right whitespace-nowrap">操作</th>
                             </tr>
                         </thead>
@@ -242,56 +236,28 @@
                                     $payloadJson = json_encode($payload, JSON_UNESCAPED_UNICODE);
                                     $assignment = $master->gozaBoothAssignment;
                                     $app = $assignment?->gozaApplication;
-                                    $resolvedEquipments = $presenter->resolvedEquipmentSummaries();
+                                    $boothType = $master->boothTypeEnum();
+                                    $focusUrl = $activeBoothSiteMap
+                                        ? route('site-maps.editor', [$activeBoothSiteMap, 'focus_master' => $master->id])
+                                        : route('site-maps.index', ['festival_edition_id' => $edition->id, 'map_type' => 'booth_facility']);
+                                    $placeUrl = $activeBoothSiteMap
+                                        ? route('site-maps.editor', [$activeBoothSiteMap, 'place_master' => $master->id])
+                                        : route('site-maps.index', ['festival_edition_id' => $edition->id, 'map_type' => 'booth_facility']);
                                 @endphp
                                 <tr class="hover:bg-slate-50/60 transition master-row" data-group="{{ $master->isFacility() ? 'facility' : 'booth' }}">
-                                    <!-- 識別コード ＆ 会場図面上の配置状況 -->
-                                    <td class="py-2.5 px-3 font-mono font-bold whitespace-nowrap">
-                                        <div class="flex items-center flex-wrap gap-1">
-                                            <span class="px-1.5 py-0.5 rounded text-[11px] {{ $master->isBooth() ? 'bg-slate-100 border border-slate-300 text-slate-800' : 'bg-sky-50 border border-sky-300 text-sky-800' }}">
-                                                {{ $master->code }}
-                                            </span>
-                                        </div>
-                                        <div class="mt-1 font-sans">
-                                            @php
-                                                $focusUrl = $activeBoothSiteMap
-                                                    ? route('site-maps.editor', [$activeBoothSiteMap, 'focus_master' => $master->id])
-                                                    : route('site-maps.index', ['festival_edition_id' => $edition->id, 'map_type' => 'booth_facility']);
-                                                $placeUrl = $activeBoothSiteMap
-                                                    ? route('site-maps.editor', [$activeBoothSiteMap, 'place_master' => $master->id])
-                                                    : route('site-maps.index', ['festival_edition_id' => $edition->id, 'map_type' => 'booth_facility']);
-                                            @endphp
-                                            @if($master->siteMapPlacements->isNotEmpty())
-                                                <a href="{{ $focusUrl }}"
-                                                    class="inline-flex items-center space-x-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition"
-                                                    title="白地図エディタでこのオブジェクトにフォーカス">
-                                                    <span>🗺️</span>
-                                                    <span>図面配置済</span>
-                                                </a>
-                                            @else
-                                                <a href="{{ $placeUrl }}"
-                                                    class="inline-flex items-center space-x-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 transition"
-                                                    title="白地図エディタで配置待機状態で開く">
-                                                    <span>⬜</span>
-                                                    <span>未配置</span>
-                                                </a>
-                                            @endif
-                                        </div>
-                                    </td>
-
-                                    <!-- エリア -->
-                                    <td class="py-2.5 px-3 text-slate-600 whitespace-nowrap text-[11px]">
-                                        {{ $master->area?->name ?? '未設定' }}
-                                    </td>
-
                                     <!-- 名称 / 出店者（詳細モーダル起動） -->
-                                    <td class="py-2.5 px-3">
+                                    <td class="py-2.5 px-3 min-w-[240px]">
                                         <button type="button"
                                             class="btn-view-master font-bold text-slate-800 hover:text-indigo-600 hover:underline transition cursor-pointer text-left inline-flex items-center space-x-1.5"
                                             data-master="{{ $payloadJson }}"
                                             title="クリックして詳細を表示">
                                             <span>{{ $presenter->displayName() }}</span>
                                         </button>
+                                    </td>
+
+                                    <!-- エリア -->
+                                    <td class="py-2.5 px-3 text-slate-600 whitespace-nowrap text-[11px]">
+                                        {{ $master->area?->name ?? '未設定' }}
                                     </td>
 
                                     <!-- 区分 -->
@@ -301,46 +267,83 @@
                                         </span>
                                     </td>
 
-                                    <!-- 参加日程 -->
-                                    <td class="py-2.5 px-3 whitespace-nowrap">
-                                        <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[10px] font-bold border {{ $presenter->participationDayBadgeClasses() }}">
-                                            <span>{{ $presenter->participationDayIcon() }}</span>
-                                            <span>{{ $presenter->participationDayLabel() }}</span>
-                                        </span>
+                                    <!-- 日程・形態・配置 -->
+                                    <td class="py-2.5 px-3 whitespace-nowrap text-center">
+                                        <div class="inline-flex items-center justify-center gap-1">
+                                            <span class="inline-flex items-center justify-center w-7 h-6 rounded border text-xs leading-none {{ $presenter->participationDayBadgeClasses() }}"
+                                                title="参加日程: {{ $presenter->participationDayLabel() }}"
+                                                aria-label="参加日程: {{ $presenter->participationDayLabel() }}">
+                                                <span aria-hidden="true">{{ $presenter->participationDayIcon() }}</span>
+                                                <span class="sr-only">{{ $presenter->participationDayLabel() }}</span>
+                                            </span>
+                                            @if($boothType !== null)
+                                                <span class="inline-flex items-center justify-center w-7 h-6 rounded border text-xs leading-none {{ $boothType->badgeClasses() }}"
+                                                    title="形態: {{ $boothType->label() }}"
+                                                    aria-label="形態: {{ $boothType->label() }}">
+                                                    <span aria-hidden="true">{{ $boothType->icon() }}</span>
+                                                    <span class="sr-only">{{ $boothType->label() }}</span>
+                                                </span>
+                                            @else
+                                                <span class="inline-flex items-center justify-center w-7 h-6 text-slate-300" title="形態未設定">—</span>
+                                            @endif
+                                            @if($master->siteMapPlacements->isNotEmpty())
+                                                <a href="{{ $focusUrl }}"
+                                                    class="inline-flex items-center justify-center w-7 h-6 rounded text-xs leading-none bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition"
+                                                    title="図面配置済（クリックで白地図エディタにフォーカス）"
+                                                    aria-label="図面配置済">
+                                                    <span aria-hidden="true">🗺️</span>
+                                                    <span class="sr-only">図面配置済</span>
+                                                </a>
+                                            @else
+                                                <a href="{{ $placeUrl }}"
+                                                    class="inline-flex items-center justify-center w-7 h-6 rounded text-xs leading-none bg-slate-100 text-slate-600 border border-slate-200 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 transition"
+                                                    title="未配置（クリックで白地図エディタで配置）"
+                                                    aria-label="未配置">
+                                                    <span aria-hidden="true">⬜</span>
+                                                    <span class="sr-only">未配置</span>
+                                                </a>
+                                            @endif
+                                        </div>
                                     </td>
 
-                                    <!-- 形態 -->
-                                    <td class="py-2.5 px-3 whitespace-nowrap text-slate-700 font-medium">
-                                        {{ $master->boothTypeEnum()?->label() ?? '—' }}
-                                    </td>
-
-                                    <!-- 内容 / 割当・資機材 -->
-                                    <td class="py-2.5 px-3 text-slate-600 text-[11px] max-w-xs" title="{{ $master->notes ?: $master->location_description }}">
+                                    <!-- 内容 / 割当 -->
+                                    <td class="py-2.5 px-3 text-slate-600 text-[11px] max-w-[220px]" title="{{ $master->notes ?: $master->location_description }}">
                                         <div class="truncate">{{ $master->notes ?: ($master->location_description ?: '—') }}</div>
                                         @if($assignment !== null)
-                                            <div class="flex flex-wrap gap-1 mt-0.5">
+                                            <div class="flex flex-wrap items-center gap-1 mt-0.5">
                                                 <span class="px-1 py-0.2 rounded text-[9px] font-mono bg-indigo-50 text-indigo-700 border border-indigo-200">{{ $app?->application_code }}</span>
                                                 <span class="px-1 py-0.2 rounded text-[9px] bg-slate-100 text-slate-700 border border-slate-200">{{ number_format((float) $assignment->booth_units, 1) }}コマ</span>
                                                 @if(($app?->fire_usage_type ?? null) === 'fire')
-                                                    <span class="px-1 py-0.2 rounded text-[9px] bg-red-50 text-red-700 border border-red-200">🔥 火気</span>
+                                                    <span class="inline-flex items-center justify-center w-5 h-4 rounded text-[10px] leading-none bg-red-50 text-red-700 border border-red-200"
+                                                        title="火気使用"
+                                                        aria-label="火気使用">
+                                                        <span aria-hidden="true">🔥</span>
+                                                        <span class="sr-only">火気使用</span>
+                                                    </span>
                                                 @elseif(($app?->fire_usage_type ?? null) === 'electricity_only')
-                                                    <span class="px-1 py-0.2 rounded text-[9px] bg-amber-50 text-amber-800 border border-amber-200">⚡ 電気のみ</span>
+                                                    <span class="inline-flex items-center justify-center w-5 h-4 rounded text-[10px] leading-none bg-amber-50 text-amber-800 border border-amber-200"
+                                                        title="電気のみ使用"
+                                                        aria-label="電気のみ使用">
+                                                        <span aria-hidden="true">⚡</span>
+                                                        <span class="sr-only">電気のみ使用</span>
+                                                    </span>
                                                 @endif
                                                 @if($app?->is_own_storefront)
-                                                    <span class="px-1 py-0.2 rounded text-[9px] bg-purple-50 text-purple-800 border border-purple-200">🏪 自店前</span>
+                                                    <span class="inline-flex items-center justify-center w-5 h-4 rounded text-[10px] leading-none bg-purple-50 text-purple-800 border border-purple-200"
+                                                        title="自店前出店"
+                                                        aria-label="自店前出店">
+                                                        <span aria-hidden="true">🏪</span>
+                                                        <span class="sr-only">自店前出店</span>
+                                                    </span>
                                                 @endif
                                                 @if($app?->has_in_store_handwash)
-                                                    <span class="px-1 py-0.2 rounded text-[9px] bg-emerald-50 text-emerald-800 border border-emerald-200">🚰 店内手洗</span>
-                                                @endif
-                                            </div>
-                                        @endif
-                                        @if($resolvedEquipments !== [])
-                                            <div class="flex flex-wrap gap-1 mt-1">
-                                                @foreach($resolvedEquipments as $eqBadge)
-                                                    <span class="px-1.5 py-0.2 rounded text-[9px] {{ $eqBadge['is_goza_rental'] ? 'bg-orange-50 text-orange-800 border border-orange-200' : 'bg-sky-50 text-sky-800 border border-sky-200' }} font-medium">
-                                                        {{ $eqBadge['is_goza_rental'] ? '🎪' : '📦' }} {{ $eqBadge['name'] }}×{{ $eqBadge['quantity'] }}{{ $eqBadge['unit'] }}
+                                                    <span class="inline-flex items-center justify-center w-5 h-4 rounded text-[10px] leading-none bg-emerald-50 text-emerald-800 border border-emerald-200"
+                                                        title="店内手洗あり"
+                                                        aria-label="店内手洗あり">
+                                                        <span aria-hidden="true">🚰</span>
+                                                        <span class="sr-only">店内手洗あり</span>
                                                     </span>
-                                                @endforeach
+                                                @endif
                                             </div>
                                         @endif
                                     </td>
@@ -359,7 +362,7 @@
                                         @endcan
                                         @can('delete', $master)
                                             <form action="{{ route('booth-facility-masters.destroy', $master) }}" method="POST" class="inline"
-                                                data-confirm="「{{ $presenter->displayName() }}（{{ $master->code }}）」を削除しますか？（会場図面に配置済みの場合は図面からも削除されます）">
+                                                data-confirm="「{{ $presenter->displayName() }}」を削除しますか？（会場図面に配置済みの場合は図面からも削除されます）">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit"
@@ -374,7 +377,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="8">
+                                    <td colspan="6">
                                         <x-ui.empty-state icon="🗂️" title="該当するブース・設備マスターがありません。" description="検索条件を変更するか、右上の「新規マスター登録」から追加してください。" />
                                     </td>
                                 </tr>
@@ -405,7 +408,6 @@
                     'vendors' => $vendors,
                     'gozaApplications' => $gozaApplications,
                     'equipments' => $equipments,
-                    'nextCodeSuggestions' => $nextCodeSuggestions,
                 ])
             @endif
 

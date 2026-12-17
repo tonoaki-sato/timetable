@@ -75,12 +75,13 @@ class SiteBaseMapMasterTest extends TestCase
         ]);
         $master = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
-            'code' => 'A01',
+            'name' => '一般雑貨テスト',
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
         ]);
         SiteMapPlacement::create([
             'site_map_id' => $siteMap->id,
             'booth_facility_master_id' => $master->id,
+            'code' => 'A01',
             'shape' => SiteMapShape::BoothStandard->value,
             'pos_x' => 100.0,
             'pos_y' => 100.0,
@@ -336,14 +337,14 @@ SVG;
         $itemA01 = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
-            'code' => 'A01',
+            'name' => 'テスト出店A01',
             'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
             'booth_type' => BoothType::OpenStall->value,
         ]);
         $itemX01 = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
-            'code' => 'X01',
+            'name' => 'テスト特設X01',
             'category' => BoothFacilityCategory::SpecialEvent->value,
             'booth_type' => BoothType::OpenStall->value,
         ]);
@@ -421,7 +422,6 @@ SVG;
         $kidsBooth = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $kidsArea->id,
-            'code' => 'SP-05',
             'name' => 'ぎんがむら',
             'category' => BoothFacilityCategory::SpecialEvent->value,
             'booth_type' => BoothType::Tent->value,

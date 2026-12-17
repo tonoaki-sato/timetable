@@ -42,7 +42,6 @@ export function createBoothEditorContext(appEl) {
         btnMultiDelete: document.getElementById('btn-multi-delete'),
         inspSingle: document.getElementById('inspector-single'),
 
-        inspMasterCode: document.getElementById('inspector-master-code'),
         inspMasterCategory: document.getElementById('inspector-master-category'),
         inspMasterName: document.getElementById('inspector-master-name'),
         inspMasterParticipationDay: document.getElementById('inspector-master-participation-day'),
@@ -52,6 +51,7 @@ export function createBoothEditorContext(appEl) {
         inspGozaBadges: document.getElementById('inspector-goza-badges'),
         inspGozaMemo: document.getElementById('inspector-goza-memo'),
 
+        inspPlacementCode: document.getElementById('inspector-placement-code'),
         inspLabelOverrideGroup: document.getElementById('inspector-label-override-group'),
         inspLabelOverride: document.getElementById('inspector-label-override'),
         inspLabelLockedNotice: document.getElementById('inspector-label-locked-notice'),
@@ -129,6 +129,7 @@ export function createBoothEditorContext(appEl) {
         nudgeTimer: null,
         inspTimer: null,
         inspLabelBefore: null,
+        inspCodeBefore: null,
         toastTimer: null,
     };
 

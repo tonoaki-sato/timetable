@@ -43,6 +43,11 @@ class BoothFacilityMasterTest extends TestCase
     public function test_index_renders_with_vite_assets_modal_doms_and_filters(): void
     {
         $vendor = Vendor::factory()->create(['name' => 'テスト焼鳥店']);
+        $eq = Equipment::create([
+            'name' => '長机',
+            'type' => EquipmentType::Committee->value,
+            'unit' => '脚',
+        ]);
         $app = GozaApplication::factory()->create([
             'festival_edition_id' => $this->edition->id,
             'vendor_id' => $vendor->id,
@@ -54,12 +59,16 @@ class BoothFacilityMasterTest extends TestCase
         $booth = BoothFacilityMaster::create([
             'festival_edition_id' => $this->edition->id,
             'area_id' => $this->area->id,
-            'code' => 'BOOTH-ONLY-01',
             'name' => '屋外模擬店テスト屋号',
             'category' => BoothFacilityCategory::GozaOutdoorCooking,
             'participation_days' => ParticipationDay::Day1->value,
             'booth_type' => BoothType::Tent->value,
             'vendor_id' => $vendor->id,
+        ]);
+        $booth->equipments()->create([
+            'equipment_id' => $eq->id,
+            'quantity' => 4,
+            'notes' => '受付用',
         ]);
         $booth->gozaBoothAssignment()->create([
             'goza_application_id' => $app->id,
@@ -69,8 +78,7 @@ class BoothFacilityMasterTest extends TestCase
         BoothFacilityMaster::create([
             'festival_edition_id' => $this->edition->id,
             'area_id' => $this->area->id,
-            'code' => 'GARBAGE-01',
-            'name' => 'ごみ集積場',
+            'name' => 'ごみ集積場テスト',
             'category' => BoothFacilityCategory::GarbageStation,
             'participation_days' => ParticipationDay::Day2->value,
         ]);
@@ -81,17 +89,33 @@ class BoothFacilityMasterTest extends TestCase
 
         $response->assertOk()
             ->assertSee('ブース・設備マスター')
-            ->assertSee('BOOTH-ONLY-01')
             ->assertSee('屋外模擬店テスト屋号')
-            ->assertSee('GARBAGE-01')
+            ->assertSee('ごみ集積場テスト')
+            ->assertSee('メイン通りA列')
+            ->assertSee('未配置')
             ->assertSee('1日目')
             ->assertSee('2日目')
             ->assertSee('店内手洗')
+            ->assertSee('日程・形態・配置')
+            ->assertSee('内容 / 割当')
+            ->assertDontSee('内容 / 割当・資機材')
+            ->assertDontSee('📦 長机×4脚')
+            ->assertSee('title="参加日程: 1日目"', false)
+            ->assertSee('title="形態: テント"', false)
+            ->assertSee('title="火気使用"', false)
+            ->assertSee('title="店内手洗あり"', false)
+            ->assertSee('id="filterSearch"', false)
+            ->assertDontSee('name="per_page"', false)
+            ->assertDontSee('>絞り込み<', false)
             ->assertSee('id="btnOpenCreateMasterModal"', false)
             ->assertSee('id="modal-master-form"', false)
             ->assertSee('id="modal-master-detail"', false)
             ->assertSee('id="selectParticipationDays"', false)
             ->assertSee('id="participation-day-filter-buttons"', false)
+            ->assertSee('id="placement-status-filter-buttons"', false)
+            ->assertSee('id="filterAreaId"', false)
+            ->assertDontSee('id="inputMasterCode"', false)
+            ->assertDontSee('id="btnAutoSuggestCode"', false)
             ->assertSee('booth-facility-masters-', false);
 
         // 設備フィルタ検証
@@ -100,8 +124,7 @@ class BoothFacilityMasterTest extends TestCase
             'group' => 'facility',
         ]));
         $facilityRes->assertOk()
-            ->assertSee('GARBAGE-01')
-            ->assertDontSee('BOOTH-ONLY-01')
+            ->assertSee('ごみ集積場テスト')
             ->assertDontSee('屋外模擬店テスト屋号');
 
         // 参加日程フィルタ検証
@@ -110,8 +133,8 @@ class BoothFacilityMasterTest extends TestCase
             'participation_days' => ParticipationDay::Day1->value,
         ]));
         $day1Res->assertOk()
-            ->assertSee('BOOTH-ONLY-01')
-            ->assertDontSee('GARBAGE-01');
+            ->assertSee('屋外模擬店テスト屋号')
+            ->assertDontSee('ごみ集積場テスト');
     }
 
     public function test_admin_can_store_update_delete_booth_and_facility_masters(): void
@@ -132,7 +155,6 @@ class BoothFacilityMasterTest extends TestCase
         $this->actingAs($this->admin)->post(route('booth-facility-masters.store'), [
             'festival_edition_id' => $this->edition->id,
             'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
-            'code' => 'a10',
             'area_id' => $this->area->id,
             'name' => '焼きそば屋台',
             'booth_type' => BoothType::Tent->value,
@@ -140,7 +162,7 @@ class BoothFacilityMasterTest extends TestCase
             'booth_units' => '2.0',
         ])->assertRedirect(route('booth-facility-masters.index', ['festival_edition_id' => $this->edition->id]));
 
-        $createdBooth = BoothFacilityMaster::where('festival_edition_id', $this->edition->id)->where('code', 'A10')->firstOrFail();
+        $createdBooth = BoothFacilityMaster::where('festival_edition_id', $this->edition->id)->where('name', '焼きそば屋台')->firstOrFail();
         $this->assertSame(ParticipationDay::Both, $createdBooth->participation_days);
         $this->assertSame($vendor->id, $createdBooth->vendor_id);
         $this->assertDatabaseHas('goza_booth_assignments', [
@@ -154,7 +176,6 @@ class BoothFacilityMasterTest extends TestCase
             'festival_edition_id' => $this->edition->id,
             'category' => BoothFacilityCategory::Headquarters->value,
             'participation_days' => ParticipationDay::Day1->value,
-            'code' => 'HQ-01',
             'area_id' => $this->area->id,
             'name' => '本陣',
             'equipments' => [
@@ -162,7 +183,7 @@ class BoothFacilityMasterTest extends TestCase
             ],
         ])->assertRedirect(route('booth-facility-masters.index', ['festival_edition_id' => $this->edition->id]));
 
-        $hq = BoothFacilityMaster::where('festival_edition_id', $this->edition->id)->where('code', 'HQ-01')->firstOrFail();
+        $hq = BoothFacilityMaster::where('festival_edition_id', $this->edition->id)->where('name', '本陣')->firstOrFail();
         $this->assertSame(ParticipationDay::Day1, $hq->participation_days);
         $this->assertDatabaseHas('booth_facility_master_equipments', [
             'booth_facility_master_id' => $hq->id,
@@ -175,7 +196,6 @@ class BoothFacilityMasterTest extends TestCase
             'festival_edition_id' => $this->edition->id,
             'category' => BoothFacilityCategory::Headquarters->value,
             'participation_days' => ParticipationDay::Day2->value,
-            'code' => 'HQ-01',
             'area_id' => $this->area->id,
             'name' => '本陣本部',
             'equipments' => [
@@ -194,35 +214,41 @@ class BoothFacilityMasterTest extends TestCase
         $this->assertDatabaseMissing('booth_facility_masters', ['id' => $hq->id]);
     }
 
-    public function test_code_uniqueness_is_scoped_by_festival_edition(): void
+    public function test_name_or_vendor_is_required_for_booth_and_name_is_required_for_facility(): void
     {
-        $otherEdition = FestivalEdition::factory()->create();
+        $vendor = Vendor::factory()->create(['name' => '屋号のみ出店者']);
 
-        BoothFacilityMaster::create([
+        // 設備区分で名称空は拒否
+        $this->actingAs($this->admin)->post(route('booth-facility-masters.store'), [
             'festival_edition_id' => $this->edition->id,
+            'category' => BoothFacilityCategory::Headquarters->value,
             'area_id' => $this->area->id,
-            'code' => 'A01',
-            'category' => BoothFacilityCategory::GozaGeneralGoods,
-        ]);
+            'name' => '',
+        ])->assertSessionHasErrors('name');
 
-        // 同一開催回次では重複コード登録を拒否
+        // 出店ブース区分で名称・出店者・ござ市申込すべて空は拒否
         $this->actingAs($this->admin)->post(route('booth-facility-masters.store'), [
             'festival_edition_id' => $this->edition->id,
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
-            'code' => 'A01',
-        ])->assertSessionHasErrors('code');
+            'area_id' => $this->area->id,
+            'name' => '',
+            'vendor_id' => '',
+            'goza_application_id' => '',
+        ])->assertSessionHasErrors('name');
 
-        // 別開催回次では同一コードを登録可能
+        // 出店ブース区分で名称空・出店者指定ありは登録可能
         $this->actingAs($this->admin)->post(route('booth-facility-masters.store'), [
-            'festival_edition_id' => $otherEdition->id,
+            'festival_edition_id' => $this->edition->id,
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
-            'code' => 'A01',
-        ])->assertRedirect(route('booth-facility-masters.index', ['festival_edition_id' => $otherEdition->id]));
+            'area_id' => $this->area->id,
+            'name' => '',
+            'vendor_id' => $vendor->id,
+        ])->assertRedirect(route('booth-facility-masters.index', ['festival_edition_id' => $this->edition->id]));
 
         $this->assertDatabaseHas('booth_facility_masters', [
-            'festival_edition_id' => $otherEdition->id,
-            'code' => 'A01',
-            'participation_days' => ParticipationDay::Both->value,
+            'festival_edition_id' => $this->edition->id,
+            'vendor_id' => $vendor->id,
+            'name' => null,
         ]);
     }
 
@@ -231,7 +257,7 @@ class BoothFacilityMasterTest extends TestCase
         $master = BoothFacilityMaster::create([
             'festival_edition_id' => $this->edition->id,
             'area_id' => $this->area->id,
-            'code' => 'A01',
+            'name' => 'テストブース',
             'category' => BoothFacilityCategory::GozaGeneralGoods,
         ]);
 
@@ -241,7 +267,7 @@ class BoothFacilityMasterTest extends TestCase
         $this->actingAs($this->viewer)->post(route('booth-facility-masters.store'), [
             'festival_edition_id' => $this->edition->id,
             'category' => BoothFacilityCategory::GarbageStation->value,
-            'code' => 'G-01',
+            'name' => 'ごみ集積場',
         ])->assertForbidden();
         $this->actingAs($this->viewer)->delete(route('booth-facility-masters.destroy', $master))
             ->assertForbidden();
@@ -250,28 +276,27 @@ class BoothFacilityMasterTest extends TestCase
     public function test_admin_can_store_and_update_facility_with_any_booth_type(): void
     {
         $facilityTypes = [
-            ['code' => 'HQ-10', 'category' => BoothFacilityCategory::Headquarters, 'booth_type' => BoothType::PipeTent],
-            ['code' => 'FA-10', 'category' => BoothFacilityCategory::FirstAid, 'booth_type' => BoothType::PartnerBuilding],
-            ['code' => 'W-10', 'category' => BoothFacilityCategory::WaterSupply, 'booth_type' => BoothType::Tent],
-            ['code' => 'STBY-10', 'category' => BoothFacilityCategory::StaffRoom, 'booth_type' => BoothType::KitchenCar],
-            ['code' => 'TOILET-10', 'category' => BoothFacilityCategory::ToiletFree, 'booth_type' => BoothType::OpenStall],
-            ['code' => 'GARBAGE-10', 'category' => BoothFacilityCategory::GarbageStation, 'booth_type' => BoothType::FreeArea],
-            ['code' => 'NURSE-10', 'category' => BoothFacilityCategory::NursingRoom, 'booth_type' => null],
+            ['key' => 'HQ', 'category' => BoothFacilityCategory::Headquarters, 'booth_type' => BoothType::PipeTent],
+            ['key' => 'FA', 'category' => BoothFacilityCategory::FirstAid, 'booth_type' => BoothType::PartnerBuilding],
+            ['key' => 'W', 'category' => BoothFacilityCategory::WaterSupply, 'booth_type' => BoothType::Tent],
+            ['key' => 'STBY', 'category' => BoothFacilityCategory::StaffRoom, 'booth_type' => BoothType::KitchenCar],
+            ['key' => 'TOILET', 'category' => BoothFacilityCategory::ToiletFree, 'booth_type' => BoothType::OpenStall],
+            ['key' => 'GARBAGE', 'category' => BoothFacilityCategory::GarbageStation, 'booth_type' => BoothType::FreeArea],
+            ['key' => 'NURSE', 'category' => BoothFacilityCategory::NursingRoom, 'booth_type' => null],
         ];
 
         foreach ($facilityTypes as $item) {
             $this->actingAs($this->admin)->post(route('booth-facility-masters.store'), [
                 'festival_edition_id' => $this->edition->id,
                 'category' => $item['category']->value,
-                'code' => $item['code'],
                 'area_id' => $this->area->id,
-                'name' => '設備_'.$item['code'],
+                'name' => '設備_'.$item['key'],
                 'booth_type' => $item['booth_type']?->value ?? '',
             ])->assertRedirect(route('booth-facility-masters.index', ['festival_edition_id' => $this->edition->id]));
 
             $this->assertDatabaseHas('booth_facility_masters', [
                 'festival_edition_id' => $this->edition->id,
-                'code' => $item['code'],
+                'name' => '設備_'.$item['key'],
                 'category' => $item['category']->value,
                 'booth_type' => $item['booth_type']?->value,
                 'participation_days' => ParticipationDay::Both->value,
@@ -279,16 +304,15 @@ class BoothFacilityMasterTest extends TestCase
         }
 
         $hq = BoothFacilityMaster::where('festival_edition_id', $this->edition->id)
-            ->where('code', 'HQ-10')
+            ->where('name', '設備_HQ')
             ->firstOrFail();
 
         $this->actingAs($this->admin)->put(route('booth-facility-masters.update', $hq), [
             'festival_edition_id' => $this->edition->id,
             'category' => BoothFacilityCategory::Headquarters->value,
             'participation_days' => ParticipationDay::Both->value,
-            'code' => 'HQ-10',
             'area_id' => $this->area->id,
-            'name' => '設備_HQ-10',
+            'name' => '設備_HQ',
             'booth_type' => BoothType::PartnerBuilding->value,
         ])->assertRedirect(route('booth-facility-masters.index', ['festival_edition_id' => $this->edition->id]));
 

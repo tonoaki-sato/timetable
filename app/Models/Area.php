@@ -79,7 +79,7 @@ class Area extends Model
      */
     public function boothFacilityMasters(): HasMany
     {
-        return $this->hasMany(BoothFacilityMaster::class, 'area_id')->orderBy('code');
+        return $this->hasMany(BoothFacilityMaster::class, 'area_id')->orderBy('id');
     }
 
     /**

@@ -40,6 +40,7 @@ export function createPlacementApi(ctx, deps) {
         const before = beforeOverride || [
             {
                 id: placement.id,
+                code: placement.code ?? null,
                 shape: placement.shape,
                 label_override: placement.label_override,
                 font_size: placement.font_size,
@@ -74,6 +75,7 @@ export function createPlacementApi(ctx, deps) {
                 const after = [
                     {
                         id: placement.id,
+                        code: placement.code ?? null,
                         shape: placement.shape,
                         label_override: placement.label_override,
                         font_size: placement.font_size,
@@ -97,6 +99,13 @@ export function createPlacementApi(ctx, deps) {
             setSaveStatus(ctx, 'saved');
         } catch (err) {
             console.error(err);
+            if (before[0]) {
+                Object.assign(placement, before[0]);
+                deps.renderer.renderPlacementNode(placement);
+                renderHygieneCirclesAndCheck(ctx);
+                deps.inspector.updateInspector();
+                deps.inspector.syncSidebarMasters();
+            }
             setSaveStatus(ctx, 'error');
             showToast(ctx, err.message || '配置の更新に失敗しました');
         }

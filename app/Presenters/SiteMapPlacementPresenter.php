@@ -43,7 +43,17 @@ class SiteMapPlacementPresenter
     }
 
     /**
-     * 図面上の表示テキストが主テーブルコード固定（上書き不可）か判定
+     * 通りブースの識別コード（A01, B01, B09-2 等）か判定
+     */
+    public static function isStreetBoothCode(?string $code): bool
+    {
+        $trimmed = trim((string) ($code ?? ''));
+
+        return $trimmed !== '' && preg_match('/^[AB]\d+(?:-\d+)?$/i', $trimmed) === 1;
+    }
+
+    /**
+     * 図面上の表示テキストが図面コード固定（上書き不可）か判定
      */
     public function isDisplayTextLocked(): bool
     {
@@ -57,7 +67,7 @@ class SiteMapPlacementPresenter
             return true;
         }
 
-        return $master->isBooth() && BoothFacilityMasterPresenter::isStreetBoothCode((string) $master->code);
+        return $master->isBooth() && self::isStreetBoothCode($this->placement->code);
     }
 
     /**
@@ -70,9 +80,9 @@ class SiteMapPlacementPresenter
             return '';
         }
 
-        $normalizedCode = strtoupper(trim((string) $master->code));
+        $normalizedCode = strtoupper(trim((string) ($this->placement->code ?? '')));
         if ($this->isDisplayTextLocked()) {
-            return $normalizedCode;
+            return $normalizedCode !== '' ? $normalizedCode : $master->presenter()->displayName();
         }
 
         $override = trim((string) ($this->placement->label_override ?? ''));
@@ -156,6 +166,7 @@ class SiteMapPlacementPresenter
             'id' => (int) $this->placement->id,
             'site_map_id' => (int) $this->placement->site_map_id,
             'booth_facility_master_id' => (int) $this->placement->booth_facility_master_id,
+            'code' => $this->placement->code,
             'shape' => $shape->value,
             'label_override' => $this->placement->label_override,
             'display_text' => $this->displayText(),
@@ -179,7 +190,6 @@ class SiteMapPlacementPresenter
                 'festival_edition_id' => (int) $master->festival_edition_id,
                 'participation_days' => $master->participationDayEnum()->value,
                 'participation_day_label' => $master->participationDayEnum()->label(),
-                'code' => (string) $master->code,
                 'name' => $master->name,
                 'category' => $master->categoryEnum()?->value,
                 'booth_type' => $master->booth_type,

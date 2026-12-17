@@ -47,7 +47,6 @@ class SiteMapPlacementPresenterTest extends TestCase
         $master = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
-            'code' => 'A05',
             'name' => '焼鳥ほどがや',
             'category' => BoothFacilityCategory::GozaOutdoorCooking,
             'booth_type' => BoothType::Tent->value,
@@ -63,6 +62,7 @@ class SiteMapPlacementPresenterTest extends TestCase
         $placement = SiteMapPlacement::create([
             'site_map_id' => $siteMap->id,
             'booth_facility_master_id' => $master->id,
+            'code' => 'A05',
             'shape' => SiteMapShape::BoothWithTent,
             'label_override' => '勝手に上書き',
             'pos_x' => 353.94,
@@ -76,6 +76,8 @@ class SiteMapPlacementPresenterTest extends TestCase
         $presenter = $placement->presenter();
         $this->assertTrue($presenter->isDisplayTextLocked());
         $this->assertSame('A05', $presenter->displayText());
+        $this->assertSame('A05', $presenter->toApiArray()['code']);
+        $this->assertArrayNotHasKey('code', $presenter->toApiArray()['booth_facility_master']);
         $this->assertSame('red', $presenter->colorTheme());
         $this->assertTrue($presenter->isHygieneTarget());
         $this->assertTrue($presenter->hasInStoreHandwash());
@@ -92,7 +94,6 @@ class SiteMapPlacementPresenterTest extends TestCase
 
         $taxBooth = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
-            'code' => 'TAX-01',
             'name' => '防犯協会特設テント',
             'category' => BoothFacilityCategory::SpecialEvent,
             'booth_type' => BoothType::PipeTent->value,
@@ -101,6 +102,7 @@ class SiteMapPlacementPresenterTest extends TestCase
         $taxPlacement = SiteMapPlacement::create([
             'site_map_id' => $siteMap->id,
             'booth_facility_master_id' => $taxBooth->id,
+            'code' => 'TAX-01',
             'shape' => SiteMapShape::Tent2x15Horiz,
             'label_override' => '防犯',
             'pos_x' => 500.0,
@@ -115,7 +117,6 @@ class SiteMapPlacementPresenterTest extends TestCase
 
         $water = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
-            'code' => 'W-01',
             'name' => '水道1',
             'category' => BoothFacilityCategory::WaterSupply,
         ]);
@@ -123,6 +124,7 @@ class SiteMapPlacementPresenterTest extends TestCase
         $waterPlacement = SiteMapPlacement::create([
             'site_map_id' => $siteMap->id,
             'booth_facility_master_id' => $water->id,
+            'code' => 'W-01',
             'shape' => SiteMapShape::FreeArea, // 不正形状が保存されていてもピクトグラムへ強制導出
             'label_override' => '水道テスト',
             'pos_x' => 300.0,

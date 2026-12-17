@@ -151,31 +151,28 @@ class VendorManagementTest extends TestCase
             'festival_edition_id' => $edition->id,
             'area_id' => $areaA->id,
             'vendor_id' => $vendor->id,
-            'code' => 'A01',
             'name' => '水浅青果 本店',
             'category' => BoothFacilityCategory::GozaCookedFood->value,
             'booth_type' => BoothType::Tent->value,
             'notes' => '新鮮野菜、果物詰め合わせ',
         ]);
 
-        // コマ2: A03（テント・調理済品・漬物加工品）
+        // コマ2: 加工品（テント・調理済品・漬物加工品）
         $booth2 = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $areaA->id,
             'vendor_id' => $vendor->id,
-            'code' => 'A03',
             'name' => '水浅青果 加工品',
             'category' => BoothFacilityCategory::GozaCookedFood->value,
             'booth_type' => BoothType::Tent->value,
             'notes' => '漬物、乾燥野菜加工品',
         ]);
 
-        // コマ3: KC-03（キッチンカー・企業ブース・生搾りジュース）
+        // コマ3: ジュースカー（キッチンカー・企業ブース・生搾りジュース）
         $booth3 = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $areaPark->id,
             'vendor_id' => $vendor->id,
-            'code' => 'KC-03',
             'name' => '水浅青果 ジュースカー',
             'category' => BoothFacilityCategory::CorporateBooth->value,
             'booth_type' => BoothType::KitchenCar->value,

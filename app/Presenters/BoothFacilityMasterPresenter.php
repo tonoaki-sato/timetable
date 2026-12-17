@@ -81,6 +81,22 @@ class BoothFacilityMasterPresenter
     }
 
     /**
+     * 形態のアイコンを取得
+     */
+    public function boothTypeIcon(): ?string
+    {
+        return $this->master->boothTypeEnum()?->icon();
+    }
+
+    /**
+     * 形態バッジのCSSクラスを取得
+     */
+    public function boothTypeBadgeClasses(): string
+    {
+        return $this->master->boothTypeEnum()?->badgeClasses() ?? 'bg-slate-100 text-slate-600 border-slate-200';
+    }
+
+    /**
      * 紐づくござ市申込（委譲参照）を取得
      */
     public function gozaApplication(): ?GozaApplication
@@ -164,7 +180,6 @@ class BoothFacilityMasterPresenter
             'id' => (int) $this->master->id,
             'festival_edition_id' => (int) $edition->id,
             'festival_edition_name' => (string) $edition->name,
-            'code' => (string) $this->master->code,
             'name' => (string) ($this->master->name ?? ''),
             'display_name' => $this->displayName(),
             'record_group' => $this->master->isFacility() ? 'facility' : 'booth',
@@ -180,6 +195,7 @@ class BoothFacilityMasterPresenter
             'participation_day_badge' => $participationDay->badgeClasses(),
             'booth_type' => (string) ($this->master->booth_type ?? ''),
             'booth_type_label' => $this->master->boothTypeEnum()?->label() ?? '—',
+            'booth_type_icon' => $this->boothTypeIcon() ?? '',
             'vendor_id' => $this->master->vendor_id !== null ? (string) $this->master->vendor_id : '',
             'vendor_name' => $this->master->vendor?->name ?? '',
             'goza_application_id' => $assignment !== null ? (string) $assignment->goza_application_id : '',
@@ -199,6 +215,32 @@ class BoothFacilityMasterPresenter
     }
 
     /**
+     * 白地図配置上の代表識別コードを取得（未配置・未設定時は null）
+     */
+    public function primaryPlacementCode(?int $siteMapId = null): ?string
+    {
+        $placements = $this->master->relationLoaded('siteMapPlacements')
+            ? $this->master->siteMapPlacements
+            : $this->master->siteMapPlacements()->orderBy('site_map_id')->orderBy('id')->get();
+
+        if ($siteMapId !== null) {
+            $matched = $placements->first(
+                static fn ($placement): bool => (int) $placement->site_map_id === $siteMapId
+                    && trim((string) ($placement->code ?? '')) !== ''
+            );
+            if ($matched !== null) {
+                return strtoupper(trim((string) $matched->code));
+            }
+        }
+
+        $first = $placements->first(
+            static fn ($placement): bool => trim((string) ($placement->code ?? '')) !== ''
+        );
+
+        return $first !== null ? strtoupper(trim((string) $first->code)) : null;
+    }
+
+    /**
      * 会場図面エディタ用のメタデータ配列を取得
      *
      * @return array<string, mixed>
@@ -212,16 +254,13 @@ class BoothFacilityMasterPresenter
         $colorTheme = $categoryEnum?->mapColorTheme($boothTypeEnum) ?? 'black';
         $assignment = $this->master->gozaBoothAssignment;
         $app = $assignment?->gozaApplication;
-        $isStreetCode = self::isStreetBoothCode((string) $this->master->code);
         $isPictogram = $categoryEnum?->isPictogramSymbol() ?? false;
-        $isTextLocked = $isPictogram || ($this->master->isBooth() && $isStreetCode);
-        $normalizedCode = strtoupper(trim((string) $this->master->code));
+        $displayName = $this->displayName();
 
         return [
             'id' => (int) $this->master->id,
             'festival_edition_id' => (int) $this->master->festival_edition_id,
-            'code' => (string) $this->master->code,
-            'display_name' => $this->displayName(),
+            'display_name' => $displayName,
             'record_group' => $this->master->isFacility() ? 'facility' : 'booth',
             'area_id' => $this->master->area_id,
             'area_name' => $this->master->area?->name ?? '通り',
@@ -245,24 +284,16 @@ class BoothFacilityMasterPresenter
             'consultation_memo' => $app?->consultation_memo,
             'default_shape' => $defaultShape->value,
             'default_color_theme' => $colorTheme,
-            'default_display_text' => $isTextLocked ? $normalizedCode : $this->displayName(),
+            'default_display_text' => $displayName,
             'default_width' => $defaultShape->defaultWidthPt(),
             'default_height' => $defaultShape->defaultHeightPt(),
-            'is_display_text_locked' => $isTextLocked,
+            'is_display_text_locked' => $isPictogram,
             'is_hygiene_target' => $categoryEnum?->isHygieneTarget() ?? false,
             'is_pictogram' => $isPictogram,
             'edit_url' => route('booth-facility-masters.index', [
                 'festival_edition_id' => $this->master->festival_edition_id,
-                'search' => $this->master->code,
+                'search' => $displayName,
             ]),
         ];
-    }
-
-    /**
-     * 通りブースの識別コード（A01, B01, B09-2 等）か判定
-     */
-    public static function isStreetBoothCode(string $code): bool
-    {
-        return preg_match('/^[AB]\d+(?:-\d+)?$/i', trim($code)) === 1;
     }
 }

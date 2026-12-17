@@ -29,7 +29,12 @@ class SiteMapToVisitorCoordinateMapper
     public function map(?SiteMapPlacement $placement, ?BoothFacilityMaster $master = null): array
     {
         if ($placement !== null) {
-            return $this->mapFromPlacement((float) $placement->pos_x, (float) $placement->pos_y, $master);
+            return $this->mapFromPlacement(
+                (float) $placement->pos_x,
+                (float) $placement->pos_y,
+                $master,
+                $placement->code
+            );
         }
 
         if ($master !== null) {
@@ -48,10 +53,10 @@ class SiteMapToVisitorCoordinateMapper
      *
      * @return array{map_section: VisitorMapSection, x: float, y: float}
      */
-    public function mapFromPlacement(float $posX, float $posY, ?BoothFacilityMaster $master = null): array
+    public function mapFromPlacement(float $posX, float $posY, ?BoothFacilityMaster $master = null, ?string $placementCode = null): array
     {
         $isNorthHalf = $posX < 460.0;
-        $code = strtoupper(trim((string) ($master?->code ?? '')));
+        $code = strtoupper(trim((string) ($placementCode ?? '')));
         $areaName = $this->resolveAreaName($master);
         $isMainStreetCode = preg_match('/^[AB]\d+/i', $code) === 1;
         $isKitchenCarCode = str_starts_with($code, 'KC-') || str_contains($areaName, '北川') || str_contains($areaName, '長島');
@@ -157,16 +162,15 @@ class SiteMapToVisitorCoordinateMapper
     }
 
     /**
-     * Placement 未登録時の BoothFacilityMaster エリア・コードベースフォールバック写像
+     * Placement 未登録時の BoothFacilityMaster エリア・区分ベースフォールバック写像
      *
      * @return array{map_section: VisitorMapSection, x: float, y: float}
      */
     protected function mapFromMasterFallback(BoothFacilityMaster $item): array
     {
-        $code = strtoupper((string) $item->code);
         $areaName = $this->resolveAreaName($item);
 
-        if (str_contains($areaName, 'S&S') || str_starts_with($code, 'SS-') || str_starts_with($code, 'NURSE')) {
+        if (str_contains($areaName, 'S&S')) {
             return [
                 'map_section' => VisitorMapSection::North,
                 'x' => 300.0,
@@ -174,7 +178,7 @@ class SiteMapToVisitorCoordinateMapper
             ];
         }
 
-        if (str_contains($areaName, '北川') || str_contains($areaName, '長島') || str_starts_with($code, 'KC-')) {
+        if (str_contains($areaName, '北川') || str_contains($areaName, '長島')) {
             return [
                 'map_section' => VisitorMapSection::North,
                 'x' => 640.0,
@@ -182,7 +186,7 @@ class SiteMapToVisitorCoordinateMapper
             ];
         }
 
-        if (str_contains($areaName, '税務署') || str_starts_with($code, 'TAX-') || str_starts_with($code, 'FA-')) {
+        if (str_contains($areaName, '税務署')) {
             return [
                 'map_section' => VisitorMapSection::South,
                 'x' => 560.0,
@@ -190,7 +194,7 @@ class SiteMapToVisitorCoordinateMapper
             ];
         }
 
-        if (str_starts_with($code, 'HQ-') || $item->categoryEnum() === BoothFacilityCategory::Headquarters) {
+        if ($item->categoryEnum() === BoothFacilityCategory::Headquarters) {
             return [
                 'map_section' => VisitorMapSection::North,
                 'x' => 496.0,
@@ -198,61 +202,18 @@ class SiteMapToVisitorCoordinateMapper
             ];
         }
 
-        if (preg_match('/^A(\d+)/', $code, $m) === 1) {
-            $num = (int) $m[1];
-            if ($num >= 31) {
-                $x = $this->scaleClamped((float) (51 - $num), 0.0, 20.0, 108.0, 856.0);
-
-                return [
-                    'map_section' => VisitorMapSection::North,
-                    'x' => round($x, 2),
-                    'y' => 114.0,
-                ];
-            }
-
-            $x = $this->scaleClamped((float) (30 - $num), 0.0, 29.0, 108.0, 806.0);
-            if ($x >= 200.0 && $x <= 256.0) {
-                $x = $x < 228.0 ? 196.0 : 264.0;
-            }
-
+        if (str_contains($areaName, 'B列')) {
             return [
-                'map_section' => VisitorMapSection::South,
-                'x' => round($x, 2),
-                'y' => 114.0,
-            ];
-        }
-
-        if (preg_match('/^B(\d+)/', $code, $m) === 1) {
-            $num = (int) $m[1];
-            if ($num >= 18) {
-                $x = $this->scaleClamped((float) (30 - $num), 0.0, 12.0, 114.0, 846.0);
-                if ($x >= 474.0 && $x <= 518.0) {
-                    $x = $x < 496.0 ? 460.0 : 532.0;
-                }
-
-                return [
-                    'map_section' => VisitorMapSection::North,
-                    'x' => round($x, 2),
-                    'y' => 188.0,
-                ];
-            }
-
-            $x = $this->scaleClamped((float) (17 - $num), 0.0, 16.0, 114.0, 806.0);
-            if ($x >= 340.0 && $x <= 394.0) {
-                $x = $x < 367.0 ? 330.0 : 404.0;
-            }
-
-            return [
-                'map_section' => VisitorMapSection::South,
-                'x' => round($x, 2),
-                'y' => 188.0,
+                'map_section' => VisitorMapSection::North,
+                'x' => 480.0,
+                'y' => self::LANE_B_Y,
             ];
         }
 
         return [
             'map_section' => VisitorMapSection::North,
             'x' => 480.0,
-            'y' => 114.0,
+            'y' => self::LANE_A_Y,
         ];
     }
 

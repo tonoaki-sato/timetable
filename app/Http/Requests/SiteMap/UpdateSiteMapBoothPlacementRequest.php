@@ -4,6 +4,8 @@ namespace App\Http\Requests\SiteMap;
 
 use App\Enums\SiteMapShape;
 use App\Enums\SiteMapType;
+use App\Models\SiteMap;
+use App\Models\SiteMapPlacement;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
 use Override;
@@ -16,12 +18,34 @@ class UpdateSiteMapBoothPlacementRequest extends AbstractSiteMapObjectRequest
         return SiteMapType::BoothFacility;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('code')) {
+            $trimmed = strtoupper(trim((string) $this->input('code')));
+            $this->merge(['code' => $trimmed === '' ? null : $trimmed]);
+        }
+    }
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
+        $siteMap = $this->route('siteMap');
+        $placement = $this->route('placement');
+
+        $codeRules = ['nullable', 'string', 'max:30'];
+        if ($siteMap instanceof SiteMap) {
+            $unique = Rule::unique('site_map_placements', 'code')
+                ->where('site_map_id', $siteMap->id);
+            if ($placement instanceof SiteMapPlacement) {
+                $unique->ignore($placement->id);
+            }
+            $codeRules[] = $unique;
+        }
+
         return [
+            'code' => $codeRules,
             'shape' => ['nullable', Rule::enum(SiteMapShape::class)],
             'label_override' => ['nullable', 'string', 'max:120'],
             'font_size' => ['nullable', 'numeric', 'min:2', 'max:36'],
@@ -34,6 +58,16 @@ class UpdateSiteMapBoothPlacementRequest extends AbstractSiteMapObjectRequest
             'show_hygiene_circle' => ['nullable', 'boolean'],
             'arc_start_angle' => ['nullable', 'integer'],
             'arc_end_angle' => ['nullable', 'integer'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'code' => '図面コード',
         ];
     }
 }

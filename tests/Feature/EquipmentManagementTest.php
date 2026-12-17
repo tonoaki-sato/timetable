@@ -791,7 +791,6 @@ class EquipmentManagementTest extends TestCase
         $item = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
-            'code' => 'HQ-01',
             'name' => '本部',
             'category' => BoothFacilityCategory::Headquarters->value,
             'booth_type' => BoothType::Tent->value,

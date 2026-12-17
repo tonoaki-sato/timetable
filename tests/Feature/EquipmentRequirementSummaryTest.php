@@ -251,7 +251,6 @@ class EquipmentRequirementSummaryTest extends TestCase
         $gozaBoothDay1 = BoothFacilityMaster::create([
             'festival_edition_id' => $this->edition2026->id,
             'area_id' => $area->id,
-            'code' => 'GZ-01',
             'vendor_id' => $vendor->id,
             'name' => 'ござ市連動コマ',
             'booth_type' => BoothType::Tent->value,
@@ -273,7 +272,6 @@ class EquipmentRequirementSummaryTest extends TestCase
         $hqDay1 = BoothFacilityMaster::create([
             'festival_edition_id' => $this->edition2026->id,
             'area_id' => $area->id,
-            'code' => 'HQ-01',
             'name' => '実行委員会本部',
             'category' => BoothFacilityCategory::Headquarters->value,
             'booth_type' => BoothType::Tent->value,
@@ -286,7 +284,6 @@ class EquipmentRequirementSummaryTest extends TestCase
         $hqDay2 = BoothFacilityMaster::create([
             'festival_edition_id' => $this->edition2026->id,
             'area_id' => $area->id,
-            'code' => 'HQ-02',
             'name' => '2日目本部縮小',
             'category' => BoothFacilityCategory::Headquarters->value,
             'booth_type' => BoothType::Tent->value,
@@ -633,7 +630,6 @@ class EquipmentRequirementSummaryTest extends TestCase
         $faBoth = BoothFacilityMaster::create([
             'festival_edition_id' => $this->edition2026->id,
             'area_id' => $area->id,
-            'code' => 'FA-BOTH',
             'name' => '両日救護所',
             'category' => BoothFacilityCategory::FirstAid->value,
             'participation_days' => ParticipationDay::Both->value,
@@ -648,7 +644,6 @@ class EquipmentRequirementSummaryTest extends TestCase
         $hqDay2Extra = BoothFacilityMaster::create([
             'festival_edition_id' => $this->edition2026->id,
             'area_id' => $area->id,
-            'code' => 'HQ-DAY2-EX',
             'name' => '2日目追加テント',
             'category' => BoothFacilityCategory::Headquarters->value,
             'participation_days' => ParticipationDay::Day2->value,

@@ -55,7 +55,7 @@ class AreaRepository implements AreaRepositoryInterface
                 'boothFacilityMasters' => function ($q) use ($edition): void {
                     $q->where('festival_edition_id', $edition->id)
                         ->with('vendor')
-                        ->orderBy('code', 'asc');
+                        ->orderBy('id', 'asc');
                 },
             ]);
         }

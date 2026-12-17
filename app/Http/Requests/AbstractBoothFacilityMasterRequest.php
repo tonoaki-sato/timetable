@@ -24,12 +24,6 @@ abstract class AbstractBoothFacilityMasterRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
-        if ($this->has('code')) {
-            $this->merge([
-                'code' => strtoupper(trim((string) $this->input('code'))),
-            ]);
-        }
-
         $rawParticipation = $this->input('participation_days');
         if ($rawParticipation === null || trim((string) $rawParticipation) === '') {
             $this->merge(['participation_days' => ParticipationDay::Both->value]);
@@ -65,21 +59,9 @@ abstract class AbstractBoothFacilityMasterRequest extends FormRequest
      */
     public function rules(): array
     {
-        $editionId = $this->resolveFestivalEditionId();
-
-        $codeRules = ['required', 'string', 'max:30'];
-        if ($editionId !== null) {
-            $unique = Rule::unique('booth_facility_masters', 'code')->where('festival_edition_id', $editionId);
-            if ($this->ignoreMasterId() !== null) {
-                $unique->ignore($this->ignoreMasterId());
-            }
-            $codeRules[] = $unique;
-        }
-
         return [
             'category' => ['required', Rule::enum(BoothFacilityCategory::class)],
             'participation_days' => ['required', Rule::enum(ParticipationDay::class)],
-            'code' => $codeRules,
             'area_id' => ['nullable', 'integer', Rule::exists('areas', 'id')],
             'name' => ['nullable', 'string', 'max:255'],
             'booth_type' => ['nullable', Rule::enum(BoothType::class)],
@@ -106,6 +88,18 @@ abstract class AbstractBoothFacilityMasterRequest extends FormRequest
             }
 
             $category = BoothFacilityCategory::tryFrom((string) $this->input('category'));
+            $nameValue = trim((string) ($this->input('name') ?? ''));
+
+            if ($category?->isFacility() && $nameValue === '') {
+                $validator->errors()->add('name', '設備区分では名称・表示名の入力が必須です。');
+            } elseif (
+                $category?->isBooth()
+                && $nameValue === ''
+                && $this->input('vendor_id') === null
+                && $this->input('goza_application_id') === null
+            ) {
+                $validator->errors()->add('name', '名称・表示名または出展・出店者（もしくはござ市申込）のいずれかを指定してください。');
+            }
 
             $areaId = $this->input('area_id');
             if ($areaId !== null) {
@@ -150,7 +144,6 @@ abstract class AbstractBoothFacilityMasterRequest extends FormRequest
             'festival_edition_id' => '開催回次',
             'category' => '区分',
             'participation_days' => '参加日程',
-            'code' => '識別コード',
             'area_id' => '所属エリア',
             'name' => '名称・表示名',
             'booth_type' => '設置形態',

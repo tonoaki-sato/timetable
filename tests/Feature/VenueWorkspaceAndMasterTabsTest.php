@@ -157,7 +157,6 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
         $masterA = BoothFacilityMaster::create([
             'festival_edition_id' => $this->edition->id,
             'area_id' => $areaNorth->id,
-            'code' => 'A01',
             'vendor_id' => $vendorA->id,
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
             'booth_type' => BoothType::Tent->value,

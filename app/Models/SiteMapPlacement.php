@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $site_map_id
  * @property int $booth_facility_master_id
+ * @property string|null $code
  * @property SiteMapShape|string $shape
  * @property string|null $label_override
  * @property numeric-string|float|null $font_size
@@ -38,6 +39,7 @@ use Illuminate\Support\Carbon;
 #[Fillable([
     'site_map_id',
     'booth_facility_master_id',
+    'code',
     'shape',
     'label_override',
     'font_size',

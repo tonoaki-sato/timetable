@@ -146,7 +146,6 @@ class TimetableCloneTest extends TestCase
         $master = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
-            'code' => 'A-01',
             'name' => 'カフェブース',
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
             'booth_type' => BoothType::Tent->value,

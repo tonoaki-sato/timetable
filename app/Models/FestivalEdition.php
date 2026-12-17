@@ -57,7 +57,7 @@ class FestivalEdition extends Model
      */
     public function boothFacilityMasters(): HasMany
     {
-        return $this->hasMany(BoothFacilityMaster::class, 'festival_edition_id')->orderBy('code');
+        return $this->hasMany(BoothFacilityMaster::class, 'festival_edition_id')->orderBy('id');
     }
 
     /**

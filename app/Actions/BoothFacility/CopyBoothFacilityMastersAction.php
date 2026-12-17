@@ -27,15 +27,13 @@ class CopyBoothFacilityMastersAction
                 $target->boothFacilityMasters()->delete();
             }
 
-            $existingCodes = $target->boothFacilityMasters()
-                ->pluck('code')
-                ->map(static fn (mixed $c): string => strtoupper(trim((string) $c)))
-                ->flip()
-                ->all();
+            $existingKeys = [];
+            foreach ($target->boothFacilityMasters()->get() as $existingMaster) {
+                $existingKeys[$this->buildNaturalKey($existingMaster)] = true;
+            }
 
             $sourceMasters = BoothFacilityMaster::with(['equipments'])
                 ->where('festival_edition_id', $source->id)
-                ->orderBy('code')
                 ->orderBy('id')
                 ->get();
 
@@ -43,15 +41,14 @@ class CopyBoothFacilityMastersAction
             $mastersCount = 0;
 
             foreach ($sourceMasters as $sourceMaster) {
-                $normalizedCode = strtoupper(trim((string) $sourceMaster->code));
-                if (! $options->overwrite && isset($existingCodes[$normalizedCode])) {
+                $naturalKey = $this->buildNaturalKey($sourceMaster);
+                if (! $options->overwrite && isset($existingKeys[$naturalKey])) {
                     continue;
                 }
 
                 $newMaster = BoothFacilityMaster::create([
                     'festival_edition_id' => $target->id,
                     'area_id' => $sourceMaster->area_id,
-                    'code' => $sourceMaster->code,
                     'name' => $sourceMaster->name,
                     'category' => $sourceMaster->category,
                     'participation_days' => $sourceMaster->participationDayEnum()->value,
@@ -70,7 +67,7 @@ class CopyBoothFacilityMastersAction
                 }
 
                 $oldToNewMasterId[$sourceMaster->id] = $newMaster->id;
-                $existingCodes[$normalizedCode] = true;
+                $existingKeys[$naturalKey] = true;
                 $mastersCount++;
             }
 
@@ -148,6 +145,15 @@ class CopyBoothFacilityMastersAction
                 ->flip()
                 ->all();
 
+            $existingTargetCodes = SiteMapPlacement::query()
+                ->where('site_map_id', $targetMap->id)
+                ->whereNotNull('code')
+                ->pluck('code')
+                ->map(static fn (mixed $c): string => strtoupper(trim((string) $c)))
+                ->filter()
+                ->flip()
+                ->all();
+
             foreach ($mapPlacements as $sourcePlacement) {
                 $newMasterId = $oldToNewMasterId[$sourcePlacement->booth_facility_master_id] ?? null;
                 if ($newMasterId === null || isset($existingTargetMasterIds[$newMasterId])) {
@@ -155,9 +161,18 @@ class CopyBoothFacilityMastersAction
                 }
                 $existingTargetMasterIds[$newMasterId] = true;
 
+                $rawCode = trim((string) ($sourcePlacement->code ?? ''));
+                $normalizedCode = $rawCode !== '' ? strtoupper($rawCode) : null;
+                if ($normalizedCode !== null && isset($existingTargetCodes[$normalizedCode])) {
+                    $normalizedCode = null;
+                } elseif ($normalizedCode !== null) {
+                    $existingTargetCodes[$normalizedCode] = true;
+                }
+
                 $placementRows[] = [
                     'site_map_id' => $targetMap->id,
                     'booth_facility_master_id' => $newMasterId,
+                    'code' => $normalizedCode,
                     'shape' => $sourcePlacement->shape instanceof \BackedEnum
                         ? $sourcePlacement->shape->value
                         : (string) $sourcePlacement->shape,
@@ -187,5 +202,21 @@ class CopyBoothFacilityMastersAction
         }
 
         return count($placementRows);
+    }
+
+    /**
+     * overwrite=false 時の重複スキップ判定用自然キーを生成
+     */
+    protected function buildNaturalKey(BoothFacilityMaster $master): string
+    {
+        $categoryValue = $master->categoryEnum()?->value ?? (string) $master->category;
+
+        return implode('|', [
+            (string) ($master->area_id ?? 0),
+            $categoryValue,
+            mb_strtolower(trim((string) ($master->name ?? ''))),
+            (string) ($master->vendor_id ?? 0),
+            mb_strtolower(trim((string) ($master->location_description ?? ''))),
+        ]);
     }
 }

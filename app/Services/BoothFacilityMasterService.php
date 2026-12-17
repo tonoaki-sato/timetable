@@ -22,7 +22,6 @@ use App\Repositories\Contracts\FestivalEditionRepositoryInterface;
 use App\Repositories\Contracts\GozaApplicationRepositoryInterface;
 use App\Repositories\Contracts\SiteMapRepositoryInterface;
 use App\Repositories\Contracts\VendorRepositoryInterface;
-use App\Services\BoothFacility\BoothFacilityCodeSuggester;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
@@ -39,7 +38,6 @@ class BoothFacilityMasterService
         protected GozaApplicationRepositoryInterface $gozaApplicationRepository,
         protected FestivalEditionRepositoryInterface $editionRepository,
         protected WorkspaceContextService $workspaceContextService,
-        protected BoothFacilityCodeSuggester $codeSuggester,
     ) {}
 
     /**
@@ -173,17 +171,6 @@ class BoothFacilityMasterService
     }
 
     /**
-     * 次期識別コードの入力補助候補を取得
-     *
-     * @param  Collection<int, Area>  $areas
-     * @return array<string, mixed>
-     */
-    public function getNextCodeSuggestions(FestivalEdition $edition, Collection $areas): array
-    {
-        return $this->codeSuggester->suggestNextCodes($edition, $areas);
-    }
-
-    /**
      * 開催年次に未割当のござ市承認済み申込件数を取得
      */
     public function getUnassignedApprovedApplicationsCount(FestivalEdition $edition): int
@@ -291,7 +278,6 @@ class BoothFacilityMasterService
 
         return [
             'area_id' => ! empty($data['area_id']) ? (int) $data['area_id'] : null,
-            'code' => strtoupper(trim((string) $data['code'])),
             'name' => isset($data['name']) && trim((string) $data['name']) !== '' ? trim((string) $data['name']) : null,
             'category' => $category->value,
             'participation_days' => $participationDay->value,

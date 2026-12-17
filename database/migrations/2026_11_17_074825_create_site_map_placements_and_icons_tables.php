@@ -32,6 +32,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('site_map_id')->constrained('site_maps')->cascadeOnDelete();
             $table->foreignId('booth_facility_master_id')->constrained('booth_facility_masters')->cascadeOnDelete();
+            $table->string('code', 30)->nullable()->comment('図面識別コード（コマ番号 A01〜 または 設備コード W-01〜）');
             $table->string('shape', 50)->default('booth_with_tent')->comment('CADシンボル形状 (SiteMapShape Enum)');
             $table->string('label_override', 255)->nullable()->comment('図面表示テキスト上書き（改行・略称用。null時は主データ参照）');
             $table->decimal('font_size', 5, 2)->nullable()->comment('文字サイズpt (null時は自動最適化)');
@@ -48,6 +49,7 @@ return new class extends Migration
             $table->dateTime('updated_at')->nullable();
 
             $table->unique(['site_map_id', 'booth_facility_master_id'], 'site_map_placements_map_bfm_unique');
+            $table->unique(['site_map_id', 'code'], 'site_map_placements_map_code_unique');
             $table->index(['site_map_id', 'shape'], 'site_map_placements_map_shape_idx');
             $table->index('booth_facility_master_id');
         });

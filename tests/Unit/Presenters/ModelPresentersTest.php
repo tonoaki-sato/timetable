@@ -10,6 +10,7 @@ use App\Enums\LogisticsDayPhase;
 use App\Enums\LogisticsOperationStatus;
 use App\Enums\LogisticsOperationType;
 use App\Enums\LogisticsOperatorType;
+use App\Enums\SiteMapShape;
 use App\Enums\TimetableStatus;
 use App\Enums\UserRole;
 use App\Models\Area;
@@ -25,6 +26,8 @@ use App\Models\LogisticsOperation;
 use App\Models\LogisticsOperationItem;
 use App\Models\OrganizationUnit;
 use App\Models\SiteBaseMap;
+use App\Models\SiteMap;
+use App\Models\SiteMapPlacement;
 use App\Models\Staff;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
@@ -242,13 +245,41 @@ class ModelPresentersTest extends TestCase
         $boothMaster = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
-            'code' => 'B-01',
             'name' => null,
             'category' => $boothCategory->value,
             'booth_type' => $boothType->value,
             'vendor_id' => $vendor->id,
         ]);
-        $boothMaster->load(['vendor', 'area']);
+        $baseMap = SiteBaseMap::firstOrCreate(
+            ['name' => 'プレゼンターテスト白地図'],
+            [
+                'cad_version' => '260927',
+                'paper_size' => 'A3',
+                'scale_ratio' => 7.0866,
+                'width_meters' => 118.8,
+                'height_meters' => 168.0,
+                'svg_path' => 'maps/test.svg',
+                'pdf_path' => 'maps/test.pdf',
+                'viewbox' => '0 0 842 1191',
+                'is_default' => false,
+                'is_active' => true,
+            ]
+        );
+        $siteMap = SiteMap::factory()->boothFacility()->create([
+            'festival_edition_id' => $edition->id,
+            'site_base_map_id' => $baseMap->id,
+        ]);
+        SiteMapPlacement::create([
+            'site_map_id' => $siteMap->id,
+            'booth_facility_master_id' => $boothMaster->id,
+            'code' => 'B-01',
+            'shape' => SiteMapShape::BoothWithTent->value,
+            'pos_x' => 100.0,
+            'pos_y' => 100.0,
+            'width' => 14.0,
+            'height' => 14.0,
+        ]);
+        $boothMaster->load(['vendor', 'area', 'siteMapPlacements']);
 
         $this->assertSame('宿場商店', $boothMaster->presenter()->displayName());
         $this->assertSame($boothCategory->label(), $boothMaster->presenter()->categoryLabel());
@@ -258,14 +289,13 @@ class ModelPresentersTest extends TestCase
         $facilityMaster = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
-            'code' => 'F-01',
             'name' => '給水所',
             'category' => $facilityCategory->value,
         ]);
         $this->assertSame('給水所', $facilityMaster->presenter()->displayName());
         $this->assertSame($facilityCategory->label(), $facilityMaster->presenter()->categoryLabel());
 
-        $vendor->load('boothFacilityMasters.area', 'boothFacilityMasters.vendor');
+        $vendor->load('boothFacilityMasters.area', 'boothFacilityMasters.vendor', 'boothFacilityMasters.siteMapPlacements');
         $boothsList = $vendor->presenter()->boothsDetailList();
         $this->assertCount(1, $boothsList);
         $this->assertSame('B-01', $boothsList[0]['code']);

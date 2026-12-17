@@ -282,7 +282,6 @@ class Phase1PerformanceOptimizationTest extends TestCase
         $master = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
-            'code' => 'A01',
             'name' => '焼鳥出店',
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
         ]);
@@ -353,7 +352,6 @@ class Phase1PerformanceOptimizationTest extends TestCase
         $master = BoothFacilityMaster::create([
             'festival_edition_id' => $pdfEdition->id,
             'area_id' => $area->id,
-            'code' => 'A01',
             'name' => '焼鳥',
             'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
         ]);

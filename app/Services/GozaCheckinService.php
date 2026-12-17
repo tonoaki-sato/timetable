@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\BoothFacilityCategory;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaAttendanceStatus;
+use App\Enums\SiteMapType;
 use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
@@ -74,8 +75,16 @@ class GozaCheckinService
                 'boothFacilityMasters' => function ($mq) use ($editionId, $dayNumber): void {
                     $mq->where('festival_edition_id', $editionId)
                         ->forParticipationDayNumber($dayNumber)
-                        ->with(['area'])
-                        ->orderBy('code');
+                        ->with([
+                            'area',
+                            'siteMapPlacements' => static function ($pq) use ($editionId): void {
+                                $pq->whereHas('siteMap', static function ($sq) use ($editionId): void {
+                                    $sq->where('festival_edition_id', $editionId)
+                                        ->where('map_type', SiteMapType::BoothFacility->value);
+                                })->orderBy('site_map_id')->orderBy('id');
+                            },
+                        ])
+                        ->orderBy('booth_facility_masters.id');
                 },
             ])
             ->orderBy('application_code')
@@ -108,7 +117,11 @@ class GozaCheckinService
             $attendanceValue = $todayCheckin?->attendance_status ?? GozaAttendanceStatus::Expected->value;
             $attendanceEnum = GozaAttendanceStatus::tryFrom($attendanceValue) ?? GozaAttendanceStatus::Expected;
 
-            $boothCodes = $app->boothFacilityMasters->pluck('code')->filter()->values()->all();
+            $boothCodes = $app->boothFacilityMasters
+                ->map(static fn (BoothFacilityMaster $m): ?string => $m->presenter()->primaryPlacementCode())
+                ->filter()
+                ->values()
+                ->all();
             $primaryCode = $boothCodes[0] ?? '未配置';
 
             $handovers = [];
@@ -428,8 +441,18 @@ class GozaCheckinService
                 ->forParticipationDayNumber($dayNumber)
                 ->whereIn('category', BoothFacilityCategory::boothValues())
                 ->whereHas('gozaBoothAssignment')
-                ->with(['area', 'vendor', 'gozaBoothAssignment.gozaApplication'])
-                ->orderBy('code')
+                ->with([
+                    'area',
+                    'vendor',
+                    'gozaBoothAssignment.gozaApplication',
+                    'siteMapPlacements' => static function ($pq) use ($editionId): void {
+                        $pq->whereHas('siteMap', static function ($sq) use ($editionId): void {
+                            $sq->where('festival_edition_id', $editionId)
+                                ->where('map_type', SiteMapType::BoothFacility->value);
+                        })->orderBy('site_map_id')->orderBy('id');
+                    },
+                ])
+                ->orderBy('id')
                 ->get()
             : collect();
 
@@ -470,11 +493,18 @@ class GozaCheckinService
             $permitDisplayed = (bool) ($checkin?->permit_displayed ?? false);
             $isCompleted = $weightChecked && $permitDisplayed && (! $needsScreen || $screenChecked);
 
+            $codes = $items
+                ->map(static fn (BoothFacilityMaster $m): ?string => $m->presenter()->primaryPlacementCode())
+                ->filter()
+                ->values()
+                ->all();
+            $primaryCode = $codes[0] ?? '未配置';
+
             $patrolBooths[] = [
                 'application' => $app,
                 'checkin' => $checkin,
-                'codes' => $items->pluck('code')->all(),
-                'primary_code' => $primary->code,
+                'codes' => $codes,
+                'primary_code' => $primaryCode,
                 'area_name' => $primary->area?->name ?? '通り',
                 'attendance_enum' => $attendanceEnum,
                 'is_absent' => $attendanceEnum->isAbsent(),
@@ -487,7 +517,13 @@ class GozaCheckinService
             ];
         }
 
-        usort($patrolBooths, static fn (array $a, array $b): int => strcmp($a['primary_code'], $b['primary_code']));
+        usort($patrolBooths, static function (array $a, array $b): int {
+            $codeA = $a['primary_code'] === '未配置' ? 'ZZZZ' : $a['primary_code'];
+            $codeB = $b['primary_code'] === '未配置' ? 'ZZZZ' : $b['primary_code'];
+
+            return strcmp($codeA, $codeB)
+                ?: strcmp($a['application']->application_code, $b['application']->application_code);
+        });
 
         $patrolTotal = count($patrolBooths);
         $patrolCompleted = collect($patrolBooths)->filter(fn (array $r): bool => $r['is_completed'])->count();

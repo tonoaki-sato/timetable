@@ -265,21 +265,4 @@ enum BoothFacilityCategory: string
     {
         return $this === self::GozaOutdoorCooking;
     }
-
-    /**
-     * 識別コード自動採番用プレフィックス（設備系）を取得
-     */
-    public function codePrefix(): string
-    {
-        return match ($this) {
-            self::WaterSupply => 'W-',
-            self::ToiletPaid, self::ToiletFree => 'TOILET-',
-            self::NursingRoom => 'NURSE-',
-            self::FirstAid => 'FA-',
-            self::Headquarters => 'HQ-',
-            self::StaffRoom => 'STBY-',
-            self::GarbageStation => 'GARBAGE-',
-            default => 'SP-',
-        };
-    }
 }

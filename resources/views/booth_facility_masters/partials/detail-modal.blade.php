@@ -7,7 +7,6 @@
                 <span class="text-2xl shrink-0" id="detail-master-icon">🎪</span>
                 <div class="min-w-0">
                     <div class="flex items-center space-x-1.5">
-                        <span id="detail-master-code" class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-300 font-mono text-xs font-bold text-slate-800">A01</span>
                         <span id="detail-master-area" class="text-[11px] text-slate-500 font-bold">エリア</span>
                     </div>
                     <h3 id="detail-master-name" class="text-base font-bold text-slate-900 truncate mt-0.5">—</h3>

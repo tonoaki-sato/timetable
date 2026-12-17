@@ -85,7 +85,7 @@ class AreaMasterTest extends TestCase
         BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $area1->id,
-            'code' => 'KC-01',
+            'name' => 'テスト企業ブース',
             'category' => BoothFacilityCategory::CorporateBooth,
         ]);
 

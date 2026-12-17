@@ -20,13 +20,29 @@ class StoreSiteMapBoothPlacementRequest extends AbstractSiteMapObjectRequest
         return SiteMapType::BoothFacility;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('code')) {
+            $trimmed = strtoupper(trim((string) $this->input('code')));
+            $this->merge(['code' => $trimmed === '' ? null : $trimmed]);
+        }
+    }
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
+        $siteMap = $this->route('siteMap');
+        $codeRules = ['nullable', 'string', 'max:30'];
+        if ($siteMap instanceof SiteMap) {
+            $codeRules[] = Rule::unique('site_map_placements', 'code')
+                ->where('site_map_id', $siteMap->id);
+        }
+
         return [
             'booth_facility_master_id' => ['required', 'integer', 'exists:booth_facility_masters,id'],
+            'code' => $codeRules,
             'shape' => ['nullable', Rule::enum(SiteMapShape::class)],
             'label_override' => ['nullable', 'string', 'max:120'],
             'font_size' => ['nullable', 'numeric', 'min:2', 'max:36'],
@@ -70,8 +86,18 @@ class StoreSiteMapBoothPlacementRequest extends AbstractSiteMapObjectRequest
                 ->existsForSiteMapAndMaster((int) $siteMap->id, (int) $master->id);
 
             if ($exists) {
-                $validator->errors()->add('booth_facility_master_id', "「{$master->code}」は既にこの図面へ配置済みです。");
+                $validator->errors()->add('booth_facility_master_id', "「{$master->presenter()->displayName()}」は既にこの図面へ配置済みです。");
             }
         });
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'code' => '図面コード',
+        ];
     }
 }

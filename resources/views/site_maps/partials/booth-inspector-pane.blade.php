@@ -33,11 +33,10 @@
         <div class="flex-1 overflow-y-auto p-3 space-y-3">
             <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
                 <div class="flex items-center justify-between gap-2">
-                    <span id="inspector-master-code" class="px-1.5 py-0.5 rounded bg-white border border-slate-300 font-mono text-[11px] font-bold text-slate-800">A01</span>
                     <span id="inspector-master-category" class="px-1.5 py-0.5 rounded text-[10px] font-bold border bg-slate-100 text-slate-700">—</span>
+                    <span id="inspector-master-participation-day" class="text-[10px] text-slate-500">—</span>
                 </div>
                 <div id="inspector-master-name" class="font-bold text-slate-900 text-xs leading-snug">—</div>
-                <div id="inspector-master-participation-day" class="text-[10px] text-slate-500">—</div>
                 <div class="flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t border-slate-200/70">
                     <span id="inspector-master-area">—</span>
                     <a id="inspector-master-edit-link" href="#" class="font-bold text-indigo-600 hover:text-indigo-800 hover:underline">
@@ -52,13 +51,20 @@
                 <div id="inspector-goza-memo" class="hidden text-[10px] text-slate-700 bg-white/80 p-1.5 rounded border border-orange-200/70 whitespace-pre-wrap"></div>
             </div>
 
+            <div id="inspector-code-group" class="space-y-1">
+                <label for="inspector-placement-code" class="block font-bold text-slate-700">図面コード（コマ番号・設備コード）</label>
+                <input type="text" id="inspector-placement-code" maxlength="30"
+                    placeholder="例: A01, B12, W-01"
+                    class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono uppercase text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+            </div>
+
             <div id="inspector-label-override-group" class="space-y-1">
                 <label for="inspector-label-override" class="block font-bold text-slate-700">図面表示ラベル上書き</label>
                 <textarea id="inspector-label-override" rows="2" maxlength="120"
                     placeholder="空欄時はマスター名・コードを表示"
                     class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500"></textarea>
                 <p id="inspector-label-locked-notice" class="hidden text-[10px] text-slate-500 bg-slate-100 p-1.5 rounded-lg border border-slate-200">
-                    🔒 通りブースコードおよび設備ピクトグラムの図面表記はマスター識別コード固定です。
+                    🔒 通りブースコード（A01/B01等）および設備ピクトグラムの図面表記は図面コード固定です。
                 </p>
             </div>
 

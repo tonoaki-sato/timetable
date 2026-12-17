@@ -162,14 +162,16 @@ class GlobalSearchService
                         $item->location_description,
                     ]));
 
+                    $displayName = $item->presenter()->displayName();
+
                     return (new GlobalSearchResultDTO(
                         category: 'booth_facility_masters',
                         categoryLabel: 'ブース・設備マスター',
                         icon: '🗂️',
-                        title: "[{$item->code}] ".$item->presenter()->displayName(),
+                        title: $displayName,
                         subtitle: $subtitle !== '' ? $subtitle : 'ブース・設備マスター一覧',
-                        url: route('booth-facility-masters.index', ['festival_edition_id' => $targetEditionId, 'search' => $item->code]),
-                        badge: $item->code,
+                        url: route('booth-facility-masters.index', ['festival_edition_id' => $targetEditionId, 'search' => $displayName]),
+                        badge: $item->presenter()->categoryLabel(),
                     ))->toArray();
                 })
                 ->values()

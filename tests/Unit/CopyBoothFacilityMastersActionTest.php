@@ -56,7 +56,6 @@ class CopyBoothFacilityMastersActionTest extends TestCase
         $boothMaster = BoothFacilityMaster::create([
             'festival_edition_id' => $sourceEdition->id,
             'area_id' => $area->id,
-            'code' => 'A01',
             'name' => '出店A',
             'category' => BoothFacilityCategory::GozaOutdoorCooking,
             'participation_days' => ParticipationDay::Day1->value,
@@ -72,7 +71,6 @@ class CopyBoothFacilityMastersActionTest extends TestCase
         $hqMaster = BoothFacilityMaster::create([
             'festival_edition_id' => $sourceEdition->id,
             'area_id' => $area->id,
-            'code' => 'HQ-01',
             'name' => '本陣詰所',
             'category' => BoothFacilityCategory::Headquarters,
             'participation_days' => ParticipationDay::Day2->value,
@@ -86,6 +84,7 @@ class CopyBoothFacilityMastersActionTest extends TestCase
         SiteMapPlacement::create([
             'site_map_id' => $siteMap->id,
             'booth_facility_master_id' => $boothMaster->id,
+            'code' => 'A01',
             'shape' => SiteMapShape::BoothWithTent,
             'pos_x' => 353.94,
             'pos_y' => 200.0,
@@ -93,19 +92,19 @@ class CopyBoothFacilityMastersActionTest extends TestCase
             'height' => 13.86,
         ]);
 
-        // コピー先にもあらかじめ上書き前のレコードを1件配置しておく（overwrite=false ではスキップされる）
+        // コピー先にもあらかじめ上書き前のレコード（同エリア・同区分・同名称・同出店者）を1件配置しておく（overwrite=false ではスキップされる）
         BoothFacilityMaster::create([
             'festival_edition_id' => $targetEdition->id,
             'area_id' => $area->id,
-            'code' => 'A01',
-            'name' => '既存出店A',
-            'category' => BoothFacilityCategory::GozaGeneralGoods,
+            'name' => '出店A',
+            'category' => BoothFacilityCategory::GozaOutdoorCooking,
             'participation_days' => ParticipationDay::Both->value,
+            'vendor_id' => $vendor->id,
         ]);
 
         $action = app(CopyBoothFacilityMastersAction::class);
 
-        // overwrite=false: A01はスキップ、HQ-01のみ複製（A01がコピー対象外のため配置も0）
+        // overwrite=false: 出店Aは自然キー一致のためスキップ、本陣詰所のみ複製
         $skipResult = $action->execute(new CopyBoothFacilityMastersOptionsDTO(
             sourceEdition: $sourceEdition,
             targetEdition: $targetEdition,
@@ -114,9 +113,12 @@ class CopyBoothFacilityMastersActionTest extends TestCase
         ));
         $this->assertSame(1, $skipResult['masters_count']);
         $this->assertSame(0, $skipResult['placements_count']);
-        $this->assertSame('既存出店A', BoothFacilityMaster::where('festival_edition_id', $targetEdition->id)->where('code', 'A01')->firstOrFail()->name);
+        $this->assertSame(
+            ParticipationDay::Both,
+            BoothFacilityMaster::where('festival_edition_id', $targetEdition->id)->where('name', '出店A')->firstOrFail()->participation_days
+        );
 
-        // overwrite=true + copyMapPlacements=true: 全件複製・参加日程保持・GozaBoothAssignment非引き継ぎ・配置図生成＆配置複製
+        // overwrite=true + copyMapPlacements=true: 全件複製・参加日程保持・GozaBoothAssignment非引き継ぎ・配置図生成＆図面コード含む配置複製
         $overwriteResult = $action->execute(new CopyBoothFacilityMastersOptionsDTO(
             sourceEdition: $sourceEdition,
             targetEdition: $targetEdition,
@@ -127,7 +129,7 @@ class CopyBoothFacilityMastersActionTest extends TestCase
         $this->assertSame(2, $overwriteResult['masters_count']);
         $this->assertSame(1, $overwriteResult['placements_count']);
 
-        $copiedBooth = BoothFacilityMaster::where('festival_edition_id', $targetEdition->id)->where('code', 'A01')->firstOrFail();
+        $copiedBooth = BoothFacilityMaster::where('festival_edition_id', $targetEdition->id)->where('name', '出店A')->firstOrFail();
         $this->assertSame(ParticipationDay::Day1, $copiedBooth->participation_days);
         $this->assertNull($copiedBooth->gozaBoothAssignment);
 
@@ -137,9 +139,10 @@ class CopyBoothFacilityMastersActionTest extends TestCase
         $this->assertDatabaseHas('site_map_placements', [
             'site_map_id' => $targetSiteMap->id,
             'booth_facility_master_id' => $copiedBooth->id,
+            'code' => 'A01',
         ]);
 
-        $copiedHq = BoothFacilityMaster::where('festival_edition_id', $targetEdition->id)->where('code', 'HQ-01')->firstOrFail();
+        $copiedHq = BoothFacilityMaster::where('festival_edition_id', $targetEdition->id)->where('name', '本陣詰所')->firstOrFail();
         $this->assertSame(ParticipationDay::Day2, $copiedHq->participation_days);
         $this->assertSame(1, $copiedHq->equipments()->count());
         $this->assertSame(3, $copiedHq->equipments()->first()->quantity);

@@ -163,7 +163,7 @@ class GozaApplication extends Model
             'id',
             'id',
             'booth_facility_master_id'
-        )->orderBy('code');
+        )->orderBy('booth_facility_masters.id');
     }
 
     public function dayCheckins(): HasMany

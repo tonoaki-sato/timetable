@@ -25,4 +25,34 @@ enum BoothType: string
             self::FreeArea => 'フリーエリア（区画枠）',
         };
     }
+
+    /**
+     * UI表示用絵文字アイコン
+     */
+    public function icon(): string
+    {
+        return match ($this) {
+            self::Tent => '⛺',
+            self::PipeTent => '🏕️',
+            self::OpenStall => '⛱️',
+            self::KitchenCar => '🚚',
+            self::PartnerBuilding => '🏢',
+            self::FreeArea => '📐',
+        };
+    }
+
+    /**
+     * アイコンバッジのCSSクラスを取得
+     */
+    public function badgeClasses(): string
+    {
+        return match ($this) {
+            self::Tent => 'bg-amber-50 text-amber-800 border-amber-200',
+            self::PipeTent => 'bg-orange-50 text-orange-800 border-orange-200',
+            self::OpenStall => 'bg-sky-50 text-sky-800 border-sky-200',
+            self::KitchenCar => 'bg-rose-50 text-rose-700 border-rose-200',
+            self::PartnerBuilding => 'bg-indigo-50 text-indigo-700 border-indigo-200',
+            self::FreeArea => 'bg-slate-100 text-slate-700 border-slate-200',
+        };
+    }
 }

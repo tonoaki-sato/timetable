@@ -23,10 +23,10 @@ class SiteMapToVisitorCoordinateMapperTest extends TestCase
 
         // 左半面・本陣（西側B列 S&S前駐車場正面）
         $hqItem = new BoothFacilityMaster([
-            'code' => 'HQ-01',
             'category' => BoothFacilityCategory::Headquarters->value,
         ]);
         $hqPlacement = new SiteMapPlacement([
+            'code' => 'HQ-01',
             'pos_x' => 284.70,
             'pos_y' => 723.67,
         ]);
@@ -61,8 +61,8 @@ class SiteMapToVisitorCoordinateMapperTest extends TestCase
         $this->assertTrue($bSouthSideRoad['x'] < 340.0 || $bSouthSideRoad['x'] > 394.0);
 
         // 左半面・B20 (pos_x=309.72, pos_y=853.38) が長島駐車場ではなく西側B列へ写像されること
-        $b20Item = new BoothFacilityMaster(['code' => 'B20']);
-        $b20Mapped = $mapper->mapFromPlacement(309.72, 853.38, $b20Item);
+        $b20Item = new BoothFacilityMaster;
+        $b20Mapped = $mapper->mapFromPlacement(309.72, 853.38, $b20Item, 'B20');
         $this->assertSame(VisitorMapSection::North, $b20Mapped['map_section']);
         $this->assertSame(188.0, $b20Mapped['y']);
     }

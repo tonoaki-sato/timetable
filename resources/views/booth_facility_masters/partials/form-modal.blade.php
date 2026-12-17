@@ -29,7 +29,6 @@
                 data-festival-edition-id="{{ $edition->id }}"
                 data-store-url="{{ route('booth-facility-masters.store') }}"
                 data-base-update-url="{{ url('booth-facility-masters') }}"
-                data-next-codes="{{ json_encode($nextCodeSuggestions) }}"
                 data-master-equipments="{{ json_encode($masterEquipmentsPayload, JSON_UNESCAPED_UNICODE) }}"
                 class="space-y-3.5 text-xs">
                 @csrf
@@ -79,26 +78,31 @@
                             class="w-full bg-slate-50 border border-slate-300 rounded-lg py-1.5 px-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-indigo-500">
                             <option value="">（指定なし）</option>
                             @foreach($boothTypes as $bType)
-                                <option value="{{ $bType->value }}">{{ $bType->label() }}</option>
+                                <option value="{{ $bType->value }}">{{ $bType->icon() }} {{ $bType->label() }}</option>
                             @endforeach
                         </select>
                     </div>
                 </div>
 
-                <!-- 2. 識別コード ＆ 所属エリア -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <!-- 2. 名称 ＆ 出店者 ＆ 所属エリア -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                        <div class="flex items-center justify-between mb-1">
-                            <label for="inputMasterCode" class="block font-bold text-slate-700">識別コード <span class="text-red-500">*</span></label>
-                            <button type="button" id="btnAutoSuggestCode"
-                                class="px-1.5 py-0.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-[10px] font-bold transition cursor-pointer"
-                                title="選択中のエリア・区分から次の空きコードを自動入力">
-                                ✨ 自動採番
-                            </button>
-                        </div>
-                        <input type="text" id="inputMasterCode" name="code" required
-                            class="w-full bg-slate-50 border border-slate-300 rounded-lg py-1.5 px-2.5 font-mono uppercase text-slate-800 focus:bg-white focus:ring-1 focus:ring-indigo-500"
-                            placeholder="例: A01, B12, W-01, HQ-01">
+                        <label for="inputMasterName" class="block font-bold text-slate-700 mb-1">
+                            名称・表示名 <span class="text-[10px] font-normal text-slate-500">※設備・出店者未選択時は必須</span>
+                        </label>
+                        <input type="text" id="inputMasterName" name="name"
+                            class="w-full bg-slate-50 border border-slate-300 rounded-lg py-1.5 px-2.5 text-slate-800 focus:bg-white focus:ring-1 focus:ring-indigo-500"
+                            placeholder="例: 焼鳥屋台 / 給水設備①">
+                    </div>
+                    <div id="rowVendorSelect">
+                        <label for="selectVendor" class="block font-bold text-slate-700 mb-1">出展・出店者</label>
+                        <select id="selectVendor" name="vendor_id"
+                            class="w-full bg-slate-50 border border-slate-300 rounded-lg py-1.5 px-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-indigo-500">
+                            <option value="">（未割当・直接名のみ）</option>
+                            @foreach($vendors as $v)
+                                <option value="{{ $v->id }}">{{ $v->name }}</option>
+                            @endforeach
+                        </select>
                     </div>
                     <div>
                         <label for="selectMasterArea" class="block font-bold text-slate-700 mb-1">所属エリア</label>
@@ -109,26 +113,6 @@
                                 <option value="{{ $area->id }}" data-inactive="{{ $area->is_active ? '0' : '1' }}">
                                     {{ $area->name }}@if(!$area->is_active)（無効）@endif
                                 </option>
-                            @endforeach
-                        </select>
-                    </div>
-                </div>
-
-                <!-- 3. 名称 ＆ 出店者 -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label for="inputMasterName" class="block font-bold text-slate-700 mb-1">名称・表示名</label>
-                        <input type="text" id="inputMasterName" name="name"
-                            class="w-full bg-slate-50 border border-slate-300 rounded-lg py-1.5 px-2.5 text-slate-800 focus:bg-white focus:ring-1 focus:ring-indigo-500"
-                            placeholder="未入力時は出店者名を表示">
-                    </div>
-                    <div id="rowVendorSelect">
-                        <label for="selectVendor" class="block font-bold text-slate-700 mb-1">出展・出店者</label>
-                        <select id="selectVendor" name="vendor_id"
-                            class="w-full bg-slate-50 border border-slate-300 rounded-lg py-1.5 px-2 text-slate-800 focus:bg-white focus:ring-1 focus:ring-indigo-500">
-                            <option value="">（未割当・直接名のみ）</option>
-                            @foreach($vendors as $v)
-                                <option value="{{ $v->id }}">{{ $v->name }}</option>
                             @endforeach
                         </select>
                     </div>

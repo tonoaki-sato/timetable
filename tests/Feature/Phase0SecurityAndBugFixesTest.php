@@ -183,7 +183,6 @@ class Phase0SecurityAndBugFixesTest extends TestCase
         $master = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
-            'code' => 'A01',
             'name' => '既存ブース',
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
             'booth_type' => BoothType::Tent->value,
@@ -192,7 +191,6 @@ class Phase0SecurityAndBugFixesTest extends TestCase
         $masterUnplaced = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
-            'code' => 'A02',
             'name' => '未配置ブース',
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
             'booth_type' => BoothType::Tent->value,
@@ -233,7 +231,6 @@ class Phase0SecurityAndBugFixesTest extends TestCase
 
         $this->post(route('booth-facility-masters.store'), [
             'festival_edition_id' => $edition->id,
-            'code' => 'Z99',
             'area_id' => $area->id,
             'name' => '不正ブース',
             'category' => BoothFacilityCategory::GozaOutdoorCooking->value,

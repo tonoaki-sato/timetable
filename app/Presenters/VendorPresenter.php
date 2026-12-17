@@ -33,7 +33,7 @@ class VendorPresenter
 
             return [
                 'id' => $booth->id,
-                'code' => $booth->code,
+                'code' => $booth->presenter()->primaryPlacementCode() ?? '',
                 'name' => $booth->presenter()->displayName(),
                 'area' => $booth->area?->name ?? '通り',
                 'category_label' => $categoryLabel,

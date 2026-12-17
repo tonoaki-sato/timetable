@@ -49,31 +49,27 @@ class VisitorMapSyncTest extends TestCase
         $a51 = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $areaA->id,
-            'code' => 'A51',
             'name' => 'La Ray Empanada',
             'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
             'notes' => 'エンパナーダ',
         ]);
-        BoothFacilityMaster::create([
+        $a50 = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $areaA->id,
-            'code' => 'A50',
             'name' => 'La Ray Empanada',
             'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
         ]);
 
         // 飛び地同一店舗 (A35 と A17) は別ピンに分離
-        BoothFacilityMaster::create([
+        $a35 = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $areaA->id,
-            'code' => 'A35',
             'name' => 'スタンドライカ',
             'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
         ]);
-        BoothFacilityMaster::create([
+        $a17 = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $areaA->id,
-            'code' => 'A17',
             'name' => 'スタンドライカ',
             'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
         ]);
@@ -82,7 +78,6 @@ class VisitorMapSyncTest extends TestCase
         BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $areaA->id,
-            'code' => 'A44',
             'name' => null,
             'category' => BoothFacilityCategory::GozaCookedFood->value,
         ]);
@@ -91,28 +86,59 @@ class VisitorMapSyncTest extends TestCase
         BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $areaB->id,
-            'code' => 'W-01',
             'name' => '給水設備①',
             'category' => BoothFacilityCategory::WaterSupply->value,
         ]);
         BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $areaB->id,
-            'code' => 'STBY-01',
             'name' => 'スタッフ控室',
             'category' => BoothFacilityCategory::StaffRoom->value,
         ]);
         $hqItem = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $areaB->id,
-            'code' => 'HQ-01',
             'name' => '本陣・運営本部',
             'category' => BoothFacilityCategory::Headquarters->value,
         ]);
 
         SiteMapPlacement::create([
             'site_map_id' => $siteMap->id,
+            'booth_facility_master_id' => $a51->id,
+            'code' => 'A51',
+            'shape' => SiteMapShape::BoothWithTent->value,
+            'pos_x' => 353.94,
+            'pos_y' => 123.59,
+        ]);
+        SiteMapPlacement::create([
+            'site_map_id' => $siteMap->id,
+            'booth_facility_master_id' => $a50->id,
+            'code' => 'A50',
+            'shape' => SiteMapShape::BoothWithTent->value,
+            'pos_x' => 353.94,
+            'pos_y' => 140.00,
+        ]);
+        SiteMapPlacement::create([
+            'site_map_id' => $siteMap->id,
+            'booth_facility_master_id' => $a35->id,
+            'code' => 'A35',
+            'shape' => SiteMapShape::BoothWithTent->value,
+            'pos_x' => 353.94,
+            'pos_y' => 500.00,
+        ]);
+        SiteMapPlacement::create([
+            'site_map_id' => $siteMap->id,
+            'booth_facility_master_id' => $a17->id,
+            'code' => 'A17',
+            'shape' => SiteMapShape::BoothWithTent->value,
+            'pos_x' => 720.00,
+            'pos_y' => 500.00,
+        ]);
+
+        SiteMapPlacement::create([
+            'site_map_id' => $siteMap->id,
             'booth_facility_master_id' => $hqItem->id,
+            'code' => 'HQ-01',
             'shape' => SiteMapShape::Tent2x15Horiz->value,
             'label_override' => '本陣詰所',
             'pos_x' => 284.70,

@@ -56,7 +56,8 @@ class BoothFacilityMasterSeederTest extends TestCase
         $this->assertSame(8, $areaCountFirst);
         $this->assertDatabaseHas('areas', ['name' => '税務署ステージ']);
         $this->assertDatabaseHas('areas', ['name' => 'S&S建屋内']);
-        $this->assertSame(237, $masterCountFirst);
+        $this->assertSame(156, $masterCountFirst);
+        $this->assertSame(0, BoothFacilityMaster::whereNull('name')->whereNull('vendor_id')->count());
         $this->assertGreaterThan(0, $equipmentCountFirst);
         $this->assertGreaterThan(0, $assignmentCountFirst);
         $this->assertGreaterThan(0, $placementCountFirst);
@@ -65,37 +66,37 @@ class BoothFacilityMasterSeederTest extends TestCase
         $this->assertGreaterThan(0, BoothFacilityMaster::where('category', BoothFacilityCategory::GarbageStation->value)->count());
         $this->assertSame(80, Vendor::count());
 
-        // 第34回（2026年）の個別調整（削除7件・追加17件・使用機材変更）の検証
+        // 第34回（2026年）の個別調整（トイレ・授乳室除外、追加17件、使用機材変更）および第35回（空きコマ整理後32件）の検証
         $edition2026 = FestivalEdition::where('year', 2026)->firstOrFail();
         $edition2027 = FestivalEdition::where('year', 2027)->firstOrFail();
         $this->assertSame(124, BoothFacilityMaster::where('festival_edition_id', $edition2026->id)->count());
-        $this->assertSame(113, BoothFacilityMaster::where('festival_edition_id', $edition2027->id)->count());
+        $this->assertSame(32, BoothFacilityMaster::where('festival_edition_id', $edition2027->id)->count());
 
-        foreach (['TOILET-01', 'TOILET-02', 'TOILET-03', 'NURSE-01', 'A02', 'A29', 'A30'] as $deletedCode) {
+        foreach (['仮設トイレ（無料）', '公衆トイレ（有料）', '授乳室テント'] as $deletedName) {
             $this->assertDatabaseMissing('booth_facility_masters', [
                 'festival_edition_id' => $edition2026->id,
-                'code' => $deletedCode,
+                'name' => $deletedName,
             ]);
         }
 
-        foreach (['KC-05', 'KC-06', 'A52', 'SP-05', 'SP-17', 'SP-18'] as $addedCode) {
+        foreach (['帷子茶屋', 'わんぱくパーク', '保ドック', 'ぎんがむら', '村役場', '多目的テント'] as $addedName) {
             $this->assertDatabaseHas('booth_facility_masters', [
                 'festival_edition_id' => $edition2026->id,
-                'code' => $addedCode,
+                'name' => $addedName,
                 'participation_days' => ParticipationDay::Both->value,
             ]);
         }
 
         $hq01 = BoothFacilityMaster::with('equipments.equipment')
             ->where('festival_edition_id', $edition2026->id)
-            ->where('code', 'HQ-01')
+            ->where('name', '本陣①')
             ->firstOrFail();
         $weightQty = $hq01->equipments->first(fn ($item): bool => $item->equipment?->code === 'rental_weight_20kg')?->quantity;
         $this->assertSame(4, $weightQty);
 
         $hq01Next = BoothFacilityMaster::with('equipments.equipment')
             ->where('festival_edition_id', $edition2027->id)
-            ->where('code', 'HQ-01')
+            ->where('name', '本陣・運営本部')
             ->firstOrFail();
         $tableQtyNext = $hq01Next->equipments->first(fn ($item): bool => $item->equipment?->code === 'goza_table')?->quantity;
         $this->assertSame(2, $tableQtyNext);

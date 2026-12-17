@@ -22,6 +22,9 @@ use App\Models\GozaDayEquipmentHandover;
 use App\Models\GozaIncident;
 use App\Models\GozaPricingSetting;
 use App\Models\GozaRentalItem;
+use App\Models\SiteBaseMap;
+use App\Models\SiteMap;
+use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
 use App\Models\User;
 use App\Models\Vendor;
@@ -43,6 +46,8 @@ class GozaDayOperationsTest extends TestCase
     protected Timetable $day2;
 
     protected Area $area;
+
+    protected SiteMap $siteMap;
 
     protected GozaApplication $appNormal;
 
@@ -72,6 +77,11 @@ class GozaDayOperationsTest extends TestCase
         ]);
 
         $this->area = Area::create(['name' => 'A列', 'display_order' => 10, 'is_active' => true]);
+        $baseMap = SiteBaseMap::factory()->asDefault()->create();
+        $this->siteMap = SiteMap::factory()->boothFacility()->create([
+            'festival_edition_id' => $this->edition->id,
+            'site_base_map_id' => $baseMap->id,
+        ]);
 
         GozaPricingSetting::factory()->create(['setting_key' => 'garbage_bag_45l_price', 'amount' => 100]);
         GozaPricingSetting::factory()->create(['setting_key' => 'garbage_bag_70l_price', 'amount' => 150]);
@@ -130,7 +140,6 @@ class GozaDayOperationsTest extends TestCase
         $m1 = BoothFacilityMaster::create([
             'festival_edition_id' => $this->edition->id,
             'area_id' => $this->area->id,
-            'code' => 'A01',
             'vendor_id' => $v1->id,
             'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
             'booth_type' => BoothType::Tent->value,
@@ -140,11 +149,17 @@ class GozaDayOperationsTest extends TestCase
             'goza_application_id' => $this->appNormal->id,
             'booth_units' => 1.0,
         ]);
+        SiteMapPlacement::create([
+            'site_map_id' => $this->siteMap->id,
+            'booth_facility_master_id' => $m1->id,
+            'code' => 'A01',
+            'pos_x' => 100.0,
+            'pos_y' => 100.0,
+        ]);
 
         $m2 = BoothFacilityMaster::create([
             'festival_edition_id' => $this->edition->id,
             'area_id' => $this->area->id,
-            'code' => 'A02',
             'vendor_id' => $v2->id,
             'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
             'booth_type' => BoothType::Tent->value,
@@ -153,6 +168,13 @@ class GozaDayOperationsTest extends TestCase
         $m2->gozaBoothAssignment()->create([
             'goza_application_id' => $this->appDay1Cancel->id,
             'booth_units' => 1.0,
+        ]);
+        SiteMapPlacement::create([
+            'site_map_id' => $this->siteMap->id,
+            'booth_facility_master_id' => $m2->id,
+            'code' => 'A02',
+            'pos_x' => 120.0,
+            'pos_y' => 100.0,
         ]);
     }
 
@@ -459,7 +481,6 @@ class GozaDayOperationsTest extends TestCase
         $mDay1 = BoothFacilityMaster::create([
             'festival_edition_id' => $this->edition->id,
             'area_id' => $this->area->id,
-            'code' => 'DAY1-ONLY',
             'name' => '1日目限定ブース',
             'vendor_id' => $vDay1->id,
             'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
@@ -469,6 +490,13 @@ class GozaDayOperationsTest extends TestCase
         $mDay1->gozaBoothAssignment()->create([
             'goza_application_id' => $appDay1->id,
             'booth_units' => 1.0,
+        ]);
+        SiteMapPlacement::create([
+            'site_map_id' => $this->siteMap->id,
+            'booth_facility_master_id' => $mDay1->id,
+            'code' => 'DAY1-ONLY',
+            'pos_x' => 140.0,
+            'pos_y' => 100.0,
         ]);
 
         $vDay2 = Vendor::factory()->create(['name' => '2日目限定商店']);
@@ -480,7 +508,6 @@ class GozaDayOperationsTest extends TestCase
         $mDay2 = BoothFacilityMaster::create([
             'festival_edition_id' => $this->edition->id,
             'area_id' => $this->area->id,
-            'code' => 'DAY2-ONLY',
             'name' => '2日目限定ブース',
             'vendor_id' => $vDay2->id,
             'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
@@ -490,6 +517,13 @@ class GozaDayOperationsTest extends TestCase
         $mDay2->gozaBoothAssignment()->create([
             'goza_application_id' => $appDay2->id,
             'booth_units' => 1.0,
+        ]);
+        SiteMapPlacement::create([
+            'site_map_id' => $this->siteMap->id,
+            'booth_facility_master_id' => $mDay2->id,
+            'code' => 'DAY2-ONLY',
+            'pos_x' => 160.0,
+            'pos_y' => 100.0,
         ]);
 
         $day1Patrol = $this->actingAs($this->admin)->get(route('timetables.goza.setup-patrol.index', $this->day1));

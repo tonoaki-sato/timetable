@@ -69,7 +69,6 @@ class SiteMapBoothFacilityEditorTest extends TestCase
         $mDay1 = BoothFacilityMaster::create([
             'festival_edition_id' => $this->edition->id,
             'area_id' => $this->area->id,
-            'code' => 'A01',
             'name' => '1日目出店',
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
             'participation_days' => ParticipationDay::Day1->value,
@@ -78,7 +77,6 @@ class SiteMapBoothFacilityEditorTest extends TestCase
         BoothFacilityMaster::create([
             'festival_edition_id' => $this->edition->id,
             'area_id' => $this->area->id,
-            'code' => 'B01',
             'name' => '2日目出店',
             'category' => BoothFacilityCategory::GozaCookedFood->value,
             'participation_days' => ParticipationDay::Day2->value,
@@ -87,6 +85,7 @@ class SiteMapBoothFacilityEditorTest extends TestCase
         SiteMapPlacement::create([
             'site_map_id' => $this->siteMap->id,
             'booth_facility_master_id' => $mDay1->id,
+            'code' => 'A01',
             'shape' => SiteMapShape::BoothWithTent->value,
             'pos_x' => 353.94,
             'pos_y' => 200.0,
@@ -98,6 +97,8 @@ class SiteMapBoothFacilityEditorTest extends TestCase
         $res->assertOk()
             ->assertSee('統合ブース・設備配置図テスト')
             ->assertSee('id="master-palette-participation-filter"', false)
+            ->assertSee('id="inspector-placement-code"', false)
+            ->assertDontSee('id="inspector-master-code"', false)
             ->assertSee('1日目')
             ->assertSee('2日目')
             ->assertSee('1日目出店')
@@ -117,15 +118,20 @@ class SiteMapBoothFacilityEditorTest extends TestCase
         $master1 = BoothFacilityMaster::create([
             'festival_edition_id' => $this->edition->id,
             'area_id' => $this->area->id,
-            'code' => 'A01',
             'name' => '配置対象A',
+            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
+            'booth_type' => BoothType::Tent->value,
+        ]);
+        $master2 = BoothFacilityMaster::create([
+            'festival_edition_id' => $this->edition->id,
+            'area_id' => $this->area->id,
+            'name' => '配置対象B',
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
             'booth_type' => BoothType::Tent->value,
         ]);
         $otherMaster = BoothFacilityMaster::create([
             'festival_edition_id' => $this->otherEdition->id,
             'area_id' => $this->area->id,
-            'code' => 'Z99',
             'name' => '他年次マスター',
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
         ]);
@@ -152,10 +158,11 @@ class SiteMapBoothFacilityEditorTest extends TestCase
             ])
             ->assertStatus(422);
 
-        // 正常作成
+        // 正常作成（小文字コードを大文字へ正規化）
         $createRes = $this->actingAs($this->operator)
             ->postJson(route('site-maps.booth-placements.store', $this->siteMap), [
                 'booth_facility_master_id' => $master1->id,
+                'code' => 'a01',
                 'shape' => SiteMapShape::BoothWithTent->value,
                 'pos_x' => 300.0,
                 'pos_y' => 400.0,
@@ -163,17 +170,50 @@ class SiteMapBoothFacilityEditorTest extends TestCase
                 'height' => 15.0,
             ])
             ->assertCreated()
-            ->assertJsonPath('success', true);
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('placement.code', 'A01')
+            ->assertJsonPath('placement.display_text', 'A01')
+            ->assertJsonPath('placement.is_display_text_locked', true);
 
         $placementId = (int) $createRes->json('placement.id');
 
-        // 更新
+        // 同一図面内で重複コードは 422 拒否
+        $this->actingAs($this->operator)
+            ->postJson(route('site-maps.booth-placements.store', $this->siteMap), [
+                'booth_facility_master_id' => $master2->id,
+                'code' => 'a01',
+                'pos_x' => 320.0,
+                'pos_y' => 400.0,
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('code');
+
+        // 別図面では同一コードを登録可能
+        $secondBoothMap = SiteMap::factory()->boothFacility()->create([
+            'festival_edition_id' => $this->edition->id,
+            'site_base_map_id' => $this->baseMap->id,
+            'title' => '別図面',
+        ]);
+        $this->actingAs($this->operator)
+            ->postJson(route('site-maps.booth-placements.store', $secondBoothMap), [
+                'booth_facility_master_id' => $master2->id,
+                'code' => 'A01',
+                'pos_x' => 200.0,
+                'pos_y' => 200.0,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('placement.code', 'A01');
+
+        // 更新（コード変更も可）
         $this->actingAs($this->operator)
             ->putJson(route('site-maps.booth-placements.update', [$this->siteMap, $placementId]), [
+                'code' => 'b02',
                 'pos_x' => 320.0,
                 'rotation' => 45,
             ])
             ->assertOk()
+            ->assertJsonPath('placement.code', 'B02')
+            ->assertJsonPath('placement.display_text', 'B02')
             ->assertJsonPath('placement.rotation', 45);
 
         // 一括更新

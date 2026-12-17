@@ -25,14 +25,14 @@
                 <input type="checkbox" name="copy_map_placements" value="1" checked class="mt-0.5 rounded border-slate-300 text-indigo-600">
                 <span>
                     <span class="font-bold block">🗺️ 会場図面上の配置座標も一緒に複製する（推奨）</span>
-                    <span class="text-[11px] text-slate-500">複製元の会場図面レイアウト（座標・角度・形状）を複製先回次の同じ白地図図面へ自動紐づけして引き継ぎます。</span>
+                    <span class="text-[11px] text-slate-500">複製元の会場図面レイアウト（図面コード・座標・角度・形状）を複製先回次の同じ白地図図面へ自動紐づけして引き継ぎます。</span>
                 </span>
             </label>
             <label class="flex items-start space-x-2 text-slate-700 cursor-pointer p-2.5 bg-slate-50 rounded-lg border border-slate-200">
                 <input type="checkbox" name="overwrite" value="1" class="mt-0.5 rounded border-slate-300 text-indigo-600">
                 <span>
                     <span class="font-bold block">既存のマスターを削除して完全に上書きする</span>
-                    <span class="text-[11px] text-slate-500">未チェック時は、まだ存在しない識別コードのみ追加複製します。</span>
+                    <span class="text-[11px] text-slate-500">未チェック時は、複製先に未登録のマスター（エリア・区分・名称・出店者が一致しないもの）のみ追加複製します。</span>
                 </span>
             </label>
             <div class="flex items-center justify-end space-x-2 pt-2 border-t border-slate-200">

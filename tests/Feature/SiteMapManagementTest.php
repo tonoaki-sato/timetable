@@ -159,7 +159,6 @@ class SiteMapManagementTest extends TestCase
     {
         $master = BoothFacilityMaster::create([
             'festival_edition_id' => $this->editionA->id,
-            'code' => 'A01',
             'name' => 'プレビュー検証ブース',
             'category' => 'goza_general_goods',
         ]);

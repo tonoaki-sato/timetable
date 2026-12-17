@@ -85,7 +85,7 @@ class EquipmentRequirementAggregationService
             ->whereDoesntHave('gozaBoothAssignment')
             ->whereHas('equipments')
             ->with(['equipments.equipment', 'area'])
-            ->orderBy('code')
+            ->orderBy('id')
             ->get();
 
         $boothByDayEquip = [];
@@ -94,7 +94,7 @@ class EquipmentRequirementAggregationService
 
         if ($timetables->isEmpty()) {
             foreach ($editionMasters as $master) {
-                $itemLabel = "[{$master->code}] ".$master->presenter()->displayName();
+                $itemLabel = $master->presenter()->displayName();
                 foreach ($master->equipments as $le) {
                     $eqId = (int) $le->equipment_id;
                     $qty = (int) $le->quantity;
@@ -120,7 +120,7 @@ class EquipmentRequirementAggregationService
                         continue;
                     }
 
-                    $itemLabel = "[{$master->code}] ".$master->presenter()->displayName();
+                    $itemLabel = $master->presenter()->displayName();
                     foreach ($master->equipments as $le) {
                         $eqId = (int) $le->equipment_id;
                         $qty = (int) $le->quantity;

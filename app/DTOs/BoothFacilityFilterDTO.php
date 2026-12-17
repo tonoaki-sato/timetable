@@ -3,10 +3,11 @@
 namespace App\DTOs;
 
 use App\Enums\ParticipationDay;
-use App\Support\TableQueryOptions;
 
 readonly class BoothFacilityFilterDTO
 {
+    public const int PER_PAGE = 50;
+
     public function __construct(
         public ?string $group = null,
         public ?int $areaId = null,
@@ -16,7 +17,6 @@ readonly class BoothFacilityFilterDTO
         public ?string $search = null,
         public ?string $sort = null,
         public ?string $direction = null,
-        public int $perPage = 50,
     ) {}
 
     /**
@@ -47,7 +47,6 @@ readonly class BoothFacilityFilterDTO
             search: isset($data['search']) && $data['search'] !== '' ? (string) $data['search'] : null,
             sort: isset($data['sort']) && $data['sort'] !== '' ? (string) $data['sort'] : null,
             direction: isset($data['direction']) && $data['direction'] !== '' ? (string) $data['direction'] : null,
-            perPage: TableQueryOptions::resolvePerPage($data['per_page'] ?? null, 50, [25, 50, 100]),
         );
     }
 }

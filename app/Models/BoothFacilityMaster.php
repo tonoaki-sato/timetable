@@ -21,7 +21,6 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $festival_edition_id
  * @property int|null $area_id
- * @property string $code
  * @property string|null $name
  * @property BoothFacilityCategory|null $category
  * @property ParticipationDay|null $participation_days
@@ -35,7 +34,6 @@ use Illuminate\Support\Carbon;
 #[Fillable([
     'festival_edition_id',
     'area_id',
-    'code',
     'name',
     'category',
     'participation_days',

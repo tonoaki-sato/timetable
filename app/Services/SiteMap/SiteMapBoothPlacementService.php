@@ -7,7 +7,7 @@ use App\Enums\SiteMapType;
 use App\Models\BoothFacilityMaster;
 use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
-use App\Presenters\BoothFacilityMasterPresenter;
+use App\Presenters\SiteMapPlacementPresenter;
 use App\Repositories\Contracts\BoothFacilityMasterRepositoryInterface;
 use App\Repositories\Contracts\SiteMapPlacementRepositoryInterface;
 use DomainException;
@@ -65,8 +65,11 @@ class SiteMapBoothPlacementService
 
         $category = $master->categoryEnum();
         $isPictogram = $category?->isPictogramSymbol() ?? false;
+        $code = isset($data['code']) && trim((string) $data['code']) !== ''
+            ? strtoupper(trim((string) $data['code']))
+            : null;
         $isTextLocked = $isPictogram
-            || ($master->isBooth() && BoothFacilityMasterPresenter::isStreetBoothCode((string) $master->code));
+            || ($master->isBooth() && SiteMapPlacementPresenter::isStreetBoothCode($code));
 
         $shape = $isPictogram
             ? $category->defaultShape($master->boothTypeEnum())
@@ -81,10 +84,11 @@ class SiteMapBoothPlacementService
             ? trim((string) $data['label_override'])
             : null;
 
-        return DB::transaction(function () use ($siteMap, $master, $shape, $labelOverride, $data, $width, $height, $rotation, $userId): SiteMapPlacement {
+        return DB::transaction(function () use ($siteMap, $master, $code, $shape, $labelOverride, $data, $width, $height, $rotation, $userId): SiteMapPlacement {
             $placement = new SiteMapPlacement([
                 'site_map_id' => $siteMap->id,
                 'booth_facility_master_id' => $master->id,
+                'code' => $code,
                 'shape' => $shape,
                 'label_override' => $labelOverride,
                 'font_size' => isset($data['font_size']) && $data['font_size'] !== '' ? (float) $data['font_size'] : null,
@@ -131,6 +135,12 @@ class SiteMapBoothPlacementService
         $master = $placement->boothFacilityMaster;
         $category = $master?->categoryEnum();
         $isPictogram = $category?->isPictogramSymbol() ?? false;
+
+        if (array_key_exists('code', $data)) {
+            $trimmedCode = trim((string) ($data['code'] ?? ''));
+            $placement->code = $trimmedCode !== '' ? strtoupper($trimmedCode) : null;
+        }
+
         $isTextLocked = $placement->presenter()->isDisplayTextLocked();
 
         if (! $isPictogram && isset($data['shape']) && $data['shape'] !== '') {

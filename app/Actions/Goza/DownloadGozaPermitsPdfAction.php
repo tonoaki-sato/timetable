@@ -4,6 +4,7 @@ namespace App\Actions\Goza;
 
 use App\Enums\BoothFacilityCategory;
 use App\Enums\Goza\GozaApplicationStatus;
+use App\Enums\SiteMapType;
 use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
 use App\Models\Timetable;
@@ -45,9 +46,24 @@ class DownloadGozaPermitsPdfAction
                 ->forParticipationDayNumber($dayNumber)
                 ->whereIn('category', BoothFacilityCategory::boothValues())
                 ->whereHas('gozaBoothAssignment.gozaApplication', fn ($q) => $q->where('status', GozaApplicationStatus::Approved->value))
-                ->with(['area', 'vendor', 'gozaBoothAssignment.gozaApplication.lines'])
-                ->orderBy('code')
+                ->with([
+                    'area',
+                    'vendor',
+                    'gozaBoothAssignment.gozaApplication.lines',
+                    'siteMapPlacements' => static function ($pq) use ($editionId): void {
+                        $pq->whereHas('siteMap', static function ($sq) use ($editionId): void {
+                            $sq->where('festival_edition_id', $editionId)
+                                ->where('map_type', SiteMapType::BoothFacility->value);
+                        })->orderBy('site_map_id')->orderBy('id');
+                    },
+                ])
+                ->orderBy('id')
                 ->get()
+                ->sortBy(static fn (BoothFacilityMaster $m): array => [
+                    $m->presenter()->primaryPlacementCode() ?? 'ZZZZ',
+                    $m->id,
+                ])
+                ->values()
             : collect();
 
         return [

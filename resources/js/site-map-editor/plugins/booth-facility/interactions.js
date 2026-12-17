@@ -89,7 +89,7 @@ export function createInteractions(ctx, deps) {
             fill: theme.text,
             'pointer-events': 'none',
         });
-        label.textContent = meta.code || '';
+        label.textContent = meta.display_name || '';
         layers.overlays.appendChild(label);
     }
 
@@ -99,7 +99,7 @@ export function createInteractions(ctx, deps) {
             if (ctx.state.toolMode === 'pan') setToolMode('select');
             const meta = ctx.mastersMeta?.[String(ctx.state.pendingMasterId)];
             if (meta) {
-                showToast(ctx, `「${meta.code}: ${meta.display_name}」の配置先をクリックしてください (Escでキャンセル)`);
+                showToast(ctx, `「${meta.display_name}」の配置先をクリックしてください (Escでキャンセル)`);
             }
         } else {
             clearGhostPreview();
@@ -167,24 +167,29 @@ export function createInteractions(ctx, deps) {
     function findNextUnplacedMasterMeta(currentMeta) {
         if (!currentMeta) return null;
         const usedIds = new Set(ctx.state.placements.map((p) => Number(p.booth_facility_master_id)));
-        const curParsed = parseCodeParts(currentMeta.code);
         const unplacedMetas = Object.values(ctx.mastersMeta || {}).filter((m) => !usedIds.has(Number(m.id)));
         if (unplacedMetas.length === 0) return null;
 
-        if (curParsed) {
-            const samePrefix = unplacedMetas
-                .map((m) => ({ meta: m, parsed: parseCodeParts(m.code) }))
-                .filter((row) => row.parsed && row.parsed.prefix === curParsed.prefix)
-                .sort((a, b) => a.parsed.number - b.parsed.number || a.parsed.sub - b.parsed.sub);
+        return unplacedMetas.find((m) => m.area_id === currentMeta.area_id) || unplacedMetas[0] || null;
+    }
 
-            const after = samePrefix.find(
-                (row) => row.parsed.number > curParsed.number || (row.parsed.number === curParsed.number && row.parsed.sub > curParsed.sub),
-            );
-            if (after) return after.meta;
-            if (samePrefix.length > 0) return samePrefix[0].meta;
+    function suggestNextPlacementCode(sourceCode) {
+        const parsed = parseCodeParts(sourceCode);
+        if (!parsed) return null;
+        const usedCodes = new Set(
+            ctx.state.placements
+                .map((p) => String(p.code || '').trim().toUpperCase())
+                .filter(Boolean)
+        );
+        let num = parsed.number + 1;
+        while (num <= 999) {
+            const candidate = `${parsed.prefix}${String(num).padStart(2, '0')}`;
+            if (!usedCodes.has(candidate)) {
+                return candidate;
+            }
+            num += 1;
         }
-
-        return unplacedMetas.find((m) => m.area_id === currentMeta.area_id) || null;
+        return null;
     }
 
     async function placeNextAdjacent() {
@@ -207,10 +212,12 @@ export function createInteractions(ctx, deps) {
         const newX = isVerticalColumn ? parseFloat(src.pos_x) : parseFloat(src.pos_x) + srcW;
         const newY = isVerticalColumn ? parseFloat(src.pos_y) + srcH : parseFloat(src.pos_y);
         const inStreet = isAlongStreet(newX, newY, nextW);
+        const nextCode = suggestNextPlacementCode(src.code);
 
         const created = await deps.api.apiCreatePlacement(
             {
                 booth_facility_master_id: nextMeta.id,
+                ...(nextCode ? { code: nextCode } : {}),
                 pos_x: Math.round(newX * 100) / 100,
                 pos_y: Math.round(newY * 100) / 100,
                 width: nextW,
@@ -221,7 +228,8 @@ export function createInteractions(ctx, deps) {
             true,
         );
         if (created) {
-            showToast(ctx, `「${nextMeta.code}」を隣接配置しました`);
+            const label = created.code ? `${created.code}: ${nextMeta.display_name}` : nextMeta.display_name;
+            showToast(ctx, `「${label}」を隣接配置しました`);
         }
     }
 

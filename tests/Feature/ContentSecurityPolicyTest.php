@@ -320,7 +320,6 @@ class ContentSecurityPolicyTest extends TestCase
         $boothMaster = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
-            'code' => 'A01',
             'name' => 'CSP検証ブース',
             'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
             'participation_days' => ParticipationDay::Day1->value,
@@ -334,7 +333,6 @@ class ContentSecurityPolicyTest extends TestCase
         $facilityMaster = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
-            'code' => 'HQ-01',
             'name' => 'CSP本部設備',
             'category' => BoothFacilityCategory::Headquarters->value,
             'participation_days' => ParticipationDay::Both->value,
@@ -349,6 +347,7 @@ class ContentSecurityPolicyTest extends TestCase
         SiteMapPlacement::create([
             'site_map_id' => $boothSiteMap->id,
             'booth_facility_master_id' => $boothMaster->id,
+            'code' => 'A01',
             'shape' => SiteMapShape::BoothWithTent->value,
             'pos_x' => 150.0,
             'pos_y' => 150.0,

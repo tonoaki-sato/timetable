@@ -247,7 +247,6 @@ class OperationsDashboardTest extends TestCase
         $master = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
-            'code' => 'B99',
             'name' => 'たこ焼き道楽ブース',
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
             'vendor_id' => $vendor->id,
@@ -273,8 +272,8 @@ class OperationsDashboardTest extends TestCase
         $appRes->assertOk();
         $this->assertContains('goza_applications', collect($appRes->json('groups'))->pluck('key')->all());
 
-        // コマ番号検索
-        $boothRes = $this->actingAs($admin)->getJson(route('search.quick', ['q' => 'B99']));
+        // ブース名称検索
+        $boothRes = $this->actingAs($admin)->getJson(route('search.quick', ['q' => 'たこ焼き道楽ブース']));
         $boothRes->assertOk();
         $this->assertContains('booth_facility_masters', collect($boothRes->json('groups'))->pluck('key')->all());
     }

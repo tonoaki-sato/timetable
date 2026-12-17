@@ -12,7 +12,19 @@ export function createHistory(ctx, deps) {
     async function applyHistoryAction(action, isUndo) {
         if (action.type === 'update') {
             const items = isUndo ? action.before : action.after;
-            await deps.api.apiBulkUpdate(items);
+            const singleItem = Array.isArray(items) && items.length === 1 ? items[0] : null;
+            if (
+                singleItem &&
+                ('code' in singleItem || 'label_override' in singleItem || 'shape' in singleItem || 'font_size' in singleItem)
+            ) {
+                const target = ctx.state.placements.find((p) => p.id === singleItem.id);
+                if (target) {
+                    const { id: _id, ...patch } = singleItem;
+                    await deps.api.applySingleUpdate(target, patch, false);
+                }
+            } else {
+                await deps.api.apiBulkUpdate(items);
+            }
         } else if (action.type === 'delete') {
             if (isUndo) {
                 const created = await deps.api.apiCreatePlacement(action.snapshot);

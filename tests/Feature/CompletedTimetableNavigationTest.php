@@ -150,7 +150,6 @@ class CompletedTimetableNavigationTest extends TestCase
         $master = BoothFacilityMaster::create([
             'festival_edition_id' => $this->edition->id,
             'area_id' => $area->id,
-            'code' => 'Z01',
             'name' => '完了アーカイブ出店',
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
             'booth_type' => BoothType::Tent->value,

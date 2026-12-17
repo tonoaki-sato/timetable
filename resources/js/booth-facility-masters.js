@@ -58,6 +58,44 @@ function initFilters() {
             filterForm.submit();
         });
     });
+
+    const searchInput = document.getElementById('filterSearch');
+    if (searchInput) {
+        let debounceTimer = null;
+        let isComposing = false;
+        let lastSubmittedValue = searchInput.value;
+
+        const submitIfChanged = () => {
+            if (searchInput.value === lastSubmittedValue) {
+                return;
+            }
+            lastSubmittedValue = searchInput.value;
+            filterForm.submit();
+        };
+
+        searchInput.addEventListener('compositionstart', () => {
+            isComposing = true;
+        });
+
+        searchInput.addEventListener('compositionend', () => {
+            isComposing = false;
+            window.clearTimeout(debounceTimer);
+            debounceTimer = window.setTimeout(submitIfChanged, 350);
+        });
+
+        searchInput.addEventListener('input', () => {
+            if (isComposing) {
+                return;
+            }
+            window.clearTimeout(debounceTimer);
+            debounceTimer = window.setTimeout(submitIfChanged, 350);
+        });
+
+        searchInput.addEventListener('search', () => {
+            window.clearTimeout(debounceTimer);
+            submitIfChanged();
+        });
+    }
 }
 
 /**
@@ -68,7 +106,6 @@ function initDetailModal() {
     if (!modal) return;
 
     const iconEl = document.getElementById('detail-master-icon');
-    const codeEl = document.getElementById('detail-master-code');
     const areaEl = document.getElementById('detail-master-area');
     const nameEl = document.getElementById('detail-master-name');
     const categoryEl = document.getElementById('detail-master-category');
@@ -108,12 +145,15 @@ function initDetailModal() {
             }
 
             if (iconEl) iconEl.textContent = payload.category_icon || '🗂️';
-            if (codeEl) codeEl.textContent = payload.code || '—';
             if (areaEl) areaEl.textContent = payload.area_name || '未設定';
             if (nameEl) nameEl.textContent = payload.display_name || '—';
             if (categoryEl) categoryEl.textContent = `${payload.category_icon || ''} ${payload.category_label || '—'}`.trim();
             if (participationDayEl) participationDayEl.textContent = `${payload.participation_day_icon || ''} ${payload.participation_day_label || '両日'}`.trim();
-            if (boothTypeEl) boothTypeEl.textContent = payload.booth_type_label || '—';
+            if (boothTypeEl) {
+                boothTypeEl.textContent = payload.booth_type_icon
+                    ? `${payload.booth_type_icon} ${payload.booth_type_label || ''}`.trim()
+                    : (payload.booth_type_label || '—');
+            }
             if (vendorEl) vendorEl.textContent = payload.vendor_name || '—';
             if (locationEl) locationEl.textContent = payload.location_description || '—';
             if (notesEl) notesEl.textContent = payload.notes || '—';
@@ -172,8 +212,6 @@ function initMasterFormModal() {
     const selectCategory = document.getElementById('selectMasterCategory');
     const selectParticipationDays = document.getElementById('selectParticipationDays');
     const selectBoothType = document.getElementById('selectBoothType');
-    const inputCode = document.getElementById('inputMasterCode');
-    const btnAutoSuggestCode = document.getElementById('btnAutoSuggestCode');
     const selectArea = document.getElementById('selectMasterArea');
     const inputName = document.getElementById('inputMasterName');
     const rowVendor = document.getElementById('rowVendorSelect');
@@ -196,22 +234,12 @@ function initMasterFormModal() {
     const inputLocation = document.getElementById('inputLocation');
     const textareaNotes = document.getElementById('textareaNotes');
 
-    let nextCodes = { by_area: {}, by_category: {}, default_booth: 'A01' };
-    try {
-        if (form.dataset.nextCodes) nextCodes = JSON.parse(form.dataset.nextCodes);
-    } catch {
-        // ignore parse errors
-    }
-
     let masterEquipments = [];
     try {
         if (form.dataset.masterEquipments) masterEquipments = JSON.parse(form.dataset.masterEquipments);
     } catch {
         masterEquipments = [];
     }
-
-    let isCreateMode = false;
-    let isCodeAutoFilled = false;
 
     const getSelectedGroup = () => {
         if (!selectCategory) return 'booth';
@@ -358,24 +386,6 @@ function initMasterFormModal() {
         updateEquipmentsEmptyHint();
     };
 
-    const resolveSuggestedCode = () => {
-        const group = getSelectedGroup();
-        if (group === 'facility') {
-            const cat = selectCategory?.value || '';
-            return nextCodes.by_category?.[cat] || 'EQ-01';
-        }
-        const areaId = selectArea?.value || '';
-        return (areaId && nextCodes.by_area?.[String(areaId)]) || nextCodes.default_booth || 'A01';
-    };
-
-    const applyAutoSuggestedCode = (force = false) => {
-        if (!inputCode) return;
-        if (force || (isCreateMode && (inputCode.value.trim() === '' || isCodeAutoFilled))) {
-            inputCode.value = resolveSuggestedCode();
-            isCodeAutoFilled = true;
-        }
-    };
-
     const closeModal = () => modal.classList.add('hidden');
 
     closeBtn?.addEventListener('click', closeModal);
@@ -388,18 +398,9 @@ function initMasterFormModal() {
     });
 
     btnAddEquipmentRow?.addEventListener('click', () => appendEquipmentRow());
-    btnAutoSuggestCode?.addEventListener('click', () => {
-        applyAutoSuggestedCode(true);
-        inputCode?.focus();
-    });
-    inputCode?.addEventListener('input', () => {
-        isCodeAutoFilled = false;
-    });
     selectCategory?.addEventListener('change', () => {
         syncCategoryGroupUI();
-        applyAutoSuggestedCode(false);
     });
-    selectArea?.addEventListener('change', () => applyAutoSuggestedCode(false));
     selectGozaApp?.addEventListener('change', () => {
         updateGozaDelegatedPreview();
         syncGozaEquipmentLock();
@@ -411,8 +412,6 @@ function initMasterFormModal() {
     });
 
     document.getElementById('btnOpenCreateMasterModal')?.addEventListener('click', () => {
-        isCreateMode = true;
-        isCodeAutoFilled = false;
         form.action = form.dataset.storeUrl;
         if (formMethod) formMethod.value = 'POST';
 
@@ -424,7 +423,6 @@ function initMasterFormModal() {
         if (selectBoothType) selectBoothType.value = 'tent';
         syncAreaOptions('');
         if (selectArea) selectArea.value = '';
-        if (inputCode) inputCode.value = '';
         if (inputName) inputName.value = '';
         if (selectVendor) selectVendor.value = '';
         if (selectGozaApp) selectGozaApp.value = '';
@@ -435,17 +433,13 @@ function initMasterFormModal() {
 
         syncCategoryGroupUI();
         updateGozaDelegatedPreview();
-        applyAutoSuggestedCode(true);
 
         modal.classList.remove('hidden');
-        setTimeout(() => inputCode?.focus(), 50);
+        setTimeout(() => inputName?.focus(), 50);
     });
 
     document.querySelectorAll('[data-action="open-edit-master-modal"]').forEach((btn) => {
         btn.addEventListener('click', () => {
-            isCreateMode = false;
-            isCodeAutoFilled = false;
-
             let payload = {};
             try {
                 payload = JSON.parse(btn.dataset.master || '{}');
@@ -456,7 +450,7 @@ function initMasterFormModal() {
             form.action = payload.update_url || `${form.dataset.baseUpdateUrl}/${payload.id}`;
             if (formMethod) formMethod.value = 'PUT';
 
-            updateModalTitle(`マスター編集 (${payload.code || ''})`);
+            updateModalTitle(`マスター編集 (${payload.display_name || ''})`);
             if (submitBtn) submitBtn.textContent = '💾 変更を保存する';
 
             if (selectCategory && payload.category) selectCategory.value = payload.category;
@@ -464,7 +458,6 @@ function initMasterFormModal() {
             if (selectBoothType) selectBoothType.value = payload.booth_type || '';
             syncAreaOptions(payload.area_id || '');
             if (selectArea) selectArea.value = payload.area_id || '';
-            if (inputCode) inputCode.value = payload.code || '';
             if (inputName) inputName.value = payload.name || '';
             if (selectVendor) selectVendor.value = payload.vendor_id || '';
             if (selectGozaApp) selectGozaApp.value = payload.goza_application_id || '';
@@ -477,7 +470,7 @@ function initMasterFormModal() {
             updateGozaDelegatedPreview();
 
             modal.classList.remove('hidden');
-            setTimeout(() => inputCode?.focus(), 50);
+            setTimeout(() => inputName?.focus(), 50);
         });
     });
 

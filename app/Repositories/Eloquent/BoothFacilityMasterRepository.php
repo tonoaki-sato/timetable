@@ -129,7 +129,7 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
                 if ($siteMapId !== null) {
                     $pq->where('site_map_id', $siteMapId);
                 }
-                $pq->select(['id', 'booth_facility_master_id', 'site_map_id', 'shape', 'pos_x', 'pos_y']);
+                $pq->select(['id', 'booth_facility_master_id', 'site_map_id', 'code', 'shape', 'pos_x', 'pos_y']);
             },
         ]);
 
@@ -173,8 +173,7 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
         if ($filter->search !== null && $filter->search !== '') {
             $search = '%'.trim($filter->search).'%';
             $query->where(function (Builder $q) use ($search): void {
-                $q->where('booth_facility_masters.code', 'like', $search)
-                    ->orWhere('booth_facility_masters.name', 'like', $search)
+                $q->where('booth_facility_masters.name', 'like', $search)
                     ->orWhere('booth_facility_masters.location_description', 'like', $search)
                     ->orWhere('booth_facility_masters.notes', 'like', $search)
                     ->orWhereHas('vendor', function (Builder $sq) use ($search): void {
@@ -187,25 +186,25 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
         $resolved = TableQueryOptions::resolveSort(
             $filter->sort,
             $filter->direction,
-            ['default', 'code', 'area_id', 'name', 'category', 'participation_days', 'booth_type'],
+            ['default', 'area_id', 'name', 'category', 'participation_days', 'booth_type'],
             'default',
             'asc',
         );
 
         if ($resolved['sort'] === 'default') {
             $query->orderByRaw('COALESCE(areas.display_order, 999999) ASC')
-                ->orderBy('booth_facility_masters.code', 'asc');
+                ->orderBy('booth_facility_masters.id', 'asc');
         } elseif ($resolved['sort'] === 'area_id') {
             $dir = $resolved['direction'] === 'desc' ? 'DESC' : 'ASC';
             $nullOrder = $resolved['direction'] === 'desc' ? -1 : 999999;
             $query->orderByRaw("COALESCE(areas.display_order, {$nullOrder}) {$dir}")
-                ->orderBy('booth_facility_masters.code', 'asc');
+                ->orderBy('booth_facility_masters.id', 'asc');
         } else {
             $query->orderBy('booth_facility_masters.'.$resolved['sort'], $resolved['direction'])
-                ->orderBy('booth_facility_masters.code', 'asc');
+                ->orderBy('booth_facility_masters.id', 'asc');
         }
 
-        return $query->paginate($filter->perPage)->withQueryString();
+        return $query->paginate(BoothFacilityFilterDTO::PER_PAGE)->withQueryString();
     }
 
     #[Override]
@@ -218,7 +217,7 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
             ->when($dayNumber !== null, fn (Builder $q) => $q->forParticipationDayNumber($dayNumber))
             ->select('booth_facility_masters.*')
             ->orderByRaw('COALESCE(areas.display_order, 999999) ASC')
-            ->orderBy('booth_facility_masters.code', 'asc')
+            ->orderBy('booth_facility_masters.id', 'asc')
             ->get();
     }
 
@@ -259,15 +258,15 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
             ->with(['area', 'vendor', 'festivalEdition'])
             ->when($festivalEditionId !== null, fn (Builder $q) => $q->where('festival_edition_id', $festivalEditionId))
             ->where(function (Builder $q) use ($kw): void {
-                $q->where('code', 'like', $kw)
-                    ->orWhere('name', 'like', $kw)
+                $q->where('name', 'like', $kw)
                     ->orWhere('location_description', 'like', $kw)
                     ->orWhere('notes', 'like', $kw)
                     ->orWhereHas('vendor', function (Builder $vq) use ($kw): void {
                         $vq->where('name', 'like', $kw);
                     });
             })
-            ->orderBy('code')
+            ->orderBy('name')
+            ->orderBy('id')
             ->limit($limit)
             ->get();
     }

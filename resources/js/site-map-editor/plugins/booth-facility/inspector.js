@@ -46,7 +46,6 @@ export function createInspector(ctx, deps) {
 
     function renderMasterCard(placement, meta) {
         const {
-            inspMasterCode,
             inspMasterCategory,
             inspMasterName,
             inspMasterParticipationDay,
@@ -57,7 +56,6 @@ export function createInspector(ctx, deps) {
             inspGozaMemo,
         } = ctx.dom;
 
-        if (inspMasterCode) inspMasterCode.textContent = meta?.code || placement.booth_facility_master?.code || '—';
         if (inspMasterCategory) {
             inspMasterCategory.textContent = meta ? `${meta.category_icon || ''} ${meta.category_label || ''}`.trim() : '—';
         }
@@ -129,6 +127,7 @@ export function createInspector(ctx, deps) {
             inspEmpty,
             inspSingle,
             inspMulti,
+            inspPlacementCode,
             inspLabelOverride,
             inspLabelLockedNotice,
             inspFontSize,
@@ -187,7 +186,7 @@ export function createInspector(ctx, deps) {
         const shapeMeta = shapesMeta?.[p.shape] || {};
 
         if (inspBadge) {
-            inspBadge.textContent = meta?.code || p.display_text || '1件選択';
+            inspBadge.textContent = p.code || p.display_text || '1件選択';
             inspBadge.classList.remove('hidden');
         }
         inspEmpty?.classList.add('hidden');
@@ -195,6 +194,10 @@ export function createInspector(ctx, deps) {
         inspMulti?.classList.add('hidden');
 
         renderMasterCard(p, meta);
+
+        if (inspPlacementCode) {
+            inspPlacementCode.value = p.code || '';
+        }
 
         if (inspLabelOverride) {
             const locked = Boolean(p.is_display_text_locked);
@@ -254,7 +257,9 @@ export function createInspector(ctx, deps) {
 
     function syncSidebarMasters() {
         const { paletteParticipationFilter, paletteSearch, paletteCountBadge } = ctx.dom;
-        const usedIds = new Set(ctx.state.placements.map((p) => String(p.booth_facility_master_id)));
+        const placementByMasterId = new Map(
+            ctx.state.placements.map((p) => [String(p.booth_facility_master_id), p])
+        );
         const selectedParticipation = (paletteParticipationFilter?.value || '').trim();
         const kw = (paletteSearch?.value || '').trim().toLowerCase();
         const filterMode = ctx.state.paletteFilter || 'all';
@@ -265,7 +270,8 @@ export function createInspector(ctx, deps) {
 
         allItems.forEach((el) => {
             const id = el.dataset.masterId;
-            const placed = usedIds.has(id);
+            const placement = placementByMasterId.get(id) || null;
+            const placed = placement !== null;
             const isPending = !placed && pendingId === id;
             if (placed) placedTotal++;
 
@@ -277,6 +283,13 @@ export function createInspector(ctx, deps) {
             el.classList.toggle('border-indigo-400', isPending);
             el.classList.toggle('cursor-grab', !placed);
             el.classList.toggle('cursor-pointer', placed);
+
+            const codeBadge = el.querySelector('.palette-code-badge');
+            if (codeBadge) {
+                const codeText = (placement?.code || '').trim();
+                codeBadge.textContent = codeText;
+                codeBadge.classList.toggle('hidden', codeText === '');
+            }
 
             const badge = el.querySelector('.palette-placement-badge');
             if (badge) {
@@ -298,7 +311,8 @@ export function createInspector(ctx, deps) {
                 (selectedParticipation === 'day1_active' && (pDay === 'both' || pDay === 'day1')) ||
                 (selectedParticipation === 'day2_active' && (pDay === 'both' || pDay === 'day2')) ||
                 pDay === selectedParticipation;
-            const textMatch = !kw || (el.dataset.search || '').includes(kw);
+            const searchHaystack = `${el.dataset.search || ''} ${(placement?.code || '').toLowerCase()}`;
+            const textMatch = !kw || searchHaystack.includes(kw);
             const statusMatch =
                 filterMode === 'all' ||
                 (filterMode === 'placed' && placed) ||
@@ -333,7 +347,7 @@ export function createInspector(ctx, deps) {
         const loc = meta?.location_description ? ` | 📍${meta.location_description}` : '';
 
         hoverTooltip.textContent = meta
-            ? `${meta.code}: ${meta.display_name} (${meta.category_label})${loc} [${shapeName}]`
+            ? `${p.code ? `${p.code}: ` : ''}${meta.display_name} (${meta.category_label})${loc} [${shapeName}]`
             : `${p.display_text || '—'} [${shapeName}]`;
 
         hoverTooltip.classList.remove('hidden');
@@ -346,7 +360,7 @@ export function createInspector(ctx, deps) {
 
     function openInlineTextEditor(placement) {
         if (placement.is_display_text_locked) {
-            showToast(ctx, '通りブースコードおよび設備ピクトグラムの図面表記はマスター識別コード固定です');
+            showToast(ctx, '通りブースコード（A01/B01等）および設備ピクトグラムの図面表記は図面コード固定です');
             return;
         }
 
@@ -393,6 +407,7 @@ export function createInspector(ctx, deps) {
 
     function bindInspectorEvents() {
         const {
+            inspPlacementCode,
             inspLabelOverride,
             inspFontSize,
             inspShape,
@@ -413,6 +428,24 @@ export function createInspector(ctx, deps) {
             ctx.state.selectedIds.size === 1
                 ? ctx.state.placements.find((p) => p.id === [...ctx.state.selectedIds][0])
                 : null;
+
+        if (inspPlacementCode) {
+            const commitCode = () => {
+                const p = getSingleSelected();
+                if (!p) return;
+                const nextCode = inspPlacementCode.value.trim().toUpperCase() || null;
+                inspPlacementCode.value = nextCode || '';
+                if ((p.code || null) === nextCode) return;
+                deps.api.applySingleUpdate(p, { code: nextCode }, true);
+            };
+            inspPlacementCode.addEventListener('change', commitCode);
+            inspPlacementCode.addEventListener('keydown', (ev) => {
+                if (ev.key === 'Enter') {
+                    ev.preventDefault();
+                    commitCode();
+                }
+            });
+        }
 
         if (inspLabelOverride) {
             inspLabelOverride.addEventListener('input', () => {

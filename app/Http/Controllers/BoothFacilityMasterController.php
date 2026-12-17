@@ -51,7 +51,6 @@ class BoothFacilityMasterController extends Controller
             'search',
             'sort',
             'direction',
-            'per_page',
         ]));
 
         if (! $edition instanceof FestivalEdition) {
@@ -72,7 +71,6 @@ class BoothFacilityMasterController extends Controller
                 'equipments' => new Collection,
                 'vendors' => new Collection,
                 'gozaApplications' => new Collection,
-                'nextCodeSuggestions' => ['by_area' => [], 'by_category' => [], 'default_booth' => 'A01'],
                 'unassignedApprovedCount' => 0,
             ]);
         }
@@ -85,7 +83,6 @@ class BoothFacilityMasterController extends Controller
         $equipments = $this->masterService->getEquipmentsForSelect();
         $vendors = $this->masterService->getVendorsForSelect();
         $gozaApplications = $this->masterService->getGozaApplicationsForSelect($edition);
-        $nextCodeSuggestions = $this->masterService->getNextCodeSuggestions($edition, $areas);
         $unassignedApprovedCount = $this->masterService->getUnassignedApprovedApplicationsCount($edition);
 
         $otherEditions = $editions
@@ -109,7 +106,6 @@ class BoothFacilityMasterController extends Controller
             'equipments' => $equipments,
             'vendors' => $vendors,
             'gozaApplications' => $gozaApplications,
-            'nextCodeSuggestions' => $nextCodeSuggestions,
             'unassignedApprovedCount' => $unassignedApprovedCount,
         ]);
     }
@@ -126,10 +122,11 @@ class BoothFacilityMasterController extends Controller
         abort_if(! $edition instanceof FestivalEdition, 404);
 
         $master = $this->masterService->create($edition, $validated);
+        $displayName = $master->presenter()->displayName();
 
         return redirect()
             ->route('booth-facility-masters.index', ['festival_edition_id' => $edition->id])
-            ->with('status', "ブース・設備「{$master->code}」を登録しました。");
+            ->with('status', "ブース・設備「{$displayName}」を登録しました。");
     }
 
     /**
@@ -142,10 +139,11 @@ class BoothFacilityMasterController extends Controller
         $this->authorize('update', $boothFacilityMaster);
 
         $updated = $this->masterService->update($boothFacilityMaster, $request->validated());
+        $displayName = $updated->presenter()->displayName();
 
         return redirect()
             ->route('booth-facility-masters.index', ['festival_edition_id' => $updated->festival_edition_id])
-            ->with('status', "ブース・設備「{$updated->code}」を更新しました。");
+            ->with('status', "ブース・設備「{$displayName}」を更新しました。");
     }
 
     /**
@@ -156,12 +154,12 @@ class BoothFacilityMasterController extends Controller
         $this->authorize('delete', $boothFacilityMaster);
 
         $editionId = $boothFacilityMaster->festival_edition_id;
-        $code = $boothFacilityMaster->code;
+        $displayName = $boothFacilityMaster->presenter()->displayName();
         $this->masterService->delete($boothFacilityMaster);
 
         return redirect()
             ->route('booth-facility-masters.index', ['festival_edition_id' => $editionId])
-            ->with('status', "ブース・設備「{$code}」を削除しました。");
+            ->with('status', "ブース・設備「{$displayName}」を削除しました。");
     }
 
     /**

@@ -129,7 +129,7 @@ class TableSortingAndPaginationTest extends TestCase
     }
 
     /**
-     * ブース・設備マスター一覧で列ソートおよび表示件数切替が機能すること
+     * ブース・設備マスター一覧で列ソートおよび50件固定表示が機能すること
      */
     public function test_booth_facility_masters_index_supports_sorting_and_per_page(): void
     {
@@ -143,8 +143,7 @@ class TableSortingAndPaginationTest extends TestCase
         BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
-            'code' => 'A01',
-            'name' => '早番ブース',
+            'name' => 'あいう早番ブース',
             'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
             'participation_days' => ParticipationDay::Day2->value,
             'booth_type' => BoothType::Tent->value,
@@ -152,8 +151,7 @@ class TableSortingAndPaginationTest extends TestCase
         BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
-            'code' => 'Z99',
-            'name' => '遅番ブース',
+            'name' => 'わをん遅番ブース',
             'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
             'participation_days' => ParticipationDay::Day1->value,
             'booth_type' => BoothType::Tent->value,
@@ -161,13 +159,14 @@ class TableSortingAndPaginationTest extends TestCase
 
         $res = $this->actingAs($this->admin)->get(route('booth-facility-masters.index', [
             'festival_edition_id' => $edition->id,
-            'sort' => 'code',
+            'sort' => 'name',
             'direction' => 'desc',
             'per_page' => 25,
         ]));
         $res->assertStatus(200);
-        $res->assertSeeInOrder(['Z99', 'A01']);
-        $this->assertSame(25, $res->viewData('masters')->perPage());
+        $res->assertSeeInOrder(['わをん遅番ブース', 'あいう早番ブース']);
+        $res->assertDontSee('name="per_page"', false);
+        $this->assertSame(50, $res->viewData('masters')->perPage());
 
         $daySortRes = $this->actingAs($this->admin)->get(route('booth-facility-masters.index', [
             'festival_edition_id' => $edition->id,
@@ -175,6 +174,6 @@ class TableSortingAndPaginationTest extends TestCase
             'direction' => 'asc',
         ]));
         $daySortRes->assertStatus(200);
-        $daySortRes->assertSeeInOrder(['Z99', 'A01']);
+        $daySortRes->assertSeeInOrder(['わをん遅番ブース', 'あいう早番ブース']);
     }
 }

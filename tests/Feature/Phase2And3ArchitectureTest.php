@@ -85,14 +85,14 @@ class Phase2And3ArchitectureTest extends TestCase
                 ['location_id'],
             ],
             'booth_facility_masters' => [
-                ['festival_edition_id', 'code'],
                 ['festival_edition_id', 'category'],
                 ['festival_edition_id', 'participation_days'],
-                ['festival_edition_id', 'area_id', 'code'],
-                ['vendor_id', 'category', 'code'],
+                ['festival_edition_id', 'area_id', 'id'],
+                ['vendor_id', 'category', 'id'],
             ],
             'site_map_placements' => [
                 ['site_map_id', 'booth_facility_master_id'],
+                ['site_map_id', 'code'],
                 ['site_map_id', 'shape'],
                 ['booth_facility_master_id'],
             ],
@@ -185,7 +185,7 @@ class Phase2And3ArchitectureTest extends TestCase
         $master = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
-            'code' => 'T01',
+            'name' => 'テストブース',
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
         ]);
         $baseMap = SiteBaseMap::create([
@@ -323,7 +323,7 @@ class Phase2And3ArchitectureTest extends TestCase
         $masterFilter = BoothFacilityFilterDTO::fromArray(['group' => 'booth', 'area_id' => '5', 'per_page' => '25']);
         $this->assertSame('booth', $masterFilter->group);
         $this->assertSame(5, $masterFilter->areaId);
-        $this->assertSame(25, $masterFilter->perPage);
+        $this->assertSame(50, BoothFacilityFilterDTO::PER_PAGE);
 
         $scheduleFilter = ScheduleFilterDTO::fromArray(['category' => 'committee', 'staff_id' => '12', 'tab' => 'past']);
         $this->assertSame(12, $scheduleFilter->staffId);
@@ -382,12 +382,13 @@ class Phase2And3ArchitectureTest extends TestCase
         $archMaster = BoothFacilityMaster::create([
             'festival_edition_id' => $archEdition->id,
             'area_id' => $archArea->id,
-            'code' => 'A01',
+            'name' => 'アーカイブブース',
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
         ]);
         SiteMapPlacement::create([
             'site_map_id' => $archSiteMap->id,
             'booth_facility_master_id' => $archMaster->id,
+            'code' => 'A01',
             'shape' => SiteMapShape::BoothWithTent->value,
             'pos_x' => 120.0,
             'pos_y' => 220.0,

@@ -9,6 +9,7 @@ use App\Enums\VisitorMap\VisitorCategoryIcon;
 use App\Enums\VisitorMap\VisitorFacilityKind;
 use App\Enums\VisitorMap\VisitorMapSection;
 use App\Models\BoothFacilityMaster;
+use App\Models\FestivalEdition;
 use App\Models\SiteMapPlacement;
 use App\Models\VisitorMap;
 use App\Models\VisitorMapCategory;
@@ -147,7 +148,7 @@ class VisitorMapSyncService
         foreach ($extracted['spots'] as $entry) {
             /** @var VisitorMapSpot|null $current */
             $current = $existingByMasterId->get($entry['booth_facility_master_id']);
-            if ($current === null) {
+            if ($current === null && $entry['booth_code'] !== null && $entry['booth_code'] !== '') {
                 $current = $existingSpots->first(function (VisitorMapSpot $s) use ($entry): bool {
                     return $s->booth_code !== null && $s->booth_code === $entry['booth_code'];
                 });
@@ -391,11 +392,28 @@ class VisitorMapSyncService
     {
         $editionId = (int) $visitorMap->festival_edition_id;
         $items = $this->masterRepository->getForFestivalEdition($editionId);
-        $boothSiteMap = $this->siteMapRepository->findLatestForEditionAndType($editionId, SiteMapType::BoothFacility);
-        $allPlacements = $boothSiteMap !== null
-            ? $this->placementRepository->getForSiteMap($boothSiteMap)
-            : new Collection;
-        $placementsByMasterId = $allPlacements->keyBy('booth_facility_master_id');
+        $boothSiteMaps = $this->siteMapRepository->getForEditionAndType(
+            $visitorMap->festivalEdition ?? FestivalEdition::findOrFail($editionId),
+            SiteMapType::BoothFacility
+        );
+
+        $allPlacements = new Collection;
+        foreach ($boothSiteMaps as $boothSiteMap) {
+            foreach ($this->placementRepository->getForSiteMap($boothSiteMap) as $pl) {
+                $allPlacements->push($pl);
+            }
+        }
+
+        $placementsByMasterId = new Collection;
+        foreach ($allPlacements as $pl) {
+            $mid = (int) $pl->booth_facility_master_id;
+            $existing = $placementsByMasterId->get($mid);
+            $hasCode = trim((string) ($pl->code ?? '')) !== '';
+            $existingHasCode = $existing !== null && trim((string) ($existing->code ?? '')) !== '';
+            if ($existing === null || (! $existingHasCode && $hasCode)) {
+                $placementsByMasterId->put($mid, $pl);
+            }
+        }
 
         $placementByText = [];
         foreach ($allPlacements as $pl) {
@@ -449,19 +467,25 @@ class VisitorMapSyncService
         Collection $placementsByMasterId,
         array $placementByText,
     ): array {
+        $resolveCode = static fn (BoothFacilityMaster $m): string => strtoupper(trim((string) ($placementsByMasterId->get($m->id)?->code ?? '')));
+
         // A列・B列・駐車場の視認しやすい順序で整列
-        usort($boothItems, function (BoothFacilityMaster $a, BoothFacilityMaster $b): int {
-            return $this->sortWeightForCode((string) $a->code) <=> $this->sortWeightForCode((string) $b->code)
-                ?: strcmp((string) $a->code, (string) $b->code);
+        usort($boothItems, function (BoothFacilityMaster $a, BoothFacilityMaster $b) use ($resolveCode): int {
+            $codeA = $resolveCode($a);
+            $codeB = $resolveCode($b);
+
+            return $this->sortWeightForCode($codeA) <=> $this->sortWeightForCode($codeB)
+                ?: strcmp($codeA !== '' ? $codeA : 'ZZZZ', $codeB !== '' ? $codeB : 'ZZZZ')
+                ?: ($a->id <=> $b->id);
         });
 
         $groups = [];
         foreach ($boothItems as $item) {
             $name = trim((string) ($item->name ?: $item->vendor?->name ?? ''));
-            $code = strtoupper(trim((string) $item->code));
+            $code = $resolveCode($item);
             $lastIdx = count($groups) - 1;
 
-            if ($lastIdx >= 0 && $this->isAdjacentToPreviousGroup($groups[$lastIdx]['items'], $item, $name, $code)) {
+            if ($lastIdx >= 0 && $this->isAdjacentToPreviousGroup($groups[$lastIdx]['items'], $item, $name, $code, $resolveCode)) {
                 $groups[$lastIdx]['items'][] = $item;
             } else {
                 $groups[] = [
@@ -476,12 +500,12 @@ class VisitorMapSyncService
             /** @var list<BoothFacilityMaster> $groupItems */
             $groupItems = $group['items'];
             $primary = $groupItems[0];
-            $codes = array_map(static fn (BoothFacilityMaster $i): string => (string) $i->code, $groupItems);
-            $boothCode = $this->formatMergedBoothCode($codes);
+            $codes = array_values(array_filter(array_map($resolveCode, $groupItems), static fn (string $c): bool => $c !== ''));
+            $boothCode = $codes !== [] ? $this->formatMergedBoothCode($codes) : null;
 
             /** @var SiteMapPlacement|null $placement */
             $placement = $placementsByMasterId->get($primary->id)
-                ?? ($placementByText[mb_strtolower(trim((string) $primary->code))] ?? null)
+                ?? ($resolveCode($primary) !== '' ? ($placementByText[mb_strtolower($resolveCode($primary))] ?? null) : null)
                 ?? ($placementByText[mb_strtolower(trim((string) $group['name']))] ?? null);
 
             $mappedPos = $this->coordinateMapper->map($placement, $primary);
@@ -516,9 +540,14 @@ class VisitorMapSyncService
 
     /**
      * @param  list<BoothFacilityMaster>  $prevItems
+     * @param  callable(BoothFacilityMaster): string  $resolveCode
      */
-    protected function isAdjacentToPreviousGroup(array $prevItems, BoothFacilityMaster $current, string $name, string $code): bool
+    protected function isAdjacentToPreviousGroup(array $prevItems, BoothFacilityMaster $current, string $name, string $code, callable $resolveCode): bool
     {
+        if ($code === '') {
+            return false;
+        }
+
         $prev = $prevItems[count($prevItems) - 1];
         $prevName = trim((string) ($prev->name ?: $prev->vendor?->name ?? ''));
         if ($prevName !== $name) {
@@ -529,7 +558,7 @@ class VisitorMapSyncService
             return false;
         }
 
-        $prevCode = strtoupper(trim((string) $prev->code));
+        $prevCode = $resolveCode($prev);
         if (preg_match('/^([AB])(\d+)$/', $prevCode, $pm) === 1 && preg_match('/^([AB])(\d+)$/', $code, $cm) === 1) {
             return $pm[1] === $cm[1] && abs((int) $pm[2] - (int) $cm[2]) === 1;
         }

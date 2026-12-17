@@ -31,7 +31,7 @@
             </select>
         </div>
 
-        <input type="text" id="master-palette-search" placeholder="コード・名称・区分で検索..."
+        <input type="text" id="master-palette-search" placeholder="名称・区分・エリア・図面コードで検索..."
             class="w-full px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500">
 
         <div class="grid grid-cols-3 gap-1 bg-slate-200/70 p-0.5 rounded-lg text-[11px] font-bold" id="palette-status-tabs">
@@ -64,7 +64,7 @@
                             $pDayVal = $m['participation_days'] ?? 'both';
                             $pDayLabel = $m['participation_day_label'] ?? '両日';
                             $pDayBadge = $m['participation_day_badge'] ?? 'bg-indigo-50 text-indigo-700 border-indigo-200';
-                            $searchKeywords = mb_strtolower(($m['code'] ?? '').' '.($m['display_name'] ?? '').' '.($m['category_label'] ?? '').' '.$areaLabel.' '.$pDayLabel);
+                            $searchKeywords = mb_strtolower(($m['display_name'] ?? '').' '.($m['category_label'] ?? '').' '.$areaLabel.' '.$pDayLabel);
                         @endphp
                         <div class="master-palette-item group flex items-center justify-between gap-1.5 p-1.5 rounded-lg border border-slate-200 bg-white hover:border-indigo-300 hover:bg-indigo-50/40 transition cursor-grab active:cursor-grabbing"
                             draggable="true"
@@ -73,9 +73,7 @@
                             data-search="{{ $searchKeywords }}">
                             <div class="min-w-0 flex-1">
                                 <div class="flex items-center space-x-1">
-                                    <span class="px-1 py-0.2 rounded font-mono text-[10px] font-bold bg-slate-100 border border-slate-300 text-slate-800 shrink-0">
-                                        {{ $m['code'] }}
-                                    </span>
+                                    <span class="palette-code-badge hidden px-1 py-0.2 rounded font-mono text-[10px] font-bold bg-slate-100 border border-slate-300 text-slate-800 shrink-0"></span>
                                     <span class="text-[11px] shrink-0" title="{{ $m['category_label'] ?? '' }}">{{ $m['category_icon'] ?? '🎪' }}</span>
                                     <span class="font-bold text-slate-800 truncate text-[11px]">{{ $m['display_name'] }}</span>
                                 </div>

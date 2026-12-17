@@ -7,6 +7,7 @@ use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaBoothCategory;
 use App\Enums\Goza\GozaFoodHygieneType;
 use App\Enums\Goza\GozaRentalItemRole;
+use App\Enums\SiteMapType;
 use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
 use App\Models\Timetable;
@@ -52,9 +53,25 @@ class DownloadGozaHealthCenterPdfAction
                 ->forParticipationDayNumber($dayNumber)
                 ->whereIn('category', BoothFacilityCategory::boothValues())
                 ->whereHas('gozaBoothAssignment.gozaApplication', fn ($q) => $q->where('status', GozaApplicationStatus::Approved->value))
-                ->with(['area', 'vendor', 'gozaBoothAssignment.gozaApplication.lines', 'gozaBoothAssignment.gozaApplication.equipments.rentalItem.equipment'])
-                ->orderBy('code')
+                ->with([
+                    'area',
+                    'vendor',
+                    'gozaBoothAssignment.gozaApplication.lines',
+                    'gozaBoothAssignment.gozaApplication.equipments.rentalItem.equipment',
+                    'siteMapPlacements' => static function ($pq) use ($editionId): void {
+                        $pq->whereHas('siteMap', static function ($sq) use ($editionId): void {
+                            $sq->where('festival_edition_id', $editionId)
+                                ->where('map_type', SiteMapType::BoothFacility->value);
+                        })->orderBy('site_map_id')->orderBy('id');
+                    },
+                ])
+                ->orderBy('id')
                 ->get()
+                ->sortBy(static fn (BoothFacilityMaster $m): array => [
+                    $m->presenter()->primaryPlacementCode() ?? 'ZZZZ',
+                    $m->id,
+                ])
+                ->values()
             : collect();
 
         $foodItems = $foodItems->filter(function (BoothFacilityMaster $item): bool {
@@ -88,7 +105,7 @@ class DownloadGozaHealthCenterPdfAction
                     || ($item->category === null && (bool) $app->needs_three_side_screen);
 
                 return [
-                    'code' => $item->code,
+                    'code' => $item->presenter()->primaryPlacementCode() ?? '—',
                     'area' => $item->area?->name ?? '通り',
                     'vendor_name' => $item->presenter()->displayName(),
                     'hygiene_label' => $app->food_hygiene_type_enum->label(),

@@ -81,17 +81,17 @@ class SiteMapPlacementSeederTest extends TestCase
             ->where('site_map_id', $siteMap2026->id)
             ->whereHas('boothFacilityMaster', static fn ($q) => $q->where('festival_edition_id', $timetable2026->festival_edition_id))
             ->get()
-            ->keyBy(static fn (SiteMapPlacement $p): string => (string) $p->boothFacilityMaster?->code);
+            ->keyBy(static fn (SiteMapPlacement $p): string => (string) $p->code);
 
         $placements2027 = SiteMapPlacement::with(['boothFacilityMaster.vendor', 'boothFacilityMaster.gozaBoothAssignment.gozaApplication', 'boothFacilityMaster.area'])
             ->where('site_map_id', $siteMap2027->id)
             ->whereHas('boothFacilityMaster', static fn ($q) => $q->where('festival_edition_id', $timetable2027->festival_edition_id))
             ->get()
-            ->keyBy(static fn (SiteMapPlacement $p): string => (string) $p->boothFacilityMaster?->code);
+            ->keyBy(static fn (SiteMapPlacement $p): string => (string) $p->code);
 
         $this->assertSame(104, $placements2026->count());
-        $this->assertSame(107, $placements2027->count());
-        $this->assertSame(211, SiteMapPlacement::count());
+        $this->assertSame(26, $placements2027->count());
+        $this->assertSame(130, SiteMapPlacement::count());
 
         // キッズ村白地図マスターおよび開催年次ごとのキッズ村統合図面（初期配置0件）を検証
         $this->assertSame(2, SiteBaseMap::count());
@@ -113,8 +113,8 @@ class SiteMapPlacementSeederTest extends TestCase
             $this->assertSame(0, $kidsSiteMap->placements()->count());
         }
 
-        // 主データとの結合および Presenter 動的導出の検証
-        $pA51 = $placements2027->get('A51');
+        // 主データとの結合および Presenter 動的導出の検証（A51 は2026年ござ市ブース、HQ-01/GARBAGE-01/W-01〜W-05 は2027年共通設備）
+        $pA51 = $placements2026->get('A51');
         $this->assertNotNull($pA51);
         $this->assertSame(SiteMapShape::BoothWithTent, $pA51->presenter()->effectiveShape());
         $this->assertSame('A51', $pA51->presenter()->displayText());
@@ -172,7 +172,7 @@ class SiteMapPlacementSeederTest extends TestCase
         ]);
         $firstCount = SiteMapPlacement::count();
         $firstSiteMapCount = SiteMap::count();
-        $this->assertGreaterThan(190, $firstCount);
+        $this->assertSame(130, $firstCount);
 
         $this->seed(SiteBaseMapSeeder::class);
         $this->seed(SiteMapPlacementSeeder::class);
@@ -188,7 +188,7 @@ class SiteMapPlacementSeederTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertSame(211, SiteMapPlacement::count());
+        $this->assertSame(130, SiteMapPlacement::count());
         $this->assertSame(0, SiteMapPlacement::whereNull('booth_facility_master_id')->count());
         $this->assertSame(2, SiteBaseMap::count());
         $this->assertSame(2, SiteMap::whereHas('siteBaseMap', static fn ($q) => $q->where('cad_version', '261216'))->count());
@@ -197,7 +197,7 @@ class SiteMapPlacementSeederTest extends TestCase
         $timetable2027 = Timetable::where('target_date', '2027-10-10')->firstOrFail();
 
         $this->assertSame(104, SiteMapPlacement::whereHas('boothFacilityMaster', static fn ($q) => $q->where('festival_edition_id', $timetable2026->festival_edition_id))->count());
-        $this->assertSame(107, SiteMapPlacement::whereHas('boothFacilityMaster', static fn ($q) => $q->where('festival_edition_id', $timetable2027->festival_edition_id))->count());
+        $this->assertSame(26, SiteMapPlacement::whereHas('boothFacilityMaster', static fn ($q) => $q->where('festival_edition_id', $timetable2027->festival_edition_id))->count());
 
         $visitorMap = VisitorMap::firstOrFail();
         $this->assertSame(VisitorMapPaperSize::A4, $visitorMap->paper_size);

@@ -74,7 +74,7 @@ class Vendor extends Model
     {
         return $this->hasMany(BoothFacilityMaster::class, 'vendor_id')
             ->whereIn('category', BoothFacilityCategory::boothValues())
-            ->orderBy('code', 'asc');
+            ->orderBy('id', 'asc');
     }
 
     /**
