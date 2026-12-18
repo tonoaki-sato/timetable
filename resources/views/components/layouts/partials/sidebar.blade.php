@@ -65,17 +65,17 @@
                         <span class="sidebar-label truncate">班別配置・応援</span>
                     </a>
                 @else
-                    <div class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-slate-500 opacity-50 cursor-not-allowed" title="運行日程の登録が必要です">
+                    <div class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-slate-500 opacity-50 cursor-not-allowed" title="選択中の開催回次に運行日程の登録が必要です">
                         <span class="text-base shrink-0 grayscale">⏱️</span>
                         <span class="sidebar-label truncate">当日進行表・帳票</span>
                     </div>
-                    <div class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-slate-500 opacity-50 cursor-not-allowed" title="運行日程の登録が必要です">
-                        <span class="text-base shrink-0 grayscale">📊</span>
+                    <div class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-slate-500 opacity-50 cursor-not-allowed" title="選択中の開催回次に運行日程の登録が必要です">
+                        <span class="text-base shrink-0 grayscale">📝</span>
                         <span class="sidebar-label truncate">タスク・担当班</span>
                     </div>
-                    <div class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-slate-500 opacity-50 cursor-not-allowed" title="運行日程の登録が必要です">
+                    <div class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-slate-500 opacity-50 cursor-not-allowed" title="選択中の開催回次に運行日程の登録が必要です">
                         <span class="text-base shrink-0 grayscale">🧑‍🤝‍🧑</span>
-                        <span class="sidebar-label truncate">人員配置</span>
+                        <span class="sidebar-label truncate">班別配置・応援</span>
                     </div>
                 @endif
                 <a href="{{ route('logistics.index', $editionQuery) }}" title="搬入出管理（ボード／タイムライン／機材・拠点別逆引き）"

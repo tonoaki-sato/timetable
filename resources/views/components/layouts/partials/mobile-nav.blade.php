@@ -5,8 +5,6 @@ $selectedEdition = $nav->selectedEdition();
 $editionQuery = $selectedEdition ? ['festival_edition_id' => $selectedEdition->id] : [];
 $isOps = $nav->isOperationsMode();
 $editions = $ctx?->editions ?? collect();
-$activeTimetables = $ctx?->activeTimetables ?? collect();
-$completedTimetables = $ctx?->completedTimetables ?? collect();
 $currentUri = request()->getRequestUri();
 @endphp
 <!-- モバイル用下部固定ナビゲーションタブバー（フェーズ連動4枠） -->
@@ -84,44 +82,21 @@ $currentUri = request()->getRequestUri();
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                @if($editions->isNotEmpty())
-                <form action="{{ route('workspace-context.update') }}" method="POST">
-                    @csrf
-                    <input type="hidden" name="changed_field" value="edition">
-                    <input type="hidden" name="current_url" value="{{ $currentUri }}">
-                    <select name="festival_edition_id" data-auto-submit aria-label="モバイル回次選択"
-                        class="w-full bg-slate-800 border border-slate-700 rounded-lg text-xs font-bold text-slate-100 py-1.5 px-2">
-                        @foreach($editions as $ed)
-                        <option value="{{ $ed->id }}" {{ $selectedEdition?->id === $ed->id ? 'selected' : '' }}>
-                            🗓️ {{ $ed->year }}年{{ $ed->edition_number ? " 第{$ed->edition_number}回" : '' }}
-                        </option>
-                        @endforeach
-                    </select>
-                </form>
-                @endif
-
-                @if($activeTimetables->isNotEmpty() || $completedTimetables->isNotEmpty())
-                <form action="{{ route('workspace-context.update') }}" method="POST">
-                    @csrf
-                    <input type="hidden" name="changed_field" value="timetable">
-                    <input type="hidden" name="current_url" value="{{ $currentUri }}">
-                    <select name="timetable_id" data-auto-submit aria-label="モバイル運行日選択"
-                        class="w-full bg-slate-800 border border-slate-700 rounded-lg text-xs font-bold text-slate-100 py-1.5 px-2">
-                        @foreach($activeTimetables as $tt)
-                        <option value="{{ $tt->id }}" {{ $selectedTimetable?->id === $tt->id ? 'selected' : '' }}>
-                            ⏱️ {{ $tt->target_date ? $tt->target_date->format('m/d') . ' ' : '' }}{{ $tt->name }}
-                        </option>
-                        @endforeach
-                        @foreach($completedTimetables as $tt)
-                        <option value="{{ $tt->id }}" {{ $selectedTimetable?->id === $tt->id ? 'selected' : '' }}>
-                            📦 {{ $tt->target_date ? $tt->target_date->format('Y/m/d') . ' ' : '' }}{{ $tt->name }} (運行完了)
-                        </option>
-                        @endforeach
-                    </select>
-                </form>
-                @endif
-            </div>
+            @if($editions->isNotEmpty())
+            <form action="{{ route('workspace-context.update') }}" method="POST">
+                @csrf
+                <input type="hidden" name="changed_field" value="edition">
+                <input type="hidden" name="current_url" value="{{ $currentUri }}">
+                <select name="festival_edition_id" data-auto-submit aria-label="モバイル回次選択"
+                    class="w-full bg-slate-800 border border-slate-700 rounded-lg text-xs font-bold text-slate-100 py-1.5 px-2.5">
+                    @foreach($editions as $ed)
+                    <option value="{{ $ed->id }}" {{ $selectedEdition?->id === $ed->id ? 'selected' : '' }}>
+                        🗓️ {{ $ed->year }}年{{ $ed->edition_number ? " 第{$ed->edition_number}回" : '' }}
+                    </option>
+                    @endforeach
+                </select>
+            </form>
+            @endif
         </div>
         @endauth
 
@@ -163,7 +138,7 @@ $currentUri = request()->getRequestUri();
                     </a>
                     @else
                     <div class="col-span-2 p-2 bg-slate-800/40 rounded-xl text-slate-500 opacity-60 cursor-not-allowed">
-                        運行日程の登録が必要です（下の「開催回次・運行日程・権限」から登録してください）
+                        選択中の開催回次に運行日程が未登録です（下の「開催回次・運行日程・権限」から登録してください）
                     </div>
                     @endif
                     <a href="{{ route('logistics.index', $editionQuery) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
@@ -188,6 +163,10 @@ $currentUri = request()->getRequestUri();
                     <a href="{{ route('site-maps.index', $editionQuery) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">🗺️</span>
                         <span class="font-bold truncate">白地図</span>
+                    </a>
+                    <a href="{{ route('visitor-maps.index', $editionQuery) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
+                        <span class="text-base shrink-0">🗾</span>
+                        <span class="font-bold truncate">来場者マップ</span>
                     </a>
                     @if($selectedTimetable)
                     <a href="{{ route('timetables.goza.checkin.index', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">

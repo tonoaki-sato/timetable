@@ -70,7 +70,7 @@
 
     @if($isOperations && $overview->operations)
         <!-- 3A. 当日モード: 司令塔コックピット -->
-        <x-dashboard.operations-cockpit :operations="$overview->operations" :overview="$overview" />
+        <x-dashboard.operations-cockpit :operations="$overview->operations" :overview="$overview" :workspace-context="$ctx" />
     @else
         <!-- 3B. 準備モード: 開催準備チェックリスト + 4大KPI + 3カラムゲートウェイ -->
         <x-dashboard.readiness-checklist-card
@@ -88,7 +88,7 @@
             </div>
 
             <div class="lg:col-span-4 space-y-3">
-                <x-dashboard.timetables-gateway-card :timetables="$overview->timetables" />
+                <x-dashboard.timetables-gateway-card :timetables="$overview->timetables" :edition="$ctx?->edition" />
                 <x-dashboard.goza-operations-card />
             </div>
 

@@ -27,12 +27,26 @@ class NavigationPresenter
 
     public function selectedTimetable(): ?Timetable
     {
-        return $this->workspaceContext?->timetable ?? $this->targetPrintTimetable();
+        if ($this->workspaceContext !== null) {
+            return $this->workspaceContext->timetable;
+        }
+
+        return $this->targetPrintTimetable();
     }
 
     public function selectedEdition(): ?FestivalEdition
     {
         return $this->workspaceContext?->edition;
+    }
+
+    /**
+     * 選択中開催回次に属する運行日一覧を取得
+     *
+     * @return Collection<int, Timetable>
+     */
+    public function editionTimetables(): Collection
+    {
+        return $this->workspaceContext?->editionTimetables ?? collect();
     }
 
     public function workspaceMode(): WorkspaceMode

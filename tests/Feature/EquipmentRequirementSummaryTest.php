@@ -580,8 +580,7 @@ class EquipmentRequirementSummaryTest extends TestCase
             mode: WorkspaceMode::Planning,
             isAutoOperationsDay: false,
             editions: new EloquentCollection([$this->edition2026]),
-            activeTimetables: new EloquentCollection([$this->day1, $this->day2]),
-            completedTimetables: new EloquentCollection,
+            editionTimetables: new EloquentCollection([$this->day1, $this->day2]),
         );
         $checklist2026 = $checklistService->evaluate($ctx2026);
         $equipItem2026 = collect($checklist2026['items'])->firstWhere('key', 'equipments');
@@ -602,8 +601,7 @@ class EquipmentRequirementSummaryTest extends TestCase
             mode: WorkspaceMode::Planning,
             isAutoOperationsDay: false,
             editions: new EloquentCollection([$emptyEdition]),
-            activeTimetables: new EloquentCollection,
-            completedTimetables: new EloquentCollection,
+            editionTimetables: new EloquentCollection,
         );
         $checklistEmpty = $checklistService->evaluate($ctxEmpty);
         $equipItemEmpty = collect($checklistEmpty['items'])->firstWhere('key', 'equipments');

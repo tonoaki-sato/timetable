@@ -6,7 +6,9 @@ use App\DTOs\WorkspaceContextDTO;
 use App\Enums\Goza\FestivalEditionStatus;
 use App\Enums\WorkspaceMode;
 use App\Models\FestivalEdition;
+use App\Models\SiteMap;
 use App\Models\Timetable;
+use App\Models\VisitorMap;
 use App\Repositories\Contracts\FestivalEditionRepositoryInterface;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
 use App\Support\NavigationCache;
@@ -22,6 +24,24 @@ class WorkspaceContextService
     public const string SESSION_TIMETABLE_ID = 'workspace.timetable_id';
 
     public const string SESSION_MODE = 'workspace.mode';
+
+    /**
+     * @var array<int, string>
+     */
+    private const array EDITION_SCOPED_PATHS = [
+        '/booth-facility-masters',
+        '/site-maps',
+        '/visitor-maps',
+        '/goza/applications',
+        '/goza/applications/import',
+        '/goza/equipments',
+        '/goza/settlement',
+        '/logistics',
+        '/logistics/timeline',
+        '/logistics/lookup',
+        '/logistics/rentals',
+        '/equipments/requirements',
+    ];
 
     protected ?WorkspaceContextDTO $memoizedContext = null;
 
@@ -43,26 +63,27 @@ class WorkspaceContextService
             return;
         }
 
-        $routeTimetable = $request->route('timetable');
-        $resolvedTimetable = null;
-
-        if ($routeTimetable instanceof Timetable) {
-            $resolvedTimetable = $routeTimetable;
-        } elseif (is_numeric($routeTimetable) && (int) $routeTimetable > 0) {
-            $resolvedTimetable = $this->timetableRepository->findById((int) $routeTimetable);
-        } elseif ($request->filled('timetable_id') && is_numeric($request->input('timetable_id'))) {
-            $timetableId = (int) $request->input('timetable_id');
-            if ($timetableId > 0) {
-                $resolvedTimetable = $this->timetableRepository->findById($timetableId);
-            }
-        }
-
+        $resolvedTimetable = $this->resolveRequestedTimetable($request);
         if ($resolvedTimetable !== null) {
             $request->session()->put(self::SESSION_TIMETABLE_ID, $resolvedTimetable->id);
-            if ($resolvedTimetable->festival_edition_id) {
-                $request->session()->put(self::SESSION_EDITION_ID, $resolvedTimetable->festival_edition_id);
+            if ($resolvedTimetable->festival_edition_id !== null) {
+                $request->session()->put(self::SESSION_EDITION_ID, (int) $resolvedTimetable->festival_edition_id);
             }
             $this->memoizedContext = null;
+
+            return;
+        }
+
+        $routeSiteMap = $request->route('siteMap');
+        if ($routeSiteMap instanceof SiteMap && $routeSiteMap->festival_edition_id) {
+            $this->syncEditionSelectionToSession($request, (int) $routeSiteMap->festival_edition_id);
+
+            return;
+        }
+
+        $routeVisitorMap = $request->route('visitorMap');
+        if ($routeVisitorMap instanceof VisitorMap && $routeVisitorMap->festival_edition_id) {
+            $this->syncEditionSelectionToSession($request, (int) $routeVisitorMap->festival_edition_id);
 
             return;
         }
@@ -70,14 +91,13 @@ class WorkspaceContextService
         if ($request->filled('festival_edition_id') && is_numeric($request->input('festival_edition_id'))) {
             $editionId = (int) $request->input('festival_edition_id');
             if ($editionId > 0) {
-                $request->session()->put(self::SESSION_EDITION_ID, $editionId);
-                $this->memoizedContext = null;
+                $this->syncEditionSelectionToSession($request, $editionId);
             }
         }
     }
 
     /**
-     * グローバルコンテキスト（回次・運行日・モード）を解決して取得
+     * グローバルコンテキスト（開催回次・当該回次の運行日・モード）を解決して取得
      */
     public function resolve(?Request $request = null, ?Carbon $now = null): WorkspaceContextDTO
     {
@@ -92,29 +112,23 @@ class WorkspaceContextService
         $editions = $this->navigationCache->getFestivalEditions(
             fn (): EloquentCollection => $this->editionRepository->getAllWithCounts()
         );
-        $activeTimetables = $this->timetableRepository->getSelectableTimetables();
-        $completedTimetables = $this->timetableRepository->getCompletedTimetables();
-
-        $allTimetables = $activeTimetables->concat($completedTimetables);
+        $allTimetables = $this->getAllTimetablesSorted();
 
         $sessionEditionId = $request->hasSession() ? $request->session()->get(self::SESSION_EDITION_ID) : null;
         $sessionTimetableId = $request->hasSession() ? $request->session()->get(self::SESSION_TIMETABLE_ID) : null;
         $sessionModeRaw = $request->hasSession() ? $request->session()->get(self::SESSION_MODE) : null;
 
-        // 1. 運行日の解決（セッション優先 → 未設定時のみアクティブ/直近）
-        $selectedTimetable = null;
-        if (is_numeric($sessionTimetableId)) {
-            $selectedTimetable = $allTimetables->firstWhere('id', (int) $sessionTimetableId);
-        }
-
-        // 2. 開催回次の解決（セッション優先 → 運行日親回次 → open/active/最新）
+        // 1. 開催回次（親）の解決（セッション優先 → セッション運行日の親回次 → Active/Preparing/Recruiting/Planning → 最新）
         $selectedEdition = null;
         if (is_numeric($sessionEditionId)) {
             $selectedEdition = $editions->firstWhere('id', (int) $sessionEditionId);
         }
 
-        if ($selectedEdition === null && $selectedTimetable?->festival_edition_id) {
-            $selectedEdition = $editions->firstWhere('id', (int) $selectedTimetable->festival_edition_id);
+        if ($selectedEdition === null && is_numeric($sessionTimetableId)) {
+            $sessionTimetableObj = $allTimetables->firstWhere('id', (int) $sessionTimetableId);
+            if ($sessionTimetableObj?->festival_edition_id !== null) {
+                $selectedEdition = $editions->firstWhere('id', (int) $sessionTimetableObj->festival_edition_id);
+            }
         }
 
         if ($selectedEdition === null) {
@@ -125,17 +139,35 @@ class WorkspaceContextService
                 ?? $editions->first();
         }
 
-        if ($selectedTimetable === null) {
-            if ($selectedEdition !== null) {
-                $selectedTimetable = $this->pickTimetableForEdition($selectedEdition->id, $activeTimetables, $completedTimetables, $now);
-            }
-            if ($selectedTimetable === null) {
-                $selectedTimetable = $this->pickClosestTimetable($activeTimetables, $now)
-                    ?? $completedTimetables->first();
+        // 2. 選択中回次に属する運行日一覧のみを抽出（別回次へのフォールバックは行わない）
+        $editionTimetables = $selectedEdition !== null
+            ? new EloquentCollection(
+                $allTimetables
+                    ->filter(static fn (Timetable $t): bool => (int) $t->festival_edition_id === (int) $selectedEdition->id)
+                    ->values()
+                    ->all()
+            )
+            : $allTimetables;
+
+        // 3. 選択中運行日（子）の解決（当該回次内のセッション一致 → 推奨運行日）
+        $selectedTimetable = null;
+        if (is_numeric($sessionTimetableId)) {
+            $selectedTimetable = $editionTimetables->firstWhere('id', (int) $sessionTimetableId);
+
+            // 例外救済: 開催回次未紐づけ（festival_edition_id = null）の運行日をルート/クエリで直接閲覧中
+            if ($selectedTimetable === null && $this->isExplicitlyTargetingTimetable($request, (int) $sessionTimetableId)) {
+                $orphan = $allTimetables->firstWhere('id', (int) $sessionTimetableId);
+                if ($orphan !== null && $orphan->festival_edition_id === null) {
+                    $selectedTimetable = $orphan;
+                }
             }
         }
 
-        // 3. モードの解決（セッション明示設定優先 → 本日開催日なら自動当日モード）
+        if ($selectedTimetable === null) {
+            $selectedTimetable = $this->pickPreferredTimetable($editionTimetables, $now);
+        }
+
+        // 4. モードの解決（セッション明示設定優先 → 本日開催日なら自動当日モード）
         $isAutoOperationsDay = $this->phaseService->getCurrentContext($now)->isMainEventDay;
         $mode = is_string($sessionModeRaw) ? WorkspaceMode::tryFrom($sessionModeRaw) : null;
         if ($mode === null) {
@@ -148,8 +180,7 @@ class WorkspaceContextService
             mode: $mode,
             isAutoOperationsDay: $isAutoOperationsDay,
             editions: $editions,
-            activeTimetables: $activeTimetables,
-            completedTimetables: $completedTimetables,
+            editionTimetables: $editionTimetables,
         );
 
         if ($now->isSameMinute(Carbon::now('Asia/Tokyo'))) {
@@ -177,6 +208,27 @@ class WorkspaceContextService
     }
 
     /**
+     * 指定運行日と同じ開催回次に属する運行日一覧（開催日昇順）を取得
+     *
+     * @return EloquentCollection<int, Timetable>
+     */
+    public function getSiblingTimetables(Timetable $timetable): EloquentCollection
+    {
+        $all = $this->getAllTimetablesSorted();
+
+        $siblings = $timetable->festival_edition_id !== null
+            ? $all->filter(static fn (Timetable $t): bool => (int) $t->festival_edition_id === (int) $timetable->festival_edition_id)
+            : $all->filter(static fn (Timetable $t): bool => $t->festival_edition_id === null);
+
+        if (! $siblings->contains('id', $timetable->id)) {
+            $siblings = $siblings->push($timetable)
+                ->sortBy(static fn (Timetable $t): array => [$t->target_date?->format('Y-m-d') ?? '9999-12-31', (int) $t->id]);
+        }
+
+        return new EloquentCollection($siblings->values()->all());
+    }
+
+    /**
      * ユーザーのコンテキスト切替操作をセッションへ反映
      */
     public function updateSelection(
@@ -188,33 +240,20 @@ class WorkspaceContextService
     ): WorkspaceContextDTO {
         $this->memoizedContext = null;
 
-        $activeTimetables = $this->timetableRepository->getSelectableTimetables();
-        $completedTimetables = $this->timetableRepository->getCompletedTimetables();
-        $allTimetables = $activeTimetables->concat($completedTimetables);
+        $allTimetables = $this->getAllTimetablesSorted();
 
         if ($changedField === 'edition' && $editionId !== null) {
-            $request->session()->put(self::SESSION_EDITION_ID, $editionId);
-
-            // 新回次に紐づく運行日を自動選択（存在する場合）
-            $editionTimetable = $this->pickTimetableForEdition(
-                $editionId,
-                $activeTimetables,
-                $completedTimetables,
-                Carbon::now('Asia/Tokyo')
-            );
-            if ($editionTimetable !== null) {
-                $request->session()->put(self::SESSION_TIMETABLE_ID, $editionTimetable->id);
-            }
+            $this->syncEditionSelectionToSession($request, $editionId);
         } elseif ($timetableId !== null) {
             $targetTimetable = $allTimetables->firstWhere('id', $timetableId);
             if ($targetTimetable !== null) {
                 $request->session()->put(self::SESSION_TIMETABLE_ID, $targetTimetable->id);
-                if ($targetTimetable->festival_edition_id) {
+                if ($targetTimetable->festival_edition_id !== null) {
                     $request->session()->put(self::SESSION_EDITION_ID, (int) $targetTimetable->festival_edition_id);
                 }
             }
         } elseif ($editionId !== null) {
-            $request->session()->put(self::SESSION_EDITION_ID, $editionId);
+            $this->syncEditionSelectionToSession($request, $editionId);
         }
 
         if ($mode !== null) {
@@ -225,14 +264,16 @@ class WorkspaceContextService
     }
 
     /**
-     * コンテキスト切替後の安全なリダイレクト先URLを解決
+     * コンテキスト切替後の安全なリダイレクト先URLおよび案内メッセージを解決
+     *
+     * @return array{url: string, notice: ?string}
      */
-    public function resolveSwitchRedirectUrl(
+    public function resolveSwitchRedirect(
         ?string $currentUrl,
         WorkspaceContextDTO $context,
         string $changedField = 'timetable',
-    ): string {
-        $fallback = route('dashboard');
+    ): array {
+        $fallback = ['url' => route('dashboard'), 'notice' => null];
         if (! is_string($currentUrl) || trim($currentUrl) === '') {
             return $fallback;
         }
@@ -264,44 +305,72 @@ class WorkspaceContextService
         $selectedTimetableId = $context->timetable?->id;
         $selectedEditionId = $context->edition?->id;
 
-        if (($changedField === 'timetable' || $changedField === 'edition') && $selectedTimetableId !== null) {
-            // /timetables/{id}(/...) 形式なら同一機能のまま新運行日IDへ切り替え
+        if ($changedField === 'timetable' || $changedField === 'edition') {
+            // 1. 運行日依存画面（/timetables/{id}/... または /timetable）
             if (preg_match('#^/timetables/\d+(/.*)?$#', $path, $matches) === 1) {
-                $suffix = $matches[1] ?? '';
+                if ($selectedTimetableId !== null) {
+                    $suffix = $matches[1] ?? '';
 
-                return '/timetables/'.$selectedTimetableId.$suffix
-                    .($queryParams !== [] ? '?'.http_build_query($queryParams) : '');
+                    return [
+                        'url' => '/timetables/'.$selectedTimetableId.$suffix
+                            .($queryParams !== [] ? '?'.http_build_query($queryParams) : ''),
+                        'notice' => null,
+                    ];
+                }
+
+                return [
+                    'url' => route('timetables.index'),
+                    'notice' => $this->buildNoTimetableNotice($context->edition),
+                ];
             }
 
-            // /timetable (進行表マトリクス) なら ?timetable_id= を差し替え
             if ($path === '/timetable') {
-                $queryParams['timetable_id'] = $selectedTimetableId;
+                if ($selectedTimetableId !== null) {
+                    $queryParams['timetable_id'] = $selectedTimetableId;
 
-                return '/timetable?'.http_build_query($queryParams);
+                    return [
+                        'url' => '/timetable?'.http_build_query($queryParams),
+                        'notice' => null,
+                    ];
+                }
+
+                return [
+                    'url' => route('timetables.index'),
+                    'notice' => $this->buildNoTimetableNotice($context->edition),
+                ];
             }
-        }
 
-        if ($changedField === 'edition' && $selectedEditionId !== null) {
-            $editionScopedPaths = [
-                '/booth-facility-masters',
-                '/site-maps',
-                '/visitor-maps',
-                '/goza/applications',
-                '/goza/applications/import',
-                '/goza/equipments',
-                '/goza/settlement',
-                '/logistics',
-                '/logistics/timeline',
-                '/logistics/lookup',
-            ];
-            if (in_array($path, $editionScopedPaths, true)) {
+            // 2. 白地図・来場者マップのエディタ/プレビューからは新回次の一覧へ戻る
+            if (preg_match('#^/site-maps/\d+/editor$#', $path) === 1) {
+                return [
+                    'url' => route('site-maps.index', $selectedEditionId !== null ? ['festival_edition_id' => $selectedEditionId] : []),
+                    'notice' => null,
+                ];
+            }
+
+            if (preg_match('#^/visitor-maps/\d+/(editor|preview)$#', $path) === 1) {
+                return [
+                    'url' => route('visitor-maps.index', $selectedEditionId !== null ? ['festival_edition_id' => $selectedEditionId] : []),
+                    'notice' => null,
+                ];
+            }
+
+            // 3. 回次スコープ一覧画面の ?festival_edition_id= を追従させる
+            if ($selectedEditionId !== null && in_array($path, self::EDITION_SCOPED_PATHS, true)) {
+                unset($queryParams['page']);
                 $queryParams['festival_edition_id'] = $selectedEditionId;
 
-                return $path.'?'.http_build_query($queryParams);
+                return [
+                    'url' => $path.'?'.http_build_query($queryParams),
+                    'notice' => null,
+                ];
             }
         }
 
-        return $path.($queryParams !== [] ? '?'.http_build_query($queryParams) : '');
+        return [
+            'url' => $path.($queryParams !== [] ? '?'.http_build_query($queryParams) : ''),
+            'notice' => null,
+        ];
     }
 
     /**
@@ -313,50 +382,124 @@ class WorkspaceContextService
     }
 
     /**
-     * @param  EloquentCollection<int, Timetable>  $activeTimetables
-     * @param  EloquentCollection<int, Timetable>  $completedTimetables
+     * 開催回次切替時にセッションの親子整合（edition ⇔ timetable）を維持する
      */
-    protected function pickTimetableForEdition(
-        int $editionId,
-        EloquentCollection $activeTimetables,
-        EloquentCollection $completedTimetables,
-        Carbon $now,
-    ): ?Timetable {
-        $editionActive = $activeTimetables->where('festival_edition_id', $editionId)->values();
-        if ($editionActive->isNotEmpty()) {
-            return $this->pickClosestTimetable($editionActive, $now);
+    protected function syncEditionSelectionToSession(Request $request, int $editionId, ?Carbon $now = null): void
+    {
+        $now ??= Carbon::now('Asia/Tokyo');
+        $request->session()->put(self::SESSION_EDITION_ID, $editionId);
+
+        $allTimetables = $this->getAllTimetablesSorted();
+        $editionTimetables = new EloquentCollection(
+            $allTimetables
+                ->filter(static fn (Timetable $t): bool => (int) $t->festival_edition_id === $editionId)
+                ->values()
+                ->all()
+        );
+
+        $currentTimetableId = $request->session()->get(self::SESSION_TIMETABLE_ID);
+        if (is_numeric($currentTimetableId) && $editionTimetables->contains('id', (int) $currentTimetableId)) {
+            $this->memoizedContext = null;
+
+            return;
         }
 
-        return $completedTimetables->where('festival_edition_id', $editionId)->first();
+        $preferred = $this->pickPreferredTimetable($editionTimetables, $now);
+        if ($preferred !== null) {
+            $request->session()->put(self::SESSION_TIMETABLE_ID, $preferred->id);
+        } else {
+            $request->session()->forget(self::SESSION_TIMETABLE_ID);
+        }
+
+        $this->memoizedContext = null;
     }
 
     /**
+     * NavigationCache 経由で全運行日（開催日昇順・ID昇順）を取得
+     *
+     * @return EloquentCollection<int, Timetable>
+     */
+    protected function getAllTimetablesSorted(): EloquentCollection
+    {
+        $activeTimetables = $this->timetableRepository->getSelectableTimetables();
+        $completedTimetables = $this->timetableRepository->getCompletedTimetables();
+
+        $sorted = $activeTimetables->concat($completedTimetables)
+            ->sortBy(static fn (Timetable $t): array => [$t->target_date?->format('Y-m-d') ?? '9999-12-31', (int) $t->id])
+            ->values();
+
+        return new EloquentCollection($sorted->all());
+    }
+
+    protected function resolveRequestedTimetable(Request $request): ?Timetable
+    {
+        $routeTimetable = $request->route('timetable');
+        if ($routeTimetable instanceof Timetable) {
+            return $routeTimetable;
+        }
+        if (is_numeric($routeTimetable) && (int) $routeTimetable > 0) {
+            return $this->timetableRepository->findById((int) $routeTimetable);
+        }
+        if ($request->filled('timetable_id') && is_numeric($request->input('timetable_id'))) {
+            $timetableId = (int) $request->input('timetable_id');
+            if ($timetableId > 0) {
+                return $this->timetableRepository->findById($timetableId);
+            }
+        }
+
+        return null;
+    }
+
+    protected function isExplicitlyTargetingTimetable(Request $request, int $timetableId): bool
+    {
+        $routeTimetable = $request->route('timetable');
+        if ($routeTimetable instanceof Timetable && (int) $routeTimetable->id === $timetableId) {
+            return true;
+        }
+        if (is_numeric($routeTimetable) && (int) $routeTimetable === $timetableId) {
+            return true;
+        }
+
+        return $request->filled('timetable_id') && is_numeric($request->input('timetable_id')) && (int) $request->input('timetable_id') === $timetableId;
+    }
+
+    /**
+     * 運行日一覧から最適な代表運行日を選定（当日 → 未来最寄り → 過去最新）
+     *
      * @param  Collection<int, Timetable>  $timetables
      */
-    protected function pickClosestTimetable(Collection $timetables, Carbon $now): ?Timetable
+    protected function pickPreferredTimetable(Collection $timetables, Carbon $now): ?Timetable
     {
         if ($timetables->isEmpty()) {
             return null;
         }
 
         $today = $now->toDateString();
-        $todayActive = $timetables->first(
-            fn (Timetable $t): bool => $t->target_date?->format('Y-m-d') === $today && $t->status === 'active'
+
+        $todayTimetable = $timetables->first(
+            static fn (Timetable $t): bool => $t->target_date?->format('Y-m-d') === $today
         );
-        if ($todayActive !== null) {
-            return $todayActive;
+        if ($todayTimetable !== null) {
+            return $todayTimetable;
         }
 
-        $active = $timetables->firstWhere('status', 'active');
-        if ($active !== null) {
-            return $active;
+        $upcoming = $timetables
+            ->filter(static fn (Timetable $t): bool => $t->target_date !== null && $t->target_date->format('Y-m-d') > $today)
+            ->sortBy(static fn (Timetable $t): array => [$t->target_date->format('Y-m-d'), (int) $t->id])
+            ->first();
+        if ($upcoming !== null) {
+            return $upcoming;
         }
 
-        return $timetables->sortBy(function (Timetable $t) use ($now): int {
-            $targetDateStr = $t->target_date?->format('Y-m-d') ?? $now->toDateString();
-            $startAt = Carbon::parse($targetDateStr.' '.($t->start_time ?: '09:00:00'), 'Asia/Tokyo');
+        return $timetables
+            ->sortByDesc(static fn (Timetable $t): array => [$t->target_date?->format('Y-m-d') ?? '0000-00-00', (int) $t->id])
+            ->first();
+    }
 
-            return (int) abs($now->diffInSeconds($startAt, false));
-        })->first();
+    protected function buildNoTimetableNotice(?FestivalEdition $edition): string
+    {
+        $editionLabel = $edition?->name ?? '選択した開催回次';
+
+        return "「{$editionLabel}」にはまだ運行日程が登録されていません。運行日程を登録してください。";
     }
 }

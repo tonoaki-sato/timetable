@@ -56,6 +56,7 @@ class StoreTimetableRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'festival_edition_id' => ['nullable', 'integer', 'exists:festival_editions,id'],
             'target_date' => ['required', 'date', 'unique:timetables,target_date'],
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:5000'],
@@ -86,6 +87,7 @@ class StoreTimetableRequest extends FormRequest
     public function attributes(): array
     {
         return [
+            'festival_edition_id' => '開催回次',
             'target_date' => '開催日',
             'name' => '運行日名称',
             'description' => '概要・全体注意事項',

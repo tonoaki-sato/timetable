@@ -101,6 +101,7 @@ class TimetableRepository implements TimetableRepositoryInterface
     public function getFiltered(?string $status = null): Collection
     {
         $query = Timetable::query()
+            ->with('festivalEdition')
             ->orderBy('target_date', 'asc');
 
         if ($status) {

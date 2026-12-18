@@ -92,6 +92,8 @@ class Phase1PerformanceOptimizationTest extends TestCase
             'timetable' => $component->timetable,
             'active' => $component->active,
             'subTabs' => fn (): array => $component->subTabs(),
+            'switcherTimetables' => fn () => $component->switcherTimetables(),
+            'urlForTimetable' => fn (Timetable $t): string => $component->urlForTimetable($t),
         ])->render();
 
         $this->assertStringNotContainsString('(1)', $html);

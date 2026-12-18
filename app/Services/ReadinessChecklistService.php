@@ -7,7 +7,9 @@ use App\DTOs\WorkspaceContextDTO;
 use App\Models\FestivalEdition;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
+use App\Models\TimetableTask;
 use App\Repositories\Contracts\GozaApplicationRepositoryInterface;
+use Illuminate\Support\Collection;
 
 class ReadinessChecklistService
 {
@@ -23,14 +25,15 @@ class ReadinessChecklistService
      */
     public function evaluate(WorkspaceContextDTO $context): array
     {
-        $timetable = $context->timetable;
         $edition = $context->edition;
+        $editionTimetables = $context->editionTimetables;
+        $preferredTimetable = $context->timetable ?? $editionTimetables->first();
 
         $items = [
-            $this->evaluateLanes($timetable),
-            $this->evaluateTasks($timetable),
+            $this->evaluateLanes($editionTimetables, $edition, $preferredTimetable),
+            $this->evaluateTasks($editionTimetables, $edition, $preferredTimetable),
             $this->evaluateGozaApplications($edition),
-            $this->evaluateLayouts($timetable, $edition),
+            $this->evaluateLayouts($edition),
             $this->evaluateEquipments($edition),
         ];
 
@@ -44,58 +47,95 @@ class ReadinessChecklistService
         ];
     }
 
-    protected function evaluateLanes(?Timetable $timetable): ReadinessItemDTO
+    /**
+     * @param  Collection<int, Timetable>  $timetables
+     */
+    protected function evaluateLanes(Collection $timetables, ?FestivalEdition $edition, ?Timetable $preferredTimetable): ReadinessItemDTO
     {
-        if (! $timetable) {
+        if ($timetables->isEmpty()) {
+            $prefix = $edition !== null ? "{$edition->name} に" : '';
+
             return new ReadinessItemDTO(
                 key: 'lanes',
                 category: '運行編成',
                 icon: '🏷️',
                 title: '運行日程・担当班編成',
                 status: 'action',
-                summary: '運行日程が未登録です。まず開催日を登録してください。',
+                summary: "{$prefix}運行日程が未登録です。まず開催日を登録してください。",
                 actionLabel: '運行日程を登録',
                 actionUrl: route('timetables.index'),
                 issueCount: 1,
             );
         }
 
-        $lanes = $timetable->timetableLanes()
+        $timetableIds = $timetables->pluck('id')->map(static fn ($id): int => (int) $id)->all();
+        $lanesByTimetable = TimetableLane::query()
+            ->whereIn('timetable_id', $timetableIds)
             ->with('lane:id,lane_type')
-            ->get(['id', 'lane_id', 'lead_staff_id']);
-        $laneCount = $lanes->count();
-        $requiredLeadLanes = $lanes->filter(fn (TimetableLane $tl): bool => $tl->lane_type_enum->requiresLeadForReadiness());
-        $missingLeadCount = $requiredLeadLanes->whereNull('lead_staff_id')->count();
+            ->get(['id', 'timetable_id', 'lane_id', 'lead_staff_id'])
+            ->groupBy('timetable_id');
 
-        if ($laneCount === 0) {
+        $totalLaneCount = 0;
+        $totalRequiredLeadCount = 0;
+        $totalMissingLeadCount = 0;
+        $firstEmptyTimetable = null;
+        $emptyTimetableCount = 0;
+        $firstMissingLeadTimetable = null;
+
+        foreach ($timetables as $timetable) {
+            $lanes = $lanesByTimetable->get($timetable->id, collect());
+            $laneCount = $lanes->count();
+            $totalLaneCount += $laneCount;
+
+            if ($laneCount === 0) {
+                $emptyTimetableCount++;
+                $firstEmptyTimetable ??= $timetable;
+
+                continue;
+            }
+
+            $requiredLeadLanes = $lanes->filter(fn (TimetableLane $tl): bool => $tl->lane_type_enum->requiresLeadForReadiness());
+            $missingLeadCount = $requiredLeadLanes->whereNull('lead_staff_id')->count();
+            $totalRequiredLeadCount += $requiredLeadLanes->count();
+            $totalMissingLeadCount += $missingLeadCount;
+
+            if ($missingLeadCount > 0) {
+                $firstMissingLeadTimetable ??= $timetable;
+            }
+        }
+
+        if ($firstEmptyTimetable !== null) {
             return new ReadinessItemDTO(
                 key: 'lanes',
                 category: '運行編成',
                 icon: '🏷️',
                 title: '担当班編成・班長任命',
                 status: 'action',
-                summary: "{$timetable->name} に担当班がまだ編成されていません。",
+                summary: $emptyTimetableCount > 1
+                    ? "{$firstEmptyTimetable->name} など {$emptyTimetableCount}日程に担当班がまだ編成されていません。"
+                    : "{$firstEmptyTimetable->name} に担当班がまだ編成されていません。",
                 actionLabel: '担当班を編成',
-                actionUrl: route('timetables.lanes.index', $timetable),
-                issueCount: 1,
+                actionUrl: route('timetables.lanes.index', $firstEmptyTimetable),
+                issueCount: $emptyTimetableCount,
             );
         }
 
-        if ($missingLeadCount > 0) {
-            $requiredCount = $requiredLeadLanes->count();
-
+        if ($firstMissingLeadTimetable !== null && $totalMissingLeadCount > 0) {
             return new ReadinessItemDTO(
                 key: 'lanes',
                 category: '運行編成',
                 icon: '🏷️',
                 title: '担当班編成・班長任命',
                 status: 'warning',
-                summary: "終日担当 {$requiredCount}班中、{$missingLeadCount}班で班長が未指名です。",
+                summary: "終日担当 {$totalRequiredLeadCount}班中、{$totalMissingLeadCount}班で班長が未指名です（{$firstMissingLeadTimetable->name} ほか）。",
                 actionLabel: '班長を設定',
-                actionUrl: route('timetables.lanes.index', $timetable),
-                issueCount: $missingLeadCount,
+                actionUrl: route('timetables.lanes.index', $firstMissingLeadTimetable),
+                issueCount: $totalMissingLeadCount,
             );
         }
+
+        $targetTimetable = $preferredTimetable ?? $timetables->first();
+        $daysCount = $timetables->count();
 
         return new ReadinessItemDTO(
             key: 'lanes',
@@ -103,45 +143,80 @@ class ReadinessChecklistService
             icon: '🏷️',
             title: '担当班編成・班長任命',
             status: 'ok',
-            summary: "全{$laneCount}班・班長指名が完了しています。",
+            summary: $daysCount > 1
+                ? "全{$daysCount}日程（延べ{$totalLaneCount}班）・班長指名が完了しています。"
+                : "全{$totalLaneCount}班・班長指名が完了しています。",
             actionLabel: '編成を見る',
-            actionUrl: route('timetables.lanes.index', $timetable),
+            actionUrl: route('timetables.lanes.index', $targetTimetable),
             issueCount: 0,
         );
     }
 
-    protected function evaluateTasks(?Timetable $timetable): ReadinessItemDTO
+    /**
+     * @param  Collection<int, Timetable>  $timetables
+     */
+    protected function evaluateTasks(Collection $timetables, ?FestivalEdition $edition, ?Timetable $preferredTimetable): ReadinessItemDTO
     {
-        if (! $timetable) {
+        if ($timetables->isEmpty()) {
+            $prefix = $edition !== null ? "{$edition->name} に" : '';
+
             return new ReadinessItemDTO(
                 key: 'tasks',
                 category: 'タスク管理',
                 icon: '📋',
                 title: 'タスク管理',
                 status: 'warning',
-                summary: '対象運行日が選択されていません。',
+                summary: "{$prefix}運行日程が未登録です。",
                 actionLabel: '運行一覧へ',
                 actionUrl: route('timetables.index'),
                 issueCount: 0,
             );
         }
 
-        $tasksCount = $timetable->tasks()->count();
-        $totalRequired = (int) $timetable->tasks()->sum('required_people_count');
+        $timetableIds = $timetables->pluck('id')->map(static fn ($id): int => (int) $id)->all();
+        $taskStatsByTimetable = TimetableTask::query()
+            ->whereIn('timetable_id', $timetableIds)
+            ->selectRaw('timetable_id, COUNT(*) as cnt, COALESCE(SUM(required_people_count), 0) as req_sum')
+            ->groupBy('timetable_id')
+            ->get()
+            ->keyBy('timetable_id');
 
-        if ($tasksCount === 0) {
+        $totalTasksCount = 0;
+        $totalRequired = 0;
+        $emptyTimetableCount = 0;
+        $firstEmptyTimetable = null;
+
+        foreach ($timetables as $timetable) {
+            $stat = $taskStatsByTimetable->get($timetable->id);
+            $cnt = (int) ($stat->cnt ?? 0);
+            $reqSum = (int) ($stat->req_sum ?? 0);
+            $totalTasksCount += $cnt;
+            $totalRequired += $reqSum;
+
+            if ($cnt === 0) {
+                $emptyTimetableCount++;
+                $firstEmptyTimetable ??= $timetable;
+            }
+        }
+
+        if ($firstEmptyTimetable !== null) {
             return new ReadinessItemDTO(
                 key: 'tasks',
                 category: 'タスク管理',
                 icon: '📝',
                 title: 'タスク管理',
                 status: 'action',
-                summary: '作業タスクがまだ登録されていません。',
+                summary: $emptyTimetableCount > 1
+                    ? "{$firstEmptyTimetable->name} など {$emptyTimetableCount}日程で作業タスクが未登録です。"
+                    : "{$firstEmptyTimetable->name} の作業タスクがまだ登録されていません。",
                 actionLabel: 'タスクを登録',
-                actionUrl: route('timetables.tasks.index', $timetable),
-                issueCount: 1,
+                actionUrl: route('timetables.tasks.index', $firstEmptyTimetable),
+                issueCount: $emptyTimetableCount,
             );
         }
+
+        $targetTimetable = $preferredTimetable ?? $timetables->first();
+        $daysCount = $timetables->count();
 
         return new ReadinessItemDTO(
             key: 'tasks',
@@ -149,9 +224,11 @@ class ReadinessChecklistService
             icon: '📋',
             title: 'タスク管理',
             status: 'ok',
-            summary: "全{$tasksCount}件の作業タスクが登録済みです（延べ必要人員 {$totalRequired}名）。",
+            summary: $daysCount > 1
+                ? "全{$daysCount}日程・計{$totalTasksCount}件の作業タスクが登録済みです（延べ必要人員 {$totalRequired}名）。"
+                : "全{$totalTasksCount}件の作業タスクが登録済みです（延べ必要人員 {$totalRequired}名）。",
             actionLabel: 'タスク一覧を見る',
-            actionUrl: route('timetables.tasks.index', $timetable),
+            actionUrl: route('timetables.tasks.index', $targetTimetable),
             issueCount: 0,
         );
     }
@@ -229,7 +306,7 @@ class ReadinessChecklistService
         );
     }
 
-    protected function evaluateLayouts(?Timetable $timetable, ?FestivalEdition $edition): ReadinessItemDTO
+    protected function evaluateLayouts(?FestivalEdition $edition): ReadinessItemDTO
     {
         if (! $edition) {
             return new ReadinessItemDTO(

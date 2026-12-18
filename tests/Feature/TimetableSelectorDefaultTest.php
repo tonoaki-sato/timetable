@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Goza\FestivalEditionStatus;
+use App\Models\FestivalEdition;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\User;
@@ -33,14 +35,28 @@ class TimetableSelectorDefaultTest extends TestCase
     }
 
     /**
-     * セレクタの選択肢が「開催予定・運行中（昇順）」と「運行完了（アーカイブ・降順）」のoptgroupに分離され、グローバルヘッダーには運行完了が混入しないこと
+     * ヘッダーから運行日プルダウンが廃止され、画面内スイッチャー（#timetable-day-switcher）に選択中回次の運行日のみが昇順表示されること
      */
     public function test_selector_groups_draft_and_active_timetables_chronologically_and_separates_completed_as_archive(): void
     {
         Carbon::setTestNow('2026-10-10 08:00:00');
         $this->actingAs($this->operator);
 
+        $edition2026 = FestivalEdition::factory()->create([
+            'year' => 2026,
+            'edition_number' => 34,
+            'name' => '第34回 2026',
+            'status' => FestivalEditionStatus::Active->value,
+        ]);
+        $edition2027 = FestivalEdition::factory()->create([
+            'year' => 2027,
+            'edition_number' => 35,
+            'name' => '第35回 2027',
+            'status' => FestivalEditionStatus::Planning->value,
+        ]);
+
         $d1 = Timetable::factory()->create([
+            'festival_edition_id' => $edition2026->id,
             'name' => '事前準備日',
             'target_date' => '2026-10-10',
             'start_time' => '09:00:00',
@@ -48,6 +64,7 @@ class TimetableSelectorDefaultTest extends TestCase
         ]);
 
         $d2 = Timetable::factory()->create([
+            'festival_edition_id' => $edition2026->id,
             'name' => '本祭1日目',
             'target_date' => '2026-10-11',
             'start_time' => '08:00:00',
@@ -55,6 +72,7 @@ class TimetableSelectorDefaultTest extends TestCase
         ]);
 
         $d3 = Timetable::factory()->create([
+            'festival_edition_id' => $edition2026->id,
             'name' => '本祭2日目',
             'target_date' => '2026-10-12',
             'start_time' => '08:00:00',
@@ -62,10 +80,20 @@ class TimetableSelectorDefaultTest extends TestCase
         ]);
 
         Timetable::factory()->create([
+            'festival_edition_id' => $edition2026->id,
             'name' => '前月プレイベント',
             'target_date' => '2026-09-15',
             'start_time' => '10:00:00',
             'end_time' => '16:00:00',
+        ]);
+
+        // 別回次の運行日（画面内スイッチャーに混入してはならない）
+        Timetable::factory()->create([
+            'festival_edition_id' => $edition2027->id,
+            'name' => '他年度テスト運行日',
+            'target_date' => '2027-10-10',
+            'start_time' => '08:00:00',
+            'end_time' => '18:00:00',
         ]);
 
         $response = $this->get(route('timetables.tasks.index', $d2));
@@ -73,39 +101,49 @@ class TimetableSelectorDefaultTest extends TestCase
 
         $content = $response->getContent();
 
-        // 左サイドバーナビゲーション内には運行完了が含まれないこと
+        // ヘッダーに運行日プルダウンは存在せず、回次セレクトのみが存在すること
+        $response->assertDontSee('id="global-timetable-select"', false);
+        $response->assertSee('id="global-edition-select"', false);
+
+        // 左サイドバーナビゲーション内には現在選択中の1件のみがリンクされ、他日・過去プレイベントは出ないこと
         $sidebarStart = strpos($content, '<aside id="app-sidebar"');
         $sidebarEnd = strpos($content, '</aside>');
         $this->assertNotFalse($sidebarStart);
         $this->assertNotFalse($sidebarEnd);
         $sidebarHtml = substr($content, $sidebarStart, $sidebarEnd - $sidebarStart);
         $this->assertStringNotContainsString('前月プレイベント', $sidebarHtml);
+        $this->assertStringNotContainsString('他年度テスト運行日', $sidebarHtml);
 
-        // 上部コンテキストバーの運行日セレクタ内は optgroup で分離され、未完了は昇順、完了はアーカイブグループに並ぶこと
-        $selectStart = strpos($content, '<select id="global-timetable-select"');
-        $this->assertNotFalse($selectStart);
-        $selectEnd = strpos($content, '</select>', $selectStart);
-        $this->assertNotFalse($selectEnd);
-        $selectHtml = substr($content, $selectStart, $selectEnd - $selectStart);
+        // 運行日コンテキストバーの #timetable-day-switcher 内に選択中回次の全日程が日付昇順で表示され、他年度は混入しないこと
+        $switcherStart = strpos($content, 'id="timetable-day-switcher"');
+        $this->assertNotFalse($switcherStart);
+        $switcherEnd = strpos($content, '</nav>', $switcherStart);
+        $this->assertNotFalse($switcherEnd);
+        $switcherHtml = substr($content, $switcherStart, $switcherEnd - $switcherStart);
 
-        $posActiveGroup = strpos($selectHtml, '<optgroup label="開催予定・運行中">');
-        $posArchiveGroup = strpos($selectHtml, '<optgroup label="運行完了（アーカイブ）">');
-        $this->assertNotFalse($posActiveGroup);
-        $this->assertNotFalse($posArchiveGroup);
-        $this->assertTrue($posActiveGroup < $posArchiveGroup);
+        $this->assertStringNotContainsString('他年度テスト運行日', $switcherHtml);
 
-        $posD1 = strpos($selectHtml, '事前準備日');
-        $posD2 = strpos($selectHtml, '本祭1日目');
-        $posD3 = strpos($selectHtml, '本祭2日目');
-        $posCompleted = strpos($selectHtml, '2026/09/15 前月プレイベント (運行完了)');
+        $posCompleted = strpos($switcherHtml, '09/15 前月プレイベント');
+        $posD1 = strpos($switcherHtml, '10/10 事前準備日');
+        $posD2 = strpos($switcherHtml, '10/11 本祭1日目');
+        $posD3 = strpos($switcherHtml, '10/12 本祭2日目');
 
+        $this->assertNotFalse($posCompleted);
         $this->assertNotFalse($posD1);
         $this->assertNotFalse($posD2);
         $this->assertNotFalse($posD3);
-        $this->assertNotFalse($posCompleted);
+        $this->assertTrue($posCompleted < $posD1);
         $this->assertTrue($posD1 < $posD2, '事前準備日は本祭1日目より前に表示されること');
         $this->assertTrue($posD2 < $posD3, '本祭1日目は本祭2日目より前に表示されること');
-        $this->assertTrue($posArchiveGroup < $posCompleted, '運行完了はアーカイブoptgroup内に表示されること');
+
+        // 5件以上の場合は select に自動フォールバックすること
+        Timetable::factory()->create([
+            'festival_edition_id' => $edition2026->id,
+            'name' => '事後撤収日',
+            'target_date' => '2026-10-13',
+        ]);
+        $fiveDaysRes = $this->get(route('timetables.tasks.index', $d2));
+        $fiveDaysRes->assertOk()->assertSee('id="timetable-day-switcher-select"', false);
 
         // 厳格なCSP検証
         $this->assertStringNotContainsString('style="', $content);
@@ -218,7 +256,13 @@ class TimetableSelectorDefaultTest extends TestCase
         Carbon::setTestNow('2026-10-10 10:00:00');
         $this->actingAs($this->operator);
 
+        $edition = FestivalEdition::factory()->create([
+            'year' => 2026,
+            'status' => FestivalEditionStatus::Active->value,
+        ]);
+
         Timetable::factory()->create([
+            'festival_edition_id' => $edition->id,
             'name' => '近未来運行日',
             'target_date' => '2026-10-15',
             'start_time' => '09:00:00',
@@ -226,6 +270,7 @@ class TimetableSelectorDefaultTest extends TestCase
         ]);
 
         $completed = Timetable::factory()->create([
+            'festival_edition_id' => $edition->id,
             'name' => '完了した過去まつり',
             'target_date' => '2026-08-01',
             'start_time' => '10:00:00',
@@ -236,17 +281,51 @@ class TimetableSelectorDefaultTest extends TestCase
         $response->assertOk();
 
         $response->assertSee('運行完了済みの記録（アーカイブ）を表示中');
-        $response->assertSee('2026/08/01 完了した過去まつり (運行完了)');
-        $response->assertSee('近未来運行日');
+        $response->assertSee('08/01 完了した過去まつり');
+        $response->assertSee('10/15 近未来運行日');
 
         $content = $response->getContent();
-        $selectStart = strpos($content, '<select id="global-timetable-select"');
-        $this->assertNotFalse($selectStart);
-        $selectEnd = strpos($content, '</select>', $selectStart);
-        $this->assertNotFalse($selectEnd);
-        $selectHtml = substr($content, $selectStart, $selectEnd - $selectStart);
+        $switcherStart = strpos($content, 'id="timetable-day-switcher"');
+        $this->assertNotFalse($switcherStart);
+        $switcherEnd = strpos($content, '</nav>', $switcherStart);
+        $this->assertNotFalse($switcherEnd);
+        $switcherHtml = substr($content, $switcherStart, $switcherEnd - $switcherStart);
 
-        $this->assertStringContainsString('selected', $selectHtml);
-        $this->assertStringNotContainsString('disabled', $selectHtml);
+        $this->assertStringContainsString('aria-current="true"', $switcherHtml);
+        $this->assertStringContainsString(route('timetables.show', $completed), $switcherHtml);
+        $this->assertStringContainsString(route('timetables.show', Timetable::where('name', '近未来運行日')->firstOrFail()), $switcherHtml);
+    }
+
+    /**
+     * クエリなし /timetable アクセス時にセッションコンテキストの運行日が反映されること
+     */
+    public function test_matrix_without_query_respects_workspace_context_session(): void
+    {
+        Carbon::setTestNow('2026-10-10 09:00:00');
+        $this->actingAs($this->operator);
+
+        $edition2026 = FestivalEdition::factory()->create([
+            'year' => 2026,
+            'status' => FestivalEditionStatus::Active->value,
+        ]);
+        $day1 = Timetable::factory()->create([
+            'festival_edition_id' => $edition2026->id,
+            'name' => '2026 1日目',
+            'target_date' => '2026-10-10',
+        ]);
+        $day2 = Timetable::factory()->create([
+            'festival_edition_id' => $edition2026->id,
+            'name' => '2026 2日目',
+            'target_date' => '2026-10-11',
+        ]);
+
+        $res = $this->withSession([
+            'workspace.festival_edition_id' => $edition2026->id,
+            'workspace.timetable_id' => $day2->id,
+        ])->get(route('timetable.index'));
+
+        $res->assertOk();
+        $res->assertSee('2026 2日目 進行表');
+        $res->assertDontSee('2026 1日目 進行表');
     }
 }

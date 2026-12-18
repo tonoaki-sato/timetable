@@ -4,8 +4,11 @@ namespace Tests\Feature;
 
 use App\Enums\Goza\FestivalEditionStatus;
 use App\Models\FestivalEdition;
+use App\Models\SiteBaseMap;
+use App\Models\SiteMap;
 use App\Models\Timetable;
 use App\Models\User;
+use App\Models\VisitorMap;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -137,5 +140,113 @@ class WorkspaceContextTest extends TestCase
             'current_url' => 'https://evil.example.com/phishing',
         ]);
         $evil->assertRedirect(route('dashboard'));
+    }
+
+    public function test_edition_timetable_parent_child_consistency_and_empty_edition_handling(): void
+    {
+        Carbon::setTestNow('2026-10-10 10:00:00');
+        try {
+            $edition2026 = FestivalEdition::factory()->create([
+                'year' => 2026,
+                'edition_number' => 34,
+                'name' => '第34回 2026',
+                'status' => FestivalEditionStatus::Active->value,
+            ]);
+            $edition2027 = FestivalEdition::factory()->create([
+                'year' => 2027,
+                'edition_number' => 35,
+                'name' => '第35回 2027',
+                'status' => FestivalEditionStatus::Planning->value,
+            ]);
+            $editionEmpty = FestivalEdition::factory()->create([
+                'year' => 2028,
+                'edition_number' => 36,
+                'name' => '第36回 2028（準備前）',
+                'status' => FestivalEditionStatus::Planning->value,
+            ]);
+
+            $day2026 = Timetable::factory()->create([
+                'festival_edition_id' => $edition2026->id,
+                'name' => '2026 1日目',
+                'target_date' => '2026-10-10',
+            ]);
+            $day2027 = Timetable::factory()->create([
+                'festival_edition_id' => $edition2027->id,
+                'name' => '2027 1日目',
+                'target_date' => '2027-10-10',
+            ]);
+
+            // 1. 2026年の運行日をセッション保持した状態で ?festival_edition_id=2027 へ遷移すると、運行日も2027年へ追従する
+            $this->actingAs($this->admin)
+                ->withSession([
+                    'workspace.festival_edition_id' => $edition2026->id,
+                    'workspace.timetable_id' => $day2026->id,
+                ])
+                ->get(route('goza.applications.index', ['festival_edition_id' => $edition2027->id]))
+                ->assertOk();
+
+            $this->assertSame($edition2027->id, session('workspace.festival_edition_id'));
+            $this->assertSame($day2027->id, session('workspace.timetable_id'));
+
+            // 2. 運行日0件の回次へ切り替えた場合、SESSION_TIMETABLE_ID はクリアされ別回次へフォールバックしない
+            //    運行日依存画面からは運行日程一覧へ案内メッセージ付きでリダイレクトされる
+            $emptyRes = $this->actingAs($this->admin)->post(route('workspace-context.update'), [
+                'festival_edition_id' => $editionEmpty->id,
+                'changed_field' => 'edition',
+                'current_url' => route('timetables.tasks.index', $day2027),
+            ]);
+            $emptyRes->assertRedirect(route('timetables.index'));
+            $emptyRes->assertSessionHas('info');
+            $this->assertSame($editionEmpty->id, session('workspace.festival_edition_id'));
+            $this->assertNull(session('workspace.timetable_id'));
+
+            // 3. /logistics/rentals・/equipments/requirements も回次切替で ?festival_edition_id= が追従する
+            $rentalsRes = $this->actingAs($this->admin)->post(route('workspace-context.update'), [
+                'festival_edition_id' => $edition2026->id,
+                'changed_field' => 'edition',
+                'current_url' => '/logistics/rentals?festival_edition_id='.$edition2027->id,
+            ]);
+            $rentalsRes->assertRedirect('/logistics/rentals?festival_edition_id='.$edition2026->id);
+
+            $reqRes = $this->actingAs($this->admin)->post(route('workspace-context.update'), [
+                'festival_edition_id' => $edition2027->id,
+                'changed_field' => 'edition',
+                'current_url' => '/equipments/requirements?festival_edition_id='.$edition2026->id.'&only_needed=1',
+            ]);
+            $reqRes->assertRedirect('/equipments/requirements?festival_edition_id='.$edition2027->id.'&only_needed=1');
+
+            // 4. 白地図エディタ・来場者マップエディタ直接アクセスで回次同期され、別回次切替時は新回次の一覧へ遷移する
+            $baseMap = SiteBaseMap::factory()->asDefault()->create(['is_active' => true]);
+            $siteMap2026 = SiteMap::factory()->boothFacility()->create([
+                'festival_edition_id' => $edition2026->id,
+                'site_base_map_id' => $baseMap->id,
+            ]);
+            $visitorMap2026 = VisitorMap::factory()->create([
+                'festival_edition_id' => $edition2026->id,
+            ]);
+
+            $this->actingAs($this->admin)->get(route('site-maps.editor', $siteMap2026))->assertOk();
+            $this->assertSame($edition2026->id, session('workspace.festival_edition_id'));
+            $this->assertSame($day2026->id, session('workspace.timetable_id'));
+
+            $siteMapSwitch = $this->actingAs($this->admin)->post(route('workspace-context.update'), [
+                'festival_edition_id' => $edition2027->id,
+                'changed_field' => 'edition',
+                'current_url' => route('site-maps.editor', $siteMap2026, false),
+            ]);
+            $siteMapSwitch->assertRedirect(route('site-maps.index', ['festival_edition_id' => $edition2027->id]));
+
+            $this->actingAs($this->admin)->get(route('visitor-maps.editor', $visitorMap2026))->assertOk();
+            $this->assertSame($edition2026->id, session('workspace.festival_edition_id'));
+
+            $visitorMapSwitch = $this->actingAs($this->admin)->post(route('workspace-context.update'), [
+                'festival_edition_id' => $edition2027->id,
+                'changed_field' => 'edition',
+                'current_url' => route('visitor-maps.editor', $visitorMap2026, false),
+            ]);
+            $visitorMapSwitch->assertRedirect(route('visitor-maps.index', ['festival_edition_id' => $edition2027->id]));
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 }

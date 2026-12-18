@@ -342,7 +342,7 @@ class NavigationMenuStructureTest extends TestCase
 
         $response->assertSee('当日進行表・帳票');
         $response->assertSee('タスク・担当班');
-        $response->assertSee('人員配置');
+        $response->assertSee('班別配置・応援');
         $response->assertSee('搬入出管理');
 
         preg_match('/<aside id="app-sidebar".*?<\/aside>/s', $response->getContent(), $sidebarMatches);
@@ -362,5 +362,30 @@ class NavigationMenuStructureTest extends TestCase
         $this->get(route('assignments.index'))->assertRedirect(route('timetables.index'));
         $this->get(route('logistics.index'))->assertStatus(200);
         $this->get(route('logistics.timeline'))->assertStatus(200);
+    }
+
+    /**
+     * 別回次に運行日が存在していても、選択中の開催回次に運行日が0件なら別回次へフォールバックせずサイドバーが無効化されること
+     */
+    public function test_sidebar_disables_timetable_links_when_selected_edition_has_no_timetables_even_if_another_edition_has_one(): void
+    {
+        $editionWithDays = FestivalEdition::factory()->create(['year' => 2026, 'name' => '第34回 2026']);
+        $emptyEdition = FestivalEdition::factory()->create(['year' => 2027, 'name' => '第35回 2027']);
+
+        $this->timetable->update(['festival_edition_id' => $editionWithDays->id]);
+
+        $res = $this->actingAs($this->admin)
+            ->withSession(['workspace.festival_edition_id' => $emptyEdition->id])
+            ->get(route('dashboard'));
+
+        $res->assertOk();
+        preg_match('/<aside id="app-sidebar".*?<\/aside>/s', $res->getContent(), $sidebarMatches);
+        $this->assertNotEmpty($sidebarMatches);
+        $sidebarHtml = $sidebarMatches[0];
+
+        $this->assertStringNotContainsString(route('timetable.index', ['timetable_id' => $this->timetable->id]), $sidebarHtml);
+        $this->assertStringNotContainsString(route('timetables.tasks.index', $this->timetable), $sidebarHtml);
+        $this->assertStringNotContainsString(route('timetables.assignments', $this->timetable), $sidebarHtml);
+        $this->assertStringContainsString('選択中の開催回次に運行日程の登録が必要です', $sidebarHtml);
     }
 }

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\WorkspaceMode;
 use App\Services\GlobalDashboardService;
 use App\Services\WorkspaceContextService;
 use Carbon\Carbon;
@@ -40,17 +39,8 @@ class DashboardController extends Controller
     public function realtime(Request $request): JsonResponse
     {
         $now = Carbon::now('Asia/Tokyo');
-        $sessionModeRaw = $request->hasSession()
-            ? $request->session()->get(WorkspaceContextService::SESSION_MODE)
-            : null;
-        $sessionTimetableId = $request->hasSession()
-            ? $request->session()->get(WorkspaceContextService::SESSION_TIMETABLE_ID)
-            : null;
-
-        $mode = is_string($sessionModeRaw) ? WorkspaceMode::tryFrom($sessionModeRaw) : null;
-        $timetableId = is_numeric($sessionTimetableId) ? (int) $sessionTimetableId : null;
-
-        $metrics = $this->globalDashboardService->getRealtimeMetrics($now, $mode, $timetableId);
+        $context = $this->workspaceContextService->resolve($request, $now);
+        $metrics = $this->globalDashboardService->getRealtimeMetrics($now, $context);
 
         return response()->json([
             'server_time_ms' => $now->valueOf(),

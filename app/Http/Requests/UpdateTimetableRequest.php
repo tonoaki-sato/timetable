@@ -51,6 +51,7 @@ class UpdateTimetableRequest extends FormRequest
         $timetable = $this->route('timetable');
 
         return [
+            'festival_edition_id' => ['nullable', 'integer', 'exists:festival_editions,id'],
             'target_date' => [
                 'required',
                 'date',
@@ -81,6 +82,7 @@ class UpdateTimetableRequest extends FormRequest
     public function attributes(): array
     {
         return [
+            'festival_edition_id' => '開催回次',
             'target_date' => '開催日',
             'name' => '運行日名称',
             'description' => '概要・全体注意事項',

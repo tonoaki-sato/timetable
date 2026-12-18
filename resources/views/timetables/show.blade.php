@@ -23,6 +23,7 @@
                     class="btn-edit-timetable inline-flex items-center space-x-1.5 px-3 py-1.5 bg-white hover:bg-indigo-600 hover:text-white hover:border-indigo-600 border border-slate-300 text-slate-700 rounded-lg text-xs font-bold transition cursor-pointer shadow-2xs"
                     data-timetable-id="{{ $timetable->id }}"
                     data-update-url="{{ route('timetables.update', $timetable) }}"
+                    data-festival-edition-id="{{ $timetable->festival_edition_id ?? '' }}"
                     data-name="{{ $timetable->name }}"
                     data-target-date="{{ $timetable->target_date?->format('Y-m-d') }}"
                     data-start-time="{{ substr($timetable->start_time, 0, 5) }}"
@@ -66,6 +67,8 @@
     @include('timetables._form_modal', [
         'isEditOnly' => true,
         'redirectTo' => 'show',
+        'editions' => $editions ?? collect(),
+        'defaultEditionId' => $defaultEditionId ?? null,
     ])
 
 </div>

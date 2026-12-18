@@ -1,10 +1,11 @@
 @if($timetable)
 @php
     $tabs = $subTabs();
+    $days = $switcherTimetables();
 @endphp
 <div class="space-y-2 print:hidden">
-    @if($tabs !== [])
-        <!-- フラット水平サブタブバー -->
+    @if($tabs !== [] || $days->isNotEmpty())
+        <!-- フラット水平サブタブバー ＋ 同一回次内の運行日切替スイッチャー -->
         <nav aria-label="同グループ内サブナビゲーション"
             class="bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-2xs flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-1">
@@ -17,6 +18,47 @@
                     </a>
                 @endforeach
             </div>
+
+            @if($days->isNotEmpty())
+                <div id="timetable-day-switcher" class="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span class="text-[11px] font-bold text-slate-500 shrink-0">📅 運行日:</span>
+
+                    @if($days->count() >= 5)
+                        <label for="timetable-day-switcher-select" class="sr-only">運行日を切り替え</label>
+                        <select id="timetable-day-switcher-select"
+                            data-action="navigate-on-change"
+                            aria-label="運行日を切り替え"
+                            class="bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-lg text-xs font-bold text-slate-800 py-1 pl-2.5 pr-6 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer max-w-[240px]">
+                            @foreach($days as $day)
+                                <option value="{{ $urlForTimetable($day) }}" @selected($day->id === $timetable->id)>
+                                    {{ $day->isCompleted() ? '📦 ' : ($day->is_active ? '🟢 ' : '⏱️ ') }}{{ $day->target_date ? $day->target_date->format('m/d') . ' ' : '' }}{{ $day->name }}{{ $day->isCompleted() ? ' (完了)' : ($day->is_active ? ' (運行中)' : '') }}
+                                </option>
+                            @endforeach
+                        </select>
+                    @elseif($days->count() >= 2)
+                        <div class="inline-flex flex-wrap items-center gap-1" role="group" aria-label="開催回次内の運行日切り替え">
+                            @foreach($days as $day)
+                                @php $isCurrentDay = $day->id === $timetable->id; @endphp
+                                <a href="{{ $urlForTimetable($day) }}"
+                                    @if($isCurrentDay) aria-current="true" @endif
+                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border transition whitespace-nowrap {{ $isCurrentDay ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-300' }}">
+                                    @if($day->isCompleted())
+                                        <span>📦</span>
+                                    @elseif($day->is_active)
+                                        <span class="w-1.5 h-1.5 rounded-full {{ $isCurrentDay ? 'bg-emerald-300' : 'bg-emerald-500' }}"></span>
+                                    @endif
+                                    <span>{{ $day->target_date ? $day->target_date->format('m/d') . ' ' : '' }}{{ $day->name }}</span>
+                                </a>
+                            @endforeach
+                        </div>
+                    @else
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">
+                            <span>{{ $timetable->isCompleted() ? '📦' : ($timetable->is_active ? '🟢' : '⏱️') }}</span>
+                            <span>{{ $timetable->target_date ? $timetable->target_date->format('m/d') . ' ' : '' }}{{ $timetable->name }}</span>
+                        </span>
+                    @endif
+                </div>
+            @endif
         </nav>
     @endif
 

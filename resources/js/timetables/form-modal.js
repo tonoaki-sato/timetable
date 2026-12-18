@@ -15,6 +15,7 @@ export function initTimetableFormModal() {
     const btnSaveLabel = document.getElementById('btn-save-label');
     const btnSaveIcon = document.getElementById('btn-save-icon');
 
+    const selectEdition = document.getElementById('modal_festival_edition_id');
     const inputTargetDate = document.getElementById('modal_target_date');
     const inputName = document.getElementById('modal_name');
     const inputStartTime = document.getElementById('modal_start_time');
@@ -80,6 +81,7 @@ export function initTimetableFormModal() {
             if (sectionClone) sectionClone.classList.add('hidden');
 
             const today = new Date().toISOString().split('T')[0];
+            if (selectEdition) selectEdition.value = btnCreate.dataset.defaultEditionId || '';
             if (inputTargetDate) inputTargetDate.value = today;
             if (inputName) inputName.value = '';
             if (inputStartTime) inputStartTime.value = '08:00';
@@ -114,6 +116,7 @@ export function initTimetableFormModal() {
             if (cloneSourceDate) cloneSourceDate.textContent = btn.dataset.targetDate || '—';
 
             const today = new Date().toISOString().split('T')[0];
+            if (selectEdition) selectEdition.value = btn.dataset.defaultEditionId || btn.dataset.festivalEditionId || '';
             if (inputTargetDate) inputTargetDate.value = today;
             if (inputName) inputName.value = `${btn.dataset.name || ''} (複製)`;
             if (inputStartTime) inputStartTime.value = btn.dataset.startTime || '08:00';
@@ -148,6 +151,7 @@ export function initTimetableFormModal() {
 
             if (sectionClone) sectionClone.classList.add('hidden');
 
+            if (selectEdition) selectEdition.value = btn.dataset.festivalEditionId || '';
             if (inputTargetDate) inputTargetDate.value = btn.dataset.targetDate || '';
             if (inputName) inputName.value = name;
             if (inputStartTime) inputStartTime.value = btn.dataset.startTime || '08:00';

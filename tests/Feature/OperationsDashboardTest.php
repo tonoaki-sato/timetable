@@ -72,10 +72,11 @@ class OperationsDashboardTest extends TestCase
         $response = $this->actingAs($admin)->get(route('dashboard'));
         $response->assertOk();
 
-        // A案レイアウト骨格・サイドバー・コンテキストバー・チェックリスト
+        // A案レイアウト骨格・サイドバー・コンテキストバー（回次×モードのみ・md:flex対応）・チェックリスト
         $response->assertSee('id="app-sidebar"', false);
         $response->assertSee('id="global-edition-select"', false);
-        $response->assertSee('id="global-timetable-select"', false);
+        $response->assertDontSee('id="global-timetable-select"', false);
+        $response->assertSee('hidden md:flex items-center gap-1.5 min-w-0', false);
         $response->assertSee('id="dashboard-readiness-checklist"', false);
         $response->assertSee('開催準備チェックリスト');
         $response->assertSee('担当班編成・班長任命');
@@ -178,6 +179,7 @@ class OperationsDashboardTest extends TestCase
         $response->assertOk();
 
         $response->assertSee('id="dashboard-realtime-root"', false);
+        $response->assertSee('id="ops-timetable-day-switcher"', false);
         $response->assertSee('id="ops-hq-standby-count"', false);
         $response->assertDontSee('id="ops-staff-checkin-bar"', false);
         $response->assertSee('当日モード稼働中');
@@ -309,8 +311,7 @@ class OperationsDashboardTest extends TestCase
             mode: WorkspaceMode::Planning,
             isAutoOperationsDay: false,
             editions: new EloquentCollection([$edition]),
-            activeTimetables: new EloquentCollection([$timetable]),
-            completedTimetables: new EloquentCollection,
+            editionTimetables: new EloquentCollection([$timetable]),
         );
 
         // 個別時間帯担当が未設定でも、終日担当に班長がいれば OK 判定
@@ -324,5 +325,75 @@ class OperationsDashboardTest extends TestCase
         $lanesItemWarn = collect($resultWarn['items'])->firstWhere('key', 'lanes');
         $this->assertSame('warning', $lanesItemWarn->status);
         $this->assertSame(1, $lanesItemWarn->issueCount);
+    }
+
+    /**
+     * 準備モードのレディネスチェックと GozaOperationsCard が選択中開催回次の全運行日・回次データに連動すること
+     */
+    public function test_readiness_checklist_evaluates_all_edition_days_and_goza_card_follows_selected_edition(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 6, 15, 10, 0, 0, 'Asia/Tokyo'));
+
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $edition2026 = FestivalEdition::factory()->create([
+            'year' => 2026,
+            'edition_number' => 34,
+            'name' => '第34回 2026',
+            'status' => FestivalEditionStatus::Active->value,
+        ]);
+        $edition2027 = FestivalEdition::factory()->create([
+            'year' => 2027,
+            'edition_number' => 35,
+            'name' => '第35回 2027',
+            'status' => FestivalEditionStatus::Planning->value,
+        ]);
+
+        $day1 = Timetable::factory()->create([
+            'festival_edition_id' => $edition2026->id,
+            'name' => '1日目',
+            'target_date' => '2026-10-10',
+        ]);
+        $day2 = Timetable::factory()->create([
+            'festival_edition_id' => $edition2026->id,
+            'name' => '2日目',
+            'target_date' => '2026-10-11',
+        ]);
+        $lead = Staff::factory()->create();
+        $masterLane = Lane::factory()->fullDay()->create(['name' => '運営班']);
+        $tl1 = TimetableLane::factory()->create([
+            'timetable_id' => $day1->id,
+            'lane_id' => $masterLane->id,
+            'lead_staff_id' => $lead->id,
+        ]);
+        TimetableTask::factory()->create([
+            'timetable_id' => $day1->id,
+            'timetable_lane_id' => $tl1->id,
+        ]);
+        // 2日目は担当班・タスク未設定
+
+        GozaApplication::factory()->create([
+            'festival_edition_id' => $edition2026->id,
+            'status' => GozaApplicationStatus::Approved->value,
+        ]);
+        GozaApplication::factory()->count(2)->create([
+            'festival_edition_id' => $edition2027->id,
+            'status' => GozaApplicationStatus::Received->value,
+        ]);
+
+        // 2026回次を表示: 1日目がOKでも2日目が未編成のため action 判定、ござカードは2026年の1件を表示
+        $res2026 = $this->actingAs($admin)
+            ->withSession(['workspace.festival_edition_id' => $edition2026->id])
+            ->get(route('dashboard'));
+        $res2026->assertOk();
+        $res2026->assertSee('2日目 に担当班がまだ編成されていません');
+        $res2026->assertSee('2026年');
+
+        // 2027回次へ切替: 2027年の審査待ち2件がござカードに表示され、運行日程未登録案内になる
+        $res2027 = $this->actingAs($admin)
+            ->withSession(['workspace.festival_edition_id' => $edition2027->id])
+            ->get(route('dashboard'));
+        $res2027->assertOk();
+        $res2027->assertSee('第35回 2027 に運行日程が未登録です');
+        $res2027->assertSee('審査待ち: 2件');
     }
 }

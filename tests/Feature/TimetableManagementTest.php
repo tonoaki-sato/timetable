@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\FestivalEdition;
 use App\Models\Lane;
 use App\Models\Schedule;
 use App\Models\Timetable;
@@ -211,6 +212,7 @@ class TimetableManagementTest extends TestCase
         $response = $this->get(route('timetables.index'));
         $response->assertStatus(200);
         $response->assertSee('modal-timetable-form');
+        $response->assertSee('id="modal_festival_edition_id"', false);
         $response->assertSee('btn-open-create-timetable');
         $response->assertDontSee('create_default_lanes');
         $response->assertDontSee('まつり標準10班');
@@ -449,5 +451,38 @@ class TimetableManagementTest extends TestCase
 
         $this->assertDatabaseMissing('timetables', ['id' => $timetable->id]);
         $this->assertDatabaseHas('schedules', ['id' => $manualSchedule->id]);
+    }
+
+    /**
+     * 運行情報の新規登録・編集時に所属開催回次（festival_edition_id）を保存できること
+     */
+    public function test_can_create_and_update_timetable_with_festival_edition(): void
+    {
+        $this->actingAs($this->operator);
+
+        $editionA = FestivalEdition::factory()->create(['year' => 2026, 'edition_number' => 34, 'name' => '第34回 2026']);
+        $editionB = FestivalEdition::factory()->create(['year' => 2027, 'edition_number' => 35, 'name' => '第35回 2027']);
+
+        $this->post(route('timetables.store'), [
+            'festival_edition_id' => $editionA->id,
+            'target_date' => '2026-10-10',
+            'name' => '第34回 1日目',
+            'start_time' => '08:00',
+            'end_time' => '18:00',
+        ])->assertRedirect(route('timetables.index'));
+
+        $timetable = Timetable::where('name', '第34回 1日目')->firstOrFail();
+        $this->assertSame($editionA->id, $timetable->festival_edition_id);
+
+        $this->put(route('timetables.update', $timetable), [
+            'festival_edition_id' => $editionB->id,
+            'target_date' => '2027-10-10',
+            'name' => '第35回 1日目',
+            'start_time' => '08:00',
+            'end_time' => '18:00',
+            'redirect_to' => 'index',
+        ])->assertRedirect(route('timetables.index'));
+
+        $this->assertSame($editionB->id, $timetable->fresh()->festival_edition_id);
     }
 }

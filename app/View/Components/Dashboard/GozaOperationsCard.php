@@ -6,6 +6,7 @@ use App\Enums\Goza\GozaApplicationStatus;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Services\GozaEquipmentAggregationService;
+use App\Services\WorkspaceContextService;
 use Illuminate\Contracts\View\View;
 use Illuminate\View\Component;
 
@@ -25,11 +26,9 @@ class GozaOperationsCard extends Component
 
     public function __construct(
         protected GozaEquipmentAggregationService $aggregationService,
+        protected WorkspaceContextService $workspaceContextService,
     ) {
-        $editions = FestivalEdition::orderedDesc()->get();
-        $this->edition = $editions->firstWhere('status', 'open')
-            ?? $editions->firstWhere('status', 'active')
-            ?? $editions->first();
+        $this->edition = $this->workspaceContextService->getSelectedEdition();
 
         if ($this->edition) {
             $counts = GozaApplication::query()

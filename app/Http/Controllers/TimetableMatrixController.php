@@ -4,13 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Models\Timetable;
 use App\Services\TimetableGridService;
+use App\Services\WorkspaceContextService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class TimetableMatrixController extends Controller
 {
     public function __construct(
-        protected TimetableGridService $gridService
+        protected TimetableGridService $gridService,
+        protected WorkspaceContextService $workspaceContextService,
     ) {}
 
     /**
@@ -20,9 +22,17 @@ class TimetableMatrixController extends Controller
     {
         $this->authorize('viewAny', Timetable::class);
 
-        $selectedTimetableId = $request->filled('timetable_id') ? $request->integer('timetable_id') : null;
+        $context = $this->workspaceContextService->resolve($request);
+        $hasExplicitTimetable = $request->filled('timetable_id');
+        $selectedTimetableId = $hasExplicitTimetable
+            ? $request->integer('timetable_id')
+            : $context->timetable?->id;
+        $fallbackToClosest = ! $hasExplicitTimetable && $context->edition === null;
         $timeSlotMode = $request->query('time_slot_mode') === 'expanded' ? 'expanded' : 'grouped';
 
-        return view('timetables.matrix', $this->gridService->getMatrixViewData($selectedTimetableId, $timeSlotMode));
+        return view(
+            'timetables.matrix',
+            $this->gridService->getMatrixViewData($selectedTimetableId, $timeSlotMode, $fallbackToClosest)
+        );
     }
 }

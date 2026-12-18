@@ -1,8 +1,18 @@
+@props([
+    'timetables',
+    'edition' => null,
+])
+
 <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3 space-y-2.5">
     <div class="flex items-center justify-between pb-2 border-b border-slate-100">
-        <h3 class="font-bold text-xs text-slate-900 flex items-center space-x-1.5">
+        <h3 class="font-bold text-xs text-slate-900 flex items-center space-x-1.5 flex-wrap">
             <span>⏱️</span>
             <span>まつり運行日程ゲートウェイ</span>
+            @if($edition)
+                <span class="text-[10px] font-mono font-bold bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded border border-slate-200">
+                    {{ $edition->year }}年
+                </span>
+            @endif
             <span class="text-[10px] font-mono font-bold bg-indigo-50 text-indigo-700 px-1.5 py-0.2 rounded border border-indigo-200/60">
                 {{ $timetables->count() }}日程
             </span>
@@ -77,8 +87,11 @@
         @endforeach
     </div>
     @else
-    <div class="text-center py-6 text-xs text-slate-400 bg-slate-50/60 rounded-lg border border-dashed border-slate-200">
-        登録されている運行計画はありません
+    <div class="text-center py-6 px-3 text-xs text-slate-500 bg-slate-50/60 rounded-lg border border-dashed border-slate-200 space-y-2">
+        <p>{{ $edition ? "「{$edition->name}」に運行日程がまだ登録されていません。" : '登録されている運行計画はありません。' }}</p>
+        <a href="{{ route('timetables.index') }}" class="inline-flex items-center px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold transition">
+            運行日程を登録する →
+        </a>
     </div>
     @endif
 </div>

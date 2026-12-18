@@ -8,14 +8,13 @@ use App\Models\Timetable;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
- * アプリ全体で共有する選択中コンテキスト（回次 × 運行日 × モード）
+ * アプリ全体で共有する選択中コンテキスト（開催回次 × 当該回次の運行日 × モード）
  */
 readonly class WorkspaceContextDTO
 {
     /**
      * @param  Collection<int, FestivalEdition>  $editions
-     * @param  Collection<int, Timetable>  $activeTimetables
-     * @param  Collection<int, Timetable>  $completedTimetables
+     * @param  Collection<int, Timetable>  $editionTimetables
      */
     public function __construct(
         public ?FestivalEdition $edition,
@@ -23,9 +22,13 @@ readonly class WorkspaceContextDTO
         public WorkspaceMode $mode,
         public bool $isAutoOperationsDay,
         public Collection $editions,
-        public Collection $activeTimetables,
-        public Collection $completedTimetables,
+        public Collection $editionTimetables,
     ) {}
+
+    public function hasMultipleEditionTimetables(): bool
+    {
+        return $this->editionTimetables->count() > 1;
+    }
 
     public function isOperationsMode(): bool
     {

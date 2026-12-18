@@ -30,8 +30,11 @@ class TimetableGridService
      *
      * @return array<string, mixed>
      */
-    public function getMatrixViewData(?int $selectedTimetableId = null, string $timeSlotMode = 'grouped'): array
-    {
+    public function getMatrixViewData(
+        ?int $selectedTimetableId = null,
+        string $timeSlotMode = 'grouped',
+        bool $fallbackToClosest = true,
+    ): array {
         $timeSlotMode = $timeSlotMode === 'expanded' ? 'expanded' : 'grouped';
         $timetables = $this->timetableRepository->getSelectableTimetables();
 
@@ -40,7 +43,7 @@ class TimetableGridService
             $selectedTimetable = $this->timetableRepository->findById($selectedTimetableId);
         }
 
-        if ($selectedTimetable === null) {
+        if ($selectedTimetable === null && $fallbackToClosest) {
             $selectedTimetable = $this->timetableRepository->findFirstActiveOrEarliest();
         }
 

@@ -92,7 +92,22 @@
                     </div>
                     @endif
 
-                    <!-- 2. 基本情報 (開催日・状態自動判定案内) -->
+                    <!-- 2. 基本情報 (所属開催回次・開催日・状態自動判定案内) -->
+                    <div>
+                        <label for="modal_festival_edition_id" class="block font-bold text-slate-700 mb-1">
+                            所属開催回次
+                        </label>
+                        <select id="modal_festival_edition_id" name="festival_edition_id"
+                            class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs font-bold text-slate-900 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500">
+                            <option value="">（回次未設定）</option>
+                            @foreach(($editions ?? collect()) as $edition)
+                                <option value="{{ $edition->id }}" @selected(($defaultEditionId ?? null) === $edition->id)>
+                                    {{ $edition->name }} ({{ $edition->year }}年)
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-end">
                         <!-- 開催日 -->
                         <div>

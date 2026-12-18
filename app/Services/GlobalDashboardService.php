@@ -51,13 +51,13 @@ class GlobalDashboardService
         $equipmentTotalCount = $this->equipmentRepository->getTotalCount();
         $locationTotalCount = $this->locationRepository->getTotalCount();
 
-        // 4. 運行日程（タイムテーブル）集計 & カウントダウン
-        $timetables = $this->timetableRepository->getAll()->sortBy('target_date')->values();
+        // 4. 運行日程（タイムテーブル）集計 & カウントダウン（選択中開催回次の運行日基準）
+        $timetables = $context->editionTimetables;
         $timetablesCount = $timetables->count();
         $activeTimetablesCount = $timetables->where('status', 'active')->count();
 
-        $nextTimetable = $timetables->first(function ($t): bool {
-            return $t->target_date !== null && ($t->target_date->isToday() || $t->target_date->isFuture());
+        $nextTimetable = $timetables->first(function ($t) use ($now): bool {
+            return $t->target_date !== null && $t->target_date->format('Y-m-d') >= $now->toDateString();
         }) ?? $timetables->first();
 
         $daysUntilMainEvent = null;
@@ -68,6 +68,8 @@ class GlobalDashboardService
             $diffDays = (int) $today->diffInDays($target, false);
             $daysUntilMainEvent = max(0, $diffDays);
             $nextEventName = $nextTimetable->name;
+        } elseif ($context->edition !== null) {
+            $nextEventName = $context->edition->name;
         }
 
         // 5. 直近の会議・打合せ（最大3件）
@@ -134,18 +136,19 @@ class GlobalDashboardService
      *     goza_incidents_count?: int
      * }
      */
-    public function getRealtimeMetrics(?Carbon $now = null, ?WorkspaceMode $mode = null, ?int $timetableId = null): array
+    public function getRealtimeMetrics(?Carbon $now = null, ?WorkspaceContextDTO $context = null): array
     {
         $now = $now ?? Carbon::now('Asia/Tokyo');
+        $context ??= app(WorkspaceContextService::class)->resolve(now: $now);
 
         $statusSummary = $this->scheduleRepository->getStatusSummary();
         $totalSchedules = $statusSummary['total'] ?? 0;
         $completedSchedules = $statusSummary['completed'] ?? 0;
         $completionRate = $totalSchedules > 0 ? (int) round(($completedSchedules / $totalSchedules) * 100) : 0;
 
-        $timetables = $this->timetableRepository->getAll()->sortBy('target_date')->values();
-        $nextTimetable = $timetables->first(function ($t): bool {
-            return $t->target_date !== null && ($t->target_date->isToday() || $t->target_date->isFuture());
+        $timetables = $context->editionTimetables;
+        $nextTimetable = $timetables->first(function ($t) use ($now): bool {
+            return $t->target_date !== null && $t->target_date->format('Y-m-d') >= $now->toDateString();
         }) ?? $timetables->first();
 
         $daysUntilMainEvent = null;
@@ -159,25 +162,19 @@ class GlobalDashboardService
         $result = [
             'days_until_main_event' => $daysUntilMainEvent,
             'schedule_completion_rate' => $completionRate,
-            'mode' => ($mode ?? WorkspaceMode::Planning)->value,
+            'mode' => $context->mode->value,
         ];
 
-        if ($mode === WorkspaceMode::Operations) {
-            $targetTimetable = ($timetableId !== null ? $timetables->firstWhere('id', $timetableId) : null)
-                ?? $timetables->firstWhere('status', 'active')
-                ?? $nextTimetable;
-
-            if ($targetTimetable !== null) {
-                $ops = $this->operationsDashboardService->build($targetTimetable, $now);
-                $result['pending_requests_count'] = $ops->pendingLaneRequestsCount;
-                $result['hq_standby_count'] = $ops->hqStandbyCount;
-                $result['active_dispatches_count'] = $ops->activeDispatchesCount;
-                $result['assigned_staff_count'] = $ops->assignedStaffCount;
-                $result['now_tasks_count'] = $ops->nowTasks->count();
-                $result['goza_checked_in_count'] = (int) ($ops->gozaReceptionSummary['checked_in_count'] ?? 0);
-                $result['goza_unpaid_count'] = (int) ($ops->gozaReceptionSummary['unpaid_all_count'] ?? 0);
-                $result['goza_incidents_count'] = $ops->recentGozaIncidents->count();
-            }
+        if ($context->mode === WorkspaceMode::Operations && $context->timetable !== null) {
+            $ops = $this->operationsDashboardService->build($context->timetable, $now);
+            $result['pending_requests_count'] = $ops->pendingLaneRequestsCount;
+            $result['hq_standby_count'] = $ops->hqStandbyCount;
+            $result['active_dispatches_count'] = $ops->activeDispatchesCount;
+            $result['assigned_staff_count'] = $ops->assignedStaffCount;
+            $result['now_tasks_count'] = $ops->nowTasks->count();
+            $result['goza_checked_in_count'] = (int) ($ops->gozaReceptionSummary['checked_in_count'] ?? 0);
+            $result['goza_unpaid_count'] = (int) ($ops->gozaReceptionSummary['unpaid_all_count'] ?? 0);
+            $result['goza_incidents_count'] = $ops->recentGozaIncidents->count();
         }
 
         return $result;

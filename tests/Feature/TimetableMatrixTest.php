@@ -255,11 +255,12 @@ class TimetableMatrixTest extends TestCase
             $response = $this->get(route('dashboard'));
             $response->assertStatus(200);
 
-            // トップバーコンテキストと運行・人員ワークスペース
+            // コンテキスト・当日切替バーと運行・人員ワークスペース
             $response->assertSee('運行・人員');
             $response->assertSee('当日進行表・帳票');
             $response->assertSee('本祭1日目');
-            $response->assertSee('運行中');
+            $response->assertSee('当日モード稼働中');
+            $response->assertSee('id="ops-timetable-day-switcher"', false);
             $response->assertSee(route('timetable.index', ['timetable_id' => $activeTimetable->id]));
             $response->assertSee('本祭2日目');
 

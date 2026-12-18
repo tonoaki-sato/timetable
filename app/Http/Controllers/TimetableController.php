@@ -7,8 +7,10 @@ use App\DTOs\Timetable\CloneTimetableOptionsDTO;
 use App\Http\Requests\StoreTimetableRequest;
 use App\Http\Requests\UpdateTimetableRequest;
 use App\Models\Timetable;
+use App\Repositories\Contracts\FestivalEditionRepositoryInterface;
 use App\Services\TimetableOverviewService;
 use App\Services\TimetableService;
+use App\Services\WorkspaceContextService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -18,7 +20,9 @@ class TimetableController extends Controller
     public function __construct(
         protected TimetableService $timetableService,
         protected TimetableOverviewService $timetableOverviewService,
-        protected CloneTimetableAction $cloneTimetableAction
+        protected CloneTimetableAction $cloneTimetableAction,
+        protected FestivalEditionRepositoryInterface $editionRepository,
+        protected WorkspaceContextService $workspaceContextService,
     ) {}
 
     /**
@@ -31,6 +35,8 @@ class TimetableController extends Controller
         $viewData = $this->timetableService->getIndexViewData(
             status: $request->input('status')
         );
+        $viewData['editions'] = $this->editionRepository->getAllWithCounts();
+        $viewData['defaultEditionId'] = $this->workspaceContextService->getSelectedEdition($request)?->id;
 
         return view('timetables.index', $viewData);
     }
@@ -75,7 +81,7 @@ class TimetableController extends Controller
     /**
      * タイムテーブル詳細画面の表示（タスク一覧含む）
      */
-    public function show(Timetable $timetable): View
+    public function show(Request $request, Timetable $timetable): View
     {
         $this->authorize('view', $timetable);
 
@@ -85,6 +91,8 @@ class TimetableController extends Controller
         return view('timetables.show', [
             'timetable' => $detailedTimetable,
             'overview' => $overview,
+            'editions' => $this->editionRepository->getAllWithCounts(),
+            'defaultEditionId' => $this->workspaceContextService->getSelectedEdition($request)?->id,
         ]);
     }
 

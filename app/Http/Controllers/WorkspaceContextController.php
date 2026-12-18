@@ -34,7 +34,7 @@ class WorkspaceContextController extends Controller
             $changedField,
         );
 
-        $redirectUrl = $this->workspaceContextService->resolveSwitchRedirectUrl(
+        $redirect = $this->workspaceContextService->resolveSwitchRedirect(
             $validated['current_url'] ?? $request->headers->get('referer'),
             $context,
             $changedField,
@@ -46,10 +46,16 @@ class WorkspaceContextController extends Controller
                 'edition_id' => $context->edition?->id,
                 'timetable_id' => $context->timetable?->id,
                 'mode' => $context->mode->value,
-                'redirect_url' => $redirectUrl,
+                'redirect_url' => $redirect['url'],
+                'notice' => $redirect['notice'],
             ]);
         }
 
-        return redirect($redirectUrl);
+        $response = redirect($redirect['url']);
+        if ($redirect['notice'] !== null) {
+            $response->with('info', $redirect['notice']);
+        }
+
+        return $response;
     }
 }

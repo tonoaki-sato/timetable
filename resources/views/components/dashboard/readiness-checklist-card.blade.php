@@ -14,8 +14,7 @@
                     <span>開催準備チェックリスト</span>
                     @if($edition || $timetable)
                         <span class="text-[10px] font-normal text-slate-500 font-mono">
-                            {{ $edition?->year ? $edition->year . '年' : '' }}
-                            {{ $timetable ? ' / ' . $timetable->name : '' }}
+                            {{ $edition?->name ?? ($edition?->year ? $edition->year . '年' : ($timetable?->name ?? '')) }}
                         </span>
                     @endif
                 </h2>

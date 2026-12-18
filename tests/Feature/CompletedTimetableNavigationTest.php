@@ -78,7 +78,15 @@ class CompletedTimetableNavigationTest extends TestCase
             'end_time' => '18:00:00',
         ]);
 
+        $edition2026 = FestivalEdition::factory()->create([
+            'year' => 2026,
+            'edition_number' => 34,
+            'name' => '第34回 保土ケ谷宿場まつり（2026）',
+            'status' => FestivalEditionStatus::Active->value,
+        ]);
+
         $this->activeTimetable = Timetable::factory()->create([
+            'festival_edition_id' => $edition2026->id,
             'name' => '2026年 1日目 本祭',
             'target_date' => '2026-10-11',
             'start_time' => '08:30:00',
@@ -290,13 +298,14 @@ class CompletedTimetableNavigationTest extends TestCase
 
             $content = $res->getContent();
             $this->assertStringContainsString('運行完了済みの記録（アーカイブ）を表示中', $content);
-            $this->assertStringContainsString('<optgroup label="運行完了（アーカイブ）">', $content);
+            $this->assertStringContainsString('id="timetable-day-switcher"', $content);
 
-            // 上部コンテキストバーに運行日切替セレクトが存在し、POST切替で別運行日の同一機能URLへ誘導されること
-            $this->assertStringContainsString('id="global-timetable-select"', $content);
+            // 上部コンテキストバーに開催回次セレクトが存在し（運行日プルダウンは廃止）、POST切替で別回次の同一機能URLへ誘導されること
+            $this->assertStringContainsString('id="global-edition-select"', $content);
+            $this->assertStringNotContainsString('id="global-timetable-select"', $content);
             $switchRes = $this->post(route('workspace-context.update'), [
-                'timetable_id' => $this->activeTimetable->id,
-                'changed_field' => 'timetable',
+                'festival_edition_id' => $this->activeTimetable->festival_edition_id,
+                'changed_field' => 'edition',
                 'current_url' => $page['url'],
             ]);
             $switchRes->assertRedirect($page['active_switch_target']);
@@ -347,7 +356,7 @@ class CompletedTimetableNavigationTest extends TestCase
     }
 
     /**
-     * 左サイドバーには運行中/計画中が優先連携され、トップバーのアーカイブ区分と NavigationCache::forgetTimetables() が正常に機能すること
+     * グローバルヘッダーに開催回次セレクトのみが描画され（運行日プルダウンなし）、NavigationCache::forgetTimetables() が完了リストを最新化すること
      */
     public function test_global_header_excludes_completed_and_navigation_cache_invalidates_completed_list(): void
     {
@@ -359,8 +368,9 @@ class CompletedTimetableNavigationTest extends TestCase
         $headerEnd = strpos($html, '</header>');
         $headerHtml = substr($html, (int) $headerStart, (int) $headerEnd - (int) $headerStart);
 
-        $this->assertStringContainsString('2026年 1日目 本祭', $headerHtml);
-        $this->assertStringContainsString('<optgroup label="運行完了（アーカイブ）">', $headerHtml);
+        $this->assertStringContainsString('id="global-edition-select"', $headerHtml);
+        $this->assertStringNotContainsString('id="global-timetable-select"', $headerHtml);
+        $this->assertStringContainsString('第34回', $headerHtml);
 
         $repo = app(TimetableRepositoryInterface::class);
         $this->assertCount(1, $repo->getCompletedTimetables());

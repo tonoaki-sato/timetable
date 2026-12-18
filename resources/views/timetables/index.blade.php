@@ -12,7 +12,9 @@
 
             @can('create', App\Models\Timetable::class)
             <x-slot:actions>
-                <x-ui.button variant="header-action" id="btn-open-create-timetable" type="button" data-store-url="{{ route('timetables.store') }}">
+                <x-ui.button variant="header-action" id="btn-open-create-timetable" type="button"
+                    data-store-url="{{ route('timetables.store') }}"
+                    data-default-edition-id="{{ $defaultEditionId ?? '' }}">
                     <span>➕</span>
                     <span>新規運行情報登録</span>
                 </x-ui.button>
@@ -122,6 +124,11 @@
                                         class="font-bold text-slate-900 text-xs sm:text-sm hover:text-indigo-600 hover:underline transition truncate">
                                         {{ $timetable->name }}
                                     </a>
+                                    @if($timetable->festivalEdition)
+                                        <span class="shrink-0 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-bold">
+                                            {{ $timetable->festivalEdition->edition_number ? "第{$timetable->festivalEdition->edition_number}回({$timetable->festivalEdition->year})" : "{$timetable->festivalEdition->year}年" }}
+                                        </span>
+                                    @endif
                                     @if($timetable->description)
                                         <span class="hidden xl:inline text-[11px] text-slate-400 font-normal truncate max-w-[220px]">
                                             — {{ $timetable->description }}
@@ -247,6 +254,8 @@
                                         title="この運行情報をもとに新しく運行情報を作成する"
                                         data-source-id="{{ $timetable->id }}"
                                         data-store-url="{{ route('timetables.store') }}"
+                                        data-festival-edition-id="{{ $timetable->festival_edition_id ?? '' }}"
+                                        data-default-edition-id="{{ $defaultEditionId ?? '' }}"
                                         data-name="{{ $timetable->name }}"
                                         data-target-date="{{ $timetable->target_date?->format('Y-m-d') }}"
                                         data-start-time="{{ substr($timetable->start_time, 0, 5) }}"
@@ -264,6 +273,7 @@
                                         title="運行情報を編集"
                                         data-timetable-id="{{ $timetable->id }}"
                                         data-update-url="{{ route('timetables.update', $timetable) }}"
+                                        data-festival-edition-id="{{ $timetable->festival_edition_id ?? '' }}"
                                         data-name="{{ $timetable->name }}"
                                         data-target-date="{{ $timetable->target_date?->format('Y-m-d') }}"
                                         data-start-time="{{ substr($timetable->start_time, 0, 5) }}"
@@ -312,6 +322,8 @@
         <!-- 運行情報 登録・編集・複製モーダル -->
         @include('timetables._form_modal', [
             'redirectTo' => 'index',
+            'editions' => $editions ?? collect(),
+            'defaultEditionId' => $defaultEditionId ?? null,
         ])
 
     </div>
