@@ -45,7 +45,7 @@ export function computeSnap(ctx, movingId, rawX, rawY, w, h) {
     }
 
     for (const other of ctx.state.placements) {
-        if (other.id === movingId || ctx.state.selectedIds.has(other.id)) continue;
+        if (other.id === movingId || ctx.state.selectedItems.has(`placement:${other.id}`)) continue;
         const ox = parseFloat(other.pos_x);
         const oy = parseFloat(other.pos_y);
         const ow = parseFloat(other.width);

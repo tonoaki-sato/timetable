@@ -107,17 +107,6 @@ export function createConeEditorContext(appEl) {
         inspBarricadeNotes: document.getElementById('insp-barricade-notes'),
         btnBarricadeAddCallout: document.getElementById('btn-barricade-add-callout'),
 
-        // 吹き出しフォーム
-        inspCalloutTitle: document.getElementById('insp-callout-title'),
-        inspCalloutBody: document.getElementById('insp-callout-body'),
-        inspCalloutColorBtns: document.querySelectorAll('.insp-callout-color-btn'),
-        inspCalloutFontSize: document.getElementById('insp-callout-font-size'),
-        inspCalloutWidth: document.getElementById('insp-callout-width'),
-        inspCalloutHeight: document.getElementById('insp-callout-height'),
-        inspCalloutTargetWrap: document.getElementById('insp-callout-target-wrap'),
-        inspCalloutTargetLabel: document.getElementById('insp-callout-target-label'),
-        btnCalloutUnlink: document.getElementById('btn-callout-unlink'),
-
         // 複数選択
         inspMultiCount: document.getElementById('cone-insp-multi-count'),
         inspMultiColors: document.getElementById('cone-insp-multi-colors'),

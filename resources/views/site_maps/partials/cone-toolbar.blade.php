@@ -32,6 +32,12 @@
                 title="クリックした位置に吹き出し（注意事項）を配置 (Nキー)">
                 💬 吹き出し
             </button>
+            <button type="button" id="btn-cone-mode-note"
+                class="cone-mode-btn px-2 py-1 rounded-md font-bold text-slate-700 hover:bg-slate-200 transition cursor-pointer"
+                data-mode="place_note"
+                title="クリックした位置に独立メモ（引出線なし）を配置 (Mキー)">
+                📝 メモ
+            </button>
         </div>
 
         <div class="h-4 w-px bg-slate-300"></div>

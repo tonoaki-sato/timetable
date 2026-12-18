@@ -116,6 +116,9 @@
                         <!-- 範囲選択ラバーバンド矩形 -->
                         <div id="marquee-selection-box" class="hidden absolute z-30 border-2 border-indigo-600 bg-indigo-500/15 pointer-events-none"></div>
 
+                        <!-- 配置モード通知バナー -->
+                        <div id="editor-mode-banner" class="hidden absolute top-2.5 left-1/2 -translate-x-1/2 z-30 px-3.5 py-1.5 bg-indigo-700/95 text-white rounded-full text-xs font-bold shadow-lg pointer-events-none tracking-wide"></div>
+
                         <!-- インライン文字上書き入力オーバーレイ -->
                         <textarea id="inline-text-editor" rows="2"
                             class="hidden absolute z-40 px-1.5 py-0.5 text-xs font-bold text-center bg-white border-2 border-indigo-600 rounded shadow-lg focus:outline-none resize-none"></textarea>
@@ -134,11 +137,11 @@
                     <div class="absolute bottom-2 left-2 right-2 z-10 pointer-events-none flex items-center justify-between text-[10px] text-slate-600">
                         <div class="bg-white/90 backdrop-blur-xs px-2.5 py-1 rounded-lg border border-slate-200 shadow-xs pointer-events-auto truncate max-w-full">
                             @if($isBooth)
-                                💡 左ペインからD&amp;Dまたはクリック配置 / オブジェクト移動 / 空白ドラッグ（またはSpace+ドラッグ）で地図移動 / Shift+ドラッグ範囲選択 / Wheel拡大縮小 / Ctrl+D隣接配置 / Delete削除
+                                💡 左ペインからD&amp;Dまたはクリック配置 / 💬 吹き出し(N)・📝 メモ(M) / オブジェクト移動 / 空白ドラッグ（またはSpace+ドラッグ）で地図移動 / Shift+ドラッグ範囲選択 / Wheel拡大縮小 / Ctrl+D複製 / Delete削除
                             @elseif($isCone)
-                                💡 単独コーン・2m連結・バー連結・バリケード・吹き出し / 空白ドラッグ（またはSpace+ドラッグ）で地図移動 / Shift+ドラッグ範囲選択 / Wheel拡大縮小 / Ctrl+Z戻す
+                                💡 単独コーン・2m連結・バー連結・バリケード・💬 吹き出し(N)・📝 メモ(M) / 空白ドラッグ（またはSpace+ドラッグ）で地図移動 / Shift+ドラッグ範囲選択 / Wheel拡大縮小 / Ctrl+Z戻す
                             @else
-                                💡 「＋経路を追加」→ 連続クリックしダブルクリック（または完了ボタン）で確定 / 空白ドラッグ（またはSpace+ドラッグ）で地図移動 / 頂点ドラッグ移動 / 拠点・吹き出し配置
+                                💡 「＋経路を追加」→ 連続クリックしダブルクリック（または完了ボタン）で確定 / 空白ドラッグ（またはSpace+ドラッグ）で地図移動 / 頂点ドラッグ移動 / 📍 拠点(P)・💬 吹き出し(N)・📝 メモ(M)
                             @endif
                         </div>
                     </div>

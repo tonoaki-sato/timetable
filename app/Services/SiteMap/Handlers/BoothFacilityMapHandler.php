@@ -7,11 +7,14 @@ use App\Enums\SiteMapShape;
 use App\Enums\SiteMapType;
 use App\Models\BoothFacilityMaster;
 use App\Models\SiteMap;
+use App\Models\SiteMapCallout;
 use App\Models\SiteMapPlacement;
 use App\Repositories\Contracts\AreaRepositoryInterface;
 use App\Repositories\Contracts\BoothFacilityMasterRepositoryInterface;
+use App\Repositories\Contracts\SiteMapCalloutRepositoryInterface;
 use App\Repositories\Contracts\SiteMapPlacementRepositoryInterface;
 use App\Services\SiteMap\Contracts\SiteMapTypeHandlerInterface;
+use App\Services\SiteMapPdf\CalloutSymbolRenderer;
 use App\Services\SiteMapPdf\PlacementSymbolRenderer;
 use Dompdf\Adapter\CPDF;
 use Override;
@@ -22,7 +25,9 @@ class BoothFacilityMapHandler implements SiteMapTypeHandlerInterface
         protected SiteMapPlacementRepositoryInterface $placementRepository,
         protected BoothFacilityMasterRepositoryInterface $masterRepository,
         protected AreaRepositoryInterface $areaRepository,
+        protected SiteMapCalloutRepositoryInterface $calloutRepository,
         protected PlacementSymbolRenderer $symbolRenderer,
+        protected CalloutSymbolRenderer $calloutSymbolRenderer,
     ) {}
 
     #[Override]
@@ -38,6 +43,7 @@ class BoothFacilityMapHandler implements SiteMapTypeHandlerInterface
         $edition = $siteMap->festivalEdition;
 
         $placements = $this->placementRepository->getForSiteMap($siteMap);
+        $callouts = $this->calloutRepository->listForSiteMap($siteMap);
         $masters = $edition !== null
             ? $this->masterRepository->getForFestivalEdition($edition->id)
             : collect();
@@ -71,6 +77,10 @@ class BoothFacilityMapHandler implements SiteMapTypeHandlerInterface
         return [
             'shapes_meta' => SiteMapShape::allMetadataByKey(),
             'placements' => $serializedPlacements,
+            'callouts' => $callouts
+                ->map(static fn (SiteMapCallout $callout): array => $callout->presenter()->toApiArray())
+                ->values()
+                ->all(),
             'masters_meta' => $mastersMeta,
             'participation_days' => $participationDayOptions,
             'areas' => $areaOptions,
@@ -80,6 +90,8 @@ class BoothFacilityMapHandler implements SiteMapTypeHandlerInterface
                 'placements_bulk_update' => route('site-maps.booth-placements.bulk-update', $siteMap),
                 'placements_clear' => route('site-maps.booth-placements.clear', $siteMap),
                 'placement_base' => url('/site-maps/'.$siteMap->id.'/booth-placements'),
+                'callouts_store' => route('site-maps.callouts.store', $siteMap),
+                'callouts_base' => url('/site-maps/'.$siteMap->id.'/callouts'),
             ],
         ];
     }
@@ -89,6 +101,7 @@ class BoothFacilityMapHandler implements SiteMapTypeHandlerInterface
     {
         $siteMap->loadMissing(['festivalEdition', 'siteBaseMap']);
         $placements = $this->placementRepository->getForSiteMap($siteMap);
+        $callouts = $this->calloutRepository->listForSiteMap($siteMap);
 
         $serialized = $placements
             ->map(static fn (SiteMapPlacement $placement): array => $placement->presenter()->toApiArray())
@@ -112,11 +125,16 @@ class BoothFacilityMapHandler implements SiteMapTypeHandlerInterface
         return [
             'shapes_meta' => SiteMapShape::allMetadataByKey(),
             'placements' => $serialized,
+            'callouts' => $callouts
+                ->map(static fn (SiteMapCallout $callout): array => $callout->presenter()->toApiArray())
+                ->values()
+                ->all(),
             'summary' => [
                 'total_placements' => $placements->count(),
                 'booth_count' => $boothCount,
                 'facility_count' => $facilityCount,
                 'water_supply_count' => $waterCount,
+                'callouts_count' => $callouts->count(),
             ],
         ];
     }
@@ -127,6 +145,7 @@ class BoothFacilityMapHandler implements SiteMapTypeHandlerInterface
         $siteMap->loadMissing('siteBaseMap');
         $siteBaseMap = $siteMap->siteBaseMap;
         $placements = $this->placementRepository->getForSiteMap($siteMap);
+        $callouts = $this->calloutRepository->listForSiteMap($siteMap);
 
         // 給水20m衛生サークルレイヤー（最背面）
         foreach ($placements as $placement) {
@@ -139,6 +158,11 @@ class BoothFacilityMapHandler implements SiteMapTypeHandlerInterface
         $sorted = $placements->sortBy(static fn (SiteMapPlacement $p): array => [$p->presenter()->zIndex(), $p->id]);
         foreach ($sorted as $placement) {
             $this->symbolRenderer->drawPlacementNode($canvas, $font, $placement);
+        }
+
+        // 吹き出し・独立メモレイヤー（最前面）
+        foreach ($callouts as $callout) {
+            $this->calloutSymbolRenderer->drawCallout($canvas, $font, $callout);
         }
     }
 

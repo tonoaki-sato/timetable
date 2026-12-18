@@ -6,16 +6,13 @@ use App\Http\Requests\SiteMap\BulkUpdateSiteMapBarricadesRequest;
 use App\Http\Requests\SiteMap\BulkUpdateSiteMapConesRequest;
 use App\Http\Requests\SiteMap\StoreSiteMapConeBarRequest;
 use App\Http\Requests\SiteMap\StoreSiteMapConeBarricadeRequest;
-use App\Http\Requests\SiteMap\StoreSiteMapConeCalloutRequest;
 use App\Http\Requests\SiteMap\StoreSiteMapConeLineRequest;
 use App\Http\Requests\SiteMap\StoreSiteMapConeRequest;
 use App\Http\Requests\SiteMap\UpdateSiteMapConeBarRequest;
 use App\Http\Requests\SiteMap\UpdateSiteMapConeBarricadeRequest;
-use App\Http\Requests\SiteMap\UpdateSiteMapConeCalloutRequest;
 use App\Http\Requests\SiteMap\UpdateSiteMapConeRequest;
 use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
-use App\Models\ConeMapCallout;
 use App\Models\ConeMapCone;
 use App\Models\SiteMap;
 use App\Services\SiteMap\SiteMapConeObjectService;
@@ -255,59 +252,6 @@ class SiteMapConeObjectController extends Controller
 
         try {
             $this->coneService->deleteBarricade($siteMap, $coneMapBarricade, $request->user()?->id);
-
-            return response()->json([
-                'success' => true,
-                'summary' => $this->coneService->getSummaryArray($siteMap),
-            ]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
-    }
-
-    public function storeCallout(StoreSiteMapConeCalloutRequest $request, SiteMap $siteMap): JsonResponse
-    {
-        $this->authorize('update', $siteMap);
-
-        try {
-            $callout = $this->coneService->createCallout($siteMap, $request->validated(), $request->user()?->id);
-
-            return response()->json([
-                'success' => true,
-                'callout' => $callout,
-                'summary' => $this->coneService->getSummaryArray($siteMap),
-            ], 201);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
-    }
-
-    public function updateCallout(
-        UpdateSiteMapConeCalloutRequest $request,
-        SiteMap $siteMap,
-        ConeMapCallout $coneMapCallout
-    ): JsonResponse {
-        $this->authorize('update', $siteMap);
-
-        try {
-            $callout = $this->coneService->updateCallout($siteMap, $coneMapCallout, $request->validated(), $request->user()?->id);
-
-            return response()->json([
-                'success' => true,
-                'callout' => $callout,
-                'summary' => $this->coneService->getSummaryArray($siteMap),
-            ]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
-    }
-
-    public function destroyCallout(Request $request, SiteMap $siteMap, ConeMapCallout $coneMapCallout): JsonResponse
-    {
-        $this->authorize('update', $siteMap);
-
-        try {
-            $this->coneService->deleteCallout($siteMap, $coneMapCallout, $request->user()?->id);
 
             return response()->json([
                 'success' => true,

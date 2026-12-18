@@ -151,7 +151,7 @@
                 </div>
             </div>
 
-            <!-- 5. 吹き出し（注意事項） -->
+            <!-- 5. 吹き出し・独立メモ -->
             <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
                 <div class="cone-palette-item flex items-center space-x-2.5 p-1.5 bg-white hover:bg-amber-50/70 border border-slate-200 hover:border-amber-300 rounded-lg cursor-grab active:cursor-grabbing transition select-none"
                     draggable="true"
@@ -164,22 +164,31 @@
                         <line x1="12" y1="11.5" x2="22" y2="11.5" stroke="#78350f" stroke-width="1.2"/>
                     </svg>
                     <div class="min-w-0 flex-1 pointer-events-none">
-                        <div class="font-bold text-slate-800 truncate">吹き出し（注意事項）</div>
+                        <div class="font-bold text-slate-800 truncate">💬 吹き出し（注意事項）</div>
                         <div class="text-[10px] text-slate-500">先端と枠を独立移動可</div>
+                    </div>
+                </div>
+                <div class="cone-palette-item flex items-center space-x-2.5 p-1.5 bg-white hover:bg-slate-100 border border-slate-200 hover:border-slate-400 rounded-lg cursor-grab active:cursor-grabbing transition select-none"
+                    draggable="true"
+                    data-palette-kind="note">
+                    <svg viewBox="0 0 32 24" class="w-8 h-6 shrink-0 pointer-events-none">
+                        <rect x="4" y="4" width="24" height="16" rx="2" fill="#f8fafc" stroke="#475569" stroke-width="1.5"/>
+                        <rect x="4" y="4" width="3" height="16" rx="0.5" fill="#475569"/>
+                        <line x1="10" y1="9.5" x2="24" y2="9.5" stroke="#0f172a" stroke-width="1.5"/>
+                        <line x1="10" y1="14" x2="20" y2="14" stroke="#0f172a" stroke-width="1.2"/>
+                    </svg>
+                    <div class="min-w-0 flex-1 pointer-events-none">
+                        <div class="font-bold text-slate-800 truncate">📝 独立メモ（引出線なし）</div>
+                        <div class="text-[10px] text-slate-500">図面余白へ自由メモ配置</div>
                     </div>
                 </div>
                 <div class="flex items-center justify-between">
                     <span class="text-[10px] font-bold text-slate-600">吹き出し色:</span>
                     <div id="palette-callout-colors" class="flex items-center space-x-1">
-                        @foreach(\App\Enums\ConeCalloutColor::cases() as $cTheme)
+                        @foreach(\App\Enums\SiteMapCalloutColor::cases() as $cTheme)
                             <button type="button"
                                 data-callout-color="{{ $cTheme->value }}"
-                                class="palette-callout-color-btn px-1.5 py-0.5 rounded text-[10px] font-bold border cursor-pointer {{ $cTheme === \App\Enums\ConeCalloutColor::Amber ? 'ring-2 ring-indigo-600' : '' }} {{ match($cTheme) {
-                                    \App\Enums\ConeCalloutColor::Amber => 'bg-amber-50 text-amber-800 border-amber-400',
-                                    \App\Enums\ConeCalloutColor::Red => 'bg-red-50 text-red-800 border-red-400',
-                                    \App\Enums\ConeCalloutColor::Blue => 'bg-blue-50 text-blue-800 border-blue-400',
-                                    \App\Enums\ConeCalloutColor::Slate => 'bg-slate-100 text-slate-800 border-slate-400',
-                                } }}"
+                                class="palette-callout-color-btn px-1.5 py-0.5 rounded text-[10px] font-bold border cursor-pointer {{ $cTheme === \App\Enums\SiteMapCalloutColor::Amber ? 'ring-2 ring-indigo-600' : '' }} {{ $cTheme->badgeClasses() }}"
                                 title="{{ $cTheme->label() }}">{{ mb_substr($cTheme->label(), 0, 2) }}</button>
                         @endforeach
                     </div>

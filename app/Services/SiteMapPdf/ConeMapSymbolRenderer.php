@@ -5,11 +5,9 @@ namespace App\Services\SiteMapPdf;
 use App\DTOs\ConeMap\ConeMapSummaryDTO;
 use App\Enums\BarricadeType;
 use App\Enums\ConeBarStyle;
-use App\Enums\ConeCalloutColor;
 use App\Enums\ConeColor;
 use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
-use App\Models\ConeMapCallout;
 use App\Models\ConeMapCone;
 use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
@@ -231,70 +229,6 @@ class ConeMapSymbolRenderer
     }
 
     /**
-     * 吹き出し（注意事項）を描画
-     */
-    public function drawCallout(CPDF $canvas, string $font, ConeMapCallout $callout): void
-    {
-        $theme = ConeCalloutColor::tryFrom((string) $callout->color_theme) ?? ConeCalloutColor::Amber;
-        $borderRgb = $theme->borderRgb();
-        $bgRgb = $theme->bgRgb();
-        $textRgb = $theme->textRgb();
-
-        $ax = (float) $callout->anchor_x;
-        $ay = (float) $callout->anchor_y;
-        $bx = (float) $callout->box_x;
-        $by = (float) $callout->box_y;
-        $bw = max(24.0, (float) $callout->box_width);
-        $bh = max(14.0, (float) $callout->box_height);
-
-        // ボックス上の最寄り縁点を算出して引出線を描画
-        $edgeX = max($bx, min($ax, $bx + $bw));
-        $edgeY = max($by, min($ay, $by + $bh));
-
-        $canvas->line($ax, $ay, $edgeX, $edgeY, [1.0, 1.0, 1.0], 1.8);
-        $canvas->line($ax, $ay, $edgeX, $edgeY, $borderRgb, 0.9);
-        $canvas->circle($ax, $ay, 1.8, $borderRgb, null, [], true);
-        $canvas->circle($ax, $ay, 0.7, [1.0, 1.0, 1.0], null, [], true);
-
-        // 吹き出しボックス本体
-        $canvas->filled_rectangle($bx, $by, $bw, $bh, $bgRgb);
-        $canvas->rectangle($bx, $by, $bw, $bh, $borderRgb, 0.9);
-
-        // 左アクセントバー
-        $canvas->filled_rectangle($bx, $by, 2.2, $bh, $borderRgb);
-
-        $fontSize = $callout->font_size ? (float) $callout->font_size : 5.4;
-        $lineHeight = $fontSize * 1.25;
-        $curY = $by + 2.5;
-        $textX = $bx + 4.5;
-        $maxTextW = max(14.0, $bw - 7.5);
-
-        $title = trim((string) ($callout->title ?? ''));
-        if ($title !== '') {
-            $titleLines = $this->wrapTextToWidth($canvas, $title, $font, $fontSize, $maxTextW);
-            foreach ($titleLines as $tLine) {
-                if ($curY + $lineHeight > $by + $bh - 1.5) {
-                    break;
-                }
-                $this->textRenderer->drawMixedText($canvas, $textX, $curY, $tLine, $font, $fontSize, $borderRgb);
-                $curY += $lineHeight;
-            }
-        }
-
-        $bodyLines = explode("\n", str_replace("\r\n", "\n", (string) $callout->body));
-        foreach ($bodyLines as $rawLine) {
-            $wrapped = $this->wrapTextToWidth($canvas, $rawLine, $font, $fontSize * 0.94, $maxTextW);
-            foreach ($wrapped as $wLine) {
-                if ($curY + $lineHeight > $by + $bh - 1.5) {
-                    break 2;
-                }
-                $this->textRenderer->drawMixedText($canvas, $textX, $curY, $wLine, $font, $fontSize * 0.94, $textRgb);
-                $curY += $lineHeight * 0.95;
-            }
-        }
-    }
-
-    /**
      * 左上凡例エリアにカラーコーン・バリケード専用集計凡例ボックスを描画
      */
     public function drawLegendBox(
@@ -422,54 +356,5 @@ class ConeMapSymbolRenderer
             ? '内訳: '.implode(' / ', $colorSummaryParts)
             : '※ 連結時のバー本数はカラーコーン個数−1本';
         $this->textRenderer->drawMixedText($canvas, $x + 6.0, $y + $h - 14.0, $colorFooter, $font, 5.4, $muted);
-    }
-
-    /**
-     * 指定幅内に収まるようテキストを行折り返しする
-     *
-     * @return array<int, string>
-     */
-    protected function wrapTextToWidth(
-        CPDF $canvas,
-        string $text,
-        string $font,
-        float $fontSize,
-        float $maxWidth
-    ): array {
-        if ($text === '') {
-            return [''];
-        }
-
-        $lines = [];
-        $current = '';
-        $chars = preg_split('//u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [];
-
-        foreach ($chars as $ch) {
-            $candidate = $current.$ch;
-            $width = $this->measureMixedTextWidth($canvas, $candidate, $font, $fontSize);
-            if ($current !== '' && $width > $maxWidth) {
-                $lines[] = $current;
-                $current = $ch;
-            } else {
-                $current = $candidate;
-            }
-        }
-
-        if ($current !== '') {
-            $lines[] = $current;
-        }
-
-        return $lines;
-    }
-
-    protected function measureMixedTextWidth(CPDF $canvas, string $text, string $japaneseFont, float $size): float
-    {
-        $total = 0.0;
-        foreach ($this->textRenderer->splitMixedText($text) as $chunk) {
-            $font = $chunk['is_ascii'] ? 'Helvetica' : $japaneseFont;
-            $total += $canvas->get_text_width($chunk['text'], $font, $size);
-        }
-
-        return $total;
     }
 }

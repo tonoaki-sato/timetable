@@ -29,6 +29,7 @@ export function createShellContext(appEl) {
         svgContainer: document.getElementById('site-map-svg-container'),
         loadingEl: document.getElementById('canvas-loading'),
         marqueeBox: document.getElementById('marquee-selection-box'),
+        modeBanner: document.getElementById('editor-mode-banner'),
         inlineEditor: document.getElementById('inline-text-editor'),
         hoverTooltip: document.getElementById('node-hover-tooltip'),
         toastEl: document.getElementById('editor-toast'),
@@ -78,6 +79,18 @@ export function setSaveStatus(ctx, status) {
     } else {
         saveStatusBadge.textContent = '✓ 保存済';
         saveStatusBadge.className = 'px-2 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg font-bold text-[11px]';
+    }
+}
+
+export function updateModeBanner(ctx, text) {
+    const banner = ctx.dom?.modeBanner;
+    if (!banner) return;
+    if (text) {
+        banner.textContent = text;
+        banner.classList.remove('hidden');
+    } else {
+        banner.textContent = '';
+        banner.classList.add('hidden');
     }
 }
 

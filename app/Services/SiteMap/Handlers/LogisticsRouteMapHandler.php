@@ -9,14 +9,16 @@ use App\Enums\SiteMapType;
 use App\Models\FestivalEditionEquipment;
 use App\Models\Location;
 use App\Models\SiteMap;
-use App\Models\SiteMapLogisticsCallout;
+use App\Models\SiteMapCallout;
 use App\Models\SiteMapLogisticsPoint;
 use App\Models\SiteMapLogisticsRoute;
 use App\Models\SiteMapPlacement;
+use App\Repositories\Contracts\SiteMapCalloutRepositoryInterface;
 use App\Repositories\Contracts\SiteMapLogisticsRepositoryInterface;
 use App\Repositories\Contracts\SiteMapPlacementRepositoryInterface;
 use App\Repositories\Contracts\SiteMapRepositoryInterface;
 use App\Services\SiteMap\Contracts\SiteMapTypeHandlerInterface;
+use App\Services\SiteMapPdf\CalloutSymbolRenderer;
 use App\Services\SiteMapPdf\ConeMapSymbolRenderer;
 use App\Services\SiteMapPdf\LogisticsRouteSymbolRenderer;
 use Dompdf\Adapter\CPDF;
@@ -27,10 +29,12 @@ class LogisticsRouteMapHandler implements SiteMapTypeHandlerInterface
 {
     public function __construct(
         protected SiteMapLogisticsRepositoryInterface $logisticsRepository,
+        protected SiteMapCalloutRepositoryInterface $calloutRepository,
         protected SiteMapRepositoryInterface $siteMapRepository,
         protected SiteMapPlacementRepositoryInterface $placementRepository,
         protected LogisticsRouteSymbolRenderer $symbolRenderer,
         protected ConeMapSymbolRenderer $coneSymbolRenderer,
+        protected CalloutSymbolRenderer $calloutSymbolRenderer,
     ) {}
 
     #[Override]
@@ -95,7 +99,7 @@ class LogisticsRouteMapHandler implements SiteMapTypeHandlerInterface
 
         $routes = $this->logisticsRepository->getRoutes($siteMap);
         $points = $this->logisticsRepository->getPoints($siteMap);
-        $callouts = $this->logisticsRepository->getCallouts($siteMap);
+        $callouts = $this->calloutRepository->listForSiteMap($siteMap);
         $requiredEquipments = $this->getEditionRequiredEquipments($editionId);
         $boothPlacements = $this->getReferenceBoothPlacements($siteMap);
         $locations = Location::query()->where('is_active', true)->orderBy('display_order')->orderBy('id')->get();
@@ -125,7 +129,7 @@ class LogisticsRouteMapHandler implements SiteMapTypeHandlerInterface
         return [
             'routes' => $routes->map(fn (SiteMapLogisticsRoute $r): array => $this->serializeRoute($r))->values()->all(),
             'points' => $points->map(fn (SiteMapLogisticsPoint $p): array => $this->serializePoint($p))->values()->all(),
-            'callouts' => $callouts->map(fn (SiteMapLogisticsCallout $c): array => $this->serializeCallout($c))->values()->all(),
+            'callouts' => $callouts->map(static fn (SiteMapCallout $c): array => $c->presenter()->toApiArray())->values()->all(),
             'edition_equipments' => $requiredEquipments,
             'has_edition_equipments' => $requiredEquipments !== [],
             'equipment_requirements_url' => route('equipments.requirements.index', ['festival_edition_id' => $editionId]),
@@ -154,8 +158,8 @@ class LogisticsRouteMapHandler implements SiteMapTypeHandlerInterface
                 'routes_base' => url('/site-maps/'.$siteMap->id.'/logistics-routes'),
                 'points_store' => route('site-maps.logistics-points.store', $siteMap),
                 'points_base' => url('/site-maps/'.$siteMap->id.'/logistics-points'),
-                'callouts_store' => route('site-maps.logistics-callouts.store', $siteMap),
-                'callouts_base' => url('/site-maps/'.$siteMap->id.'/logistics-callouts'),
+                'callouts_store' => route('site-maps.callouts.store', $siteMap),
+                'callouts_base' => url('/site-maps/'.$siteMap->id.'/callouts'),
             ],
         ];
     }
@@ -165,12 +169,12 @@ class LogisticsRouteMapHandler implements SiteMapTypeHandlerInterface
     {
         $routes = $this->logisticsRepository->getRoutes($siteMap);
         $points = $this->logisticsRepository->getPoints($siteMap);
-        $callouts = $this->logisticsRepository->getCallouts($siteMap);
+        $callouts = $this->calloutRepository->listForSiteMap($siteMap);
 
         return [
             'routes' => $routes->map(fn (SiteMapLogisticsRoute $r): array => $this->serializeRoute($r))->values()->all(),
             'points' => $points->map(fn (SiteMapLogisticsPoint $p): array => $this->serializePoint($p))->values()->all(),
-            'callouts' => $callouts->map(fn (SiteMapLogisticsCallout $c): array => $this->serializeCallout($c))->values()->all(),
+            'callouts' => $callouts->map(static fn (SiteMapCallout $c): array => $c->presenter()->toApiArray())->values()->all(),
             'summary' => [
                 'routes_count' => $routes->count(),
                 'points_count' => $points->count(),
@@ -188,7 +192,7 @@ class LogisticsRouteMapHandler implements SiteMapTypeHandlerInterface
 
         $routes = $this->logisticsRepository->getRoutes($siteMap);
         $points = $this->logisticsRepository->getPoints($siteMap);
-        $callouts = $this->logisticsRepository->getCallouts($siteMap);
+        $callouts = $this->calloutRepository->listForSiteMap($siteMap);
 
         if ($showBooths) {
             $boothPlacements = $this->getReferenceBoothPlacements($siteMap);
@@ -206,7 +210,7 @@ class LogisticsRouteMapHandler implements SiteMapTypeHandlerInterface
         }
 
         foreach ($callouts as $callout) {
-            $this->symbolRenderer->drawCallout($canvas, $font, $callout);
+            $this->calloutSymbolRenderer->drawCallout($canvas, $font, $callout);
         }
 
         $this->symbolRenderer->drawLegendBox($canvas, $font, $siteMap, $routes);
@@ -282,29 +286,6 @@ class LogisticsRouteMapHandler implements SiteMapTypeHandlerInterface
             'color_hex' => $point->color_hex ?: $typeEnum->defaultColorHex(),
             'notes' => $point->notes,
             'display_order' => (int) $point->display_order,
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    public function serializeCallout(SiteMapLogisticsCallout $callout): array
-    {
-        return [
-            'id' => (int) $callout->id,
-            'site_map_id' => (int) $callout->site_map_id,
-            'target_route_id' => $callout->target_route_id,
-            'target_point_id' => $callout->target_point_id,
-            'anchor_x' => (float) $callout->anchor_x,
-            'anchor_y' => (float) $callout->anchor_y,
-            'box_x' => (float) $callout->box_x,
-            'box_y' => (float) $callout->box_y,
-            'box_width' => (float) $callout->box_width,
-            'box_height' => (float) $callout->box_height,
-            'title' => $callout->title,
-            'body' => (string) $callout->body,
-            'color_theme' => (string) $callout->color_theme,
-            'font_size' => $callout->font_size !== null ? (float) $callout->font_size : null,
         ];
     }
 }

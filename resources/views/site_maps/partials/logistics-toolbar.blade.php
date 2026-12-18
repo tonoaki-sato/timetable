@@ -26,6 +26,12 @@
                 title="クリックした位置に注意事項吹き出しを配置 (Nキー)">
                 💬 吹き出し
             </button>
+            <button type="button" id="btn-logistics-mode-place-note"
+                class="logistics-mode-btn px-2 py-1 rounded-md font-bold text-slate-700 hover:bg-slate-200 transition cursor-pointer"
+                data-mode="place_note"
+                title="クリックした位置に独立メモ（引出線なし）を配置 (Mキー)">
+                📝 メモ
+            </button>
         </div>
 
         <button type="button" id="btn-logistics-finish-route"

@@ -3,7 +3,6 @@
 namespace App\Repositories\Eloquent;
 
 use App\Models\SiteMap;
-use App\Models\SiteMapLogisticsCallout;
 use App\Models\SiteMapLogisticsPoint;
 use App\Models\SiteMapLogisticsRoute;
 use App\Repositories\Contracts\SiteMapLogisticsRepositoryInterface;
@@ -179,72 +178,8 @@ class SiteMapLogisticsRepository implements SiteMapLogisticsRepositoryInterface
     }
 
     #[Override]
-    public function getCallouts(SiteMap $siteMap): Collection
-    {
-        return SiteMapLogisticsCallout::query()
-            ->where('site_map_id', $siteMap->id)
-            ->orderBy('id')
-            ->get();
-    }
-
-    #[Override]
-    public function findCallout(SiteMap $siteMap, int $id): ?SiteMapLogisticsCallout
-    {
-        return SiteMapLogisticsCallout::query()
-            ->where('site_map_id', $siteMap->id)
-            ->find($id);
-    }
-
-    #[Override]
-    public function saveCallout(SiteMapLogisticsCallout $callout): SiteMapLogisticsCallout
-    {
-        $callout->save();
-
-        return $callout;
-    }
-
-    #[Override]
-    public function deleteCallout(SiteMapLogisticsCallout $callout): bool
-    {
-        return (bool) $callout->delete();
-    }
-
-    #[Override]
-    public function syncCalloutAnchorsForPoint(SiteMapLogisticsPoint $point): void
-    {
-        SiteMapLogisticsCallout::query()
-            ->where('target_point_id', $point->id)
-            ->update([
-                'anchor_x' => $point->pos_x,
-                'anchor_y' => $point->pos_y,
-            ]);
-    }
-
-    #[Override]
-    public function syncCalloutAnchorsForRoute(SiteMapLogisticsRoute $route): void
-    {
-        $waypoints = is_array($route->waypoints) ? $route->waypoints : [];
-        if ($waypoints === []) {
-            return;
-        }
-
-        $first = $waypoints[0] ?? null;
-        if (! is_array($first) || ! isset($first['x'], $first['y'])) {
-            return;
-        }
-
-        SiteMapLogisticsCallout::query()
-            ->where('target_route_id', $route->id)
-            ->update([
-                'anchor_x' => (float) $first['x'],
-                'anchor_y' => (float) $first['y'],
-            ]);
-    }
-
-    #[Override]
     public function clearAll(SiteMap $siteMap): void
     {
-        SiteMapLogisticsCallout::query()->where('site_map_id', $siteMap->id)->delete();
         SiteMapLogisticsRoute::query()->where('site_map_id', $siteMap->id)->delete();
         SiteMapLogisticsPoint::query()->where('site_map_id', $siteMap->id)->delete();
     }

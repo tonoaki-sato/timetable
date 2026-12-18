@@ -1,4 +1,6 @@
 import { focusOnSvgPoint } from '../../../shared/svg-map-viewport.js';
+import { bindCalloutInspectorEvents, populateCalloutInspector } from '../../shared/callout-inspector.js';
+import { openInlineCalloutBodyEditor } from '../../shared/callout-renderer.js';
 
 function applyCssomSwatches() {
     document.querySelectorAll('.logistics-swatch[data-color-hex]').forEach((el) => {
@@ -208,7 +210,8 @@ export function createLogisticsInspector(ctx, deps) {
                     }`;
                     const t = document.createElement('div');
                     t.className = 'font-bold text-slate-800 truncate text-[11px]';
-                    t.textContent = c.title || '（見出しなし）';
+                    const icon = c.show_leader === false ? '📝' : '💬';
+                    t.textContent = `${icon} ${c.title || (c.show_leader === false ? '独立メモ' : '（見出しなし）')}`;
                     const b = document.createElement('div');
                     b.className = 'text-[10px] text-slate-500 truncate';
                     b.textContent = c.body || '';
@@ -397,20 +400,20 @@ export function createLogisticsInspector(ctx, deps) {
         if (sel.kind === 'callout') {
             const c = findCallout(sel.id);
             if (!c) return;
-            if (inspBadge) inspBadge.textContent = '吹き出し';
-            if (ctx.dom.inspCalloutTitle) ctx.dom.inspCalloutTitle.value = c.title || '';
-            if (ctx.dom.inspCalloutBody) ctx.dom.inspCalloutBody.value = c.body || '';
-            if (ctx.dom.inspCalloutFontSize) ctx.dom.inspCalloutFontSize.value = c.font_size ?? '';
-            if (ctx.dom.inspCalloutWidth) ctx.dom.inspCalloutWidth.value = c.box_width ?? 64;
-            if (ctx.dom.inspCalloutHeight) ctx.dom.inspCalloutHeight.value = c.box_height ?? 24;
-            ctx.dom.inspCalloutColorBtns?.forEach((btn) => {
-                const active = btn.dataset.logisticsCalloutColor === (c.color_theme || 'amber');
-                btn.classList.toggle('ring-2', active);
-                btn.classList.toggle('ring-indigo-600', active);
-            });
-            const hasTarget = Boolean(c.target_route_id || c.target_point_id);
-            ctx.dom.inspCalloutTargetWrap?.classList.toggle('hidden', !hasTarget);
+            if (inspBadge) inspBadge.textContent = c.title || (c.show_leader === false ? '独立メモ' : '吹き出し');
+            const targetLabel = c.target_route_id
+                ? '移動経路へ追従中'
+                : c.target_point_id
+                  ? '拠点ポイントへ追従中'
+                  : '';
+            populateCalloutInspector(c, targetLabel);
         }
+    }
+
+    function openInlineCalloutEditor(callout) {
+        openInlineCalloutBodyEditor(ctx, callout, (c, nextBody) => {
+            return deps.api.updateCallout(c, { body: nextBody });
+        });
     }
 
     function bindInspectorEvents() {
@@ -587,41 +590,12 @@ export function createLogisticsInspector(ctx, deps) {
             if (pt) deps.api.deletePoint(pt.id);
         });
 
-        // 吹き出しインスペクタ
-        ctx.dom.inspCalloutTitle?.addEventListener('change', () => {
-            const c = currentCallout();
-            if (c) deps.api.updateCallout(c, { title: ctx.dom.inspCalloutTitle.value.trim() || null });
-        });
-        ctx.dom.inspCalloutBody?.addEventListener('change', () => {
-            const c = currentCallout();
-            const val = ctx.dom.inspCalloutBody.value.trim();
-            if (c && val) deps.api.updateCallout(c, { body: val });
-        });
-        ctx.dom.inspCalloutColorBtns?.forEach((btn) => {
-            btn.addEventListener('click', () => {
-                const c = currentCallout();
-                if (c) deps.api.updateCallout(c, { color_theme: btn.dataset.logisticsCalloutColor });
-            });
-        });
-        ctx.dom.inspCalloutFontSize?.addEventListener('change', () => {
-            const c = currentCallout();
-            if (c) deps.api.updateCallout(c, { font_size: ctx.dom.inspCalloutFontSize.value ? parseFloat(ctx.dom.inspCalloutFontSize.value) : null });
-        });
-        ctx.dom.inspCalloutWidth?.addEventListener('change', () => {
-            const c = currentCallout();
-            if (c) deps.api.updateCallout(c, { box_width: Math.max(20, Math.min(300, parseFloat(ctx.dom.inspCalloutWidth.value) || 64)) });
-        });
-        ctx.dom.inspCalloutHeight?.addEventListener('change', () => {
-            const c = currentCallout();
-            if (c) deps.api.updateCallout(c, { box_height: Math.max(12, Math.min(200, parseFloat(ctx.dom.inspCalloutHeight.value) || 24)) });
-        });
-        ctx.dom.btnCalloutUnlink?.addEventListener('click', () => {
-            const c = currentCallout();
-            if (c) deps.api.updateCallout(c, { target_route_id: null, target_point_id: null });
-        });
-        ctx.dom.btnCalloutDelete?.addEventListener('click', () => {
-            const c = currentCallout();
-            if (c) deps.api.deleteCallout(c.id);
+        // 吹き出し・独立メモインスペクタ（共通フォームバインド）
+        bindCalloutInspectorEvents({
+            getSelectedCallout: currentCallout,
+            onUpdate: (c, patch) => deps.api.updateCallout(c, patch),
+            onUnlink: (c) => deps.api.updateCallout(c, { target_route_id: null, target_point_id: null }),
+            onDelete: (c) => deps.api.deleteCallout(c.id),
         });
     }
 
@@ -632,6 +606,7 @@ export function createLogisticsInspector(ctx, deps) {
         setSelection,
         syncLeftLists,
         updateInspector,
+        openInlineCalloutEditor,
         bindInspectorEvents,
     };
 }

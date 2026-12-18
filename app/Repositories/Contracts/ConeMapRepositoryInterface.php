@@ -4,7 +4,6 @@ namespace App\Repositories\Contracts;
 
 use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
-use App\Models\ConeMapCallout;
 use App\Models\ConeMapCone;
 use App\Models\SiteMap;
 use Illuminate\Database\Eloquent\Collection;
@@ -64,27 +63,6 @@ interface ConeMapRepositoryInterface
     public function saveBarricade(ConeMapBarricade $barricade): ConeMapBarricade;
 
     public function deleteBarricade(ConeMapBarricade $barricade): bool;
-
-    /**
-     * @return Collection<int, ConeMapCallout>
-     */
-    public function getCallouts(SiteMap $siteMap): Collection;
-
-    public function findCalloutById(SiteMap $siteMap, int $id): ?ConeMapCallout;
-
-    public function saveCallout(ConeMapCallout $callout): ConeMapCallout;
-
-    public function deleteCallout(ConeMapCallout $callout): bool;
-
-    /**
-     * コーンに紐づく吹き出しのアンカー座標を同期更新
-     */
-    public function syncCalloutAnchorsForCone(ConeMapCone $cone): void;
-
-    /**
-     * バリケードに紐づく吹き出しのアンカー座標を同期更新
-     */
-    public function syncCalloutAnchorsForBarricade(ConeMapBarricade $barricade): void;
 
     /**
      * 図面上の全カラーコーン・バリケード関連配置をクリア

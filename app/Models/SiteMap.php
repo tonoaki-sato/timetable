@@ -161,13 +161,13 @@ class SiteMap extends Model
     }
 
     /**
-     * カラーコーン配置図の吹き出し一覧
+     * 図面内の吹き出し・独立メモ一覧
      *
-     * @return HasMany<ConeMapCallout, $this>
+     * @return HasMany<SiteMapCallout, $this>
      */
-    public function coneMapCallouts(): HasMany
+    public function callouts(): HasMany
     {
-        return $this->hasMany(ConeMapCallout::class, 'site_map_id');
+        return $this->hasMany(SiteMapCallout::class, 'site_map_id')->orderBy('id');
     }
 
     /**
@@ -188,15 +188,5 @@ class SiteMap extends Model
     public function logisticsPoints(): HasMany
     {
         return $this->hasMany(SiteMapLogisticsPoint::class, 'site_map_id')->orderBy('display_order')->orderBy('id');
-    }
-
-    /**
-     * 搬入・搬出経路図の吹き出し一覧
-     *
-     * @return HasMany<SiteMapLogisticsCallout, $this>
-     */
-    public function logisticsCallouts(): HasMany
-    {
-        return $this->hasMany(SiteMapLogisticsCallout::class, 'site_map_id');
     }
 }

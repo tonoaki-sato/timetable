@@ -1,4 +1,8 @@
-import { createShellContext, setSaveStatus, showEditorToast } from '../../core/shell.js';
+import { createShellContext, setSaveStatus, showEditorToast, updateModeBanner } from '../../core/shell.js';
+
+export function itemKey(kind, id) {
+    return `${kind}:${id}`;
+}
 
 /**
  * ブース・設備配置図プラグイン コンテキスト
@@ -11,6 +15,7 @@ export function createBoothEditorContext(appEl) {
         ...shell.dom,
 
         // 上部ツールバー
+        modeBtns: document.querySelectorAll('.booth-mode-btn'),
         btnUndo: document.getElementById('btn-undo'),
         btnRedo: document.getElementById('btn-redo'),
         btnPlaceNextAdjacent: document.getElementById('btn-place-next-adjacent'),
@@ -24,7 +29,14 @@ export function createBoothEditorContext(appEl) {
         btnToggleSnap: document.getElementById('btn-toggle-snap'),
         btnClearAllPlacements: document.getElementById('btn-clear-all-placements'),
 
-        // 左ペイン（マスター参照パレット & 衛生チェック）
+        // 左ペイン（マスター参照パレット・吹き出し一覧・衛生チェック）
+        tabBtnMasters: document.getElementById('tab-btn-booth-masters'),
+        tabBtnCallouts: document.getElementById('tab-btn-booth-callouts'),
+        tabPanelMasters: document.getElementById('tab-panel-booth-masters'),
+        tabPanelCallouts: document.getElementById('tab-panel-booth-callouts'),
+        boothCalloutsCount: document.getElementById('booth-callouts-count'),
+        boothCalloutsList: document.getElementById('booth-callouts-list'),
+        calloutColorBtns: document.querySelectorAll('.booth-palette-callout-color-btn'),
         paletteCountBadge: document.getElementById('palette-count-badge'),
         paletteParticipationFilter: document.getElementById('master-palette-participation-filter'),
         paletteSearch: document.getElementById('master-palette-search'),
@@ -78,6 +90,8 @@ export function createBoothEditorContext(appEl) {
         inspArcStart: document.getElementById('inspector-arc-start'),
         inspArcEnd: document.getElementById('inspector-arc-end'),
         btnInspRemove: document.getElementById('btn-inspector-remove'),
+        btnBoothAddCallout: document.getElementById('btn-booth-add-callout'),
+        inspCallout: document.getElementById('inspector-callout'),
     };
 
     const endpoints = config.endpoints || {};
@@ -88,6 +102,8 @@ export function createBoothEditorContext(appEl) {
         placementsUrl: endpoints.placements_index || '',
         clearUrl: endpoints.placements_clear || '',
         placementBaseUrl: endpoints.placement_base || endpoints.placements_store || '',
+        calloutsStoreUrl: endpoints.callouts_store || '',
+        calloutsBaseUrl: endpoints.callouts_base || '',
     };
 
     const shapesMeta = payload.shapes_meta && typeof payload.shapes_meta === 'object' ? payload.shapes_meta : {};
@@ -109,8 +125,12 @@ export function createBoothEditorContext(appEl) {
         spacePressed: false,
         showHygiene: true,
         snapEnabled: true,
+        toolMode: 'select',
+        leftTab: 'masters',
+        activeCalloutColor: 'amber',
         placements: Array.isArray(payload.placements) ? payload.placements : [],
-        selectedIds: new Set(),
+        callouts: Array.isArray(payload.callouts) ? payload.callouts : [],
+        selectedItems: new Map(),
         pendingMasterId: null,
         paletteFilter: 'all',
         isPanning: false,
@@ -127,6 +147,12 @@ export function createBoothEditorContext(appEl) {
         moveStartSvgX: 0,
         moveStartSvgY: 0,
         moveOrigPositions: new Map(),
+        calloutAnchorDragId: null,
+        calloutAnchorOrig: null,
+        calloutResizeId: null,
+        calloutResizeStartSvgX: 0,
+        calloutResizeStartSvgY: 0,
+        calloutResizeOrig: null,
         isResizing: false,
         resizeHandle: null,
         resizeId: null,
@@ -149,4 +175,4 @@ export function showToast(ctx, msg, undoCallback = null) {
     showEditorToast(ctx, msg, undoCallback);
 }
 
-export { setSaveStatus };
+export { setSaveStatus, updateModeBanner };

@@ -118,6 +118,10 @@ export function createLogisticsApi(ctx, deps) {
 
     async function updateCallout(callout, patch) {
         Object.assign(callout, patch);
+        if (patch.show_leader === false) {
+            callout.target_route_id = null;
+            callout.target_point_id = null;
+        }
         deps.renderer.renderAll();
 
         const data = await shellApiRequest(ctx, `${endpoints.callouts_base}/${callout.id}`, 'PUT', patch);

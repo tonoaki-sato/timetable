@@ -3,15 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\SiteMap\ReorderSiteMapLogisticsRoutesRequest;
-use App\Http\Requests\SiteMap\StoreSiteMapLogisticsCalloutRequest;
 use App\Http\Requests\SiteMap\StoreSiteMapLogisticsPointRequest;
 use App\Http\Requests\SiteMap\StoreSiteMapLogisticsRouteRequest;
 use App\Http\Requests\SiteMap\SyncSiteMapLogisticsRouteEquipmentsRequest;
-use App\Http\Requests\SiteMap\UpdateSiteMapLogisticsCalloutRequest;
 use App\Http\Requests\SiteMap\UpdateSiteMapLogisticsPointRequest;
 use App\Http\Requests\SiteMap\UpdateSiteMapLogisticsRouteRequest;
 use App\Models\SiteMap;
-use App\Models\SiteMapLogisticsCallout;
 use App\Models\SiteMapLogisticsPoint;
 use App\Models\SiteMapLogisticsRoute;
 use App\Services\SiteMap\Handlers\LogisticsRouteMapHandler;
@@ -187,54 +184,6 @@ class SiteMapLogisticsObjectController extends Controller
 
         try {
             $this->logisticsService->deletePoint($siteMap, $logisticsPoint, $request->user()?->id);
-
-            return response()->json(['success' => true]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
-    }
-
-    public function storeCallout(StoreSiteMapLogisticsCalloutRequest $request, SiteMap $siteMap): JsonResponse
-    {
-        $this->authorize('update', $siteMap);
-
-        try {
-            $callout = $this->logisticsService->createCallout($siteMap, $request->validated(), $request->user()?->id);
-
-            return response()->json([
-                'success' => true,
-                'callout' => $this->handler->serializeCallout($callout),
-            ], 201);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
-    }
-
-    public function updateCallout(
-        UpdateSiteMapLogisticsCalloutRequest $request,
-        SiteMap $siteMap,
-        SiteMapLogisticsCallout $logisticsCallout
-    ): JsonResponse {
-        $this->authorize('update', $siteMap);
-
-        try {
-            $callout = $this->logisticsService->updateCallout($siteMap, $logisticsCallout, $request->validated(), $request->user()?->id);
-
-            return response()->json([
-                'success' => true,
-                'callout' => $this->handler->serializeCallout($callout),
-            ]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
-    }
-
-    public function destroyCallout(Request $request, SiteMap $siteMap, SiteMapLogisticsCallout $logisticsCallout): JsonResponse
-    {
-        $this->authorize('update', $siteMap);
-
-        try {
-            $this->logisticsService->deleteCallout($siteMap, $logisticsCallout, $request->user()?->id);
 
             return response()->json(['success' => true]);
         } catch (DomainException $e) {

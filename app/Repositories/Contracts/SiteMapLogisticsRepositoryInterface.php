@@ -3,7 +3,6 @@
 namespace App\Repositories\Contracts;
 
 use App\Models\SiteMap;
-use App\Models\SiteMapLogisticsCallout;
 use App\Models\SiteMapLogisticsPoint;
 use App\Models\SiteMapLogisticsRoute;
 use Illuminate\Database\Eloquent\Collection;
@@ -45,21 +44,6 @@ interface SiteMapLogisticsRepositoryInterface
     public function savePoint(SiteMapLogisticsPoint $point): SiteMapLogisticsPoint;
 
     public function deletePoint(SiteMapLogisticsPoint $point): bool;
-
-    /**
-     * @return Collection<int, SiteMapLogisticsCallout>
-     */
-    public function getCallouts(SiteMap $siteMap): Collection;
-
-    public function findCallout(SiteMap $siteMap, int $id): ?SiteMapLogisticsCallout;
-
-    public function saveCallout(SiteMapLogisticsCallout $callout): SiteMapLogisticsCallout;
-
-    public function deleteCallout(SiteMapLogisticsCallout $callout): bool;
-
-    public function syncCalloutAnchorsForPoint(SiteMapLogisticsPoint $point): void;
-
-    public function syncCalloutAnchorsForRoute(SiteMapLogisticsRoute $route): void;
 
     public function clearAll(SiteMap $siteMap): void;
 }

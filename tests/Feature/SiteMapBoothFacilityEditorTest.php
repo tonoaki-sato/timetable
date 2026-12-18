@@ -8,9 +8,12 @@ use App\Enums\ParticipationDay;
 use App\Enums\SiteMapShape;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
+use App\Models\ConeMapCone;
+use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
+use App\Models\SiteMapCallout;
 use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
 use App\Models\User;
@@ -366,5 +369,244 @@ class SiteMapBoothFacilityEditorTest extends TestCase
             ->assertOk()
             ->assertJsonPath('placement.color_override', null)
             ->assertJsonPath('placement.color_theme', 'black');
+    }
+
+    public function test_booth_editor_renders_callout_and_note_controls_with_strict_csp(): void
+    {
+        $master = BoothFacilityMaster::create([
+            'festival_edition_id' => $this->edition->id,
+            'area_id' => $this->area->id,
+            'name' => 'ブース注記テスト店舗',
+            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
+            'participation_days' => ParticipationDay::Both->value,
+            'booth_type' => BoothType::Tent->value,
+        ]);
+        $placement = SiteMapPlacement::create([
+            'site_map_id' => $this->siteMap->id,
+            'booth_facility_master_id' => $master->id,
+            'shape' => SiteMapShape::BoothStandard->value,
+            'pos_x' => 260.0,
+            'pos_y' => 180.0,
+            'width' => 42.0,
+            'height' => 28.0,
+        ]);
+
+        SiteMapCallout::create([
+            'site_map_id' => $this->siteMap->id,
+            'target_placement_id' => $placement->id,
+            'show_leader' => true,
+            'anchor_x' => 260.0,
+            'anchor_y' => 180.0,
+            'box_x' => 300.0,
+            'box_y' => 130.0,
+            'title' => 'ブース注意',
+            'body' => '火気厳禁確認',
+            'color_theme' => 'red',
+        ]);
+        SiteMapCallout::create([
+            'site_map_id' => $this->siteMap->id,
+            'show_leader' => false,
+            'anchor_x' => 180.0,
+            'anchor_y' => 120.0,
+            'box_x' => 140.0,
+            'box_y' => 95.0,
+            'title' => '会場全体メモ',
+            'body' => '導線幅2.5m確保',
+            'color_theme' => 'slate',
+        ]);
+
+        $res = $this->actingAs($this->operator)->get(route('site-maps.editor', $this->siteMap));
+        $res->assertOk()
+            ->assertSee('id="btn-booth-mode-callout"', false)
+            ->assertSee('id="btn-booth-mode-note"', false)
+            ->assertSee('id="tab-btn-booth-callouts"', false)
+            ->assertSee('id="btn-booth-add-callout"', false)
+            ->assertSee('id="inspector-callout"', false)
+            ->assertSee('id="btn-callout-type-leader"', false)
+            ->assertSee('id="btn-callout-type-note"', false)
+            ->assertSee('id="btn-callout-delete"', false)
+            ->assertSee('id="editor-mode-banner"', false);
+
+        $html = (string) $res->getContent();
+        $this->assertMatchesRegularExpression('/site-map-editor(?:-[a-zA-Z0-9_-]+)?\.js/', $html);
+        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*(?:\bsrc=|\bnonce=))[^>]*>/i', $html);
+        $this->assertDoesNotMatchRegularExpression('/\son[a-z]+=/i', $html);
+        $this->assertDoesNotMatchRegularExpression('/\sstyle=/i', $html);
+    }
+
+    public function test_booth_callouts_and_standalone_notes_crud_placement_sync_preview_pdf_clear_and_copy(): void
+    {
+        $master = BoothFacilityMaster::create([
+            'festival_edition_id' => $this->edition->id,
+            'area_id' => $this->area->id,
+            'name' => 'A-01 ブース',
+            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
+            'participation_days' => ParticipationDay::Both->value,
+            'booth_type' => BoothType::Tent->value,
+        ]);
+        $placement = SiteMapPlacement::create([
+            'site_map_id' => $this->siteMap->id,
+            'booth_facility_master_id' => $master->id,
+            'code' => 'A-01',
+            'shape' => SiteMapShape::BoothStandard->value,
+            'pos_x' => 200.0,
+            'pos_y' => 200.0,
+            'width' => 40.0,
+            'height' => 28.0,
+        ]);
+
+        // 1. ブース配置に紐づく吹き出し作成
+        $calloutRes = $this->actingAs($this->operator)
+            ->postJson(route('site-maps.callouts.store', $this->siteMap), [
+                'show_leader' => true,
+                'target_placement_id' => $placement->id,
+                'anchor_x' => 200.0,
+                'anchor_y' => 200.0,
+                'box_x' => 250.0,
+                'box_y' => 150.0,
+                'title' => '電源注意',
+                'body' => '1500W上限',
+                'color_theme' => 'amber',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('callout.show_leader', true)
+            ->assertJsonPath('callout.target_placement_id', $placement->id);
+        $calloutId = (int) $calloutRes->json('callout.id');
+
+        // 2. 独立メモ作成
+        $noteRes = $this->actingAs($this->operator)
+            ->postJson(route('site-maps.callouts.store', $this->siteMap), [
+                'show_leader' => false,
+                'anchor_x' => 120.0,
+                'anchor_y' => 90.0,
+                'box_x' => 90.0,
+                'box_y' => 70.0,
+                'title' => '独立メモ',
+                'body' => '救急車進入ルート',
+                'color_theme' => 'slate',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('callout.show_leader', false)
+            ->assertJsonPath('callout.target_placement_id', null);
+        $noteId = (int) $noteRes->json('callout.id');
+
+        // 3. 対象ブースを単体移動 → 吹き出しアンカーが追従し callouts が返却される
+        $this->actingAs($this->operator)
+            ->putJson(route('site-maps.booth-placements.update', [$this->siteMap, $placement]), [
+                'pos_x' => 260.0,
+                'pos_y' => 240.0,
+            ])
+            ->assertOk()
+            ->assertJsonCount(2, 'callouts');
+
+        $this->assertDatabaseHas('site_map_callouts', [
+            'id' => $calloutId,
+            'anchor_x' => 280.0,
+            'anchor_y' => 254.0,
+        ]);
+
+        // 4. 対象ブースを一括移動 → 吹き出しアンカーがさらに追従し callouts が返却される
+        $this->actingAs($this->operator)
+            ->putJson(route('site-maps.booth-placements.bulk-update', $this->siteMap), [
+                'items' => [
+                    ['id' => $placement->id, 'pos_x' => 310.0, 'pos_y' => 290.0],
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonCount(2, 'callouts');
+
+        $this->assertDatabaseHas('site_map_callouts', [
+            'id' => $calloutId,
+            'anchor_x' => 330.0,
+            'anchor_y' => 304.0,
+        ]);
+
+        // 5. 種別不一致のターゲット指定（target_cone_id）は 422 拒否
+        $coneMap = SiteMap::factory()->cone()->create([
+            'festival_edition_id' => $this->edition->id,
+            'site_base_map_id' => $this->baseMap->id,
+        ]);
+        $coneEq = Equipment::factory()->committee()->create([
+            'code' => Equipment::CODE_SAFETY_CONE,
+            'name' => 'カラーコーン',
+        ]);
+        $cone = ConeMapCone::create([
+            'site_map_id' => $coneMap->id,
+            'equipment_id' => $coneEq->id,
+            'pos_x' => 100.0,
+            'pos_y' => 100.0,
+        ]);
+        $this->actingAs($this->operator)
+            ->postJson(route('site-maps.callouts.store', $this->siteMap), [
+                'show_leader' => true,
+                'target_cone_id' => $cone->id,
+                'anchor_x' => 100.0,
+                'anchor_y' => 100.0,
+                'box_x' => 140.0,
+                'box_y' => 80.0,
+                'body' => '不正ターゲット',
+            ])
+            ->assertStatus(422);
+
+        // 6. 一覧プレビューAPIに data.callouts と data.summary.callouts_count が含まれること
+        $this->actingAs($this->operator)
+            ->getJson(route('site-maps.preview-data', $this->siteMap))
+            ->assertOk()
+            ->assertJsonPath('data.summary.callouts_count', 2)
+            ->assertJsonCount(2, 'data.callouts');
+
+        // 7. A3 PDF 出力（吹き出し＋独立メモの両方を含む状態）
+        $pdfRes = $this->actingAs($this->operator)->get(route('site-maps.pdf', $this->siteMap));
+        $pdfRes->assertOk();
+        $pdfRes->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', (string) $pdfRes->getContent());
+
+        // 8. 開催回コピー（copy-from）で対象配置の ID 付け替えと独立メモ複製が行われること
+        $this->actingAs($this->operator)
+            ->post(route('booth-facility-masters.copy-from'), [
+                'source_festival_edition_id' => $this->edition->id,
+                'target_festival_edition_id' => $this->otherEdition->id,
+                'overwrite' => false,
+                'copy_map_placements' => true,
+            ])
+            ->assertRedirect();
+
+        $copiedMap = SiteMap::query()
+            ->where('festival_edition_id', $this->otherEdition->id)
+            ->where('map_type', 'booth_facility')
+            ->firstOrFail();
+        $copiedPlacement = SiteMapPlacement::query()
+            ->where('site_map_id', $copiedMap->id)
+            ->firstOrFail();
+
+        $this->assertDatabaseHas('site_map_callouts', [
+            'site_map_id' => $copiedMap->id,
+            'target_placement_id' => $copiedPlacement->id,
+            'show_leader' => true,
+            'body' => '1500W上限',
+        ]);
+        $this->assertDatabaseHas('site_map_callouts', [
+            'site_map_id' => $copiedMap->id,
+            'target_placement_id' => null,
+            'show_leader' => false,
+            'body' => '救急車進入ルート',
+        ]);
+
+        // 9. 吹き出しから独立メモへ切替 → target_placement_id がクリアされる
+        $this->actingAs($this->operator)
+            ->putJson(route('site-maps.callouts.update', [$this->siteMap, $calloutId]), [
+                'show_leader' => false,
+            ])
+            ->assertOk()
+            ->assertJsonPath('callout.show_leader', false)
+            ->assertJsonPath('callout.target_placement_id', null);
+
+        // 10. 図面一括クリアで吹き出し・独立メモも削除される
+        $this->actingAs($this->operator)
+            ->postJson(route('site-maps.booth-placements.clear', $this->siteMap))
+            ->assertOk();
+
+        $this->assertDatabaseMissing('site_map_callouts', ['id' => $calloutId]);
+        $this->assertDatabaseMissing('site_map_callouts', ['id' => $noteId]);
     }
 }

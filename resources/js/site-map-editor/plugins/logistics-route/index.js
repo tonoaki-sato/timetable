@@ -74,15 +74,6 @@ export function initLogisticsRoutePlugin(appEl) {
         btnPointDelete: document.getElementById('btn-logistics-point-delete'),
 
         inspCalloutForm: document.getElementById('logistics-insp-callout-form'),
-        inspCalloutTitle: document.getElementById('insp-logistics-callout-title'),
-        inspCalloutBody: document.getElementById('insp-logistics-callout-body'),
-        inspCalloutColorBtns: document.querySelectorAll('.insp-logistics-callout-color-btn'),
-        inspCalloutFontSize: document.getElementById('insp-logistics-callout-font-size'),
-        inspCalloutWidth: document.getElementById('insp-logistics-callout-width'),
-        inspCalloutHeight: document.getElementById('insp-logistics-callout-height'),
-        inspCalloutTargetWrap: document.getElementById('insp-logistics-callout-target-wrap'),
-        btnCalloutUnlink: document.getElementById('btn-logistics-callout-unlink'),
-        btnCalloutDelete: document.getElementById('btn-logistics-callout-delete'),
     };
 
     const state = {
@@ -135,6 +126,12 @@ export function initLogisticsRoutePlugin(appEl) {
         onPointMouseDown: (e, pt) => deps.interactions.onPointMouseDown(e, pt),
         onCalloutMouseDown: (e, c) => deps.interactions.onCalloutMouseDown(e, c),
         onCalloutAnchorMouseDown: (e, c) => deps.interactions.onCalloutAnchorMouseDown(e, c),
+        onCalloutResizeMouseDown: (e, c) => deps.interactions.onCalloutResizeMouseDown(e, c),
+        onCalloutDblClick: (e, c) => {
+            e.stopPropagation();
+            if (ctx.state.spacePressed) return;
+            deps.inspector.openInlineCalloutEditor(c);
+        },
     });
 
     deps.inspector.bindInspectorEvents();

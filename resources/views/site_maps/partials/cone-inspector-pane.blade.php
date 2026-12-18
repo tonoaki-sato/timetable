@@ -34,7 +34,7 @@
                 <span id="sum-barricades-resin-pipe" class="font-bold font-mono text-emerald-700">0台</span>
             </div>
             <div class="flex justify-between items-baseline text-slate-700 pt-0.5 border-t border-slate-200/70">
-                <span>💬 注意事項 (吹き出し):</span>
+                <span>💬 吹き出し・メモ:</span>
                 <span id="sum-callouts-count" class="font-bold font-mono text-slate-900">0件</span>
             </div>
         </div>
@@ -182,64 +182,8 @@
         </button>
     </div>
 
-    <div id="cone-insp-callout-form" class="hidden space-y-3 text-xs">
-        <div class="p-2 bg-amber-50/70 border border-amber-200 rounded-lg">
-            <div class="font-bold text-slate-800">💬 吹き出し（注意事項）</div>
-            <div class="text-[10px] text-slate-500">枠と引出線先端(●)を独立ドラッグ可能</div>
-        </div>
-
-        <div>
-            <label for="insp-callout-title" class="block text-[11px] font-bold text-slate-700 mb-1">見出し（任意）</label>
-            <input type="text" id="insp-callout-title" maxlength="100" placeholder="例: 通行止め解除時注意"
-                class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg">
-        </div>
-
-        <div>
-            <label for="insp-callout-body" class="block text-[11px] font-bold text-slate-700 mb-1">注意事項本文（改行可）</label>
-            <textarea id="insp-callout-body" rows="3"
-                class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg"></textarea>
-        </div>
-
-        <div>
-            <span class="block text-[11px] font-bold text-slate-700 mb-1">配色テーマ</span>
-            <div class="grid grid-cols-2 gap-1.5">
-                @foreach(\App\Enums\ConeCalloutColor::cases() as $cTheme)
-                    <button type="button"
-                        data-insp-callout-color="{{ $cTheme->value }}"
-                        class="insp-callout-color-btn py-1 px-2 rounded-lg text-[11px] font-bold border cursor-pointer {{ match($cTheme) {
-                            \App\Enums\ConeCalloutColor::Amber => 'bg-amber-50 text-amber-800 border-amber-400',
-                            \App\Enums\ConeCalloutColor::Red => 'bg-red-50 text-red-800 border-red-400',
-                            \App\Enums\ConeCalloutColor::Blue => 'bg-blue-50 text-blue-800 border-blue-400',
-                            \App\Enums\ConeCalloutColor::Slate => 'bg-slate-100 text-slate-800 border-slate-400',
-                        } }}">
-                        {{ $cTheme->label() }}
-                    </button>
-                @endforeach
-            </div>
-        </div>
-
-        <div class="grid grid-cols-3 gap-1.5">
-            <div>
-                <label for="insp-callout-font-size" class="block text-[10px] font-bold text-slate-700 mb-0.5">文字pt</label>
-                <input type="number" id="insp-callout-font-size" step="0.5" min="3" max="24" placeholder="自動"
-                    class="w-full px-1.5 py-1 text-xs bg-slate-50 border border-slate-300 rounded-lg">
-            </div>
-            <div>
-                <label for="insp-callout-width" class="block text-[10px] font-bold text-slate-700 mb-0.5">幅(pt)</label>
-                <input type="number" id="insp-callout-width" step="2" min="20" max="300"
-                    class="w-full px-1.5 py-1 text-xs font-mono bg-slate-50 border border-slate-300 rounded-lg">
-            </div>
-            <div>
-                <label for="insp-callout-height" class="block text-[10px] font-bold text-slate-700 mb-0.5">高さ(pt)</label>
-                <input type="number" id="insp-callout-height" step="2" min="12" max="200"
-                    class="w-full px-1.5 py-1 text-xs font-mono bg-slate-50 border border-slate-300 rounded-lg">
-            </div>
-        </div>
-
-        <div id="insp-callout-target-wrap" class="hidden p-2 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between text-[11px]">
-            <span id="insp-callout-target-label" class="text-slate-700 font-bold truncate">対象へ追従中</span>
-            <button type="button" id="btn-callout-unlink" class="text-red-600 hover:underline font-bold cursor-pointer shrink-0">紐づけ解除</button>
-        </div>
+    <div id="cone-insp-callout-form" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden text-xs -mx-3 -mb-3">
+        @include('site_maps.partials.callout-inspector-form')
     </div>
 
     <div id="cone-insp-multi-panel" class="hidden space-y-3 text-xs">

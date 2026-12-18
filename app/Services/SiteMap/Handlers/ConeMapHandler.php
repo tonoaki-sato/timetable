@@ -9,16 +9,18 @@ use App\Enums\ConeColor;
 use App\Enums\SiteMapType;
 use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
-use App\Models\ConeMapCallout;
 use App\Models\ConeMapCone;
 use App\Models\SiteMap;
+use App\Models\SiteMapCallout;
 use App\Models\SiteMapPlacement;
 use App\Repositories\Contracts\ConeMapRepositoryInterface;
+use App\Repositories\Contracts\SiteMapCalloutRepositoryInterface;
 use App\Repositories\Contracts\SiteMapPlacementRepositoryInterface;
 use App\Repositories\Contracts\SiteMapRepositoryInterface;
 use App\Services\SiteMap\ConeMapEquipmentPaletteResolver;
 use App\Services\SiteMap\ConeMapEquipmentSyncService;
 use App\Services\SiteMap\Contracts\SiteMapTypeHandlerInterface;
+use App\Services\SiteMapPdf\CalloutSymbolRenderer;
 use App\Services\SiteMapPdf\ConeMapSymbolRenderer;
 use Dompdf\Adapter\CPDF;
 use Illuminate\Database\Eloquent\Collection;
@@ -28,11 +30,13 @@ class ConeMapHandler implements SiteMapTypeHandlerInterface
 {
     public function __construct(
         protected ConeMapRepositoryInterface $coneRepository,
+        protected SiteMapCalloutRepositoryInterface $calloutRepository,
         protected SiteMapRepositoryInterface $siteMapRepository,
         protected SiteMapPlacementRepositoryInterface $placementRepository,
         protected ConeMapEquipmentPaletteResolver $paletteResolver,
         protected ConeMapEquipmentSyncService $equipmentSyncService,
         protected ConeMapSymbolRenderer $symbolRenderer,
+        protected CalloutSymbolRenderer $calloutSymbolRenderer,
     ) {}
 
     #[Override]
@@ -45,7 +49,7 @@ class ConeMapHandler implements SiteMapTypeHandlerInterface
      * @param  Collection<int, ConeMapCone>  $cones
      * @param  Collection<int, ConeMapBar>  $bars
      * @param  Collection<int, ConeMapBarricade>  $barricades
-     * @param  Collection<int, ConeMapCallout>  $callouts
+     * @param  Collection<int, SiteMapCallout>  $callouts
      */
     public function buildSummary(
         Collection $cones,
@@ -172,7 +176,7 @@ class ConeMapHandler implements SiteMapTypeHandlerInterface
         $cones = $this->coneRepository->getCones($siteMap);
         $bars = $this->coneRepository->getBars($siteMap);
         $barricades = $this->coneRepository->getBarricades($siteMap);
-        $callouts = $this->coneRepository->getCallouts($siteMap);
+        $callouts = $this->calloutRepository->listForSiteMap($siteMap);
         $boothPlacements = $this->getReferenceBoothPlacements($siteMap);
         $summary = $this->buildSummary($cones, $bars, $barricades, $callouts);
         $palette = $edition !== null ? $this->paletteResolver->buildPaletteMetadata($edition) : [];
@@ -181,7 +185,7 @@ class ConeMapHandler implements SiteMapTypeHandlerInterface
             'cones' => $cones->values()->all(),
             'bars' => $bars->values()->all(),
             'barricades' => $barricades->values()->all(),
-            'callouts' => $callouts->values()->all(),
+            'callouts' => $callouts->map(static fn (SiteMapCallout $c): array => $c->presenter()->toApiArray())->values()->all(),
             'booth_placements' => $boothPlacements->map(static fn (SiteMapPlacement $p): array => [
                 'id' => $p->id,
                 'pos_x' => (float) $p->pos_x,
@@ -206,8 +210,8 @@ class ConeMapHandler implements SiteMapTypeHandlerInterface
                 'barricades_store' => route('site-maps.cone-barricades.store', $siteMap),
                 'barricades_bulk' => route('site-maps.cone-barricades.bulk-update', $siteMap),
                 'barricades_base' => url('/site-maps/'.$siteMap->id.'/cone-barricades'),
-                'callouts_store' => route('site-maps.cone-callouts.store', $siteMap),
-                'callouts_base' => url('/site-maps/'.$siteMap->id.'/cone-callouts'),
+                'callouts_store' => route('site-maps.callouts.store', $siteMap),
+                'callouts_base' => url('/site-maps/'.$siteMap->id.'/callouts'),
             ],
         ];
     }
@@ -219,14 +223,14 @@ class ConeMapHandler implements SiteMapTypeHandlerInterface
         $cones = $this->coneRepository->getCones($siteMap);
         $bars = $this->coneRepository->getBars($siteMap);
         $barricades = $this->coneRepository->getBarricades($siteMap);
-        $callouts = $this->coneRepository->getCallouts($siteMap);
+        $callouts = $this->calloutRepository->listForSiteMap($siteMap);
         $summary = $this->buildSummary($cones, $bars, $barricades, $callouts);
 
         return [
             'cones' => $cones->values()->all(),
             'bars' => $bars->values()->all(),
             'barricades' => $barricades->values()->all(),
-            'callouts' => $callouts->values()->all(),
+            'callouts' => $callouts->map(static fn (SiteMapCallout $c): array => $c->presenter()->toApiArray())->values()->all(),
             'summary' => $summary->toArray(),
         ];
     }
@@ -244,7 +248,7 @@ class ConeMapHandler implements SiteMapTypeHandlerInterface
         $cones = $this->coneRepository->getCones($siteMap);
         $bars = $this->coneRepository->getBars($siteMap);
         $barricades = $this->coneRepository->getBarricades($siteMap);
-        $callouts = $this->coneRepository->getCallouts($siteMap);
+        $callouts = $this->calloutRepository->listForSiteMap($siteMap);
         $summary = $this->buildSummary($cones, $bars, $barricades, $callouts);
 
         if ($showBooths) {
@@ -272,7 +276,7 @@ class ConeMapHandler implements SiteMapTypeHandlerInterface
         }
 
         foreach ($callouts as $callout) {
-            $this->symbolRenderer->drawCallout($canvas, $font, $callout);
+            $this->calloutSymbolRenderer->drawCallout($canvas, $font, $callout);
         }
 
         $this->symbolRenderer->drawLegendBox($canvas, $font, $siteMap, $summary, $enhanced);

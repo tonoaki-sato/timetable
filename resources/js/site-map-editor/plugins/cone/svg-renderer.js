@@ -1,13 +1,6 @@
-import {
-    BARRICADE_SPECS,
-    BAR_SPEC,
-    BAR_STYLES,
-    CAD_FONT_FAMILY,
-    CALLOUT_COLORS,
-    CONE_COLORS,
-    CONE_SPEC,
-} from './constants.js';
+import { BARRICADE_SPECS, BAR_SPEC, BAR_STYLES, CAD_FONT_FAMILY, CONE_COLORS, CONE_SPEC } from './constants.js';
 import { selectionKey } from './context.js';
+import { populateCalloutGroup as sharedPopulateCalloutGroup } from '../../shared/callout-renderer.js';
 import { getSvgCoords } from '../../../shared/svg-map-viewport.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -539,188 +532,10 @@ function populateConeGroup(ctx, g, cone) {
     }
 }
 
-function wrapSvgLines(text, maxWidthPx, fontSizePx) {
-    const rawLines = String(text || '').split('\n');
-    const result = [];
-    const approxCharW = fontSizePx * 0.92;
-    const maxChars = Math.max(4, Math.floor(maxWidthPx / approxCharW));
-
-    rawLines.forEach((raw) => {
-        if (!raw) {
-            result.push('');
-            return;
-        }
-        let buf = '';
-        for (const ch of raw) {
-            buf += ch;
-            if (buf.length >= maxChars) {
-                result.push(buf);
-                buf = '';
-            }
-        }
-        if (buf) result.push(buf);
-    });
-    return result;
-}
-
-function populateCalloutGroup(ctx, g, callout, hooks) {
-    while (g.firstChild) g.removeChild(g.firstChild);
-
-    const theme = CALLOUT_COLORS[callout.color_theme] || CALLOUT_COLORS.amber;
-    const ax = parseFloat(callout.anchor_x) || 0;
-    const ay = parseFloat(callout.anchor_y) || 0;
-    const bx = parseFloat(callout.box_x) || 0;
-    const by = parseFloat(callout.box_y) || 0;
-    const bw = Math.max(20, parseFloat(callout.box_width) || 76);
-    const bh = Math.max(12, parseFloat(callout.box_height) || 28);
+function renderConeCalloutGroup(ctx, g, callout) {
     const isSelected = ctx.state.selectedItems.has(selectionKey('callout', callout.id));
-
-    const edgeX = Math.max(bx, Math.min(ax, bx + bw));
-    const edgeY = Math.max(by, Math.min(ay, by + bh));
-
-    // 引出線（白フチ＋カラー線）
-    g.appendChild(
-        createSvgEl('line', {
-            x1: ax,
-            y1: ay,
-            x2: edgeX,
-            y2: edgeY,
-            stroke: '#ffffff',
-            'stroke-width': '2.0',
-            'pointer-events': 'none',
-        }),
-    );
-    g.appendChild(
-        createSvgEl('line', {
-            x1: ax,
-            y1: ay,
-            x2: edgeX,
-            y2: edgeY,
-            stroke: theme.border,
-            'stroke-width': '0.95',
-            'pointer-events': 'none',
-        }),
-    );
-
-    // 吹き出しボックス本体
-    g.appendChild(
-        createSvgEl('rect', {
-            x: bx,
-            y: by,
-            width: bw,
-            height: bh,
-            rx: '2',
-            fill: theme.bg,
-            stroke: isSelected ? '#2563eb' : theme.border,
-            'stroke-width': isSelected ? '1.1' : '0.85',
-        }),
-    );
-
-    // 左アクセントバー
-    g.appendChild(
-        createSvgEl('rect', {
-            x: bx,
-            y: by,
-            width: '2.2',
-            height: bh,
-            rx: '0.8',
-            fill: theme.border,
-            'pointer-events': 'none',
-        }),
-    );
-
-    // テキスト描画（白ハロー付き）
-    const fs = callout.font_size ? parseFloat(callout.font_size) : 5.4;
-    const lh = fs * 1.25;
-    let curY = by + 2.2 + fs * 0.85;
-    const textX = bx + 4.5;
-    const maxTextW = Math.max(12, bw - 7.5);
-
-    if (callout.title && callout.title.trim()) {
-        const titleLines = wrapSvgLines(callout.title.trim(), maxTextW, fs);
-        titleLines.forEach((line) => {
-            if (curY > by + bh - 1.5) return;
-            const t = createSvgEl('text', {
-                x: textX,
-                y: curY,
-                'font-family': CAD_FONT_FAMILY,
-                'font-size': `${fs}px`,
-                'font-weight': 'bold',
-                'text-rendering': 'geometricPrecision',
-                'paint-order': 'stroke fill',
-                stroke: '#ffffff',
-                'stroke-width': '0.7',
-                'stroke-linejoin': 'round',
-                fill: theme.border,
-                'pointer-events': 'none',
-            });
-            t.textContent = line;
-            g.appendChild(t);
-            curY += lh;
-        });
-    }
-
-    const bodyLines = wrapSvgLines(callout.body || '', maxTextW, fs * 0.94);
-    bodyLines.forEach((line) => {
-        if (curY > by + bh - 1.5) return;
-        const t = createSvgEl('text', {
-            x: textX,
-            y: curY,
-            'font-family': CAD_FONT_FAMILY,
-            'font-size': `${(fs * 0.94).toFixed(2)}px`,
-            'font-weight': '600',
-            'text-rendering': 'geometricPrecision',
-            'paint-order': 'stroke fill',
-            stroke: '#ffffff',
-            'stroke-width': '0.6',
-            'stroke-linejoin': 'round',
-            fill: theme.text,
-            'pointer-events': 'none',
-        });
-        t.textContent = line;
-        g.appendChild(t);
-        curY += lh * 0.95;
-    });
-
-    // 引出線先端アンカー（独立ドラッグ可能）
-    const anchorCircle = createSvgEl('circle', {
-        cx: ax,
-        cy: ay,
-        r: isSelected ? '2.4' : '1.9',
-        fill: theme.border,
-        stroke: '#ffffff',
-        'stroke-width': '0.7',
-    });
-    anchorCircle.style.cursor = 'crosshair';
-    anchorCircle.addEventListener('mousedown', (e) => {
-        if (e.button !== 0 || ctx.state.toolMode !== 'select' || ctx.state.spacePressed) return;
-        e.stopPropagation();
-        hooks.onCalloutAnchorMouseDown(e, callout);
-    });
-    g.appendChild(anchorCircle);
-
-    // 選択時リサイズハンドル
-    if (isSelected && ctx.state.selectedItems.size === 1) {
-        const resizeHandle = createSvgEl('circle', {
-            cx: bx + bw,
-            cy: by + bh,
-            r: '2.0',
-            fill: '#ffffff',
-            stroke: '#2563eb',
-            'stroke-width': '0.75',
-        });
-        resizeHandle.style.cursor = 'nwse-resize';
-        resizeHandle.addEventListener('mousedown', (e) => {
-            if (e.button !== 0 || ctx.state.toolMode !== 'select' || ctx.state.spacePressed) return;
-            e.stopPropagation();
-            const sc = getSvgCoords(ctx, e.clientX, e.clientY);
-            ctx.state.calloutResizeId = callout.id;
-            ctx.state.calloutResizeStartSvgX = sc.x;
-            ctx.state.calloutResizeStartSvgY = sc.y;
-            ctx.state.calloutResizeOrig = { bw, bh };
-        });
-        g.appendChild(resizeHandle);
-    }
+    const showHandles = isSelected && ctx.state.selectedItems.size === 1;
+    sharedPopulateCalloutGroup(g, callout, isSelected, { showHandles, interactive: true });
 }
 
 export function createConeMapRenderer(ctx, hooks) {
@@ -742,7 +557,7 @@ export function createConeMapRenderer(ctx, hooks) {
             if (kind === 'bar') populateBarGroup(ctx, g, item);
             else if (kind === 'barricade') populateBarricadeGroup(ctx, g, item);
             else if (kind === 'cone') populateConeGroup(ctx, g, item);
-            else populateCalloutGroup(ctx, g, item, hooks);
+            else renderConeCalloutGroup(ctx, g, item);
         };
 
         if (g) {
@@ -771,7 +586,32 @@ export function createConeMapRenderer(ctx, hooks) {
         });
         populate();
 
-        g.addEventListener('mousedown', (e) => hooks.onNodeMouseDown(e, kind, resolveCurrent()));
+        if (kind === 'callout') {
+            g.addEventListener('mousedown', (e) => {
+                const role = e.target?.closest?.('[data-callout-role]')?.dataset?.calloutRole;
+                const current = resolveCurrent();
+                if (role === 'anchor') {
+                    if (e.button !== 0 || ctx.state.toolMode !== 'select' || ctx.state.spacePressed) return;
+                    e.stopPropagation();
+                    hooks.onCalloutAnchorMouseDown(e, current);
+                } else if (role === 'resize') {
+                    if (e.button !== 0 || ctx.state.toolMode !== 'select' || ctx.state.spacePressed) return;
+                    e.stopPropagation();
+                    const sc = getSvgCoords(ctx, e.clientX, e.clientY);
+                    ctx.state.calloutResizeId = current.id;
+                    ctx.state.calloutResizeStartSvgX = sc.x;
+                    ctx.state.calloutResizeStartSvgY = sc.y;
+                    ctx.state.calloutResizeOrig = {
+                        bw: Math.max(20, parseFloat(current.box_width) || 76),
+                        bh: Math.max(12, parseFloat(current.box_height) || 28),
+                    };
+                } else {
+                    hooks.onNodeMouseDown(e, 'callout', current);
+                }
+            });
+        } else {
+            g.addEventListener('mousedown', (e) => hooks.onNodeMouseDown(e, kind, resolveCurrent()));
+        }
         g.addEventListener('dblclick', (e) => hooks.onNodeDblClick(e, kind, resolveCurrent()));
         g.addEventListener('mouseenter', (e) => hooks.onNodeMouseEnter(e, kind, resolveCurrent()));
         g.addEventListener('mousemove', (e) => hooks.onNodeMouseMove(e));

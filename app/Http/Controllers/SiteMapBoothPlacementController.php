@@ -60,6 +60,7 @@ class SiteMapBoothPlacementController extends Controller
             return response()->json([
                 'success' => true,
                 'placement' => $updated->presenter()->toApiArray(),
+                'callouts' => $this->placementService->getSerializedCallouts($siteMap),
             ]);
         } catch (DomainException $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
@@ -76,6 +77,7 @@ class SiteMapBoothPlacementController extends Controller
             return response()->json([
                 'success' => true,
                 'updated_count' => $updated->count(),
+                'callouts' => $this->placementService->getSerializedCallouts($siteMap),
             ]);
         } catch (DomainException $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);

@@ -1,5 +1,7 @@
 import { CAD_FONT_FAMILY } from '../../../shared/svg-map-viewport.js';
+import { populateCalloutGroup } from '../../shared/callout-renderer.js';
 import { COLOR_MAP, resolvePlacementColor } from './constants.js';
+import { itemKey } from './context.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -84,17 +86,27 @@ export function ensureLayers(ctx) {
         facilities = createSvgEl('g', { id: 'layer-facilities' });
         svg.appendChild(facilities);
     }
+    let callouts = svg.querySelector('#layer-callouts');
+    if (!callouts) {
+        callouts = createSvgEl('g', { id: 'layer-callouts' });
+        svg.appendChild(callouts);
+    }
     let overlays = svg.querySelector('#layer-overlays');
     if (!overlays) {
         overlays = createSvgEl('g', { id: 'layer-overlays' });
         svg.appendChild(overlays);
     }
-    return { svg, hygiene, areas, booths, facilities, overlays };
+    return { svg, hygiene, areas, booths, facilities, callouts, overlays };
 }
 
 export function findPlacementNodeElement(ctx, id) {
     const svg = ctx.dom.svgContainer.querySelector('svg');
     return svg ? svg.querySelector(`g.site-map-node[data-placement-id="${id}"]`) : null;
+}
+
+export function findCalloutNodeElement(ctx, id) {
+    const svg = ctx.dom.svgContainer.querySelector('svg');
+    return svg ? svg.querySelector(`g.booth-callout-node[data-callout-id="${id}"]`) : null;
 }
 
 function buildDiagonalHatchPath(x, y, w, h, step) {
@@ -289,7 +301,7 @@ export function populatePlacementSvgGroup(ctx, g, placement) {
     const rot = parseInt(placement.rotation, 10) || 0;
     const shape = placement.shape;
     const col = resolvePlacementColor(placement.color_theme);
-    const isSelected = ctx.state.selectedIds.has(placement.id);
+    const isSelected = ctx.state.selectedItems.has(itemKey('placement', placement.id));
 
     if (rot !== 0) {
         g.setAttribute('transform', `rotate(${rot} ${x + w / 2} ${y + h / 2})`);
@@ -445,18 +457,62 @@ export function createSvgRenderer(ctx, hooks) {
         targetLayer.appendChild(g);
     }
 
+    function renderCalloutNode(callout) {
+        const layers = ensureLayers(ctx);
+        if (!layers) return;
+
+        const isSelected = ctx.state.selectedItems.has(itemKey('callout', callout.id));
+        const showHandles = isSelected && ctx.state.selectedItems.size === 1;
+        const existing = findCalloutNodeElement(ctx, callout.id);
+        if (existing) {
+            if (existing.parentNode !== layers.callouts) layers.callouts.appendChild(existing);
+            populateCalloutGroup(existing, callout, isSelected, { showHandles, interactive: true });
+            return;
+        }
+
+        const cid = callout.id;
+        const resolveCurrent = () => ctx.state.callouts.find((c) => c.id === cid) || callout;
+
+        const g = createSvgEl('g', {
+            class: 'booth-callout-node cursor-pointer select-none',
+            'data-callout-id': cid,
+        });
+        populateCalloutGroup(g, callout, isSelected, { showHandles, interactive: true });
+
+        g.addEventListener('mousedown', (e) => {
+            const role = e.target?.closest?.('[data-callout-role]')?.dataset?.calloutRole;
+            const current = resolveCurrent();
+            if (role === 'anchor') {
+                hooks.onCalloutAnchorMouseDown?.(e, current);
+            } else if (role === 'resize') {
+                hooks.onCalloutResizeMouseDown?.(e, current);
+            } else {
+                hooks.onCalloutMouseDown?.(e, current);
+            }
+        });
+        g.addEventListener('dblclick', (e) => hooks.onCalloutDblClick?.(e, resolveCurrent()));
+        g.addEventListener('mouseenter', (e) => hooks.onCalloutMouseEnter?.(e, resolveCurrent()));
+        g.addEventListener('mousemove', (e) => hooks.onNodeMouseMove(e));
+        g.addEventListener('mouseleave', () => hooks.onNodeMouseLeave());
+
+        layers.callouts.appendChild(g);
+    }
+
     function renderAllPlacements() {
         const layers = ensureLayers(ctx);
         if (!layers) return;
         layers.areas.replaceChildren();
         layers.booths.replaceChildren();
         layers.facilities.replaceChildren();
+        layers.callouts.replaceChildren();
         ctx.state.placements.forEach((p) => renderPlacementNode(p));
+        ctx.state.callouts.forEach((c) => renderCalloutNode(c));
         hooks.onAfterRenderAll();
     }
 
     return {
         renderPlacementNode,
+        renderCalloutNode,
         renderAllPlacements,
     };
 }

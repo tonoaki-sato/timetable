@@ -4,15 +4,15 @@ namespace App\Services\SiteMap;
 
 use App\Enums\BarricadeType;
 use App\Enums\ConeBarStyle;
-use App\Enums\ConeCalloutColor;
 use App\Enums\ConeColor;
 use App\Enums\SiteMapType;
 use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
-use App\Models\ConeMapCallout;
 use App\Models\ConeMapCone;
 use App\Models\SiteMap;
+use App\Models\SiteMapCallout;
 use App\Repositories\Contracts\ConeMapRepositoryInterface;
+use App\Repositories\Contracts\SiteMapCalloutRepositoryInterface;
 use App\Services\SiteMap\Handlers\ConeMapHandler;
 use DomainException;
 use Illuminate\Database\Eloquent\Collection;
@@ -23,6 +23,7 @@ class SiteMapConeObjectService
 {
     public function __construct(
         protected ConeMapRepositoryInterface $repository,
+        protected SiteMapCalloutRepositoryInterface $calloutRepository,
         protected ConeMapHandler $handler,
         protected ConeMapEquipmentPaletteResolver $paletteResolver,
         protected ConeMapEquipmentSyncService $equipmentSyncService,
@@ -39,14 +40,14 @@ class SiteMapConeObjectService
         $cones = $this->repository->getCones($siteMap);
         $bars = $this->repository->getBars($siteMap);
         $barricades = $this->repository->getBarricades($siteMap);
-        $callouts = $this->repository->getCallouts($siteMap);
+        $callouts = $this->calloutRepository->listForSiteMap($siteMap);
         $summary = $this->handler->buildSummary($cones, $bars, $barricades, $callouts);
 
         return [
             'cones' => $cones->values()->all(),
             'bars' => $bars->values()->all(),
             'barricades' => $barricades->values()->all(),
-            'callouts' => $callouts->values()->all(),
+            'callouts' => $callouts->map(static fn (SiteMapCallout $c): array => $c->presenter()->toApiArray())->values()->all(),
             'summary' => $summary->toArray(),
         ];
     }
@@ -59,7 +60,7 @@ class SiteMapConeObjectService
         $cones = $this->repository->getCones($siteMap);
         $bars = $this->repository->getBars($siteMap);
         $barricades = $this->repository->getBarricades($siteMap);
-        $callouts = $this->repository->getCallouts($siteMap);
+        $callouts = $this->calloutRepository->listForSiteMap($siteMap);
 
         return $this->handler->buildSummary($cones, $bars, $barricades, $callouts)->toArray();
     }
@@ -515,141 +516,6 @@ class SiteMapConeObjectService
         });
     }
 
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    public function createCallout(SiteMap $siteMap, array $data, ?int $userId = null): ConeMapCallout
-    {
-        $this->assertConeMap($siteMap);
-
-        return DB::transaction(function () use ($siteMap, $data, $userId): ConeMapCallout {
-            $targetConeId = ! empty($data['target_cone_id']) ? (int) $data['target_cone_id'] : null;
-            $targetBarricadeId = ! empty($data['target_barricade_id']) ? (int) $data['target_barricade_id'] : null;
-
-            $anchorX = isset($data['anchor_x']) ? (float) $data['anchor_x'] : 0.0;
-            $anchorY = isset($data['anchor_y']) ? (float) $data['anchor_y'] : 0.0;
-
-            if ($targetConeId !== null) {
-                $cone = $this->repository->findConeById($siteMap, $targetConeId);
-                if (! $cone) {
-                    throw new DomainException('紐づけ対象のカラーコーンが存在しません。');
-                }
-                if (! isset($data['anchor_x'])) {
-                    $anchorX = (float) $cone->pos_x;
-                }
-                if (! isset($data['anchor_y'])) {
-                    $anchorY = (float) $cone->pos_y;
-                }
-                $targetBarricadeId = null;
-            } elseif ($targetBarricadeId !== null) {
-                $barricade = $this->repository->findBarricadeById($siteMap, $targetBarricadeId);
-                if (! $barricade) {
-                    throw new DomainException('紐づけ対象のバリケードが存在しません。');
-                }
-                if (! isset($data['anchor_x'])) {
-                    $anchorX = (float) $barricade->pos_x;
-                }
-                if (! isset($data['anchor_y'])) {
-                    $anchorY = (float) $barricade->pos_y;
-                }
-            }
-
-            $callout = new ConeMapCallout([
-                'site_map_id' => $siteMap->id,
-                'target_cone_id' => $targetConeId,
-                'target_barricade_id' => $targetBarricadeId,
-                'anchor_x' => round($anchorX, 2),
-                'anchor_y' => round($anchorY, 2),
-                'box_x' => round((float) ($data['box_x'] ?? ($anchorX + 14.0)), 2),
-                'box_y' => round((float) ($data['box_y'] ?? ($anchorY - 34.0)), 2),
-                'box_width' => round((float) ($data['box_width'] ?? 76.0), 2),
-                'box_height' => round((float) ($data['box_height'] ?? 28.0), 2),
-                'title' => isset($data['title']) && trim((string) $data['title']) !== '' ? trim((string) $data['title']) : null,
-                'body' => (string) $data['body'],
-                'color_theme' => (string) ($data['color_theme'] ?? ConeCalloutColor::Amber->value),
-                'font_size' => isset($data['font_size']) && $data['font_size'] !== '' ? (float) $data['font_size'] : null,
-            ]);
-
-            $saved = $this->repository->saveCallout($callout);
-            $this->touchUpdatedBy($siteMap, $userId);
-
-            return $saved;
-        });
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    public function updateCallout(SiteMap $siteMap, ConeMapCallout $callout, array $data, ?int $userId = null): ConeMapCallout
-    {
-        $this->assertConeMap($siteMap);
-        if ((int) $callout->site_map_id !== (int) $siteMap->id) {
-            throw new DomainException('指定された吹き出しはこの図面に属していません。');
-        }
-
-        return DB::transaction(function () use ($siteMap, $callout, $data, $userId): ConeMapCallout {
-            if (array_key_exists('target_cone_id', $data)) {
-                if ($data['target_cone_id'] !== null && $data['target_cone_id'] !== '') {
-                    $cone = $this->repository->findConeById($siteMap, (int) $data['target_cone_id']);
-                    if (! $cone) {
-                        throw new DomainException('紐づけ対象のカラーコーンが存在しません。');
-                    }
-                    $callout->target_cone_id = $cone->id;
-                    $callout->target_barricade_id = null;
-                } else {
-                    $callout->target_cone_id = null;
-                }
-            }
-            if (array_key_exists('target_barricade_id', $data)) {
-                if ($data['target_barricade_id'] !== null && $data['target_barricade_id'] !== '') {
-                    $barricade = $this->repository->findBarricadeById($siteMap, (int) $data['target_barricade_id']);
-                    if (! $barricade) {
-                        throw new DomainException('紐づけ対象のバリケードが存在しません。');
-                    }
-                    $callout->target_barricade_id = $barricade->id;
-                    $callout->target_cone_id = null;
-                } else {
-                    $callout->target_barricade_id = null;
-                }
-            }
-            foreach (['anchor_x', 'anchor_y', 'box_x', 'box_y', 'box_width', 'box_height'] as $coordKey) {
-                if (array_key_exists($coordKey, $data) && $data[$coordKey] !== null) {
-                    $callout->{$coordKey} = round((float) $data[$coordKey], 2);
-                }
-            }
-            if (array_key_exists('title', $data)) {
-                $callout->title = $data['title'] !== null && trim((string) $data['title']) !== '' ? trim((string) $data['title']) : null;
-            }
-            if (array_key_exists('body', $data) && $data['body'] !== null) {
-                $callout->body = (string) $data['body'];
-            }
-            if (isset($data['color_theme'])) {
-                $callout->color_theme = (string) $data['color_theme'];
-            }
-            if (array_key_exists('font_size', $data)) {
-                $callout->font_size = $data['font_size'] !== null && $data['font_size'] !== '' ? (float) $data['font_size'] : null;
-            }
-
-            $saved = $this->repository->saveCallout($callout);
-            $this->touchUpdatedBy($siteMap, $userId);
-
-            return $saved;
-        });
-    }
-
-    public function deleteCallout(SiteMap $siteMap, ConeMapCallout $callout, ?int $userId = null): void
-    {
-        $this->assertConeMap($siteMap);
-        if ((int) $callout->site_map_id !== (int) $siteMap->id) {
-            throw new DomainException('指定された吹き出しはこの図面に属していません。');
-        }
-
-        DB::transaction(function () use ($siteMap, $callout, $userId): void {
-            $this->repository->deleteCallout($callout);
-            $this->touchUpdatedBy($siteMap, $userId);
-        });
-    }
-
     public function clearAll(SiteMap $siteMap, ?int $userId = null): void
     {
         $this->assertConeMap($siteMap);
@@ -660,6 +526,7 @@ class SiteMapConeObjectService
                 $this->repository->getBars($siteMap)->pluck('equipment_id')->all(),
                 $this->repository->getBarricades($siteMap)->pluck('equipment_id')->all()
             ))));
+            $this->calloutRepository->clearForSiteMap($siteMap);
             $this->repository->clearAll($siteMap);
             $this->syncAfterMutation($siteMap, $userId, $extraIds);
         });
@@ -701,7 +568,7 @@ class SiteMapConeObjectService
         $saved = $this->repository->saveCone($cone);
 
         if ($posChanged) {
-            $this->repository->syncCalloutAnchorsForCone($saved);
+            $this->calloutRepository->syncAnchorByTargetCone($saved);
         }
 
         return $saved;
@@ -748,7 +615,7 @@ class SiteMapConeObjectService
         $saved = $this->repository->saveBarricade($barricade);
 
         if ($posChanged) {
-            $this->repository->syncCalloutAnchorsForBarricade($saved);
+            $this->calloutRepository->syncAnchorByTargetBarricade($saved);
         }
 
         return $saved;

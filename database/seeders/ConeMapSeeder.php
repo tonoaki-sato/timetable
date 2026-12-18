@@ -10,6 +10,7 @@ use App\Models\ConeMapCone;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
 use App\Models\Timetable;
+use App\Models\User;
 use App\Services\SiteMap\ConeMapEquipmentPaletteResolver;
 use App\Services\SiteMap\ConeMapEquipmentSyncService;
 use Illuminate\Database\Seeder;
@@ -1325,24 +1326,52 @@ class ConeMapSeeder extends Seeder
         $barricadeAEquipmentId = $paletteResolver->resolveBarricadeEquipmentId(BarricadeType::TypeA->value);
         $barricadeResinEquipmentId = $paletteResolver->resolveBarricadeEquipmentId(BarricadeType::ResinPipe->value);
 
+        $kidsBaseMap = SiteBaseMap::where('cad_version', '261216')
+            ->where('svg_path', 'maps/kids_village_base_map_261216.svg')
+            ->first();
+        $adminUserId = User::query()->orderBy('id')->value('id');
+
+        $kidsCones2026 = [
+            ['pos_x' => 640.33, 'pos_y' => 655.01],
+            ['pos_x' => 657.80, 'pos_y' => 655.01],
+            ['pos_x' => 675.83, 'pos_y' => 659.25],
+            ['pos_x' => 692.27, 'pos_y' => 659.25],
+            ['pos_x' => 710.22, 'pos_y' => 659.25],
+            ['pos_x' => 727.69, 'pos_y' => 662.43],
+            ['pos_x' => 744.19, 'pos_y' => 662.43],
+            ['pos_x' => 762.70, 'pos_y' => 662.43],
+            ['pos_x' => 780.21, 'pos_y' => 662.43],
+            ['pos_x' => 795.56, 'pos_y' => 665.59],
+            ['pos_x' => 814.10, 'pos_y' => 665.59],
+            ['pos_x' => 668.94, 'pos_y' => 739.78],
+            ['pos_x' => 688.54, 'pos_y' => 741.89],
+        ];
+
         foreach ($timetables as $timetable) {
             if ($timetable->festival_edition_id === null) {
                 continue;
             }
 
             $edition = $timetable->festivalEdition;
-            $mapTitle = $edition !== null
-                ? "{$edition->name} カラーコーン配置図"
-                : "{$timetable->name} カラーコーン配置図";
+            $isEdition34 = $edition !== null && (int) $edition->year === 2026;
+            $mapTitle = match (true) {
+                $isEdition34 => 'カラーコーン配置図 メイン通り',
+                $edition !== null => 'カラーコーン配置図',
+                default => "{$timetable->name} カラーコーン配置図",
+            };
 
             DB::transaction(function () use (
                 $timetable,
                 $edition,
+                $isEdition34,
                 $baseMap,
+                $kidsBaseMap,
+                $adminUserId,
                 $mapTitle,
                 $cones,
                 $bars,
                 $barricades,
+                $kidsCones2026,
                 $coneEquipmentId,
                 $weightEquipmentId,
                 $barEquipmentId,
@@ -1353,11 +1382,12 @@ class ConeMapSeeder extends Seeder
                 $siteMap = SiteMap::updateOrCreate(
                     [
                         'festival_edition_id' => $timetable->festival_edition_id,
+                        'site_base_map_id' => $baseMap->id,
                         'map_type' => SiteMapType::Cone->value,
-                        'title' => $mapTitle,
                     ],
                     [
-                        'site_base_map_id' => $baseMap->id,
+                        'title' => $mapTitle,
+                        'updated_by' => $isEdition34 ? $adminUserId : null,
                     ]
                 );
 
@@ -1418,8 +1448,41 @@ class ConeMapSeeder extends Seeder
                     ]);
                 }
 
+                if ($isEdition34 && $kidsBaseMap !== null) {
+                    $kidsConeMap = SiteMap::updateOrCreate(
+                        [
+                            'festival_edition_id' => $timetable->festival_edition_id,
+                            'site_base_map_id' => $kidsBaseMap->id,
+                            'map_type' => SiteMapType::Cone->value,
+                        ],
+                        [
+                            'title' => 'カラーコーン配置図 キッズ村',
+                            'created_by' => $adminUserId,
+                            'updated_by' => $adminUserId,
+                        ]
+                    );
+
+                    ConeMapBar::where('site_map_id', $kidsConeMap->id)->delete();
+                    ConeMapCone::where('site_map_id', $kidsConeMap->id)->delete();
+                    ConeMapBarricade::where('site_map_id', $kidsConeMap->id)->delete();
+
+                    foreach ($kidsCones2026 as $kCone) {
+                        ConeMapCone::create([
+                            'site_map_id' => $kidsConeMap->id,
+                            'equipment_id' => $coneEquipmentId,
+                            'weight_equipment_id' => $weightEquipmentId,
+                            'pos_x' => $kCone['pos_x'],
+                            'pos_y' => $kCone['pos_y'],
+                            'color' => 'red',
+                            'label' => null,
+                            'group_key' => null,
+                            'notes' => null,
+                        ]);
+                    }
+                }
+
                 if ($edition !== null) {
-                    $syncService->syncRequiredQuantitiesForEdition($edition);
+                    $syncService->syncRequiredQuantitiesForEdition($edition, $isEdition34 ? $adminUserId : null);
                 }
             });
         }

@@ -10,7 +10,6 @@ use App\Models\Area;
 use App\Models\BoothFacilityMaster;
 use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
-use App\Models\ConeMapCallout;
 use App\Models\ConeMapCone;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
@@ -23,6 +22,7 @@ use App\Models\LogisticsOperation;
 use App\Models\LogisticsOperationItem;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
+use App\Models\SiteMapCallout;
 use App\Models\SiteMapPlacement;
 use App\Models\Staff;
 use App\Models\Timetable;
@@ -200,8 +200,9 @@ class CompletedTimetableNavigationTest extends TestCase
             'pos_x' => 160.0,
             'pos_y' => 160.0,
         ]);
-        ConeMapCallout::create([
+        SiteMapCallout::create([
             'site_map_id' => $completedConeMap->id,
+            'show_leader' => true,
             'target_cone_id' => $coneA->id,
             'anchor_x' => 120.0,
             'anchor_y' => 120.0,

@@ -6,6 +6,7 @@ import {
     isInteractiveControlTarget,
     moveCanvasPan,
     startCanvasPan,
+    updateModeBanner as shellUpdateModeBanner,
 } from '../../core/shell.js';
 
 /**
@@ -101,15 +102,12 @@ export function createConeMapInteractions(ctx, deps) {
                     : '🔗 バー連結モード: 1個目のカラーコーンをクリックしてください';
             } else if (ctx.state.toolMode === 'place_callout') {
                 msg = '💬 吹き出し配置モード: 指し示したい地点をクリックして注意事項を配置します';
+            } else if (ctx.state.toolMode === 'place_note') {
+                msg = '📝 独立メモ配置モード: 図面上の配置したい場所をクリックしてください (Escで解除)';
             }
         }
 
-        if (msg) {
-            modeBanner.textContent = msg;
-            modeBanner.classList.remove('hidden');
-        } else {
-            modeBanner.classList.add('hidden');
-        }
+        shellUpdateModeBanner(ctx, msg || '');
     }
 
     function updateCanvasCursor() {
@@ -285,6 +283,23 @@ export function createConeMapInteractions(ctx, deps) {
                 },
                 true,
             );
+        } else if (kind === 'callout') {
+            await deps.api.createCallout(
+                {
+                    show_leader: entity.show_leader !== false,
+                    anchor_x: Math.round((parseFloat(entity.anchor_x) + 18) * 100) / 100,
+                    anchor_y: Math.round((parseFloat(entity.anchor_y) + 18) * 100) / 100,
+                    box_x: Math.round((parseFloat(entity.box_x) + 18) * 100) / 100,
+                    box_y: Math.round((parseFloat(entity.box_y) + 18) * 100) / 100,
+                    box_width: parseFloat(entity.box_width) || 76,
+                    box_height: parseFloat(entity.box_height) || 28,
+                    title: entity.title || null,
+                    body: entity.body || '注意事項',
+                    color_theme: entity.color_theme || 'amber',
+                    font_size: entity.font_size || null,
+                },
+                true,
+            );
         }
     }
 
@@ -378,20 +393,29 @@ export function createConeMapInteractions(ctx, deps) {
                 return;
             }
 
-            if (state.toolMode === 'place_callout') {
-                await deps.api.createCallout(
+            if (state.toolMode === 'place_callout' || state.toolMode === 'place_note') {
+                const isNote = state.toolMode === 'place_note';
+                const bw = 76;
+                const bh = 28;
+                const boxX = isNote ? Math.round((sc.x - bw / 2) * 100) / 100 : Math.round((sc.x + 14) * 100) / 100;
+                const boxY = isNote ? Math.round((sc.y - bh / 2) * 100) / 100 : Math.round((sc.y - 34) * 100) / 100;
+                setToolMode('select');
+                const created = await deps.api.createCallout(
                     {
-                        anchor_x: Math.round(sc.x * 100) / 100,
-                        anchor_y: Math.round(sc.y * 100) / 100,
-                        box_x: Math.round((sc.x + 14) * 100) / 100,
-                        box_y: Math.round((sc.y - 34) * 100) / 100,
-                        title: '注意事項',
-                        body: 'ここに注意事項を入力',
-                        color_theme: state.selectedCalloutColor,
+                        show_leader: !isNote,
+                        anchor_x: isNote ? boxX : Math.round(sc.x * 100) / 100,
+                        anchor_y: isNote ? boxY : Math.round(sc.y * 100) / 100,
+                        box_x: boxX,
+                        box_y: boxY,
+                        box_width: bw,
+                        box_height: bh,
+                        title: isNote ? 'メモ' : '注意事項',
+                        body: isNote ? 'メモ本文を入力' : 'ここに注意事項を入力',
+                        color_theme: isNote ? 'slate' : state.selectedCalloutColor,
                     },
                     true,
                 );
-                setToolMode('select');
+                if (created) deps.inspector.openInlineCalloutEditor(created);
                 return;
             }
 
@@ -701,6 +725,7 @@ export function createConeMapInteractions(ctx, deps) {
             item.addEventListener('click', () => {
                 if (item.dataset.paletteKind === 'cone') setToolMode('place_cone');
                 else if (item.dataset.paletteKind === 'callout') setToolMode('place_callout');
+                else if (item.dataset.paletteKind === 'note') setToolMode('place_note');
             });
         });
 
@@ -735,19 +760,28 @@ export function createConeMapInteractions(ctx, deps) {
                     },
                     true,
                 );
-            } else if (data.kind === 'callout') {
-                await deps.api.createCallout(
+            } else if (data.kind === 'callout' || data.kind === 'note') {
+                const isNote = data.kind === 'note';
+                const bw = 76;
+                const bh = 28;
+                const boxX = isNote ? Math.round((sc.x - bw / 2) * 100) / 100 : Math.round((snapped.x + 14) * 100) / 100;
+                const boxY = isNote ? Math.round((sc.y - bh / 2) * 100) / 100 : Math.round((snapped.y - 34) * 100) / 100;
+                const created = await deps.api.createCallout(
                     {
-                        anchor_x: snapped.x,
-                        anchor_y: snapped.y,
-                        box_x: Math.round((snapped.x + 14) * 100) / 100,
-                        box_y: Math.round((snapped.y - 34) * 100) / 100,
-                        title: '注意事項',
-                        body: 'ここに注意事項を入力',
-                        color_theme: state.selectedCalloutColor,
+                        show_leader: !isNote,
+                        anchor_x: isNote ? boxX : snapped.x,
+                        anchor_y: isNote ? boxY : snapped.y,
+                        box_x: boxX,
+                        box_y: boxY,
+                        box_width: bw,
+                        box_height: bh,
+                        title: isNote ? 'メモ' : '注意事項',
+                        body: isNote ? 'メモ本文を入力' : 'ここに注意事項を入力',
+                        color_theme: isNote ? 'slate' : state.selectedCalloutColor,
                     },
                     true,
                 );
+                if (created) deps.inspector.openInlineCalloutEditor(created);
             }
         });
 
@@ -770,6 +804,8 @@ export function createConeMapInteractions(ctx, deps) {
                 setToolMode('connect_bar');
             } else if (e.key === 'n' || e.key === 'N') {
                 setToolMode('place_callout');
+            } else if (e.key === 'm' || e.key === 'M') {
+                setToolMode('place_note');
             } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
                 e.preventDefault();
                 deps.history.performUndo();
@@ -804,6 +840,7 @@ export function createConeMapInteractions(ctx, deps) {
 
                 const coneItems = [];
                 const barricadeItems = [];
+                const calloutNudges = [];
                 state.selectedItems.forEach(({ kind, id }) => {
                     const target = deps.inspector.findEntity(kind, id);
                     if (!target) return;
@@ -812,18 +849,48 @@ export function createConeMapInteractions(ctx, deps) {
                         target.pos_y = Math.round((parseFloat(target.pos_y) + dy) * 100) / 100;
                         deps.renderer.renderNode('cone', target);
                         deps.renderer.renderConnectedBarsForCone(id);
+                        state.callouts.forEach((c) => {
+                            if (c.target_cone_id === id && c.show_leader !== false) {
+                                c.anchor_x = target.pos_x;
+                                c.anchor_y = target.pos_y;
+                            }
+                        });
+                        deps.renderer.renderCalloutsForTarget('cone', id);
                         coneItems.push({ id, pos_x: target.pos_x, pos_y: target.pos_y });
                     } else if (kind === 'barricade') {
                         target.pos_x = Math.round((parseFloat(target.pos_x) + dx) * 100) / 100;
                         target.pos_y = Math.round((parseFloat(target.pos_y) + dy) * 100) / 100;
                         deps.renderer.renderNode('barricade', target);
+                        state.callouts.forEach((c) => {
+                            if (c.target_barricade_id === id && c.show_leader !== false) {
+                                c.anchor_x = target.pos_x;
+                                c.anchor_y = target.pos_y;
+                            }
+                        });
+                        deps.renderer.renderCalloutsForTarget('barricade', id);
                         barricadeItems.push({ id, pos_x: target.pos_x, pos_y: target.pos_y });
+                    } else if (kind === 'callout') {
+                        target.box_x = Math.round((parseFloat(target.box_x) + dx) * 100) / 100;
+                        target.box_y = Math.round((parseFloat(target.box_y) + dy) * 100) / 100;
+                        if (target.show_leader === false) {
+                            target.anchor_x = target.box_x;
+                            target.anchor_y = target.box_y;
+                        }
+                        deps.renderer.renderNode('callout', target);
+                        calloutNudges.push(target);
                     }
                 });
                 clearTimeout(state.nudgeTimer);
-                state.nudgeTimer = setTimeout(() => {
-                    if (coneItems.length > 0) deps.api.bulkUpdateCones(coneItems, false);
-                    if (barricadeItems.length > 0) deps.api.bulkUpdateBarricades(barricadeItems, false);
+                state.nudgeTimer = setTimeout(async () => {
+                    if (coneItems.length > 0) await deps.api.bulkUpdateCones(coneItems, false);
+                    if (barricadeItems.length > 0) await deps.api.bulkUpdateBarricades(barricadeItems, false);
+                    for (const c of calloutNudges) {
+                        await deps.api.updateCallout(
+                            c,
+                            { box_x: c.box_x, box_y: c.box_y, anchor_x: c.anchor_x, anchor_y: c.anchor_y },
+                            false,
+                        );
+                    }
                 }, 350);
             } else if (e.key === 'Escape') {
                 if (state.pendingLineStart || state.pendingBarFirstConeId) {

@@ -10,7 +10,6 @@ use App\Models\BoothFacilityMaster;
 use App\Models\BoothFacilityMasterEquipment;
 use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
-use App\Models\ConeMapCallout;
 use App\Models\ConeMapCone;
 use App\Models\Equipment;
 use App\Models\EquipmentRentalPrice;
@@ -30,6 +29,7 @@ use App\Models\RentalOrder;
 use App\Models\RentalOrderLine;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
+use App\Models\SiteMapCallout;
 use App\Models\SiteMapPlacement;
 use App\Models\Staff;
 use App\Models\Timetable;
@@ -215,8 +215,20 @@ class ContentSecurityPolicyTest extends TestCase
             'pos_x' => 350.0,
             'pos_y' => 350.0,
         ]);
-        ConeMapCallout::create([
+        SiteMapCallout::create([
+            'site_map_id' => $boothSiteMap->id,
+            'show_leader' => false,
+            'anchor_x' => 200.0,
+            'anchor_y' => 150.0,
+            'box_x' => 160.0,
+            'box_y' => 130.0,
+            'title' => 'CSP独立メモ',
+            'body' => 'ブース配置図メモテスト',
+            'color_theme' => 'slate',
+        ]);
+        SiteMapCallout::create([
             'site_map_id' => $coneSiteMap->id,
+            'show_leader' => true,
             'target_cone_id' => $coneA->id,
             'anchor_x' => 300.0,
             'anchor_y' => 300.0,

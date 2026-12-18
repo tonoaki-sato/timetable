@@ -1,3 +1,4 @@
+import { renderPreviewCallouts } from './site-map-editor/shared/callout-renderer.js';
 import { CAD_FONT_FAMILY, fitToScreen, loadSvgMap, updateTransform, zoomAround } from './shared/svg-map-viewport.js';
 import { requestJson } from './utils/api.js';
 
@@ -349,6 +350,10 @@ function renderViewerOverlay(svg, mapType, data, scaleRatio) {
             }
             overlay.appendChild(g);
         });
+        const callouts = Array.isArray(data.callouts) ? data.callouts : [];
+        if (callouts.length > 0) {
+            renderPreviewCallouts(overlay, callouts);
+        }
         return;
     }
 
@@ -504,60 +509,22 @@ function renderViewerOverlay(svg, mapType, data, scaleRatio) {
     }
 }
 
-function renderPreviewCallouts(layer, callouts) {
-    callouts.forEach((c) => {
-        const bw = parseFloat(c.box_width) || 64;
-        const bh = parseFloat(c.box_height) || 24;
-        const bx = parseFloat(c.box_x) || 0;
-        const by = parseFloat(c.box_y) || 0;
-        const ax = parseFloat(c.anchor_x) || 0;
-        const ay = parseFloat(c.anchor_y) || 0;
-        layer.appendChild(
-            createSvgEl('line', {
-                x1: ax,
-                y1: ay,
-                x2: bx + bw / 2,
-                y2: by + bh / 2,
-                stroke: '#d97706',
-                'stroke-width': '1.1',
-            }),
-        );
-        layer.appendChild(
-            createSvgEl('rect', {
-                x: bx,
-                y: by,
-                width: bw,
-                height: bh,
-                rx: '2.5',
-                fill: '#fffbeb',
-                stroke: '#d97706',
-                'stroke-width': '1.1',
-            }),
-        );
-        const text = createSvgEl('text', {
-            x: bx + 4,
-            y: by + 10,
-            'font-family': CAD_FONT_FAMILY,
-            'font-size': c.font_size || 5.5,
-            'font-weight': '700',
-            fill: '#78350f',
-        });
-        text.textContent = c.title || c.body || '';
-        layer.appendChild(text);
-    });
-}
-
 function renderViewerLegend(container, mapType, data) {
     if (!container) return;
     const sum = data.summary || {};
 
     if (mapType === 'booth_facility') {
+        const calloutsRow =
+            (sum.callouts_count ?? 0) > 0
+                ? `<div class="flex justify-between"><span>💬 吹き出し・メモ</span><span class="font-bold font-mono">${sum.callouts_count}件</span></div>`
+                : '';
         container.innerHTML = `
             <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
                 <div class="flex justify-between"><span>合計配置数</span><span class="font-bold font-mono">${sum.total_placements ?? 0}件</span></div>
                 <div class="flex justify-between"><span>🎪 ブース</span><span class="font-bold font-mono">${sum.booth_count ?? 0}件</span></div>
                 <div class="flex justify-between"><span>🛠️ 設備・拠点</span><span class="font-bold font-mono">${sum.facility_count ?? 0}件</span></div>
                 <div class="flex justify-between"><span>💧 給水設備</span><span class="font-bold font-mono">${sum.water_supply_count ?? 0}件</span></div>
+                ${calloutsRow}
             </div>
         `;
         return;

@@ -4,7 +4,6 @@ namespace App\Repositories\Eloquent;
 
 use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
-use App\Models\ConeMapCallout;
 use App\Models\ConeMapCone;
 use App\Models\SiteMap;
 use App\Repositories\Contracts\ConeMapRepositoryInterface;
@@ -157,62 +156,8 @@ class ConeMapRepository implements ConeMapRepositoryInterface
     }
 
     #[Override]
-    public function getCallouts(SiteMap $siteMap): Collection
-    {
-        return ConeMapCallout::query()
-            ->where('site_map_id', $siteMap->id)
-            ->orderBy('id')
-            ->get();
-    }
-
-    #[Override]
-    public function findCalloutById(SiteMap $siteMap, int $id): ?ConeMapCallout
-    {
-        return ConeMapCallout::query()
-            ->where('site_map_id', $siteMap->id)
-            ->find($id);
-    }
-
-    #[Override]
-    public function saveCallout(ConeMapCallout $callout): ConeMapCallout
-    {
-        $callout->save();
-
-        return $callout;
-    }
-
-    #[Override]
-    public function deleteCallout(ConeMapCallout $callout): bool
-    {
-        return (bool) $callout->delete();
-    }
-
-    #[Override]
-    public function syncCalloutAnchorsForCone(ConeMapCone $cone): void
-    {
-        ConeMapCallout::query()
-            ->where('target_cone_id', $cone->id)
-            ->update([
-                'anchor_x' => $cone->pos_x,
-                'anchor_y' => $cone->pos_y,
-            ]);
-    }
-
-    #[Override]
-    public function syncCalloutAnchorsForBarricade(ConeMapBarricade $barricade): void
-    {
-        ConeMapCallout::query()
-            ->where('target_barricade_id', $barricade->id)
-            ->update([
-                'anchor_x' => $barricade->pos_x,
-                'anchor_y' => $barricade->pos_y,
-            ]);
-    }
-
-    #[Override]
     public function clearAll(SiteMap $siteMap): void
     {
-        ConeMapCallout::query()->where('site_map_id', $siteMap->id)->delete();
         ConeMapBar::query()->where('site_map_id', $siteMap->id)->delete();
         ConeMapBarricade::query()->where('site_map_id', $siteMap->id)->delete();
         ConeMapCone::query()->where('site_map_id', $siteMap->id)->delete();

@@ -34,6 +34,7 @@ use App\Http\Controllers\PresentationController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\SiteBaseMapController;
 use App\Http\Controllers\SiteMapBoothPlacementController;
+use App\Http\Controllers\SiteMapCalloutController;
 use App\Http\Controllers\SiteMapConeObjectController;
 use App\Http\Controllers\SiteMapController;
 use App\Http\Controllers\SiteMapLogisticsObjectController;
@@ -266,6 +267,11 @@ Route::middleware('auth')->group(function () {
         Route::get('/{siteMap}/pdf', [SiteMapController::class, 'pdf'])->name('pdf');
 
         Route::scopeBindings()->group(function () {
+            // 共通 吹き出し・独立メモ リアルタイムAPI（全図面種別共通）
+            Route::post('/{siteMap}/callouts', [SiteMapCalloutController::class, 'store'])->name('callouts.store');
+            Route::put('/{siteMap}/callouts/{callout}', [SiteMapCalloutController::class, 'update'])->name('callouts.update');
+            Route::delete('/{siteMap}/callouts/{callout}', [SiteMapCalloutController::class, 'destroy'])->name('callouts.destroy');
+
             // 1. ブース・設備配置図 リアルタイムAPI
             Route::get('/{siteMap}/booth-placements', [SiteMapBoothPlacementController::class, 'index'])->name('booth-placements.index');
             Route::post('/{siteMap}/booth-placements', [SiteMapBoothPlacementController::class, 'store'])->name('booth-placements.store');
@@ -289,9 +295,6 @@ Route::middleware('auth')->group(function () {
             Route::put('/{siteMap}/cone-barricades-bulk', [SiteMapConeObjectController::class, 'bulkUpdateBarricades'])->name('cone-barricades.bulk-update');
             Route::put('/{siteMap}/cone-barricades/{coneMapBarricade}', [SiteMapConeObjectController::class, 'updateBarricade'])->name('cone-barricades.update');
             Route::delete('/{siteMap}/cone-barricades/{coneMapBarricade}', [SiteMapConeObjectController::class, 'destroyBarricade'])->name('cone-barricades.destroy');
-            Route::post('/{siteMap}/cone-callouts', [SiteMapConeObjectController::class, 'storeCallout'])->name('cone-callouts.store');
-            Route::put('/{siteMap}/cone-callouts/{coneMapCallout}', [SiteMapConeObjectController::class, 'updateCallout'])->name('cone-callouts.update');
-            Route::delete('/{siteMap}/cone-callouts/{coneMapCallout}', [SiteMapConeObjectController::class, 'destroyCallout'])->name('cone-callouts.destroy');
 
             // 3. 搬入・搬出経路図 リアルタイムAPI
             Route::get('/{siteMap}/logistics-data', [SiteMapLogisticsObjectController::class, 'data'])->name('logistics.data');
@@ -304,9 +307,6 @@ Route::middleware('auth')->group(function () {
             Route::post('/{siteMap}/logistics-points', [SiteMapLogisticsObjectController::class, 'storePoint'])->name('logistics-points.store');
             Route::put('/{siteMap}/logistics-points/{logisticsPoint}', [SiteMapLogisticsObjectController::class, 'updatePoint'])->name('logistics-points.update');
             Route::delete('/{siteMap}/logistics-points/{logisticsPoint}', [SiteMapLogisticsObjectController::class, 'destroyPoint'])->name('logistics-points.destroy');
-            Route::post('/{siteMap}/logistics-callouts', [SiteMapLogisticsObjectController::class, 'storeCallout'])->name('logistics-callouts.store');
-            Route::put('/{siteMap}/logistics-callouts/{logisticsCallout}', [SiteMapLogisticsObjectController::class, 'updateCallout'])->name('logistics-callouts.update');
-            Route::delete('/{siteMap}/logistics-callouts/{logisticsCallout}', [SiteMapLogisticsObjectController::class, 'destroyCallout'])->name('logistics-callouts.destroy');
         });
     });
 

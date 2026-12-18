@@ -21,6 +21,7 @@ use App\Repositories\Contracts\OrganizationUnitRepositoryInterface;
 use App\Repositories\Contracts\RentalOrderRepositoryInterface;
 use App\Repositories\Contracts\ScheduleRepositoryInterface;
 use App\Repositories\Contracts\SiteBaseMapRepositoryInterface;
+use App\Repositories\Contracts\SiteMapCalloutRepositoryInterface;
 use App\Repositories\Contracts\SiteMapLogisticsRepositoryInterface;
 use App\Repositories\Contracts\SiteMapPlacementRepositoryInterface;
 use App\Repositories\Contracts\SiteMapRepositoryInterface;
@@ -54,6 +55,7 @@ use App\Repositories\Eloquent\OrganizationUnitRepository;
 use App\Repositories\Eloquent\RentalOrderRepository;
 use App\Repositories\Eloquent\ScheduleRepository;
 use App\Repositories\Eloquent\SiteBaseMapRepository;
+use App\Repositories\Eloquent\SiteMapCalloutRepository;
 use App\Repositories\Eloquent\SiteMapLogisticsRepository;
 use App\Repositories\Eloquent\SiteMapPlacementRepository;
 use App\Repositories\Eloquent\SiteMapRepository;
@@ -80,6 +82,7 @@ class RepositoryServiceProvider extends ServiceProvider
     private const array BINDINGS = [
         ScheduleRepositoryInterface::class => ScheduleRepository::class,
         SiteBaseMapRepositoryInterface::class => SiteBaseMapRepository::class,
+        SiteMapCalloutRepositoryInterface::class => SiteMapCalloutRepository::class,
         SiteMapRepositoryInterface::class => SiteMapRepository::class,
         SiteMapPlacementRepositoryInterface::class => SiteMapPlacementRepository::class,
         ConeMapRepositoryInterface::class => ConeMapRepository::class,

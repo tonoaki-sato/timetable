@@ -7,9 +7,11 @@ use App\Enums\SiteMapShape;
 use App\Enums\SiteMapType;
 use App\Models\BoothFacilityMaster;
 use App\Models\SiteMap;
+use App\Models\SiteMapCallout;
 use App\Models\SiteMapPlacement;
 use App\Presenters\SiteMapPlacementPresenter;
 use App\Repositories\Contracts\BoothFacilityMasterRepositoryInterface;
+use App\Repositories\Contracts\SiteMapCalloutRepositoryInterface;
 use App\Repositories\Contracts\SiteMapPlacementRepositoryInterface;
 use DomainException;
 use Illuminate\Database\Eloquent\Collection;
@@ -20,22 +22,28 @@ class SiteMapBoothPlacementService
     public function __construct(
         protected SiteMapPlacementRepositoryInterface $placementRepository,
         protected BoothFacilityMasterRepositoryInterface $masterRepository,
+        protected SiteMapCalloutRepositoryInterface $calloutRepository,
     ) {}
 
     /**
-     * 図面の配置オブジェクト一覧（APIレスポンス形式）を取得
+     * 図面の配置オブジェクト・吹き出し一覧（APIレスポンス形式）を取得
      *
-     * @return array{site_map_id: int, placements: list<array<string, mixed>>}
+     * @return array{site_map_id: int, placements: list<array<string, mixed>>, callouts: list<array<string, mixed>>}
      */
     public function getPlacements(SiteMap $siteMap): array
     {
         $this->assertBoothFacilityMap($siteMap);
         $placements = $this->placementRepository->getForSiteMap($siteMap);
+        $callouts = $this->calloutRepository->listForSiteMap($siteMap);
 
         return [
             'site_map_id' => (int) $siteMap->id,
             'placements' => $placements
                 ->map(static fn (SiteMapPlacement $p): array => $p->presenter()->toApiArray())
+                ->values()
+                ->all(),
+            'callouts' => $callouts
+                ->map(static fn (SiteMapCallout $c): array => $c->presenter()->toApiArray())
                 ->values()
                 ->all(),
         ];
@@ -207,6 +215,7 @@ class SiteMapBoothPlacementService
 
         return DB::transaction(function () use ($siteMap, $placement, $userId): SiteMapPlacement {
             $saved = $this->placementRepository->save($placement);
+            $this->calloutRepository->syncAnchorByTargetPlacement($saved);
             $this->touchUpdatedBy($siteMap, $userId);
 
             return $saved;
@@ -287,6 +296,7 @@ class SiteMapBoothPlacementService
                 }
 
                 $this->placementRepository->save($placement, false);
+                $this->calloutRepository->syncAnchorByTargetPlacement($placement);
                 $updated[] = $placement;
             }
 
@@ -294,6 +304,19 @@ class SiteMapBoothPlacementService
 
             return new Collection($updated);
         });
+    }
+
+    /**
+     * 図面の吹き出し一覧（API配列形式）を取得
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function getSerializedCallouts(SiteMap $siteMap): array
+    {
+        return $this->calloutRepository->listForSiteMap($siteMap)
+            ->map(static fn (SiteMapCallout $c): array => $c->presenter()->toApiArray())
+            ->values()
+            ->all();
     }
 
     public function remove(SiteMap $siteMap, SiteMapPlacement $placement, ?int $userId = null): void
@@ -314,6 +337,7 @@ class SiteMapBoothPlacementService
         $this->assertBoothFacilityMap($siteMap);
 
         DB::transaction(function () use ($siteMap, $userId): void {
+            $this->calloutRepository->clearForSiteMap($siteMap);
             $this->placementRepository->clearForSiteMap($siteMap);
             $this->touchUpdatedBy($siteMap, $userId);
         });

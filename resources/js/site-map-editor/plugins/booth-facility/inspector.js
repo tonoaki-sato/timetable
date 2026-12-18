@@ -1,8 +1,10 @@
+import { bindCalloutInspectorEvents, populateCalloutInspector } from '../../shared/callout-inspector.js';
+import { openInlineCalloutBodyEditor } from '../../shared/callout-renderer.js';
 import { resolvePlacementColor } from './constants.js';
-import { showToast } from './context.js';
+import { itemKey, showToast } from './context.js';
 
 /**
- * 選択管理・右インスペクタ・左マスターパレット同期・ツールチップ・インラインラベル上書き編集
+ * 選択管理・右インスペクタ・左マスターパレット／吹き出し同期・ツールチップ・インライン編集
  */
 export function createInspector(ctx, deps) {
     function getMetaForPlacement(placement) {
@@ -10,39 +12,64 @@ export function createInspector(ctx, deps) {
         return ctx.mastersMeta?.[String(placement.booth_facility_master_id)] || null;
     }
 
-    function refreshChangedNodes(prevSet, nextSet) {
-        const allChanged = new Set([...prevSet, ...nextSet]);
-        allChanged.forEach((id) => {
+    function refreshChangedNodes(prevMap, nextMap) {
+        const changedPlacements = new Set();
+        const changedCallouts = new Set();
+        const collect = (map) => {
+            if (!map) return;
+            map.forEach((item) => {
+                if (item.kind === 'placement') changedPlacements.add(item.id);
+                else if (item.kind === 'callout') changedCallouts.add(item.id);
+            });
+        };
+        collect(prevMap);
+        collect(nextMap);
+
+        changedPlacements.forEach((id) => {
             const p = ctx.state.placements.find((item) => item.id === id);
             if (p) deps.renderer.renderPlacementNode(p);
         });
+        changedCallouts.forEach((id) => {
+            const c = ctx.state.callouts.find((item) => item.id === id);
+            if (c) deps.renderer.renderCalloutNode(c);
+        });
     }
 
-    function setSingleSelection(id) {
+    function setSingleSelection(kindOrId, maybeId = undefined) {
+        const kind = maybeId === undefined ? 'placement' : kindOrId;
+        const id = maybeId === undefined ? kindOrId : maybeId;
         ctx.state.inspLabelBefore = null;
-        const prev = new Set(ctx.state.selectedIds);
-        ctx.state.selectedIds.clear();
-        if (id !== null) ctx.state.selectedIds.add(id);
-        refreshChangedNodes(prev, ctx.state.selectedIds);
+        const prev = new Map(ctx.state.selectedItems);
+        ctx.state.selectedItems.clear();
+        if (id !== null && id !== undefined) {
+            ctx.state.selectedItems.set(itemKey(kind, id), { kind, id });
+        }
+        refreshChangedNodes(prev, ctx.state.selectedItems);
         updateInspector();
+        syncSidebarCallouts();
     }
 
-    function toggleSelection(id) {
+    function toggleSelection(kindOrId, maybeId = undefined) {
+        const kind = maybeId === undefined ? 'placement' : kindOrId;
+        const id = maybeId === undefined ? kindOrId : maybeId;
         ctx.state.inspLabelBefore = null;
-        const prev = new Set(ctx.state.selectedIds);
-        if (ctx.state.selectedIds.has(id)) ctx.state.selectedIds.delete(id);
-        else ctx.state.selectedIds.add(id);
-        refreshChangedNodes(prev, ctx.state.selectedIds);
+        const prev = new Map(ctx.state.selectedItems);
+        const k = itemKey(kind, id);
+        if (ctx.state.selectedItems.has(k)) ctx.state.selectedItems.delete(k);
+        else ctx.state.selectedItems.set(k, { kind, id });
+        refreshChangedNodes(prev, ctx.state.selectedItems);
         updateInspector();
+        syncSidebarCallouts();
     }
 
     function clearSelection() {
         ctx.state.inspLabelBefore = null;
-        if (ctx.state.selectedIds.size === 0) return;
-        const prev = new Set(ctx.state.selectedIds);
-        ctx.state.selectedIds.clear();
-        refreshChangedNodes(prev, ctx.state.selectedIds);
+        if (ctx.state.selectedItems.size === 0) return;
+        const prev = new Map(ctx.state.selectedItems);
+        ctx.state.selectedItems.clear();
+        refreshChangedNodes(prev, ctx.state.selectedItems);
         updateInspector();
+        syncSidebarCallouts();
     }
 
     function renderMasterCard(placement, meta) {
@@ -84,6 +111,7 @@ export function createInspector(ctx, deps) {
             inspEmpty,
             inspSingle,
             inspMulti,
+            inspCallout,
             inspPlacementCode,
             inspLabelOverride,
             inspLabelLockedNotice,
@@ -109,14 +137,15 @@ export function createInspector(ctx, deps) {
         } = ctx.dom;
 
         const { state, shapesMeta } = ctx;
-        const selCount = state.selectedIds.size;
+        const selCount = state.selectedItems.size;
+        const selectedPlacementsCount = [...state.selectedItems.values()].filter((it) => it.kind === 'placement').length;
 
         if (btnPlaceNextAdjacent) btnPlaceNextAdjacent.disabled = selCount !== 1;
         if (btnDeleteSelected) btnDeleteSelected.disabled = selCount === 0;
-        if (btnAlignLeft) btnAlignLeft.disabled = selCount < 2;
-        if (btnAlignTop) btnAlignTop.disabled = selCount < 2;
-        if (btnPackVert) btnPackVert.disabled = selCount < 2;
-        if (btnPackHoriz) btnPackHoriz.disabled = selCount < 2;
+        if (btnAlignLeft) btnAlignLeft.disabled = selectedPlacementsCount < 2;
+        if (btnAlignTop) btnAlignTop.disabled = selectedPlacementsCount < 2;
+        if (btnPackVert) btnPackVert.disabled = selectedPlacementsCount < 2;
+        if (btnPackHoriz) btnPackHoriz.disabled = selectedPlacementsCount < 2;
         if (btnUndo) btnUndo.disabled = state.undoStack.length === 0;
         if (btnRedo) btnRedo.disabled = state.redoStack.length === 0;
 
@@ -125,6 +154,7 @@ export function createInspector(ctx, deps) {
             inspEmpty?.classList.remove('hidden');
             inspSingle?.classList.add('hidden');
             inspMulti?.classList.add('hidden');
+            inspCallout?.classList.add('hidden');
             if (btnRotateSelected) btnRotateSelected.disabled = true;
             return;
         }
@@ -136,13 +166,36 @@ export function createInspector(ctx, deps) {
             }
             inspEmpty?.classList.add('hidden');
             inspSingle?.classList.add('hidden');
+            inspCallout?.classList.add('hidden');
             inspMulti?.classList.remove('hidden');
             if (btnRotateSelected) btnRotateSelected.disabled = true;
             return;
         }
 
-        const sid = [...state.selectedIds][0];
-        const p = state.placements.find((item) => item.id === sid);
+        const singleSel = [...state.selectedItems.values()][0];
+        if (singleSel.kind === 'callout') {
+            const c = state.callouts.find((item) => item.id === singleSel.id);
+            if (!c) return;
+            if (inspBadge) {
+                inspBadge.textContent = c.title || (c.show_leader === false ? '独立メモ' : '吹き出し');
+                inspBadge.classList.remove('hidden');
+            }
+            inspEmpty?.classList.add('hidden');
+            inspSingle?.classList.add('hidden');
+            inspMulti?.classList.add('hidden');
+            inspCallout?.classList.remove('hidden');
+            if (btnRotateSelected) btnRotateSelected.disabled = true;
+
+            let targetLabel = '';
+            if (c.target_placement_id) {
+                const tp = state.placements.find((p) => p.id === c.target_placement_id);
+                targetLabel = tp ? `${tp.code || tp.display_text || '配置'} へ追従中` : '配置へ追従中';
+            }
+            populateCalloutInspector(c, targetLabel);
+            return;
+        }
+
+        const p = state.placements.find((item) => item.id === singleSel.id);
         if (!p) return;
 
         const meta = getMetaForPlacement(p);
@@ -155,6 +208,7 @@ export function createInspector(ctx, deps) {
         inspEmpty?.classList.add('hidden');
         inspSingle?.classList.remove('hidden');
         inspMulti?.classList.add('hidden');
+        inspCallout?.classList.add('hidden');
 
         renderMasterCard(p, meta);
 
@@ -315,8 +369,61 @@ export function createInspector(ctx, deps) {
         });
 
         if (paletteCountBadge) {
-            paletteCountBadge.textContent = `${placedTotal}/${allItems.length} 配置済`;
+            paletteCountBadge.textContent = `${placedTotal}/${allItems.length}`;
         }
+    }
+
+    function syncSidebarCallouts() {
+        const { boothCalloutsCount, boothCalloutsList } = ctx.dom;
+        const callouts = ctx.state.callouts || [];
+        if (boothCalloutsCount) {
+            boothCalloutsCount.textContent = String(callouts.length);
+        }
+        if (!boothCalloutsList) return;
+        boothCalloutsList.replaceChildren();
+
+        if (callouts.length === 0) {
+            const empty = document.createElement('p');
+            empty.className = 'text-center text-slate-400 py-6 text-[11px]';
+            empty.textContent = '吹き出し・独立メモはまだありません。上のパレットや「💬」「📝」ボタンから配置できます。';
+            boothCalloutsList.appendChild(empty);
+            return;
+        }
+
+        callouts.forEach((c) => {
+            const isSelected = ctx.state.selectedItems.has(itemKey('callout', c.id));
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = isSelected
+                ? 'w-full text-left p-2 rounded-xl border border-indigo-400 bg-indigo-50/70 transition cursor-pointer space-y-0.5'
+                : 'w-full text-left p-2 rounded-xl border border-slate-200 bg-white hover:border-indigo-300 hover:bg-indigo-50/30 transition cursor-pointer space-y-0.5';
+
+            const top = document.createElement('div');
+            top.className = 'flex items-center justify-between gap-1';
+
+            const titleSpan = document.createElement('span');
+            titleSpan.className = 'font-bold text-slate-800 truncate text-[11px]';
+            const icon = c.show_leader === false ? '📝' : '💬';
+            titleSpan.textContent = `${icon} ${c.title || (c.show_leader === false ? '独立メモ' : '吹き出し')}`;
+            top.appendChild(titleSpan);
+
+            if (c.target_placement_id) {
+                const tp = ctx.state.placements.find((p) => p.id === c.target_placement_id);
+                const badge = document.createElement('span');
+                badge.className = 'px-1 py-0 rounded bg-amber-100 text-amber-800 font-bold text-[9px] shrink-0';
+                badge.textContent = tp ? tp.code || tp.display_text || '追従' : '追従';
+                top.appendChild(badge);
+            }
+
+            const bodyDiv = document.createElement('div');
+            bodyDiv.className = 'text-[10px] text-slate-500 truncate';
+            bodyDiv.textContent = c.body || '';
+
+            btn.appendChild(top);
+            btn.appendChild(bodyDiv);
+            btn.addEventListener('click', () => deps.interactions.focusOnCallout?.(c));
+            boothCalloutsList.appendChild(btn);
+        });
     }
 
     function moveHoverTooltip(e) {
@@ -325,6 +432,21 @@ export function createInspector(ctx, deps) {
         const rect = canvasContainer.getBoundingClientRect();
         hoverTooltip.style.left = `${e.clientX - rect.left + 12}px`;
         hoverTooltip.style.top = `${e.clientY - rect.top + 12}px`;
+    }
+
+    function showCalloutHoverTooltip(e, c) {
+        const { hoverTooltip } = ctx.dom;
+        if (!hoverTooltip || ctx.state.isMoving || ctx.state.calloutAnchorDragId || ctx.state.calloutResizeId) return;
+        const icon = c.show_leader === false ? '📝' : '💬';
+        hoverTooltip.textContent = `${icon} ${c.title ? `${c.title}: ` : ''}${c.body || ''}`;
+        hoverTooltip.classList.remove('hidden');
+        moveHoverTooltip(e);
+    }
+
+    function openInlineCalloutEditor(callout) {
+        openInlineCalloutBodyEditor(ctx, callout, (c, nextBody) => {
+            return deps.api.applyCalloutUpdate(c, { body: nextBody }, true);
+        });
     }
 
     function showHoverTooltip(e, p) {
@@ -416,12 +538,22 @@ export function createInspector(ctx, deps) {
             inspArcEnd,
             btnInspRemove,
             btnMultiDelete,
+            btnBoothAddCallout,
         } = ctx.dom;
 
-        const getSingleSelected = () =>
-            ctx.state.selectedIds.size === 1
-                ? ctx.state.placements.find((p) => p.id === [...ctx.state.selectedIds][0])
-                : null;
+        const getSingleSelected = () => {
+            if (ctx.state.selectedItems.size !== 1) return null;
+            const s = [...ctx.state.selectedItems.values()][0];
+            if (s.kind !== 'placement') return null;
+            return ctx.state.placements.find((p) => p.id === s.id) || null;
+        };
+
+        const getSingleSelectedCallout = () => {
+            if (ctx.state.selectedItems.size !== 1) return null;
+            const s = [...ctx.state.selectedItems.values()][0];
+            if (s.kind !== 'callout') return null;
+            return ctx.state.callouts.find((c) => c.id === s.id) || null;
+        };
 
         if (inspPlacementCode) {
             const commitCode = () => {
@@ -486,7 +618,7 @@ export function createInspector(ctx, deps) {
 
         const applyBulkColorOverride = async (nextColor) => {
             const targets = ctx.state.placements.filter((p) => {
-                if (!ctx.state.selectedIds.has(p.id)) return false;
+                if (!ctx.state.selectedItems.has(itemKey('placement', p.id))) return false;
                 const sm = ctx.shapesMeta?.[p.shape];
                 const meta = getMetaForPlacement(p);
                 return !sm?.is_pictogram && !meta?.is_pictogram;
@@ -592,8 +724,36 @@ export function createInspector(ctx, deps) {
             if (p) deps.api.apiDeletePlacement(p.id, true, true);
         });
 
+        btnBoothAddCallout?.addEventListener('click', () => {
+            const p = getSingleSelected();
+            if (!p) return;
+            const cx = (parseFloat(p.pos_x) || 0) + (parseFloat(p.width) || 14) / 2;
+            const cy = (parseFloat(p.pos_y) || 0) + (parseFloat(p.height) || 14) / 2;
+            deps.api.apiCreateCallout(
+                {
+                    target_placement_id: p.id,
+                    show_leader: true,
+                    anchor_x: Math.round(cx * 100) / 100,
+                    anchor_y: Math.round(cy * 100) / 100,
+                    box_x: Math.round((parseFloat(p.pos_x) + parseFloat(p.width) + 14) * 100) / 100,
+                    box_y: Math.round((parseFloat(p.pos_y) - 24) * 100) / 100,
+                    title: p.code || p.display_text || '注意事項',
+                    body: '設営・運用上の注意',
+                    color_theme: ctx.state.activeCalloutColor || 'amber',
+                },
+                true,
+            );
+        });
+
+        bindCalloutInspectorEvents({
+            getSelectedCallout: getSingleSelectedCallout,
+            onUpdate: (c, patch) => deps.api.applyCalloutUpdate(c, patch, true),
+            onUnlink: (c) => deps.api.applyCalloutUpdate(c, { target_placement_id: null }, true),
+            onDelete: (c) => deps.api.apiDeleteCallout(c.id, true, true),
+        });
+
         btnMultiDelete?.addEventListener('click', () => {
-            deps.api.deleteSelectedPlacements();
+            deps.api.deleteSelectedItems();
         });
     }
 
@@ -604,10 +764,13 @@ export function createInspector(ctx, deps) {
         refreshChangedNodes,
         updateInspector,
         syncSidebarMasters,
+        syncSidebarCallouts,
         showHoverTooltip,
+        showCalloutHoverTooltip,
         moveHoverTooltip,
         hideHoverTooltip,
         openInlineTextEditor,
+        openInlineCalloutEditor,
         bindInspectorEvents,
     };
 }

@@ -122,10 +122,10 @@ class ConeMapCone extends Model
     /**
      * このコーンに紐づく吹き出し一覧
      *
-     * @return HasMany<ConeMapCallout, $this>
+     * @return HasMany<SiteMapCallout, $this>
      */
     public function callouts(): HasMany
     {
-        return $this->hasMany(ConeMapCallout::class, 'target_cone_id');
+        return $this->hasMany(SiteMapCallout::class, 'target_cone_id');
     }
 }

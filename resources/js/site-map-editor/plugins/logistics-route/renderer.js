@@ -1,13 +1,7 @@
 import { CAD_FONT_FAMILY } from '../../../shared/svg-map-viewport.js';
+import { populateCalloutGroup } from '../../shared/callout-renderer.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-
-const CALLOUT_THEMES = {
-    amber: { border: '#d97706', bg: '#fffbeb', text: '#78350f' },
-    red: { border: '#dc2626', bg: '#fef2f2', text: '#7f1d1d' },
-    blue: { border: '#2563eb', bg: '#eff6ff', text: '#1e3a8a' },
-    slate: { border: '#475569', bg: '#f8fafc', text: '#0f172a' },
-};
 
 export function createSvgEl(tag, attrs = {}) {
     const el = document.createElementNS(SVG_NS, tag);
@@ -287,94 +281,45 @@ export function createLogisticsRenderer(ctx, hooks) {
     }
 
     function renderCallouts(layer) {
-        layer.replaceChildren();
+        const existingById = new Map();
+        layer.querySelectorAll('g.logistics-callout-node[data-callout-id]').forEach((el) => {
+            existingById.set(Number(el.dataset.calloutId), el);
+        });
+
+        const activeIds = new Set(ctx.state.callouts.map((c) => c.id));
+        existingById.forEach((el, id) => {
+            if (!activeIds.has(id)) el.remove();
+        });
+
         ctx.state.callouts.forEach((c) => {
-            const theme = CALLOUT_THEMES[c.color_theme] || CALLOUT_THEMES.amber;
-            const ax = parseFloat(c.anchor_x) || 0;
-            const ay = parseFloat(c.anchor_y) || 0;
-            const bx = parseFloat(c.box_x) || 0;
-            const by = parseFloat(c.box_y) || 0;
-            const bw = parseFloat(c.box_width) || 64;
-            const bh = parseFloat(c.box_height) || 24;
             const isSelected = ctx.state.selected?.kind === 'callout' && ctx.state.selected.id === c.id;
-
-            const g = createSvgEl('g', {
-                class: 'logistics-callout-node cursor-move',
-                'data-callout-id': c.id,
-            });
-
-            g.appendChild(
-                createSvgEl('line', {
-                    x1: ax,
-                    y1: ay,
-                    x2: bx + bw / 2,
-                    y2: by + bh / 2,
-                    stroke: theme.border,
-                    'stroke-width': '1.3',
-                }),
-            );
-
-            g.appendChild(
-                createSvgEl('rect', {
-                    x: bx,
-                    y: by,
-                    width: bw,
-                    height: bh,
-                    rx: '3',
-                    fill: theme.bg,
-                    stroke: isSelected ? '#4f46e5' : theme.border,
-                    'stroke-width': isSelected ? '1.8' : '1.2',
-                }),
-            );
-
-            const fontSize = parseFloat(c.font_size) || 5.5;
-            if (c.title) {
-                const titleEl = createSvgEl('text', {
-                    x: bx + 4,
-                    y: by + fontSize + 2,
-                    'font-family': CAD_FONT_FAMILY,
-                    'font-size': String(fontSize),
-                    'font-weight': '700',
-                    fill: theme.text,
-                    'pointer-events': 'none',
+            let g = existingById.get(c.id);
+            if (!g) {
+                const cid = c.id;
+                const resolveCurrent = () => ctx.state.callouts.find((item) => item.id === cid) || c;
+                g = createSvgEl('g', {
+                    class: 'logistics-callout-node cursor-move select-none',
+                    'data-callout-id': cid,
                 });
-                titleEl.textContent = c.title;
-                g.appendChild(titleEl);
+                g.addEventListener('mousedown', (e) => {
+                    const role = e.target?.closest?.('[data-callout-role]')?.dataset?.calloutRole;
+                    const current = resolveCurrent();
+                    if (role === 'anchor') {
+                        if (e.button !== 0 || ctx.state.toolMode !== 'select' || ctx.state.spacePressed) return;
+                        e.stopPropagation();
+                        hooks.onCalloutAnchorMouseDown?.(e, current);
+                    } else if (role === 'resize') {
+                        if (e.button !== 0 || ctx.state.toolMode !== 'select' || ctx.state.spacePressed) return;
+                        e.stopPropagation();
+                        hooks.onCalloutResizeMouseDown?.(e, current);
+                    } else {
+                        hooks.onCalloutMouseDown?.(e, current);
+                    }
+                });
+                g.addEventListener('dblclick', (e) => hooks.onCalloutDblClick?.(e, resolveCurrent()));
+                layer.appendChild(g);
             }
-
-            const lines = String(c.body || '').split('\n').slice(0, 3);
-            lines.forEach((line, idx) => {
-                const yOff = (c.title ? fontSize * 2 + 3 : fontSize + 3) + idx * (fontSize + 1.5);
-                const lineEl = createSvgEl('text', {
-                    x: bx + 4,
-                    y: by + yOff,
-                    'font-family': CAD_FONT_FAMILY,
-                    'font-size': String(Math.max(4, fontSize - 0.5)),
-                    fill: theme.text,
-                    'pointer-events': 'none',
-                });
-                lineEl.textContent = line;
-                g.appendChild(lineEl);
-            });
-
-            const anchorHandle = createSvgEl('circle', {
-                cx: ax,
-                cy: ay,
-                r: isSelected ? '3.5' : '2.2',
-                fill: theme.border,
-                stroke: '#ffffff',
-                'stroke-width': '0.9',
-                class: 'cursor-crosshair',
-            });
-            anchorHandle.addEventListener('mousedown', (e) => {
-                if (e.button !== 0 || ctx.state.toolMode !== 'select' || ctx.state.spacePressed) return;
-                e.stopPropagation();
-                hooks.onCalloutAnchorMouseDown?.(e, c);
-            });
-            g.appendChild(anchorHandle);
-
-            g.addEventListener('mousedown', (e) => hooks.onCalloutMouseDown?.(e, c));
-            layer.appendChild(g);
+            populateCalloutGroup(g, c, isSelected, { showHandles: isSelected, interactive: true });
         });
     }
 

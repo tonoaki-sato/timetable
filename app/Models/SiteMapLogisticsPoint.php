@@ -92,10 +92,10 @@ class SiteMapLogisticsPoint extends Model
     }
 
     /**
-     * @return HasMany<SiteMapLogisticsCallout, $this>
+     * @return HasMany<SiteMapCallout, $this>
      */
     public function callouts(): HasMany
     {
-        return $this->hasMany(SiteMapLogisticsCallout::class, 'target_point_id');
+        return $this->hasMany(SiteMapCallout::class, 'target_point_id');
     }
 }

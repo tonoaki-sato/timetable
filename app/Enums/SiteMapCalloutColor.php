@@ -2,7 +2,7 @@
 
 namespace App\Enums;
 
-enum ConeCalloutColor: string
+enum SiteMapCalloutColor: string
 {
     case Amber = 'amber';
     case Red = 'red';
@@ -19,6 +19,19 @@ enum ConeCalloutColor: string
             self::Red => '重要 (赤)',
             self::Blue => '案内 (青)',
             self::Slate => 'メモ (灰)',
+        };
+    }
+
+    /**
+     * UIボタン・バッジ用 Tailwind CSS クラス
+     */
+    public function badgeClasses(): string
+    {
+        return match ($this) {
+            self::Amber => 'bg-amber-50 text-amber-800 border-amber-400',
+            self::Red => 'bg-red-50 text-red-800 border-red-400',
+            self::Blue => 'bg-blue-50 text-blue-800 border-blue-400',
+            self::Slate => 'bg-slate-100 text-slate-800 border-slate-400',
         };
     }
 

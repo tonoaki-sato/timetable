@@ -2,9 +2,7 @@
 
 namespace App\Services\SiteMapPdf;
 
-use App\Enums\ConeCalloutColor;
 use App\Models\SiteMap;
-use App\Models\SiteMapLogisticsCallout;
 use App\Models\SiteMapLogisticsPoint;
 use App\Models\SiteMapLogisticsRoute;
 use Dompdf\Adapter\CPDF;
@@ -138,61 +136,6 @@ class LogisticsRouteSymbolRenderer
         $canvas->filled_rectangle($lx - 1.5, $ly - 1.0, $labelW + 3.5, 8.2, [1.0, 1.0, 1.0]);
         $canvas->rectangle($lx - 1.5, $ly - 1.0, $labelW + 3.5, 8.2, $rgb, 0.55);
         $this->textRenderer->drawMixedTextTopAligned($canvas, $lx, $ly, $labelText, $font, 5.4, [0.059, 0.090, 0.165], null, true);
-    }
-
-    /**
-     * 吹き出し（注意事項）を描画
-     */
-    public function drawCallout(CPDF $canvas, string $font, SiteMapLogisticsCallout $callout): void
-    {
-        $theme = ConeCalloutColor::tryFrom((string) $callout->color_theme) ?? ConeCalloutColor::Blue;
-        $borderRgb = $theme->borderRgb();
-        $bgRgb = $theme->bgRgb();
-        $textRgb = $theme->textRgb();
-
-        $ax = (float) $callout->anchor_x;
-        $ay = (float) $callout->anchor_y;
-        $bx = (float) $callout->box_x;
-        $by = (float) $callout->box_y;
-        $bw = max(28.0, (float) $callout->box_width);
-        $bh = max(14.0, (float) $callout->box_height);
-
-        $edgeX = max($bx, min($ax, $bx + $bw));
-        $edgeY = max($by, min($ay, $by + $bh));
-
-        $canvas->line($ax, $ay, $edgeX, $edgeY, [1.0, 1.0, 1.0], 1.8);
-        $canvas->line($ax, $ay, $edgeX, $edgeY, $borderRgb, 0.9);
-        $canvas->circle($ax, $ay, 1.8, $borderRgb, null, [], true);
-        $canvas->circle($ax, $ay, 0.7, [1.0, 1.0, 1.0], null, [], true);
-
-        $canvas->filled_rectangle($bx, $by, $bw, $bh, $bgRgb);
-        $canvas->rectangle($bx, $by, $bw, $bh, $borderRgb, 0.9);
-        $canvas->filled_rectangle($bx, $by, 2.2, $bh, $borderRgb);
-
-        $fontSize = $callout->font_size ? (float) $callout->font_size : 5.4;
-        $lineHeight = $fontSize * 1.25;
-        $curY = $by + 2.5;
-        $textX = $bx + 4.5;
-        $maxTextW = max(16.0, $bw - 7.5);
-
-        $title = trim((string) ($callout->title ?? ''));
-        if ($title !== '') {
-            foreach ($this->textRenderer->wrapMixedText($canvas, $title, $font, $fontSize, $maxTextW, 2, null, true) as $tLine) {
-                if ($curY + $lineHeight > $by + $bh - 1.5) {
-                    break;
-                }
-                $this->textRenderer->drawMixedTextTopAligned($canvas, $textX, $curY, $tLine, $font, $fontSize, $borderRgb, null, true);
-                $curY += $lineHeight;
-            }
-        }
-
-        foreach ($this->textRenderer->wrapMixedText($canvas, (string) $callout->body, $font, $fontSize * 0.92, $maxTextW, 5) as $bLine) {
-            if ($curY + $lineHeight > $by + $bh - 1.5) {
-                break;
-            }
-            $this->textRenderer->drawMixedTextTopAligned($canvas, $textX, $curY, $bLine, $font, $fontSize * 0.92, $textRgb);
-            $curY += $lineHeight * 0.95;
-        }
     }
 
     /**

@@ -18,7 +18,7 @@ export function initBoothFacilityPlugin(appEl) {
     deps.interactions = createInteractions(ctx, deps);
 
     deps.renderer = createSvgRenderer(ctx, {
-        onNodeMouseDown: (e, placement) => deps.interactions.handleNodeMouseDown(e, placement),
+        onNodeMouseDown: (e, placement) => deps.interactions.handleNodeMouseDown(e, 'placement', placement),
         onNodeDblClick: (e, placement) => {
             e.stopPropagation();
             if (ctx.state.spacePressed) return;
@@ -27,10 +27,20 @@ export function initBoothFacilityPlugin(appEl) {
         onNodeMouseEnter: (e, placement) => deps.inspector.showHoverTooltip(e, placement),
         onNodeMouseMove: (e) => deps.inspector.moveHoverTooltip(e),
         onNodeMouseLeave: () => deps.inspector.hideHoverTooltip(),
+        onCalloutMouseDown: (e, callout) => deps.interactions.handleNodeMouseDown(e, 'callout', callout),
+        onCalloutAnchorMouseDown: (e, callout) => deps.interactions.handleCalloutAnchorMouseDown(e, callout),
+        onCalloutResizeMouseDown: (e, callout) => deps.interactions.handleCalloutResizeMouseDown(e, callout),
+        onCalloutDblClick: (e, callout) => {
+            e.stopPropagation();
+            if (ctx.state.spacePressed) return;
+            deps.inspector.openInlineCalloutEditor(callout);
+        },
+        onCalloutMouseEnter: (e, callout) => deps.inspector.showCalloutHoverTooltip(e, callout),
         onAfterRenderAll: () => {
             renderHygieneCirclesAndCheck(ctx);
             deps.inspector.updateInspector();
             deps.inspector.syncSidebarMasters();
+            deps.inspector.syncSidebarCallouts();
         },
     });
 

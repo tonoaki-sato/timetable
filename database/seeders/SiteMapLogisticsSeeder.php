@@ -11,9 +11,10 @@ use App\Models\FestivalEdition;
 use App\Models\FestivalEditionEquipment;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
-use App\Models\SiteMapLogisticsCallout;
+use App\Models\SiteMapCallout;
 use App\Models\SiteMapLogisticsPoint;
 use App\Models\SiteMapLogisticsRoute;
+use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -34,22 +35,31 @@ class SiteMapLogisticsSeeder extends Seeder
             return;
         }
 
+        $adminUserId = User::query()->orderBy('id')->value('id');
+
         foreach ($editions as $edition) {
-            DB::transaction(function () use ($edition, $baseMap): void {
+            $isEdition34 = (int) $edition->year === 2026;
+
+            DB::transaction(function () use ($edition, $baseMap, $isEdition34, $adminUserId): void {
                 $siteMap = SiteMap::updateOrCreate(
                     [
                         'festival_edition_id' => $edition->id,
                         'map_type' => SiteMapType::LogisticsRoute->value,
-                        'title' => "{$edition->name} 搬入・搬出経路図",
+                        'title' => '搬入・搬出経路図',
                     ],
                     [
                         'site_base_map_id' => $baseMap->id,
+                        'updated_by' => $isEdition34 ? $adminUserId : null,
                     ]
                 );
 
-                SiteMapLogisticsCallout::where('site_map_id', $siteMap->id)->delete();
+                SiteMapCallout::where('site_map_id', $siteMap->id)->delete();
                 SiteMapLogisticsRoute::where('site_map_id', $siteMap->id)->delete();
                 SiteMapLogisticsPoint::where('site_map_id', $siteMap->id)->delete();
+
+                if ($isEdition34) {
+                    return;
+                }
 
                 $storage = SiteMapLogisticsPoint::create([
                     'site_map_id' => $siteMap->id,
@@ -176,9 +186,10 @@ class SiteMapLogisticsSeeder extends Seeder
                     }
                 }
 
-                SiteMapLogisticsCallout::create([
+                SiteMapCallout::create([
                     'site_map_id' => $siteMap->id,
                     'target_route_id' => $route1->id,
+                    'show_leader' => true,
                     'anchor_x' => 345.0,
                     'anchor_y' => 155.0,
                     'box_x' => 220.0,

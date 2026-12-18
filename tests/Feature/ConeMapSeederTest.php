@@ -41,7 +41,7 @@ class ConeMapSeederTest extends TestCase
             ConeMapSeeder::class,
         ]);
 
-        $this->assertSame(176, ConeMapCone::count());
+        $this->assertSame(189, ConeMapCone::count());
         $this->assertSame(92, ConeMapBar::count());
         $this->assertSame(4, ConeMapBarricade::count());
 
@@ -69,6 +69,12 @@ class ConeMapSeederTest extends TestCase
             $this->assertSame(46, ConeMapBar::where('site_map_id', $siteMap->id)->count());
             $this->assertSame(2, ConeMapBarricade::where('site_map_id', $siteMap->id)->count());
         }
+
+        $kidsConeMap2026 = SiteMap::where('festival_edition_id', $timetable2026->festival_edition_id)
+            ->where('map_type', SiteMapType::Cone->value)
+            ->where('title', 'カラーコーン配置図 キッズ村')
+            ->firstOrFail();
+        $this->assertSame(13, ConeMapCone::where('site_map_id', $kidsConeMap2026->id)->count());
 
         $coneIds = ConeMapCone::pluck('id')->all();
         foreach (ConeMapBar::all() as $bar) {
@@ -122,13 +128,13 @@ class ConeMapSeederTest extends TestCase
             ConeMapSeeder::class,
         ]);
 
-        $this->assertSame(176, ConeMapCone::count());
+        $this->assertSame(189, ConeMapCone::count());
         $this->assertSame(92, ConeMapBar::count());
         $this->assertSame(4, ConeMapBarricade::count());
 
         $this->seed(ConeMapSeeder::class);
 
-        $this->assertSame(176, ConeMapCone::count());
+        $this->assertSame(189, ConeMapCone::count());
         $this->assertSame(92, ConeMapBar::count());
         $this->assertSame(4, ConeMapBarricade::count());
     }
@@ -140,7 +146,7 @@ class ConeMapSeederTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertSame(176, ConeMapCone::count());
+        $this->assertSame(189, ConeMapCone::count());
         $this->assertSame(92, ConeMapBar::count());
         $this->assertSame(4, ConeMapBarricade::count());
     }

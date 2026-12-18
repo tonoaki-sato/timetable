@@ -11,7 +11,7 @@ use App\Models\FestivalEditionEquipment;
 use App\Models\Location;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
-use App\Models\SiteMapLogisticsCallout;
+use App\Models\SiteMapCallout;
 use App\Models\SiteMapLogisticsPoint;
 use App\Models\SiteMapLogisticsRoute;
 use App\Models\SiteMapLogisticsRouteEquipment;
@@ -99,14 +99,26 @@ class SiteMapLogisticsRouteEditorTest extends TestCase
             'quantity' => 20,
             'notes' => '台車2台分',
         ]);
-        SiteMapLogisticsCallout::create([
+        SiteMapCallout::create([
             'site_map_id' => $this->siteMap->id,
+            'show_leader' => true,
             'target_route_id' => $route->id,
             'anchor_x' => 330.0,
             'anchor_y' => 190.0,
             'box_x' => 350.0,
             'box_y' => 160.0,
             'body' => '歩行者注意',
+        ]);
+        SiteMapCallout::create([
+            'site_map_id' => $this->siteMap->id,
+            'show_leader' => false,
+            'anchor_x' => 420.0,
+            'anchor_y' => 240.0,
+            'box_x' => 390.0,
+            'box_y' => 220.0,
+            'title' => '搬入共通メモ',
+            'body' => '台車音配慮',
+            'color_theme' => 'slate',
         ]);
 
         $res = $this->actingAs($this->operator)->get(route('site-maps.editor', $this->siteMap));
@@ -115,6 +127,12 @@ class SiteMapLogisticsRouteEditorTest extends TestCase
             ->assertDontSee('年次資機材必要数が未登録です')
             ->assertDontSee('年次未設定機材')
             ->assertSee('id="btn-logistics-mode-select"', false)
+            ->assertSee('id="btn-logistics-mode-place-callout"', false)
+            ->assertSee('id="btn-logistics-mode-place-note"', false)
+            ->assertSee('id="btn-callout-type-leader"', false)
+            ->assertSee('id="btn-callout-type-note"', false)
+            ->assertSee('id="btn-callout-delete"', false)
+            ->assertSee('id="editor-mode-banner"', false)
             ->assertDontSee('id="btn-logistics-mode-pan"', false)
             ->assertDontSee('右クリック', false)
             ->assertSee('id="logistics-routes-list"', false)
@@ -232,9 +250,10 @@ class SiteMapLogisticsRouteEditorTest extends TestCase
             'quantity' => 8,
         ]);
 
-        // 5. 吹き出し追加＆図面種別不一致拒否（ブース図面に対して経路追加は422）
-        $this->actingAs($this->operator)
-            ->postJson(route('site-maps.logistics-callouts.store', $this->siteMap), [
+        // 5. 吹き出し・独立メモ追加、show_leader切替、図面種別不一致拒否
+        $calloutRes = $this->actingAs($this->operator)
+            ->postJson(route('site-maps.callouts.store', $this->siteMap), [
+                'show_leader' => true,
                 'target_route_id' => $route1Id,
                 'anchor_x' => 340.0,
                 'anchor_y' => 275.0,
@@ -242,7 +261,46 @@ class SiteMapLogisticsRouteEditorTest extends TestCase
                 'box_y' => 245.0,
                 'body' => '段差注意',
             ])
-            ->assertCreated();
+            ->assertCreated()
+            ->assertJsonPath('callout.show_leader', true)
+            ->assertJsonPath('callout.target_route_id', $route1Id);
+        $calloutId = (int) $calloutRes->json('callout.id');
+
+        $noteRes = $this->actingAs($this->operator)
+            ->postJson(route('site-maps.callouts.store', $this->siteMap), [
+                'show_leader' => false,
+                'anchor_x' => 220.0,
+                'anchor_y' => 140.0,
+                'box_x' => 190.0,
+                'box_y' => 120.0,
+                'title' => '時間メモ',
+                'body' => '08:45完全撤収',
+                'color_theme' => 'slate',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('callout.show_leader', false);
+        $noteId = (int) $noteRes->json('callout.id');
+
+        // 独立メモへ切替えると target_route_id がクリアされる
+        $this->actingAs($this->operator)
+            ->putJson(route('site-maps.callouts.update', [$this->siteMap, $calloutId]), [
+                'show_leader' => false,
+            ])
+            ->assertOk()
+            ->assertJsonPath('callout.show_leader', false)
+            ->assertJsonPath('callout.target_route_id', null);
+
+        // 吹き出しへ戻すとアンカーがボックス外へ調整され、削除も動作する
+        $this->actingAs($this->operator)
+            ->putJson(route('site-maps.callouts.update', [$this->siteMap, $noteId]), [
+                'show_leader' => true,
+            ])
+            ->assertOk()
+            ->assertJsonPath('callout.show_leader', true);
+
+        $this->actingAs($this->operator)
+            ->deleteJson(route('site-maps.callouts.destroy', [$this->siteMap, $noteId]))
+            ->assertOk();
 
         $boothMap = SiteMap::factory()->boothFacility()->create([
             'festival_edition_id' => $this->edition->id,

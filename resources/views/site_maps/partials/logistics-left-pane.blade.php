@@ -97,10 +97,10 @@
         <div id="logistics-points-list" class="flex-1 overflow-y-auto p-2 space-y-1.5"></div>
     </div>
 
-    <!-- タブ3: 吹き出し一覧 -->
+    <!-- タブ3: 吹き出し・メモ一覧 -->
     <div id="tab-panel-logistics-callouts" class="hidden flex-1 flex-col min-h-0 overflow-hidden text-xs">
         <div class="p-2 border-b border-slate-100 bg-slate-50/40 text-[10px] text-slate-500 shrink-0">
-            クリックすると対象の吹き出しへズーム移動します。上部の「💬 吹き出し」ボタンからも新規配置できます。
+            クリックすると対象の吹き出し・メモへズーム移動します。上部の「💬 吹き出し」「📝 メモ」ボタンからも新規配置できます。
         </div>
         <div id="logistics-callouts-list" class="flex-1 overflow-y-auto p-2 space-y-1.5"></div>
     </div>

@@ -1,3 +1,5 @@
+import { bindCalloutInspectorEvents, populateCalloutInspector } from '../../shared/callout-inspector.js';
+import { openInlineCalloutBodyEditor } from '../../shared/callout-renderer.js';
 import { BARRICADE_SPECS, CALLOUT_COLORS, CONE_COLORS } from './constants.js';
 import { selectionKey } from './context.js';
 import { focusOnSvgPoint } from '../../../shared/svg-map-viewport.js';
@@ -143,7 +145,8 @@ export function createConeMapInspector(ctx, deps) {
 
             const titleSpan = document.createElement('span');
             titleSpan.className = 'text-[11px] font-bold text-slate-800 truncate flex-1';
-            titleSpan.textContent = callout.title || '注意事項';
+            const icon = callout.show_leader === false ? '📝' : '💬';
+            titleSpan.textContent = `${icon} ${callout.title || (callout.show_leader === false ? '独立メモ' : '注意事項')}`;
 
             head.appendChild(titleSpan);
             head.appendChild(badge);
@@ -194,7 +197,12 @@ export function createConeMapInspector(ctx, deps) {
         if (btnUndo) btnUndo.disabled = ctx.state.undoStack.length === 0;
         if (btnRedo) btnRedo.disabled = ctx.state.redoStack.length === 0;
         if (btnDelete) btnDelete.disabled = selCount === 0;
-        if (btnDuplicate) btnDuplicate.disabled = !(selCount === 1 && (sel[0].kind === 'cone' || sel[0].kind === 'barricade'));
+        if (btnDuplicate) {
+            btnDuplicate.disabled = !(
+                selCount === 1 &&
+                (sel[0].kind === 'cone' || sel[0].kind === 'barricade' || sel[0].kind === 'callout')
+            );
+        }
         if (btnRotate) btnRotate.disabled = !(selCount === 1 && sel[0].kind === 'barricade');
         if (btnAlignLeft) btnAlignLeft.disabled = selectedCones.length < 2;
         if (btnAlignTop) btnAlignTop.disabled = selectedCones.length < 2;
@@ -261,66 +269,28 @@ export function createConeMapInspector(ctx, deps) {
             if (ctx.dom.inspBarricadeLabel) ctx.dom.inspBarricadeLabel.value = entity.label || '';
             if (ctx.dom.inspBarricadeNotes) ctx.dom.inspBarricadeNotes.value = entity.notes || '';
         } else if (kind === 'callout') {
-            if (inspBadge) inspBadge.textContent = entity.title || '吹き出し';
+            if (inspBadge) inspBadge.textContent = entity.title || (entity.show_leader === false ? '独立メモ' : '吹き出し');
             if (inspCalloutForm) inspCalloutForm.classList.remove('hidden');
-            if (ctx.dom.inspCalloutTitle) ctx.dom.inspCalloutTitle.value = entity.title || '';
-            if (ctx.dom.inspCalloutBody) ctx.dom.inspCalloutBody.value = entity.body || '';
-            ctx.dom.inspCalloutColorBtns.forEach((btn) => {
-                const active = btn.dataset.inspCalloutColor === entity.color_theme;
-                btn.classList.toggle('ring-2', active);
-                btn.classList.toggle('ring-indigo-600', active);
-            });
-            if (ctx.dom.inspCalloutFontSize) ctx.dom.inspCalloutFontSize.value = entity.font_size || '';
-            if (ctx.dom.inspCalloutWidth) ctx.dom.inspCalloutWidth.value = Math.round(parseFloat(entity.box_width) || 76);
-            if (ctx.dom.inspCalloutHeight) ctx.dom.inspCalloutHeight.value = Math.round(parseFloat(entity.box_height) || 28);
-            const hasTarget = Boolean(entity.target_cone_id || entity.target_barricade_id);
-            if (ctx.dom.inspCalloutTargetWrap) ctx.dom.inspCalloutTargetWrap.classList.toggle('hidden', !hasTarget);
-            if (ctx.dom.inspCalloutTargetLabel) {
-                ctx.dom.inspCalloutTargetLabel.textContent = entity.target_cone_id ? 'カラーコーンへ追従中' : 'バリケードへ追従中';
-            }
+            const targetLabel = entity.target_cone_id
+                ? 'カラーコーンへ追従中'
+                : entity.target_barricade_id
+                  ? 'バリケードへ追従中'
+                  : '';
+            populateCalloutInspector(entity, targetLabel);
         }
     }
 
     function openInlineCalloutEditor(callout) {
-        const { inlineCalloutEditor, svgContainer, canvasContainer } = ctx.dom;
+        const inlineCalloutEditor = ctx.dom.inlineCalloutEditor;
         if (!inlineCalloutEditor) return;
-        const svg = svgContainer.querySelector('svg');
-        if (!svg) return;
-
-        const pt = svg.createSVGPoint();
-        pt.x = (parseFloat(callout.box_x) || 0) + (parseFloat(callout.box_width) || 76) / 2;
-        pt.y = (parseFloat(callout.box_y) || 0) + (parseFloat(callout.box_height) || 28) / 2;
-        const screenPt = pt.matrixTransform(svg.getScreenCTM());
-        const rect = canvasContainer.getBoundingClientRect();
-
-        inlineCalloutEditor.value = callout.body || '';
-        inlineCalloutEditor.style.width = '180px';
-        inlineCalloutEditor.style.left = `${Math.max(8, screenPt.x - rect.left - 90)}px`;
-        inlineCalloutEditor.style.top = `${Math.max(8, screenPt.y - rect.top - 30)}px`;
-        inlineCalloutEditor.classList.remove('hidden');
-        inlineCalloutEditor.focus();
-        inlineCalloutEditor.select();
-
-        const commit = async () => {
-            inlineCalloutEditor.classList.add('hidden');
-            inlineCalloutEditor.onblur = null;
-            inlineCalloutEditor.onkeydown = null;
-            const nextBody = inlineCalloutEditor.value.trim();
-            if (nextBody && nextBody !== (callout.body || '')) {
-                await deps.api.updateCallout(callout, { body: nextBody }, true);
-            }
+        const originalDom = ctx.dom;
+        const proxyCtx = {
+            ...ctx,
+            dom: { ...originalDom, inlineEditor: inlineCalloutEditor },
         };
-
-        inlineCalloutEditor.onblur = commit;
-        inlineCalloutEditor.onkeydown = (ev) => {
-            if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) {
-                ev.preventDefault();
-                commit();
-            } else if (ev.key === 'Escape') {
-                inlineCalloutEditor.classList.add('hidden');
-                inlineCalloutEditor.onblur = null;
-            }
-        };
+        openInlineCalloutBodyEditor(proxyCtx, callout, (c, nextBody) => {
+            return deps.api.updateCallout(c, { body: nextBody }, true);
+        });
     }
 
     function showHoverTooltip(e, kind, entity) {
@@ -500,54 +470,15 @@ export function createConeMapInspector(ctx, deps) {
             );
         });
 
-        // 吹き出し編集
-        ctx.dom.inspCalloutTitle?.addEventListener('change', () => {
-            const s = single();
-            if (!s || s.kind !== 'callout') return;
-            const c = findEntity('callout', s.id);
-            if (c) deps.api.updateCallout(c, { title: ctx.dom.inspCalloutTitle.value.trim() }, true);
-        });
-        ctx.dom.inspCalloutBody?.addEventListener('change', () => {
-            const s = single();
-            if (!s || s.kind !== 'callout') return;
-            const c = findEntity('callout', s.id);
-            const val = ctx.dom.inspCalloutBody.value.trim();
-            if (c && val) deps.api.updateCallout(c, { body: val }, true);
-        });
-        ctx.dom.inspCalloutColorBtns.forEach((btn) => {
-            btn.addEventListener('click', () => {
+        // 吹き出し・メモ編集（共通フォームバインド）
+        bindCalloutInspectorEvents({
+            getSelectedCallout: () => {
                 const s = single();
-                if (!s || s.kind !== 'callout') return;
-                const c = findEntity('callout', s.id);
-                if (c) deps.api.updateCallout(c, { color_theme: btn.dataset.inspCalloutColor }, true);
-            });
-        });
-        ctx.dom.inspCalloutFontSize?.addEventListener('change', () => {
-            const s = single();
-            if (!s || s.kind !== 'callout') return;
-            const c = findEntity('callout', s.id);
-            if (c) {
-                const val = ctx.dom.inspCalloutFontSize.value ? parseFloat(ctx.dom.inspCalloutFontSize.value) : null;
-                deps.api.updateCallout(c, { font_size: val }, true);
-            }
-        });
-        ctx.dom.inspCalloutWidth?.addEventListener('change', () => {
-            const s = single();
-            if (!s || s.kind !== 'callout') return;
-            const c = findEntity('callout', s.id);
-            if (c) deps.api.updateCallout(c, { box_width: Math.max(20, parseFloat(ctx.dom.inspCalloutWidth.value) || 76) }, true);
-        });
-        ctx.dom.inspCalloutHeight?.addEventListener('change', () => {
-            const s = single();
-            if (!s || s.kind !== 'callout') return;
-            const c = findEntity('callout', s.id);
-            if (c) deps.api.updateCallout(c, { box_height: Math.max(12, parseFloat(ctx.dom.inspCalloutHeight.value) || 28) }, true);
-        });
-        ctx.dom.btnCalloutUnlink?.addEventListener('click', () => {
-            const s = single();
-            if (!s || s.kind !== 'callout') return;
-            const c = findEntity('callout', s.id);
-            if (c) deps.api.updateCallout(c, { target_cone_id: null, target_barricade_id: null }, true);
+                return s && s.kind === 'callout' ? findEntity('callout', s.id) : null;
+            },
+            onUpdate: (c, patch) => deps.api.updateCallout(c, patch, true),
+            onUnlink: (c) => deps.api.updateCallout(c, { target_cone_id: null, target_barricade_id: null }, true),
+            onDelete: (c) => deps.api.deleteCallout(c.id, true, true),
         });
 
         // 複数選択一括コーン色変更

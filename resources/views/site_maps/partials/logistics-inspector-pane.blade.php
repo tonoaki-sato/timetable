@@ -29,7 +29,7 @@
                 <span id="logistics-sum-points" class="font-bold font-mono text-slate-900">0箇所</span>
             </div>
             <div class="flex justify-between items-baseline text-slate-700">
-                <span>💬 注意事項吹き出し:</span>
+                <span>💬 吹き出し・メモ:</span>
                 <span id="logistics-sum-callouts" class="font-bold font-mono text-slate-900">0件</span>
             </div>
             <div class="flex justify-between items-baseline text-slate-700 pt-1 border-t border-slate-200/70">
@@ -290,73 +290,8 @@
         </div>
     </div>
 
-    <!-- 吹き出し選択時 -->
-    <div id="logistics-insp-callout-form" class="hidden flex-1 flex-col min-h-0 overflow-hidden text-xs">
-        <div class="flex-1 overflow-y-auto p-3 space-y-3">
-            <div class="p-2 bg-amber-50/70 border border-amber-200 rounded-lg">
-                <div class="font-bold text-slate-800">💬 吹き出し（搬入・搬出注記）</div>
-                <div class="text-[10px] text-slate-500">枠と引出線先端(●)を独立ドラッグ可能</div>
-            </div>
-
-            <div>
-                <label for="insp-logistics-callout-title" class="block text-[11px] font-bold text-slate-700 mb-1">見出し（任意）</label>
-                <input type="text" id="insp-logistics-callout-title" maxlength="100"
-                    class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg">
-            </div>
-
-            <div>
-                <label for="insp-logistics-callout-body" class="block text-[11px] font-bold text-slate-700 mb-1">本文 <span class="text-red-500">*</span></label>
-                <textarea id="insp-logistics-callout-body" rows="3"
-                    class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg"></textarea>
-            </div>
-
-            <div>
-                <span class="block text-[11px] font-bold text-slate-700 mb-1">配色テーマ</span>
-                <div class="grid grid-cols-2 gap-1.5">
-                    @foreach(\App\Enums\ConeCalloutColor::cases() as $cTheme)
-                        <button type="button"
-                            data-logistics-callout-color="{{ $cTheme->value }}"
-                            class="insp-logistics-callout-color-btn py-1 px-2 rounded-lg text-[11px] font-bold border cursor-pointer {{ match($cTheme) {
-                                \App\Enums\ConeCalloutColor::Amber => 'bg-amber-50 text-amber-800 border-amber-400',
-                                \App\Enums\ConeCalloutColor::Red => 'bg-red-50 text-red-800 border-red-400',
-                                \App\Enums\ConeCalloutColor::Blue => 'bg-blue-50 text-blue-800 border-blue-400',
-                                \App\Enums\ConeCalloutColor::Slate => 'bg-slate-100 text-slate-800 border-slate-400',
-                            } }}">
-                            {{ $cTheme->label() }}
-                        </button>
-                    @endforeach
-                </div>
-            </div>
-
-            <div class="grid grid-cols-3 gap-1.5">
-                <div>
-                    <label for="insp-logistics-callout-font-size" class="block text-[10px] font-bold text-slate-700 mb-0.5">文字pt</label>
-                    <input type="number" id="insp-logistics-callout-font-size" step="0.5" min="3" max="24" placeholder="自動"
-                        class="w-full px-1.5 py-1 text-xs bg-white border border-slate-300 rounded-lg">
-                </div>
-                <div>
-                    <label for="insp-logistics-callout-width" class="block text-[10px] font-bold text-slate-700 mb-0.5">幅(pt)</label>
-                    <input type="number" id="insp-logistics-callout-width" step="2" min="20" max="300"
-                        class="w-full px-1.5 py-1 text-xs font-mono bg-white border border-slate-300 rounded-lg">
-                </div>
-                <div>
-                    <label for="insp-logistics-callout-height" class="block text-[10px] font-bold text-slate-700 mb-0.5">高さ(pt)</label>
-                    <input type="number" id="insp-logistics-callout-height" step="2" min="12" max="200"
-                        class="w-full px-1.5 py-1 text-xs font-mono bg-white border border-slate-300 rounded-lg">
-                </div>
-            </div>
-
-            <div id="insp-logistics-callout-target-wrap" class="hidden p-2 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between text-[11px]">
-                <span id="insp-logistics-callout-target-label" class="text-slate-700 font-bold truncate">対象へ紐づけ中</span>
-                <button type="button" id="btn-logistics-callout-unlink" class="text-red-600 hover:underline font-bold cursor-pointer shrink-0">紐づけ解除</button>
-            </div>
-        </div>
-
-        <div class="p-3 border-t border-slate-200 bg-slate-50 shrink-0">
-            <button type="button" id="btn-logistics-callout-delete"
-                class="w-full py-1.5 px-3 bg-red-50 hover:bg-red-600 text-red-700 hover:text-white border border-red-200 rounded-xl font-bold transition cursor-pointer">
-                🗑️ この吹き出しを削除
-            </button>
-        </div>
+    <!-- 吹き出し・独立メモ選択時 -->
+    <div id="logistics-insp-callout-form" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden text-xs">
+        @include('site_maps.partials.callout-inspector-form')
     </div>
 </aside>

@@ -332,6 +332,7 @@ export function createConeMapApi(ctx, deps) {
             id: callout.id,
             target_cone_id: callout.target_cone_id,
             target_barricade_id: callout.target_barricade_id,
+            show_leader: callout.show_leader !== false,
             anchor_x: callout.anchor_x,
             anchor_y: callout.anchor_y,
             box_x: callout.box_x,
@@ -344,6 +345,10 @@ export function createConeMapApi(ctx, deps) {
             font_size: callout.font_size,
         };
         Object.assign(callout, patch);
+        if (patch.show_leader === false) {
+            callout.target_cone_id = null;
+            callout.target_barricade_id = null;
+        }
         deps.renderer.renderNode('callout', callout);
 
         const data = await apiRequest(`${calloutsBaseUrl}/${callout.id}`, 'PUT', patch);
@@ -359,6 +364,7 @@ export function createConeMapApi(ctx, deps) {
                     id: callout.id,
                     target_cone_id: callout.target_cone_id,
                     target_barricade_id: callout.target_barricade_id,
+                    show_leader: callout.show_leader !== false,
                     anchor_x: callout.anchor_x,
                     anchor_y: callout.anchor_y,
                     box_x: callout.box_x,

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -114,6 +115,16 @@ class SiteMapPlacement extends Model
     public function boothFacilityMaster(): BelongsTo
     {
         return $this->belongsTo(BoothFacilityMaster::class, 'booth_facility_master_id');
+    }
+
+    /**
+     * この配置に紐づく吹き出し一覧
+     *
+     * @return HasMany<SiteMapCallout, $this>
+     */
+    public function callouts(): HasMany
+    {
+        return $this->hasMany(SiteMapCallout::class, 'target_placement_id');
     }
 
     /**

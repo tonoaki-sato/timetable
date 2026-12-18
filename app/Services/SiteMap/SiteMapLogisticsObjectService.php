@@ -2,16 +2,16 @@
 
 namespace App\Services\SiteMap;
 
-use App\Enums\ConeCalloutColor;
 use App\Enums\LogisticsDayPhase;
 use App\Enums\LogisticsPointType;
 use App\Enums\LogisticsRouteDirection;
 use App\Enums\SiteMapType;
 use App\Models\FestivalEditionEquipment;
 use App\Models\SiteMap;
-use App\Models\SiteMapLogisticsCallout;
+use App\Models\SiteMapCallout;
 use App\Models\SiteMapLogisticsPoint;
 use App\Models\SiteMapLogisticsRoute;
+use App\Repositories\Contracts\SiteMapCalloutRepositoryInterface;
 use App\Repositories\Contracts\SiteMapLogisticsRepositoryInterface;
 use App\Services\SiteMap\Handlers\LogisticsRouteMapHandler;
 use DomainException;
@@ -21,6 +21,7 @@ class SiteMapLogisticsObjectService
 {
     public function __construct(
         protected SiteMapLogisticsRepositoryInterface $repository,
+        protected SiteMapCalloutRepositoryInterface $calloutRepository,
         protected LogisticsRouteMapHandler $handler,
     ) {}
 
@@ -33,13 +34,13 @@ class SiteMapLogisticsObjectService
 
         $routes = $this->repository->getRoutes($siteMap);
         $points = $this->repository->getPoints($siteMap);
-        $callouts = $this->repository->getCallouts($siteMap);
+        $callouts = $this->calloutRepository->listForSiteMap($siteMap);
         $requiredEquipments = $this->handler->getEditionRequiredEquipments((int) $siteMap->festival_edition_id);
 
         return [
             'routes' => $routes->map(fn (SiteMapLogisticsRoute $r): array => $this->handler->serializeRoute($r))->values()->all(),
             'points' => $points->map(fn (SiteMapLogisticsPoint $p): array => $this->handler->serializePoint($p))->values()->all(),
-            'callouts' => $callouts->map(fn (SiteMapLogisticsCallout $c): array => $this->handler->serializeCallout($c))->values()->all(),
+            'callouts' => $callouts->map(static fn (SiteMapCallout $c): array => $c->presenter()->toApiArray())->values()->all(),
             'edition_equipments' => $requiredEquipments,
             'has_edition_equipments' => $requiredEquipments !== [],
         ];
@@ -147,7 +148,7 @@ class SiteMapLogisticsObjectService
 
             $saved = $this->repository->saveRoute($route);
             if ($waypointsChanged) {
-                $this->repository->syncCalloutAnchorsForRoute($saved);
+                $this->calloutRepository->syncAnchorByTargetRoute($saved);
             }
             $this->touchUpdatedBy($siteMap, $userId);
 
@@ -307,7 +308,7 @@ class SiteMapLogisticsObjectService
 
             $saved = $this->repository->savePoint($point);
             if ($posChanged) {
-                $this->repository->syncCalloutAnchorsForPoint($saved);
+                $this->calloutRepository->syncAnchorByTargetPoint($saved);
             }
             $this->touchUpdatedBy($siteMap, $userId);
 
@@ -328,148 +329,12 @@ class SiteMapLogisticsObjectService
         });
     }
 
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    public function createCallout(SiteMap $siteMap, array $data, ?int $userId = null): SiteMapLogisticsCallout
-    {
-        $this->assertLogisticsMap($siteMap);
-
-        return DB::transaction(function () use ($siteMap, $data, $userId): SiteMapLogisticsCallout {
-            $targetRouteId = ! empty($data['target_route_id']) ? (int) $data['target_route_id'] : null;
-            $targetPointId = ! empty($data['target_point_id']) ? (int) $data['target_point_id'] : null;
-
-            $anchorX = isset($data['anchor_x']) ? (float) $data['anchor_x'] : 0.0;
-            $anchorY = isset($data['anchor_y']) ? (float) $data['anchor_y'] : 0.0;
-
-            if ($targetRouteId !== null) {
-                $route = $this->repository->findRoute($siteMap, $targetRouteId);
-                if (! $route) {
-                    throw new DomainException('紐づけ対象の移動経路が存在しません。');
-                }
-                $firstWp = is_array($route->waypoints) ? ($route->waypoints[0] ?? null) : null;
-                if (! isset($data['anchor_x']) && is_array($firstWp) && isset($firstWp['x'])) {
-                    $anchorX = (float) $firstWp['x'];
-                }
-                if (! isset($data['anchor_y']) && is_array($firstWp) && isset($firstWp['y'])) {
-                    $anchorY = (float) $firstWp['y'];
-                }
-                $targetPointId = null;
-            } elseif ($targetPointId !== null) {
-                $point = $this->repository->findPoint($siteMap, $targetPointId);
-                if (! $point) {
-                    throw new DomainException('紐づけ対象の拠点ポイントが存在しません。');
-                }
-                if (! isset($data['anchor_x'])) {
-                    $anchorX = (float) $point->pos_x;
-                }
-                if (! isset($data['anchor_y'])) {
-                    $anchorY = (float) $point->pos_y;
-                }
-            }
-
-            $callout = new SiteMapLogisticsCallout([
-                'site_map_id' => $siteMap->id,
-                'target_route_id' => $targetRouteId,
-                'target_point_id' => $targetPointId,
-                'anchor_x' => round($anchorX, 2),
-                'anchor_y' => round($anchorY, 2),
-                'box_x' => round((float) ($data['box_x'] ?? ($anchorX + 16.0)), 2),
-                'box_y' => round((float) ($data['box_y'] ?? ($anchorY - 34.0)), 2),
-                'box_width' => round((float) ($data['box_width'] ?? 80.0), 2),
-                'box_height' => round((float) ($data['box_height'] ?? 28.0), 2),
-                'title' => $this->nullableTrim($data['title'] ?? null),
-                'body' => (string) $data['body'],
-                'color_theme' => (string) ($data['color_theme'] ?? ConeCalloutColor::Blue->value),
-                'font_size' => isset($data['font_size']) && $data['font_size'] !== '' ? (float) $data['font_size'] : null,
-            ]);
-
-            $saved = $this->repository->saveCallout($callout);
-            $this->touchUpdatedBy($siteMap, $userId);
-
-            return $saved;
-        });
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    public function updateCallout(SiteMap $siteMap, SiteMapLogisticsCallout $callout, array $data, ?int $userId = null): SiteMapLogisticsCallout
-    {
-        $this->assertLogisticsMap($siteMap);
-        if ((int) $callout->site_map_id !== (int) $siteMap->id) {
-            throw new DomainException('指定された吹き出しはこの図面に属していません。');
-        }
-
-        return DB::transaction(function () use ($siteMap, $callout, $data, $userId): SiteMapLogisticsCallout {
-            if (array_key_exists('target_route_id', $data)) {
-                if (! empty($data['target_route_id'])) {
-                    $route = $this->repository->findRoute($siteMap, (int) $data['target_route_id']);
-                    if (! $route) {
-                        throw new DomainException('紐づけ対象の移動経路が存在しません。');
-                    }
-                    $callout->target_route_id = $route->id;
-                    $callout->target_point_id = null;
-                } else {
-                    $callout->target_route_id = null;
-                }
-            }
-            if (array_key_exists('target_point_id', $data)) {
-                if (! empty($data['target_point_id'])) {
-                    $point = $this->repository->findPoint($siteMap, (int) $data['target_point_id']);
-                    if (! $point) {
-                        throw new DomainException('紐づけ対象の拠点ポイントが存在しません。');
-                    }
-                    $callout->target_point_id = $point->id;
-                    $callout->target_route_id = null;
-                } else {
-                    $callout->target_point_id = null;
-                }
-            }
-
-            foreach (['anchor_x', 'anchor_y', 'box_x', 'box_y', 'box_width', 'box_height'] as $coordKey) {
-                if (array_key_exists($coordKey, $data) && $data[$coordKey] !== null) {
-                    $callout->{$coordKey} = round((float) $data[$coordKey], 2);
-                }
-            }
-            if (array_key_exists('title', $data)) {
-                $callout->title = $this->nullableTrim($data['title']);
-            }
-            if (array_key_exists('body', $data) && $data['body'] !== null) {
-                $callout->body = (string) $data['body'];
-            }
-            if (isset($data['color_theme'])) {
-                $callout->color_theme = (string) $data['color_theme'];
-            }
-            if (array_key_exists('font_size', $data)) {
-                $callout->font_size = $data['font_size'] !== null && $data['font_size'] !== '' ? (float) $data['font_size'] : null;
-            }
-
-            $saved = $this->repository->saveCallout($callout);
-            $this->touchUpdatedBy($siteMap, $userId);
-
-            return $saved;
-        });
-    }
-
-    public function deleteCallout(SiteMap $siteMap, SiteMapLogisticsCallout $callout, ?int $userId = null): void
-    {
-        $this->assertLogisticsMap($siteMap);
-        if ((int) $callout->site_map_id !== (int) $siteMap->id) {
-            throw new DomainException('指定された吹き出しはこの図面に属していません。');
-        }
-
-        DB::transaction(function () use ($siteMap, $callout, $userId): void {
-            $this->repository->deleteCallout($callout);
-            $this->touchUpdatedBy($siteMap, $userId);
-        });
-    }
-
     public function clearAll(SiteMap $siteMap, ?int $userId = null): void
     {
         $this->assertLogisticsMap($siteMap);
 
         DB::transaction(function () use ($siteMap, $userId): void {
+            $this->calloutRepository->clearForSiteMap($siteMap);
             $this->repository->clearAll($siteMap);
             $this->touchUpdatedBy($siteMap, $userId);
         });

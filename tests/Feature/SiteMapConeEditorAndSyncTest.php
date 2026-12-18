@@ -12,13 +12,13 @@ use App\Models\BoothFacilityMaster;
 use App\Models\BoothFacilityMasterEquipment;
 use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
-use App\Models\ConeMapCallout;
 use App\Models\ConeMapCone;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\FestivalEditionEquipment;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
+use App\Models\SiteMapCallout;
 use App\Models\Timetable;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -112,8 +112,9 @@ class SiteMapConeEditorAndSyncTest extends TestCase
             'pos_x' => 400.0,
             'pos_y' => 300.0,
         ]);
-        ConeMapCallout::create([
+        SiteMapCallout::create([
             'site_map_id' => $siteMap->id,
+            'show_leader' => true,
             'target_cone_id' => $c1->id,
             'anchor_x' => 300.0,
             'anchor_y' => 200.0,
@@ -121,11 +122,28 @@ class SiteMapConeEditorAndSyncTest extends TestCase
             'box_y' => 170.0,
             'body' => 'コーン注記テスト',
         ]);
+        SiteMapCallout::create([
+            'site_map_id' => $siteMap->id,
+            'show_leader' => false,
+            'anchor_x' => 260.0,
+            'anchor_y' => 120.0,
+            'box_x' => 220.0,
+            'box_y' => 95.0,
+            'title' => 'コーン図面メモ',
+            'body' => '車両誘導注意',
+            'color_theme' => 'slate',
+        ]);
 
         $res = $this->actingAs($this->operator)->get(route('site-maps.editor', $siteMap));
         $res->assertOk()
             ->assertSee('カラーコーン配置図 CSP検証')
             ->assertSee('id="btn-cone-mode-select"', false)
+            ->assertSee('id="btn-cone-mode-callout"', false)
+            ->assertSee('id="btn-cone-mode-note"', false)
+            ->assertSee('id="btn-callout-type-leader"', false)
+            ->assertSee('id="btn-callout-type-note"', false)
+            ->assertSee('id="btn-callout-delete"', false)
+            ->assertSee('id="editor-mode-banner"', false)
             ->assertDontSee('id="btn-cone-mode-pan"', false)
             ->assertDontSee('右クリック', false)
             ->assertSee('id="btn-clear-cone-map"', false)
@@ -295,5 +313,109 @@ class SiteMapConeEditorAndSyncTest extends TestCase
             'equipment_id' => $this->coneEq->id,
             'required_quantity' => 5,
         ]);
+    }
+
+    public function test_cone_map_callouts_and_standalone_notes_crud_target_sync_and_pdf(): void
+    {
+        $siteMap = SiteMap::factory()->cone()->create([
+            'festival_edition_id' => $this->edition->id,
+            'site_base_map_id' => $this->baseMap->id,
+            'title' => 'コーン図吹き出し・メモ検証',
+        ]);
+
+        $coneRes = $this->actingAs($this->operator)
+            ->postJson(route('site-maps.cones.store', $siteMap), [
+                'pos_x' => 200.0,
+                'pos_y' => 200.0,
+                'color' => ConeColor::Red->value,
+            ])
+            ->assertCreated();
+        $coneId = (int) $coneRes->json('cone.id');
+
+        // 1. コーンに紐づく吹き出し作成
+        $calloutRes = $this->actingAs($this->operator)
+            ->postJson(route('site-maps.callouts.store', $siteMap), [
+                'show_leader' => true,
+                'target_cone_id' => $coneId,
+                'anchor_x' => 200.0,
+                'anchor_y' => 200.0,
+                'box_x' => 240.0,
+                'box_y' => 150.0,
+                'title' => 'コーン注記',
+                'body' => '転倒防止ウエイト確認',
+                'color_theme' => 'amber',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('callout.show_leader', true)
+            ->assertJsonPath('callout.target_cone_id', $coneId);
+        $calloutId = (int) $calloutRes->json('callout.id');
+
+        // 2. 独立メモ作成（target_*_id なし）
+        $noteRes = $this->actingAs($this->operator)
+            ->postJson(route('site-maps.callouts.store', $siteMap), [
+                'show_leader' => false,
+                'anchor_x' => 120.0,
+                'anchor_y' => 105.0,
+                'box_x' => 100.0,
+                'box_y' => 90.0,
+                'box_width' => 120.0,
+                'box_height' => 44.0,
+                'title' => '全体メモ',
+                'body' => '開門30分前に配置完了',
+                'color_theme' => 'slate',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('callout.show_leader', false)
+            ->assertJsonPath('callout.target_cone_id', null);
+        $noteId = (int) $noteRes->json('callout.id');
+
+        // 3. 紐づくコーンを移動 → 吹き出しのアンカーは追従、独立メモは維持
+        $this->actingAs($this->operator)
+            ->putJson(route('site-maps.cones.update', [$siteMap, $coneId]), [
+                'pos_x' => 280.0,
+                'pos_y' => 260.0,
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseHas('site_map_callouts', [
+            'id' => $calloutId,
+            'anchor_x' => 280.0,
+            'anchor_y' => 260.0,
+        ]);
+
+        // 4. 吹き出しを独立メモへ切替 → target_cone_id がクリアされる
+        $this->actingAs($this->operator)
+            ->putJson(route('site-maps.callouts.update', [$siteMap, $calloutId]), [
+                'show_leader' => false,
+            ])
+            ->assertOk()
+            ->assertJsonPath('callout.show_leader', false)
+            ->assertJsonPath('callout.target_cone_id', null);
+
+        // 5. 独立メモ（ボックス内のアンカー）を吹き出しへ切替 → アンカーがボックス外へ自動調整される
+        $switchedRes = $this->actingAs($this->operator)
+            ->putJson(route('site-maps.callouts.update', [$siteMap, $noteId]), [
+                'show_leader' => true,
+            ])
+            ->assertOk()
+            ->assertJsonPath('callout.show_leader', true);
+        $newAnchorX = (float) $switchedRes->json('callout.anchor_x');
+        $newAnchorY = (float) $switchedRes->json('callout.anchor_y');
+        $this->assertTrue(
+            $newAnchorX < 100.0 || $newAnchorX > 220.0 || $newAnchorY < 90.0 || $newAnchorY > 134.0,
+            '独立メモから吹き出し切替時にボックス内アンカーがボックス外へ調整されること'
+        );
+
+        // 6. PDF出力（吹き出し＋独立メモの両方を含む状態）
+        $pdfRes = $this->actingAs($this->operator)->get(route('site-maps.pdf', $siteMap));
+        $pdfRes->assertOk();
+        $pdfRes->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', (string) $pdfRes->getContent());
+
+        // 7. 削除
+        $this->actingAs($this->operator)
+            ->deleteJson(route('site-maps.callouts.destroy', [$siteMap, $calloutId]))
+            ->assertOk();
+        $this->assertDatabaseMissing('site_map_callouts', ['id' => $calloutId]);
     }
 }

@@ -181,6 +181,12 @@
                     </div>
                 </div>
             </div>
+            <div class="pt-1">
+                <button type="button" id="btn-booth-add-callout"
+                    class="w-full py-1.5 px-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 rounded-lg text-xs font-bold transition cursor-pointer">
+                    💬 この配置に吹き出しを追加
+                </button>
+            </div>
         </div>
 
         <div class="p-3 border-t border-slate-200 bg-slate-50 shrink-0">
@@ -189,5 +195,10 @@
                 🗑️ 図面から配置解除（マスターは残ります）
             </button>
         </div>
+    </div>
+
+    <!-- 吹き出し・独立メモ選択時インスペクタ -->
+    <div id="inspector-callout" class="hidden flex-1 flex-col min-h-0 overflow-hidden text-xs">
+        @include('site_maps.partials.callout-inspector-form')
     </div>
 </aside>

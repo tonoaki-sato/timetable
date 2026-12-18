@@ -7,6 +7,7 @@ import {
     showEditorToast,
     startCanvasPan,
     updateExportPdfHref,
+    updateModeBanner,
     zoomAround,
 } from '../../core/shell.js';
 
@@ -23,6 +24,22 @@ export function createLogisticsInteractions(ctx, deps) {
         const isDrawing = mode === 'draw_route';
         ctx.dom.btnFinishRoute?.classList.toggle('hidden', !isDrawing || ctx.state.drawingWaypoints.length < 2);
         ctx.dom.btnCancelRoute?.classList.toggle('hidden', !isDrawing);
+
+        const bannerMsg =
+            mode === 'draw_route'
+                ? ctx.state.drawingWaypoints.length >= 2
+                    ? '〰️ 経路描画モード: クリックで頂点追加 / ダブルクリックまたは「✓ 経路を確定」で確定 (Escで中止)'
+                    : '〰️ 経路描画モード: 地図上を連続クリックして経路を描画します (Escで中止)'
+                : mode === 'append_vertex'
+                  ? '➕ 頂点追加モード: 追加したい地点をクリックしてください (Escで中止)'
+                  : mode === 'place_point'
+                    ? '📍 ポイント配置モード: 拠点ポイントを配置する位置をクリックしてください (Escで中止)'
+                    : mode === 'place_callout'
+                      ? '💬 吹き出し配置モード: 指し示したい地点をクリックしてください (Escで中止)'
+                      : mode === 'place_note'
+                        ? '📝 独立メモ配置モード: メモを配置したい場所をクリックしてください (Escで中止)'
+                        : '';
+        updateModeBanner(ctx, bannerMsg);
 
         const { canvasContainer } = ctx.dom;
         if (canvasContainer) {
@@ -142,7 +159,38 @@ export function createLogisticsInteractions(ctx, deps) {
         };
     }
 
+    function onCalloutResizeMouseDown(e, callout) {
+        if (e.button !== 0 || ctx.state.toolMode !== 'select' || ctx.state.spacePressed) return;
+        e.stopPropagation();
+        deps.inspector.setSelection('callout', callout.id);
+        const sc = getSvgCoords(ctx, e.clientX, e.clientY);
+        ctx.state.dragState = {
+            kind: 'callout_resize',
+            callout,
+            startX: sc.x,
+            startY: sc.y,
+            origW: Math.max(20, parseFloat(callout.box_width) || 80),
+            origH: Math.max(12, parseFloat(callout.box_height) || 28),
+        };
+    }
+
     function bindEvents() {
+        const bannerMsg =
+            mode === 'draw_route'
+                ? ctx.state.drawingWaypoints.length >= 2
+                    ? '〰️ 経路描画モード: クリックで頂点追加 / ダブルクリックまたは「✓ 経路を確定」で確定 (Escで中止)'
+                    : '〰️ 経路描画モード: 地図上を連続クリックして経路を描画します (Escで中止)'
+                : mode === 'append_vertex'
+                  ? '➕ 頂点追加モード: 追加したい地点をクリックしてください (Escで中止)'
+                  : mode === 'place_point'
+                    ? '📍 ポイント配置モード: 拠点ポイントを配置する位置をクリックしてください (Escで中止)'
+                    : mode === 'place_callout'
+                      ? '💬 吹き出し配置モード: 指し示したい地点をクリックしてください (Escで中止)'
+                      : mode === 'place_note'
+                        ? '📝 独立メモ配置モード: メモを配置したい場所をクリックしてください (Escで中止)'
+                        : '';
+        updateModeBanner(ctx, bannerMsg);
+
         const { canvasContainer } = ctx.dom;
         const { state } = ctx;
 
@@ -190,17 +238,26 @@ export function createLogisticsInteractions(ctx, deps) {
                 return;
             }
 
-            if (state.toolMode === 'place_callout') {
+            if (state.toolMode === 'place_callout' || state.toolMode === 'place_note') {
+                const isNote = state.toolMode === 'place_note';
+                const bw = 80;
+                const bh = 28;
+                const boxX = isNote ? Math.round((pt.x - bw / 2) * 100) / 100 : Math.round((pt.x + 14) * 100) / 100;
+                const boxY = isNote ? Math.round((pt.y - bh / 2) * 100) / 100 : Math.round((pt.y - 30) * 100) / 100;
                 setToolMode('select');
-                await deps.api.createCallout({
-                    anchor_x: pt.x,
-                    anchor_y: pt.y,
-                    box_x: Math.round((pt.x + 14) * 100) / 100,
-                    box_y: Math.round((pt.y - 30) * 100) / 100,
-                    title: '搬入・搬出注記',
-                    body: 'ここに注意事項を入力',
-                    color_theme: 'amber',
+                const created = await deps.api.createCallout({
+                    show_leader: !isNote,
+                    anchor_x: isNote ? boxX : pt.x,
+                    anchor_y: isNote ? boxY : pt.y,
+                    box_x: boxX,
+                    box_y: boxY,
+                    box_width: bw,
+                    box_height: bh,
+                    title: isNote ? 'メモ' : '搬入・搬出注記',
+                    body: isNote ? 'メモ本文を入力' : 'ここに注意事項を入力',
+                    color_theme: isNote ? 'slate' : 'blue',
                 });
+                if (created) deps.inspector.openInlineCalloutEditor(created);
                 return;
             }
 
@@ -245,21 +302,44 @@ export function createLogisticsInteractions(ctx, deps) {
                     x: Math.round(sc.x * 100) / 100,
                     y: Math.round(sc.y * 100) / 100,
                 };
+                if (drag.vertexIdx === 0) {
+                    state.callouts.forEach((c) => {
+                        if (c.target_route_id === drag.route.id && c.show_leader !== false) {
+                            c.anchor_x = drag.route.waypoints[0].x;
+                            c.anchor_y = drag.route.waypoints[0].y;
+                        }
+                    });
+                }
                 drag.moved = true;
                 deps.renderer.renderAll();
             } else if (drag.kind === 'point') {
                 drag.point.pos_x = Math.round((sc.x - drag.offsetX) * 100) / 100;
                 drag.point.pos_y = Math.round((sc.y - drag.offsetY) * 100) / 100;
+                state.callouts.forEach((c) => {
+                    if (c.target_point_id === drag.point.id && c.show_leader !== false) {
+                        c.anchor_x = drag.point.pos_x;
+                        c.anchor_y = drag.point.pos_y;
+                    }
+                });
                 drag.moved = true;
                 deps.renderer.renderAll();
             } else if (drag.kind === 'callout_box') {
                 drag.callout.box_x = Math.round((sc.x - drag.offsetX) * 100) / 100;
                 drag.callout.box_y = Math.round((sc.y - drag.offsetY) * 100) / 100;
+                if (drag.callout.show_leader === false) {
+                    drag.callout.anchor_x = drag.callout.box_x;
+                    drag.callout.anchor_y = drag.callout.box_y;
+                }
                 drag.moved = true;
                 deps.renderer.renderAll();
             } else if (drag.kind === 'callout_anchor') {
                 drag.callout.anchor_x = Math.round(sc.x * 100) / 100;
                 drag.callout.anchor_y = Math.round(sc.y * 100) / 100;
+                drag.moved = true;
+                deps.renderer.renderAll();
+            } else if (drag.kind === 'callout_resize') {
+                drag.callout.box_width = Math.round(Math.max(24, drag.origW + (sc.x - drag.startX)) * 100) / 100;
+                drag.callout.box_height = Math.round(Math.max(14, drag.origH + (sc.y - drag.startY)) * 100) / 100;
                 drag.moved = true;
                 deps.renderer.renderAll();
             }
@@ -284,9 +364,24 @@ export function createLogisticsInteractions(ctx, deps) {
             } else if (drag.kind === 'point') {
                 await deps.api.updatePoint(drag.point, { pos_x: drag.point.pos_x, pos_y: drag.point.pos_y });
             } else if (drag.kind === 'callout_box') {
-                await deps.api.updateCallout(drag.callout, { box_x: drag.callout.box_x, box_y: drag.callout.box_y });
+                await deps.api.updateCallout(drag.callout, {
+                    box_x: drag.callout.box_x,
+                    box_y: drag.callout.box_y,
+                    anchor_x: drag.callout.anchor_x,
+                    anchor_y: drag.callout.anchor_y,
+                });
             } else if (drag.kind === 'callout_anchor') {
-                await deps.api.updateCallout(drag.callout, { anchor_x: drag.callout.anchor_x, anchor_y: drag.callout.anchor_y });
+                await deps.api.updateCallout(drag.callout, {
+                    anchor_x: drag.callout.anchor_x,
+                    anchor_y: drag.callout.anchor_y,
+                    target_route_id: null,
+                    target_point_id: null,
+                });
+            } else if (drag.kind === 'callout_resize') {
+                await deps.api.updateCallout(drag.callout, {
+                    box_width: drag.callout.box_width,
+                    box_height: drag.callout.box_height,
+                });
             }
         });
 
@@ -306,6 +401,8 @@ export function createLogisticsInteractions(ctx, deps) {
                 setToolMode('place_point');
             } else if (e.key === 'n' || e.key === 'N') {
                 setToolMode('place_callout');
+            } else if (e.key === 'm' || e.key === 'M') {
+                setToolMode('place_note');
             } else if (e.key === 'Enter' && state.toolMode === 'draw_route') {
                 e.preventDefault();
                 finishDrawingRoute();
@@ -455,5 +552,6 @@ export function createLogisticsInteractions(ctx, deps) {
         onPointMouseDown,
         onCalloutMouseDown,
         onCalloutAnchorMouseDown,
+        onCalloutResizeMouseDown,
     };
 }

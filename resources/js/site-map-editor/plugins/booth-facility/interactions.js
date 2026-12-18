@@ -6,13 +6,13 @@ import {
     startCanvasPan,
 } from '../../core/shell.js';
 import { COLOR_MAP } from './constants.js';
-import { showToast } from './context.js';
+import { itemKey, showToast, updateModeBanner } from './context.js';
 import { renderHygieneCirclesAndCheck } from './hygiene.js';
 import { clearGuideLines, computeSnap, isAlongStreet } from './snap.js';
 import { createSvgEl, ensureLayers } from './svg-renderer.js';
 
 /**
- * キャンバス操作・クリック配置・連番隣接配置・D&D・ショートカット・整列
+ * キャンバス操作・クリック配置・連番隣接配置・吹き出し/メモ操作・D&D・ショートカット・整列
  */
 export function createInteractions(ctx, deps) {
     function updateCanvasCursor() {
@@ -21,11 +21,53 @@ export function createInteractions(ctx, deps) {
         const { state } = ctx;
         if (state.isPanning) {
             canvasContainer.style.cursor = 'grabbing';
-        } else if (state.isMarquee || state.pendingMasterId) {
+        } else if (state.isMarquee || state.pendingMasterId || state.toolMode !== 'select') {
             canvasContainer.style.cursor = 'crosshair';
         } else {
             canvasContainer.style.cursor = 'grab';
         }
+    }
+
+    function setToolMode(mode) {
+        ctx.state.toolMode = mode;
+        if (mode !== 'select') {
+            ctx.state.pendingMasterId = null;
+            clearGhostPreview();
+        }
+        ctx.dom.modeBtns?.forEach((btn) => {
+            const active = btn.dataset.mode === mode;
+            btn.className = active
+                ? 'booth-mode-btn px-2 py-1 rounded-md font-bold bg-indigo-600 text-white transition cursor-pointer'
+                : 'booth-mode-btn px-2 py-1 rounded-md font-bold text-slate-700 hover:bg-slate-200 transition cursor-pointer';
+        });
+        const bannerText =
+            mode === 'place_callout'
+                ? '💬 吹き出し配置モード: 図面上の指したい場所をクリックしてください (Escで解除)'
+                : mode === 'place_note'
+                  ? '📝 独立メモ配置モード: 図面上の配置したい場所をクリックしてください (Escで解除)'
+                  : '';
+        updateModeBanner(ctx, bannerText);
+        updateCanvasCursor();
+        deps.inspector.syncSidebarMasters();
+    }
+
+    function switchLeftTab(tabName) {
+        ctx.state.leftTab = tabName;
+        const isMasters = tabName === 'masters';
+        ctx.dom.tabPanelMasters?.classList.toggle('hidden', !isMasters);
+        ctx.dom.tabPanelMasters?.classList.toggle('flex', isMasters);
+        ctx.dom.tabPanelCallouts?.classList.toggle('hidden', isMasters);
+        ctx.dom.tabPanelCallouts?.classList.toggle('flex', !isMasters);
+
+        [
+            [ctx.dom.tabBtnMasters, isMasters],
+            [ctx.dom.tabBtnCallouts, !isMasters],
+        ].forEach(([btn, active]) => {
+            if (!btn) return;
+            btn.className = active
+                ? 'booth-left-tab-btn py-1.5 px-2 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-2xs transition cursor-pointer'
+                : 'booth-left-tab-btn py-1.5 px-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+        });
     }
 
     function clearGhostPreview() {
@@ -84,6 +126,8 @@ export function createInteractions(ctx, deps) {
     function setPendingMaster(masterId) {
         ctx.state.pendingMasterId = masterId ? Number(masterId) : null;
         if (ctx.state.pendingMasterId) {
+            setToolMode('select');
+            ctx.state.pendingMasterId = Number(masterId);
             const meta = ctx.mastersMeta?.[String(ctx.state.pendingMasterId)];
             if (meta) {
                 showToast(ctx, `「${meta.display_name}」の配置先をクリックしてください (Escでキャンセル)`);
@@ -95,16 +139,18 @@ export function createInteractions(ctx, deps) {
         deps.inspector.syncSidebarMasters();
     }
 
-    function handleNodeMouseDown(e, placement) {
+    function handleNodeMouseDown(e, kindOrPlacement, maybeEntity = undefined) {
+        const kind = maybeEntity === undefined ? 'placement' : kindOrPlacement;
+        const entity = maybeEntity === undefined ? kindOrPlacement : maybeEntity;
         const { state } = ctx;
-        if (e.button !== 0 || state.spacePressed || state.pendingMasterId) return;
+        if (e.button !== 0 || state.spacePressed || state.pendingMasterId || state.toolMode !== 'select') return;
         e.stopPropagation();
 
-        const pid = placement.id;
+        const key = itemKey(kind, entity.id);
         if (e.shiftKey) {
-            deps.inspector.toggleSelection(pid);
-        } else if (!state.selectedIds.has(pid)) {
-            deps.inspector.setSingleSelection(pid);
+            deps.inspector.toggleSelection(kind, entity.id);
+        } else if (!state.selectedItems.has(key)) {
+            deps.inspector.setSingleSelection(kind, entity.id);
         }
 
         state.isMoving = true;
@@ -112,17 +158,63 @@ export function createInteractions(ctx, deps) {
         state.moveStartSvgX = sc.x;
         state.moveStartSvgY = sc.y;
         state.moveOrigPositions.clear();
-        state.selectedIds.forEach((sid) => {
-            const sp = state.placements.find((p) => p.id === sid);
-            if (sp) {
-                state.moveOrigPositions.set(sid, {
-                    x: parseFloat(sp.pos_x),
-                    y: parseFloat(sp.pos_y),
-                    rot: sp.rotation,
-                    locked: sp.is_rotation_locked,
-                });
+        state.selectedItems.forEach((sel, k) => {
+            if (sel.kind === 'placement') {
+                const sp = state.placements.find((p) => p.id === sel.id);
+                if (sp) {
+                    state.moveOrigPositions.set(k, {
+                        kind: 'placement',
+                        id: sp.id,
+                        x: parseFloat(sp.pos_x),
+                        y: parseFloat(sp.pos_y),
+                        rot: sp.rotation,
+                        locked: sp.is_rotation_locked,
+                    });
+                }
+            } else if (sel.kind === 'callout') {
+                const scItem = state.callouts.find((c) => c.id === sel.id);
+                if (scItem) {
+                    state.moveOrigPositions.set(k, {
+                        kind: 'callout',
+                        id: scItem.id,
+                        bx: parseFloat(scItem.box_x),
+                        by: parseFloat(scItem.box_y),
+                        ax: parseFloat(scItem.anchor_x),
+                        ay: parseFloat(scItem.anchor_y),
+                        hasTarget: Boolean(scItem.target_placement_id),
+                        showLeader: scItem.show_leader !== false,
+                    });
+                }
             }
         });
+    }
+
+    function handleCalloutAnchorMouseDown(e, callout) {
+        const { state } = ctx;
+        if (e.button !== 0 || state.spacePressed || state.toolMode !== 'select') return;
+        e.stopPropagation();
+        deps.inspector.setSingleSelection('callout', callout.id);
+        state.calloutAnchorDragId = callout.id;
+        state.calloutAnchorOrig = {
+            ax: parseFloat(callout.anchor_x),
+            ay: parseFloat(callout.anchor_y),
+            target_placement_id: callout.target_placement_id ?? null,
+        };
+    }
+
+    function handleCalloutResizeMouseDown(e, callout) {
+        const { state } = ctx;
+        if (e.button !== 0 || state.spacePressed || state.toolMode !== 'select') return;
+        e.stopPropagation();
+        deps.inspector.setSingleSelection('callout', callout.id);
+        const sc = getSvgCoords(ctx, e.clientX, e.clientY);
+        state.calloutResizeId = callout.id;
+        state.calloutResizeStartSvgX = sc.x;
+        state.calloutResizeStartSvgY = sc.y;
+        state.calloutResizeOrig = {
+            bw: parseFloat(callout.box_width) || 76,
+            bh: parseFloat(callout.box_height) || 28,
+        };
     }
 
     function parseCodeParts(code) {
@@ -159,9 +251,37 @@ export function createInteractions(ctx, deps) {
         return null;
     }
 
+    async function duplicateSelectedCallout(src) {
+        const created = await deps.api.apiCreateCallout(
+            {
+                show_leader: src.show_leader !== false,
+                anchor_x: Math.round((parseFloat(src.anchor_x) + 18) * 100) / 100,
+                anchor_y: Math.round((parseFloat(src.anchor_y) + 18) * 100) / 100,
+                box_x: Math.round((parseFloat(src.box_x) + 18) * 100) / 100,
+                box_y: Math.round((parseFloat(src.box_y) + 18) * 100) / 100,
+                box_width: parseFloat(src.box_width) || 76,
+                box_height: parseFloat(src.box_height) || 28,
+                title: src.title || null,
+                body: src.body || '注意事項',
+                color_theme: src.color_theme || 'amber',
+                font_size: src.font_size || null,
+            },
+            true,
+        );
+        if (created) {
+            showToast(ctx, '吹き出し・メモを複製しました');
+        }
+    }
+
     async function placeNextAdjacent() {
-        if (ctx.state.selectedIds.size !== 1) return;
-        const src = ctx.state.placements.find((p) => p.id === [...ctx.state.selectedIds][0]);
+        if (ctx.state.selectedItems.size !== 1) return;
+        const sel = [...ctx.state.selectedItems.values()][0];
+        if (sel.kind === 'callout') {
+            const srcCallout = ctx.state.callouts.find((c) => c.id === sel.id);
+            if (srcCallout) await duplicateSelectedCallout(srcCallout);
+            return;
+        }
+        const src = ctx.state.placements.find((p) => p.id === sel.id);
         if (!src) return;
 
         const srcMeta = ctx.mastersMeta?.[String(src.booth_facility_master_id)];
@@ -201,7 +321,7 @@ export function createInteractions(ctx, deps) {
     }
 
     async function alignSelected(mode) {
-        const nodes = ctx.state.placements.filter((p) => ctx.state.selectedIds.has(p.id));
+        const nodes = ctx.state.placements.filter((p) => ctx.state.selectedItems.has(itemKey('placement', p.id)));
         if (nodes.length < 2) return;
 
         const before = nodes.map((p) => ({ id: p.id, pos_x: p.pos_x, pos_y: p.pos_y }));
@@ -238,11 +358,24 @@ export function createInteractions(ctx, deps) {
     function focusOnPlacement(placement) {
         const { canvasContainer } = ctx.dom;
         if (!placement || !canvasContainer) return;
-        deps.inspector.setSingleSelection(placement.id);
+        deps.inspector.setSingleSelection('placement', placement.id);
         const rect = canvasContainer.getBoundingClientRect();
         ctx.state.scale = 3.0;
         ctx.state.x = rect.width / 2 - (parseFloat(placement.pos_x) + parseFloat(placement.width) / 2) * ctx.state.scale;
         ctx.state.y = rect.height / 2 - (parseFloat(placement.pos_y) + parseFloat(placement.height) / 2) * ctx.state.scale;
+        updateTransform(ctx);
+    }
+
+    function focusOnCallout(callout) {
+        const { canvasContainer } = ctx.dom;
+        if (!callout || !canvasContainer) return;
+        deps.inspector.setSingleSelection('callout', callout.id);
+        const rect = canvasContainer.getBoundingClientRect();
+        ctx.state.scale = Math.max(ctx.state.scale || 1.0, 2.2);
+        const cx = (parseFloat(callout.box_x) || 0) + (parseFloat(callout.box_width) || 76) / 2;
+        const cy = (parseFloat(callout.box_y) || 0) + (parseFloat(callout.box_height) || 28) / 2;
+        ctx.state.x = rect.width / 2 - cx * ctx.state.scale;
+        ctx.state.y = rect.height / 2 - cy * ctx.state.scale;
         updateTransform(ctx);
     }
 
@@ -341,6 +474,35 @@ export function createInteractions(ctx, deps) {
                 }
             }
 
+            if (state.toolMode === 'place_callout' || state.toolMode === 'place_note') {
+                const isNote = state.toolMode === 'place_note';
+                const sc = getSvgCoords(ctx, e.clientX, e.clientY);
+                const bw = 76;
+                const bh = 28;
+                const boxX = isNote ? Math.round((sc.x - bw / 2) * 100) / 100 : Math.round((sc.x + 14) * 100) / 100;
+                const boxY = isNote ? Math.round((sc.y - bh / 2) * 100) / 100 : Math.round((sc.y - 34) * 100) / 100;
+                setToolMode('select');
+                const created = await deps.api.apiCreateCallout(
+                    {
+                        show_leader: !isNote,
+                        anchor_x: isNote ? boxX : Math.round(sc.x * 100) / 100,
+                        anchor_y: isNote ? boxY : Math.round(sc.y * 100) / 100,
+                        box_x: boxX,
+                        box_y: boxY,
+                        box_width: bw,
+                        box_height: bh,
+                        title: isNote ? 'メモ' : '注意事項',
+                        body: isNote ? 'メモ本文を入力' : '設営・運用上の注意',
+                        color_theme: isNote ? 'slate' : (state.activeCalloutColor || 'amber'),
+                    },
+                    true,
+                );
+                if (created) {
+                    deps.inspector.openInlineCalloutEditor(created);
+                }
+                return;
+            }
+
             if (e.shiftKey) {
                 state.isMarquee = true;
                 state.marqueeStartClientX = e.clientX;
@@ -425,10 +587,33 @@ export function createInteractions(ctx, deps) {
                 target.width = Math.round(w * 100) / 100;
                 target.height = Math.round(h * 100) / 100;
                 deps.renderer.renderPlacementNode(target);
+                syncBoundCalloutsLive(target);
                 if (inspPosX) inspPosX.value = target.pos_x.toFixed(2);
                 if (inspPosY) inspPosY.value = target.pos_y.toFixed(2);
                 if (inspWidth) inspWidth.value = target.width.toFixed(2);
                 if (inspHeight) inspHeight.value = target.height.toFixed(2);
+                return;
+            }
+
+            if (state.calloutAnchorDragId) {
+                const sc = getSvgCoords(ctx, ev.clientX, ev.clientY);
+                const c = state.callouts.find((item) => item.id === state.calloutAnchorDragId);
+                if (c) {
+                    c.anchor_x = Math.round(sc.x * 100) / 100;
+                    c.anchor_y = Math.round(sc.y * 100) / 100;
+                    deps.renderer.renderCalloutNode(c);
+                }
+                return;
+            }
+
+            if (state.calloutResizeId && state.calloutResizeOrig) {
+                const sc = getSvgCoords(ctx, ev.clientX, ev.clientY);
+                const c = state.callouts.find((item) => item.id === state.calloutResizeId);
+                if (c) {
+                    c.box_width = Math.round(Math.max(24, state.calloutResizeOrig.bw + (sc.x - state.calloutResizeStartSvgX)) * 100) / 100;
+                    c.box_height = Math.round(Math.max(14, state.calloutResizeOrig.bh + (sc.y - state.calloutResizeStartSvgY)) * 100) / 100;
+                    deps.renderer.renderCalloutNode(c);
+                }
                 return;
             }
 
@@ -437,31 +622,72 @@ export function createInteractions(ctx, deps) {
                 const dx = sc.x - state.moveStartSvgX;
                 const dy = sc.y - state.moveStartSvgY;
 
-                if (state.selectedIds.size === 1) {
-                    const sid = [...state.selectedIds][0];
-                    const target = state.placements.find((p) => p.id === sid);
-                    const orig = state.moveOrigPositions.get(sid);
-                    if (target && orig) {
-                        const snapped = ev.altKey
-                            ? { x: orig.x + dx, y: orig.y + dy }
-                            : computeSnap(ctx, sid, orig.x + dx, orig.y + dy, parseFloat(target.width), parseFloat(target.height));
-                        target.pos_x = Math.round(snapped.x * 100) / 100;
-                        target.pos_y = Math.round(snapped.y * 100) / 100;
-                        deps.renderer.renderPlacementNode(target);
-                        if (target.has_hygiene_circle) renderHygieneCirclesAndCheck(ctx);
+                if (state.selectedItems.size === 1 && state.moveOrigPositions.size === 1) {
+                    const orig = [...state.moveOrigPositions.values()][0];
+                    if (orig.kind === 'placement') {
+                        const target = state.placements.find((p) => p.id === orig.id);
+                        if (target) {
+                            const snapped = ev.altKey
+                                ? { x: orig.x + dx, y: orig.y + dy }
+                                : computeSnap(ctx, orig.id, orig.x + dx, orig.y + dy, parseFloat(target.width), parseFloat(target.height));
+                            target.pos_x = Math.round(snapped.x * 100) / 100;
+                            target.pos_y = Math.round(snapped.y * 100) / 100;
+                            deps.renderer.renderPlacementNode(target);
+                            syncBoundCalloutsLive(target);
+                            if (target.has_hygiene_circle) renderHygieneCirclesAndCheck(ctx);
+                        }
+                    } else if (orig.kind === 'callout') {
+                        const target = state.callouts.find((c) => c.id === orig.id);
+                        if (target) {
+                            target.box_x = Math.round((orig.bx + dx) * 100) / 100;
+                            target.box_y = Math.round((orig.by + dy) * 100) / 100;
+                            if (!orig.hasTarget && !orig.showLeader) {
+                                target.anchor_x = target.box_x;
+                                target.anchor_y = target.box_y;
+                            }
+                            deps.renderer.renderCalloutNode(target);
+                        }
                     }
                 } else {
-                    state.selectedIds.forEach((sid) => {
-                        const target = state.placements.find((p) => p.id === sid);
-                        const orig = state.moveOrigPositions.get(sid);
-                        if (target && orig) {
-                            target.pos_x = Math.round((orig.x + dx) * 100) / 100;
-                            target.pos_y = Math.round((orig.y + dy) * 100) / 100;
-                            deps.renderer.renderPlacementNode(target);
+                    state.moveOrigPositions.forEach((orig) => {
+                        if (orig.kind === 'placement') {
+                            const target = state.placements.find((p) => p.id === orig.id);
+                            if (target) {
+                                target.pos_x = Math.round((orig.x + dx) * 100) / 100;
+                                target.pos_y = Math.round((orig.y + dy) * 100) / 100;
+                                deps.renderer.renderPlacementNode(target);
+                                syncBoundCalloutsLive(target);
+                            }
+                        } else if (orig.kind === 'callout') {
+                            const target = state.callouts.find((c) => c.id === orig.id);
+                            if (target) {
+                                target.box_x = Math.round((orig.bx + dx) * 100) / 100;
+                                target.box_y = Math.round((orig.by + dy) * 100) / 100;
+                                if (!orig.hasTarget && orig.showLeader) {
+                                    target.anchor_x = Math.round((orig.ax + dx) * 100) / 100;
+                                    target.anchor_y = Math.round((orig.ay + dy) * 100) / 100;
+                                } else if (!orig.showLeader) {
+                                    target.anchor_x = target.box_x;
+                                    target.anchor_y = target.box_y;
+                                }
+                                deps.renderer.renderCalloutNode(target);
+                            }
                         }
                     });
                 }
             }
+        }
+
+        function syncBoundCalloutsLive(placement) {
+            const cx = Math.round(((parseFloat(placement.pos_x) || 0) + (parseFloat(placement.width) || 0) / 2) * 100) / 100;
+            const cy = Math.round(((parseFloat(placement.pos_y) || 0) + (parseFloat(placement.height) || 0) / 2) * 100) / 100;
+            state.callouts.forEach((c) => {
+                if (c.target_placement_id === placement.id && c.show_leader !== false) {
+                    c.anchor_x = cx;
+                    c.anchor_y = cy;
+                    deps.renderer.renderCalloutNode(c);
+                }
+            });
         }
 
         function flushPendingMouseMove() {
@@ -488,7 +714,7 @@ export function createInteractions(ctx, deps) {
         });
 
         window.addEventListener('mousemove', (e) => {
-            if (!state.isPanning && !state.isMarquee && !state.isResizing && !state.isMoving) return;
+            if (!state.isPanning && !state.isMarquee && !state.isResizing && !state.isMoving && !state.calloutAnchorDragId && !state.calloutResizeId) return;
             pendingMouseEvent = { clientX: e.clientX, clientY: e.clientY, altKey: e.altKey };
             if (mouseMoveRafId === null) {
                 mouseMoveRafId = requestAnimationFrame(() => {
@@ -527,18 +753,62 @@ export function createInteractions(ctx, deps) {
                     const rx2 = Math.max(p1.x, p2.x);
                     const ry1 = Math.min(p1.y, p2.y);
                     const ry2 = Math.max(p1.y, p2.y);
-                    const prev = new Set(state.selectedIds);
+                    const prev = new Map(state.selectedItems);
                     state.placements.forEach((p) => {
                         const px = parseFloat(p.pos_x);
                         const py = parseFloat(p.pos_y);
                         const pw = parseFloat(p.width);
                         const ph = parseFloat(p.height);
                         if (px + pw >= rx1 && px <= rx2 && py + ph >= ry1 && py <= ry2) {
-                            state.selectedIds.add(p.id);
+                            state.selectedItems.set(itemKey('placement', p.id), { kind: 'placement', id: p.id });
                         }
                     });
-                    deps.inspector.refreshChangedNodes(prev, state.selectedIds);
+                    state.callouts.forEach((c) => {
+                        const bx = parseFloat(c.box_x) || 0;
+                        const by = parseFloat(c.box_y) || 0;
+                        const bw = parseFloat(c.box_width) || 76;
+                        const bh = parseFloat(c.box_height) || 28;
+                        if (bx + bw >= rx1 && bx <= rx2 && by + bh >= ry1 && by <= ry2) {
+                            state.selectedItems.set(itemKey('callout', c.id), { kind: 'callout', id: c.id });
+                        }
+                    });
+                    deps.inspector.refreshChangedNodes(prev, state.selectedItems);
                     deps.inspector.updateInspector();
+                    deps.inspector.syncSidebarCallouts();
+                }
+                return;
+            }
+
+            if (state.calloutAnchorDragId) {
+                const dragId = state.calloutAnchorDragId;
+                const orig = state.calloutAnchorOrig;
+                state.calloutAnchorDragId = null;
+                state.calloutAnchorOrig = null;
+                const c = state.callouts.find((item) => item.id === dragId);
+                if (c && orig && (c.anchor_x !== orig.ax || c.anchor_y !== orig.ay)) {
+                    await deps.api.applyCalloutUpdate(
+                        c,
+                        { anchor_x: c.anchor_x, anchor_y: c.anchor_y, target_placement_id: null },
+                        true,
+                        { anchor_x: orig.ax, anchor_y: orig.ay, target_placement_id: orig.target_placement_id },
+                    );
+                }
+                return;
+            }
+
+            if (state.calloutResizeId && state.calloutResizeOrig) {
+                const resizeId = state.calloutResizeId;
+                const orig = state.calloutResizeOrig;
+                state.calloutResizeId = null;
+                state.calloutResizeOrig = null;
+                const c = state.callouts.find((item) => item.id === resizeId);
+                if (c && (c.box_width !== orig.bw || c.box_height !== orig.bh)) {
+                    await deps.api.applyCalloutUpdate(
+                        c,
+                        { box_width: c.box_width, box_height: c.box_height },
+                        true,
+                        { box_width: orig.bw, box_height: orig.bh },
+                    );
                 }
                 return;
             }
@@ -565,26 +835,55 @@ export function createInteractions(ctx, deps) {
             if (state.isMoving) {
                 state.isMoving = false;
                 clearGuideLines(ctx);
-                const updates = [];
-                const before = [];
-                state.selectedIds.forEach((sid) => {
-                    const target = state.placements.find((p) => p.id === sid);
-                    const orig = state.moveOrigPositions.get(sid);
-                    if (target && orig && (target.pos_x !== orig.x || target.pos_y !== orig.y)) {
-                        before.push({ id: sid, pos_x: orig.x, pos_y: orig.y, rotation: orig.rot, is_rotation_locked: orig.locked });
-                        const inStreet = isAlongStreet(target.pos_x, target.pos_y, parseFloat(target.width));
-                        const nextLocked = inStreet;
-                        const nextRot = inStreet ? 0 : target.rotation;
-                        target.is_rotation_locked = nextLocked;
-                        target.rotation = nextRot;
-                        updates.push({ id: sid, pos_x: target.pos_x, pos_y: target.pos_y, rotation: nextRot, is_rotation_locked: nextLocked });
+                const placementUpdates = [];
+                const placementBefore = [];
+                const calloutPromises = [];
+
+                state.moveOrigPositions.forEach((orig) => {
+                    if (orig.kind === 'placement') {
+                        const target = state.placements.find((p) => p.id === orig.id);
+                        if (target && (target.pos_x !== orig.x || target.pos_y !== orig.y)) {
+                            placementBefore.push({ id: orig.id, pos_x: orig.x, pos_y: orig.y, rotation: orig.rot, is_rotation_locked: orig.locked });
+                            const inStreet = isAlongStreet(target.pos_x, target.pos_y, parseFloat(target.width));
+                            const nextLocked = inStreet;
+                            const nextRot = inStreet ? 0 : target.rotation;
+                            target.is_rotation_locked = nextLocked;
+                            target.rotation = nextRot;
+                            placementUpdates.push({ id: orig.id, pos_x: target.pos_x, pos_y: target.pos_y, rotation: nextRot, is_rotation_locked: nextLocked });
+                        }
+                    } else if (orig.kind === 'callout') {
+                        const target = state.callouts.find((c) => c.id === orig.id);
+                        if (target && (target.box_x !== orig.bx || target.box_y !== orig.by || target.anchor_x !== orig.ax || target.anchor_y !== orig.ay)) {
+                            calloutPromises.push(
+                                deps.api.applyCalloutUpdate(
+                                    target,
+                                    {
+                                        box_x: target.box_x,
+                                        box_y: target.box_y,
+                                        anchor_x: target.anchor_x,
+                                        anchor_y: target.anchor_y,
+                                    },
+                                    true,
+                                    {
+                                        box_x: orig.bx,
+                                        box_y: orig.by,
+                                        anchor_x: orig.ax,
+                                        anchor_y: orig.ay,
+                                    },
+                                ),
+                            );
+                        }
                     }
                 });
-                if (updates.length === 1) {
-                    const target = state.placements.find((p) => p.id === updates[0].id);
-                    if (target) await deps.api.applySingleUpdate(target, updates[0], true, before);
-                } else if (updates.length > 1) {
-                    await deps.api.apiBulkUpdate(updates, true, before);
+
+                if (placementUpdates.length === 1) {
+                    const target = state.placements.find((p) => p.id === placementUpdates[0].id);
+                    if (target) await deps.api.applySingleUpdate(target, placementUpdates[0], true, placementBefore);
+                } else if (placementUpdates.length > 1) {
+                    await deps.api.apiBulkUpdate(placementUpdates, true, placementBefore);
+                }
+                if (calloutPromises.length > 0) {
+                    await Promise.all(calloutPromises);
                 }
             }
         });
@@ -615,47 +914,85 @@ export function createInteractions(ctx, deps) {
             } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
                 e.preventDefault();
                 placeNextAdjacent();
+            } else if (e.key === 'v' || e.key === 'V') {
+                setToolMode('select');
+            } else if (e.key === 'n' || e.key === 'N') {
+                setToolMode('place_callout');
+            } else if (e.key === 'm' || e.key === 'M') {
+                setToolMode('place_note');
             } else if (e.key === 'Delete' || e.key === 'Backspace') {
-                if (state.selectedIds.size > 0) {
+                if (state.selectedItems.size > 0) {
                     e.preventDefault();
-                    deps.api.deleteSelectedPlacements();
+                    deps.api.deleteSelectedItems();
                 }
             } else if (e.key === 'r' || e.key === 'R') {
-                if (state.selectedIds.size === 1) {
-                    const p = state.placements.find((item) => item.id === [...state.selectedIds][0]);
-                    const shapeMeta = p ? shapesMeta?.[p.shape] : null;
-                    if (p && !p.is_rotation_locked && shapeMeta?.is_rotatable) {
-                        e.preventDefault();
-                        deps.api.applySingleUpdate(p, { rotation: (parseInt(p.rotation, 10) + 45) % 360 });
+                if (state.selectedItems.size === 1) {
+                    const s = [...state.selectedItems.values()][0];
+                    if (s.kind === 'placement') {
+                        const p = state.placements.find((item) => item.id === s.id);
+                        const shapeMeta = p ? shapesMeta?.[p.shape] : null;
+                        if (p && !p.is_rotation_locked && shapeMeta?.is_rotatable) {
+                            e.preventDefault();
+                            deps.api.applySingleUpdate(p, { rotation: (parseInt(p.rotation, 10) + 45) % 360 });
+                        }
                     }
                 }
-            } else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) && state.selectedIds.size > 0) {
+            } else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) && state.selectedItems.size > 0) {
                 e.preventDefault();
                 const step = e.shiftKey ? 3.54 : 0.5;
                 const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
                 const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
-                state.selectedIds.forEach((sid) => {
-                    const p = state.placements.find((item) => item.id === sid);
-                    if (p) {
-                        p.pos_x = Math.round((parseFloat(p.pos_x) + dx) * 100) / 100;
-                        p.pos_y = Math.round((parseFloat(p.pos_y) + dy) * 100) / 100;
-                        deps.renderer.renderPlacementNode(p);
+                state.selectedItems.forEach((sel) => {
+                    if (sel.kind === 'placement') {
+                        const p = state.placements.find((item) => item.id === sel.id);
+                        if (p) {
+                            p.pos_x = Math.round((parseFloat(p.pos_x) + dx) * 100) / 100;
+                            p.pos_y = Math.round((parseFloat(p.pos_y) + dy) * 100) / 100;
+                            deps.renderer.renderPlacementNode(p);
+                            syncBoundCalloutsLive(p);
+                        }
+                    } else if (sel.kind === 'callout') {
+                        const c = state.callouts.find((item) => item.id === sel.id);
+                        if (c) {
+                            c.box_x = Math.round((parseFloat(c.box_x) + dx) * 100) / 100;
+                            c.box_y = Math.round((parseFloat(c.box_y) + dy) * 100) / 100;
+                            if (c.show_leader === false) {
+                                c.anchor_x = c.box_x;
+                                c.anchor_y = c.box_y;
+                            }
+                            deps.renderer.renderCalloutNode(c);
+                        }
                     }
                 });
                 renderHygieneCirclesAndCheck(ctx);
                 clearTimeout(state.nudgeTimer);
-                state.nudgeTimer = setTimeout(() => {
-                    const items = [...state.selectedIds]
-                        .map((sid) => {
-                            const p = state.placements.find((item) => item.id === sid);
+                state.nudgeTimer = setTimeout(async () => {
+                    const items = [...state.selectedItems.values()]
+                        .filter((sel) => sel.kind === 'placement')
+                        .map((sel) => {
+                            const p = state.placements.find((item) => item.id === sel.id);
                             return p ? { id: p.id, pos_x: p.pos_x, pos_y: p.pos_y } : null;
                         })
                         .filter(Boolean);
-                    deps.api.apiBulkUpdate(items, false);
+                    if (items.length > 0) await deps.api.apiBulkUpdate(items, false);
+
+                    const calloutNudges = [...state.selectedItems.values()]
+                        .filter((sel) => sel.kind === 'callout')
+                        .map((sel) => state.callouts.find((item) => item.id === sel.id))
+                        .filter(Boolean);
+                    for (const c of calloutNudges) {
+                        await deps.api.applyCalloutUpdate(
+                            c,
+                            { box_x: c.box_x, box_y: c.box_y, anchor_x: c.anchor_x, anchor_y: c.anchor_y },
+                            false,
+                        );
+                    }
                 }, 350);
             } else if (e.key === 'Escape') {
                 if (state.pendingMasterId) {
                     setPendingMaster(null);
+                } else if (state.toolMode !== 'select') {
+                    setToolMode('select');
                 } else {
                     deps.inspector.clearSelection();
                 }
@@ -679,11 +1016,29 @@ export function createInteractions(ctx, deps) {
         btnUndo?.addEventListener('click', deps.history.performUndo);
         btnRedo?.addEventListener('click', deps.history.performRedo);
         btnPlaceNextAdjacent?.addEventListener('click', placeNextAdjacent);
-        btnDeleteSelected?.addEventListener('click', deps.api.deleteSelectedPlacements);
+        btnDeleteSelected?.addEventListener('click', deps.api.deleteSelectedItems);
+
+        ctx.dom.modeBtns?.forEach((btn) => {
+            btn.addEventListener('click', () => setToolMode(btn.dataset.mode || 'select'));
+        });
+        ctx.dom.tabBtnMasters?.addEventListener('click', () => switchLeftTab('masters'));
+        ctx.dom.tabBtnCallouts?.addEventListener('click', () => switchLeftTab('callouts'));
+        ctx.dom.calloutColorBtns?.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                ctx.state.activeCalloutColor = btn.dataset.calloutColor || 'amber';
+                ctx.dom.calloutColorBtns.forEach((b) => {
+                    const active = b.dataset.calloutColor === ctx.state.activeCalloutColor;
+                    b.classList.toggle('ring-2', active);
+                    b.classList.toggle('ring-indigo-600', active);
+                });
+            });
+        });
 
         btnRotateSelected?.addEventListener('click', () => {
-            if (state.selectedIds.size !== 1) return;
-            const p = state.placements.find((item) => item.id === [...state.selectedIds][0]);
+            if (state.selectedItems.size !== 1) return;
+            const sel = [...state.selectedItems.values()][0];
+            if (sel.kind !== 'placement') return;
+            const p = state.placements.find((item) => item.id === sel.id);
             const shapeMeta = p ? shapesMeta?.[p.shape] : null;
             if (p && !p.is_rotation_locked && shapeMeta?.is_rotatable) {
                 deps.api.applySingleUpdate(p, { rotation: (parseInt(p.rotation, 10) + 45) % 360 });
@@ -768,6 +1123,16 @@ export function createInteractions(ctx, deps) {
             });
         });
 
+        document.querySelectorAll('.booth-callout-palette-item').forEach((item) => {
+            item.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setData('application/json', JSON.stringify({ callout_kind: item.dataset.calloutKind || 'leader' }));
+                e.dataTransfer.effectAllowed = 'copy';
+            });
+            item.addEventListener('click', () => {
+                setToolMode(item.dataset.calloutKind === 'note' ? 'place_note' : 'place_callout');
+            });
+        });
+
         canvasContainer.addEventListener('dragover', (e) => {
             e.preventDefault();
             e.dataTransfer.dropEffect = 'copy';
@@ -782,6 +1147,32 @@ export function createInteractions(ctx, deps) {
             try {
                 data = JSON.parse(raw);
             } catch {
+                return;
+            }
+
+            if (data.callout_kind) {
+                const isNote = data.callout_kind === 'note';
+                const sc = getSvgCoords(ctx, e.clientX, e.clientY);
+                const bw = 76;
+                const bh = 28;
+                const boxX = isNote ? Math.round((sc.x - bw / 2) * 100) / 100 : Math.round((sc.x + 14) * 100) / 100;
+                const boxY = isNote ? Math.round((sc.y - bh / 2) * 100) / 100 : Math.round((sc.y - 34) * 100) / 100;
+                const created = await deps.api.apiCreateCallout(
+                    {
+                        show_leader: !isNote,
+                        anchor_x: isNote ? boxX : Math.round(sc.x * 100) / 100,
+                        anchor_y: isNote ? boxY : Math.round(sc.y * 100) / 100,
+                        box_x: boxX,
+                        box_y: boxY,
+                        box_width: bw,
+                        box_height: bh,
+                        title: isNote ? 'メモ' : '注意事項',
+                        body: isNote ? 'メモ本文を入力' : '設営・運用上の注意',
+                        color_theme: isNote ? 'slate' : (state.activeCalloutColor || 'amber'),
+                    },
+                    true,
+                );
+                if (created) deps.inspector.openInlineCalloutEditor(created);
                 return;
             }
 
@@ -827,6 +1218,10 @@ export function createInteractions(ctx, deps) {
 
     return {
         handleNodeMouseDown,
+        handleCalloutAnchorMouseDown,
+        handleCalloutResizeMouseDown,
+        focusOnPlacement,
+        focusOnCallout,
         placeNextAdjacent,
         alignSelected,
         bindInteractionEvents,

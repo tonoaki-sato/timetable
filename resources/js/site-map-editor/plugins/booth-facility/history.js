@@ -44,6 +44,26 @@ export function createHistory(ctx, deps) {
                 const reCreated = await deps.api.apiCreatePlacement(action.created);
                 if (reCreated) action.created = reCreated;
             }
+        } else if (action.type === 'create_callout') {
+            if (isUndo) {
+                await deps.api.apiDeleteCallout(action.created.id, false);
+            } else {
+                const reCreated = await deps.api.apiCreateCallout(action.created, false);
+                if (reCreated) action.created = reCreated;
+            }
+        } else if (action.type === 'delete_callout') {
+            if (isUndo) {
+                const created = await deps.api.apiCreateCallout(action.snapshot, false);
+                if (created) action.restoredId = created.id;
+            } else {
+                const targetId = action.restoredId || action.snapshot.id;
+                await deps.api.apiDeleteCallout(targetId, false);
+            }
+        } else if (action.type === 'update_callout') {
+            const c = ctx.state.callouts.find((it) => it.id === action.id);
+            if (c) {
+                await deps.api.applyCalloutUpdate(c, isUndo ? action.before : action.after, false);
+            }
         }
     }
 

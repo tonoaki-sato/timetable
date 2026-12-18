@@ -23,10 +23,9 @@ class SiteMapRepository implements SiteMapRepositoryInterface
                 'coneMapCones',
                 'coneMapBars',
                 'coneMapBarricades',
-                'coneMapCallouts',
                 'logisticsRoutes',
                 'logisticsPoints',
-                'logisticsCallouts',
+                'callouts',
             ])
             ->when(
                 $filter->festivalEditionId !== null,

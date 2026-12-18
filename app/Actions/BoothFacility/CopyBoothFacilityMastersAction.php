@@ -7,6 +7,7 @@ use App\Enums\SiteMapType;
 use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
 use App\Models\SiteMap;
+use App\Models\SiteMapCallout;
 use App\Models\SiteMapPlacement;
 use Illuminate\Support\Facades\DB;
 
@@ -118,12 +119,20 @@ class CopyBoothFacilityMastersAction
             ->get()
             ->groupBy('site_map_id');
 
-        $placementRows = [];
+        $sourceCallouts = SiteMapCallout::query()
+            ->whereIn('site_map_id', $sourceMaps->pluck('id'))
+            ->orderBy('id')
+            ->get()
+            ->groupBy('site_map_id');
+
+        $placementsCount = 0;
+        $calloutRows = [];
         $now = now()->format('Y-m-d H:i:s');
 
         foreach ($sourceMaps as $sourceMap) {
-            $mapPlacements = $sourcePlacements->get($sourceMap->id);
-            if ($mapPlacements === null || $mapPlacements->isEmpty()) {
+            $mapPlacements = $sourcePlacements->get($sourceMap->id) ?? collect();
+            $mapCallouts = $sourceCallouts->get($sourceMap->id) ?? collect();
+            if ($mapPlacements->isEmpty() && $mapCallouts->isEmpty()) {
                 continue;
             }
 
@@ -154,6 +163,7 @@ class CopyBoothFacilityMastersAction
                 ->flip()
                 ->all();
 
+            $placementIdMap = [];
             foreach ($mapPlacements as $sourcePlacement) {
                 $newMasterId = $oldToNewMasterId[$sourcePlacement->booth_facility_master_id] ?? null;
                 if ($newMasterId === null || isset($existingTargetMasterIds[$newMasterId])) {
@@ -169,13 +179,14 @@ class CopyBoothFacilityMastersAction
                     $existingTargetCodes[$normalizedCode] = true;
                 }
 
-                $placementRows[] = [
+                $newPlacement = SiteMapPlacement::create([
                     'site_map_id' => $targetMap->id,
                     'booth_facility_master_id' => $newMasterId,
                     'code' => $normalizedCode,
                     'shape' => $sourcePlacement->shape instanceof \BackedEnum
                         ? $sourcePlacement->shape->value
                         : (string) $sourcePlacement->shape,
+                    'color_override' => $sourcePlacement->color_override,
                     'label_override' => $sourcePlacement->label_override,
                     'font_size' => $sourcePlacement->font_size,
                     'pos_x' => $sourcePlacement->pos_x,
@@ -187,21 +198,49 @@ class CopyBoothFacilityMastersAction
                     'show_hygiene_circle' => (bool) $sourcePlacement->show_hygiene_circle,
                     'arc_start_angle' => $sourcePlacement->arc_start_angle,
                     'arc_end_angle' => $sourcePlacement->arc_end_angle,
+                ]);
+
+                $placementIdMap[$sourcePlacement->id] = $newPlacement->id;
+                $placementsCount++;
+            }
+
+            foreach ($mapCallouts as $sourceCallout) {
+                $remappedPlacementId = null;
+                if ($sourceCallout->target_placement_id !== null) {
+                    $remappedPlacementId = $placementIdMap[$sourceCallout->target_placement_id] ?? null;
+                }
+
+                $calloutRows[] = [
+                    'site_map_id' => $targetMap->id,
+                    'target_placement_id' => $remappedPlacementId,
+                    'target_cone_id' => null,
+                    'target_barricade_id' => null,
+                    'target_route_id' => null,
+                    'target_point_id' => null,
+                    'show_leader' => (bool) $sourceCallout->show_leader,
+                    'anchor_x' => $sourceCallout->anchor_x,
+                    'anchor_y' => $sourceCallout->anchor_y,
+                    'box_x' => $sourceCallout->box_x,
+                    'box_y' => $sourceCallout->box_y,
+                    'box_width' => $sourceCallout->box_width,
+                    'box_height' => $sourceCallout->box_height,
+                    'title' => $sourceCallout->title,
+                    'body' => $sourceCallout->body,
+                    'color_theme' => $sourceCallout->color_theme instanceof \BackedEnum
+                        ? $sourceCallout->color_theme->value
+                        : (string) $sourceCallout->color_theme,
+                    'font_size' => $sourceCallout->font_size,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];
             }
         }
 
-        if ($placementRows === []) {
-            return 0;
+        foreach (array_chunk($calloutRows, 500) as $chunk) {
+            SiteMapCallout::insert($chunk);
         }
 
-        foreach (array_chunk($placementRows, 500) as $chunk) {
-            SiteMapPlacement::insert($chunk);
-        }
-
-        return count($placementRows);
+        return $placementsCount;
     }
 
     /**
