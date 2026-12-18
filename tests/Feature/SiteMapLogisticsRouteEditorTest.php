@@ -114,6 +114,9 @@ class SiteMapLogisticsRouteEditorTest extends TestCase
             ->assertSee('パイプ椅子 (必要: 30脚)')
             ->assertDontSee('年次資機材必要数が未登録です')
             ->assertDontSee('年次未設定機材')
+            ->assertSee('id="btn-logistics-mode-select"', false)
+            ->assertDontSee('id="btn-logistics-mode-pan"', false)
+            ->assertDontSee('右クリック', false)
             ->assertSee('id="logistics-routes-list"', false)
             ->assertSee('id="insp-route-equipments-section"', false);
 

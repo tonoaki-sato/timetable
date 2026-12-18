@@ -150,4 +150,40 @@ export function updateExportPdfHref(ctx, params = {}) {
     btnExportPdf.href = qs ? `${base}?${qs}` : base;
 }
 
+export const PAN_DRAG_THRESHOLD_PX = 3;
+
+export function isInteractiveControlTarget(target) {
+    return Boolean(target?.closest?.('input, textarea, select, button'));
+}
+
+export function startCanvasPan(ctx, e, bySpace = false) {
+    ctx.state.isPanning = true;
+    ctx.state.panBySpace = Boolean(bySpace);
+    ctx.state.panMoved = false;
+    ctx.state.panDownClientX = e.clientX;
+    ctx.state.panDownClientY = e.clientY;
+    ctx.state.panStartX = e.clientX - ctx.state.x;
+    ctx.state.panStartY = e.clientY - ctx.state.y;
+}
+
+export function moveCanvasPan(ctx, ev) {
+    if (!ctx.state.panMoved) {
+        const dist = Math.hypot(ev.clientX - ctx.state.panDownClientX, ev.clientY - ctx.state.panDownClientY);
+        if (dist <= PAN_DRAG_THRESHOLD_PX) return;
+        ctx.state.panMoved = true;
+    }
+    ctx.state.x = ev.clientX - ctx.state.panStartX;
+    ctx.state.y = ev.clientY - ctx.state.panStartY;
+    updateTransform(ctx, false);
+}
+
+export function finishCanvasPan(ctx) {
+    const wasDragged = Boolean(ctx.state.panMoved);
+    const wasSpacePan = Boolean(ctx.state.panBySpace);
+    ctx.state.isPanning = false;
+    ctx.state.panMoved = false;
+    ctx.state.panBySpace = false;
+    return { wasDragged, wasSpacePan };
+}
+
 export { fitToScreen, getSvgCoords, updateTransform, zoomAround };

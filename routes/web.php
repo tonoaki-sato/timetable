@@ -259,6 +259,7 @@ Route::middleware('auth')->group(function () {
     Route::prefix('site-maps')->name('site-maps.')->group(function () {
         Route::get('/', [SiteMapController::class, 'index'])->name('index');
         Route::post('/', [SiteMapController::class, 'store'])->name('store');
+        Route::put('/{siteMap}', [SiteMapController::class, 'update'])->name('update');
         Route::delete('/{siteMap}', [SiteMapController::class, 'destroy'])->name('destroy');
         Route::get('/{siteMap}/editor', [SiteMapController::class, 'editor'])->name('editor');
         Route::get('/{siteMap}/preview-data', [SiteMapController::class, 'previewData'])->name('preview-data');

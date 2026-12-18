@@ -36,7 +36,6 @@ export function createConeEditorContext(appEl) {
         // ツールバー
         modeButtons: document.querySelectorAll('.cone-mode-btn'),
         btnModeSelect: document.getElementById('btn-cone-mode-select'),
-        btnModePan: document.getElementById('btn-cone-mode-pan'),
         btnUndo: document.getElementById('btn-cone-undo'),
         btnRedo: document.getElementById('btn-cone-redo'),
         btnDuplicate: document.getElementById('btn-cone-duplicate'),
@@ -171,6 +170,10 @@ export function createConeEditorContext(appEl) {
         selectedItems: new Map(),
 
         isPanning: false,
+        panMoved: false,
+        panBySpace: false,
+        panDownClientX: 0,
+        panDownClientY: 0,
         panStartX: 0,
         panStartY: 0,
         isMarquee: false,

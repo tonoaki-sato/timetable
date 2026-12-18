@@ -1,4 +1,10 @@
 import { fitToScreen, getSvgCoords, updateTransform, zoomAround } from '../../../shared/svg-map-viewport.js';
+import {
+    finishCanvasPan,
+    isInteractiveControlTarget,
+    moveCanvasPan,
+    startCanvasPan,
+} from '../../core/shell.js';
 import { COLOR_MAP } from './constants.js';
 import { showToast } from './context.js';
 import { renderHygieneCirclesAndCheck } from './hygiene.js';
@@ -15,28 +21,10 @@ export function createInteractions(ctx, deps) {
         const { state } = ctx;
         if (state.isPanning) {
             canvasContainer.style.cursor = 'grabbing';
-        } else if (state.toolMode === 'pan' || state.spacePressed) {
-            canvasContainer.style.cursor = 'grab';
-        } else if (state.pendingMasterId) {
+        } else if (state.isMarquee || state.pendingMasterId) {
             canvasContainer.style.cursor = 'crosshair';
         } else {
-            canvasContainer.style.cursor = 'default';
-        }
-    }
-
-    function setToolMode(mode) {
-        const { btnModeSelect, btnModePan } = ctx.dom;
-        ctx.state.toolMode = mode;
-        updateCanvasCursor();
-        if (btnModeSelect && btnModePan) {
-            btnModeSelect.className =
-                mode === 'select'
-                    ? 'px-2 py-1 rounded-md font-bold bg-indigo-600 text-white transition cursor-pointer'
-                    : 'px-2 py-1 rounded-md font-bold text-slate-700 hover:bg-slate-200 transition cursor-pointer';
-            btnModePan.className =
-                mode === 'pan'
-                    ? 'px-2 py-1 rounded-md font-bold bg-indigo-600 text-white transition cursor-pointer'
-                    : 'px-2 py-1 rounded-md font-bold text-slate-700 hover:bg-slate-200 transition cursor-pointer';
+            canvasContainer.style.cursor = 'grab';
         }
     }
 
@@ -96,7 +84,6 @@ export function createInteractions(ctx, deps) {
     function setPendingMaster(masterId) {
         ctx.state.pendingMasterId = masterId ? Number(masterId) : null;
         if (ctx.state.pendingMasterId) {
-            if (ctx.state.toolMode === 'pan') setToolMode('select');
             const meta = ctx.mastersMeta?.[String(ctx.state.pendingMasterId)];
             if (meta) {
                 showToast(ctx, `「${meta.display_name}」の配置先をクリックしてください (Escでキャンセル)`);
@@ -108,29 +95,9 @@ export function createInteractions(ctx, deps) {
         deps.inspector.syncSidebarMasters();
     }
 
-    function toggleToolMode() {
-        const { state } = ctx;
-        if (state.isMarquee) {
-            state.isMarquee = false;
-            ctx.dom.marqueeBox?.classList.add('hidden');
-        }
-        if (state.isMoving) {
-            state.isMoving = false;
-            clearGuideLines(ctx);
-        }
-        if (state.isResizing) {
-            state.isResizing = false;
-            state.resizeOrig = null;
-        }
-        if (state.isPanning) {
-            state.isPanning = false;
-        }
-        setToolMode(state.toolMode === 'select' ? 'pan' : 'select');
-    }
-
     function handleNodeMouseDown(e, placement) {
         const { state } = ctx;
-        if (e.button !== 0 || state.toolMode === 'pan' || state.spacePressed || state.pendingMasterId) return;
+        if (e.button !== 0 || state.spacePressed || state.pendingMasterId) return;
         e.stopPropagation();
 
         const pid = placement.id;
@@ -311,8 +278,6 @@ export function createInteractions(ctx, deps) {
             inspPosY,
             inspWidth,
             inspHeight,
-            btnModeSelect,
-            btnModePan,
             btnUndo,
             btnRedo,
             btnPlaceNextAdjacent,
@@ -334,19 +299,10 @@ export function createInteractions(ctx, deps) {
         } = ctx.dom;
         const { state, shapesMeta } = ctx;
 
-        canvasContainer.addEventListener('contextmenu', (e) => {
-            const tag = e.target?.tagName?.toLowerCase();
-            if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-            e.preventDefault();
-            toggleToolMode();
-        });
-
         canvasContainer.addEventListener('mousedown', async (e) => {
-            if (e.button !== 0) return;
-            if (state.toolMode === 'pan' || state.spacePressed) {
-                state.isPanning = true;
-                state.panStartX = e.clientX - state.x;
-                state.panStartY = e.clientY - state.y;
+            if (e.button !== 0 || isInteractiveControlTarget(e.target)) return;
+            if (state.spacePressed) {
+                startCanvasPan(ctx, e, true);
                 updateCanvasCursor();
                 return;
             }
@@ -385,10 +341,16 @@ export function createInteractions(ctx, deps) {
                 }
             }
 
-            state.isMarquee = true;
-            state.marqueeStartClientX = e.clientX;
-            state.marqueeStartClientY = e.clientY;
-            if (!e.shiftKey) deps.inspector.clearSelection();
+            if (e.shiftKey) {
+                state.isMarquee = true;
+                state.marqueeStartClientX = e.clientX;
+                state.marqueeStartClientY = e.clientY;
+                updateCanvasCursor();
+                return;
+            }
+
+            startCanvasPan(ctx, e, false);
+            updateCanvasCursor();
         });
 
         let mouseMoveRafId = null;
@@ -396,9 +358,7 @@ export function createInteractions(ctx, deps) {
 
         function processMouseMove(ev) {
             if (state.isPanning) {
-                state.x = ev.clientX - state.panStartX;
-                state.y = ev.clientY - state.panStartY;
-                updateTransform(ctx, false);
+                moveCanvasPan(ctx, ev);
                 return;
             }
 
@@ -517,7 +477,7 @@ export function createInteractions(ctx, deps) {
         }
 
         canvasContainer.addEventListener('mousemove', (e) => {
-            if (state.pendingMasterId && !state.isPanning && state.toolMode !== 'pan' && !state.spacePressed) {
+            if (state.pendingMasterId && !state.isPanning && !state.spacePressed) {
                 const sc = getSvgCoords(ctx, e.clientX, e.clientY);
                 renderGhostPreview(sc.x, sc.y, e.altKey);
             }
@@ -546,13 +506,17 @@ export function createInteractions(ctx, deps) {
             flushPendingMouseMove();
 
             if (state.isPanning) {
-                state.isPanning = false;
+                const { wasDragged, wasSpacePan } = finishCanvasPan(ctx);
                 updateCanvasCursor();
+                if (!wasDragged && !wasSpacePan) {
+                    deps.inspector.clearSelection();
+                }
                 return;
             }
 
             if (state.isMarquee) {
                 state.isMarquee = false;
+                updateCanvasCursor();
                 marqueeBox?.classList.add('hidden');
                 const w = Math.abs(e.clientX - state.marqueeStartClientX);
                 const h = Math.abs(e.clientY - state.marqueeStartClientY);
@@ -642,10 +606,6 @@ export function createInteractions(ctx, deps) {
                 e.preventDefault();
                 state.spacePressed = true;
                 updateCanvasCursor();
-            } else if (e.key === 'v' || e.key === 'V') {
-                setToolMode('select');
-            } else if (e.key === 'h' || e.key === 'H') {
-                setToolMode('pan');
             } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
                 e.preventDefault();
                 deps.history.performUndo();
@@ -709,8 +669,13 @@ export function createInteractions(ctx, deps) {
             }
         });
 
-        btnModeSelect?.addEventListener('click', () => setToolMode('select'));
-        btnModePan?.addEventListener('click', () => setToolMode('pan'));
+        window.addEventListener('blur', () => {
+            if (state.spacePressed) {
+                state.spacePressed = false;
+                updateCanvasCursor();
+            }
+        });
+
         btnUndo?.addEventListener('click', deps.history.performUndo);
         btnRedo?.addEventListener('click', deps.history.performRedo);
         btnPlaceNextAdjacent?.addEventListener('click', placeNextAdjacent);
@@ -856,11 +821,11 @@ export function createInteractions(ctx, deps) {
                 setPendingMaster(null);
             }
         });
+
+        updateCanvasCursor();
     }
 
     return {
-        setToolMode,
-        toggleToolMode,
         handleNodeMouseDown,
         placeNextAdjacent,
         alignSelected,

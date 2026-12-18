@@ -98,13 +98,21 @@ class SiteMapBoothFacilityEditorTest extends TestCase
             ->assertSee('統合ブース・設備配置図テスト')
             ->assertSee('id="master-palette-participation-filter"', false)
             ->assertSee('id="inspector-placement-code"', false)
+            ->assertSee('id="inspector-color-picker"', false)
+            ->assertSee('id="btn-inspector-color-reset"', false)
+            ->assertSee('id="bulk-color-picker"', false)
+            ->assertSee('id="btn-bulk-color-reset"', false)
             ->assertDontSee('id="inspector-master-code"', false)
             ->assertSee('1日目')
             ->assertSee('2日目')
             ->assertSee('1日目出店')
             ->assertSee('2日目出店')
             ->assertSee('data-participation-days="day1"', false)
-            ->assertSee('data-participation-days="day2"', false);
+            ->assertSee('data-participation-days="day2"', false)
+            ->assertSee('id="site-map-canvas-container" class="relative w-full h-full overflow-hidden select-none cursor-grab"', false)
+            ->assertDontSee('id="btn-mode-select"', false)
+            ->assertDontSee('id="btn-mode-pan"', false)
+            ->assertDontSee('右クリック', false);
 
         $html = (string) $res->getContent();
         $this->assertMatchesRegularExpression('/site-map-editor(?:-[a-zA-Z0-9_-]+)?\.js/', $html);
@@ -248,5 +256,115 @@ class SiteMapBoothFacilityEditorTest extends TestCase
         $this->actingAs($this->operator)
             ->postJson(route('site-maps.booth-placements.clear', $this->siteMap))
             ->assertOk();
+    }
+
+    public function test_booth_placement_color_override_supports_single_bulk_reset_validation_and_pictogram_lock(): void
+    {
+        $boothA = BoothFacilityMaster::create([
+            'festival_edition_id' => $this->edition->id,
+            'area_id' => $this->area->id,
+            'name' => '色変更ブースA',
+            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
+            'booth_type' => BoothType::Tent->value,
+        ]);
+        $boothB = BoothFacilityMaster::create([
+            'festival_edition_id' => $this->edition->id,
+            'area_id' => $this->area->id,
+            'name' => '色変更ブースB',
+            'category' => BoothFacilityCategory::GozaCookedFood->value,
+            'booth_type' => BoothType::Tent->value,
+        ]);
+        $waterMaster = BoothFacilityMaster::create([
+            'festival_edition_id' => $this->edition->id,
+            'area_id' => $this->area->id,
+            'name' => '給水設備W1',
+            'category' => BoothFacilityCategory::WaterSupply->value,
+        ]);
+
+        $pA = SiteMapPlacement::create([
+            'site_map_id' => $this->siteMap->id,
+            'booth_facility_master_id' => $boothA->id,
+            'shape' => SiteMapShape::BoothWithTent->value,
+            'pos_x' => 200.0,
+            'pos_y' => 200.0,
+        ]);
+        $pB = SiteMapPlacement::create([
+            'site_map_id' => $this->siteMap->id,
+            'booth_facility_master_id' => $boothB->id,
+            'shape' => SiteMapShape::BoothWithTent->value,
+            'pos_x' => 220.0,
+            'pos_y' => 200.0,
+        ]);
+        $pWater = SiteMapPlacement::create([
+            'site_map_id' => $this->siteMap->id,
+            'booth_facility_master_id' => $waterMaster->id,
+            'shape' => SiteMapShape::WaterSupply->value,
+            'pos_x' => 240.0,
+            'pos_y' => 200.0,
+        ]);
+
+        // 単体でプリセット色へ変更
+        $this->actingAs($this->operator)
+            ->putJson(route('site-maps.booth-placements.update', [$this->siteMap, $pA]), [
+                'color_override' => 'cyan',
+            ])
+            ->assertOk()
+            ->assertJsonPath('placement.color_override', 'cyan')
+            ->assertJsonPath('placement.color_theme', 'cyan')
+            ->assertJsonPath('placement.default_color_theme', 'black');
+
+        // 単体で自由色（#RRGGBB）へ変更（大文字は小文字正規化）
+        $this->actingAs($this->operator)
+            ->putJson(route('site-maps.booth-placements.update', [$this->siteMap, $pA]), [
+                'color_override' => '#7C3AED',
+            ])
+            ->assertOk()
+            ->assertJsonPath('placement.color_override', '#7c3aed')
+            ->assertJsonPath('placement.color_theme', '#7c3aed');
+
+        // 不正な色値は 422 拒否
+        $this->actingAs($this->operator)
+            ->putJson(route('site-maps.booth-placements.update', [$this->siteMap, $pA]), [
+                'color_override' => 'invalid-color',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('color_override');
+
+        // ピクトグラム設備は color_override を送っても null に強制される
+        $this->actingAs($this->operator)
+            ->putJson(route('site-maps.booth-placements.update', [$this->siteMap, $pWater]), [
+                'color_override' => 'red',
+            ])
+            ->assertOk()
+            ->assertJsonPath('placement.color_override', null)
+            ->assertJsonPath('placement.color_theme', 'blue');
+
+        // 複数一括色変更と自動リセット
+        $this->actingAs($this->operator)
+            ->putJson(route('site-maps.booth-placements.bulk-update', $this->siteMap), [
+                'items' => [
+                    ['id' => $pA->id, 'color_override' => 'orange'],
+                    ['id' => $pB->id, 'color_override' => '#ec4899'],
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonPath('updated_count', 2);
+
+        $this->assertDatabaseHas('site_map_placements', ['id' => $pA->id, 'color_override' => 'orange']);
+        $this->assertDatabaseHas('site_map_placements', ['id' => $pB->id, 'color_override' => '#ec4899']);
+
+        // 自由色を含む図面で PDF が正常生成されること
+        $pdfRes = $this->actingAs($this->operator)->get(route('site-maps.pdf', $this->siteMap));
+        $pdfRes->assertOk();
+        $this->assertStringStartsWith('%PDF-', (string) $pdfRes->getContent());
+
+        // 自動（区分既定）へリセット
+        $this->actingAs($this->operator)
+            ->putJson(route('site-maps.booth-placements.update', [$this->siteMap, $pA]), [
+                'color_override' => null,
+            ])
+            ->assertOk()
+            ->assertJsonPath('placement.color_override', null)
+            ->assertJsonPath('placement.color_theme', 'black');
     }
 }

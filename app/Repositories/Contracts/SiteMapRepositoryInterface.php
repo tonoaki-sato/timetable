@@ -31,6 +31,13 @@ interface SiteMapRepositoryInterface
     public function create(array $data): SiteMap;
 
     /**
+     * 統合白地図を更新
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function update(SiteMap $siteMap, array $data): SiteMap;
+
+    /**
      * 統合白地図を削除
      */
     public function delete(SiteMap $siteMap): bool;

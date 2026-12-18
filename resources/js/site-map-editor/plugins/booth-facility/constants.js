@@ -11,5 +11,16 @@ export const COLOR_MAP = {
     blue: { stroke: '#2563eb', text: '#2563eb' },
 };
 
+export function resolvePlacementColor(colorTheme) {
+    if (colorTheme && COLOR_MAP[colorTheme]) {
+        return COLOR_MAP[colorTheme];
+    }
+    if (typeof colorTheme === 'string' && /^#[0-9a-fA-F]{6}$/.test(colorTheme)) {
+        const hex = colorTheme.toLowerCase();
+        return { stroke: hex, text: hex };
+    }
+    return COLOR_MAP.black;
+}
+
 // 通り沿い歩道4レールX座標 (A3 1/400 pt)
 export const STREET_RAILS_X = [309.72, 353.94, 681.36, 725.58];

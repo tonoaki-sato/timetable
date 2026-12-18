@@ -75,7 +75,7 @@
                             <th scope="col" class="px-4 py-2.5 whitespace-nowrap w-48">開催年次</th>
                             <th scope="col" class="px-4 py-2.5">タイトル</th>
                             <th scope="col" class="px-4 py-2.5 whitespace-nowrap w-48">図面の種類</th>
-                            <th scope="col" class="px-4 py-2.5 whitespace-nowrap text-right w-52">操作</th>
+                            <th scope="col" class="px-4 py-2.5 whitespace-nowrap text-right w-64">操作</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 bg-white">
@@ -111,6 +111,19 @@
                                             <span>🎨</span>
                                             <span>図面編集</span>
                                         </a>
+                                        @can('update', $siteMap)
+                                            <x-ui.button variant="edit" size="xs" type="button"
+                                                class="btn-edit-site-map"
+                                                data-update-url="{{ route('site-maps.update', $siteMap) }}"
+                                                data-site-map-id="{{ $siteMap->id }}"
+                                                data-site-map-title="{{ $siteMap->title }}"
+                                                data-edition-label="{{ $siteMap->festivalEdition?->name ?? '未設定' }}"
+                                                data-base-map-name="{{ $siteMap->siteBaseMap?->name ?? '未設定' }}"
+                                                data-map-type-label="{{ $typeEnum->icon() }} {{ $typeEnum->label() }}">
+                                                <span>✏️</span>
+                                                <span>編集</span>
+                                            </x-ui.button>
+                                        @endcan
                                         @can('delete', $siteMap)
                                             <form method="POST"
                                                 action="{{ route('site-maps.destroy', $siteMap) }}"
@@ -149,14 +162,14 @@
         </div>
     </div>
 
-    <!-- 1. 図面登録モーダル（基本データ編集モーダルは設けない） -->
+    <!-- 1. 図面登録モーダル -->
     @can('create', App\Models\SiteMap::class)
         <div id="modal-site-map-create"
             class="hidden fixed inset-0 z-50 overflow-y-auto"
             role="dialog"
             aria-modal="true"
             aria-labelledby="modal-site-map-create-title"
-            data-reopen-on-error="{{ $errors->any() ? '1' : '0' }}">
+            data-reopen-on-error="{{ $errors->any() && ! old('edit_site_map_id') ? '1' : '0' }}">
             <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity modal-backdrop"></div>
             <div class="flex min-h-full items-center justify-center p-4">
                 <div class="relative w-full max-w-lg rounded-2xl bg-white shadow-xl border border-slate-200 overflow-hidden">
@@ -229,7 +242,7 @@
                                     @endforeach
                                 </select>
                                 <p class="text-[11px] text-slate-500 mt-1">
-                                    ※ 図面作成後は基本データの変更は行えません（図面編集画面から配置データを作成できます）。
+                                    ※ 開催年次・ベースの白地図・図面の種類は作成後に変更できません（タイトルは一覧の「編集」から変更できます）。
                                 </p>
                             </div>
                         </div>
@@ -240,6 +253,82 @@
                             </x-ui.button>
                             <x-ui.button variant="primary" size="sm" type="submit">
                                 作成して登録する
+                            </x-ui.button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    @endcan
+
+    <!-- 1-2. 図面タイトル編集モーダル -->
+    @can('update', App\Models\SiteMap::class)
+        <div id="modal-site-map-edit"
+            class="hidden fixed inset-0 z-50 overflow-y-auto"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modal-site-map-edit-title"
+            data-reopen-on-error="{{ $errors->any() && old('edit_site_map_id') ? '1' : '0' }}"
+            data-old-site-map-id="{{ old('edit_site_map_id', '') }}">
+            <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity modal-backdrop"></div>
+            <div class="flex min-h-full items-center justify-center p-4">
+                <div class="relative w-full max-w-lg rounded-2xl bg-white shadow-xl border border-slate-200 overflow-hidden">
+                    <form id="form-site-map-edit" method="POST" action="#">
+                        @csrf
+                        @method('PUT')
+                        <input type="hidden" id="edit_site_map_id" name="edit_site_map_id" value="{{ old('edit_site_map_id', '') }}">
+                        @if($filter->festivalEditionId !== null)
+                            <input type="hidden" name="festival_edition_id" value="{{ $filter->festivalEditionId }}">
+                        @endif
+                        @if($filter->mapType !== null)
+                            <input type="hidden" name="map_type" value="{{ $filter->mapType }}">
+                        @endif
+
+                        <div class="px-5 py-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+                            <h3 id="modal-site-map-edit-title" class="text-sm font-bold text-slate-800 flex items-center space-x-2">
+                                <span>✏️</span>
+                                <span>図面タイトルの編集</span>
+                            </h3>
+                            <button type="button" class="btn-close-modal text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition cursor-pointer">
+                                <span class="sr-only">閉じる</span>
+                                <span class="text-lg leading-none">✕</span>
+                            </button>
+                        </div>
+
+                        <div class="p-5 space-y-4 text-xs">
+                            <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5 text-[11px] text-slate-600">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-bold text-slate-500">開催年次</span>
+                                    <span id="edit-site-map-edition" class="font-bold text-slate-800">—</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span class="font-bold text-slate-500">ベースの白地図</span>
+                                    <span id="edit-site-map-base-map" class="font-bold text-slate-800">—</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span class="font-bold text-slate-500">図面の種類</span>
+                                    <span id="edit-site-map-type" class="font-bold text-slate-800">—</span>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="edit_site_map_title" class="block font-bold text-slate-700 mb-1">
+                                    タイトル <span class="text-red-500">*</span>
+                                </label>
+                                <input type="text" id="edit_site_map_title" name="title"
+                                    value="{{ old('edit_site_map_id') ? old('title') : '' }}"
+                                    required maxlength="120"
+                                    placeholder="例: 第35回 ブース・設備配置図（1日目）"
+                                    class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                        </div>
+
+                        <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end space-x-2">
+                            <x-ui.button variant="secondary" size="sm" type="button" class="btn-close-modal">
+                                キャンセル
+                            </x-ui.button>
+                            <x-ui.button variant="primary" size="sm" type="submit">
+                                タイトルを保存
                             </x-ui.button>
                         </div>
                     </form>

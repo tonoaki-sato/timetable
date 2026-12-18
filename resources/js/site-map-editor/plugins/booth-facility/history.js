@@ -15,7 +15,11 @@ export function createHistory(ctx, deps) {
             const singleItem = Array.isArray(items) && items.length === 1 ? items[0] : null;
             if (
                 singleItem &&
-                ('code' in singleItem || 'label_override' in singleItem || 'shape' in singleItem || 'font_size' in singleItem)
+                ('code' in singleItem ||
+                    'label_override' in singleItem ||
+                    'shape' in singleItem ||
+                    'font_size' in singleItem ||
+                    'color_override' in singleItem)
             ) {
                 const target = ctx.state.placements.find((p) => p.id === singleItem.id);
                 if (target) {

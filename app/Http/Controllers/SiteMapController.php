@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\SiteMap\DownloadSiteMapPdfAction;
 use App\DTOs\SiteMap\SiteMapFilterDTO;
 use App\Http\Requests\SiteMap\StoreSiteMapRequest;
+use App\Http\Requests\SiteMap\UpdateSiteMapRequest;
 use App\Models\SiteMap;
 use App\Services\SiteMapService;
 use Illuminate\Http\JsonResponse;
@@ -39,7 +40,7 @@ class SiteMapController extends Controller
     }
 
     /**
-     * 図面基本データを登録（基本データ更新機能は設けない）
+     * 図面基本データを登録（タイトルのみ後から編集可能）
      */
     public function store(StoreSiteMapRequest $request): RedirectResponse
     {
@@ -50,6 +51,27 @@ class SiteMapController extends Controller
         return redirect()
             ->route('site-maps.index', ['festival_edition_id' => $siteMap->festival_edition_id])
             ->with('success', "図面「{$siteMap->title}」を作成しました。");
+    }
+
+    /**
+     * 図面タイトルのみを更新
+     */
+    public function update(UpdateSiteMapRequest $request, SiteMap $siteMap): RedirectResponse
+    {
+        $this->authorize('update', $siteMap);
+
+        $updated = $this->siteMapService->updateTitle(
+            $siteMap,
+            (string) $request->validated('title'),
+            $request->user()?->id
+        );
+
+        return redirect()
+            ->route('site-maps.index', array_filter([
+                'festival_edition_id' => $request->input('festival_edition_id'),
+                'map_type' => $request->input('map_type'),
+            ]))
+            ->with('success', "図面タイトルを「{$updated->title}」に更新しました。");
     }
 
     /**

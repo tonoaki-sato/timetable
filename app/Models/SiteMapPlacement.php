@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property int $booth_facility_master_id
  * @property string|null $code
  * @property SiteMapShape|string $shape
+ * @property string|null $color_override
  * @property string|null $label_override
  * @property numeric-string|float|null $font_size
  * @property numeric-string|float $pos_x
@@ -41,6 +42,7 @@ use Illuminate\Support\Carbon;
     'booth_facility_master_id',
     'code',
     'shape',
+    'color_override',
     'label_override',
     'font_size',
     'pos_x',

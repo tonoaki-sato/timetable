@@ -19,13 +19,21 @@ class SvgGeometryParser
     ];
 
     /**
-     * カラーテーマ名からRGB値 [R, G, B] (0.0〜1.0) を取得（未定義時は red）
+     * カラーテーマ名または #RRGGBB からRGB値 [R, G, B] (0.0〜1.0) を取得（未定義時は red）
      *
      * @return array{float, float, float}
      */
     public function colorThemeToRgb(string $theme): array
     {
-        return self::COLOR_RGB_MAP[$theme] ?? self::COLOR_RGB_MAP['red'];
+        if (isset(self::COLOR_RGB_MAP[$theme])) {
+            return self::COLOR_RGB_MAP[$theme];
+        }
+
+        if (preg_match('/^#[0-9a-fA-F]{6}$/', $theme) === 1) {
+            return $this->hexToRgb($theme);
+        }
+
+        return self::COLOR_RGB_MAP['red'];
     }
 
     /**

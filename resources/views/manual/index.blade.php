@@ -1836,7 +1836,7 @@
                                 <span>白地図配置エディタの便利ツール＆ショートカット</span>
                             </div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-[11px] text-slate-600">
-                                <div><strong>↖ 選択 / ✋ 手のひら切替:</strong> <code class="font-mono bg-slate-100 px-1 rounded">V</code> / <code class="font-mono bg-slate-100 px-1 rounded">H</code> キー（または <code class="font-mono bg-slate-100 px-1 rounded">Space</code> 押下）で地図移動と配置編集を素早く切替。</div>
+                                <div><strong>🗺️ 地図移動 &amp; 範囲選択:</strong> 配置物のない空白部分をドラッグ（配置・描画モード中やオブジェクト上では <code class="font-mono bg-slate-100 px-1 rounded">Space</code>+ドラッグ）で地図移動。<code class="font-mono bg-slate-100 px-1 rounded">Shift</code>+ドラッグで範囲選択。</div>
                                 <div><strong>↩ 戻す / やり直し:</strong> <code class="font-mono bg-slate-100 px-1 rounded">Ctrl+Z</code> / <code class="font-mono bg-slate-100 px-1 rounded">Ctrl+Y</code>、連番複製 <code class="font-mono bg-slate-100 px-1 rounded">Ctrl+D</code>、45°回転 <code class="font-mono bg-slate-100 px-1 rounded">R</code>。</div>
                                 <div><strong>🧲 自動吸着 &amp; 一括整列:</strong> 歩道レールや隣接ブースへ自動吸着。複数選択で左揃・上揃・縦密着・横密着が可能。</div>
                                 <div><strong>💧 20m衛生圏チェック:</strong> 給水設備を中心に半径20mの衛生確認円を表示し、保健所基準の配置チェックが可能。</div>

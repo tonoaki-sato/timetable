@@ -1,4 +1,14 @@
-import { bindZoomButtons, getSvgCoords, showEditorToast, updateExportPdfHref, updateTransform, zoomAround } from '../../core/shell.js';
+import {
+    bindZoomButtons,
+    finishCanvasPan,
+    getSvgCoords,
+    isInteractiveControlTarget,
+    moveCanvasPan,
+    showEditorToast,
+    startCanvasPan,
+    updateExportPdfHref,
+    zoomAround,
+} from '../../core/shell.js';
 
 export function createLogisticsInteractions(ctx, deps) {
     function updateModeUi() {
@@ -16,7 +26,13 @@ export function createLogisticsInteractions(ctx, deps) {
 
         const { canvasContainer } = ctx.dom;
         if (canvasContainer) {
-            canvasContainer.style.cursor = mode === 'pan' || ctx.state.spacePressed ? 'grab' : mode === 'select' ? 'default' : 'crosshair';
+            if (ctx.state.isPanning) {
+                canvasContainer.style.cursor = 'grabbing';
+            } else if (ctx.state.spacePressed || mode === 'select') {
+                canvasContainer.style.cursor = 'grab';
+            } else {
+                canvasContainer.style.cursor = 'crosshair';
+            }
         }
     }
 
@@ -57,13 +73,13 @@ export function createLogisticsInteractions(ctx, deps) {
     }
 
     function onRouteMouseDown(e, route) {
-        if (ctx.state.toolMode !== 'select' || ctx.state.spacePressed) return;
+        if (e.button !== 0 || ctx.state.toolMode !== 'select' || ctx.state.spacePressed) return;
         e.stopPropagation();
         deps.inspector.setSelection('route', route.id);
     }
 
     function onVertexMouseDown(e, route, vertexIdx) {
-        if (ctx.state.toolMode !== 'select' || ctx.state.spacePressed) return;
+        if (e.button !== 0 || ctx.state.toolMode !== 'select' || ctx.state.spacePressed) return;
         ctx.state.dragState = {
             kind: 'vertex',
             route,
@@ -91,7 +107,7 @@ export function createLogisticsInteractions(ctx, deps) {
     }
 
     function onPointMouseDown(e, point) {
-        if (ctx.state.toolMode !== 'select' || ctx.state.spacePressed) return;
+        if (e.button !== 0 || ctx.state.toolMode !== 'select' || ctx.state.spacePressed) return;
         e.stopPropagation();
         deps.inspector.setSelection('point', point.id);
         const sc = getSvgCoords(ctx, e.clientX, e.clientY);
@@ -104,7 +120,7 @@ export function createLogisticsInteractions(ctx, deps) {
     }
 
     function onCalloutMouseDown(e, callout) {
-        if (ctx.state.toolMode !== 'select' || ctx.state.spacePressed) return;
+        if (e.button !== 0 || ctx.state.toolMode !== 'select' || ctx.state.spacePressed) return;
         e.stopPropagation();
         deps.inspector.setSelection('callout', callout.id);
         const sc = getSvgCoords(ctx, e.clientX, e.clientY);
@@ -117,7 +133,7 @@ export function createLogisticsInteractions(ctx, deps) {
     }
 
     function onCalloutAnchorMouseDown(e, callout) {
-        if (ctx.state.toolMode !== 'select' || ctx.state.spacePressed) return;
+        if (e.button !== 0 || ctx.state.toolMode !== 'select' || ctx.state.spacePressed) return;
         e.stopPropagation();
         deps.inspector.setSelection('callout', callout.id);
         ctx.state.dragState = {
@@ -133,21 +149,12 @@ export function createLogisticsInteractions(ctx, deps) {
         bindZoomButtons(ctx);
         syncPdfHref();
 
-        canvasContainer.addEventListener('contextmenu', (e) => {
-            const tag = e.target?.tagName?.toLowerCase();
-            if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-            e.preventDefault();
-            setToolMode(state.toolMode === 'pan' ? 'select' : 'pan');
-        });
-
         canvasContainer.addEventListener('mousedown', async (e) => {
-            if (e.button !== 0) return;
+            if (e.button !== 0 || isInteractiveControlTarget(e.target)) return;
 
-            if (state.toolMode === 'pan' || state.spacePressed) {
-                state.isPanning = true;
-                state.panStartX = e.clientX - state.x;
-                state.panStartY = e.clientY - state.y;
-                canvasContainer.style.cursor = 'grabbing';
+            if (state.spacePressed) {
+                startCanvasPan(ctx, e, true);
+                updateModeUi();
                 return;
             }
 
@@ -197,7 +204,8 @@ export function createLogisticsInteractions(ctx, deps) {
                 return;
             }
 
-            deps.inspector.setSelection(null, null);
+            startCanvasPan(ctx, e, false);
+            updateModeUi();
         });
 
         canvasContainer.addEventListener('dblclick', async (e) => {
@@ -218,9 +226,7 @@ export function createLogisticsInteractions(ctx, deps) {
 
         window.addEventListener('mousemove', (e) => {
             if (state.isPanning) {
-                state.x = e.clientX - state.panStartX;
-                state.y = e.clientY - state.panStartY;
-                updateTransform(ctx, false);
+                moveCanvasPan(ctx, e);
                 return;
             }
 
@@ -261,8 +267,12 @@ export function createLogisticsInteractions(ctx, deps) {
 
         window.addEventListener('mouseup', async () => {
             if (state.isPanning) {
-                state.isPanning = false;
+                const { wasDragged, wasSpacePan } = finishCanvasPan(ctx);
                 updateModeUi();
+                if (!wasDragged && !wasSpacePan) {
+                    deps.inspector.setSelection(null, null);
+                }
+                return;
             }
 
             const drag = state.dragState;
@@ -290,8 +300,6 @@ export function createLogisticsInteractions(ctx, deps) {
                 updateModeUi();
             } else if (e.key === 'v' || e.key === 'V') {
                 setToolMode('select');
-            } else if (e.key === 'h' || e.key === 'H') {
-                setToolMode('pan');
             } else if (e.key === 'r' || e.key === 'R') {
                 setToolMode('draw_route');
             } else if (e.key === 'p' || e.key === 'P') {
@@ -311,6 +319,13 @@ export function createLogisticsInteractions(ctx, deps) {
 
         window.addEventListener('keyup', (e) => {
             if (e.code === 'Space') {
+                state.spacePressed = false;
+                updateModeUi();
+            }
+        });
+
+        window.addEventListener('blur', () => {
+            if (state.spacePressed) {
                 state.spacePressed = false;
                 updateModeUi();
             }
@@ -427,6 +442,8 @@ export function createLogisticsInteractions(ctx, deps) {
                 pos_y: Math.round(sc.y * 100) / 100,
             });
         });
+
+        updateModeUi();
     }
 
     return {

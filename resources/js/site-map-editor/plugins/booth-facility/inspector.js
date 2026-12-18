@@ -1,3 +1,4 @@
+import { resolvePlacementColor } from './constants.js';
 import { showToast } from './context.js';
 
 /**
@@ -89,6 +90,12 @@ export function createInspector(ctx, deps) {
             inspFontSize,
             inspShape,
             inspPictogramNotice,
+            inspColorStatus,
+            inspColorControls,
+            inspColorSwatches,
+            inspColorPicker,
+            btnInspColorReset,
+            inspColorPictogramNotice,
             inspPosX,
             inspPosY,
             inspWidth,
@@ -166,12 +173,37 @@ export function createInspector(ctx, deps) {
 
         if (inspFontSize) inspFontSize.value = p.font_size ?? '';
 
+        const isPictogram = Boolean(shapeMeta.is_pictogram || meta?.is_pictogram);
         if (inspShape) {
-            const isPictogram = Boolean(shapeMeta.is_pictogram || meta?.is_pictogram);
             inspShape.classList.toggle('hidden', isPictogram);
             inspPictogramNotice?.classList.toggle('hidden', !isPictogram);
             if (!isPictogram) {
                 inspShape.value = p.shape;
+            }
+        }
+
+        if (inspColorStatus) {
+            const hasOverride = !isPictogram && Boolean(p.color_override);
+            inspColorStatus.textContent = isPictogram ? '固定' : hasOverride ? '手動変更' : '自動';
+            inspColorStatus.className = hasOverride
+                ? 'text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200'
+                : 'text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200';
+        }
+        inspColorControls?.classList.toggle('hidden', isPictogram);
+        inspColorPictogramNotice?.classList.toggle('hidden', !isPictogram);
+        if (!isPictogram) {
+            const activeColor = p.color_override || p.color_theme;
+            inspColorSwatches?.forEach((btn) => {
+                const isMatch = btn.dataset.colorValue === activeColor;
+                btn.classList.toggle('ring-2', isMatch);
+                btn.classList.toggle('ring-indigo-600', isMatch);
+                btn.classList.toggle('ring-offset-1', isMatch);
+            });
+            if (inspColorPicker) {
+                inspColorPicker.value = resolvePlacementColor(p.color_theme).stroke;
+            }
+            if (btnInspColorReset) {
+                btnInspColorReset.disabled = !p.color_override;
             }
         }
 
@@ -367,6 +399,12 @@ export function createInspector(ctx, deps) {
             inspLabelOverride,
             inspFontSize,
             inspShape,
+            inspColorSwatches,
+            inspColorPicker,
+            btnInspColorReset,
+            bulkColorSwatches,
+            bulkColorPicker,
+            btnBulkColorReset,
             inspPosX,
             inspPosY,
             inspWidth,
@@ -445,6 +483,59 @@ export function createInspector(ctx, deps) {
                 deps.api.applySingleUpdate(p, patch, true);
             });
         }
+
+        const applyBulkColorOverride = async (nextColor) => {
+            const targets = ctx.state.placements.filter((p) => {
+                if (!ctx.state.selectedIds.has(p.id)) return false;
+                const sm = ctx.shapesMeta?.[p.shape];
+                const meta = getMetaForPlacement(p);
+                return !sm?.is_pictogram && !meta?.is_pictogram;
+            });
+            if (targets.length === 0) {
+                showToast(ctx, '色変更できるオブジェクトが選択されていません');
+                return;
+            }
+            const before = targets.map((p) => ({ id: p.id, color_override: p.color_override ?? null }));
+            const items = targets.map((p) => ({ id: p.id, color_override: nextColor }));
+            await deps.api.apiBulkUpdate(items, true, before);
+            showToast(ctx, nextColor ? '選択オブジェクトの色を変更しました' : '選択オブジェクトの色を自動に戻しました');
+        };
+
+        inspColorSwatches?.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const p = getSingleSelected();
+                if (!p) return;
+                const nextColor = btn.dataset.colorValue || null;
+                deps.api.applySingleUpdate(p, { color_override: nextColor }, true);
+            });
+        });
+
+        inspColorPicker?.addEventListener('change', () => {
+            const p = getSingleSelected();
+            if (!p || !inspColorPicker.value) return;
+            deps.api.applySingleUpdate(p, { color_override: inspColorPicker.value.toLowerCase() }, true);
+        });
+
+        btnInspColorReset?.addEventListener('click', () => {
+            const p = getSingleSelected();
+            if (!p || !p.color_override) return;
+            deps.api.applySingleUpdate(p, { color_override: null }, true);
+        });
+
+        bulkColorSwatches?.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                applyBulkColorOverride(btn.dataset.colorValue || null);
+            });
+        });
+
+        bulkColorPicker?.addEventListener('change', () => {
+            if (!bulkColorPicker.value) return;
+            applyBulkColorOverride(bulkColorPicker.value.toLowerCase());
+        });
+
+        btnBulkColorReset?.addEventListener('click', () => {
+            applyBulkColorOverride(null);
+        });
 
         [
             [inspPosX, 'pos_x', null],

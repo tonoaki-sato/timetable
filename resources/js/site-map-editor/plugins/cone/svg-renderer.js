@@ -693,7 +693,7 @@ function populateCalloutGroup(ctx, g, callout, hooks) {
     });
     anchorCircle.style.cursor = 'crosshair';
     anchorCircle.addEventListener('mousedown', (e) => {
-        if (e.button !== 0 || ctx.state.toolMode === 'pan' || ctx.state.spacePressed) return;
+        if (e.button !== 0 || ctx.state.toolMode !== 'select' || ctx.state.spacePressed) return;
         e.stopPropagation();
         hooks.onCalloutAnchorMouseDown(e, callout);
     });
@@ -711,7 +711,7 @@ function populateCalloutGroup(ctx, g, callout, hooks) {
         });
         resizeHandle.style.cursor = 'nwse-resize';
         resizeHandle.addEventListener('mousedown', (e) => {
-            if (e.button !== 0) return;
+            if (e.button !== 0 || ctx.state.toolMode !== 'select' || ctx.state.spacePressed) return;
             e.stopPropagation();
             const sc = getSvgCoords(ctx, e.clientX, e.clientY);
             ctx.state.calloutResizeId = callout.id;

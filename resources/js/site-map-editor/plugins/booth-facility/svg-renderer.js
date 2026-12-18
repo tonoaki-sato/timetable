@@ -1,5 +1,5 @@
 import { CAD_FONT_FAMILY } from '../../../shared/svg-map-viewport.js';
-import { COLOR_MAP } from './constants.js';
+import { COLOR_MAP, resolvePlacementColor } from './constants.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -288,7 +288,7 @@ export function populatePlacementSvgGroup(ctx, g, placement) {
     const h = parseFloat(placement.height) || 13.86;
     const rot = parseInt(placement.rotation, 10) || 0;
     const shape = placement.shape;
-    const col = COLOR_MAP[placement.color_theme] || COLOR_MAP.black;
+    const col = resolvePlacementColor(placement.color_theme);
     const isSelected = ctx.state.selectedIds.has(placement.id);
 
     if (rot !== 0) {
@@ -396,7 +396,7 @@ export function populatePlacementSvgGroup(ctx, g, placement) {
             if (isResizable) {
                 handle.style.cursor = c.cursor;
                 handle.addEventListener('mousedown', (e) => {
-                    if (e.button !== 0) return;
+                    if (e.button !== 0 || ctx.state.spacePressed) return;
                     e.stopPropagation();
                     ctx.state.isResizing = true;
                     ctx.state.resizeHandle = c.type;

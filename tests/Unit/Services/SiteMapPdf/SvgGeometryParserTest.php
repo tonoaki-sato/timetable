@@ -19,6 +19,10 @@ class SvgGeometryParserTest extends TestCase
     {
         $this->assertSame([0.145, 0.388, 0.922], $this->parser->colorThemeToRgb('blue'));
         $this->assertSame([0.059, 0.090, 0.165], $this->parser->colorThemeToRgb('black'));
+        $hexRgb = $this->parser->colorThemeToRgb('#7c3aed');
+        $this->assertEqualsWithDelta(124 / 255.0, $hexRgb[0], 0.0001);
+        $this->assertEqualsWithDelta(58 / 255.0, $hexRgb[1], 0.0001);
+        $this->assertEqualsWithDelta(237 / 255.0, $hexRgb[2], 0.0001);
         $this->assertSame([0.863, 0.149, 0.149], $this->parser->colorThemeToRgb('unknown-theme'));
     }
 

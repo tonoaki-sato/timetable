@@ -2,6 +2,7 @@
 
 namespace App\Services\SiteMap;
 
+use App\Enums\SiteMapPlacementColor;
 use App\Enums\SiteMapShape;
 use App\Enums\SiteMapType;
 use App\Models\BoothFacilityMaster;
@@ -84,12 +85,17 @@ class SiteMapBoothPlacementService
             ? trim((string) $data['label_override'])
             : null;
 
-        return DB::transaction(function () use ($siteMap, $master, $code, $shape, $labelOverride, $data, $width, $height, $rotation, $userId): SiteMapPlacement {
+        $colorOverride = $shape->isPictogram()
+            ? null
+            : SiteMapPlacementColor::normalizeOverride(isset($data['color_override']) ? (string) $data['color_override'] : null);
+
+        return DB::transaction(function () use ($siteMap, $master, $code, $shape, $colorOverride, $labelOverride, $data, $width, $height, $rotation, $userId): SiteMapPlacement {
             $placement = new SiteMapPlacement([
                 'site_map_id' => $siteMap->id,
                 'booth_facility_master_id' => $master->id,
                 'code' => $code,
                 'shape' => $shape,
+                'color_override' => $colorOverride,
                 'label_override' => $labelOverride,
                 'font_size' => isset($data['font_size']) && $data['font_size'] !== '' ? (float) $data['font_size'] : null,
                 'pos_x' => (float) ($data['pos_x'] ?? 0),
@@ -171,6 +177,14 @@ class SiteMapBoothPlacementService
         }
 
         $effectiveShape = $placement->presenter()->effectiveShape();
+        if ($effectiveShape->isPictogram()) {
+            $placement->color_override = null;
+        } elseif (array_key_exists('color_override', $data)) {
+            $placement->color_override = SiteMapPlacementColor::normalizeOverride(
+                $data['color_override'] !== null ? (string) $data['color_override'] : null
+            );
+        }
+
         if (array_key_exists('rotation', $data) && $data['rotation'] !== null) {
             $placement->rotation = $effectiveShape->isRotatable() ? (int) $data['rotation'] : 0;
         } elseif (! $effectiveShape->isRotatable()) {
@@ -239,6 +253,14 @@ class SiteMapBoothPlacementService
                 }
 
                 $effectiveShape = $placement->presenter()->effectiveShape();
+
+                if ($effectiveShape->isPictogram()) {
+                    $placement->color_override = null;
+                } elseif (array_key_exists('color_override', $item)) {
+                    $placement->color_override = SiteMapPlacementColor::normalizeOverride(
+                        $item['color_override'] !== null ? (string) $item['color_override'] : null
+                    );
+                }
 
                 foreach (['pos_x', 'pos_y', 'width', 'height'] as $floatKey) {
                     if (array_key_exists($floatKey, $item) && $item[$floatKey] !== null) {

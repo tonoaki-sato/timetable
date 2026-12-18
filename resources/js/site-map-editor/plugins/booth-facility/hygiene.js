@@ -73,28 +73,6 @@ export function renderHygieneCirclesAndCheck(ctx) {
         if (!covered) outOfRange.push(b);
     });
 
-    if (ctx.state.showHygiene) {
-        outOfRange.forEach((b) => {
-            const bx = parseFloat(b.pos_x);
-            const by = parseFloat(b.pos_y);
-            const bw = parseFloat(b.width);
-            const bh = parseFloat(b.height);
-            layers.hygiene.appendChild(
-                createSvgEl('rect', {
-                    x: bx - 1.5,
-                    y: by - 1.5,
-                    width: bw + 3,
-                    height: bh + 3,
-                    fill: 'none',
-                    stroke: '#dc2626',
-                    'stroke-width': '1.2',
-                    'stroke-dasharray': '2 1',
-                    'pointer-events': 'none',
-                }),
-            );
-        });
-    }
-
     const { hygieneStatusPill, hygieneAlertsList } = ctx.dom;
     if (hygieneStatusPill && hygieneAlertsList) {
         hygieneAlertsList.replaceChildren();

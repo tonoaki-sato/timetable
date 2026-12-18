@@ -21,7 +21,7 @@ export function initBoothFacilityPlugin(appEl) {
         onNodeMouseDown: (e, placement) => deps.interactions.handleNodeMouseDown(e, placement),
         onNodeDblClick: (e, placement) => {
             e.stopPropagation();
-            if (ctx.state.toolMode === 'pan' || ctx.state.spacePressed) return;
+            if (ctx.state.spacePressed) return;
             deps.inspector.openInlineTextEditor(placement);
         },
         onNodeMouseEnter: (e, placement) => deps.inspector.showHoverTooltip(e, placement),

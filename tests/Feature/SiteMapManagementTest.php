@@ -70,13 +70,17 @@ class SiteMapManagementTest extends TestCase
             ->assertSee('第34回 カラーコーン図')
             ->assertSee('第35回 搬入搬出経路図')
             ->assertSee('id="modal-site-map-viewer"', false)
-            ->assertDontSee('id="modal-site-map-create"', false);
+            ->assertDontSee('id="modal-site-map-create"', false)
+            ->assertDontSee('id="modal-site-map-edit"', false)
+            ->assertDontSee('btn-edit-site-map', false);
 
-        // operator には作成モーダル・ボタン・削除ボタンが表示され、厳格CSP＋Viteアセット検証を通過すること
+        // operator には作成/編集モーダル・ボタン・削除ボタンが表示され、厳格CSP＋Viteアセット検証を通過すること
         $opRes = $this->actingAs($this->operator)->get(route('site-maps.index'));
         $opRes->assertOk()
             ->assertSee('id="modal-site-map-create"', false)
+            ->assertSee('id="modal-site-map-edit"', false)
             ->assertSee('id="btn-open-create-site-map"', false)
+            ->assertSee('btn-edit-site-map', false)
             ->assertSee('id="modal-site-map-viewer"', false)
             ->assertSee('id="site-map-filter-form"', false);
 
@@ -99,7 +103,7 @@ class SiteMapManagementTest extends TestCase
             ->assertSee(route('site-maps.preview-data', $coneMap), false);
     }
 
-    public function test_operator_can_create_all_three_map_types_and_no_update_route_exists(): void
+    public function test_operator_can_create_and_update_title_only_across_all_three_map_types(): void
     {
         foreach (SiteMapType::cases() as $type) {
             $res = $this->actingAs($this->operator)->post(route('site-maps.store'), [
@@ -118,9 +122,49 @@ class SiteMapManagementTest extends TestCase
             ]);
         }
 
-        // 基本データ更新（PUT/PATCH）ルートは存在しないこと
+        // タイトルのみ PUT 更新可能（年次・ベース白地図・図面種別は送っても変更されないこと、PATCH は 405）
         $created = SiteMap::firstOrFail();
-        $this->actingAs($this->operator)->put("/site-maps/{$created->id}", ['title' => '変更不可'])->assertStatus(405);
+        $otherBaseMap = SiteBaseMap::factory()->create(['is_active' => true]);
+        $originalEditionId = $created->festival_edition_id;
+        $originalBaseMapId = $created->site_base_map_id;
+        $originalMapType = $created->map_type;
+        $otherType = $originalMapType === SiteMapType::Cone->value
+            ? SiteMapType::BoothFacility->value
+            : SiteMapType::Cone->value;
+
+        $this->actingAs($this->operator)
+            ->put(route('site-maps.update', $created), [
+                'title' => '  変更後の図面タイトル  ',
+                'festival_edition_id' => $this->editionB->id,
+                'site_base_map_id' => $otherBaseMap->id,
+                'map_type' => $otherType,
+            ])
+            ->assertRedirect(route('site-maps.index', [
+                'festival_edition_id' => $this->editionB->id,
+                'map_type' => $otherType,
+            ]));
+
+        $this->assertDatabaseHas('site_maps', [
+            'id' => $created->id,
+            'title' => '変更後の図面タイトル',
+            'festival_edition_id' => $originalEditionId,
+            'site_base_map_id' => $originalBaseMapId,
+            'map_type' => $originalMapType,
+        ]);
+
+        // 空タイトル・120文字超はバリデーションエラー、viewer は 403、PATCH は 405
+        $this->actingAs($this->operator)
+            ->put(route('site-maps.update', $created), ['title' => ''])
+            ->assertSessionHasErrors('title');
+
+        $this->actingAs($this->operator)
+            ->put(route('site-maps.update', $created), ['title' => str_repeat('あ', 121)])
+            ->assertSessionHasErrors('title');
+
+        $this->actingAs($this->viewer)
+            ->put(route('site-maps.update', $created), ['title' => '権限なし更新'])
+            ->assertForbidden();
+
         $this->actingAs($this->operator)->patch("/site-maps/{$created->id}", ['title' => '変更不可'])->assertStatus(405);
 
         // 非アクティブ白地図や不正種別はバリデーションエラー

@@ -23,6 +23,24 @@
             <div class="font-bold text-indigo-900">複数オブジェクト選択中</div>
             <p class="text-[11px] text-indigo-700">ドラッグで一括移動、または上の整列・密着連結ツールを利用できます。</p>
         </div>
+        <div id="inspector-multi-color-group" class="p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+            <div class="font-bold text-slate-700">🎨 枠・文字色を一括変更</div>
+            <div class="flex flex-wrap items-center gap-1.5">
+                @foreach($placementColors as $color)
+                    <button type="button"
+                        data-color-value="{{ $color->value }}"
+                        class="bulk-color-swatch-btn w-6 h-6 rounded-md border-2 border-white shadow-2xs cursor-pointer transition {{ $color->swatchBgClass() }}"
+                        title="{{ $color->label() }}"></button>
+                @endforeach
+                <input type="color" id="bulk-color-picker" value="#0f172a"
+                    class="w-7 h-6 p-0.5 bg-white border border-slate-300 rounded cursor-pointer"
+                    title="任意の色を選択">
+            </div>
+            <button type="button" id="btn-bulk-color-reset"
+                class="w-full py-1 px-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg text-[11px] font-bold transition cursor-pointer">
+                ↩ すべて自動（区分既定）に戻す
+            </button>
+        </div>
         <button type="button" id="btn-multi-delete"
             class="w-full py-2 px-3 bg-red-50 hover:bg-red-600 text-red-700 hover:text-white border border-red-200 rounded-xl font-bold transition cursor-pointer">
             🗑️ 選択オブジェクトの配置を一括解除
@@ -78,6 +96,33 @@
                 </select>
                 <p id="inspector-pictogram-notice" class="hidden text-[10px] text-sky-700 bg-sky-50 p-1.5 rounded-lg border border-sky-200">
                     🚰 専用ピクトグラム設備のため形状はマスター区分に応じて自動固定されます。
+                </p>
+            </div>
+
+            <div id="inspector-color-group" class="space-y-1.5">
+                <div class="flex items-center justify-between">
+                    <span class="font-bold text-slate-700">🎨 枠・文字色</span>
+                    <span id="inspector-color-status" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">自動</span>
+                </div>
+                <div id="inspector-color-controls" class="space-y-1.5">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        @foreach($placementColors as $color)
+                            <button type="button"
+                                data-color-value="{{ $color->value }}"
+                                class="insp-color-swatch-btn w-6 h-6 rounded-md border-2 border-white shadow-2xs cursor-pointer transition {{ $color->swatchBgClass() }}"
+                                title="{{ $color->label() }}"></button>
+                        @endforeach
+                        <input type="color" id="inspector-color-picker" value="#0f172a"
+                            class="w-7 h-6 p-0.5 bg-white border border-slate-300 rounded cursor-pointer"
+                            title="任意の色を選択">
+                    </div>
+                    <button type="button" id="btn-inspector-color-reset"
+                        class="w-full py-1 px-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg text-[11px] font-bold disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer">
+                        ↩ 自動（区分既定）に戻す
+                    </button>
+                </div>
+                <p id="inspector-color-pictogram-notice" class="hidden text-[10px] text-sky-700 bg-sky-50 p-1.5 rounded-lg border border-sky-200">
+                    🚰 専用ピクトグラム設備のため配色は固定です。
                 </p>
             </div>
 

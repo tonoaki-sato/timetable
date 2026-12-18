@@ -42,7 +42,7 @@ class SiteMapService
     }
 
     /**
-     * 統合白地図図面を新規登録する（基本データの更新機能は設けない）
+     * 統合白地図図面を新規登録する（タイトルのみ後から更新可能）
      *
      * @param  array<string, mixed>  $data
      */
@@ -55,6 +55,19 @@ class SiteMapService
                 'title' => trim((string) $data['title']),
                 'map_type' => (string) $data['map_type'],
                 'created_by' => $userId,
+                'updated_by' => $userId,
+            ]);
+        });
+    }
+
+    /**
+     * 統合白地図図面のタイトルのみを更新する
+     */
+    public function updateTitle(SiteMap $siteMap, string $title, ?int $userId = null): SiteMap
+    {
+        return DB::transaction(function () use ($siteMap, $title, $userId): SiteMap {
+            return $this->siteMapRepository->update($siteMap, [
+                'title' => trim($title),
                 'updated_by' => $userId,
             ]);
         });

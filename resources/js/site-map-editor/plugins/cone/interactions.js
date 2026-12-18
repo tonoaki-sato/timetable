@@ -1,6 +1,12 @@
 import { BARRICADE_SPECS, STREET_RAILS_X } from './constants.js';
 import { selectionKey, showToast } from './context.js';
 import { fitToScreen, getSvgCoords, updateTransform, zoomAround } from '../../../shared/svg-map-viewport.js';
+import {
+    finishCanvasPan,
+    isInteractiveControlTarget,
+    moveCanvasPan,
+    startCanvasPan,
+} from '../../core/shell.js';
 
 /**
  * キャンバス操作・スナップ・連結プレビュー・D&D・ショートカット管理
@@ -106,6 +112,20 @@ export function createConeMapInteractions(ctx, deps) {
         }
     }
 
+    function updateCanvasCursor() {
+        const { canvasContainer } = ctx.dom;
+        if (!canvasContainer) return;
+        if (ctx.state.isPanning) {
+            canvasContainer.style.cursor = 'grabbing';
+        } else if (ctx.state.isMarquee) {
+            canvasContainer.style.cursor = 'crosshair';
+        } else if (ctx.state.spacePressed || ctx.state.toolMode === 'select') {
+            canvasContainer.style.cursor = 'grab';
+        } else {
+            canvasContainer.style.cursor = 'crosshair';
+        }
+    }
+
     function setToolMode(mode) {
         ctx.state.toolMode = mode;
         ctx.state.pendingLineStart = null;
@@ -118,8 +138,7 @@ export function createConeMapInteractions(ctx, deps) {
         ctx.state.pendingBarFirstConeId = null;
         deps.renderer.clearOverlays();
 
-        const isPan = mode === 'pan' || ctx.state.spacePressed;
-        ctx.dom.canvasContainer.style.cursor = isPan ? 'grab' : mode === 'select' ? 'default' : 'crosshair';
+        updateCanvasCursor();
 
         ctx.dom.modeButtons.forEach((btn) => {
             const active = btn.dataset.mode === mode;
@@ -129,10 +148,6 @@ export function createConeMapInteractions(ctx, deps) {
         });
 
         updateModeBanner();
-    }
-
-    function toggleSelectPan() {
-        setToolMode(ctx.state.toolMode === 'select' ? 'pan' : 'select');
     }
 
     function findNearestCone(svgX, svgY, maxDistPt = 6.0) {
@@ -149,7 +164,7 @@ export function createConeMapInteractions(ctx, deps) {
     }
 
     function handleNodeMouseDown(e, kind, entity) {
-        if (e.button !== 0 || ctx.state.toolMode === 'pan' || ctx.state.spacePressed) return;
+        if (e.button !== 0 || ctx.state.spacePressed) return;
 
         // バー連結モード中のコーンクリック
         if (ctx.state.toolMode === 'connect_bar' && kind === 'cone') {
@@ -314,21 +329,12 @@ export function createConeMapInteractions(ctx, deps) {
         const { canvasContainer, marqueeBox } = ctx.dom;
         const { state } = ctx;
 
-        canvasContainer.addEventListener('contextmenu', (e) => {
-            const tag = e.target?.tagName?.toLowerCase();
-            if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-            e.preventDefault();
-            toggleSelectPan();
-        });
-
         canvasContainer.addEventListener('mousedown', async (e) => {
-            if (e.button !== 0) return;
+            if (e.button !== 0 || isInteractiveControlTarget(e.target)) return;
 
-            if (state.toolMode === 'pan' || state.spacePressed) {
-                state.isPanning = true;
-                state.panStartX = e.clientX - state.x;
-                state.panStartY = e.clientY - state.y;
-                canvasContainer.style.cursor = 'grabbing';
+            if (state.spacePressed) {
+                startCanvasPan(ctx, e, true);
+                updateCanvasCursor();
                 return;
             }
 
@@ -390,10 +396,15 @@ export function createConeMapInteractions(ctx, deps) {
             }
 
             if (state.toolMode === 'select') {
-                state.isMarquee = true;
-                state.marqueeStartClientX = e.clientX;
-                state.marqueeStartClientY = e.clientY;
-                if (!e.shiftKey) deps.inspector.clearSelection();
+                if (e.shiftKey) {
+                    state.isMarquee = true;
+                    state.marqueeStartClientX = e.clientX;
+                    state.marqueeStartClientY = e.clientY;
+                    updateCanvasCursor();
+                } else {
+                    startCanvasPan(ctx, e, false);
+                    updateCanvasCursor();
+                }
             }
         });
 
@@ -402,9 +413,7 @@ export function createConeMapInteractions(ctx, deps) {
 
         function processMove(ev) {
             if (state.isPanning) {
-                state.x = ev.clientX - state.panStartX;
-                state.y = ev.clientY - state.panStartY;
-                updateTransform(ctx, false);
+                moveCanvasPan(ctx, ev);
                 return;
             }
 
@@ -545,13 +554,17 @@ export function createConeMapInteractions(ctx, deps) {
             }
 
             if (state.isPanning) {
-                state.isPanning = false;
-                canvasContainer.style.cursor = state.toolMode === 'pan' || state.spacePressed ? 'grab' : 'default';
+                const { wasDragged, wasSpacePan } = finishCanvasPan(ctx);
+                updateCanvasCursor();
+                if (!wasDragged && !wasSpacePan) {
+                    deps.inspector.clearSelection();
+                }
                 return;
             }
 
             if (state.isMarquee) {
                 state.isMarquee = false;
+                updateCanvasCursor();
                 if (marqueeBox) marqueeBox.classList.add('hidden');
                 const w = Math.abs(e.clientX - state.marqueeStartClientX);
                 const h = Math.abs(e.clientY - state.marqueeStartClientY);
@@ -746,11 +759,9 @@ export function createConeMapInteractions(ctx, deps) {
             if (e.code === 'Space' && !state.spacePressed) {
                 e.preventDefault();
                 state.spacePressed = true;
-                canvasContainer.style.cursor = 'grab';
+                updateCanvasCursor();
             } else if (e.key === 'v' || e.key === 'V') {
                 setToolMode('select');
-            } else if (e.key === 'h' || e.key === 'H') {
-                setToolMode('pan');
             } else if (e.key === 'c' || e.key === 'C') {
                 if (!e.ctrlKey && !e.metaKey) setToolMode('place_cone');
             } else if (e.key === 'b' || e.key === 'B') {
@@ -826,7 +837,14 @@ export function createConeMapInteractions(ctx, deps) {
         window.addEventListener('keyup', (e) => {
             if (e.code === 'Space') {
                 state.spacePressed = false;
-                canvasContainer.style.cursor = state.toolMode === 'pan' ? 'grab' : state.toolMode === 'select' ? 'default' : 'crosshair';
+                updateCanvasCursor();
+            }
+        });
+
+        window.addEventListener('blur', () => {
+            if (state.spacePressed) {
+                state.spacePressed = false;
+                updateCanvasCursor();
             }
         });
 
@@ -940,6 +958,8 @@ export function createConeMapInteractions(ctx, deps) {
                 });
             });
         });
+
+        updateCanvasCursor();
     }
 
     return {

@@ -117,4 +117,60 @@ class SiteMapPlacementPresenterTest extends TestCase
         $this->assertTrue($waterPlacement->presenter()->hasHygieneCircle());
         $this->assertSame(30, $waterPlacement->presenter()->zIndex());
     }
+
+    public function test_color_override_overrides_default_theme_except_for_pictograms(): void
+    {
+        $edition = FestivalEdition::factory()->create();
+        $baseMap = SiteBaseMap::factory()->create();
+        $siteMap = SiteMap::factory()->boothFacility()->create([
+            'festival_edition_id' => $edition->id,
+            'site_base_map_id' => $baseMap->id,
+        ]);
+
+        $boothMaster = BoothFacilityMaster::create([
+            'festival_edition_id' => $edition->id,
+            'name' => 'カラー上書きテスト',
+            'category' => BoothFacilityCategory::GozaGeneralGoods,
+            'booth_type' => BoothType::Tent->value,
+        ]);
+
+        $placement = SiteMapPlacement::create([
+            'site_map_id' => $siteMap->id,
+            'booth_facility_master_id' => $boothMaster->id,
+            'shape' => SiteMapShape::BoothWithTent,
+            'color_override' => 'orange',
+            'pos_x' => 100.0,
+            'pos_y' => 100.0,
+        ]);
+        $placement->load('boothFacilityMaster');
+
+        $this->assertSame('black', $placement->presenter()->defaultColorTheme());
+        $this->assertSame('orange', $placement->presenter()->colorTheme());
+        $this->assertSame('orange', $placement->presenter()->toApiArray()['color_override']);
+        $this->assertSame('black', $placement->presenter()->toApiArray()['default_color_theme']);
+
+        $placement->color_override = '#7C3AED';
+        $this->assertSame('#7c3aed', $placement->presenter()->colorTheme());
+
+        $placement->color_override = null;
+        $this->assertSame('black', $placement->presenter()->colorTheme());
+
+        $waterMaster = BoothFacilityMaster::create([
+            'festival_edition_id' => $edition->id,
+            'name' => '水道テスト',
+            'category' => BoothFacilityCategory::WaterSupply,
+        ]);
+        $waterPlacement = SiteMapPlacement::create([
+            'site_map_id' => $siteMap->id,
+            'booth_facility_master_id' => $waterMaster->id,
+            'shape' => SiteMapShape::WaterSupply,
+            'color_override' => 'red',
+            'pos_x' => 200.0,
+            'pos_y' => 200.0,
+        ]);
+        $waterPlacement->load('boothFacilityMaster');
+
+        $this->assertSame('blue', $waterPlacement->presenter()->colorTheme());
+        $this->assertNull($waterPlacement->presenter()->toApiArray()['color_override']);
+    }
 }

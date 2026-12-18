@@ -247,6 +247,7 @@ export function createLogisticsRenderer(ctx, hooks) {
                         class: 'cursor-move',
                     });
                     handle.addEventListener('mousedown', (e) => {
+                        if (e.button !== 0 || ctx.state.toolMode !== 'select' || ctx.state.spacePressed) return;
                         e.stopPropagation();
                         hooks.onVertexMouseDown?.(e, route, idx);
                     });
@@ -366,6 +367,7 @@ export function createLogisticsRenderer(ctx, hooks) {
                 class: 'cursor-crosshair',
             });
             anchorHandle.addEventListener('mousedown', (e) => {
+                if (e.button !== 0 || ctx.state.toolMode !== 'select' || ctx.state.spacePressed) return;
                 e.stopPropagation();
                 hooks.onCalloutAnchorMouseDown?.(e, c);
             });

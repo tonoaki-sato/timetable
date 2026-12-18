@@ -11,8 +11,6 @@ export function createBoothEditorContext(appEl) {
         ...shell.dom,
 
         // 上部ツールバー
-        btnModeSelect: document.getElementById('btn-mode-select'),
-        btnModePan: document.getElementById('btn-mode-pan'),
         btnUndo: document.getElementById('btn-undo'),
         btnRedo: document.getElementById('btn-redo'),
         btnPlaceNextAdjacent: document.getElementById('btn-place-next-adjacent'),
@@ -57,6 +55,17 @@ export function createBoothEditorContext(appEl) {
         inspShape: document.getElementById('inspector-shape'),
         inspPictogramNotice: document.getElementById('inspector-pictogram-notice'),
 
+        inspColorStatus: document.getElementById('inspector-color-status'),
+        inspColorControls: document.getElementById('inspector-color-controls'),
+        inspColorSwatches: document.querySelectorAll('.insp-color-swatch-btn'),
+        inspColorPicker: document.getElementById('inspector-color-picker'),
+        btnInspColorReset: document.getElementById('btn-inspector-color-reset'),
+        inspColorPictogramNotice: document.getElementById('inspector-color-pictogram-notice'),
+
+        bulkColorSwatches: document.querySelectorAll('.bulk-color-swatch-btn'),
+        bulkColorPicker: document.getElementById('bulk-color-picker'),
+        btnBulkColorReset: document.getElementById('btn-bulk-color-reset'),
+
         inspPosX: document.getElementById('inspector-pos-x'),
         inspPosY: document.getElementById('inspector-pos-y'),
         inspWidth: document.getElementById('inspector-width'),
@@ -97,7 +106,6 @@ export function createBoothEditorContext(appEl) {
         y: 0,
         svgWidth: shell.svgWidth,
         svgHeight: shell.svgHeight,
-        toolMode: 'select',
         spacePressed: false,
         showHygiene: true,
         snapEnabled: true,
@@ -106,6 +114,10 @@ export function createBoothEditorContext(appEl) {
         pendingMasterId: null,
         paletteFilter: 'all',
         isPanning: false,
+        panMoved: false,
+        panBySpace: false,
+        panDownClientX: 0,
+        panDownClientY: 0,
         panStartX: 0,
         panStartY: 0,
         isMarquee: false,

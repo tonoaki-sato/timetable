@@ -5,14 +5,8 @@
             <button type="button" id="btn-logistics-mode-select"
                 class="logistics-mode-btn px-2 py-1 rounded-md font-bold bg-indigo-600 text-white transition cursor-pointer"
                 data-mode="select"
-                title="選択・頂点移動モード (Vキー / 右クリック)">
+                title="選択・頂点移動モード (Vキー / 空白ドラッグで地図移動)">
                 ↖ 選択
-            </button>
-            <button type="button" id="btn-logistics-mode-pan"
-                class="logistics-mode-btn px-2 py-1 rounded-md font-bold text-slate-700 hover:bg-slate-200 transition cursor-pointer"
-                data-mode="pan"
-                title="手のひら移動モード (Hキー / Space押下 / 右クリック)">
-                ✋ 手のひら
             </button>
             <button type="button" id="btn-logistics-mode-draw-route"
                 class="logistics-mode-btn px-2 py-1 rounded-md font-bold text-slate-700 hover:bg-slate-200 transition cursor-pointer"

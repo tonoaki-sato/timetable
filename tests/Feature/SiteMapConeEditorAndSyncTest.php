@@ -126,6 +126,8 @@ class SiteMapConeEditorAndSyncTest extends TestCase
         $res->assertOk()
             ->assertSee('カラーコーン配置図 CSP検証')
             ->assertSee('id="btn-cone-mode-select"', false)
+            ->assertDontSee('id="btn-cone-mode-pan"', false)
+            ->assertDontSee('右クリック', false)
             ->assertSee('id="btn-clear-cone-map"', false)
             ->assertSee('年次必要数一覧を確認');
 

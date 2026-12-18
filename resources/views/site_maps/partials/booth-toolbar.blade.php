@@ -1,21 +1,6 @@
 <!-- 上部ドローツール・アクションバー（ブース・設備配置図） -->
 <div class="bg-white border border-slate-200 rounded-xl px-2.5 py-2 shadow-2xs flex flex-wrap items-center justify-between gap-2 text-xs">
     <div class="flex flex-wrap items-center gap-1.5">
-        <div class="inline-flex rounded-lg border border-slate-300 bg-slate-50 p-0.5">
-            <button type="button" id="btn-mode-select"
-                class="px-2 py-1 rounded-md font-bold bg-indigo-600 text-white transition cursor-pointer"
-                title="選択・移動モード (Vキー / 右クリック)">
-                ↖ 選択
-            </button>
-            <button type="button" id="btn-mode-pan"
-                class="px-2 py-1 rounded-md font-bold text-slate-700 hover:bg-slate-200 transition cursor-pointer"
-                title="手のひら移動モード (Hキー / Space押下 / 右クリック)">
-                ✋ 手のひら
-            </button>
-        </div>
-
-        <div class="h-4 w-px bg-slate-300"></div>
-
         <button type="button" id="btn-undo" disabled
             class="px-2 py-1 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg font-bold disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
             title="元に戻す (Ctrl+Z)">

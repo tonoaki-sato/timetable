@@ -18,6 +18,7 @@ function escapeHtml(text) {
 document.addEventListener('DOMContentLoaded', () => {
     initFilterForm();
     initCreateModal();
+    initEditModal();
     initViewerModal();
 });
 
@@ -53,6 +54,67 @@ function initCreateModal() {
     });
 
     if (modal.dataset.reopenOnError === '1') {
+        open();
+    }
+}
+
+function initEditModal() {
+    const modal = document.getElementById('modal-site-map-edit');
+    const form = document.getElementById('form-site-map-edit');
+    if (!modal || !form) return;
+
+    const idInput = document.getElementById('edit_site_map_id');
+    const titleInput = document.getElementById('edit_site_map_title');
+    const editionEl = document.getElementById('edit-site-map-edition');
+    const baseMapEl = document.getElementById('edit-site-map-base-map');
+    const typeEl = document.getElementById('edit-site-map-type');
+
+    const close = () => {
+        modal.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+    };
+
+    const populateFromButton = (btn, preserveInputTitle = false) => {
+        form.action = btn.dataset.updateUrl || '#';
+        if (idInput) idInput.value = btn.dataset.siteMapId || '';
+        if (titleInput && !preserveInputTitle) {
+            titleInput.value = btn.dataset.siteMapTitle || '';
+        }
+        if (editionEl) editionEl.textContent = btn.dataset.editionLabel || '—';
+        if (baseMapEl) baseMapEl.textContent = btn.dataset.baseMapName || '—';
+        if (typeEl) typeEl.textContent = btn.dataset.mapTypeLabel || '—';
+    };
+
+    const open = () => {
+        modal.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+        titleInput?.focus();
+        titleInput?.select();
+    };
+
+    document.querySelectorAll('.btn-edit-site-map').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            populateFromButton(btn, false);
+            open();
+        });
+    });
+
+    modal.querySelectorAll('.btn-close-modal, .modal-backdrop').forEach((el) => el.addEventListener('click', close));
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+            close();
+        }
+    });
+
+    if (modal.dataset.reopenOnError === '1') {
+        const oldId = modal.dataset.oldSiteMapId;
+        const targetBtn = oldId
+            ? document.querySelector(`.btn-edit-site-map[data-site-map-id="${CSS.escape(oldId)}"]`)
+            : null;
+        if (targetBtn) {
+            populateFromButton(targetBtn, true);
+        }
         open();
     }
 }
@@ -216,10 +278,21 @@ function renderViewerOverlay(svg, mapType, data, scaleRatio) {
     if (mapType === 'booth_facility') {
         const placements = Array.isArray(data.placements) ? data.placements : [];
         const colors = {
-            booth: { fill: '#fef3c7', stroke: '#d97706' },
-            water: { fill: '#e0f2fe', stroke: '#0284c7' },
-            facility: { fill: '#f1f5f9', stroke: '#475569' },
-            power: { fill: '#fef9c3', stroke: '#ca8a04' },
+            red: { fill: '#fef2f2', stroke: '#dc2626' },
+            green: { fill: '#f0fdf4', stroke: '#16a34a' },
+            black: { fill: '#f8fafc', stroke: '#0f172a' },
+            cyan: { fill: '#ecfeff', stroke: '#06b6d4' },
+            orange: { fill: '#fff7ed', stroke: '#f97316' },
+            blue: { fill: '#eff6ff', stroke: '#2563eb' },
+        };
+        const resolvePreviewColor = (colorTheme) => {
+            if (colorTheme && colors[colorTheme]) {
+                return colors[colorTheme];
+            }
+            if (typeof colorTheme === 'string' && /^#[0-9a-fA-F]{6}$/.test(colorTheme)) {
+                return { fill: '#ffffff', stroke: colorTheme.toLowerCase() };
+            }
+            return colors.black;
         };
         placements.forEach((p) => {
             const x = parseFloat(p.pos_x) || 0;
@@ -227,7 +300,7 @@ function renderViewerOverlay(svg, mapType, data, scaleRatio) {
             const w = parseFloat(p.width) || 12;
             const h = parseFloat(p.height) || 12;
             const rot = parseInt(p.rotation, 10) || 0;
-            const theme = colors[p.color_theme] || colors.booth;
+            const theme = resolvePreviewColor(p.color_theme);
             const g = createSvgEl('g');
             if (rot !== 0) {
                 g.setAttribute('transform', `rotate(${rot} ${x + w / 2} ${y + h / 2})`);

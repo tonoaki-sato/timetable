@@ -101,7 +101,7 @@
 
                 <!-- 2. 中央ペイン: 白地図SVGベクターキャンバス（全種別共通） -->
                 <main class="flex-1 min-w-0 relative bg-slate-200/80 border border-slate-300 rounded-2xl shadow-inner overflow-hidden h-[78vh] min-h-[600px]">
-                    <div id="site-map-canvas-container" class="relative w-full h-full overflow-hidden select-none cursor-default">
+                    <div id="site-map-canvas-container" class="relative w-full h-full overflow-hidden select-none cursor-grab">
                         <!-- ローディング -->
                         <div id="canvas-loading" class="absolute inset-0 z-20 flex flex-col items-center justify-center bg-white/90 backdrop-blur-xs transition-opacity duration-300">
                             <div class="w-10 h-10 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin"></div>
@@ -134,11 +134,11 @@
                     <div class="absolute bottom-2 left-2 right-2 z-10 pointer-events-none flex items-center justify-between text-[10px] text-slate-600">
                         <div class="bg-white/90 backdrop-blur-xs px-2.5 py-1 rounded-lg border border-slate-200 shadow-xs pointer-events-auto truncate max-w-full">
                             @if($isBooth)
-                                💡 左ペインからD&amp;Dまたはクリック配置 / ドラッグ移動 / Shift+ドラッグ範囲選択 / Space+ドラッグ移動 / Wheel拡大縮小 / Ctrl+D隣接配置 / Delete削除
+                                💡 左ペインからD&amp;Dまたはクリック配置 / オブジェクト移動 / 空白ドラッグ（またはSpace+ドラッグ）で地図移動 / Shift+ドラッグ範囲選択 / Wheel拡大縮小 / Ctrl+D隣接配置 / Delete削除
                             @elseif($isCone)
-                                💡 単独コーン・2m連結配置・バー連結・バリケード・吹き出し / Shift+クリック複数選択 / Space+ドラッグ移動 / Wheel拡大縮小 / Ctrl+Z戻す
+                                💡 単独コーン・2m連結・バー連結・バリケード・吹き出し / 空白ドラッグ（またはSpace+ドラッグ）で地図移動 / Shift+ドラッグ範囲選択 / Wheel拡大縮小 / Ctrl+Z戻す
                             @else
-                                💡 左ペイン「＋経路を追加」→ 地図上で連続クリックしダブルクリック（または完了ボタン）で経路確定 / 頂点ドラッグ移動 / 拠点ポイント・吹き出し配置
+                                💡 「＋経路を追加」→ 連続クリックしダブルクリック（または完了ボタン）で確定 / 空白ドラッグ（またはSpace+ドラッグ）で地図移動 / 頂点ドラッグ移動 / 拠点・吹き出し配置
                             @endif
                         </div>
                     </div>
@@ -148,6 +148,7 @@
                 @if($isBooth)
                     @include('site_maps.partials.booth-inspector-pane', [
                         'selectableShapes' => App\Enums\SiteMapShape::selectableCases(),
+                        'placementColors' => App\Enums\SiteMapPlacementColor::cases(),
                     ])
                 @elseif($isCone)
                     @include('site_maps.partials.cone-inspector-pane', [

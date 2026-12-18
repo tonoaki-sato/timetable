@@ -34,6 +34,7 @@ return new class extends Migration
             $table->foreignId('booth_facility_master_id')->constrained('booth_facility_masters')->cascadeOnDelete();
             $table->string('code', 30)->nullable()->comment('図面識別コード（コマ番号 A01〜 または 設備コード W-01〜）');
             $table->string('shape', 50)->default('booth_with_tent')->comment('CADシンボル形状 (SiteMapShape Enum)');
+            $table->string('color_override', 20)->nullable()->comment('枠・文字色上書き（テーマ名または #RRGGBB。null時はマスター区分から自動導出）');
             $table->string('label_override', 255)->nullable()->comment('図面表示テキスト上書き（改行・略称用。null時は主データ参照）');
             $table->decimal('font_size', 5, 2)->nullable()->comment('文字サイズpt (null時は自動最適化)');
             $table->decimal('pos_x', 10, 2)->default(0.00)->comment('図面上X座標 (PDF pt)');

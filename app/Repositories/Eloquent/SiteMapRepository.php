@@ -57,6 +57,15 @@ class SiteMapRepository implements SiteMapRepositoryInterface
     }
 
     #[Override]
+    public function update(SiteMap $siteMap, array $data): SiteMap
+    {
+        $siteMap->fill($data);
+        $siteMap->save();
+
+        return $siteMap->fresh(['festivalEdition', 'siteBaseMap']);
+    }
+
+    #[Override]
     public function delete(SiteMap $siteMap): bool
     {
         return (bool) $siteMap->delete();

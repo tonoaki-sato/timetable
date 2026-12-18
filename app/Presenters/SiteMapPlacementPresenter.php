@@ -2,6 +2,7 @@
 
 namespace App\Presenters;
 
+use App\Enums\SiteMapPlacementColor;
 use App\Enums\SiteMapShape;
 use App\Models\SiteMapPlacement;
 
@@ -29,7 +30,7 @@ class SiteMapPlacementPresenter
     /**
      * 主テーブルの区分・設置形態から枠・文字カラーテーマを動的導出
      */
-    public function colorTheme(): string
+    public function defaultColorTheme(): string
     {
         $master = $this->placement->boothFacilityMaster;
         $category = $master?->categoryEnum();
@@ -39,6 +40,21 @@ class SiteMapPlacementPresenter
         }
 
         return $category->mapColorTheme($master->boothTypeEnum());
+    }
+
+    /**
+     * 実効枠・文字カラーテーマを取得（手動上書き優先、ピクトグラムおよび未設定時は主テーブル区分から自動導出）
+     */
+    public function colorTheme(): string
+    {
+        if (! $this->effectiveShape()->isPictogram()) {
+            $override = SiteMapPlacementColor::normalizeOverride($this->placement->color_override);
+            if ($override !== null && SiteMapPlacementColor::isValidOverride($override)) {
+                return $override;
+            }
+        }
+
+        return $this->defaultColorTheme();
     }
 
     /**
@@ -135,6 +151,10 @@ class SiteMapPlacementPresenter
             'label_override' => $this->placement->label_override,
             'display_text' => $this->displayText(),
             'is_display_text_locked' => $this->isDisplayTextLocked(),
+            'color_override' => $this->effectiveShape()->isPictogram()
+                ? null
+                : SiteMapPlacementColor::normalizeOverride($this->placement->color_override),
+            'default_color_theme' => $this->defaultColorTheme(),
             'color_theme' => $this->colorTheme(),
             'z_index' => $shape->zIndex(),
             'is_hygiene_target' => $this->isHygieneTarget(),

@@ -37,11 +37,13 @@ export function createPlacementApi(ctx, deps) {
     }
 
     async function applySingleUpdate(placement, patch, recordHistory = true, beforeOverride = null) {
+        const prevColorTheme = placement.color_theme;
         const before = beforeOverride || [
             {
                 id: placement.id,
                 code: placement.code ?? null,
                 shape: placement.shape,
+                color_override: placement.color_override ?? null,
                 label_override: placement.label_override,
                 font_size: placement.font_size,
                 pos_x: placement.pos_x,
@@ -57,6 +59,9 @@ export function createPlacementApi(ctx, deps) {
         ];
 
         Object.assign(placement, patch);
+        if ('color_override' in patch) {
+            placement.color_theme = patch.color_override || placement.default_color_theme || 'black';
+        }
         deps.renderer.renderPlacementNode(placement);
         renderHygieneCirclesAndCheck(ctx);
         deps.inspector.updateInspector();
@@ -77,6 +82,7 @@ export function createPlacementApi(ctx, deps) {
                         id: placement.id,
                         code: placement.code ?? null,
                         shape: placement.shape,
+                        color_override: placement.color_override ?? null,
                         label_override: placement.label_override,
                         font_size: placement.font_size,
                         pos_x: placement.pos_x,
@@ -101,6 +107,7 @@ export function createPlacementApi(ctx, deps) {
             console.error(err);
             if (before[0]) {
                 Object.assign(placement, before[0]);
+                placement.color_theme = prevColorTheme;
                 deps.renderer.renderPlacementNode(placement);
                 renderHygieneCirclesAndCheck(ctx);
                 deps.inspector.updateInspector();
