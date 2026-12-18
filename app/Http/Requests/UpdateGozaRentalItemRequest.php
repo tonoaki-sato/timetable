@@ -23,7 +23,6 @@ class UpdateGozaRentalItemRequest extends FormRequest
         $selfId = $this->route('rentalItem')?->id;
 
         return [
-            'equipment_id' => ['required', 'integer', Rule::exists('equipments', 'id')],
             'bundled_rental_item_id' => array_values(array_filter([
                 'nullable',
                 'integer',
@@ -55,20 +54,9 @@ class UpdateGozaRentalItemRequest extends FormRequest
     /**
      * @return array<string, string>
      */
-    public function messages(): array
-    {
-        return [
-            'equipment_id.exists' => '選択した資機材が存在しません。',
-        ];
-    }
-
-    /**
-     * @return array<string, string>
-     */
     public function attributes(): array
     {
         return [
-            'equipment_id' => '紐づく資機材マスター',
             'bundled_rental_item_id' => '基本セット付属貸出品',
             'item_role' => 'ござ市品目役割',
             'name' => '貸出品表示名',

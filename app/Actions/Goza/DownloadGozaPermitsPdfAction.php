@@ -2,12 +2,12 @@
 
 namespace App\Actions\Goza;
 
-use App\Enums\BoothFacilityCategory;
 use App\Enums\Goza\GozaApplicationStatus;
-use App\Enums\SiteMapType;
 use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
+use App\Models\GozaApplication;
 use App\Models\Timetable;
+use App\Services\GozaCheckinService;
 use App\Services\PdfService;
 use Dompdf\Dompdf;
 use Illuminate\Http\Response;
@@ -16,6 +16,7 @@ class DownloadGozaPermitsPdfAction
 {
     public function __construct(
         protected PdfService $pdfService,
+        protected GozaCheckinService $checkinService,
     ) {}
 
     public function execute(Timetable $timetable): Response
@@ -40,36 +41,51 @@ class DownloadGozaPermitsPdfAction
         $editionId = $timetable->festival_edition_id;
         $dayNumber = $timetable->resolveEditionDayNumber();
 
-        $boothItems = $editionId !== null
-            ? BoothFacilityMaster::query()
+        $permitRows = [];
+        if ($editionId !== null) {
+            $applications = GozaApplication::query()
                 ->where('festival_edition_id', $editionId)
-                ->forParticipationDayNumber($dayNumber)
-                ->whereIn('category', BoothFacilityCategory::boothValues())
-                ->whereHas('gozaBoothAssignment.gozaApplication', fn ($q) => $q->where('status', GozaApplicationStatus::Approved->value))
-                ->with([
-                    'area',
-                    'vendor',
-                    'gozaBoothAssignment.gozaApplication.lines',
-                    'siteMapPlacements' => static function ($pq) use ($editionId): void {
-                        $pq->whereHas('siteMap', static function ($sq) use ($editionId): void {
-                            $sq->where('festival_edition_id', $editionId)
-                                ->where('map_type', SiteMapType::BoothFacility->value);
-                        })->orderBy('site_map_id')->orderBy('id');
-                    },
-                ])
-                ->orderBy('id')
-                ->get()
-                ->sortBy(static fn (BoothFacilityMaster $m): array => [
-                    $m->presenter()->primaryPlacementCode() ?? 'ZZZZ',
-                    $m->id,
-                ])
-                ->values()
-            : collect();
+                ->where('status', GozaApplicationStatus::Approved->value)
+                ->with(['vendor', 'lines'])
+                ->orderBy('application_code')
+                ->get();
+
+            $boothMastersByVendor = $this->checkinService->resolveBoothMastersByVendorForDay((int) $editionId, $dayNumber);
+
+            foreach ($applications as $app) {
+                $vendorBooths = $app->vendor_id !== null
+                    ? ($boothMastersByVendor->get($app->vendor_id) ?? collect())
+                    : collect();
+                /** @var BoothFacilityMaster|null $primary */
+                $primary = $vendorBooths->first();
+
+                $codes = $vendorBooths
+                    ->map(static fn (BoothFacilityMaster $m): ?string => $m->presenter()->primaryPlacementCode())
+                    ->filter()
+                    ->values()
+                    ->all();
+                $primaryCode = $codes[0] ?? null;
+
+                $permitRows[] = [
+                    'application' => $app,
+                    'vendor_name' => $app->vendor?->name ?? '(名称未設定)',
+                    'code' => $codes !== [] ? implode(', ', $codes) : '未配置',
+                    'sort_code' => $primaryCode ?? 'ZZZZ',
+                    'area_name' => $primary?->area?->name ?? '通り',
+                    'location_description' => $primary?->location_description,
+                ];
+            }
+
+            usort($permitRows, static function (array $a, array $b): int {
+                return strcmp($a['sort_code'], $b['sort_code'])
+                    ?: strcmp($a['application']->application_code, $b['application']->application_code);
+            });
+        }
 
         return [
             'timetable' => $timetable,
             'edition' => $timetable->festivalEdition ?? FestivalEdition::orderedDesc()->first(),
-            'boothItems' => $boothItems,
+            'permitRows' => $permitRows,
             'generatedAt' => now()->format('Y年m月d日'),
         ];
     }

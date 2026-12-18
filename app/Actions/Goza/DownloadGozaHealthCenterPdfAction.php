@@ -2,15 +2,15 @@
 
 namespace App\Actions\Goza;
 
-use App\Enums\BoothFacilityCategory;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaBoothCategory;
 use App\Enums\Goza\GozaFoodHygieneType;
 use App\Enums\Goza\GozaRentalItemRole;
-use App\Enums\SiteMapType;
 use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
+use App\Models\GozaApplication;
 use App\Models\Timetable;
+use App\Services\GozaCheckinService;
 use App\Services\PdfService;
 use Dompdf\Dompdf;
 use Illuminate\Http\Response;
@@ -19,6 +19,7 @@ class DownloadGozaHealthCenterPdfAction
 {
     public function __construct(
         protected PdfService $pdfService,
+        protected GozaCheckinService $checkinService,
     ) {}
 
     public function execute(Timetable $timetable, bool $includeSensitive = false): Response
@@ -47,67 +48,55 @@ class DownloadGozaHealthCenterPdfAction
         $editionId = $timetable->festival_edition_id;
         $dayNumber = $timetable->resolveEditionDayNumber();
 
-        $foodItems = $editionId !== null
-            ? BoothFacilityMaster::query()
+        $foodItems = [];
+        if ($editionId !== null) {
+            $applications = GozaApplication::query()
                 ->where('festival_edition_id', $editionId)
-                ->forParticipationDayNumber($dayNumber)
-                ->whereIn('category', BoothFacilityCategory::boothValues())
-                ->whereHas('gozaBoothAssignment.gozaApplication', fn ($q) => $q->where('status', GozaApplicationStatus::Approved->value))
-                ->with([
-                    'area',
-                    'vendor',
-                    'gozaBoothAssignment.gozaApplication.lines',
-                    'gozaBoothAssignment.gozaApplication.equipments.rentalItem.equipment',
-                    'siteMapPlacements' => static function ($pq) use ($editionId): void {
-                        $pq->whereHas('siteMap', static function ($sq) use ($editionId): void {
-                            $sq->where('festival_edition_id', $editionId)
-                                ->where('map_type', SiteMapType::BoothFacility->value);
-                        })->orderBy('site_map_id')->orderBy('id');
-                    },
-                ])
-                ->orderBy('id')
-                ->get()
-                ->sortBy(static fn (BoothFacilityMaster $m): array => [
-                    $m->presenter()->primaryPlacementCode() ?? 'ZZZZ',
-                    $m->id,
-                ])
-                ->values()
-            : collect();
+                ->where('status', GozaApplicationStatus::Approved->value)
+                ->with(['vendor', 'lines', 'equipments.rentalItem'])
+                ->orderBy('application_code')
+                ->get();
 
-        $foodItems = $foodItems->filter(function (BoothFacilityMaster $item): bool {
-            $app = $item->gozaBoothAssignment?->gozaApplication;
-            if (! $app) {
-                return false;
-            }
-            $category = $item->categoryEnum();
-            if ($category !== null) {
-                return in_array($category, [
-                    BoothFacilityCategory::GozaOutdoorCooking,
-                    BoothFacilityCategory::GozaCookedFood,
-                ], true);
-            }
-            if ($app->food_hygiene_type !== GozaFoodHygieneType::None->value) {
-                return true;
-            }
+            $boothMastersByVendor = $this->checkinService->resolveBoothMastersByVendorForDay((int) $editionId, $dayNumber);
 
-            return $app->lines->contains(fn ($l): bool => in_array($l->booth_category, [
-                GozaBoothCategory::FoodPrepackaged->value,
-                GozaBoothCategory::FoodOnsiteCooking->value,
-            ], true));
-        })
-            ->map(function (BoothFacilityMaster $item) use ($includeSensitive): array {
-                $app = $item->gozaBoothAssignment->gozaApplication;
+            $rows = [];
+            foreach ($applications as $app) {
+                $isFood = $app->food_hygiene_type !== GozaFoodHygieneType::None->value
+                    || $app->lines->contains(fn ($l): bool => in_array($l->booth_category, [
+                        GozaBoothCategory::FoodPrepackaged->value,
+                        GozaBoothCategory::FoodOnsiteCooking->value,
+                    ], true));
+
+                if (! $isFood) {
+                    continue;
+                }
+
+                $vendorBooths = $app->vendor_id !== null
+                    ? ($boothMastersByVendor->get($app->vendor_id) ?? collect())
+                    : collect();
+                /** @var BoothFacilityMaster|null $primary */
+                $primary = $vendorBooths->first();
+
+                $codes = $vendorBooths
+                    ->map(static fn (BoothFacilityMaster $m): ?string => $m->presenter()->primaryPlacementCode())
+                    ->filter()
+                    ->values()
+                    ->all();
+                $primaryCode = $codes[0] ?? null;
+
                 $rentedScreen = $app->equipments->contains(
                     fn ($eq): bool => (int) $eq->requested_qty > 0
                         && $eq->rentalItem?->item_role_enum === GozaRentalItemRole::Screen
                 );
-                $boothNeedsScreen = $item->categoryEnum() === BoothFacilityCategory::GozaOutdoorCooking
-                    || ($item->category === null && (bool) $app->needs_three_side_screen);
+                $boothNeedsScreen = (bool) $app->needs_three_side_screen
+                    || $app->lines->contains('booth_category', GozaBoothCategory::FoodOnsiteCooking->value);
 
-                return [
-                    'code' => $item->presenter()->primaryPlacementCode() ?? '—',
-                    'area' => $item->area?->name ?? '通り',
-                    'vendor_name' => $item->presenter()->displayName(),
+                $rows[] = [
+                    'sort_code' => $primaryCode ?? 'ZZZZ',
+                    'app_code' => $app->application_code,
+                    'code' => $codes !== [] ? implode(', ', $codes) : '—',
+                    'area' => $primary?->area?->name ?? '通り',
+                    'vendor_name' => $app->vendor?->name ?? '(名称未設定)',
                     'hygiene_label' => $app->food_hygiene_type_enum->label(),
                     'items_summary' => $app->items_summary ?: '—',
                     'cooking_notes' => $app->cooking_process_notes ?: '—',
@@ -121,9 +110,19 @@ class DownloadGozaHealthCenterPdfAction
                         ? '自前持参'
                         : ($rentedScreen ? '委員会三方幕貸出' : ($boothNeedsScreen ? '要三方幕確認' : '不要')),
                 ];
-            })
-            ->values()
-            ->all();
+            }
+
+            usort($rows, static function (array $a, array $b): int {
+                return strcmp($a['sort_code'], $b['sort_code'])
+                    ?: strcmp($a['app_code'], $b['app_code']);
+            });
+
+            $foodItems = array_map(static function (array $row): array {
+                unset($row['sort_code'], $row['app_code']);
+
+                return $row;
+            }, $rows);
+        }
 
         return [
             'timetable' => $timetable,

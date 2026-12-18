@@ -19,12 +19,10 @@ class StoreRentalOrderLineRequest extends FormRequest
     {
         $rawEquipId = $this->input('equipment_id');
         $rawUnitPrice = $this->input('unit_price');
-        $rawGozaQty = $this->input('goza_quantity');
 
         $this->merge([
             'equipment_id' => ($rawEquipId === '' || $rawEquipId === null) ? null : $rawEquipId,
             'unit_price' => ($rawUnitPrice === '' || $rawUnitPrice === null) ? null : $rawUnitPrice,
-            'goza_quantity' => ($rawGozaQty === '' || $rawGozaQty === null) ? 0 : $rawGozaQty,
         ]);
     }
 
@@ -40,7 +38,6 @@ class StoreRentalOrderLineRequest extends FormRequest
             'name' => ['required_without:equipment_id', 'nullable', 'string', 'max:255'],
             'unit' => ['nullable', 'string', 'max:20'],
             'quantity' => ['required', 'integer', 'min:0', 'max:100000'],
-            'goza_quantity' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'unit_price' => ['nullable', 'integer', 'min:-99999999', 'max:99999999'],
             'notes' => ['nullable', 'string', 'max:255'],
         ];
@@ -58,7 +55,6 @@ class StoreRentalOrderLineRequest extends FormRequest
             'name' => '品目・項目名',
             'unit' => '単位',
             'quantity' => '数量',
-            'goza_quantity' => 'ござ市分数量',
             'unit_price' => '適用単価（税抜）',
             'notes' => '備考',
         ];

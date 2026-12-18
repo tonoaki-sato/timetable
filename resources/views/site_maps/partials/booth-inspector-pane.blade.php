@@ -45,12 +45,6 @@
                 </div>
             </div>
 
-            <div id="inspector-goza-box" class="hidden p-2.5 bg-orange-50/70 border border-orange-200 rounded-xl space-y-1 text-[11px]">
-                <div class="font-bold text-orange-900">🎪 ござ市申込連動属性</div>
-                <div id="inspector-goza-badges" class="flex flex-wrap gap-1"></div>
-                <div id="inspector-goza-memo" class="hidden text-[10px] text-slate-700 bg-white/80 p-1.5 rounded border border-orange-200/70 whitespace-pre-wrap"></div>
-            </div>
-
             <div id="inspector-code-group" class="space-y-1">
                 <label for="inspector-placement-code" class="block font-bold text-slate-700">図面コード（コマ番号・設備コード）</label>
                 <input type="text" id="inspector-placement-code" maxlength="30"

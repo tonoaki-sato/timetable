@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Enums\Goza\GozaBoothCategory;
-use App\Models\Equipment;
 use App\Models\GozaFeeMaster;
 use App\Models\GozaPricingSetting;
 use App\Models\GozaRentalItem;
@@ -16,10 +15,6 @@ class GozaMasterSeeder extends Seeder
      */
     public function run(): void
     {
-        if (Equipment::where('code', 'goza_tarp_tent')->doesntExist()) {
-            $this->call(EquipmentSeeder::class);
-        }
-
         $today = '2026-10-01';
 
         // 1. 現行出店料マスター（2日分込み単価）
@@ -63,7 +58,6 @@ class GozaMasterSeeder extends Seeder
         // 2. 現行 ござ市貸出品単価マスター（2日分込み）
         $rentalDefinitions = [
             [
-                'equipment_code' => 'goza_tarp_tent',
                 'item_role' => 'tarp_tent',
                 'name' => 'タープテント',
                 'unit_price' => 5000,
@@ -76,7 +70,6 @@ class GozaMasterSeeder extends Seeder
                 'revision_note' => '2026年基準単価（2日間込み・1日目終了時返却→2日目再貸出）',
             ],
             [
-                'equipment_code' => 'goza_screen',
                 'item_role' => 'screen',
                 'name' => 'タープテント用三方幕',
                 'unit_price' => 1000,
@@ -89,7 +82,6 @@ class GozaMasterSeeder extends Seeder
                 'revision_note' => '2026年基準単価（2日間込み）',
             ],
             [
-                'equipment_code' => 'goza_weight',
                 'item_role' => 'weight',
                 'name' => 'ウエイト（単品）',
                 'unit_price' => 250,
@@ -102,7 +94,6 @@ class GozaMasterSeeder extends Seeder
                 'revision_note' => '2026年基準単価（1個あたり・2日間込み）',
             ],
             [
-                'equipment_code' => 'goza_weight',
                 'item_role' => 'weight',
                 'name' => 'ウエイト（4個セット）',
                 'unit_price' => 1000,
@@ -115,7 +106,6 @@ class GozaMasterSeeder extends Seeder
                 'revision_note' => '2026年基準単価（4個セット・2日間込み）',
             ],
             [
-                'equipment_code' => 'goza_table',
                 'item_role' => 'table',
                 'name' => '机（ベニヤテーブル）',
                 'unit_price' => 2000,
@@ -128,7 +118,6 @@ class GozaMasterSeeder extends Seeder
                 'revision_note' => '2026年基準単価（2日間込み）',
             ],
             [
-                'equipment_code' => 'goza_chair',
                 'item_role' => 'chair',
                 'name' => '椅子（折りたたみイス）',
                 'unit_price' => 500,
@@ -143,11 +132,8 @@ class GozaMasterSeeder extends Seeder
         ];
 
         foreach ($rentalDefinitions as $item) {
-            $equipment = Equipment::where('code', $item['equipment_code'])->firstOrFail();
-
             GozaRentalItem::updateOrCreate(
                 [
-                    'equipment_id' => $equipment->id,
                     'name' => $item['name'],
                 ],
                 [
@@ -165,14 +151,10 @@ class GozaMasterSeeder extends Seeder
         }
 
         // 基本セット付属連携（タープテント → タープテント用三方幕、マスターは別レコードとして維持）
-        $tarpEquipmentId = Equipment::where('code', 'goza_tarp_tent')->value('id');
-        $screenEquipmentId = Equipment::where('code', 'goza_screen')->value('id');
-        if ($tarpEquipmentId && $screenEquipmentId) {
-            $tarpRental = GozaRentalItem::where('equipment_id', $tarpEquipmentId)->where('name', 'タープテント')->first();
-            $screenRental = GozaRentalItem::where('equipment_id', $screenEquipmentId)->where('name', 'タープテント用三方幕')->first();
-            if ($tarpRental && $screenRental && $tarpRental->bundled_rental_item_id !== $screenRental->id) {
-                $tarpRental->update(['bundled_rental_item_id' => $screenRental->id]);
-            }
+        $tarpRental = GozaRentalItem::where('name', 'タープテント')->first();
+        $screenRental = GozaRentalItem::where('name', 'タープテント用三方幕')->first();
+        if ($tarpRental && $screenRental && $tarpRental->bundled_rental_item_id !== $screenRental->id) {
+            $tarpRental->update(['bundled_rental_item_id' => $screenRental->id]);
         }
 
         // 3. その他随時改定単価設定（追加ゴミ袋単価）

@@ -53,10 +53,6 @@ class LogisticsRentalController extends Controller
                 'rentalEquipments' => collect(),
                 'availableEquipments' => collect(),
                 'missingMasterCount' => 0,
-                'gozaReferenceMap' => [],
-                'gozaTotalQty' => 0,
-                'gozaApprovedAppCount' => 0,
-                'gozaPendingSyncCount' => 0,
                 'priceDriftCount' => 0,
                 'sourceEditions' => collect(),
             ]);
@@ -162,24 +158,6 @@ class LogisticsRentalController extends Controller
         return redirect()
             ->route('logistics.rentals.index', ['festival_edition_id' => $edition->id])
             ->with('status', "{$count} 件の資機材数量・適用単価を保存しました。");
-    }
-
-    /**
-     * ござ市確定集計の必要数量をござ市分数量へ取り込み（運営分数量は保持）
-     */
-    public function syncGoza(Request $request): RedirectResponse
-    {
-        $this->authorize('update', RentalOrder::class);
-
-        $editionId = $request->integer('festival_edition_id');
-        $edition = $this->logisticsService->resolveEdition($editionId > 0 ? $editionId : null, $request);
-        abort_if($edition === null, 404, '開催回次が見つかりません。');
-
-        $result = $this->rentalOrderService->syncGozaQuantities($edition, $request->user()?->id);
-
-        return redirect()
-            ->route('logistics.rentals.index', ['festival_edition_id' => $edition->id])
-            ->with('status', "ござ市確定集計を反映しました（更新 {$result['updated']} 件 / 新規追加 {$result['created']} 件）。");
     }
 
     /**

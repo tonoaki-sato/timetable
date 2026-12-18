@@ -113,12 +113,6 @@ function initDetailModal() {
     const boothTypeEl = document.getElementById('detail-master-booth-type');
     const vendorEl = document.getElementById('detail-master-vendor');
     const locationEl = document.getElementById('detail-master-location');
-    const gozaBox = document.getElementById('detail-master-goza-box');
-    const gozaCodeEl = document.getElementById('detail-master-goza-code');
-    const boothUnitsEl = document.getElementById('detail-master-booth-units');
-    const fireEl = document.getElementById('detail-master-fire');
-    const ownStorefrontEl = document.getElementById('detail-master-own-storefront');
-    const handwashEl = document.getElementById('detail-master-handwash');
     const equipmentsList = document.getElementById('detail-master-equipments-list');
     const notesEl = document.getElementById('detail-master-notes');
     const closeTopBtn = document.getElementById('detailModalCloseBtn');
@@ -158,18 +152,6 @@ function initDetailModal() {
             if (locationEl) locationEl.textContent = payload.location_description || '—';
             if (notesEl) notesEl.textContent = payload.notes || '—';
 
-            if (gozaBox) {
-                const hasGoza = Boolean(payload.goza_application_id);
-                gozaBox.classList.toggle('hidden', !hasGoza);
-                if (hasGoza) {
-                    if (gozaCodeEl) gozaCodeEl.textContent = payload.goza_application_code || '';
-                    if (boothUnitsEl) boothUnitsEl.textContent = `${Number(payload.booth_units || 1).toFixed(1)}コマ`;
-                    if (fireEl) fireEl.textContent = payload.fire_usage_label || '—';
-                    ownStorefrontEl?.classList.toggle('hidden', !payload.is_own_storefront);
-                    handwashEl?.classList.toggle('hidden', !payload.has_in_store_handwash);
-                }
-            }
-
             if (equipmentsList) {
                 equipmentsList.replaceChildren();
                 const items = Array.isArray(payload.resolved_equipments) ? payload.resolved_equipments : [];
@@ -181,10 +163,8 @@ function initDetailModal() {
                 } else {
                     items.forEach((eq) => {
                         const pill = document.createElement('span');
-                        pill.className = eq.is_goza_rental
-                            ? 'px-2 py-0.5 rounded bg-orange-50 text-orange-800 border border-orange-200 font-bold'
-                            : 'px-2 py-0.5 rounded bg-white text-sky-900 border border-sky-200 font-bold';
-                        pill.textContent = `${eq.is_goza_rental ? '🎪' : '📦'} ${eq.name || '資機材'} × ${eq.quantity || 1}${eq.unit || '個'}`;
+                        pill.className = 'px-2 py-0.5 rounded bg-white text-sky-900 border border-sky-200 font-bold';
+                        pill.textContent = `📦 ${eq.name || '資機材'} × ${eq.quantity || 1}${eq.unit || '個'}`;
                         equipmentsList.appendChild(pill);
                     });
                 }
@@ -217,16 +197,6 @@ function initMasterFormModal() {
     const rowVendor = document.getElementById('rowVendorSelect');
     const selectVendor = document.getElementById('selectVendor');
 
-    const gozaWrapper = document.getElementById('gozaBoothFieldsWrapper');
-    const selectGozaApp = document.getElementById('selectGozaApplication');
-    const inputBoothUnits = document.getElementById('inputBoothUnits');
-    const gozaPreview = document.getElementById('gozaDelegatedPreview');
-    const previewFireBadge = document.getElementById('previewFireBadge');
-    const previewOwnBadge = document.getElementById('previewOwnStorefrontBadge');
-    const previewHandwashBadge = document.getElementById('previewHandwashBadge');
-
-    const equipmentsGozaNotice = document.getElementById('masterEquipmentsGozaNotice');
-    const equipmentsEditor = document.getElementById('masterEquipmentsEditor');
     const equipmentsRows = document.getElementById('masterEquipmentsRows');
     const equipmentsEmptyHint = document.getElementById('masterEquipmentsEmptyHint');
     const btnAddEquipmentRow = document.getElementById('btnAddMasterEquipmentRow');
@@ -272,39 +242,9 @@ function initMasterFormModal() {
         });
     };
 
-    const updateGozaDelegatedPreview = () => {
-        if (!gozaPreview || !selectGozaApp) return;
-        const opt = selectGozaApp.options[selectGozaApp.selectedIndex];
-        if (!opt || !opt.value) {
-            gozaPreview.classList.add('hidden');
-            return;
-        }
-        const d = opt.dataset;
-        if (previewFireBadge) previewFireBadge.textContent = d.fireLabel || '火気なし';
-        previewOwnBadge?.classList.toggle('hidden', d.isOwnStorefront !== '1');
-        previewHandwashBadge?.classList.toggle('hidden', d.hasInStoreHandwash !== '1');
-        gozaPreview.classList.remove('hidden');
-    };
-
-    const syncGozaEquipmentLock = () => {
-        const isBooth = getSelectedGroup() === 'booth';
-        const isGozaLinked = isBooth && Boolean(selectGozaApp?.value);
-        equipmentsGozaNotice?.classList.toggle('hidden', !isGozaLinked);
-        equipmentsEditor?.classList.toggle('hidden', isGozaLinked);
-        btnAddEquipmentRow?.classList.toggle('hidden', isGozaLinked);
-        if (equipmentsRows) {
-            equipmentsRows.querySelectorAll('select, input').forEach((el) => {
-                el.disabled = isGozaLinked;
-            });
-        }
-    };
-
     const syncCategoryGroupUI = () => {
         const isBooth = getSelectedGroup() === 'booth';
         rowVendor?.classList.toggle('hidden', !isBooth);
-        gozaWrapper?.classList.toggle('hidden', !isBooth);
-
-        syncGozaEquipmentLock();
     };
 
     const updateEquipmentsEmptyHint = () => {
@@ -401,15 +341,6 @@ function initMasterFormModal() {
     selectCategory?.addEventListener('change', () => {
         syncCategoryGroupUI();
     });
-    selectGozaApp?.addEventListener('change', () => {
-        updateGozaDelegatedPreview();
-        syncGozaEquipmentLock();
-        const opt = selectGozaApp.options[selectGozaApp.selectedIndex];
-        if (!opt || !opt.value) return;
-        const d = opt.dataset;
-        if (selectVendor && d.vendorId) selectVendor.value = d.vendorId;
-        if (inputBoothUnits && d.boothUnits) inputBoothUnits.value = d.boothUnits;
-    });
 
     document.getElementById('btnOpenCreateMasterModal')?.addEventListener('click', () => {
         form.action = form.dataset.storeUrl;
@@ -425,14 +356,11 @@ function initMasterFormModal() {
         if (selectArea) selectArea.value = '';
         if (inputName) inputName.value = '';
         if (selectVendor) selectVendor.value = '';
-        if (selectGozaApp) selectGozaApp.value = '';
-        if (inputBoothUnits) inputBoothUnits.value = '1.0';
         if (inputLocation) inputLocation.value = '';
         if (textareaNotes) textareaNotes.value = '';
         renderEquipmentRows([]);
 
         syncCategoryGroupUI();
-        updateGozaDelegatedPreview();
 
         modal.classList.remove('hidden');
         setTimeout(() => inputName?.focus(), 50);
@@ -460,14 +388,11 @@ function initMasterFormModal() {
             if (selectArea) selectArea.value = payload.area_id || '';
             if (inputName) inputName.value = payload.name || '';
             if (selectVendor) selectVendor.value = payload.vendor_id || '';
-            if (selectGozaApp) selectGozaApp.value = payload.goza_application_id || '';
-            if (inputBoothUnits) inputBoothUnits.value = payload.booth_units || '1.0';
             if (inputLocation) inputLocation.value = payload.location_description || '';
             if (textareaNotes) textareaNotes.value = payload.notes || '';
 
             renderEquipmentRows(Array.isArray(payload.equipments) ? payload.equipments : []);
             syncCategoryGroupUI();
-            updateGozaDelegatedPreview();
 
             modal.classList.remove('hidden');
             setTimeout(() => inputName?.focus(), 50);
@@ -477,11 +402,8 @@ function initMasterFormModal() {
     form.addEventListener('submit', () => {
         if (getSelectedGroup() !== 'booth') {
             if (selectVendor) selectVendor.value = '';
-            if (selectGozaApp) selectGozaApp.value = '';
-            if (inputBoothUnits) inputBoothUnits.value = '';
         }
         reindexEquipmentRows();
-        syncGozaEquipmentLock();
     });
 }
 

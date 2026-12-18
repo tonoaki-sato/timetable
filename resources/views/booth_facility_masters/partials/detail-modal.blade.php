@@ -43,21 +43,6 @@
                 </div>
             </div>
 
-            <!-- ござ市割当属性 (割当時のみ表示) -->
-            <div id="detail-master-goza-box" class="hidden p-3 bg-orange-50/70 border border-orange-200 rounded-xl space-y-1.5">
-                <div class="font-bold text-orange-900 flex items-center space-x-1">
-                    <span>🎪</span>
-                    <span>ござ市申込連動情報</span>
-                    <span id="detail-master-goza-code" class="font-mono bg-white px-1.5 py-0.5 rounded border border-orange-200 text-[10px] text-orange-800"></span>
-                </div>
-                <div class="flex flex-wrap gap-1.5 text-[11px]">
-                    <span id="detail-master-booth-units" class="px-2 py-0.5 rounded bg-white border border-orange-200 font-bold text-slate-700">1.0コマ</span>
-                    <span id="detail-master-fire" class="px-2 py-0.5 rounded bg-white border border-orange-200 font-bold text-slate-700">—</span>
-                    <span id="detail-master-own-storefront" class="hidden px-2 py-0.5 rounded bg-purple-100 text-purple-800 font-bold">🏪 商店街自店前</span>
-                    <span id="detail-master-handwash" class="hidden px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">🚰 店内手洗いあり</span>
-                </div>
-            </div>
-
             <!-- 資機材一覧 -->
             <div class="p-3 bg-sky-50/60 border border-sky-200 rounded-xl space-y-1.5">
                 <div class="font-bold text-sky-900 flex items-center space-x-1">

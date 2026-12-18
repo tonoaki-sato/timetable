@@ -12,7 +12,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
-    'equipment_id',
     'bundled_rental_item_id',
     'item_role',
     'name',
@@ -36,7 +35,6 @@ class GozaRentalItem extends Model
     protected function casts(): array
     {
         return [
-            'equipment_id' => 'integer',
             'bundled_rental_item_id' => 'integer',
             'unit_price' => 'integer',
             'unit_pack_size' => 'integer',
@@ -49,11 +47,6 @@ class GozaRentalItem extends Model
     public function getItemRoleEnumAttribute(): GozaRentalItemRole
     {
         return GozaRentalItemRole::tryFrom((string) $this->item_role) ?? GozaRentalItemRole::Other;
-    }
-
-    public function equipment(): BelongsTo
-    {
-        return $this->belongsTo(Equipment::class, 'equipment_id');
     }
 
     public function bundledRentalItem(): BelongsTo

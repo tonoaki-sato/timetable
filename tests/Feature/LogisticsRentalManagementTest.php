@@ -3,14 +3,11 @@
 namespace Tests\Feature;
 
 use App\Actions\Rental\DownloadRentalOrderPdfAction;
-use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\RentalLineType;
 use App\Enums\RentalOrderStatus;
 use App\Models\Equipment;
 use App\Models\EquipmentRentalPrice;
 use App\Models\FestivalEdition;
-use App\Models\GozaApplication;
-use App\Models\GozaRentalItem;
 use App\Models\RentalOrder;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -132,8 +129,8 @@ class LogisticsRentalManagementTest extends TestCase
         $this->post(route('logistics.rentals.lines.bulk-save'), [
             'festival_edition_id' => $this->edition->id,
             'lines' => [
-                ['id' => $tentLine->id, 'quantity' => 10, 'goza_quantity' => 0, 'unit_price' => 8000, 'notes' => '本部・ステージ'],
-                ['id' => $tableLine->id, 'quantity' => 5, 'goza_quantity' => 0, 'unit_price' => 1500, 'notes' => '受付用'],
+                ['id' => $tentLine->id, 'quantity' => 10, 'unit_price' => 8000, 'notes' => '本部・ステージ'],
+                ['id' => $tableLine->id, 'quantity' => 5, 'unit_price' => 1500, 'notes' => '受付用'],
             ],
         ])->assertRedirect(route('logistics.rentals.index', ['festival_edition_id' => $this->edition->id]));
 
@@ -222,86 +219,6 @@ class LogisticsRentalManagementTest extends TestCase
         $this->assertFalse($tentLine->hasMasterPriceDrift());
     }
 
-    public function test_sync_goza_quantities_updates_goza_quantity_without_overwriting_base_quantity(): void
-    {
-        $this->actingAs($this->operator);
-
-        $tableRentalItem = GozaRentalItem::factory()->create([
-            'equipment_id' => $this->table->id,
-            'name' => '机（ベニヤテーブル）',
-            'unit_price' => 2000,
-            'unit_pack_size' => 1,
-            'unit_label' => '台',
-        ]);
-
-        // 確定申込を2件登録（計5台）＋未審査申込（除外されるべき3台）
-        $app1 = GozaApplication::factory()->create([
-            'festival_edition_id' => $this->edition->id,
-            'status' => GozaApplicationStatus::Approved->value,
-        ]);
-        $app1->equipments()->create([
-            'goza_rental_item_id' => $tableRentalItem->id,
-            'requested_qty' => 2,
-            'unit_price' => 2000,
-            'unit_pack_size' => 1,
-            'unit_label' => '台',
-            'subtotal_fee' => 4000,
-        ]);
-        $app2 = GozaApplication::factory()->create([
-            'festival_edition_id' => $this->edition->id,
-            'status' => GozaApplicationStatus::Approved->value,
-        ]);
-        $app2->equipments()->create([
-            'goza_rental_item_id' => $tableRentalItem->id,
-            'requested_qty' => 3,
-            'unit_price' => 2000,
-            'unit_pack_size' => 1,
-            'unit_label' => '台',
-            'subtotal_fee' => 6000,
-        ]);
-        $pendingApp = GozaApplication::factory()->create([
-            'festival_edition_id' => $this->edition->id,
-            'status' => GozaApplicationStatus::Reviewing->value,
-        ]);
-        $pendingApp->equipments()->create([
-            'goza_rental_item_id' => $tableRentalItem->id,
-            'requested_qty' => 3,
-            'unit_price' => 2000,
-            'unit_pack_size' => 1,
-            'unit_label' => '台',
-            'subtotal_fee' => 6000,
-        ]);
-
-        // 事前に運営分としてベニヤテーブル 4台を登録しておく
-        $order = RentalOrder::create([
-            'festival_edition_id' => $this->edition->id,
-            'vendor_name' => '株式会社オーバーカム',
-            'status' => RentalOrderStatus::Draft->value,
-            'tax_rate' => 10.0,
-        ]);
-        $tableLine = $order->lines()->create([
-            'line_type' => RentalLineType::Equipment->value,
-            'equipment_id' => $this->table->id,
-            'name' => $this->table->name,
-            'unit' => $this->table->unit,
-            'quantity' => 4,
-            'goza_quantity' => 0,
-            'unit_price' => 1500,
-            'display_order' => 10,
-        ]);
-
-        // ござ市確定数を取込
-        $this->post(route('logistics.rentals.sync-goza'), [
-            'festival_edition_id' => $this->edition->id,
-        ])->assertRedirect();
-
-        $tableLine->refresh();
-        $this->assertSame(4, $tableLine->quantity); // 運営分が保持されること
-        $this->assertSame(5, $tableLine->goza_quantity); // approved 合計のみ反映されること
-        $this->assertSame(9, $tableLine->total_quantity);
-        $this->assertSame(13500, $tableLine->subtotal);
-    }
-
     public function test_clone_from_edition_supports_current_master_and_keep_source_modes(): void
     {
         $this->actingAs($this->operator);
@@ -324,7 +241,6 @@ class LogisticsRentalManagementTest extends TestCase
             'name' => $this->tent->name,
             'unit' => '張',
             'quantity' => 8,
-            'goza_quantity' => 3, // コピー先では0へリセットされるべき
             'unit_price' => 6500, // 2025年単価（現行マスターは 8000）
             'display_order' => 10,
         ]);
@@ -334,7 +250,6 @@ class LogisticsRentalManagementTest extends TestCase
             'name' => '運搬費',
             'unit' => '式',
             'quantity' => 1,
-            'goza_quantity' => 0,
             'unit_price' => 10000,
             'display_order' => 20,
         ]);
@@ -352,7 +267,6 @@ class LogisticsRentalManagementTest extends TestCase
         $this->assertSame(RentalOrderStatus::Draft->value, $newOrder->status);
         $clonedTent = $newOrder->lines()->where('equipment_id', $this->tent->id)->firstOrFail();
         $this->assertSame(8, $clonedTent->quantity);
-        $this->assertSame(0, $clonedTent->goza_quantity);
         $this->assertSame(8000, $clonedTent->unit_price);
         $this->assertSame(1, $newOrder->lines()->where('line_type', RentalLineType::Expense->value)->count());
 
@@ -395,8 +309,7 @@ class LogisticsRentalManagementTest extends TestCase
             'equipment_id' => $this->tent->id,
             'name' => '=DANGEROUS_TENT',
             'unit' => '張',
-            'quantity' => 3,
-            'goza_quantity' => 1,
+            'quantity' => 4,
             'unit_price' => 8000,
             'notes' => '+FORMULA_NOTE',
             'display_order' => 10,
@@ -407,7 +320,6 @@ class LogisticsRentalManagementTest extends TestCase
             'name' => '運搬費',
             'unit' => '式',
             'quantity' => 1,
-            'goza_quantity' => 0,
             'unit_price' => 5000,
             'display_order' => 20,
         ]);
@@ -449,7 +361,6 @@ class LogisticsRentalManagementTest extends TestCase
             'name' => $this->tent->name,
             'unit' => '張',
             'quantity' => 6,
-            'goza_quantity' => 0,
             'unit_price' => 8000,
             'display_order' => 10,
         ]);
@@ -484,10 +395,6 @@ class LogisticsRentalManagementTest extends TestCase
             ])->assertForbidden();
 
             $this->post(route('logistics.rentals.initialize'), [
-                'festival_edition_id' => $this->edition->id,
-            ])->assertForbidden();
-
-            $this->post(route('logistics.rentals.sync-goza'), [
                 'festival_edition_id' => $this->edition->id,
             ])->assertForbidden();
         }

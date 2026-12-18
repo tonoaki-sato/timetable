@@ -14,7 +14,6 @@ use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\GozaApplicationController;
 use App\Http\Controllers\GozaApplicationImportController;
 use App\Http\Controllers\GozaCheckinController;
-use App\Http\Controllers\GozaEquipmentSummaryController;
 use App\Http\Controllers\GozaIncidentController;
 use App\Http\Controllers\GozaPricingController;
 use App\Http\Controllers\GozaReportController;
@@ -218,7 +217,6 @@ Route::middleware('auth')->group(function () {
             Route::put('/lines/{line}', [LogisticsRentalController::class, 'updateLine'])->name('lines.update');
             Route::delete('/lines/{line}', [LogisticsRentalController::class, 'destroyLine'])->name('lines.destroy');
             Route::post('/lines/bulk-save', [LogisticsRentalController::class, 'bulkSaveLines'])->name('lines.bulk-save');
-            Route::post('/sync-goza', [LogisticsRentalController::class, 'syncGoza'])->name('sync-goza');
             Route::post('/apply-master-prices', [LogisticsRentalController::class, 'applyMasterPrices'])->name('apply-master-prices');
             Route::post('/clone-edition', [LogisticsRentalController::class, 'cloneFromEdition'])->name('clone-edition');
             Route::get('/export-csv', [LogisticsRentalController::class, 'exportCsv'])->name('export-csv');
@@ -338,20 +336,13 @@ Route::middleware('auth')->group(function () {
         Route::get('import', [GozaApplicationImportController::class, 'index'])->name('import');
         Route::post('import/preview', [GozaApplicationImportController::class, 'preview'])->name('import.preview');
         Route::post('import/commit', [GozaApplicationImportController::class, 'commit'])->name('import.commit');
+        Route::get('export-pdf', [GozaApplicationController::class, 'exportPdf'])->name('export-pdf');
         Route::get('/', [GozaApplicationController::class, 'index'])->name('index');
         Route::post('/', [GozaApplicationController::class, 'store'])->name('store');
         Route::patch('bulk-review', [GozaApplicationController::class, 'bulkReview'])->name('bulk-review');
         Route::put('{application}', [GozaApplicationController::class, 'update'])->name('update');
         Route::patch('{application}/review', [GozaApplicationController::class, 'review'])->name('review');
         Route::delete('{application}', [GozaApplicationController::class, 'destroy'])->name('destroy');
-    });
-
-    // ござ市 貸出備品確定集計・レンタル発注・搬出入連携 (Goza Equipment Summary)
-    Route::prefix('goza/equipments')->name('goza.equipments.')->group(function () {
-        Route::get('/', [GozaEquipmentSummaryController::class, 'index'])->name('summary');
-        Route::get('rental-order/csv', [GozaEquipmentSummaryController::class, 'exportRentalOrderCsv'])->name('rental-order.csv');
-        Route::get('rental-order/pdf', [GozaEquipmentSummaryController::class, 'downloadRentalOrderPdf'])->name('rental-order.pdf');
-        Route::post('sync-logistics', [GozaEquipmentSummaryController::class, 'syncLogistics'])->name('sync-logistics');
     });
 
     // ござ市 事後収支集計・年度評価確定 (Goza Settlement & Evaluation)

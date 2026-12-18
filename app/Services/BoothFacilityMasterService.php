@@ -12,14 +12,12 @@ use App\Models\Area;
 use App\Models\BoothFacilityMaster;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
-use App\Models\GozaApplication;
 use App\Models\SiteMap;
 use App\Models\Vendor;
 use App\Repositories\Contracts\AreaRepositoryInterface;
 use App\Repositories\Contracts\BoothFacilityMasterRepositoryInterface;
 use App\Repositories\Contracts\EquipmentRepositoryInterface;
 use App\Repositories\Contracts\FestivalEditionRepositoryInterface;
-use App\Repositories\Contracts\GozaApplicationRepositoryInterface;
 use App\Repositories\Contracts\SiteMapRepositoryInterface;
 use App\Repositories\Contracts\VendorRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -35,7 +33,6 @@ class BoothFacilityMasterService
         protected SiteMapRepositoryInterface $siteMapRepository,
         protected EquipmentRepositoryInterface $equipmentRepository,
         protected VendorRepositoryInterface $vendorRepository,
-        protected GozaApplicationRepositoryInterface $gozaApplicationRepository,
         protected FestivalEditionRepositoryInterface $editionRepository,
         protected WorkspaceContextService $workspaceContextService,
     ) {}
@@ -171,14 +168,6 @@ class BoothFacilityMasterService
     }
 
     /**
-     * 開催年次に未割当のござ市承認済み申込件数を取得
-     */
-    public function getUnassignedApprovedApplicationsCount(FestivalEdition $edition): int
-    {
-        return $this->gozaApplicationRepository->countUnassignedApprovedForEdition((int) $edition->id);
-    }
-
-    /**
      * 資機材マスター一覧（セレクト用）を取得
      *
      * @return Collection<int, Equipment>
@@ -199,16 +188,6 @@ class BoothFacilityMasterService
     }
 
     /**
-     * ござ市承認済み申込一覧（セレクト用）を取得
-     *
-     * @return Collection<int, GozaApplication>
-     */
-    public function getGozaApplicationsForSelect(FestivalEdition $edition): Collection
-    {
-        return $this->gozaApplicationRepository->getApprovedForEditionForSelect((int) $edition->id);
-    }
-
-    /**
      * ブース・設備マスターを新規登録
      *
      * @param  array<string, mixed>  $data
@@ -219,7 +198,7 @@ class BoothFacilityMasterService
             $payload = $this->normalizeMasterPayload($data);
             $master = $this->masterRepository->create($edition, $payload);
 
-            $this->syncAssignmentAndEquipments($master, $data);
+            $this->syncEquipments($master, $data);
 
             return $this->masterRepository->findWithRelations($master->id) ?? $master;
         });
@@ -236,7 +215,7 @@ class BoothFacilityMasterService
             $payload = $this->normalizeMasterPayload($data);
             $updated = $this->masterRepository->update($master, $payload);
 
-            $this->syncAssignmentAndEquipments($updated, $data);
+            $this->syncEquipments($updated, $data);
 
             return $this->masterRepository->findWithRelations($updated->id) ?? $updated;
         });
@@ -262,15 +241,7 @@ class BoothFacilityMasterService
     {
         $category = BoothFacilityCategory::from((string) $data['category']);
         $participationDay = ParticipationDay::tryFrom((string) ($data['participation_days'] ?? '')) ?? ParticipationDay::Both;
-        $gozaAppId = ! empty($data['goza_application_id']) ? (int) $data['goza_application_id'] : null;
         $vendorId = ! empty($data['vendor_id']) ? (int) $data['vendor_id'] : null;
-
-        if ($category->isBooth() && $gozaAppId !== null && $vendorId === null) {
-            $app = $this->gozaApplicationRepository->findById($gozaAppId);
-            if ($app !== null && $app->vendor_id !== null) {
-                $vendorId = (int) $app->vendor_id;
-            }
-        }
 
         $boothType = isset($data['booth_type']) && $data['booth_type'] !== ''
             ? (string) $data['booth_type']
@@ -293,34 +264,12 @@ class BoothFacilityMasterService
     }
 
     /**
-     * ござ市コマ割当（GozaBoothAssignment）および直接指定資機材を同期
+     * 使用資機材を同期
      *
      * @param  array<string, mixed>  $data
      */
-    protected function syncAssignmentAndEquipments(BoothFacilityMaster $master, array $data): void
+    protected function syncEquipments(BoothFacilityMaster $master, array $data): void
     {
-        $gozaAppId = $master->isBooth() && ! empty($data['goza_application_id'])
-            ? (int) $data['goza_application_id']
-            : null;
-
-        if ($gozaAppId !== null) {
-            $boothUnits = isset($data['booth_units']) && $data['booth_units'] !== ''
-                ? (float) $data['booth_units']
-                : 1.0;
-
-            $master->gozaBoothAssignment()->updateOrCreate(
-                ['booth_facility_master_id' => $master->id],
-                [
-                    'goza_application_id' => $gozaAppId,
-                    'booth_units' => $boothUnits,
-                ]
-            );
-            $master->equipments()->delete();
-
-            return;
-        }
-
-        $master->gozaBoothAssignment()->delete();
         $master->equipments()->delete();
 
         $equipments = $data['equipments'] ?? [];

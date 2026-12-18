@@ -248,7 +248,6 @@ class ContentSecurityPolicyTest extends TestCase
             'name' => $cspRentalEquip->name,
             'unit' => $cspRentalEquip->unit,
             'quantity' => 5,
-            'goza_quantity' => 2,
             'unit_price' => 8000,
             'notes' => 'CSP資機材行',
             'display_order' => 10,
@@ -260,7 +259,6 @@ class ContentSecurityPolicyTest extends TestCase
             'name' => '運搬費',
             'unit' => '式',
             'quantity' => 1,
-            'goza_quantity' => 0,
             'unit_price' => 12000,
             'notes' => 'CSP諸経費行',
             'display_order' => 20,
@@ -272,14 +270,12 @@ class ContentSecurityPolicyTest extends TestCase
             'name' => '特別値引き',
             'unit' => '式',
             'quantity' => 1,
-            'goza_quantity' => 0,
             'unit_price' => -2000,
             'notes' => 'CSP値引き行',
             'display_order' => 30,
         ]);
         GozaFeeMaster::factory()->create(['booth_category' => 'general']);
-        $cspCommitteeEquip = Equipment::factory()->committee()->create();
-        $cspRentalItem = GozaRentalItem::factory()->create(['equipment_id' => $cspCommitteeEquip->id]);
+        $cspRentalItem = GozaRentalItem::factory()->create();
         GozaPricingSetting::factory()->create(['setting_key' => 'garbage_bag_45l_price']);
         $cspGozaApp = GozaApplication::factory()->create([
             'festival_edition_id' => $edition->id,
@@ -325,10 +321,6 @@ class ContentSecurityPolicyTest extends TestCase
             'participation_days' => ParticipationDay::Day1->value,
             'booth_type' => 'tent',
             'vendor_id' => $vendor->id,
-        ]);
-        $boothMaster->gozaBoothAssignment()->create([
-            'goza_application_id' => $cspGozaApp->id,
-            'booth_units' => 1.0,
         ]);
         $facilityMaster = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
@@ -403,7 +395,6 @@ class ContentSecurityPolicyTest extends TestCase
             route('goza.pricing.index'),
             route('goza.applications.index'),
             route('goza.applications.import'),
-            route('goza.equipments.summary', ['festival_edition_id' => $edition->id]),
             route('timetables.goza.checkin.index', $timetable),
             route('timetables.goza.setup-patrol.index', $timetable),
             route('timetables.goza.incidents.index', $timetable),

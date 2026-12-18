@@ -83,8 +83,8 @@
             </div>
         </div>
     @else
-        <!-- 2. 4列 KPI サマリーカード -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <!-- 2. 3列 KPI サマリーカード -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
                 <div class="text-[11px] font-bold text-slate-500 flex items-center justify-between">
                     <span>レンタル料 税込合計</span>
@@ -125,29 +125,6 @@
                     運搬・設営撤去・調整 {{ $totals->expenseLineCount }} 件
                 </div>
             </div>
-
-            <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-                <div class="text-[11px] font-bold text-slate-500 flex items-center justify-between">
-                    <span>ござ市 確定需要連携</span>
-                    <span class="text-base">🎪</span>
-                </div>
-                <div class="mt-1 flex items-baseline space-x-1.5">
-                    <span class="text-2xl font-bold font-mono text-orange-700">{{ number_format($gozaTotalQty) }}</span>
-                    <span class="text-xs text-slate-500">点</span>
-                    @if($gozaPendingSyncCount > 0)
-                        <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                            未反映 {{ $gozaPendingSyncCount }}件
-                        </span>
-                    @else
-                        <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            同期済
-                        </span>
-                    @endif
-                </div>
-                <div class="mt-1 text-[10px] text-slate-500">
-                    確定申込 {{ $gozaApprovedAppCount }}件のレンタル必要分
-                </div>
-            </div>
         </div>
 
         <!-- 3. 発注先・諸条件メタバー & 操作パネル -->
@@ -180,15 +157,6 @@
                             </button>
                         </form>
                     @endif
-
-                    <form method="POST" action="{{ route('logistics.rentals.sync-goza') }}" class="inline"
-                        data-confirm="ござ市の確定申込（approved）からレンタル必要数量を「ござ市分」列へ取り込みますか？&#10;※ 全体運営分の数量は上書きされません。">
-                        @csrf
-                        <input type="hidden" name="festival_edition_id" value="{{ $edition->id }}">
-                        <button type="submit" class="px-3 py-1.5 bg-orange-50 border border-orange-300 hover:bg-orange-100 text-orange-800 rounded-lg font-bold transition cursor-pointer shadow-2xs">
-                            🎪 ござ市確定数を取込
-                        </button>
-                    </form>
 
                     @if($priceDriftCount > 0)
                         <form method="POST" action="{{ route('logistics.rentals.apply-master-prices') }}" class="inline"
@@ -242,9 +210,7 @@
                         <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                             <tr>
                                 <th class="px-3 py-2.5">品目名 / 規格</th>
-                                <th class="px-3 py-2.5 text-right whitespace-nowrap">全体運営分</th>
-                                <th class="px-3 py-2.5 text-right whitespace-nowrap">ござ市分</th>
-                                <th class="px-3 py-2.5 text-right whitespace-nowrap">合計数量</th>
+                                <th class="px-3 py-2.5 text-right whitespace-nowrap">数量</th>
                                 <th class="px-3 py-2.5 text-right whitespace-nowrap">適用単価(税抜)</th>
                                 <th class="px-3 py-2.5 text-right whitespace-nowrap">税抜小計</th>
                                 <th class="px-3 py-2.5">備考</th>
@@ -257,13 +223,11 @@
                                     $eq = $line->equipment;
                                     $latestPrice = $eq?->latestRentalPrice;
                                     $hasDrift = $line->hasMasterPriceDrift();
-                                    $gozaRef = $line->equipment_id ? ($gozaReferenceMap[$line->equipment_id] ?? null) : null;
                                     $detailPayload = json_encode([
                                         'name' => $line->name,
                                         'specification' => $eq?->specification ?? '',
                                         'unit' => $line->unit,
                                         'quantity' => $line->quantity,
-                                        'goza_quantity' => $line->goza_quantity,
                                         'total_quantity' => $line->total_quantity,
                                         'unit_price' => $line->unit_price,
                                         'subtotal' => $line->subtotal,
@@ -288,11 +252,6 @@
                                             @if($eq === null)
                                                 <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">スポット追加</span>
                                             @endif
-                                            @if($gozaRef)
-                                                <span class="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-orange-50 text-orange-700 border border-orange-200">
-                                                    ござ市確定: {{ $gozaRef['qty'] }}{{ $line->unit }}
-                                                </span>
-                                            @endif
                                             @if($hasDrift)
                                                 <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
                                                     現行マスター: ¥{{ number_format($latestPrice->unit_price) }}
@@ -314,25 +273,6 @@
                                         @else
                                             <span class="font-mono font-bold text-slate-800">{{ number_format($line->quantity) }} {{ $line->unit }}</span>
                                         @endcan
-                                    </td>
-
-                                    <td class="px-3 py-2.5 text-right whitespace-nowrap">
-                                        @can('update', \App\Models\RentalOrder::class)
-                                            <div class="inline-flex items-center space-x-1">
-                                                <input type="number"
-                                                    name="lines[{{ $idx }}][goza_quantity]"
-                                                    value="{{ $line->goza_quantity }}"
-                                                    min="0" max="100000"
-                                                    class="input-line-goza-qty w-16 px-2 py-1 bg-orange-50/50 border border-orange-200 rounded-lg text-xs font-mono font-bold text-right text-orange-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                                                <span class="text-[11px] text-slate-500">{{ $line->unit }}</span>
-                                            </div>
-                                        @else
-                                            <span class="font-mono font-bold text-orange-800">{{ number_format($line->goza_quantity) }} {{ $line->unit }}</span>
-                                        @endcan
-                                    </td>
-
-                                    <td class="px-3 py-2.5 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
-                                        <span class="cell-line-total-qty">{{ number_format($line->total_quantity) }}</span> {{ $line->unit }}
                                     </td>
 
                                     <td class="px-3 py-2.5 text-right whitespace-nowrap">
@@ -381,7 +321,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="8" class="px-4 py-8 text-center text-slate-400">
+                                    <td colspan="6" class="px-4 py-8 text-center text-slate-400">
                                         <p class="font-bold text-slate-600 mb-1">まだレンタル資機材明細が登録されていません。</p>
                                         <p class="text-[11px]">上部の「マスター未登録を一括追加」または「資機材行を追加」から数量・単価を設定してください。</p>
                                     </td>
@@ -494,9 +434,6 @@
                     <div class="font-bold text-slate-800">💴 レンタル料 積算サマリー（{{ $edition->name }}）</div>
                     <p class="text-[11px] text-slate-500">
                         消費税額は税抜合計 × {{ number_format($totals->taxRate, 1) }}%（円未満切り捨て）で自動算出されます。
-                        @if($totals->gozaRentalCostEstimate > 0)
-                            うちござ市貸出分相当額（税抜）: <strong class="font-mono text-orange-700">¥{{ number_format($totals->gozaRentalCostEstimate) }}</strong>
-                        @endif
                     </p>
                 </div>
 
@@ -688,15 +625,10 @@
                                         class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900">
                                 </div>
                             </div>
-                            <div class="grid grid-cols-3 gap-3">
+                            <div class="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label for="add_equip_qty" class="block font-bold text-slate-700 mb-1">運営分数量 <span class="text-red-500">*</span></label>
+                                    <label for="add_equip_qty" class="block font-bold text-slate-700 mb-1">数量 <span class="text-red-500">*</span></label>
                                     <input type="number" id="add_equip_qty" name="quantity" value="1" required min="0" max="100000"
-                                        class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900">
-                                </div>
-                                <div>
-                                    <label for="add_equip_goza_qty" class="block font-bold text-slate-700 mb-1">ござ市分数量</label>
-                                    <input type="number" id="add_equip_goza_qty" name="goza_quantity" value="0" min="0" max="100000"
                                         class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900">
                                 </div>
                                 <div>

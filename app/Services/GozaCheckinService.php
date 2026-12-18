@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\BoothFacilityCategory;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaAttendanceStatus;
+use App\Enums\Goza\GozaBoothCategory;
 use App\Enums\SiteMapType;
 use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
@@ -13,10 +14,37 @@ use App\Models\GozaDayCheckin;
 use App\Models\GozaDayEquipmentHandover;
 use App\Models\GozaPricingSetting;
 use App\Models\Timetable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class GozaCheckinService
 {
+    /**
+     * 対象開催回次・開催日のござ市区分ブースマスターを vendor_id キーで解決（白地図配置コード付き）
+     *
+     * @return Collection<int, Collection<int, BoothFacilityMaster>>
+     */
+    public function resolveBoothMastersByVendorForDay(int $editionId, ?int $dayNumber): Collection
+    {
+        return BoothFacilityMaster::query()
+            ->where('festival_edition_id', $editionId)
+            ->forParticipationDayNumber($dayNumber)
+            ->whereIn('category', BoothFacilityCategory::gozaValues())
+            ->whereNotNull('vendor_id')
+            ->with([
+                'area',
+                'siteMapPlacements' => static function ($pq) use ($editionId): void {
+                    $pq->whereHas('siteMap', static function ($sq) use ($editionId): void {
+                        $sq->where('festival_edition_id', $editionId)
+                            ->where('map_type', SiteMapType::BoothFacility->value);
+                    })->orderBy('site_map_id')->orderBy('id');
+                },
+            ])
+            ->orderBy('id')
+            ->get()
+            ->groupBy('vendor_id');
+    }
+
     /**
      * 当日ゴミ袋現行単価を取得
      *
@@ -67,28 +95,16 @@ class GozaCheckinService
                 'lines',
                 'equipments' => function ($q) use ($timetable): void {
                     $q->with([
-                        'rentalItem.equipment',
+                        'rentalItem',
                         'dayHandovers' => fn ($hq) => $hq->where('timetable_id', $timetable->id),
                     ]);
                 },
                 'dayCheckins.timetable',
-                'boothFacilityMasters' => function ($mq) use ($editionId, $dayNumber): void {
-                    $mq->where('festival_edition_id', $editionId)
-                        ->forParticipationDayNumber($dayNumber)
-                        ->with([
-                            'area',
-                            'siteMapPlacements' => static function ($pq) use ($editionId): void {
-                                $pq->whereHas('siteMap', static function ($sq) use ($editionId): void {
-                                    $sq->where('festival_edition_id', $editionId)
-                                        ->where('map_type', SiteMapType::BoothFacility->value);
-                                })->orderBy('site_map_id')->orderBy('id');
-                            },
-                        ])
-                        ->orderBy('booth_facility_masters.id');
-                },
             ])
             ->orderBy('application_code')
             ->get();
+
+        $boothMastersByVendor = $this->resolveBoothMastersByVendorForDay((int) $editionId, $dayNumber);
 
         $allRows = [];
         $summary = $this->emptyReceptionSummary();
@@ -117,7 +133,11 @@ class GozaCheckinService
             $attendanceValue = $todayCheckin?->attendance_status ?? GozaAttendanceStatus::Expected->value;
             $attendanceEnum = GozaAttendanceStatus::tryFrom($attendanceValue) ?? GozaAttendanceStatus::Expected;
 
-            $boothCodes = $app->boothFacilityMasters
+            $vendorBooths = $app->vendor_id !== null
+                ? ($boothMastersByVendor->get($app->vendor_id) ?? collect())
+                : collect();
+
+            $boothCodes = $vendorBooths
                 ->map(static fn (BoothFacilityMaster $m): ?string => $m->presenter()->primaryPlacementCode())
                 ->filter()
                 ->values()
@@ -435,65 +455,58 @@ class GozaCheckinService
         $editionId = $timetable->festival_edition_id ?? FestivalEdition::orderedDesc()->value('id');
         $dayNumber = $timetable->resolveEditionDayNumber();
 
-        $boothItems = $editionId
-            ? BoothFacilityMaster::query()
-                ->where('festival_edition_id', $editionId)
-                ->forParticipationDayNumber($dayNumber)
-                ->whereIn('category', BoothFacilityCategory::boothValues())
-                ->whereHas('gozaBoothAssignment')
-                ->with([
-                    'area',
-                    'vendor',
-                    'gozaBoothAssignment.gozaApplication',
-                    'siteMapPlacements' => static function ($pq) use ($editionId): void {
-                        $pq->whereHas('siteMap', static function ($sq) use ($editionId): void {
-                            $sq->where('festival_edition_id', $editionId)
-                                ->where('map_type', SiteMapType::BoothFacility->value);
-                        })->orderBy('site_map_id')->orderBy('id');
-                    },
-                ])
-                ->orderBy('id')
-                ->get()
-            : collect();
+        if (! $editionId) {
+            return [
+                'patrol_booths' => [],
+                'summary' => [
+                    'patrol_total' => 0,
+                    'patrol_completed' => 0,
+                    'patrol_incomplete' => 0,
+                    'patrol_absent' => 0,
+                ],
+            ];
+        }
 
-        $appIds = $boothItems
-            ->map(static fn (BoothFacilityMaster $m): ?int => $m->gozaBoothAssignment?->goza_application_id)
-            ->filter()
-            ->unique()
-            ->values()
-            ->all();
+        $applications = GozaApplication::query()
+            ->where('festival_edition_id', $editionId)
+            ->where('status', GozaApplicationStatus::Approved->value)
+            ->with(['vendor', 'lines'])
+            ->orderBy('application_code')
+            ->get();
+
+        $boothMastersByVendor = $this->resolveBoothMastersByVendorForDay((int) $editionId, $dayNumber);
+
+        $appIds = $applications->pluck('id')->all();
         $checkinsByAppId = GozaDayCheckin::query()
             ->where('timetable_id', $timetable->id)
             ->whereIn('goza_application_id', $appIds)
             ->get()
             ->keyBy('goza_application_id');
 
-        // 1申込につき1行巡回（代表ブースコード基準、同一申込が複数コマならまとめて表示）
+        // 1申込につき1行巡回（代表ブースコード基準、未配置でも巡回対象として表示）
         $patrolBooths = [];
-        $groupedByApp = $boothItems
-            ->filter(static fn (BoothFacilityMaster $m): bool => $m->gozaBoothAssignment !== null)
-            ->groupBy(static fn (BoothFacilityMaster $m): int => (int) $m->gozaBoothAssignment->goza_application_id);
 
-        foreach ($groupedByApp as $appId => $items) {
-            /** @var BoothFacilityMaster $primary */
-            $primary = $items->first();
-            $app = $primary->gozaBoothAssignment?->gozaApplication;
-            if (! $app || $app->status !== GozaApplicationStatus::Approved->value) {
-                continue;
-            }
+        foreach ($applications as $app) {
+            $vendorBooths = $app->vendor_id !== null
+                ? ($boothMastersByVendor->get($app->vendor_id) ?? collect())
+                : collect();
+            /** @var BoothFacilityMaster|null $primary */
+            $primary = $vendorBooths->first();
+
             /** @var GozaDayCheckin|null $checkin */
-            $checkin = $checkinsByAppId->get($appId);
+            $checkin = $checkinsByAppId->get($app->id);
             $attendanceStatus = $checkin?->attendance_status ?? GozaAttendanceStatus::Expected->value;
             $attendanceEnum = GozaAttendanceStatus::tryFrom($attendanceStatus) ?? GozaAttendanceStatus::Expected;
 
             $needsScreen = (bool) $app->needs_three_side_screen
-                || $primary->categoryEnum() === BoothFacilityCategory::GozaOutdoorCooking;
+                || $app->lines->contains('booth_category', GozaBoothCategory::FoodOnsiteCooking->value)
+                || $primary?->categoryEnum() === BoothFacilityCategory::GozaOutdoorCooking;
             $weightChecked = (bool) ($checkin?->weight_checked ?? false);
             $screenChecked = (bool) ($checkin?->screen_checked ?? false);
             $permitDisplayed = (bool) ($checkin?->permit_displayed ?? false);
             $isCompleted = $weightChecked && $permitDisplayed && (! $needsScreen || $screenChecked);
 
-            $codes = $items
+            $codes = $vendorBooths
                 ->map(static fn (BoothFacilityMaster $m): ?string => $m->presenter()->primaryPlacementCode())
                 ->filter()
                 ->values()
@@ -505,7 +518,7 @@ class GozaCheckinService
                 'checkin' => $checkin,
                 'codes' => $codes,
                 'primary_code' => $primaryCode,
-                'area_name' => $primary->area?->name ?? '通り',
+                'area_name' => $primary?->area?->name ?? '通り',
                 'attendance_enum' => $attendanceEnum,
                 'is_absent' => $attendanceEnum->isAbsent(),
                 'needs_screen' => $needsScreen,

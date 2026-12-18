@@ -36,21 +36,12 @@ class GozaPricingPresenter
      */
     public static function rentalItemPayload(GozaRentalItem $rentalItem): array
     {
-        $equipment = $rentalItem->equipment;
-
         return [
             'id' => $rentalItem->id,
-            'equipment_id' => $rentalItem->equipment_id,
             'bundled_rental_item_id' => $rentalItem->bundled_rental_item_id,
             'bundled_rental_item_name' => $rentalItem->bundledRentalItem?->name,
-            'equipment_name' => $equipment?->name ?? '—',
-            'equipment_type' => $equipment?->type ?? '',
-            'equipment_type_label' => $equipment?->type_enum->shortLabel() ?? '—',
-            'equipment_type_badge_classes' => $equipment?->type_enum->badgeClasses() ?? 'bg-slate-100 text-slate-700 border-slate-200',
             'item_role' => $rentalItem->item_role_enum->value,
             'item_role_label' => $rentalItem->item_role_enum->shortLabel(),
-            'equipment_stock_unit' => $equipment?->unit ?? '',
-            'equipment_storage_name' => $equipment?->storageLocation?->name ?? ($equipment?->isRental() ? 'イベント会社発注' : '未指定'),
             'name' => $rentalItem->name,
             'unit_price' => $rentalItem->unit_price,
             'unit_pack_size' => $rentalItem->unit_pack_size,

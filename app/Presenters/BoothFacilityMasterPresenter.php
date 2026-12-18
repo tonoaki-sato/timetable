@@ -2,13 +2,10 @@
 
 namespace App\Presenters;
 
-use App\Enums\Goza\GozaFireUsageType;
 use App\Enums\SiteMapShape;
 use App\Models\BoothFacilityMaster;
 use App\Models\BoothFacilityMasterEquipment;
 use App\Models\FestivalEdition;
-use App\Models\GozaApplication;
-use App\Models\GozaApplicationEquipment;
 
 class BoothFacilityMasterPresenter
 {
@@ -97,43 +94,18 @@ class BoothFacilityMasterPresenter
     }
 
     /**
-     * 紐づくござ市申込（委譲参照）を取得
-     */
-    public function gozaApplication(): ?GozaApplication
-    {
-        return $this->master->gozaBoothAssignment?->gozaApplication;
-    }
-
-    /**
-     * 資機材一覧の画面表示用サマリー（ござ市申込貸出備品または直接指定資機材）を取得
+     * 資機材一覧の画面表示用サマリー（直接登録資機材）を取得
      *
      * @return list<array{
      *   equipment_id: int,
      *   name: string,
      *   quantity: int,
      *   unit: string,
-     *   notes: ?string,
-     *   is_goza_rental: bool
+     *   notes: ?string
      * }>
      */
     public function resolvedEquipmentSummaries(): array
     {
-        $app = $this->gozaApplication();
-        if ($app !== null) {
-            return $app->equipments
-                ->filter(static fn (GozaApplicationEquipment $eq): bool => (int) $eq->requested_qty > 0 && $eq->rentalItem !== null)
-                ->map(static fn (GozaApplicationEquipment $eq): array => [
-                    'equipment_id' => (int) ($eq->rentalItem->equipment_id ?? 0),
-                    'name' => (string) ($eq->rentalItem->name ?: ($eq->rentalItem->equipment?->name ?? '資機材')),
-                    'quantity' => (int) $eq->requested_qty,
-                    'unit' => (string) ($eq->unit_label ?: ($eq->rentalItem->equipment?->unit ?? '個')),
-                    'notes' => null,
-                    'is_goza_rental' => true,
-                ])
-                ->values()
-                ->all();
-        }
-
         return $this->master->equipments
             ->map(static fn (BoothFacilityMasterEquipment $eq): array => [
                 'equipment_id' => (int) $eq->equipment_id,
@@ -141,7 +113,6 @@ class BoothFacilityMasterPresenter
                 'quantity' => (int) $eq->quantity,
                 'unit' => (string) ($eq->equipment?->unit ?? '個'),
                 'notes' => $eq->notes,
-                'is_goza_rental' => false,
             ])
             ->values()
             ->all();
@@ -171,9 +142,6 @@ class BoothFacilityMasterPresenter
      */
     public function toModalPayload(FestivalEdition $edition): array
     {
-        $assignment = $this->master->gozaBoothAssignment;
-        $app = $assignment?->gozaApplication;
-        $fireEnum = $app?->fire_usage_type_enum ?? GozaFireUsageType::None;
         $participationDay = $this->master->participationDayEnum();
 
         return [
@@ -198,13 +166,6 @@ class BoothFacilityMasterPresenter
             'booth_type_icon' => $this->boothTypeIcon() ?? '',
             'vendor_id' => $this->master->vendor_id !== null ? (string) $this->master->vendor_id : '',
             'vendor_name' => $this->master->vendor?->name ?? '',
-            'goza_application_id' => $assignment !== null ? (string) $assignment->goza_application_id : '',
-            'goza_application_code' => $app?->application_code ?? '',
-            'booth_units' => $assignment !== null ? (string) $assignment->booth_units : '1.0',
-            'fire_usage_type' => $fireEnum->value,
-            'fire_usage_label' => $fireEnum->label(),
-            'is_own_storefront' => (bool) ($app?->is_own_storefront ?? false),
-            'has_in_store_handwash' => (bool) ($app?->has_in_store_handwash ?? false),
             'location_description' => (string) ($this->master->location_description ?? ''),
             'notes' => (string) ($this->master->notes ?? ''),
             'equipments' => $this->editableEquipmentsPayload(),
@@ -252,8 +213,6 @@ class BoothFacilityMasterPresenter
         $participationDay = $this->master->participationDayEnum();
         $defaultShape = $categoryEnum?->defaultShape($boothTypeEnum) ?? SiteMapShape::BoothWithTent;
         $colorTheme = $categoryEnum?->mapColorTheme($boothTypeEnum) ?? 'black';
-        $assignment = $this->master->gozaBoothAssignment;
-        $app = $assignment?->gozaApplication;
         $isPictogram = $categoryEnum?->isPictogramSymbol() ?? false;
         $displayName = $this->displayName();
 
@@ -277,11 +236,6 @@ class BoothFacilityMasterPresenter
             'vendor_name' => $this->master->vendor?->name,
             'location_description' => $this->master->location_description,
             'notes' => $this->master->notes,
-            'booth_units' => $assignment !== null ? (float) $assignment->booth_units : 1.0,
-            'fire_usage_type' => (string) ($app?->fire_usage_type ?? 'none'),
-            'is_own_storefront' => (bool) ($app?->is_own_storefront ?? false),
-            'has_in_store_handwash' => (bool) ($app?->has_in_store_handwash ?? false),
-            'consultation_memo' => $app?->consultation_memo,
             'default_shape' => $defaultShape->value,
             'default_color_theme' => $colorTheme,
             'default_display_text' => $displayName,

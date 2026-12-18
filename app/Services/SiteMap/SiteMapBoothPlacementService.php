@@ -129,7 +129,6 @@ class SiteMapBoothPlacementService
             'boothFacilityMaster.area',
             'boothFacilityMaster.vendor',
             'boothFacilityMaster.festivalEdition',
-            'boothFacilityMaster.gozaBoothAssignment.gozaApplication.equipments.rentalItem.equipment',
         ]);
 
         $master = $placement->boothFacilityMaster;
@@ -227,7 +226,6 @@ class SiteMapBoothPlacementService
                     'boothFacilityMaster.area',
                     'boothFacilityMaster.vendor',
                     'boothFacilityMaster.festivalEdition',
-                    'boothFacilityMaster.gozaBoothAssignment.gozaApplication.equipments.rentalItem.equipment',
                 ])
                 ->keyBy('id');
 

@@ -5,14 +5,11 @@ namespace Tests\Feature;
 use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
 use App\Enums\EquipmentType;
-use App\Enums\Goza\GozaApplicationStatus;
-use App\Enums\Goza\GozaFireUsageType;
 use App\Enums\ParticipationDay;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
-use App\Models\GozaApplication;
 use App\Models\User;
 use App\Models\Vendor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -48,13 +45,6 @@ class BoothFacilityMasterTest extends TestCase
             'type' => EquipmentType::Committee->value,
             'unit' => '脚',
         ]);
-        $app = GozaApplication::factory()->create([
-            'festival_edition_id' => $this->edition->id,
-            'vendor_id' => $vendor->id,
-            'status' => GozaApplicationStatus::Approved->value,
-            'fire_usage_type' => GozaFireUsageType::Fire->value,
-            'has_in_store_handwash' => true,
-        ]);
 
         $booth = BoothFacilityMaster::create([
             'festival_edition_id' => $this->edition->id,
@@ -69,10 +59,6 @@ class BoothFacilityMasterTest extends TestCase
             'equipment_id' => $eq->id,
             'quantity' => 4,
             'notes' => '受付用',
-        ]);
-        $booth->gozaBoothAssignment()->create([
-            'goza_application_id' => $app->id,
-            'booth_units' => 1.0,
         ]);
 
         BoothFacilityMaster::create([
@@ -95,15 +81,13 @@ class BoothFacilityMasterTest extends TestCase
             ->assertSee('未配置')
             ->assertSee('1日目')
             ->assertSee('2日目')
-            ->assertSee('店内手洗')
             ->assertSee('日程・形態・配置')
-            ->assertSee('内容 / 割当')
-            ->assertDontSee('内容 / 割当・資機材')
-            ->assertDontSee('📦 長机×4脚')
+            ->assertSee('内容 / 備考')
+            ->assertDontSee('内容 / 割当')
+            ->assertDontSee('id="gozaBoothFieldsWrapper"', false)
+            ->assertDontSee('id="masterEquipmentsGozaNotice"', false)
             ->assertSee('title="参加日程: 1日目"', false)
             ->assertSee('title="形態: テント"', false)
-            ->assertSee('title="火気使用"', false)
-            ->assertSee('title="店内手洗あり"', false)
             ->assertSee('id="filterSearch"', false)
             ->assertDontSee('name="per_page"', false)
             ->assertDontSee('>絞り込み<', false)
@@ -140,35 +124,32 @@ class BoothFacilityMasterTest extends TestCase
     public function test_admin_can_store_update_delete_booth_and_facility_masters(): void
     {
         $vendor = Vendor::factory()->create(['name' => 'テスト出店者']);
-        $app = GozaApplication::factory()->create([
-            'festival_edition_id' => $this->edition->id,
-            'vendor_id' => $vendor->id,
-            'status' => GozaApplicationStatus::Approved->value,
-        ]);
         $eq = Equipment::create([
             'name' => '長机',
             'type' => EquipmentType::Committee->value,
             'unit' => '脚',
         ]);
 
-        // ござ市ブース登録（参加日程未指定時はデフォルト 'both'、GozaBoothAssignment 生成）
+        // ござ市ブース登録（参加日程未指定時はデフォルト 'both'、使用資機材も直接登録可能）
         $this->actingAs($this->admin)->post(route('booth-facility-masters.store'), [
             'festival_edition_id' => $this->edition->id,
             'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
             'area_id' => $this->area->id,
             'name' => '焼きそば屋台',
             'booth_type' => BoothType::Tent->value,
-            'goza_application_id' => $app->id,
-            'booth_units' => '2.0',
+            'vendor_id' => $vendor->id,
+            'equipments' => [
+                ['equipment_id' => $eq->id, 'quantity' => 2, 'notes' => '販売台'],
+            ],
         ])->assertRedirect(route('booth-facility-masters.index', ['festival_edition_id' => $this->edition->id]));
 
         $createdBooth = BoothFacilityMaster::where('festival_edition_id', $this->edition->id)->where('name', '焼きそば屋台')->firstOrFail();
         $this->assertSame(ParticipationDay::Both, $createdBooth->participation_days);
         $this->assertSame($vendor->id, $createdBooth->vendor_id);
-        $this->assertDatabaseHas('goza_booth_assignments', [
+        $this->assertDatabaseHas('booth_facility_master_equipments', [
             'booth_facility_master_id' => $createdBooth->id,
-            'goza_application_id' => $app->id,
-            'booth_units' => 2.0,
+            'equipment_id' => $eq->id,
+            'quantity' => 2,
         ]);
 
         // 現場設備登録（1日目のみ、資機材紐づけ）
@@ -226,14 +207,13 @@ class BoothFacilityMasterTest extends TestCase
             'name' => '',
         ])->assertSessionHasErrors('name');
 
-        // 出店ブース区分で名称・出店者・ござ市申込すべて空は拒否
+        // 出店ブース区分で名称・出店者すべて空は拒否
         $this->actingAs($this->admin)->post(route('booth-facility-masters.store'), [
             'festival_edition_id' => $this->edition->id,
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
             'area_id' => $this->area->id,
             'name' => '',
             'vendor_id' => '',
-            'goza_application_id' => '',
         ])->assertSessionHasErrors('name');
 
         // 出店ブース区分で名称空・出店者指定ありは登録可能

@@ -5,7 +5,7 @@
         <x-page-header
             title="{{ $edition ? $edition->name . ' ' : '' }}ブース・設備マスター"
             icon="🗂️"
-            description="開催年次ごとの出店ブース・現場設備の基本台帳、参加日程、ござ市コマ割当、資機材を一元管理します。">
+            description="開催年次ごとの出店ブース・現場設備の基本台帳、参加日程、資機材を一元管理します。">
             <x-slot:breadcrumbs>
                 <a href="{{ route('festival-editions.index') }}" class="hover:text-indigo-600 transition flex items-center space-x-1 shrink-0">
                     <span>🗓️</span>
@@ -68,7 +68,6 @@
                 'summary' => $summary,
                 'areas' => $areas,
                 'participationDays' => $participationDays,
-                'unassignedApprovedCount' => $unassignedApprovedCount,
             ])
 
             <!-- 検索・絞り込みバー -->
@@ -224,7 +223,7 @@
                                 <x-ui.sortable-th column="area_id" label="エリア" defaultSort="default" class="py-2.5 px-3" />
                                 <x-ui.sortable-th column="category" label="区分" defaultSort="default" class="py-2.5 px-3" />
                                 <th class="py-2.5 px-3 text-center whitespace-nowrap">日程・形態・配置</th>
-                                <th class="py-2.5 px-3">内容 / 割当</th>
+                                <th class="py-2.5 px-3">内容 / 備考</th>
                                 <th class="py-2.5 px-3 text-right whitespace-nowrap">操作</th>
                             </tr>
                         </thead>
@@ -234,8 +233,6 @@
                                     $presenter = $master->presenter();
                                     $payload = $presenter->toModalPayload($edition);
                                     $payloadJson = json_encode($payload, JSON_UNESCAPED_UNICODE);
-                                    $assignment = $master->gozaBoothAssignment;
-                                    $app = $assignment?->gozaApplication;
                                     $boothType = $master->boothTypeEnum();
                                     $focusUrl = $activeBoothSiteMap
                                         ? route('site-maps.editor', [$activeBoothSiteMap, 'focus_master' => $master->id])
@@ -306,46 +303,9 @@
                                         </div>
                                     </td>
 
-                                    <!-- 内容 / 割当 -->
+                                    <!-- 内容 / 備考 -->
                                     <td class="py-2.5 px-3 text-slate-600 text-[11px] max-w-[220px]" title="{{ $master->notes ?: $master->location_description }}">
                                         <div class="truncate">{{ $master->notes ?: ($master->location_description ?: '—') }}</div>
-                                        @if($assignment !== null)
-                                            <div class="flex flex-wrap items-center gap-1 mt-0.5">
-                                                <span class="px-1 py-0.2 rounded text-[9px] font-mono bg-indigo-50 text-indigo-700 border border-indigo-200">{{ $app?->application_code }}</span>
-                                                <span class="px-1 py-0.2 rounded text-[9px] bg-slate-100 text-slate-700 border border-slate-200">{{ number_format((float) $assignment->booth_units, 1) }}コマ</span>
-                                                @if(($app?->fire_usage_type ?? null) === 'fire')
-                                                    <span class="inline-flex items-center justify-center w-5 h-4 rounded text-[10px] leading-none bg-red-50 text-red-700 border border-red-200"
-                                                        title="火気使用"
-                                                        aria-label="火気使用">
-                                                        <span aria-hidden="true">🔥</span>
-                                                        <span class="sr-only">火気使用</span>
-                                                    </span>
-                                                @elseif(($app?->fire_usage_type ?? null) === 'electricity_only')
-                                                    <span class="inline-flex items-center justify-center w-5 h-4 rounded text-[10px] leading-none bg-amber-50 text-amber-800 border border-amber-200"
-                                                        title="電気のみ使用"
-                                                        aria-label="電気のみ使用">
-                                                        <span aria-hidden="true">⚡</span>
-                                                        <span class="sr-only">電気のみ使用</span>
-                                                    </span>
-                                                @endif
-                                                @if($app?->is_own_storefront)
-                                                    <span class="inline-flex items-center justify-center w-5 h-4 rounded text-[10px] leading-none bg-purple-50 text-purple-800 border border-purple-200"
-                                                        title="自店前出店"
-                                                        aria-label="自店前出店">
-                                                        <span aria-hidden="true">🏪</span>
-                                                        <span class="sr-only">自店前出店</span>
-                                                    </span>
-                                                @endif
-                                                @if($app?->has_in_store_handwash)
-                                                    <span class="inline-flex items-center justify-center w-5 h-4 rounded text-[10px] leading-none bg-emerald-50 text-emerald-800 border border-emerald-200"
-                                                        title="店内手洗あり"
-                                                        aria-label="店内手洗あり">
-                                                        <span aria-hidden="true">🚰</span>
-                                                        <span class="sr-only">店内手洗あり</span>
-                                                    </span>
-                                                @endif
-                                            </div>
-                                        @endif
                                     </td>
 
                                     <!-- 操作 -->
@@ -406,7 +366,6 @@
                     'participationDays' => $participationDays,
                     'boothTypes' => $boothTypes,
                     'vendors' => $vendors,
-                    'gozaApplications' => $gozaApplications,
                     'equipments' => $equipments,
                 ])
             @endif

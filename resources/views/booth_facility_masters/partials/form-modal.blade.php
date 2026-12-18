@@ -118,46 +118,7 @@
                     </div>
                 </div>
 
-                <!-- 4. ござ市コマ割当（ござ市連動・正本参照プレビュー） -->
-                <div id="gozaBoothFieldsWrapper" class="p-3 bg-orange-50/60 border border-orange-200 rounded-xl space-y-2.5">
-                    <div class="text-[11px] font-bold text-orange-900 flex items-center space-x-1">
-                        <span>🎪</span>
-                        <span>ござ市 コマ割当（申込正本から自動参照）</span>
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        <div class="sm:col-span-2">
-                            <label for="selectGozaApplication" class="block font-bold text-slate-700 mb-1">ござ市確定申込との紐づけ</label>
-                            <select id="selectGozaApplication" name="goza_application_id"
-                                class="w-full bg-white border border-slate-300 rounded-lg py-1.5 px-2 text-slate-800 focus:ring-1 focus:ring-indigo-500">
-                                <option value="">（未紐づけ）</option>
-                                @foreach($gozaApplications as $app)
-                                    <option value="{{ $app->id }}"
-                                        data-vendor-id="{{ $app->vendor_id }}"
-                                        data-booth-units="{{ $app->total_booth_units }}"
-                                        data-fire-label="{{ $app->fire_usage_type_enum->shortLabel() }}"
-                                        data-is-own-storefront="{{ $app->is_own_storefront ? '1' : '0' }}"
-                                        data-has-in-store-handwash="{{ $app->has_in_store_handwash ? '1' : '0' }}">
-                                        {{ $app->application_code }}: {{ $app->vendor?->name ?? '(名称未設定)' }} ({{ number_format((float) $app->total_booth_units, 1) }}コマ)
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div>
-                            <label for="inputBoothUnits" class="block font-bold text-slate-700 mb-1">占有コマ数</label>
-                            <input type="number" id="inputBoothUnits" name="booth_units" step="0.5" min="0.5" max="10"
-                                class="w-full bg-white border border-slate-300 rounded-lg py-1.5 px-2 font-mono text-slate-800 focus:ring-1 focus:ring-indigo-500"
-                                placeholder="例: 1.0">
-                        </div>
-                    </div>
-                    <div id="gozaDelegatedPreview" class="hidden flex flex-wrap gap-1.5 pt-1 text-[11px]">
-                        <span class="text-slate-500 font-bold">申込側設定:</span>
-                        <span id="previewFireBadge" class="px-2 py-0.5 rounded bg-white border border-orange-200 font-bold text-slate-700">—</span>
-                        <span id="previewOwnStorefrontBadge" class="hidden px-2 py-0.5 rounded bg-purple-100 text-purple-800 font-bold">🏪 商店街自店前</span>
-                        <span id="previewHandwashBadge" class="hidden px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">🚰 店内手洗いあり（20m例外）</span>
-                    </div>
-                </div>
-
-                <!-- 5. 使用資機材（資機材マスター連動） -->
+                <!-- 4. 使用資機材（資機材マスター連動） -->
                 <div id="masterEquipmentsSection" class="p-3 bg-sky-50/60 border border-sky-200 rounded-xl space-y-2">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-[11px] font-bold text-sky-950 flex items-center space-x-1">
@@ -168,9 +129,6 @@
                             class="px-2 py-0.5 bg-white hover:bg-sky-100 text-sky-800 border border-sky-300 rounded-md text-[11px] font-bold transition cursor-pointer">
                             ➕ 資機材を追加
                         </button>
-                    </div>
-                    <div id="masterEquipmentsGozaNotice" class="hidden p-2 bg-orange-50 border border-orange-200 rounded-lg text-[11px] text-orange-900">
-                        🎪 ござ市申込に紐づくブースは、申込側の貸出備品が自動集計されます（重複計上を防ぐため個別登録は不要です）。
                     </div>
                     <div id="masterEquipmentsEditor" class="space-y-1.5">
                         <div id="masterEquipmentsRows" class="space-y-1.5"></div>

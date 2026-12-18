@@ -70,8 +70,6 @@ class BoothFacilityMasterController extends Controller
                 'boothTypes' => BoothType::cases(),
                 'equipments' => new Collection,
                 'vendors' => new Collection,
-                'gozaApplications' => new Collection,
-                'unassignedApprovedCount' => 0,
             ]);
         }
 
@@ -82,8 +80,6 @@ class BoothFacilityMasterController extends Controller
 
         $equipments = $this->masterService->getEquipmentsForSelect();
         $vendors = $this->masterService->getVendorsForSelect();
-        $gozaApplications = $this->masterService->getGozaApplicationsForSelect($edition);
-        $unassignedApprovedCount = $this->masterService->getUnassignedApprovedApplicationsCount($edition);
 
         $otherEditions = $editions
             ->reject(static fn (FestivalEdition $e): bool => (int) $e->id === (int) $edition->id)
@@ -105,8 +101,6 @@ class BoothFacilityMasterController extends Controller
             'boothTypes' => BoothType::cases(),
             'equipments' => $equipments,
             'vendors' => $vendors,
-            'gozaApplications' => $gozaApplications,
-            'unassignedApprovedCount' => $unassignedApprovedCount,
         ]);
     }
 

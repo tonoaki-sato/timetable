@@ -8,7 +8,6 @@ use App\Models\Area;
 use App\Models\BoothFacilityMaster;
 use App\Models\BoothFacilityMasterEquipment;
 use App\Models\FestivalEdition;
-use App\Models\GozaBoothAssignment;
 use App\Models\SiteMapPlacement;
 use App\Models\Vendor;
 use Database\Seeders\AreaSeeder;
@@ -50,7 +49,6 @@ class BoothFacilityMasterSeederTest extends TestCase
         $areaCountFirst = Area::count();
         $masterCountFirst = BoothFacilityMaster::count();
         $equipmentCountFirst = BoothFacilityMasterEquipment::count();
-        $assignmentCountFirst = GozaBoothAssignment::count();
         $placementCountFirst = SiteMapPlacement::count();
 
         $this->assertSame(8, $areaCountFirst);
@@ -59,7 +57,6 @@ class BoothFacilityMasterSeederTest extends TestCase
         $this->assertSame(156, $masterCountFirst);
         $this->assertSame(0, BoothFacilityMaster::whereNull('name')->whereNull('vendor_id')->count());
         $this->assertGreaterThan(0, $equipmentCountFirst);
-        $this->assertGreaterThan(0, $assignmentCountFirst);
         $this->assertGreaterThan(0, $placementCountFirst);
         $this->assertSame(0, SiteMapPlacement::whereNull('booth_facility_master_id')->count());
         $this->assertSame(0, BoothFacilityMaster::where('participation_days', '!=', ParticipationDay::Both->value)->count());
@@ -107,7 +104,6 @@ class BoothFacilityMasterSeederTest extends TestCase
         $this->assertSame($areaCountFirst, Area::count());
         $this->assertSame($masterCountFirst, BoothFacilityMaster::count());
         $this->assertSame($equipmentCountFirst, BoothFacilityMasterEquipment::count());
-        $this->assertSame($assignmentCountFirst, GozaBoothAssignment::count());
         $this->assertSame($placementCountFirst, SiteMapPlacement::count());
     }
 }

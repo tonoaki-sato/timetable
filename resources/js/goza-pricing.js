@@ -74,7 +74,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 const el = document.getElementById(id);
                 if (el) el.value = val;
             };
-            resetVal('rental_equipment_id', '');
             resetVal('rental_item_role', 'other');
             resetVal('rental_bundled_rental_item_id', '');
             const bundledSel = document.getElementById('rental_bundled_rental_item_id');
@@ -120,7 +119,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (el) el.value = val ?? '';
             };
 
-            setVal('rental_equipment_id', payload.equipment_id ?? '');
             setVal('rental_item_role', payload.item_role || 'other');
             const bundledSel = document.getElementById('rental_bundled_rental_item_id');
             if (bundledSel) {

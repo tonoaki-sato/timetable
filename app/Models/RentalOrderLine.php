@@ -17,7 +17,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'name',
     'unit',
     'quantity',
-    'goza_quantity',
     'unit_price',
     'notes',
     'display_order',
@@ -36,7 +35,6 @@ class RentalOrderLine extends Model
             'rental_order_id' => 'integer',
             'equipment_id' => 'integer',
             'quantity' => 'integer',
-            'goza_quantity' => 'integer',
             'unit_price' => 'integer',
             'display_order' => 'integer',
         ];
@@ -48,11 +46,11 @@ class RentalOrderLine extends Model
     }
 
     /**
-     * 確定合計数量（運営分 + ござ市分）
+     * 確定合計数量
      */
     public function getTotalQuantityAttribute(): int
     {
-        return (int) $this->quantity + (int) $this->goza_quantity;
+        return (int) $this->quantity;
     }
 
     /**

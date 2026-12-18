@@ -81,7 +81,7 @@ function initEquipmentLineDetailModal() {
             if (specEl) specEl.textContent = payload.specification || '';
             if (qtyEl) {
                 const unit = payload.unit || '個';
-                qtyEl.textContent = `計 ${Number(payload.total_quantity || 0).toLocaleString('ja-JP')}${unit} (運営 ${payload.quantity || 0} + ござ市 ${payload.goza_quantity || 0})`;
+                qtyEl.textContent = `${Number(payload.total_quantity || 0).toLocaleString('ja-JP')}${unit}`;
             }
             if (priceEl) {
                 priceEl.textContent = `¥${Number(payload.unit_price || 0).toLocaleString('ja-JP')} × ${payload.total_quantity || 0} = ¥${Number(payload.subtotal || 0).toLocaleString('ja-JP')}`;
@@ -241,18 +241,13 @@ function initRealtimeSubtotalPreview() {
         let equipSubtotal = 0;
         bulkForm.querySelectorAll('.rental-equipment-row').forEach((row) => {
             const qtyInput = row.querySelector('.input-line-qty');
-            const gozaInput = row.querySelector('.input-line-goza-qty');
             const priceInput = row.querySelector('.input-line-unit-price');
-            const totalQtyCell = row.querySelector('.cell-line-total-qty');
             const subtotalCell = row.querySelector('.cell-line-subtotal');
 
             const qty = Math.max(0, parseInt(qtyInput?.value || '0', 10) || 0);
-            const gozaQty = Math.max(0, parseInt(gozaInput?.value || '0', 10) || 0);
             const unitPrice = Math.max(0, parseInt(priceInput?.value || '0', 10) || 0);
-            const totalQty = qty + gozaQty;
-            const lineSubtotal = totalQty * unitPrice;
+            const lineSubtotal = qty * unitPrice;
 
-            if (totalQtyCell) totalQtyCell.textContent = totalQty.toLocaleString('ja-JP');
             if (subtotalCell) subtotalCell.textContent = formatYen(lineSubtotal);
             equipSubtotal += lineSubtotal;
         });
@@ -268,7 +263,7 @@ function initRealtimeSubtotalPreview() {
         if (kpiInclEl) kpiInclEl.textContent = formatYen(inclTotal);
     };
 
-    bulkForm.querySelectorAll('.input-line-qty, .input-line-goza-qty, .input-line-unit-price').forEach((input) => {
+    bulkForm.querySelectorAll('.input-line-qty, .input-line-unit-price').forEach((input) => {
         input.addEventListener('input', recalculate);
     });
 }

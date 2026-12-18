@@ -51,9 +51,6 @@ export function createInspector(ctx, deps) {
             inspMasterParticipationDay,
             inspMasterArea,
             inspMasterEditLink,
-            inspGozaBox,
-            inspGozaBadges,
-            inspGozaMemo,
         } = ctx.dom;
 
         if (inspMasterCategory) {
@@ -68,47 +65,6 @@ export function createInspector(ctx, deps) {
         if (inspMasterArea) inspMasterArea.textContent = meta?.area_name || 'エリア未設定';
         if (inspMasterEditLink) {
             inspMasterEditLink.href = meta?.edit_url || ctx.config.mastersIndexUrl || '#';
-        }
-
-        if (inspGozaBox && inspGozaBadges) {
-            const gozaApp = placement.booth_facility_master?.goza_application;
-            const fireType = gozaApp?.fire_usage_type || meta?.fire_usage_type || 'none';
-            const ownStore = Boolean(gozaApp?.is_own_storefront ?? meta?.is_own_storefront);
-            const handwash = Boolean(gozaApp?.has_in_store_handwash ?? meta?.has_in_store_handwash);
-            const memo = gozaApp?.consultation_memo || meta?.consultation_memo || '';
-            const hasAnyGoza = Boolean(gozaApp) || (meta?.record_group === 'booth' && (fireType !== 'none' || ownStore || handwash));
-
-            inspGozaBox.classList.toggle('hidden', !hasAnyGoza);
-            if (hasAnyGoza) {
-                inspGozaBadges.replaceChildren();
-                const addBadge = (label, cls) => {
-                    const span = document.createElement('span');
-                    span.className = `px-1.5 py-0.2 rounded text-[10px] font-bold border ${cls}`;
-                    span.textContent = label;
-                    inspGozaBadges.appendChild(span);
-                };
-
-                if (fireType === 'fire') {
-                    addBadge('🔥 火気使用', 'bg-rose-50 text-rose-700 border-rose-200');
-                } else if (fireType === 'electricity_only') {
-                    addBadge('⚡ 電気のみ', 'bg-amber-50 text-amber-800 border-amber-200');
-                }
-                if (ownStore) {
-                    addBadge('🏪 自店前', 'bg-purple-50 text-purple-800 border-purple-200');
-                }
-                if (handwash) {
-                    addBadge('🚰 店内手洗い', 'bg-emerald-50 text-emerald-800 border-emerald-200');
-                }
-
-                if (inspGozaMemo) {
-                    if (memo) {
-                        inspGozaMemo.textContent = memo;
-                        inspGozaMemo.classList.remove('hidden');
-                    } else {
-                        inspGozaMemo.classList.add('hidden');
-                    }
-                }
-            }
         }
     }
 

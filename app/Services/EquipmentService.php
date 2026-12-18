@@ -166,12 +166,6 @@ class EquipmentService
             ]);
         }
 
-        if ($equipment->gozaRentalItems()->exists()) {
-            throw ValidationException::withMessages([
-                'equipment' => ['この資機材はござ市貸出品マスターで参照中のため削除できません。'],
-            ]);
-        }
-
         if ($equipment->editionEquipments()->exists()) {
             throw ValidationException::withMessages([
                 'equipment' => ['この資機材は開催年次別の数量・在庫データに登録されているため削除できません。'],

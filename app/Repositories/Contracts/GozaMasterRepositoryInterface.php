@@ -2,7 +2,6 @@
 
 namespace App\Repositories\Contracts;
 
-use App\Models\Equipment;
 use App\Models\GozaFeeMaster;
 use App\Models\GozaPricingSetting;
 use App\Models\GozaRentalItem;
@@ -25,18 +24,11 @@ interface GozaMasterRepositoryInterface
     public function updateFeeMaster(GozaFeeMaster $feeMaster, array $data): GozaFeeMaster;
 
     /**
-     * 現行ござ市貸出品マスター一覧を取得（資機材・保管場所含む）
+     * 現行ござ市貸出品マスター一覧を取得
      *
      * @return Collection<int, GozaRentalItem>
      */
     public function getAllRentalItems(): Collection;
-
-    /**
-     * ござ市貸出品マスターに登録可能な資機材一覧を取得
-     *
-     * @return Collection<int, Equipment>
-     */
-    public function getGozaRentalEligibleEquipments(): Collection;
 
     /**
      * 貸出品を新規登録

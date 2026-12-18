@@ -47,9 +47,6 @@ export function createBoothEditorContext(appEl) {
         inspMasterParticipationDay: document.getElementById('inspector-master-participation-day'),
         inspMasterArea: document.getElementById('inspector-master-area'),
         inspMasterEditLink: document.getElementById('inspector-master-edit-link'),
-        inspGozaBox: document.getElementById('inspector-goza-box'),
-        inspGozaBadges: document.getElementById('inspector-goza-badges'),
-        inspGozaMemo: document.getElementById('inspector-goza-memo'),
 
         inspPlacementCode: document.getElementById('inspector-placement-code'),
         inspLabelOverrideGroup: document.getElementById('inspector-label-override-group'),

@@ -174,9 +174,9 @@ $currentUri = request()->getRequestUri();
                         <span class="font-bold truncate">当日受付・巡回・事案</span>
                     </a>
                     @endif
-                    <a href="{{ route('goza.equipments.summary', $editionQuery) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0 {{ $selectedTimetable ? 'col-span-2' : '' }}">
-                        <span class="text-base shrink-0">🧮</span>
-                        <span class="font-bold truncate">備品集計・事後精算</span>
+                    <a href="{{ route('goza.settlement.index', $editionQuery) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0 {{ $selectedTimetable ? 'col-span-2' : '' }}">
+                        <span class="text-base shrink-0">📊</span>
+                        <span class="font-bold truncate">事後精算・評価確定</span>
                     </a>
                 </div>
             </div>

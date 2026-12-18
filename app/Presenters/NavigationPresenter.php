@@ -155,8 +155,7 @@ class NavigationPresenter
 
     public function isGozaSummaryGroupActive(): bool
     {
-        return request()->routeIs('goza.equipments.*')
-            || request()->routeIs('goza.settlement.*');
+        return request()->routeIs('goza.settlement.*');
     }
 
     /**

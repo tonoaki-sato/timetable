@@ -257,7 +257,7 @@ class GozaApplicationService
                 'vendor.evaluations.festivalEdition',
                 'vendor.relations.relatedVendor',
                 'lines',
-                'equipments.rentalItem.equipment',
+                'equipments.rentalItem',
             ]);
         });
     }

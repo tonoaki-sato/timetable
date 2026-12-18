@@ -17,6 +17,7 @@
         'page' => request()->query('page'),
     ], static fn ($v): bool => $v !== null && $v !== '');
     $baseEditionQuery = array_filter(['festival_edition_id' => $filter->festivalEditionId]);
+    $pdfExportQuery = array_diff_key($returnQuery, ['page' => true, 'per_page' => true]);
     $hasNoStatusFilter = empty($filter->status) && empty($filter->notificationStatus) && $filter->confirmed === null;
 @endphp
 <x-layouts.app title="ござ市 申込台帳・審査・手動登録">
@@ -42,6 +43,10 @@
         @endif
 
         <x-slot:actions>
+            <x-ui.button variant="header-action" :href="route('goza.applications.export-pdf', $pdfExportQuery)" target="_blank">
+                <span>🖨️</span>
+                <span>申込一覧PDF</span>
+            </x-ui.button>
             @can('create', App\Models\GozaApplication::class)
                 <x-ui.button variant="header-action" id="btn-open-create-goza-app" data-store-url="{{ route('goza.applications.store') }}">
                     <span>➕</span>

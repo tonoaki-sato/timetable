@@ -86,8 +86,6 @@ class CloneRentalOrderAction
                         'name' => $srcLine->name,
                         'unit' => $srcLine->unit,
                         'quantity' => (int) $srcLine->quantity,
-                        // ござ市分は新回次の申込確定後に同期するため0で初期化
-                        'goza_quantity' => 0,
                         'unit_price' => max(0, $appliedPrice),
                         'notes' => $srcLine->notes,
                         'display_order' => $srcLine->display_order,
@@ -100,7 +98,6 @@ class CloneRentalOrderAction
                         'name' => $srcLine->name,
                         'unit' => $srcLine->unit,
                         'quantity' => (int) $srcLine->quantity,
-                        'goza_quantity' => 0,
                         'unit_price' => (int) $srcLine->unit_price,
                         'notes' => $srcLine->notes,
                         'display_order' => $srcLine->display_order,

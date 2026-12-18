@@ -175,15 +175,13 @@ class EquipmentRequirementSummaryTest extends TestCase
             'unit' => '本',
         ]);
 
-        // ござ市貸出マスタ
+        // ござ市貸出マスタ（資機材マスターとは独立）
         $rentalTableItem = GozaRentalItem::factory()->create([
-            'equipment_id' => $this->foldingTable->id,
             'item_role' => GozaRentalItemRole::Table->value,
             'name' => '長机',
             'unit_pack_size' => 1,
         ]);
         $rentalWeightItem = GozaRentalItem::factory()->create([
-            'equipment_id' => $this->gozaWeight->id,
             'item_role' => GozaRentalItemRole::Weight->value,
             'name' => 'ウエイト',
             'unit_pack_size' => 1,
@@ -191,36 +189,13 @@ class EquipmentRequirementSummaryTest extends TestCase
 
         $vendor = Vendor::factory()->create(['name' => 'テスト宿場商店']);
 
-        // 2026 確定ござ市申込（長机3, ウエイト10）
+        // 2026 確定ござ市申込（長机3, ウエイト10）— 自動合算されないことの確認用
         $approvedApp = GozaApplication::factory()->create([
             'festival_edition_id' => $this->edition2026->id,
             'vendor_id' => $vendor->id,
             'status' => GozaApplicationStatus::Approved->value,
         ]);
         $approvedApp->equipments()->create([
-            'goza_rental_item_id' => $rentalTableItem->id,
-            'requested_qty' => 3,
-            'unit_price' => 1000,
-            'unit_pack_size' => 1,
-            'unit_label' => '台',
-            'subtotal_fee' => 3000,
-        ]);
-        $approvedApp->equipments()->create([
-            'goza_rental_item_id' => $rentalWeightItem->id,
-            'requested_qty' => 10,
-            'unit_price' => 500,
-            'unit_pack_size' => 1,
-            'unit_label' => '個',
-            'subtotal_fee' => 5000,
-        ]);
-
-        // 2026 未承認ござ市申込（集計対象外）
-        $pendingApp = GozaApplication::factory()->create([
-            'festival_edition_id' => $this->edition2026->id,
-            'vendor_id' => $vendor->id,
-            'status' => GozaApplicationStatus::Reviewing->value,
-        ]);
-        $pendingApp->equipments()->create([
             'goza_rental_item_id' => $rentalTableItem->id,
             'requested_qty' => 99,
             'unit_price' => 1000,
@@ -229,7 +204,7 @@ class EquipmentRequirementSummaryTest extends TestCase
             'subtotal_fee' => 99000,
         ]);
 
-        // 2027 確定ござ市申込（回次分離検証用：長机15）
+        // 2027 確定ござ市申込（自動集計されないことの確認用：長机15）
         $app2027 = GozaApplication::factory()->create([
             'festival_edition_id' => $this->edition2027->id,
             'vendor_id' => $vendor->id,
@@ -247,25 +222,27 @@ class EquipmentRequirementSummaryTest extends TestCase
         // ブース・設備マスター
         $area = Area::create(['name' => '本部エリア', 'display_order' => 1, 'is_active' => true]);
 
-        // Day1: ござ市連動ブース（直接DBに紐付けても非ござ市集計から除外されること）
+        // Day1: ござ市ブース（ブース・設備マスターへ直接手動登録した長机3, ウエイト10が集計対象となる）
         $gozaBoothDay1 = BoothFacilityMaster::create([
             'festival_edition_id' => $this->edition2026->id,
             'area_id' => $area->id,
             'vendor_id' => $vendor->id,
-            'name' => 'ござ市連動コマ',
+            'name' => 'ござ市ブース',
             'booth_type' => BoothType::Tent->value,
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
             'participation_days' => ParticipationDay::Day1->value,
         ]);
-        $gozaBoothDay1->gozaBoothAssignment()->create([
-            'goza_application_id' => $approvedApp->id,
-            'booth_units' => 1.0,
-        ]);
         BoothFacilityMasterEquipment::create([
             'booth_facility_master_id' => $gozaBoothDay1->id,
             'equipment_id' => $this->foldingTable->id,
-            'quantity' => 50,
-            'notes' => 'ござ市ブースは集計対象外',
+            'quantity' => 3,
+            'notes' => 'ござ市ブース手動登録',
+        ]);
+        BoothFacilityMasterEquipment::create([
+            'booth_facility_master_id' => $gozaBoothDay1->id,
+            'equipment_id' => $this->gozaWeight->id,
+            'quantity' => 10,
+            'notes' => 'ござ市ブース手動登録',
         ]);
 
         // Day1: 非ござ市設備 HQ-01（テント4, 長机6）
@@ -325,24 +302,23 @@ class EquipmentRequirementSummaryTest extends TestCase
         $all2026 = collect(array_merge($result2026['committee_items'], $result2026['rental_items'], $result2026['personal_items']))
             ->keyBy('equipmentId');
 
-        // 長机 = ござ市確定3 + max(Day1:6, Day2:1) = 9（未承認99・ござ市連動コマ50は除外）
+        // 長机 = max(Day1: ござ市3+本部6=9, Day2: 1) = 9（ござ市申込側の99は自動合算されない）
         $tableDto = $all2026->get($this->foldingTable->id);
         $this->assertNotNull($tableDto);
-        $this->assertSame(3, $tableDto->gozaQuantity);
-        $this->assertSame(6, $tableDto->boothPeakQuantity);
+        $this->assertSame(9, $tableDto->boothPeakQuantity);
         $this->assertSame(9, $tableDto->autoRequiredQuantity);
         $this->assertSame(9, $tableDto->totalRequiredQuantity);
         $this->assertSame(9 * 1500, $tableDto->estimatedRentalSubtotal);
 
-        // パイプテント = 0 + max(Day1:4, Day2:1) = 4
+        // パイプテント = max(Day1:4, Day2:1) = 4
         $tentDto = $all2026->get($this->pipeTent->id);
         $this->assertSame(4, $tentDto->totalRequiredQuantity);
         $this->assertSame(4 * 10000, $tentDto->estimatedRentalSubtotal);
 
-        // タープウエイト = 10 + 0 = 10
+        // タープウエイト = max(Day1:10, Day2:0) = 10
         $this->assertSame(10, $all2026->get($this->gozaWeight->id)->totalRequiredQuantity);
 
-        // カラーコーン = 0 + max(Day1: 2+3=5, Day2: 0+6=6) = 6（日別合計のピーク比較で重複合算しない）
+        // カラーコーン = max(Day1: 2+3=5, Day2: 0+6=6) = 6（日別合計のピーク比較で重複合算しない）
         $coneDto = $all2026->get($this->cone->id);
         $this->assertSame(6, $coneDto->totalRequiredQuantity);
 
@@ -358,11 +334,11 @@ class EquipmentRequirementSummaryTest extends TestCase
         $this->assertSame(38, $result2026['summary']->totalRequiredQuantity);
         $this->assertSame(4 * 10000 + 9 * 1500, $result2026['summary']->rentalEstimatedSubtotalExclTax);
 
-        // 2027開催回次は独立集計（長机15のみ）
+        // 2027開催回次は独立集計（申込15は自動合算されずブース未登録のため0）
         $result2027 = $service->aggregateForEdition($this->edition2027);
         $all2027 = collect(array_merge($result2027['committee_items'], $result2027['rental_items'], $result2027['personal_items']))
             ->keyBy('equipmentId');
-        $this->assertSame(15, $all2027->get($this->foldingTable->id)->totalRequiredQuantity);
+        $this->assertSame(0, $all2027->get($this->foldingTable->id)->totalRequiredQuantity);
         $this->assertSame(0, $all2027->get($this->pipeTent->id)->totalRequiredQuantity);
 
         // 画面表示・フィルタ（only_needed=1）・Vite JS・CSP検証
@@ -624,7 +600,7 @@ class EquipmentRequirementSummaryTest extends TestCase
     {
         $area = Area::firstOrFail();
 
-        // 両日参加の共通救護所 FA-BOTH に長机 1 脚を追加 => Day1: 6+1=7, Day2: 1+1=2 => ピーク7
+        // 両日参加の共通救護所 FA-BOTH に長机 1 脚を追加 => Day1: 3+6+1=10, Day2: 1+1=2 => ピーク10
         $faBoth = BoothFacilityMaster::create([
             'festival_edition_id' => $this->edition2026->id,
             'area_id' => $area->id,
@@ -658,8 +634,8 @@ class EquipmentRequirementSummaryTest extends TestCase
             ->keyBy('equipmentId');
 
         $tableDto = $all->get($this->foldingTable->id);
-        $this->assertSame(7, $tableDto->boothPeakQuantity);
-        $this->assertSame(10, $tableDto->autoRequiredQuantity); // ござ市3 + ピーク7
+        $this->assertSame(10, $tableDto->boothPeakQuantity);
+        $this->assertSame(10, $tableDto->autoRequiredQuantity);
 
         $tentDto = $all->get($this->pipeTent->id);
         $this->assertSame(6, $tentDto->boothPeakQuantity);

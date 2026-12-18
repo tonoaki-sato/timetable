@@ -17,13 +17,12 @@ use App\Services\SiteMap\ConeMapEquipmentSyncService;
 class EquipmentRequirementAggregationService
 {
     public function __construct(
-        protected GozaEquipmentAggregationService $gozaAggregationService,
         protected ConeMapEquipmentSyncService $coneMapSyncService,
         protected FestivalEditionEquipmentRepositoryInterface $editionEquipmentRepository,
     ) {}
 
     /**
-     * 指定開催回次の全資機材必要数を、ござ市確定申込・現場配置（非ござ市）・配置図および
+     * 指定開催回次の全資機材必要数を、ブース・設備マスター、カラーコーン配置図および
      * 年次機材管理テーブル（festival_edition_equipments）から集計する。
      *
      * @return array{
@@ -61,28 +60,12 @@ class EquipmentRequirementAggregationService
             }
         }
 
-        // 1. ござ市確定申込分（全日程で継続貸出・単一回次集計）
-        $gozaAgg = $this->gozaAggregationService->aggregateForEdition($edition);
-        $gozaByEquipId = [];
-        foreach (array_merge($gozaAgg['committee_items'], $gozaAgg['rental_items'], $gozaAgg['other_items']) as $row) {
-            $eqId = (int) $row['equipment_id'];
-            $qty = (int) $row['total_physical_qty'];
-            if ($qty <= 0 && empty($row['breakdowns'])) {
-                continue;
-            }
-            $gozaByEquipId[$eqId] = [
-                'qty' => $qty,
-                'breakdowns' => $row['breakdowns'] ?? [],
-            ];
-        }
-
-        // 2. 対象開催回次の運行日一覧
+        // 1. 対象開催回次の運行日一覧
         $timetables = $edition->timetables()->orderBy('target_date')->orderBy('id')->get();
 
-        // 3. 非ござ市ブース・現場設備（booth_facility_master_equipments）を参加日程に応じて運行日ごとに集計
+        // 2. 全ブース・現場設備（booth_facility_master_equipments）を参加日程に応じて運行日ごとに集計
         $editionMasters = BoothFacilityMaster::query()
             ->where('festival_edition_id', $edition->id)
-            ->whereDoesntHave('gozaBoothAssignment')
             ->whereHas('equipments')
             ->with(['equipments.equipment', 'area'])
             ->orderBy('id')
@@ -145,17 +128,14 @@ class EquipmentRequirementAggregationService
         $conePeakByEquipId = $coneSummary['peak_by_equipment_id'];
         $peakSiteMapByEquipId = $coneSummary['peak_site_map_by_equipment_id'];
 
-        // 5. 資機材ごとの最終必要数・在庫/持込過不足算出
+        // 4. 資機材ごとの最終必要数・在庫/持込過不足算出
         $committeeItems = [];
         $rentalItems = [];
         $personalItems = [];
 
-        $gozaSummaryUrl = route('goza.equipments.summary', ['festival_edition_id' => $edition->id]);
-
         foreach ($equipments as $equipment) {
             $eqId = $equipment->id;
             $unit = $equipment->unit ?: '個';
-            $gozaQty = (int) ($gozaByEquipId[$eqId]['qty'] ?? 0);
 
             $peakTotal = 0;
             $peakBoothQty = 0;
@@ -181,7 +161,7 @@ class EquipmentRequirementAggregationService
             }
 
             $peakCalcQty = (int) ($conePeakByEquipId[$eqId] ?? 0);
-            $autoRequired = $gozaQty + $peakBoothQty + $peakCalcQty;
+            $autoRequired = $peakBoothQty + $peakCalcQty;
 
             /** @var FestivalEditionEquipment|null $editionRecord */
             $editionRecord = $editionEquipmentMap->get($eqId);
@@ -201,20 +181,6 @@ class EquipmentRequirementAggregationService
             $peakDayLabel = $peakDayNames !== [] ? implode('・', $peakDayNames) : null;
 
             $breakdowns = [];
-            if ($gozaQty > 0) {
-                $planDetails = [];
-                foreach ($gozaByEquipId[$eqId]['breakdowns'] ?? [] as $b) {
-                    $planDetails[] = "{$b['name']} {$b['requested_qty']}{$b['unit_label']}";
-                }
-                $breakdowns[] = [
-                    'source' => 'goza',
-                    'label' => 'ござ市 貸出確定分',
-                    'quantity' => $gozaQty,
-                    'unit' => $unit,
-                    'detail' => $planDetails !== [] ? implode(' / ', $planDetails) : '確定申込集計',
-                    'url' => $gozaSummaryUrl,
-                ];
-            }
 
             $mastersIndexUrl = route('booth-facility-masters.index', ['festival_edition_id' => $edition->id]);
             if ($timetables->isEmpty() && $peakBoothQty > 0) {
@@ -283,7 +249,6 @@ class EquipmentRequirementAggregationService
                 unit: $unit,
                 storageLocationName: $storageLabel,
                 ownerStaffName: $ownerStaffName,
-                gozaQuantity: $gozaQty,
                 boothPeakQuantity: $peakBoothQty,
                 calculatedPeakQuantity: $peakCalcQty,
                 autoRequiredQuantity: $autoRequired,
@@ -344,7 +309,6 @@ class EquipmentRequirementAggregationService
             personalTotalQuantity: $personalTotalQty,
             shortageItemCount: $shortageCount,
             maxConeCount: (int) ($coneSummary['peak_by_code'][Equipment::CODE_SAFETY_CONE] ?? 0),
-            approvedGozaApplicationCount: (int) ($gozaAgg['summary']['approved_application_count'] ?? 0),
             timetableCount: $timetables->count(),
         );
 

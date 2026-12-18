@@ -84,13 +84,12 @@
             text-align: left;
             color: #0f172a;
         }
-        .rental-table th.col-name { width: 26%; }
-        .rental-table th.col-spec { width: 14%; }
-        .rental-table th.col-qty-detail { width: 16%; text-align: right; }
-        .rental-table th.col-qty-total { width: 10%; text-align: right; }
-        .rental-table th.col-price { width: 11%; text-align: right; }
-        .rental-table th.col-subtotal { width: 12%; text-align: right; }
-        .rental-table th.col-notes { width: 11%; }
+        .rental-table th.col-name { width: 30%; }
+        .rental-table th.col-spec { width: 16%; }
+        .rental-table th.col-qty-total { width: 12%; text-align: right; }
+        .rental-table th.col-price { width: 13%; text-align: right; }
+        .rental-table th.col-subtotal { width: 14%; text-align: right; }
+        .rental-table th.col-notes { width: 15%; }
 
         .expense-table {
             width: 100%;
@@ -183,8 +182,7 @@
             <tr>
                 <th class="col-name">品目名</th>
                 <th class="col-spec">規格・寸法</th>
-                <th class="col-qty-detail">内訳(運営/ござ市)</th>
-                <th class="col-qty-total">合計数量</th>
+                <th class="col-qty-total">数量</th>
                 <th class="col-price">単価(税抜)</th>
                 <th class="col-subtotal">金額(税抜)</th>
                 <th class="col-notes">備考</th>
@@ -195,7 +193,6 @@
                 <tr>
                     <td><strong>{{ $line->name }}</strong></td>
                     <td>{{ $line->equipment?->specification ?: '—' }}</td>
-                    <td class="text-right">{{ $line->quantity }} / {{ $line->goza_quantity }}</td>
                     <td class="text-right"><strong>{{ number_format($line->total_quantity) }} {{ $line->unit }}</strong></td>
                     <td class="text-right">¥{{ number_format($line->unit_price) }}</td>
                     <td class="text-right"><strong>¥{{ number_format($line->subtotal) }}</strong></td>
@@ -203,7 +200,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="7">数量が設定されているレンタル資機材はありません。</td>
+                    <td colspan="6">数量が設定されているレンタル資機材はありません。</td>
                 </tr>
             @endforelse
         </tbody>

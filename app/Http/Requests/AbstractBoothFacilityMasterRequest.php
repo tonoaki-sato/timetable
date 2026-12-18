@@ -4,10 +4,8 @@ namespace App\Http\Requests;
 
 use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
-use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\ParticipationDay;
 use App\Models\Area;
-use App\Models\GozaApplication;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -29,7 +27,7 @@ abstract class AbstractBoothFacilityMasterRequest extends FormRequest
             $this->merge(['participation_days' => ParticipationDay::Both->value]);
         }
 
-        foreach (['area_id', 'booth_type', 'vendor_id', 'goza_application_id', 'booth_units'] as $nullableKey) {
+        foreach (['area_id', 'booth_type', 'vendor_id'] as $nullableKey) {
             if ($this->input($nullableKey) === '') {
                 $this->merge([$nullableKey => null]);
             }
@@ -66,8 +64,6 @@ abstract class AbstractBoothFacilityMasterRequest extends FormRequest
             'name' => ['nullable', 'string', 'max:255'],
             'booth_type' => ['nullable', Rule::enum(BoothType::class)],
             'vendor_id' => ['nullable', 'integer', 'exists:vendors,id'],
-            'goza_application_id' => ['nullable', 'integer', 'exists:goza_applications,id'],
-            'booth_units' => ['nullable', 'numeric', 'min:0.5', 'max:10'],
             'location_description' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'equipments' => ['nullable', 'array'],
@@ -96,9 +92,8 @@ abstract class AbstractBoothFacilityMasterRequest extends FormRequest
                 $category?->isBooth()
                 && $nameValue === ''
                 && $this->input('vendor_id') === null
-                && $this->input('goza_application_id') === null
             ) {
-                $validator->errors()->add('name', '名称・表示名または出展・出店者（もしくはござ市申込）のいずれかを指定してください。');
+                $validator->errors()->add('name', '名称・表示名または出展・出店者のいずれかを指定してください。');
             }
 
             $areaId = $this->input('area_id');
@@ -109,27 +104,6 @@ abstract class AbstractBoothFacilityMasterRequest extends FormRequest
 
                 if ($area === null || (! $area->is_active && ! $isKeepingOwnArea)) {
                     $validator->errors()->add('area_id', '無効化されたエリアは新規選択できません。');
-                }
-            }
-
-            $gozaAppId = $this->input('goza_application_id');
-            if ($gozaAppId !== null) {
-                if ($category?->isFacility()) {
-                    $validator->errors()->add('goza_application_id', '設備区分にござ市申込は割り当てできません。');
-
-                    return;
-                }
-
-                $app = GozaApplication::find((int) $gozaAppId);
-                if ($app === null || $app->status !== GozaApplicationStatus::Approved->value) {
-                    $validator->errors()->add('goza_application_id', '承認済みのござ市申込のみ割り当てできます。');
-
-                    return;
-                }
-
-                $editionId = $this->resolveFestivalEditionId();
-                if ($editionId !== null && (int) $app->festival_edition_id !== $editionId) {
-                    $validator->errors()->add('goza_application_id', '対象開催回次と異なるござ市申込は割り当てできません。');
                 }
             }
         });
@@ -148,8 +122,6 @@ abstract class AbstractBoothFacilityMasterRequest extends FormRequest
             'name' => '名称・表示名',
             'booth_type' => '設置形態',
             'vendor_id' => '出展・出店者',
-            'goza_application_id' => 'ござ市申込',
-            'booth_units' => '占有区画数',
             'location_description' => '近接店舗・設置場所の目安',
             'notes' => '内容・特記事項',
             'equipments' => '使用資機材',

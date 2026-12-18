@@ -7,15 +7,12 @@ use App\DTOs\CopyBoothFacilityMastersOptionsDTO;
 use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
 use App\Enums\EquipmentType;
-use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\ParticipationDay;
 use App\Enums\SiteMapShape;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
-use App\Models\GozaApplication;
-use App\Models\GozaBoothAssignment;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
@@ -47,11 +44,6 @@ class CopyBoothFacilityMastersActionTest extends TestCase
             'type' => EquipmentType::Committee->value,
             'unit' => '脚',
         ]);
-        $app = GozaApplication::factory()->create([
-            'festival_edition_id' => $sourceEdition->id,
-            'vendor_id' => $vendor->id,
-            'status' => GozaApplicationStatus::Approved->value,
-        ]);
 
         $boothMaster = BoothFacilityMaster::create([
             'festival_edition_id' => $sourceEdition->id,
@@ -61,11 +53,6 @@ class CopyBoothFacilityMastersActionTest extends TestCase
             'participation_days' => ParticipationDay::Day1->value,
             'booth_type' => BoothType::Tent->value,
             'vendor_id' => $vendor->id,
-        ]);
-        GozaBoothAssignment::create([
-            'booth_facility_master_id' => $boothMaster->id,
-            'goza_application_id' => $app->id,
-            'booth_units' => 1.5,
         ]);
 
         $hqMaster = BoothFacilityMaster::create([
@@ -118,7 +105,7 @@ class CopyBoothFacilityMastersActionTest extends TestCase
             BoothFacilityMaster::where('festival_edition_id', $targetEdition->id)->where('name', '出店A')->firstOrFail()->participation_days
         );
 
-        // overwrite=true + copyMapPlacements=true: 全件複製・参加日程保持・GozaBoothAssignment非引き継ぎ・配置図生成＆図面コード含む配置複製
+        // overwrite=true + copyMapPlacements=true: 全件複製・参加日程保持・配置図生成＆図面コード含む配置複製
         $overwriteResult = $action->execute(new CopyBoothFacilityMastersOptionsDTO(
             sourceEdition: $sourceEdition,
             targetEdition: $targetEdition,
@@ -131,7 +118,6 @@ class CopyBoothFacilityMastersActionTest extends TestCase
 
         $copiedBooth = BoothFacilityMaster::where('festival_edition_id', $targetEdition->id)->where('name', '出店A')->firstOrFail();
         $this->assertSame(ParticipationDay::Day1, $copiedBooth->participation_days);
-        $this->assertNull($copiedBooth->gozaBoothAssignment);
 
         $targetSiteMap = SiteMap::where('festival_edition_id', $targetEdition->id)
             ->where('site_base_map_id', $baseMap->id)

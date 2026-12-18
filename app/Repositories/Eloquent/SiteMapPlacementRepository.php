@@ -18,7 +18,6 @@ class SiteMapPlacementRepository implements SiteMapPlacementRepositoryInterface
         'boothFacilityMaster.area',
         'boothFacilityMaster.vendor',
         'boothFacilityMaster.festivalEdition',
-        'boothFacilityMaster.gozaBoothAssignment.gozaApplication.equipments.rentalItem.equipment',
     ];
 
     #[Override]

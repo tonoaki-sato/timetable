@@ -44,8 +44,7 @@ return new class extends Migration
             $table->foreignId('equipment_id')->nullable()->constrained('equipments')->nullOnDelete()->comment('資機材マスターID（自由品目・諸経費等はNULL）');
             $table->string('name', 255)->comment('品目名・項目名スナップショット');
             $table->string('unit', 20)->default('個')->comment('単位スナップショット');
-            $table->unsignedInteger('quantity')->default(0)->comment('資機材は運営分数量、諸経費・値引きは数量');
-            $table->unsignedInteger('goza_quantity')->default(0)->comment('資機材のござ市分数量（諸経費・値引きは0）');
+            $table->unsignedInteger('quantity')->default(0)->comment('発注数量');
             $table->integer('unit_price')->default(0)->comment('適用税抜単価（スナップショット・値引きは負数）');
             $table->string('notes', 255)->nullable()->comment('備考・根拠メモ');
             $table->unsignedInteger('display_order')->default(0)->comment('表示順');

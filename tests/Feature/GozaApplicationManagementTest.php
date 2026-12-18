@@ -330,13 +330,6 @@ class GozaApplicationManagementTest extends TestCase
             ->assertDontSee('id="selectApplicationEdition"', false)
             ->assertSee('id="global-edition-select"', false);
 
-        $summaryRes = $this->actingAs($this->admin)->get(route('goza.equipments.summary'));
-        $summaryRes->assertOk()
-            ->assertSee('第43回 保土ケ谷宿場まつり（2035）')
-            ->assertDontSee('id="selectSummaryEdition"', false)
-            ->assertDontSee('id="gozaEquipmentFilterForm"', false)
-            ->assertSee('id="global-edition-select"', false);
-
         $settleRes = $this->actingAs($this->admin)->get(route('goza.settlement.index'));
         $settleRes->assertOk()
             ->assertSee('第43回 保土ケ谷宿場まつり（2035）')

@@ -106,10 +106,11 @@
     </style>
 </head>
 <body>
-    @forelse($boothItems as $item)
+    @forelse($permitRows as $row)
         @php
-            $app = $item->presenter()->gozaApplication();
-            $vendorName = $item->presenter()->displayName();
+            /** @var App\Models\GozaApplication $app */
+            $app = $row['application'];
+            $vendorName = $row['vendor_name'];
         @endphp
         <div class="permit-card">
             <table class="permit-header">
@@ -119,7 +120,7 @@
                         <div class="permit-edition">{{ $edition?->name ?? 'ござ市' }} ／ 対象運行日: {{ $timetable->target_date?->format('Y年m月d日') ?? $timetable->name }}</div>
                     </th>
                     <th class="col-code">
-                        <span class="booth-code-box">{{ $item->presenter()->primaryPlacementCode() ?? '未配置' }}</span>
+                        <span class="booth-code-box">{{ $row['code'] }}</span>
                     </th>
                 </tr>
             </table>
@@ -131,20 +132,20 @@
                 </tr>
                 <tr>
                     <th class="col-label">申込番号 / 区分</th>
-                    <td class="col-value">{{ $app?->application_code ?? '—' }} ／ {{ $app?->presenter()->boothSummaryText() ?? $item->presenter()->categoryLabel() }}</td>
+                    <td class="col-value">{{ $app->application_code }} ／ {{ $app->presenter()->boothSummaryText() }}</td>
                 </tr>
                 <tr>
                     <th class="col-label">配置エリア・場所</th>
-                    <td class="col-value">{{ $item->area?->name ?? '通り' }}{{ $item->location_description ? '（' . $item->location_description . '）' : '' }}</td>
+                    <td class="col-value">{{ $row['area_name'] }}{{ !empty($row['location_description']) ? '（' . $row['location_description'] . '）' : '' }}</td>
                 </tr>
                 <tr>
                     <th class="col-label">販売・出展品目</th>
-                    <td class="col-value">{{ $app?->items_summary ?: ($item->notes ?: '申込内容の通り') }}</td>
+                    <td class="col-value">{{ $app->items_summary ?: '申込内容の通り' }}</td>
                 </tr>
                 <tr>
                     <th class="col-label">火気・安全設定</th>
                     <td class="col-value">
-                        {{ $app?->fire_usage_type_enum->shortLabel() ?? '—' }}
+                        {{ $app->fire_usage_type_enum->shortLabel() }}
                     </td>
                 </tr>
             </table>
@@ -160,7 +161,7 @@
     @empty
         <div class="permit-card">
             <div class="permit-title">保土ヶ谷宿場まつり ござ市 出店許可証</div>
-            <p>現在、確定申込（approved）に紐づくブース配置がありません。</p>
+            <p>現在、確定申込（approved）の登録がありません。</p>
         </div>
     @endforelse
 </body>

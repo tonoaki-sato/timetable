@@ -16,7 +16,6 @@ use App\Enums\Goza\GozaRentalItemRole;
 use App\Enums\ParticipationDay;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
-use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
@@ -66,9 +65,7 @@ class GozaReportsAndDashboardTest extends TestCase
             'site_base_map_id' => $baseMap->id,
         ]);
 
-        $tarpEquip = Equipment::factory()->committee()->create();
         $tarpRental = GozaRentalItem::factory()->create([
-            'equipment_id' => $tarpEquip->id,
             'item_role' => GozaRentalItemRole::TarpTent->value,
             'name' => 'タープ',
             'unit_pack_size' => 1,
@@ -118,10 +115,6 @@ class GozaReportsAndDashboardTest extends TestCase
             'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
             'booth_type' => BoothType::Tent->value,
             'participation_days' => ParticipationDay::Both->value,
-        ]);
-        $m1->gozaBoothAssignment()->create([
-            'goza_application_id' => $app->id,
-            'booth_units' => 1.0,
         ]);
         SiteMapPlacement::create([
             'site_map_id' => $this->siteMap->id,
@@ -210,30 +203,39 @@ class GozaReportsAndDashboardTest extends TestCase
     {
         $response = $this->actingAs($this->admin)->get(route('dashboard'));
         $response->assertStatus(200);
-        $response->assertSee('ござ市 募集・出店・資機材状況');
+        $response->assertSee('ござ市 募集・審査・精算状況');
         $response->assertSee('2');
-        $response->assertSee('レンタル発注:');
+        $response->assertDontSee('レンタル発注:');
         $response->assertDontSee('消火器最大');
         $this->assertStringNotContainsString('rose-', $response->getContent());
         $response->assertDontSee('不足 1品目');
         $response->assertDontSee('要購入');
     }
 
-    public function test_health_center_pdf_excludes_general_goods_booths_of_mixed_applications(): void
+    public function test_health_center_pdf_excludes_non_food_applications(): void
     {
         $area = Area::firstOrFail();
-        $app = GozaApplication::firstOrFail();
+        $nonFoodVendor = Vendor::factory()->create(['name' => '雑貨工房テスト']);
+        $nonFoodApp = GozaApplication::factory()->create([
+            'festival_edition_id' => $this->edition->id,
+            'vendor_id' => $nonFoodVendor->id,
+            'application_code' => 'GZ-2026-103',
+            'status' => GozaApplicationStatus::Approved->value,
+            'food_hygiene_type' => GozaFoodHygieneType::None->value,
+        ]);
+        $nonFoodApp->lines()->create([
+            'booth_category' => 'general_goods',
+            'booth_units' => 1.0,
+            'unit_fee' => 5000,
+            'subtotal_fee' => 5000,
+        ]);
 
         $m2 = BoothFacilityMaster::create([
             'festival_edition_id' => $this->edition->id,
             'area_id' => $area->id,
-            'vendor_id' => $app->vendor_id,
+            'vendor_id' => $nonFoodVendor->id,
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
             'booth_type' => BoothType::Tent->value,
-        ]);
-        $m2->gozaBoothAssignment()->create([
-            'goza_application_id' => $app->id,
-            'booth_units' => 1.0,
         ]);
         SiteMapPlacement::create([
             'site_map_id' => $this->siteMap->id,
@@ -267,7 +269,6 @@ class GozaReportsAndDashboardTest extends TestCase
             'booth_type' => BoothType::Tent->value,
             'participation_days' => ParticipationDay::Day1->value,
         ]);
-        $day1Only->gozaBoothAssignment()->create(['goza_application_id' => $app->id, 'booth_units' => 1.0]);
         SiteMapPlacement::create([
             'site_map_id' => $this->siteMap->id,
             'booth_facility_master_id' => $day1Only->id,
@@ -284,7 +285,6 @@ class GozaReportsAndDashboardTest extends TestCase
             'booth_type' => BoothType::Tent->value,
             'participation_days' => ParticipationDay::Day2->value,
         ]);
-        $day2Only->gozaBoothAssignment()->create(['goza_application_id' => $app->id, 'booth_units' => 1.0]);
         SiteMapPlacement::create([
             'site_map_id' => $this->siteMap->id,
             'booth_facility_master_id' => $day2Only->id,
@@ -293,26 +293,26 @@ class GozaReportsAndDashboardTest extends TestCase
             'pos_y' => 100.0,
         ]);
 
-        $healthDay1 = collect(app(DownloadGozaHealthCenterPdfAction::class)->buildViewData($this->timetable, true)['foodItems'])->pluck('code')->all();
-        $healthDay2 = collect(app(DownloadGozaHealthCenterPdfAction::class)->buildViewData($day2, true)['foodItems'])->pluck('code')->all();
-        $this->assertContains('A01', $healthDay1);
-        $this->assertContains('A11', $healthDay1);
-        $this->assertNotContains('A12', $healthDay1);
-        $this->assertContains('A01', $healthDay2);
-        $this->assertContains('A12', $healthDay2);
-        $this->assertNotContains('A11', $healthDay2);
+        $healthDay1 = collect(app(DownloadGozaHealthCenterPdfAction::class)->buildViewData($this->timetable, true)['foodItems'])->pluck('code')->implode(', ');
+        $healthDay2 = collect(app(DownloadGozaHealthCenterPdfAction::class)->buildViewData($day2, true)['foodItems'])->pluck('code')->implode(', ');
+        $this->assertStringContainsString('A01', $healthDay1);
+        $this->assertStringContainsString('A11', $healthDay1);
+        $this->assertStringNotContainsString('A12', $healthDay1);
+        $this->assertStringContainsString('A01', $healthDay2);
+        $this->assertStringContainsString('A12', $healthDay2);
+        $this->assertStringNotContainsString('A11', $healthDay2);
 
-        $permitsDay1 = collect(app(DownloadGozaPermitsPdfAction::class)->buildViewData($this->timetable)['boothItems'])
-            ->map(static fn (BoothFacilityMaster $m): ?string => $m->presenter()->primaryPlacementCode())
-            ->all();
-        $permitsDay2 = collect(app(DownloadGozaPermitsPdfAction::class)->buildViewData($day2)['boothItems'])
-            ->map(static fn (BoothFacilityMaster $m): ?string => $m->presenter()->primaryPlacementCode())
-            ->all();
-        $this->assertContains('A01', $permitsDay1);
-        $this->assertContains('A11', $permitsDay1);
-        $this->assertNotContains('A12', $permitsDay1);
-        $this->assertContains('A01', $permitsDay2);
-        $this->assertContains('A12', $permitsDay2);
-        $this->assertNotContains('A11', $permitsDay2);
+        $permitsDay1 = collect(app(DownloadGozaPermitsPdfAction::class)->buildViewData($this->timetable)['permitRows'])
+            ->pluck('code')
+            ->implode(', ');
+        $permitsDay2 = collect(app(DownloadGozaPermitsPdfAction::class)->buildViewData($day2)['permitRows'])
+            ->pluck('code')
+            ->implode(', ');
+        $this->assertStringContainsString('A01', $permitsDay1);
+        $this->assertStringContainsString('A11', $permitsDay1);
+        $this->assertStringNotContainsString('A12', $permitsDay1);
+        $this->assertStringContainsString('A01', $permitsDay2);
+        $this->assertStringContainsString('A12', $permitsDay2);
+        $this->assertStringNotContainsString('A11', $permitsDay2);
     }
 }

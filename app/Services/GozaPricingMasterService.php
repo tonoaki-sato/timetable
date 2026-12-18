@@ -24,7 +24,6 @@ class GozaPricingMasterService
         return [
             'feeMasters' => $this->gozaMasterRepository->getAllFeeMasters(),
             'rentalItems' => $this->gozaMasterRepository->getAllRentalItems(),
-            'eligibleEquipments' => $this->gozaMasterRepository->getGozaRentalEligibleEquipments(),
             'pricingSettings' => $this->gozaMasterRepository->getAllPricingSettings(),
         ];
     }

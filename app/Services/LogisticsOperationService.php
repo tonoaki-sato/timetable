@@ -7,7 +7,6 @@ use App\Enums\LogisticsOperationStatus;
 use App\Enums\LogisticsOperatorType;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
-use App\Models\GozaRentalItem;
 use App\Models\LogisticsOperation;
 use App\Models\LogisticsOperationItem;
 use App\Repositories\Contracts\EquipmentRepositoryInterface;
@@ -560,13 +559,6 @@ class LogisticsOperationService
      */
     protected function buildEquipmentQuickGroups(Collection $equipments): array
     {
-        $gozaEquipmentIds = GozaRentalItem::active()
-            ->pluck('equipment_id')
-            ->filter()
-            ->map(static fn (mixed $id): int => (int) $id)
-            ->unique()
-            ->all();
-
         return [
             'warehouse' => $equipments
                 ->filter(fn (Equipment $eq): bool => $eq->type === 'committee' && $eq->storage_location_id !== null)
@@ -575,7 +567,7 @@ class LogisticsOperationService
                 ->values()
                 ->all(),
             'goza' => $equipments
-                ->filter(fn (Equipment $eq): bool => in_array($eq->id, $gozaEquipmentIds, true) || str_starts_with((string) $eq->code, 'goza_'))
+                ->filter(fn (Equipment $eq): bool => str_starts_with((string) $eq->code, 'goza_'))
                 ->pluck('id')
                 ->map(fn (mixed $id): int => (int) $id)
                 ->values()

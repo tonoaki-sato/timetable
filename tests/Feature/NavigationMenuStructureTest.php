@@ -122,13 +122,12 @@ class NavigationMenuStructureTest extends TestCase
         $this->assertStringContainsString('白地図', $sidebarHtml);
         $this->assertStringContainsString(route('timetables.goza.checkin.index', $this->timetable), $sidebarHtml);
         $this->assertStringContainsString('当日受付・巡回・事案', $sidebarHtml);
-        $this->assertStringContainsString(route('goza.equipments.summary'), $sidebarHtml);
-        $this->assertStringContainsString('備品集計・事後精算', $sidebarHtml);
+        $this->assertStringContainsString(route('goza.settlement.index'), $sidebarHtml);
+        $this->assertStringContainsString('事後精算・評価確定', $sidebarHtml);
         $this->assertStringContainsString(route('festival-editions.index'), $sidebarHtml);
 
         // タブ・コンテキストバーへ統合されたサブルートはサイドバーに重複出力されないこと
         $this->assertStringNotContainsString(route('goza.applications.import'), $sidebarHtml);
-        $this->assertStringNotContainsString(route('goza.settlement.index'), $sidebarHtml);
         $this->assertStringNotContainsString(route('goza.pricing.index'), $sidebarHtml);
         $this->assertStringNotContainsString(route('timetables.goza.setup-patrol.index', $this->timetable), $sidebarHtml);
         $this->assertStringNotContainsString(route('timetables.goza.incidents.index', $this->timetable), $sidebarHtml);
@@ -310,7 +309,6 @@ class NavigationMenuStructureTest extends TestCase
             route('timetables.goza.checkin.index', $this->timetable),
             route('timetables.goza.setup-patrol.index', $this->timetable),
             route('timetables.goza.incidents.index', $this->timetable),
-            route('goza.equipments.summary'),
             route('goza.settlement.index'),
             route('staff.print-cards'),
             route('manual.index'),

@@ -59,6 +59,30 @@ enum BoothFacilityCategory: string
     }
 
     /**
+     * ござ市出店ブース区分一覧
+     *
+     * @return list<self>
+     */
+    public static function gozaCases(): array
+    {
+        return [
+            self::GozaOutdoorCooking,
+            self::GozaCookedFood,
+            self::GozaGeneralGoods,
+        ];
+    }
+
+    /**
+     * ござ市出店ブース区分の文字列値一覧
+     *
+     * @return list<string>
+     */
+    public static function gozaValues(): array
+    {
+        return array_map(static fn (self $c): string => $c->value, self::gozaCases());
+    }
+
+    /**
      * 出店ブース区分の文字列表値一覧
      *
      * @return list<string>

@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Enums\Goza\GozaRentalItemRole;
-use App\Models\Equipment;
 use App\Models\GozaFeeMaster;
 use App\Models\GozaPricingSetting;
 use App\Models\GozaRentalItem;
@@ -53,10 +52,10 @@ class GozaPricingMasterTest extends TestCase
         $response->assertSee('タープテント用三方幕');
         $response->assertSee('ウエイト（単品）');
         $response->assertSee('250');
-        $response->assertSee('1個 = 実数 1個');
+        $response->assertSee('1個 = 実数 1');
         $response->assertSee('ウエイト（4個セット）');
         $response->assertSee('1,000');
-        $response->assertSee('1セット = 実数 4個');
+        $response->assertSee('1セット = 実数 4');
         $response->assertSee('id="modal-fee-master-form"', false);
         $response->assertSee('id="modal-rental-item-form"', false);
         $response->assertSee('id="rental_item_role"', false);
@@ -83,10 +82,8 @@ class GozaPricingMasterTest extends TestCase
 
     public function test_admin_can_revise_fees_settings_and_manage_goza_rental_items_with_item_role(): void
     {
-        // 1. ガード廃止に伴い、任意の機材を品目役割（item_role）付きで貸出品へ登録可能であること
-        $pipeTent = Equipment::where('code', 'pipe_tent_15x2')->firstOrFail();
+        // 1. 独立貸出備品マスターとして任意の品目役割（item_role）付きで貸出品へ登録可能であること
         $this->actingAs($this->admin)->post(route('goza.pricing.rentals.store'), [
-            'equipment_id' => $pipeTent->id,
             'item_role' => GozaRentalItemRole::Other->value,
             'name' => '特別テント貸出（運用許可分）',
             'unit_price' => 8000,
@@ -100,10 +97,8 @@ class GozaPricingMasterTest extends TestCase
         $this->actingAs($this->admin)->delete(route('goza.pricing.rentals.destroy', $specialTent))
             ->assertRedirect(route('goza.pricing.index'));
 
-        // 2. 同一ウエイト資機材へ1:Nで別単位（例: 2個セット）を追加登録・更新・削除できること
-        $gozaWeight = Equipment::where('code', 'goza_weight')->firstOrFail();
+        // 2. 別単位（例: 2個セット）を追加登録・更新・削除できること
         $this->actingAs($this->admin)->post(route('goza.pricing.rentals.store'), [
-            'equipment_id' => $gozaWeight->id,
             'item_role' => GozaRentalItemRole::Weight->value,
             'name' => 'ウエイト（2個セット）',
             'unit_price' => 500,
@@ -121,7 +116,6 @@ class GozaPricingMasterTest extends TestCase
         $this->assertSame(GozaRentalItemRole::Weight->value, $added->item_role);
 
         $this->actingAs($this->admin)->put(route('goza.pricing.rentals.update', $added), [
-            'equipment_id' => $gozaWeight->id,
             'item_role' => GozaRentalItemRole::Weight->value,
             'name' => 'ウエイト（2個セット改定）',
             'unit_price' => 600,
@@ -177,7 +171,6 @@ class GozaPricingMasterTest extends TestCase
         $this->assertSame($screen->id, $tarp->bundled_rental_item_id);
 
         $this->actingAs($this->admin)->put(route('goza.pricing.rentals.update', $tarp), [
-            'equipment_id' => $tarp->equipment_id,
             'item_role' => $tarp->item_role,
             'bundled_rental_item_id' => $tarp->id,
             'name' => $tarp->name,

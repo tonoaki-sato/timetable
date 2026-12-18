@@ -9,11 +9,6 @@
             <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
                 🗺️ 図面配置済 {{ $summary->placedCount }} / {{ $summary->totalMasters }}件
             </span>
-            @if($unassignedApprovedCount > 0)
-                <span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
-                    🎪 未割当の承認済申込 {{ $unassignedApprovedCount }}件
-                </span>
-            @endif
             <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200">
                 🎪 出店ブース {{ $summary->totalBooths }}件
             </span>

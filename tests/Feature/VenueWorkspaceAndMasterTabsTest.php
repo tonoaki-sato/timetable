@@ -237,10 +237,6 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
                 ['url' => route('goza.applications.index', ['festival_edition_id' => $this->edition->id]), 'label' => '申込一覧・審査'],
                 ['url' => route('goza.applications.import', ['festival_edition_id' => $this->edition->id]), 'label' => 'Web申込CSVインポート'],
             ],
-            [
-                ['url' => route('goza.equipments.summary', ['festival_edition_id' => $this->edition->id]), 'label' => '貸出備品集計・発注'],
-                ['url' => route('goza.settlement.index', ['festival_edition_id' => $this->edition->id]), 'label' => '事後精算・年度評価'],
-            ],
         ];
 
         foreach ($groups as $tabs) {

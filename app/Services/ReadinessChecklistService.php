@@ -4,7 +4,10 @@ namespace App\Services;
 
 use App\DTOs\ReadinessItemDTO;
 use App\DTOs\WorkspaceContextDTO;
+use App\Enums\SiteMapType;
+use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
+use App\Models\SiteMap;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableTask;
@@ -322,30 +325,62 @@ class ReadinessChecklistService
             );
         }
 
-        $unplacedApprovedCount = $this->gozaApplicationRepository->countUnassignedApprovedForEdition($edition->id);
+        $mastersCount = BoothFacilityMaster::query()
+            ->where('festival_edition_id', $edition->id)
+            ->count();
+
         $mastersUrl = route('booth-facility-masters.index', ['festival_edition_id' => $edition->id]);
 
-        if ($unplacedApprovedCount > 0) {
+        if ($mastersCount === 0) {
             return new ReadinessItemDTO(
                 key: 'layouts',
                 category: 'ブース・設備マスター',
                 icon: '🗂️',
-                title: 'ブース・設備コマ割当',
+                title: 'ブース・設備・白地図配置',
                 status: 'warning',
-                summary: "確定出店申込のうち {$unplacedApprovedCount}件がコマ未割当です。",
+                summary: 'この開催回次のブース・設備マスターがまだ登録されていません。',
                 actionLabel: 'マスター管理へ',
                 actionUrl: $mastersUrl,
-                issueCount: $unplacedApprovedCount,
+                issueCount: 1,
+            );
+        }
+
+        $activeMap = SiteMap::query()
+            ->where('festival_edition_id', $edition->id)
+            ->where('map_type', SiteMapType::BoothFacility->value)
+            ->orderByDesc('id')
+            ->first();
+
+        $unplacedCount = BoothFacilityMaster::query()
+            ->where('festival_edition_id', $edition->id)
+            ->whereDoesntHave('siteMapPlacements', function ($q) use ($activeMap): void {
+                if ($activeMap !== null) {
+                    $q->where('site_map_id', $activeMap->id);
+                }
+            })
+            ->count();
+
+        if ($unplacedCount > 0) {
+            return new ReadinessItemDTO(
+                key: 'layouts',
+                category: 'ブース・設備マスター',
+                icon: '🗺️',
+                title: 'ブース・設備・白地図配置',
+                status: 'warning',
+                summary: "ブース・設備 {$mastersCount}件のうち {$unplacedCount}件が白地図未配置です。",
+                actionLabel: 'マスター・図面を見る',
+                actionUrl: $mastersUrl,
+                issueCount: $unplacedCount,
             );
         }
 
         return new ReadinessItemDTO(
             key: 'layouts',
             category: 'ブース・設備マスター',
-            icon: '🗂️',
-            title: 'ブース・設備コマ割当',
+            icon: '🗺️',
+            title: 'ブース・設備・白地図配置',
             status: 'ok',
-            summary: '確定出店申込のコマ割当が完了しています。',
+            summary: "ブース・設備 {$mastersCount}件の白地図配置が完了しています。",
             actionLabel: 'マスター・図面を見る',
             actionUrl: $mastersUrl,
             issueCount: 0,

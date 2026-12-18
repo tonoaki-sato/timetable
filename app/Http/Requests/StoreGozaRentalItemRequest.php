@@ -21,7 +21,6 @@ class StoreGozaRentalItemRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'equipment_id' => ['required', 'integer', Rule::exists('equipments', 'id')],
             'bundled_rental_item_id' => ['nullable', 'integer', Rule::exists('goza_rental_items', 'id')],
             'item_role' => ['required', Rule::enum(GozaRentalItemRole::class)],
             'name' => ['required', 'string', 'max:100'],
@@ -48,20 +47,9 @@ class StoreGozaRentalItemRequest extends FormRequest
     /**
      * @return array<string, string>
      */
-    public function messages(): array
-    {
-        return [
-            'equipment_id.exists' => '選択した資機材が存在しません。',
-        ];
-    }
-
-    /**
-     * @return array<string, string>
-     */
     public function attributes(): array
     {
         return [
-            'equipment_id' => '紐づく資機材マスター',
             'bundled_rental_item_id' => '基本セット付属貸出品',
             'item_role' => 'ござ市品目役割',
             'name' => '貸出品表示名',

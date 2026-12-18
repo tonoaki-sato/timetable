@@ -50,9 +50,7 @@ class ExportRentalOrderCsvAction
                 '区分',
                 '品目・項目名',
                 '規格・寸法',
-                '運営分数量',
-                'ござ市分数量',
-                '合計数量',
+                '数量',
                 '単位',
                 '適用単価(税抜)',
                 '金額(税抜)',
@@ -65,8 +63,6 @@ class ExportRentalOrderCsvAction
                     CsvSanitizer::sanitizeForExport($line->name),
                     CsvSanitizer::sanitizeForExport((string) ($line->equipment?->specification ?? '')),
                     (int) $line->quantity,
-                    (int) $line->goza_quantity,
-                    $line->total_quantity,
                     CsvSanitizer::sanitizeForExport($line->unit),
                     (int) $line->unit_price,
                     $line->subtotal,
@@ -80,8 +76,6 @@ class ExportRentalOrderCsvAction
                     CsvSanitizer::sanitizeForExport($line->name),
                     '',
                     (int) $line->quantity,
-                    0,
-                    $line->total_quantity,
                     CsvSanitizer::sanitizeForExport($line->unit),
                     (int) $line->unit_price,
                     $line->subtotal,
@@ -89,11 +83,11 @@ class ExportRentalOrderCsvAction
                 ]);
             }
 
-            fputcsv($handle, ['集計', '資機材 税抜小計', '', '', '', '', '', '', $totals->equipmentSubtotal, '']);
-            fputcsv($handle, ['集計', '諸経費・値引き 税抜小計', '', '', '', '', '', '', $totals->expenseSubtotal, '']);
-            fputcsv($handle, ['集計', '税抜合計', '', '', '', '', '', '', $totals->subtotalExclTax, '']);
-            fputcsv($handle, ['集計', sprintf('消費税 (%.1f%%)', $totals->taxRate), '', '', '', '', '', '', $totals->taxAmount, '円未満切り捨て']);
-            fputcsv($handle, ['集計', '税込合計', '', '', '', '', '', '', $totals->totalInclTax, '']);
+            fputcsv($handle, ['集計', '資機材 税抜小計', '', '', '', '', $totals->equipmentSubtotal, '']);
+            fputcsv($handle, ['集計', '諸経費・値引き 税抜小計', '', '', '', '', $totals->expenseSubtotal, '']);
+            fputcsv($handle, ['集計', '税抜合計', '', '', '', '', $totals->subtotalExclTax, '']);
+            fputcsv($handle, ['集計', sprintf('消費税 (%.1f%%)', $totals->taxRate), '', '', '', '', $totals->taxAmount, '円未満切り捨て']);
+            fputcsv($handle, ['集計', '税込合計', '', '', '', '', $totals->totalInclTax, '']);
 
             fclose($handle);
         }, 200, $headers);

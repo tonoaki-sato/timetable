@@ -130,7 +130,7 @@ class GozaWebCsvImportTest extends TestCase
         $this->assertSame(1, GozaApplication::where('festival_edition_id', $this->edition->id)->where('external_csv_id', '9001')->count());
 
         // 9002 は加盟店 2区画 (2,000 + 4,500 = 6,500) + タープ 5,000 + 机 2,000 = 13,500 円（非調理のため三方幕自動付属なし）
-        $app9002 = GozaApplication::with(['lines', 'equipments.rentalItem.equipment'])->where('external_csv_id', '9002')->firstOrFail();
+        $app9002 = GozaApplication::with(['lines', 'equipments.rentalItem'])->where('external_csv_id', '9002')->firstOrFail();
         $this->assertSame($existingVendor->id, $app9002->vendor_id);
         $this->assertSame(GozaApplicationSource::ExternalWeb->value, $app9002->source);
         $this->assertSame(GozaMemberType::Member->value, $app9002->member_type);
@@ -144,7 +144,7 @@ class GozaWebCsvImportTest extends TestCase
         $this->assertSame(GozaApplicationStatus::TestExcluded->value, $app9003->status);
 
         // 9004 は外部手動・food_onsite_cooking・electricity_only・ウエイト4個セット1組(1,000円)・三方幕セット1枚(0円)
-        $app9004 = GozaApplication::with(['lines', 'equipments.rentalItem.equipment'])->where('external_csv_id', '9004')->firstOrFail();
+        $app9004 = GozaApplication::with(['lines', 'equipments.rentalItem'])->where('external_csv_id', '9004')->firstOrFail();
         $this->assertSame(GozaApplicationSource::ExternalManual->value, $app9004->source);
         $this->assertSame(GozaBoothCategory::FoodOnsiteCooking->value, $app9004->lines->first()?->booth_category);
         $this->assertSame(GozaFireUsageType::ElectricityOnly->value, $app9004->fire_usage_type);
@@ -221,7 +221,7 @@ class GozaWebCsvImportTest extends TestCase
             ],
         ])->assertRedirect();
 
-        $app9101 = GozaApplication::with('equipments.rentalItem.equipment')->where('external_csv_id', '9101')->firstOrFail();
+        $app9101 = GozaApplication::with('equipments.rentalItem')->where('external_csv_id', '9101')->firstOrFail();
         $this->assertSame(8000, $app9101->rental_fee_subtotal);
         $this->assertSame(10000, $app9101->total_fee);
         $weightLine9101 = $app9101->equipments->firstWhere('goza_rental_item_id', $weightSingle->id);

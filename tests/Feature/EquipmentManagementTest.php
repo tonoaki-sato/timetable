@@ -805,15 +805,14 @@ class EquipmentManagementTest extends TestCase
             ->assertSessionHasErrors('equipment');
         $this->assertDatabaseHas('equipments', ['id' => $layoutEq->id]);
 
-        // 3. ござ市貸出備品マスタ（goza_rental_items）で参照中
-        $gozaEq = Equipment::factory()->committee()->create([
-            'name' => 'ござ市紐付き資材',
+        // 3. ござ市貸出品マスタ（goza_rental_items）とは分離されているため、存在しても削除がブロックされないこと
+        GozaRentalItem::factory()->create();
+        $independentEq = Equipment::factory()->committee()->create([
+            'name' => '独立削除可能資材',
         ]);
-        GozaRentalItem::factory()->create(['equipment_id' => $gozaEq->id]);
-
-        $this->delete(route('equipments.destroy', $gozaEq))
-            ->assertSessionHasErrors('equipment');
-        $this->assertDatabaseHas('equipments', ['id' => $gozaEq->id]);
+        $this->delete(route('equipments.destroy', $independentEq))
+            ->assertRedirect(route('equipments.index'));
+        $this->assertDatabaseMissing('equipments', ['id' => $independentEq->id]);
 
         // 4. 開催年次別の数量・在庫データ（festival_edition_equipments）で参照中
         $editionEq = Equipment::factory()->committee()->create([

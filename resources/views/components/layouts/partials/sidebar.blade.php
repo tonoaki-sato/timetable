@@ -128,10 +128,10 @@
                     </a>
                 @endif
 
-                <a href="{{ route('goza.equipments.summary', $editionQuery) }}" title="備品集計・事後精算"
+                <a href="{{ route('goza.settlement.index', $editionQuery) }}" title="事後精算・評価確定"
                     class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isGozaSummaryGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                    <span class="text-base shrink-0">🧮</span>
-                    <span class="sidebar-label truncate">備品集計・事後精算</span>
+                    <span class="text-base shrink-0">📊</span>
+                    <span class="sidebar-label truncate">事後精算・評価確定</span>
                 </a>
             </div>
         </div>

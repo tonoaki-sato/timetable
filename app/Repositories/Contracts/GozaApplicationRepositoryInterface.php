@@ -13,6 +13,13 @@ interface GozaApplicationRepositoryInterface
     public function paginate(GozaApplicationFilterDTO $filter): LengthAwarePaginator;
 
     /**
+     * 絞り込み条件・ソート順を反映した PDF 出力用全件取得
+     *
+     * @return Collection<int, GozaApplication>
+     */
+    public function getForPdfExport(GozaApplicationFilterDTO $filter): Collection;
+
+    /**
      * グローバル検索用のクイック検索
      *
      * @return Collection<int, GozaApplication>
@@ -46,16 +53,4 @@ interface GozaApplicationRepositoryInterface
     public function update(GozaApplication $application, array $data): GozaApplication;
 
     public function delete(GozaApplication $application): bool;
-
-    /**
-     * 指定開催回の承認済み申込一覧（セレクト表示・割当用）を取得
-     *
-     * @return Collection<int, GozaApplication>
-     */
-    public function getApprovedForEditionForSelect(int $festivalEditionId): Collection;
-
-    /**
-     * 指定開催回でまだブース・設備マスターに割り当てられていない承認済み申込件数を取得
-     */
-    public function countUnassignedApprovedForEdition(int $festivalEditionId): int;
 }

@@ -23,8 +23,6 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
         'area',
         'vendor',
         'festivalEdition',
-        'gozaBoothAssignment.gozaApplication.vendor',
-        'gozaBoothAssignment.gozaApplication.equipments.rentalItem.equipment',
         'equipments.equipment',
     ];
 

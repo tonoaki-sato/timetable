@@ -23,7 +23,6 @@ class BulkSaveRentalOrderLinesRequest extends FormRequest
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.id' => ['required', 'integer', 'exists:rental_order_lines,id'],
             'lines.*.quantity' => ['required', 'integer', 'min:0', 'max:100000'],
-            'lines.*.goza_quantity' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'lines.*.unit_price' => ['required', 'integer', 'min:0', 'max:99999999'],
             'lines.*.notes' => ['nullable', 'string', 'max:255'],
         ];
@@ -37,8 +36,7 @@ class BulkSaveRentalOrderLinesRequest extends FormRequest
         return [
             'festival_edition_id' => '開催回次',
             'lines' => '資機材明細',
-            'lines.*.quantity' => '運営分数量',
-            'lines.*.goza_quantity' => 'ござ市分数量',
+            'lines.*.quantity' => '数量',
             'lines.*.unit_price' => '適用単価（税抜）',
             'lines.*.notes' => '備考',
         ];

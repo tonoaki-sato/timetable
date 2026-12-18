@@ -14,6 +14,5 @@ readonly class RentalOrderTotalsDTO
         public int $orderedEquipmentItemCount,
         public int $totalEquipmentQuantity,
         public int $expenseLineCount,
-        public int $gozaRentalCostEstimate,
     ) {}
 }

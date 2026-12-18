@@ -3,7 +3,6 @@
 namespace Database\Factories;
 
 use App\Enums\Goza\GozaRentalItemRole;
-use App\Models\Equipment;
 use App\Models\GozaRentalItem;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -20,7 +19,6 @@ class GozaRentalItemFactory extends Factory
     public function definition(): array
     {
         return [
-            'equipment_id' => Equipment::factory(),
             'item_role' => GozaRentalItemRole::Other->value,
             'name' => 'ウエイト',
             'unit_price' => 500,

@@ -20,7 +20,6 @@ class RentalOrderService
     public function __construct(
         protected RentalOrderRepositoryInterface $rentalOrderRepository,
         protected EquipmentRepositoryInterface $equipmentRepository,
-        protected GozaEquipmentAggregationService $gozaAggregationService,
     ) {}
 
     /**
@@ -53,38 +52,6 @@ class RentalOrderService
             ->reject(static fn (Equipment $eq): bool => in_array($eq->id, $registeredEquipmentIds, true))
             ->values();
 
-        $gozaAggregated = $this->gozaAggregationService->aggregateForEdition($edition);
-        $gozaReferenceMap = [];
-        foreach ($gozaAggregated['rental_items'] as $item) {
-            $eqId = (int) $item['equipment_id'];
-            $qty = (int) $item['total_physical_qty'];
-            if ($qty <= 0) {
-                continue;
-            }
-            $gozaReferenceMap[$eqId] = [
-                'equipment_id' => $eqId,
-                'name' => (string) $item['name'],
-                'unit' => (string) ($item['stock_unit'] ?? '個'),
-                'qty' => $qty,
-                'fee' => (int) $item['total_fee'],
-            ];
-        }
-
-        $gozaPendingSyncCount = 0;
-        $linesByEquipId = $equipmentLines->whereNotNull('equipment_id')->keyBy('equipment_id');
-        foreach ($gozaReferenceMap as $eqId => $ref) {
-            /** @var RentalOrderLine|null $line */
-            $line = $linesByEquipId->get($eqId);
-            if ($line === null || (int) $line->goza_quantity !== (int) $ref['qty']) {
-                $gozaPendingSyncCount++;
-            }
-        }
-        foreach ($linesByEquipId as $eqId => $line) {
-            if (! isset($gozaReferenceMap[$eqId]) && (int) $line->goza_quantity > 0) {
-                $gozaPendingSyncCount++;
-            }
-        }
-
         $priceDriftCount = $equipmentLines
             ->filter(static fn (RentalOrderLine $line): bool => $line->hasMasterPriceDrift())
             ->count();
@@ -98,10 +65,6 @@ class RentalOrderService
             'rentalEquipments' => $rentalEquipments,
             'availableEquipments' => $availableEquipments,
             'missingMasterCount' => $availableEquipments->count(),
-            'gozaReferenceMap' => $gozaReferenceMap,
-            'gozaTotalQty' => (int) ($gozaAggregated['summary']['rental_total_physical_qty'] ?? 0),
-            'gozaApprovedAppCount' => (int) ($gozaAggregated['summary']['approved_application_count'] ?? 0),
-            'gozaPendingSyncCount' => $gozaPendingSyncCount,
             'priceDriftCount' => $priceDriftCount,
             'sourceEditions' => $this->rentalOrderRepository->getCloneSourceEditions($edition->id),
         ];
@@ -129,9 +92,6 @@ class RentalOrderService
             ->filter(static fn (RentalOrderLine $line): bool => $line->total_quantity > 0)
             ->count();
         $totalEquipmentQuantity = (int) $equipmentLines->sum(static fn (RentalOrderLine $line): int => $line->total_quantity);
-        $gozaRentalCostEstimate = (int) $equipmentLines->sum(
-            static fn (RentalOrderLine $line): int => (int) $line->goza_quantity * (int) $line->unit_price
-        );
 
         return new RentalOrderTotalsDTO(
             equipmentSubtotal: $equipmentSubtotal,
@@ -143,7 +103,6 @@ class RentalOrderService
             orderedEquipmentItemCount: $orderedEquipmentItemCount,
             totalEquipmentQuantity: $totalEquipmentQuantity,
             expenseLineCount: $expenseLines->count(),
-            gozaRentalCostEstimate: $gozaRentalCostEstimate,
         );
     }
 
@@ -199,7 +158,6 @@ class RentalOrderService
                     'name' => $eq->name,
                     'unit' => $eq->unit ?: '個',
                     'quantity' => 0,
-                    'goza_quantity' => 0,
                     'unit_price' => (int) ($eq->latestRentalPrice?->unit_price ?? 0),
                     'notes' => null,
                     'display_order' => $maxOrder,
@@ -232,7 +190,6 @@ class RentalOrderService
             $unitPrice = isset($validated['unit_price']) && $validated['unit_price'] !== null && $validated['unit_price'] !== ''
                 ? (int) $validated['unit_price']
                 : null;
-            $gozaQuantity = 0;
 
             if ($lineType === RentalLineType::Equipment) {
                 $rawEquipId = isset($validated['equipment_id']) && $validated['equipment_id'] !== ''
@@ -270,7 +227,6 @@ class RentalOrderService
                 }
 
                 $unitPrice = max(0, $unitPrice);
-                $gozaQuantity = max(0, (int) ($validated['goza_quantity'] ?? 0));
             } elseif ($lineType === RentalLineType::Expense) {
                 $unitPrice = abs((int) ($unitPrice ?? 0));
             } else {
@@ -290,7 +246,6 @@ class RentalOrderService
                 'name' => $name,
                 'unit' => $unit,
                 'quantity' => max(0, (int) ($validated['quantity'] ?? 0)),
-                'goza_quantity' => $gozaQuantity,
                 'unit_price' => $unitPrice,
                 'notes' => isset($validated['notes']) && trim((string) $validated['notes']) !== ''
                     ? trim((string) $validated['notes'])
@@ -328,16 +283,11 @@ class RentalOrderService
                 RentalLineType::Discount => -abs($rawPrice),
             };
 
-            $gozaQty = $lineType === RentalLineType::Equipment
-                ? max(0, (int) ($validated['goza_quantity'] ?? $line->goza_quantity))
-                : 0;
-
             $this->rentalOrderRepository->updateLine($line, [
                 'line_type' => $lineType->value,
                 'name' => trim((string) $validated['name']),
                 'unit' => trim((string) $validated['unit']),
                 'quantity' => max(0, (int) $validated['quantity']),
-                'goza_quantity' => $gozaQty,
                 'unit_price' => $unitPrice,
                 'notes' => isset($validated['notes']) && trim((string) $validated['notes']) !== ''
                     ? trim((string) $validated['notes'])
@@ -395,7 +345,6 @@ class RentalOrderService
 
                 $this->rentalOrderRepository->updateLine($line, [
                     'quantity' => max(0, (int) ($row['quantity'] ?? 0)),
-                    'goza_quantity' => max(0, (int) ($row['goza_quantity'] ?? $line->goza_quantity)),
                     'unit_price' => max(0, (int) ($row['unit_price'] ?? 0)),
                     'notes' => isset($row['notes']) && trim((string) $row['notes']) !== ''
                         ? trim((string) $row['notes'])
@@ -409,79 +358,6 @@ class RentalOrderService
             }
 
             return $updatedCount;
-        });
-    }
-
-    /**
-     * ござ市確定集計のレンタル必要数量を goza_quantity へ非破壊同期
-     *
-     * @return array{updated: int, created: int}
-     */
-    public function syncGozaQuantities(FestivalEdition $edition, ?int $userId = null): array
-    {
-        $aggregated = $this->gozaAggregationService->aggregateForEdition($edition);
-        $neededByEquipmentId = [];
-        foreach ($aggregated['rental_items'] as $item) {
-            $eqId = (int) $item['equipment_id'];
-            $neededByEquipmentId[$eqId] = max(0, (int) $item['total_physical_qty']);
-        }
-
-        return DB::transaction(function () use ($edition, $neededByEquipmentId, $userId): array {
-            $order = $this->rentalOrderRepository->firstOrCreateForEdition($edition, $userId);
-            $existingLines = $order->lines()
-                ->where('line_type', RentalLineType::Equipment->value)
-                ->whereNotNull('equipment_id')
-                ->get()
-                ->keyBy('equipment_id');
-
-            $updated = 0;
-            $created = 0;
-
-            foreach ($existingLines as $eqId => $line) {
-                $newGozaQty = $neededByEquipmentId[(int) $eqId] ?? 0;
-                if ((int) $line->goza_quantity !== $newGozaQty) {
-                    $this->rentalOrderRepository->updateLine($line, [
-                        'goza_quantity' => $newGozaQty,
-                    ]);
-                    $updated++;
-                }
-            }
-
-            $maxOrder = $this->rentalOrderRepository->getMaxLineDisplayOrder($order, RentalLineType::Equipment->value);
-            foreach ($neededByEquipmentId as $eqId => $qty) {
-                if ($qty <= 0 || $existingLines->has($eqId)) {
-                    continue;
-                }
-
-                /** @var Equipment|null $equipment */
-                $equipment = Equipment::with('latestRentalPrice')->find($eqId);
-                if ($equipment === null || $equipment->type !== EquipmentType::Rental->value) {
-                    continue;
-                }
-
-                $maxOrder += 10;
-                $this->rentalOrderRepository->createLine($order, [
-                    'line_type' => RentalLineType::Equipment->value,
-                    'equipment_id' => $equipment->id,
-                    'name' => $equipment->name,
-                    'unit' => $equipment->unit ?: '個',
-                    'quantity' => 0,
-                    'goza_quantity' => $qty,
-                    'unit_price' => (int) ($equipment->latestRentalPrice?->unit_price ?? 0),
-                    'notes' => 'ござ市確定需要より自動追加',
-                    'display_order' => $maxOrder,
-                ]);
-                $created++;
-            }
-
-            if ($updated > 0 || $created > 0) {
-                $this->rentalOrderRepository->updateOrder($order, ['updated_by' => $userId]);
-            }
-
-            return [
-                'updated' => $updated,
-                'created' => $created,
-            ];
         });
     }
 

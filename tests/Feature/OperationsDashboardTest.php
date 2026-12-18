@@ -253,10 +253,6 @@ class OperationsDashboardTest extends TestCase
             'category' => BoothFacilityCategory::GozaGeneralGoods->value,
             'vendor_id' => $vendor->id,
         ]);
-        $master->gozaBoothAssignment()->create([
-            'goza_application_id' => $app->id,
-            'booth_units' => 1.0,
-        ]);
 
         // 空検索でもおすすめ画面ショートカットを返す
         $emptyRes = $this->actingAs($admin)->getJson(route('search.quick'));

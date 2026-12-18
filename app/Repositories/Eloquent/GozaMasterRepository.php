@@ -2,7 +2,6 @@
 
 namespace App\Repositories\Eloquent;
 
-use App\Models\Equipment;
 use App\Models\GozaFeeMaster;
 use App\Models\GozaPricingSetting;
 use App\Models\GozaRentalItem;
@@ -32,17 +31,8 @@ class GozaMasterRepository implements GozaMasterRepositoryInterface
     public function getAllRentalItems(): Collection
     {
         return GozaRentalItem::query()
-            ->with(['equipment.storageLocation', 'bundledRentalItem.equipment'])
+            ->with(['bundledRentalItem'])
             ->withCount('applicationEquipments')
-            ->ordered()
-            ->get();
-    }
-
-    #[Override]
-    public function getGozaRentalEligibleEquipments(): Collection
-    {
-        return Equipment::query()
-            ->with(['storageLocation', 'ownerStaff'])
             ->ordered()
             ->get();
     }
@@ -50,7 +40,7 @@ class GozaMasterRepository implements GozaMasterRepositoryInterface
     #[Override]
     public function createRentalItem(array $data): GozaRentalItem
     {
-        return GozaRentalItem::create($data)->load(['equipment.storageLocation', 'bundledRentalItem.equipment']);
+        return GozaRentalItem::create($data)->load(['bundledRentalItem']);
     }
 
     #[Override]
@@ -58,7 +48,7 @@ class GozaMasterRepository implements GozaMasterRepositoryInterface
     {
         $rentalItem->update($data);
 
-        return $rentalItem->fresh(['equipment.storageLocation', 'bundledRentalItem.equipment']);
+        return $rentalItem->fresh(['bundledRentalItem']);
     }
 
     #[Override]

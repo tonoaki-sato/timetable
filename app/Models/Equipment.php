@@ -191,14 +191,6 @@ class Equipment extends Model
     }
 
     /**
-     * ござ市貸出品マスターとのリレーション (1:N)
-     */
-    public function gozaRentalItems(): HasMany
-    {
-        return $this->hasMany(GozaRentalItem::class, 'equipment_id')->ordered();
-    }
-
-    /**
      * レンタル参考単価・改定履歴とのリレーション（改定日降順）
      */
     public function rentalPrices(): HasMany

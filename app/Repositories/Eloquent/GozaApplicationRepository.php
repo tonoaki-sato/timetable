@@ -19,13 +19,29 @@ class GozaApplicationRepository implements GozaApplicationRepositoryInterface
     #[Override]
     public function paginate(GozaApplicationFilterDTO $filter): LengthAwarePaginator
     {
+        return $this->buildFilteredQuery($filter)
+            ->paginate($filter->perPage)
+            ->withQueryString();
+    }
+
+    #[Override]
+    public function getForPdfExport(GozaApplicationFilterDTO $filter): Collection
+    {
+        return $this->buildFilteredQuery($filter)->get();
+    }
+
+    /**
+     * @return Builder<GozaApplication>
+     */
+    protected function buildFilteredQuery(GozaApplicationFilterDTO $filter): Builder
+    {
         $query = GozaApplication::query()
             ->with([
                 'festivalEdition',
                 'vendor.evaluations.festivalEdition',
                 'vendor.relations.relatedVendor',
                 'lines',
-                'equipments.rentalItem.equipment',
+                'equipments.rentalItem',
             ])
             ->when($filter->festivalEditionId, fn (Builder $q) => $q->where('festival_edition_id', $filter->festivalEditionId))
             ->when($filter->source, fn (Builder $q) => $q->where('source', $filter->source))
@@ -60,9 +76,7 @@ class GozaApplicationRepository implements GozaApplicationRepositoryInterface
         );
 
         return $query->orderBy($resolved['sort'], $resolved['direction'])
-            ->orderByDesc('id')
-            ->paginate($filter->perPage)
-            ->withQueryString();
+            ->orderByDesc('id');
     }
 
     #[Override]
@@ -110,7 +124,7 @@ class GozaApplicationRepository implements GozaApplicationRepositoryInterface
             'vendor.evaluations.festivalEdition',
             'vendor.relations.relatedVendor',
             'lines',
-            'equipments.rentalItem.equipment',
+            'equipments.rentalItem',
         ])->find($id);
     }
 
@@ -161,7 +175,7 @@ class GozaApplicationRepository implements GozaApplicationRepositoryInterface
             'vendor.evaluations.festivalEdition',
             'vendor.relations.relatedVendor',
             'lines',
-            'equipments.rentalItem.equipment',
+            'equipments.rentalItem',
         ]);
     }
 
@@ -191,30 +205,5 @@ class GozaApplicationRepository implements GozaApplicationRepositoryInterface
             ->orderByDesc('id')
             ->limit($limit)
             ->get();
-    }
-
-    #[Override]
-    public function getApprovedForEditionForSelect(int $festivalEditionId): Collection
-    {
-        return GozaApplication::query()
-            ->with(['vendor', 'equipments.rentalItem.equipment'])
-            ->where('festival_edition_id', $festivalEditionId)
-            ->where('status', GozaApplicationStatus::Approved->value)
-            ->orderBy('application_code')
-            ->get();
-    }
-
-    #[Override]
-    public function countUnassignedApprovedForEdition(int $festivalEditionId): int
-    {
-        return GozaApplication::query()
-            ->where('festival_edition_id', $festivalEditionId)
-            ->where('status', GozaApplicationStatus::Approved->value)
-            ->whereDoesntHave('boothAssignments', function (Builder $q) use ($festivalEditionId): void {
-                $q->whereHas('boothFacilityMaster', function (Builder $mq) use ($festivalEditionId): void {
-                    $mq->where('festival_edition_id', $festivalEditionId);
-                });
-            })
-            ->count();
     }
 }

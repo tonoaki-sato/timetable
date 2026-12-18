@@ -60,31 +60,17 @@ export function renderHygieneCirclesAndCheck(ctx) {
     }
 
     const outOfRange = [];
-    const missingScreen = [];
 
     outdoorCookBooths.forEach((b) => {
         const bx = parseFloat(b.pos_x) + parseFloat(b.width) / 2;
         const by = parseFloat(b.pos_y) + parseFloat(b.height) / 2;
-        const gozaApp = b.booth_facility_master?.goza_application || null;
-        const hasHandwashException = Boolean(gozaApp?.has_in_store_handwash);
 
-        if (!hasHandwashException) {
-            const covered = waterSupplies.some((ws) => {
-                const wx = parseFloat(ws.pos_x) + parseFloat(ws.width) / 2;
-                const wy = parseFloat(ws.pos_y) + parseFloat(ws.height) / 2;
-                return Math.hypot(bx - wx, by - wy) <= hygieneRadius;
-            });
-            if (!covered) outOfRange.push(b);
-        }
-
-        if (gozaApp && gozaApp.needs_three_side_screen && !gozaApp.brings_own_screen) {
-            const rentedScreen = (gozaApp.equipments || []).some((eq) => {
-                return Number(eq.requested_qty) > 0 && eq.rental_item?.item_role === 'screen';
-            });
-            if (!rentedScreen) {
-                missingScreen.push(b);
-            }
-        }
+        const covered = waterSupplies.some((ws) => {
+            const wx = parseFloat(ws.pos_x) + parseFloat(ws.width) / 2;
+            const wy = parseFloat(ws.pos_y) + parseFloat(ws.height) / 2;
+            return Math.hypot(bx - wx, by - wy) <= hygieneRadius;
+        });
+        if (!covered) outOfRange.push(b);
     });
 
     if (ctx.state.showHygiene) {
@@ -112,13 +98,13 @@ export function renderHygieneCirclesAndCheck(ctx) {
     const { hygieneStatusPill, hygieneAlertsList } = ctx.dom;
     if (hygieneStatusPill && hygieneAlertsList) {
         hygieneAlertsList.replaceChildren();
-        const totalIssues = outOfRange.length + missingScreen.length;
+        const totalIssues = outOfRange.length;
         if (totalIssues === 0) {
             hygieneStatusPill.textContent = `OK (${outdoorCookBooths.length}件)`;
             hygieneStatusPill.className = 'px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono text-[10px]';
             const okEl = document.createElement('div');
             okEl.className = 'text-emerald-700 font-bold';
-            okEl.textContent = '✓ 配置済みの屋外調理ブースはすべて20m圏内・三方幕条件を満たしています';
+            okEl.textContent = '✓ 配置済みの屋外調理ブースはすべて20m圏内です';
             hygieneAlertsList.appendChild(okEl);
         } else {
             hygieneStatusPill.textContent = `要確認 ${totalIssues}件`;
@@ -127,12 +113,6 @@ export function renderHygieneCirclesAndCheck(ctx) {
                 const item = document.createElement('div');
                 item.className = 'text-red-700 truncate';
                 item.textContent = `• [20m圏外] ${b.display_text || '無題'} (X:${Math.round(b.pos_x)}, Y:${Math.round(b.pos_y)})`;
-                hygieneAlertsList.appendChild(item);
-            });
-            missingScreen.forEach((b) => {
-                const item = document.createElement('div');
-                item.className = 'text-amber-700 truncate';
-                item.textContent = `• [三方幕不足] ${b.display_text || '無題'}`;
                 hygieneAlertsList.appendChild(item);
             });
         }

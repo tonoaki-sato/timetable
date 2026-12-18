@@ -37,19 +37,6 @@
             </x-slot:actions>
         </x-page-header>
 
-        @php
-            $tabEditionQuery = isset($selectedEdition) && $selectedEdition
-                ? ['festival_edition_id' => $selectedEdition->id]
-                : (request('festival_edition_id') ? ['festival_edition_id' => request('festival_edition_id')] : []);
-        @endphp
-        <x-section-tabs
-            label="ござ市備品・精算セクション"
-            active="settlement"
-            :tabs="[
-                ['key' => 'equipments-summary', 'label' => '貸出備品集計・発注', 'icon' => '🧮', 'url' => route('goza.equipments.summary', $tabEditionQuery)],
-                ['key' => 'settlement', 'label' => '事後精算・年度評価', 'icon' => '💹', 'url' => route('goza.settlement.index', $tabEditionQuery)],
-            ]" />
-
         <div class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 shadow-2xs text-[11px] text-slate-600">
             ※ 上部グローバルバーで選択中の開催回次を集計中 ／ ○良好・●普通・★要注意の評価はそのまま次回募集時の審査リストへ引き継がれます
         </div>

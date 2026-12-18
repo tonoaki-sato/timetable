@@ -63,18 +63,6 @@ return new class extends Migration
             $table->unique(['booth_facility_master_id', 'equipment_id'], 'bfm_equipments_master_equip_unique');
             $table->index('equipment_id');
         });
-
-        // 4. ござ市コマ割当（従: ブース枠とござ市申込の紐づけ・占有区画数）
-        Schema::create('goza_booth_assignments', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('booth_facility_master_id')->constrained('booth_facility_masters')->cascadeOnDelete()->unique();
-            $table->foreignId('goza_application_id')->constrained('goza_applications')->cascadeOnDelete();
-            $table->decimal('booth_units', 4, 1)->default(1.0)->comment('当該コマ占有区画数');
-            $table->dateTime('created_at')->nullable();
-            $table->dateTime('updated_at')->nullable();
-
-            $table->index('goza_application_id');
-        });
     }
 
     /**
@@ -82,7 +70,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('goza_booth_assignments');
         Schema::dropIfExists('booth_facility_master_equipments');
         Schema::dropIfExists('booth_facility_masters');
         Schema::dropIfExists('areas');

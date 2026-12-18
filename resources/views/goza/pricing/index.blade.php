@@ -105,9 +105,9 @@
                 <thead class="bg-slate-50/70 text-slate-600 font-semibold border-b border-slate-200">
                     <tr>
                         <th class="px-4 py-2.5">貸出品名</th>
-                        <th class="px-4 py-2.5">紐づく資機材 / 調達区分</th>
+                        <th class="px-4 py-2.5">品目役割</th>
                         <th class="px-4 py-2.5 text-right">単価（2日分込み）</th>
-                        <th class="px-4 py-2.5">貸出単位 / 在庫換算</th>
+                        <th class="px-4 py-2.5">貸出単位 / 実数換算</th>
                         <th class="px-4 py-2.5">状態 / 最終改定</th>
                         <th class="px-4 py-2.5 text-right">操作</th>
                     </tr>
@@ -116,7 +116,6 @@
                     @forelse($rentalItems as $rentalItem)
                         @php
                             $rentalPayload = json_encode(\App\Presenters\GozaPricingPresenter::rentalItemPayload($rentalItem), JSON_UNESCAPED_UNICODE);
-                            $eq = $rentalItem->equipment;
                         @endphp
                         <tr class="hover:bg-slate-50/60 transition">
                             <td class="px-4 py-3">
@@ -131,25 +130,16 @@
                                 @endif
                             </td>
                             <td class="px-4 py-3">
-                                <div class="font-medium text-slate-800">{{ $eq?->name ?? '—' }}</div>
-                                <div class="flex items-center space-x-1.5 mt-1">
-                                    @if($eq)
-                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold border {{ $eq->type_enum->badgeClasses() }}">
-                                            {{ $eq->type_enum->icon() }} {{ $eq->type_enum->shortLabel() }}
-                                        </span>
-                                        @if($eq->isRental())
-                                            <span class="text-[10px] text-sky-700">確定後発注</span>
-                                        @else
-                                            <span class="text-[10px] font-mono text-slate-600">単位: {{ $eq->unit }}</span>
-                                        @endif
-                                    @endif
-                                </div>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border bg-slate-100 text-slate-700 border-slate-200">
+                                    {{ $rentalItem->item_role_enum->shortLabel() }}
+                                </span>
+                                <div class="text-[10px] text-slate-500 mt-0.5">{{ $rentalItem->item_role_enum->label() }}</div>
                             </td>
                             <td class="px-4 py-3 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
                                 {{ number_format($rentalItem->unit_price) }} 円 / {{ $rentalItem->unit_label }}
                             </td>
                             <td class="px-4 py-3 font-mono text-slate-700 whitespace-nowrap">
-                                1{{ $rentalItem->unit_label }} = 実数 {{ $rentalItem->unit_pack_size }}{{ $eq?->unit ?? '個' }}
+                                1{{ $rentalItem->unit_label }} = 実数 {{ $rentalItem->unit_pack_size }}
                             </td>
                             <td class="px-4 py-3 whitespace-nowrap">
                                 @if($rentalItem->is_active)
@@ -309,18 +299,6 @@
                     <button type="button" class="btn-close-modal text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
                 </div>
                 <div class="p-5 space-y-3.5 text-xs">
-                    <div>
-                        <label for="rental_equipment_id" class="block font-bold text-slate-700 mb-1">紐づく資機材マスター <span class="text-red-500">*</span></label>
-                        <select id="rental_equipment_id" name="equipment_id" required
-                            class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900">
-                            <option value="">資機材を選択してください</option>
-                            @foreach($eligibleEquipments as $eq)
-                                <option value="{{ $eq->id }}">
-                                    {{ $eq->type_enum->shortLabel() }} | {{ $eq->name }}@if($eq->specification)（{{ $eq->specification }}）@endif
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
                     <div>
                         <label for="rental_item_role" class="block font-bold text-slate-700 mb-1">ござ市品目役割 <span class="text-red-500">*</span></label>
                         <select id="rental_item_role" name="item_role" required

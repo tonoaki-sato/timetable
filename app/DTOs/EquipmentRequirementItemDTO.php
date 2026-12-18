@@ -19,7 +19,6 @@ readonly class EquipmentRequirementItemDTO
         public string $unit,
         public string $storageLocationName,
         public ?string $ownerStaffName,
-        public int $gozaQuantity,
         public int $boothPeakQuantity,
         public int $calculatedPeakQuantity,
         public int $autoRequiredQuantity,

@@ -163,10 +163,6 @@ class CompletedTimetableNavigationTest extends TestCase
             'booth_type' => BoothType::Tent->value,
             'vendor_id' => $vendor->id,
         ]);
-        $master->gozaBoothAssignment()->create([
-            'goza_application_id' => $gozaApp->id,
-            'booth_units' => 1.0,
-        ]);
 
         SiteMapPlacement::create([
             'site_map_id' => $completedBoothMap->id,

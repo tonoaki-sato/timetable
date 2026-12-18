@@ -80,7 +80,7 @@
             <div class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 text-[11px] text-slate-600">
                 <div class="space-y-0.5">
                     <div>
-                        ※ 自動算定 = <strong>ござ市確定申込分</strong>（全日程貸出） ＋ <strong>開催日ピーク最大分</strong>（非ござ市ブース・設備 ＋ カラーコーン配置図）
+                        ※ 自動算定 = <strong>開催日ピーク最大分</strong>（全ブース・設備マスター ＋ カラーコーン配置図）
                     </div>
                     <div class="text-slate-500">
                         確定必要数が空欄の品目は自動算定値をそのまま使用します。手入力または「自動算定を必要数量へ反映」で年次値として保存できます。
@@ -115,7 +115,7 @@
 
                     @if($canEdit)
                         <form method="POST" action="{{ route('equipments.requirements.sync-auto') }}" class="inline"
-                            data-confirm="自動算定結果（ござ市＋会場配置＋配置図）を「{{ $selectedEdition->name }}」の必要数量へ反映しますか？&#10;（在庫数・持込数・メモは保持されます）">
+                            data-confirm="自動算定結果（会場配置＋配置図）を「{{ $selectedEdition->name }}」の必要数量へ反映しますか？&#10;（在庫数・持込数・メモは保持されます）">
                             @csrf
                             <input type="hidden" name="festival_edition_id" value="{{ $selectedEdition->id }}">
                             @if($onlyNeeded)
@@ -147,7 +147,7 @@
                         <span class="text-xs text-slate-500">品目（計 {{ number_format($summary->totalRequiredQuantity) }}点）</span>
                     </div>
                     <div class="mt-1 text-[10px] text-slate-500">
-                        開催 {{ $summary->timetableCount }}日 ／ ござ市確定 {{ $summary->approvedGozaApplicationCount }}件
+                        開催 {{ $summary->timetableCount }}日
                     </div>
                 </div>
 

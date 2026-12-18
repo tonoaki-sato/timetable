@@ -12,7 +12,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -127,24 +126,6 @@ class BoothFacilityMaster extends Model
     public function siteMapPlacements(): HasMany
     {
         return $this->hasMany(SiteMapPlacement::class, 'booth_facility_master_id');
-    }
-
-    /**
-     * ござ市コマ割当（従: 最大1申込）
-     *
-     * @return HasOne<GozaBoothAssignment, $this>
-     */
-    public function gozaBoothAssignment(): HasOne
-    {
-        return $this->hasOne(GozaBoothAssignment::class, 'booth_facility_master_id');
-    }
-
-    /**
-     * 紐づくござ市申込を取得（委譲参照ヘルパー）
-     */
-    public function gozaApplication(): ?GozaApplication
-    {
-        return $this->gozaBoothAssignment?->gozaApplication;
     }
 
     /**

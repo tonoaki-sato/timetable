@@ -77,13 +77,13 @@ class SiteMapPlacementSeederTest extends TestCase
             ->where('site_base_map_id', $baseMap->id)
             ->firstOrFail();
 
-        $placements2026 = SiteMapPlacement::with(['boothFacilityMaster.vendor', 'boothFacilityMaster.gozaBoothAssignment.gozaApplication', 'boothFacilityMaster.area'])
+        $placements2026 = SiteMapPlacement::with(['boothFacilityMaster.vendor', 'boothFacilityMaster.area'])
             ->where('site_map_id', $siteMap2026->id)
             ->whereHas('boothFacilityMaster', static fn ($q) => $q->where('festival_edition_id', $timetable2026->festival_edition_id))
             ->get()
             ->keyBy(static fn (SiteMapPlacement $p): string => (string) $p->code);
 
-        $placements2027 = SiteMapPlacement::with(['boothFacilityMaster.vendor', 'boothFacilityMaster.gozaBoothAssignment.gozaApplication', 'boothFacilityMaster.area'])
+        $placements2027 = SiteMapPlacement::with(['boothFacilityMaster.vendor', 'boothFacilityMaster.area'])
             ->where('site_map_id', $siteMap2027->id)
             ->whereHas('boothFacilityMaster', static fn ($q) => $q->where('festival_edition_id', $timetable2027->festival_edition_id))
             ->get()
