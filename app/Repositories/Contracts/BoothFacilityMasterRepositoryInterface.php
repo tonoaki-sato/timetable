@@ -11,21 +11,19 @@ use Illuminate\Database\Eloquent\Collection;
 interface BoothFacilityMasterRepositoryInterface
 {
     /**
-     * 開催年次単位のブース・設備マスター集計値（区分別・参加日程別・エリア×形態別・図面配置件数）を DB 側で集計して取得
+     * 開催年次単位のブース・設備マスター集計値（区分別・参加日程別・エリア×形態別）を DB 側で集計して取得
      *
      * @return array{
      *   total_booths: int,
      *   total_facilities: int,
      *   total_masters: int,
-     *   placed_count: int,
-     *   unplaced_count: int,
      *   categories: array<string, int>,
      *   participation_days: array<string, int>,
      *   area_totals: array<int, int>,
      *   area_booth_types: array<int, array<string, int>>
      * }
      */
-    public function getSummaryAggregates(int $festivalEditionId, ?int $siteMapId = null): array;
+    public function getSummaryAggregates(int $festivalEditionId): array;
 
     /**
      * 指定開催年次配下のブース・設備マスター一覧を取得（統合白地図エディタ・同期等用、任意で日番号フィルタ可）
@@ -40,7 +38,6 @@ interface BoothFacilityMasterRepositoryInterface
     public function paginate(
         FestivalEdition $edition,
         BoothFacilityFilterDTO $filter,
-        ?int $siteMapId = null,
     ): LengthAwarePaginator;
 
     /**

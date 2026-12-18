@@ -320,10 +320,23 @@ class Phase2And3ArchitectureTest extends TestCase
         $this->assertNull($vendorFilter->direction);
         $this->assertSame(50, $vendorFilter->perPage);
 
-        $masterFilter = BoothFacilityFilterDTO::fromArray(['group' => 'booth', 'area_id' => '5', 'per_page' => '25']);
-        $this->assertSame('booth', $masterFilter->group);
+        $masterFilter = BoothFacilityFilterDTO::fromArray([
+            'categories' => 'goza_outdoor_cooking,headquarters',
+            'area_id' => '5',
+            'per_page' => '25',
+        ]);
+        $this->assertSame(['goza_outdoor_cooking', 'headquarters'], $masterFilter->categories);
         $this->assertSame(5, $masterFilter->areaId);
         $this->assertSame(50, BoothFacilityFilterDTO::PER_PAGE);
+
+        $noneMasterFilter = BoothFacilityFilterDTO::fromArray(['categories' => 'none']);
+        $this->assertSame([], $noneMasterFilter->categories);
+        $this->assertTrue($noneMasterFilter->isNoneSelected());
+
+        $allMasterFilter = BoothFacilityFilterDTO::fromArray([
+            'categories' => implode(',', BoothFacilityCategory::values()),
+        ]);
+        $this->assertNull($allMasterFilter->categories);
 
         $scheduleFilter = ScheduleFilterDTO::fromArray(['category' => 'committee', 'staff_id' => '12', 'tab' => 'past']);
         $this->assertSame(12, $scheduleFilter->staffId);

@@ -93,6 +93,16 @@ enum BoothFacilityCategory: string
     }
 
     /**
+     * 全区分の文字列値一覧
+     *
+     * @return list<string>
+     */
+    public static function values(): array
+    {
+        return array_map(static fn (self $c): string => $c->value, self::cases());
+    }
+
+    /**
      * 現場設備区分の文字列表値一覧
      *
      * @return list<string>

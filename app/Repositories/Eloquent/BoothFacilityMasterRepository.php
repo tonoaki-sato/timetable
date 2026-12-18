@@ -27,7 +27,7 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
     ];
 
     #[Override]
-    public function getSummaryAggregates(int $festivalEditionId, ?int $siteMapId = null): array
+    public function getSummaryAggregates(int $festivalEditionId): array
     {
         $categoryRows = BoothFacilityMaster::where('festival_edition_id', $festivalEditionId)
             ->selectRaw('category, COUNT(*) as aggregate_count')
@@ -95,20 +95,10 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
             }
         }
 
-        $placedCount = BoothFacilityMaster::where('festival_edition_id', $festivalEditionId)
-            ->whereHas('siteMapPlacements', function (Builder $pq) use ($siteMapId): void {
-                if ($siteMapId !== null) {
-                    $pq->where('site_map_id', $siteMapId);
-                }
-            })
-            ->count();
-
         return [
             'total_booths' => $totalBooths,
             'total_facilities' => $totalFacilities,
             'total_masters' => $totalMasters,
-            'placed_count' => $placedCount,
-            'unplaced_count' => max(0, $totalMasters - $placedCount),
             'categories' => $categories,
             'participation_days' => $participationDays,
             'area_totals' => $areaTotals,
@@ -120,52 +110,24 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
     public function paginate(
         FestivalEdition $edition,
         BoothFacilityFilterDTO $filter,
-        ?int $siteMapId = null,
     ): LengthAwarePaginator {
-        $relations = array_merge(self::DEFAULT_RELATIONS, [
-            'siteMapPlacements' => function ($pq) use ($siteMapId): void {
-                if ($siteMapId !== null) {
-                    $pq->where('site_map_id', $siteMapId);
-                }
-                $pq->select(['id', 'booth_facility_master_id', 'site_map_id', 'code', 'shape', 'pos_x', 'pos_y']);
-            },
-        ]);
-
-        $query = BoothFacilityMaster::with($relations)
+        $query = BoothFacilityMaster::with(self::DEFAULT_RELATIONS)
             ->leftJoin('areas', 'areas.id', '=', 'booth_facility_masters.area_id')
             ->where('booth_facility_masters.festival_edition_id', $edition->id)
             ->select('booth_facility_masters.*');
 
-        if ($filter->group === 'booth') {
-            $query->whereIn('booth_facility_masters.category', BoothFacilityCategory::boothValues());
-        } elseif ($filter->group === 'facility') {
-            $query->whereIn('booth_facility_masters.category', BoothFacilityCategory::facilityValues());
+        if ($filter->categories === []) {
+            $query->whereRaw('1 = 0');
+        } elseif ($filter->categories !== null) {
+            $query->whereIn('booth_facility_masters.category', $filter->categories);
         }
 
         if ($filter->areaId !== null) {
             $query->where('booth_facility_masters.area_id', $filter->areaId);
         }
 
-        if ($filter->category !== null && $filter->category !== '') {
-            $query->where('booth_facility_masters.category', $filter->category);
-        }
-
         if ($filter->participationDays !== null && $filter->participationDays !== '') {
             $query->where('booth_facility_masters.participation_days', $filter->participationDays);
-        }
-
-        if ($filter->placementStatus !== null) {
-            $scopePlacement = function (Builder $pq) use ($siteMapId): void {
-                if ($siteMapId !== null) {
-                    $pq->where('site_map_id', $siteMapId);
-                }
-            };
-
-            if ($filter->placementStatus === 'placed') {
-                $query->whereHas('siteMapPlacements', $scopePlacement);
-            } elseif ($filter->placementStatus === 'unplaced') {
-                $query->whereDoesntHave('siteMapPlacements', $scopePlacement);
-            }
         }
 
         if ($filter->search !== null && $filter->search !== '') {

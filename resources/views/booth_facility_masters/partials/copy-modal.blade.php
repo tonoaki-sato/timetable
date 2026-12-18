@@ -11,6 +11,9 @@
         <form method="POST" action="{{ route('booth-facility-masters.copy-from') }}" class="space-y-3 text-xs">
             @csrf
             <input type="hidden" name="target_festival_edition_id" value="{{ $edition->id }}">
+            @foreach($returnQuery ?? [] as $rk => $rv)
+                <input type="hidden" name="return_query[{{ $rk }}]" value="{{ $rv }}">
+            @endforeach
             <div>
                 <label for="copySourceEdition" class="block font-bold text-slate-700 mb-1">複製元の開催回次（例: 昨年度）</label>
                 <select id="copySourceEdition" name="source_festival_edition_id" required class="w-full bg-slate-50 border border-slate-300 rounded-lg py-1.5 px-2.5 text-slate-800">

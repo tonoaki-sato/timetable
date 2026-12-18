@@ -23,6 +23,19 @@ use Illuminate\View\View;
 
 class BoothFacilityMasterController extends Controller
 {
+    /**
+     * @var list<string>
+     */
+    protected const array INDEX_QUERY_KEYS = [
+        'categories',
+        'area_id',
+        'participation_days',
+        'search',
+        'sort',
+        'direction',
+        'page',
+    ];
+
     public function __construct(
         protected BoothFacilityMasterService $masterService,
         protected FestivalEditionRepositoryInterface $editionRepository,
@@ -36,33 +49,30 @@ class BoothFacilityMasterController extends Controller
     {
         $this->authorize('viewAny', BoothFacilityMaster::class);
 
-        $requestedEditionId = $request->filled('festival_edition_id')
-            ? $request->integer('festival_edition_id')
-            : null;
-        $edition = $this->masterService->resolveEdition($requestedEditionId, $request);
+        $edition = $this->masterService->resolveEdition($request);
         $editions = $this->masterService->getAllEditions();
 
         $filter = BoothFacilityFilterDTO::fromArray($request->only([
-            'group',
+            'categories',
             'area_id',
-            'category',
             'participation_days',
-            'placement_status',
             'search',
             'sort',
             'direction',
         ]));
 
+        $page = $request->integer('page');
+        $returnQuery = $filter->toReturnQuery($page > 1 ? $page : null);
+
         if (! $edition instanceof FestivalEdition) {
             return view('booth_facility_masters.index', [
                 'edition' => null,
-                'editions' => $editions,
                 'otherEditions' => new Collection,
                 'filter' => $filter,
-                'summary' => new BoothFacilitySummaryDTO(0, 0, 0, 0, 0, [], [], [], [], []),
+                'returnQuery' => [],
+                'summary' => new BoothFacilitySummaryDTO(0, 0, 0, [], [], [], [], []),
                 'masters' => null,
                 'areas' => new Collection,
-                'activeBoothSiteMap' => null,
                 'categories' => BoothFacilityCategory::cases(),
                 'boothCategories' => BoothFacilityCategory::boothCases(),
                 'facilityCategories' => BoothFacilityCategory::facilityCases(),
@@ -74,9 +84,8 @@ class BoothFacilityMasterController extends Controller
         }
 
         $areas = $this->masterService->getSelectableAreas($edition);
-        $activeBoothSiteMap = $this->masterService->getActiveBoothSiteMap($edition);
-        $summary = $this->masterService->buildSummary($edition, $areas, $activeBoothSiteMap);
-        $masters = $this->masterService->paginate($edition, $filter, $activeBoothSiteMap);
+        $summary = $this->masterService->buildSummary($edition, $areas);
+        $masters = $this->masterService->paginate($edition, $filter);
 
         $equipments = $this->masterService->getEquipmentsForSelect();
         $vendors = $this->masterService->getVendorsForSelect();
@@ -87,13 +96,12 @@ class BoothFacilityMasterController extends Controller
 
         return view('booth_facility_masters.index', [
             'edition' => $edition,
-            'editions' => $editions,
             'otherEditions' => $otherEditions,
             'filter' => $filter,
+            'returnQuery' => $returnQuery,
             'summary' => $summary,
             'masters' => $masters,
             'areas' => $areas,
-            'activeBoothSiteMap' => $activeBoothSiteMap,
             'categories' => BoothFacilityCategory::cases(),
             'boothCategories' => BoothFacilityCategory::boothCases(),
             'facilityCategories' => BoothFacilityCategory::facilityCases(),
@@ -118,8 +126,7 @@ class BoothFacilityMasterController extends Controller
         $master = $this->masterService->create($edition, $validated);
         $displayName = $master->presenter()->displayName();
 
-        return redirect()
-            ->route('booth-facility-masters.index', ['festival_edition_id' => $edition->id])
+        return $this->redirectToIndex($request)
             ->with('status', "ブース・設備「{$displayName}」を登録しました。");
     }
 
@@ -135,24 +142,21 @@ class BoothFacilityMasterController extends Controller
         $updated = $this->masterService->update($boothFacilityMaster, $request->validated());
         $displayName = $updated->presenter()->displayName();
 
-        return redirect()
-            ->route('booth-facility-masters.index', ['festival_edition_id' => $updated->festival_edition_id])
+        return $this->redirectToIndex($request)
             ->with('status', "ブース・設備「{$displayName}」を更新しました。");
     }
 
     /**
      * ブース・設備マスターの削除
      */
-    public function destroy(BoothFacilityMaster $boothFacilityMaster): RedirectResponse
+    public function destroy(Request $request, BoothFacilityMaster $boothFacilityMaster): RedirectResponse
     {
         $this->authorize('delete', $boothFacilityMaster);
 
-        $editionId = $boothFacilityMaster->festival_edition_id;
         $displayName = $boothFacilityMaster->presenter()->displayName();
         $this->masterService->delete($boothFacilityMaster);
 
-        return redirect()
-            ->route('booth-facility-masters.index', ['festival_edition_id' => $editionId])
+        return $this->redirectToIndex($request)
             ->with('status', "ブース・設備「{$displayName}」を削除しました。");
     }
 
@@ -175,13 +179,32 @@ class BoothFacilityMasterController extends Controller
             copyMapPlacements: (bool) $validated['copy_map_placements'],
         ));
 
-        return redirect()
-            ->route('booth-facility-masters.index', ['festival_edition_id' => $targetEdition->id])
+        return $this->redirectToIndex($request)
             ->with(
                 'status',
                 "「{$sourceEdition->name}」からブース・設備マスター {$result['masters_count']}件"
                 .($result['placements_count'] > 0 ? "・会場図面配置 {$result['placements_count']}件" : '')
                 .'をコピーしました。'
             );
+    }
+
+    /**
+     * 一覧の絞り込み・ソート・ページ状態を維持してリダイレクト
+     */
+    protected function redirectToIndex(Request $request): RedirectResponse
+    {
+        $rawQuery = $request->input('return_query', []);
+        $query = [];
+
+        if (is_array($rawQuery)) {
+            foreach (self::INDEX_QUERY_KEYS as $key) {
+                $val = $rawQuery[$key] ?? null;
+                if ($val !== null && $val !== '' && ! is_array($val)) {
+                    $query[$key] = (string) $val;
+                }
+            }
+        }
+
+        return redirect()->route('booth-facility-masters.index', $query);
     }
 }

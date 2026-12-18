@@ -7,18 +7,15 @@ use App\DTOs\BoothFacilitySummaryDTO;
 use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
 use App\Enums\ParticipationDay;
-use App\Enums\SiteMapType;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
-use App\Models\SiteMap;
 use App\Models\Vendor;
 use App\Repositories\Contracts\AreaRepositoryInterface;
 use App\Repositories\Contracts\BoothFacilityMasterRepositoryInterface;
 use App\Repositories\Contracts\EquipmentRepositoryInterface;
 use App\Repositories\Contracts\FestivalEditionRepositoryInterface;
-use App\Repositories\Contracts\SiteMapRepositoryInterface;
 use App\Repositories\Contracts\VendorRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -30,7 +27,6 @@ class BoothFacilityMasterService
     public function __construct(
         protected BoothFacilityMasterRepositoryInterface $masterRepository,
         protected AreaRepositoryInterface $areaRepository,
-        protected SiteMapRepositoryInterface $siteMapRepository,
         protected EquipmentRepositoryInterface $equipmentRepository,
         protected VendorRepositoryInterface $vendorRepository,
         protected FestivalEditionRepositoryInterface $editionRepository,
@@ -38,17 +34,10 @@ class BoothFacilityMasterService
     ) {}
 
     /**
-     * 指定開催回次IDまたはワークスペースコンテキストから対象開催回次を解決
+     * ワークスペースコンテキスト（ヘッダーメニュー選択）から対象開催回次を解決
      */
-    public function resolveEdition(?int $requestedEditionId = null, ?Request $request = null): ?FestivalEdition
+    public function resolveEdition(?Request $request = null): ?FestivalEdition
     {
-        if ($requestedEditionId !== null && $requestedEditionId > 0) {
-            $found = $this->editionRepository->findById($requestedEditionId);
-            if ($found instanceof FestivalEdition) {
-                return $found;
-            }
-        }
-
         $contextEdition = $this->workspaceContextService->getSelectedEdition($request);
         if ($contextEdition instanceof FestivalEdition) {
             return $contextEdition;
@@ -78,17 +67,6 @@ class BoothFacilityMasterService
     }
 
     /**
-     * 開催年次の最新ブース・設備配置図を取得（図面配置状態判定・リンク用）
-     */
-    public function getActiveBoothSiteMap(FestivalEdition $edition): ?SiteMap
-    {
-        return $this->siteMapRepository->findLatestForEditionAndType(
-            (int) $edition->id,
-            SiteMapType::BoothFacility
-        );
-    }
-
-    /**
      * サマリーカード・集計モーダル用 DTO を生成
      *
      * @param  Collection<int, Area>  $areas
@@ -96,9 +74,8 @@ class BoothFacilityMasterService
     public function buildSummary(
         FestivalEdition $edition,
         Collection $areas,
-        ?SiteMap $siteMap = null,
     ): BoothFacilitySummaryDTO {
-        $aggregates = $this->masterRepository->getSummaryAggregates($edition->id, $siteMap?->id);
+        $aggregates = $this->masterRepository->getSummaryAggregates($edition->id);
 
         $boothCategories = [];
         foreach (BoothFacilityCategory::boothCases() as $category) {
@@ -146,8 +123,6 @@ class BoothFacilityMasterService
             totalBooths: $aggregates['total_booths'],
             totalFacilities: $aggregates['total_facilities'],
             totalMasters: $aggregates['total_masters'],
-            placedCount: $aggregates['placed_count'],
-            unplacedCount: $aggregates['unplaced_count'],
             boothCategories: $boothCategories,
             facilityCategories: $facilityCategories,
             areaTotals: $aggregates['area_totals'],
@@ -162,9 +137,8 @@ class BoothFacilityMasterService
     public function paginate(
         FestivalEdition $edition,
         BoothFacilityFilterDTO $filter,
-        ?SiteMap $siteMap = null,
     ): LengthAwarePaginator {
-        return $this->masterRepository->paginate($edition, $filter, $siteMap?->id);
+        return $this->masterRepository->paginate($edition, $filter);
     }
 
     /**

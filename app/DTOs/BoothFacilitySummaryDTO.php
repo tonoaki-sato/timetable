@@ -15,8 +15,6 @@ readonly class BoothFacilitySummaryDTO
         public int $totalBooths,
         public int $totalFacilities,
         public int $totalMasters,
-        public int $placedCount,
-        public int $unplacedCount,
         public array $boothCategories,
         public array $facilityCategories,
         public array $areaTotals,

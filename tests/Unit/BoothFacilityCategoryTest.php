@@ -24,6 +24,11 @@ class BoothFacilityCategoryTest extends TestCase
             $this->assertTrue($case->isFacility());
             $this->assertFalse($case->isBooth());
         }
+
+        $this->assertSame(
+            array_merge(BoothFacilityCategory::boothValues(), BoothFacilityCategory::facilityValues()),
+            BoothFacilityCategory::values()
+        );
     }
 
     public function test_it_derives_color_theme_and_default_shape_deterministically(): void

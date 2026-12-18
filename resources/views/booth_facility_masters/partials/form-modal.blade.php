@@ -34,6 +34,9 @@
                 @csrf
                 <input type="hidden" name="_method" id="masterFormMethod" value="POST">
                 <input type="hidden" name="festival_edition_id" id="masterFormEditionId" value="{{ $edition->id }}">
+                @foreach($returnQuery ?? [] as $rk => $rv)
+                    <input type="hidden" name="return_query[{{ $rk }}]" value="{{ $rv }}">
+                @endforeach
 
                 <!-- 1. 区分 ＆ 参加日程 ＆ 設置形態 -->
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
