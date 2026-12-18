@@ -12,14 +12,49 @@ use App\Models\FestivalEditionEquipment;
 use App\Models\SiteMap;
 use App\Models\Timetable;
 use App\Repositories\Contracts\FestivalEditionEquipmentRepositoryInterface;
-use App\Services\SiteMap\ConeMapEquipmentSyncService;
+use App\Services\SiteMap\ConeMapEquipmentAggregationService;
+use Illuminate\Database\Eloquent\Collection;
 
 class EquipmentRequirementAggregationService
 {
     public function __construct(
-        protected ConeMapEquipmentSyncService $coneMapSyncService,
+        protected ConeMapEquipmentAggregationService $coneMapAggregationService,
         protected FestivalEditionEquipmentRepositoryInterface $editionEquipmentRepository,
     ) {}
+
+    /**
+     * 指定開催回次のブース・設備マスターにおける機材ID別の開催日ピーク最大値を算出する
+     *
+     * @return array<int, int>
+     */
+    public function calculateBoothPeakByEquipmentId(FestivalEdition $edition): array
+    {
+        $timetables = $edition->timetables()->orderBy('target_date')->orderBy('id')->get();
+        $boothUsage = $this->collectBoothUsageByEdition($edition, $timetables);
+        $peaks = [];
+
+        if ($timetables->isEmpty()) {
+            foreach ($boothUsage['edition_fallback_by_equip'] as $eqId => $row) {
+                $qty = (int) $row['qty'];
+                if ($qty > 0) {
+                    $peaks[(int) $eqId] = $qty;
+                }
+            }
+
+            return $peaks;
+        }
+
+        foreach ($timetables as $tt) {
+            foreach ($boothUsage['booth_by_day_equip'][$tt->id] ?? [] as $eqId => $row) {
+                $qty = (int) $row['qty'];
+                if ($qty > ($peaks[(int) $eqId] ?? 0)) {
+                    $peaks[(int) $eqId] = $qty;
+                }
+            }
+        }
+
+        return $peaks;
+    }
 
     /**
      * 指定開催回次の全資機材必要数を、ブース・設備マスター、カラーコーン配置図および
@@ -53,80 +88,18 @@ class EquipmentRequirementAggregationService
 
         $editionEquipmentMap = $this->editionEquipmentRepository->getMapByEquipmentId($edition);
 
-        $codeToEquipmentId = [];
-        foreach ($equipments as $eq) {
-            if ($eq->code !== null && $eq->code !== '') {
-                $codeToEquipmentId[$eq->code] = $eq->id;
-            }
-        }
-
         // 1. 対象開催回次の運行日一覧
         $timetables = $edition->timetables()->orderBy('target_date')->orderBy('id')->get();
 
         // 2. 全ブース・現場設備（booth_facility_master_equipments）を参加日程に応じて運行日ごとに集計
-        $editionMasters = BoothFacilityMaster::query()
-            ->where('festival_edition_id', $edition->id)
-            ->whereHas('equipments')
-            ->with(['equipments.equipment', 'area'])
-            ->orderBy('id')
-            ->get();
+        $boothUsage = $this->collectBoothUsageByEdition($edition, $timetables);
+        $boothByDayEquip = $boothUsage['booth_by_day_equip'];
+        $boothTotalByDay = $boothUsage['booth_total_by_day'];
+        $editionFallbackByEquip = $boothUsage['edition_fallback_by_equip'];
 
-        $boothByDayEquip = [];
-        $boothTotalByDay = [];
-        $editionFallbackByEquip = [];
-
-        if ($timetables->isEmpty()) {
-            foreach ($editionMasters as $master) {
-                $itemLabel = $master->presenter()->displayName();
-                foreach ($master->equipments as $le) {
-                    $eqId = (int) $le->equipment_id;
-                    $qty = (int) $le->quantity;
-                    if ($qty <= 0) {
-                        continue;
-                    }
-                    $editionFallbackByEquip[$eqId]['qty'] = ($editionFallbackByEquip[$eqId]['qty'] ?? 0) + $qty;
-                    $editionFallbackByEquip[$eqId]['items'][] = [
-                        'label' => $itemLabel,
-                        'quantity' => $qty,
-                        'unit' => $le->equipment?->unit ?: '個',
-                        'notes' => $le->notes,
-                    ];
-                }
-            }
-        } else {
-            foreach ($timetables->values() as $dayIndex => $tt) {
-                $dayNumber = $dayIndex + 1;
-                $boothTotalByDay[$tt->id] = 0;
-
-                foreach ($editionMasters as $master) {
-                    if (! $master->participationDayEnum()->appliesToDayNumber($dayNumber)) {
-                        continue;
-                    }
-
-                    $itemLabel = $master->presenter()->displayName();
-                    foreach ($master->equipments as $le) {
-                        $eqId = (int) $le->equipment_id;
-                        $qty = (int) $le->quantity;
-                        if ($qty <= 0) {
-                            continue;
-                        }
-                        $boothByDayEquip[$tt->id][$eqId]['qty'] = ($boothByDayEquip[$tt->id][$eqId]['qty'] ?? 0) + $qty;
-                        $boothByDayEquip[$tt->id][$eqId]['items'][] = [
-                            'label' => $itemLabel,
-                            'quantity' => $qty,
-                            'unit' => $le->equipment?->unit ?: '個',
-                            'notes' => $le->notes,
-                        ];
-                        $boothTotalByDay[$tt->id] += $qty;
-                    }
-                }
-            }
-        }
-
-        // 4. カラーコーン配置図（開催年次の全カラーコーン図面から機材別ピーク最大値を取得）
-        $coneSummary = $this->coneMapSyncService->getEditionPeakSummary($edition);
-        $conePeakByEquipId = $coneSummary['peak_by_equipment_id'];
-        $peakSiteMapByEquipId = $coneSummary['peak_site_map_by_equipment_id'];
+        // 3. カラーコーン配置図（開催年次の全カラーコーン図面から機材別合計値を取得）
+        $coneSummary = $this->coneMapAggregationService->getEditionTotalSummary($edition);
+        $coneTotalByEquipId = $coneSummary['total_by_equipment_id'];
 
         // 4. 資機材ごとの最終必要数・在庫/持込過不足算出
         $committeeItems = [];
@@ -139,7 +112,6 @@ class EquipmentRequirementAggregationService
 
             $peakTotal = 0;
             $peakBoothQty = 0;
-            $peakCalcQty = 0;
             $peakTimetable = null;
             $peakDayNames = [];
 
@@ -160,8 +132,8 @@ class EquipmentRequirementAggregationService
                 }
             }
 
-            $peakCalcQty = (int) ($conePeakByEquipId[$eqId] ?? 0);
-            $autoRequired = $peakBoothQty + $peakCalcQty;
+            $coneTotalQty = (int) ($coneTotalByEquipId[$eqId] ?? 0);
+            $autoRequired = $peakBoothQty + $coneTotalQty;
 
             /** @var FestivalEditionEquipment|null $editionRecord */
             $editionRecord = $editionEquipmentMap->get($eqId);
@@ -215,20 +187,24 @@ class EquipmentRequirementAggregationService
                 }
             }
 
-            if ($peakCalcQty > 0) {
-                /** @var SiteMap|null $peakSiteMap */
-                $peakSiteMap = $peakSiteMapByEquipId[$eqId] ?? null;
-                $coneEditorUrl = $peakSiteMap !== null
-                    ? route('site-maps.editor', $peakSiteMap)
-                    : route('site-maps.index', ['festival_edition_id' => $edition->id, 'map_type' => 'cone']);
-                $breakdowns[] = [
-                    'source' => 'cone_map',
-                    'label' => 'カラーコーン配置図',
-                    'quantity' => $peakCalcQty,
-                    'unit' => $unit,
-                    'detail' => $peakSiteMap !== null ? "{$peakSiteMap->title} 最大配置" : '年次ピーク配置',
-                    'url' => $coneEditorUrl,
-                ];
+            if ($coneTotalQty > 0) {
+                foreach ($coneSummary['by_site_map'] as $mapRow) {
+                    $mapQty = (int) ($mapRow['counts_by_equipment_id'][$eqId] ?? 0);
+                    if ($mapQty <= 0) {
+                        continue;
+                    }
+
+                    /** @var SiteMap $coneSiteMap */
+                    $coneSiteMap = $mapRow['site_map'];
+                    $breakdowns[] = [
+                        'source' => 'cone_map',
+                        'label' => $coneSiteMap->title,
+                        'quantity' => $mapQty,
+                        'unit' => $unit,
+                        'detail' => $coneSiteMap->siteBaseMap?->name ?? 'カラーコーン配置図',
+                        'url' => route('site-maps.editor', $coneSiteMap),
+                    ];
+                }
             }
 
             $latestUnitPrice = $equipment->isRental() && $equipment->latestRentalPrice !== null
@@ -250,7 +226,7 @@ class EquipmentRequirementAggregationService
                 storageLocationName: $storageLabel,
                 ownerStaffName: $ownerStaffName,
                 boothPeakQuantity: $peakBoothQty,
-                calculatedPeakQuantity: $peakCalcQty,
+                coneMapTotalQuantity: $coneTotalQty,
                 autoRequiredQuantity: $autoRequired,
                 manualRequiredQuantity: $manualRequired,
                 totalRequiredQuantity: $totalRequired,
@@ -271,14 +247,14 @@ class EquipmentRequirementAggregationService
             };
         }
 
-        // 6. 開催日別サマリー配列構築
+        // 5. 開催日別サマリー配列構築
         $dailyBreakdown = [];
         foreach ($timetables as $tt) {
             $dailyBreakdown[] = [
                 'timetable_id' => $tt->id,
                 'name' => $tt->name,
                 'target_date' => $tt->target_date?->format('Y-m-d'),
-                'cone_counts' => $coneSummary['peak_by_code'] ?? [],
+                'cone_counts' => $coneSummary['total_by_code'] ?? [],
                 'booth_equipment_qty' => (int) ($boothTotalByDay[$tt->id] ?? 0),
             ];
         }
@@ -308,7 +284,7 @@ class EquipmentRequirementAggregationService
             personalItemCount: count($activePersonal),
             personalTotalQuantity: $personalTotalQty,
             shortageItemCount: $shortageCount,
-            maxConeCount: (int) ($coneSummary['peak_by_code'][Equipment::CODE_SAFETY_CONE] ?? 0),
+            totalConeCount: (int) ($coneSummary['total_by_code'][Equipment::CODE_SAFETY_CONE] ?? 0),
             timetableCount: $timetables->count(),
         );
 
@@ -319,6 +295,90 @@ class EquipmentRequirementAggregationService
             'personal_items' => $personalItems,
             'daily_breakdown' => $dailyBreakdown,
             'summary' => $summary,
+        ];
+    }
+
+    /**
+     * ブース・設備マスターの使用機材を開催日別・機材別に集計する
+     *
+     * @param  Collection<int, Timetable>  $timetables
+     * @return array{
+     *   booth_by_day_equip: array<int, array<int, array{qty: int, items: list<array{label: string, quantity: int, unit: string, notes: ?string}>}>>,
+     *   booth_total_by_day: array<int, int>,
+     *   edition_fallback_by_equip: array<int, array{qty: int, items: list<array{label: string, quantity: int, unit: string, notes: ?string}>}>
+     * }
+     */
+    protected function collectBoothUsageByEdition(FestivalEdition $edition, Collection $timetables): array
+    {
+        $editionMasters = BoothFacilityMaster::query()
+            ->where('festival_edition_id', $edition->id)
+            ->whereHas('equipments')
+            ->with(['equipments.equipment', 'area'])
+            ->orderBy('id')
+            ->get();
+
+        $boothByDayEquip = [];
+        $boothTotalByDay = [];
+        $editionFallbackByEquip = [];
+
+        if ($timetables->isEmpty()) {
+            foreach ($editionMasters as $master) {
+                $itemLabel = $master->presenter()->displayName();
+                foreach ($master->equipments as $le) {
+                    $eqId = (int) $le->equipment_id;
+                    $qty = (int) $le->quantity;
+                    if ($qty <= 0) {
+                        continue;
+                    }
+                    $editionFallbackByEquip[$eqId]['qty'] = ($editionFallbackByEquip[$eqId]['qty'] ?? 0) + $qty;
+                    $editionFallbackByEquip[$eqId]['items'][] = [
+                        'label' => $itemLabel,
+                        'quantity' => $qty,
+                        'unit' => $le->equipment?->unit ?: '個',
+                        'notes' => $le->notes,
+                    ];
+                }
+            }
+
+            return [
+                'booth_by_day_equip' => $boothByDayEquip,
+                'booth_total_by_day' => $boothTotalByDay,
+                'edition_fallback_by_equip' => $editionFallbackByEquip,
+            ];
+        }
+
+        foreach ($timetables->values() as $dayIndex => $tt) {
+            $dayNumber = $dayIndex + 1;
+            $boothTotalByDay[$tt->id] = 0;
+
+            foreach ($editionMasters as $master) {
+                if (! $master->participationDayEnum()->appliesToDayNumber($dayNumber)) {
+                    continue;
+                }
+
+                $itemLabel = $master->presenter()->displayName();
+                foreach ($master->equipments as $le) {
+                    $eqId = (int) $le->equipment_id;
+                    $qty = (int) $le->quantity;
+                    if ($qty <= 0) {
+                        continue;
+                    }
+                    $boothByDayEquip[$tt->id][$eqId]['qty'] = ($boothByDayEquip[$tt->id][$eqId]['qty'] ?? 0) + $qty;
+                    $boothByDayEquip[$tt->id][$eqId]['items'][] = [
+                        'label' => $itemLabel,
+                        'quantity' => $qty,
+                        'unit' => $le->equipment?->unit ?: '個',
+                        'notes' => $le->notes,
+                    ];
+                    $boothTotalByDay[$tt->id] += $qty;
+                }
+            }
+        }
+
+        return [
+            'booth_by_day_equip' => $boothByDayEquip,
+            'booth_total_by_day' => $boothTotalByDay,
+            'edition_fallback_by_equip' => $editionFallbackByEquip,
         ];
     }
 

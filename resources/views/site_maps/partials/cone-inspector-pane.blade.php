@@ -42,7 +42,7 @@
         <div class="p-2.5 bg-sky-50/70 border border-sky-200 rounded-xl space-y-1.5">
             <div class="font-bold text-sky-900">📦 年次資機材必要数（リアルタイム同期）</div>
             <p class="text-[11px] text-sky-800 leading-relaxed">
-                同一開催年次の全カラーコーン配置図から機材別の最大値（ピーク数）を算出し、「年次 資機材必要数一覧」へ即時反映します（在庫・持込数・メモは保持）。
+                同一開催年次の全カラーコーン配置図から機材別の合計数を算出し、ブース・設備マスターのピーク数と合算して「年次 資機材必要数一覧」へ即時反映します（在庫・持込数・メモは保持）。
             </p>
             <a href="{{ route('equipments.requirements.index', $siteMap->festival_edition_id ? ['festival_edition_id' => $siteMap->festival_edition_id] : []) }}"
                 class="inline-flex items-center space-x-1 text-[11px] font-bold text-indigo-700 hover:text-indigo-900 hover:underline">

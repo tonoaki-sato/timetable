@@ -80,7 +80,7 @@
             <div class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 text-[11px] text-slate-600">
                 <div class="space-y-0.5">
                     <div>
-                        ※ 自動算定 = <strong>開催日ピーク最大分</strong>（全ブース・設備マスター ＋ カラーコーン配置図）
+                        ※ 自動算定 = <strong>全ブース・設備マスター（開催日ピーク最大） ＋ 全カラーコーン配置図（合計）</strong>
                     </div>
                     <div class="text-slate-500">
                         確定必要数が空欄の品目は自動算定値をそのまま使用します。手入力または「自動算定を必要数量へ反映」で年次値として保存できます。
@@ -186,14 +186,14 @@
 
                 <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
                     <div class="text-[11px] font-bold text-slate-500 flex items-center justify-between">
-                        <span>カラーコーン最大日</span>
+                        <span>カラーコーン合計</span>
                         <span class="text-base">🔺</span>
                     </div>
                     <div class="mt-1 flex items-baseline space-x-1">
-                        <span class="text-2xl font-bold font-mono text-slate-800">{{ $summary->maxConeCount }}</span>
+                        <span class="text-2xl font-bold font-mono text-slate-800">{{ $summary->totalConeCount }}</span>
                         <span class="text-xs text-slate-500">個</span>
                     </div>
-                    <div class="mt-1 text-[10px] text-slate-500">カラーコーン配置図より自動反映</div>
+                    <div class="mt-1 text-[10px] text-slate-500">全カラーコーン配置図の合算を自動反映</div>
                 </div>
             </div>
 
@@ -613,7 +613,7 @@
                                     </div>
                                     <div class="text-[11px] text-slate-500 mt-0.5">
                                         ブース・設備機材: <strong class="font-mono text-slate-800">{{ $day['booth_equipment_qty'] }}点</strong>
-                                        ／ コーン配置: <strong class="font-mono text-slate-800">{{ $day['cone_counts']['safety_cone'] ?? 0 }}個</strong>
+                                        ／ コーン配置合計: <strong class="font-mono text-slate-800">{{ $day['cone_counts']['safety_cone'] ?? 0 }}個</strong>
                                     </div>
                                 </div>
                                 <div class="flex items-center space-x-1.5 text-[11px] font-bold">

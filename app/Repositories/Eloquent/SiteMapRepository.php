@@ -76,6 +76,7 @@ class SiteMapRepository implements SiteMapRepositoryInterface
     public function getForEditionAndType(FestivalEdition $edition, SiteMapType $type): Collection
     {
         return SiteMap::query()
+            ->with('siteBaseMap')
             ->where('festival_edition_id', $edition->id)
             ->where('map_type', $type->value)
             ->orderBy('id')

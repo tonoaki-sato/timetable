@@ -15,7 +15,7 @@ readonly class EquipmentRequirementSummaryDTO
         public int $personalItemCount = 0,
         public int $personalTotalQuantity = 0,
         public int $shortageItemCount = 0,
-        public int $maxConeCount = 0,
+        public int $totalConeCount = 0,
         public int $timetableCount = 0,
     ) {}
 }

@@ -3,8 +3,13 @@
 namespace Tests\Feature;
 
 use App\Enums\BarricadeType;
+use App\Enums\BoothFacilityCategory;
 use App\Enums\ConeBarStyle;
 use App\Enums\ConeColor;
+use App\Enums\ParticipationDay;
+use App\Models\Area;
+use App\Models\BoothFacilityMaster;
+use App\Models\BoothFacilityMasterEquipment;
 use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
 use App\Models\ConeMapCallout;
@@ -14,6 +19,7 @@ use App\Models\FestivalEdition;
 use App\Models\FestivalEditionEquipment;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
+use App\Models\Timetable;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -130,7 +136,7 @@ class SiteMapConeEditorAndSyncTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/\sstyle=/i', $html);
     }
 
-    public function test_cone_crud_syncs_edition_peak_required_quantities_while_preserving_stock_and_notes(): void
+    public function test_cone_crud_syncs_edition_total_required_quantities_while_preserving_stock_and_notes(): void
     {
         $mapDay1 = SiteMap::factory()->cone()->create([
             'festival_edition_id' => $this->edition->id,
@@ -153,7 +159,7 @@ class SiteMapConeEditorAndSyncTest extends TestCase
             'notes' => '既存在庫メモを保持',
         ]);
 
-        // 1日目図面へ単独コーン1個＋2mライン(約4m => コーン3個・バー2本)配置 => 計コーン4・ウエイト4・バー2
+        // 1枚目図面へ単独コーン1個＋2mライン(約4m => コーン3個・バー2本)配置 => 計コーン4・ウエイト4・バー2
         $coneRes = $this->actingAs($this->operator)
             ->postJson(route('site-maps.cones.store', $mapDay1), [
                 'pos_x' => 100.0,
@@ -186,7 +192,7 @@ class SiteMapConeEditorAndSyncTest extends TestCase
             ])
             ->assertCreated();
 
-        // ピーク同期: コーン=4（既存在庫15/持込2/メモ保持）, ウエイト=4, バー=2, A型バリケード=1
+        // 合計同期: コーン=4（既存在庫15/持込2/メモ保持）, ウエイト=4, バー=2, A型バリケード=1
         $this->assertDatabaseHas('festival_edition_equipments', [
             'festival_edition_id' => $this->edition->id,
             'equipment_id' => $this->coneEq->id,
@@ -211,7 +217,7 @@ class SiteMapConeEditorAndSyncTest extends TestCase
             'required_quantity' => 1,
         ]);
 
-        // 2日目図面へコーンを6個配置 => コーン・ウエイトのピークは max(4, 6) = 6 へ上昇、バー(1日目=2)・バリケード(1日目=1)は維持
+        // 2枚目図面へコーンを6個配置 => コーン・ウエイトの合計は 4 + 6 = 10 へ加算、バー(1枚目=2)・バリケード(1枚目=1)は維持
         for ($i = 0; $i < 6; $i++) {
             $this->actingAs($this->operator)
                 ->postJson(route('site-maps.cones.store', $mapDay2), [
@@ -225,8 +231,13 @@ class SiteMapConeEditorAndSyncTest extends TestCase
         $this->assertDatabaseHas('festival_edition_equipments', [
             'festival_edition_id' => $this->edition->id,
             'equipment_id' => $this->coneEq->id,
-            'required_quantity' => 6,
+            'required_quantity' => 10,
             'stock_quantity' => 15,
+        ]);
+        $this->assertDatabaseHas('festival_edition_equipments', [
+            'festival_edition_id' => $this->edition->id,
+            'equipment_id' => $this->weightEq->id,
+            'required_quantity' => 10,
         ]);
         $this->assertDatabaseHas('festival_edition_equipments', [
             'festival_edition_id' => $this->edition->id,
@@ -240,7 +251,27 @@ class SiteMapConeEditorAndSyncTest extends TestCase
         $pdfRes->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', (string) $pdfRes->getContent());
 
-        // 2日目図面を削除すると、ピーク値が1日目の 4 へ自動再計算されること
+        // ブース・設備マスター側に同資機材（カラーコーン2個）を登録した状態で図面変更しても、ブース側ピークが保持・合算されること
+        Timetable::factory()->create([
+            'festival_edition_id' => $this->edition->id,
+            'name' => '本祭1日目',
+            'target_date' => '2026-10-17',
+        ]);
+        $area = Area::create(['name' => '本部エリア', 'display_order' => 1, 'is_active' => true]);
+        $master = BoothFacilityMaster::create([
+            'festival_edition_id' => $this->edition->id,
+            'area_id' => $area->id,
+            'name' => '本部安全予備',
+            'category' => BoothFacilityCategory::Headquarters->value,
+            'participation_days' => ParticipationDay::Day1->value,
+        ]);
+        BoothFacilityMasterEquipment::create([
+            'booth_facility_master_id' => $master->id,
+            'equipment_id' => $this->coneEq->id,
+            'quantity' => 2,
+        ]);
+
+        // 2枚目図面を削除すると、ブースピーク(2) + 1枚目図面(4) = 6 へ自動再計算されること
         $this->actingAs($this->operator)
             ->delete(route('site-maps.destroy', $mapDay2))
             ->assertRedirect();
@@ -248,19 +279,19 @@ class SiteMapConeEditorAndSyncTest extends TestCase
         $this->assertDatabaseHas('festival_edition_equipments', [
             'festival_edition_id' => $this->edition->id,
             'equipment_id' => $this->coneEq->id,
-            'required_quantity' => 4,
+            'required_quantity' => 6,
             'stock_quantity' => 15,
             'notes' => '既存在庫メモを保持',
         ]);
 
-        // 1日目の単独コーンを1個削除 => コーン 3 へ即時再計算
+        // 1枚目図面の単独コーンを1個削除 => ブースピーク(2) + 1枚目図面(3) = 5 へ即時再計算
         $this->actingAs($this->operator)
             ->deleteJson(route('site-maps.cones.destroy', [$mapDay1, $coneId]))
             ->assertOk();
         $this->assertDatabaseHas('festival_edition_equipments', [
             'festival_edition_id' => $this->edition->id,
             'equipment_id' => $this->coneEq->id,
-            'required_quantity' => 3,
+            'required_quantity' => 5,
         ]);
     }
 }

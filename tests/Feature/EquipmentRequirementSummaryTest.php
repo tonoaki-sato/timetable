@@ -288,7 +288,7 @@ class EquipmentRequirementSummaryTest extends TestCase
         ConeMapBar::create(['site_map_id' => $coneMap1->id, 'equipment_id' => $this->coneBar->id, 'start_cone_id' => $d1c2->id, 'end_cone_id' => $d1c3->id]);
         ConeMapBarricade::create(['site_map_id' => $coneMap1->id, 'equipment_id' => $this->barricadeA->id, 'barricade_type' => 'type_a', 'pos_x' => 200, 'pos_y' => 200]);
 
-        // 図面2（コーン6・ウエイト6）=> コーンピーク最大値=6, ウエイト=6
+        // 図面2（コーン6・ウエイト6）=> 全カラーコーン配置図合算: コーン=3+6=9, ウエイト=3+6=9
         for ($i = 0; $i < 6; $i++) {
             ConeMapCone::create(['site_map_id' => $coneMap2->id, 'equipment_id' => $this->cone->id, 'weight_equipment_id' => $this->coneWeight->id, 'pos_x' => 100 + $i * 10, 'pos_y' => 200]);
         }
@@ -318,20 +318,31 @@ class EquipmentRequirementSummaryTest extends TestCase
         // タープウエイト = max(Day1:10, Day2:0) = 10
         $this->assertSame(10, $all2026->get($this->gozaWeight->id)->totalRequiredQuantity);
 
-        // カラーコーン = max(Day1: 2+3=5, Day2: 0+6=6) = 6（日別合計のピーク比較で重複合算しない）
+        // カラーコーン = 図面1(3) + 図面2(6) = 9（全カラーコーン配置図の単純合算）
         $coneDto = $all2026->get($this->cone->id);
-        $this->assertSame(6, $coneDto->totalRequiredQuantity);
+        $this->assertSame(9, $coneDto->coneMapTotalQuantity);
+        $this->assertSame(9, $coneDto->autoRequiredQuantity);
+        $this->assertSame(9, $coneDto->totalRequiredQuantity);
+        $this->assertCount(2, $coneDto->breakdowns);
+        $this->assertSame('1日目カラーコーン配置図', $coneDto->breakdowns[0]['label']);
+        $this->assertSame(3, $coneDto->breakdowns[0]['quantity']);
+        $this->assertSame('2日目カラーコーン配置図', $coneDto->breakdowns[1]['label']);
+        $this->assertSame(6, $coneDto->breakdowns[1]['quantity']);
+        $this->assertStringContainsString('/site-maps/', (string) $coneDto->breakdowns[0]['url']);
+        $this->assertStringContainsString('/site-maps/', (string) $coneDto->breakdowns[1]['url']);
+        $this->assertNotSame($coneDto->breakdowns[0]['url'], $coneDto->breakdowns[1]['url']);
 
-        // カラーコーン用ウエイト = max(Day1: 3, Day2: 6) = 6
-        $this->assertSame(6, $all2026->get($this->coneWeight->id)->totalRequiredQuantity);
-        // コーンバー = max(Day1: 2, Day2: 0) = 2
+        // カラーコーン用ウエイト = 図面1(3) + 図面2(6) = 9
+        $this->assertSame(9, $all2026->get($this->coneWeight->id)->totalRequiredQuantity);
+        // コーンバー = 図面1(2) + 図面2(0) = 2
         $this->assertSame(2, $all2026->get($this->coneBar->id)->totalRequiredQuantity);
-        // A型バリケード = max(Day1: 1, Day2: 0) = 1
+        // A型バリケード = 図面1(1) + 図面2(0) = 1
         $this->assertSame(1, $all2026->get($this->barricadeA->id)->totalRequiredQuantity);
 
-        // サマリー（2026）：実行委員会備品5品目(25点)、レンタル2品目(13点)
+        // サマリー（2026）：実行委員会備品5品目(31点)、レンタル2品目(13点)
         $this->assertSame(7, $result2026['summary']->totalRequiredItemCount);
-        $this->assertSame(38, $result2026['summary']->totalRequiredQuantity);
+        $this->assertSame(44, $result2026['summary']->totalRequiredQuantity);
+        $this->assertSame(9, $result2026['summary']->totalConeCount);
         $this->assertSame(4 * 10000 + 9 * 1500, $result2026['summary']->rentalEstimatedSubtotalExclTax);
 
         // 2027開催回次は独立集計（申込15は自動合算されずブース未登録のため0）
@@ -346,6 +357,9 @@ class EquipmentRequirementSummaryTest extends TestCase
             ->get(route('equipments.requirements.index', ['festival_edition_id' => $this->edition2026->id]));
         $res->assertStatus(200);
         $res->assertSee('年次 資機材必要数・在庫管理');
+        $res->assertSee('カラーコーン合計');
+        $res->assertSee('1日目カラーコーン配置図');
+        $res->assertSee('2日目カラーコーン配置図');
         $res->assertSee('=テスト大型テント');
         $res->assertSee('未使用予備資材');
         $res->assertSee('佐藤 外亮');
@@ -465,7 +479,7 @@ class EquipmentRequirementSummaryTest extends TestCase
         $this->assertDatabaseHas('festival_edition_equipments', [
             'festival_edition_id' => $this->edition2026->id,
             'equipment_id' => $this->cone->id,
-            'required_quantity' => 6,
+            'required_quantity' => 9,
         ]);
 
         // 4. 過去回次コピー（2026 → 2027、overwrite=0 の場合は既存2027行を上書きしない）
@@ -563,7 +577,7 @@ class EquipmentRequirementSummaryTest extends TestCase
         $this->assertNotNull($equipItem2026);
         $this->assertSame('ok', $equipItem2026->status);
         $this->assertSame(0, $equipItem2026->issueCount);
-        $this->assertStringContainsString('7品目・計 38点', $equipItem2026->summary);
+        $this->assertStringContainsString('7品目・計 44点', $equipItem2026->summary);
         $this->assertSame(
             route('equipments.requirements.index', ['festival_edition_id' => $this->edition2026->id]),
             $equipItem2026->actionUrl

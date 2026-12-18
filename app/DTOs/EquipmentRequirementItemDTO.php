@@ -20,7 +20,7 @@ readonly class EquipmentRequirementItemDTO
         public string $storageLocationName,
         public ?string $ownerStaffName,
         public int $boothPeakQuantity,
-        public int $calculatedPeakQuantity,
+        public int $coneMapTotalQuantity,
         public int $autoRequiredQuantity,
         public ?int $manualRequiredQuantity,
         public int $totalRequiredQuantity,

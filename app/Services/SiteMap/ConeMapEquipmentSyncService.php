@@ -2,33 +2,30 @@
 
 namespace App\Services\SiteMap;
 
-use App\Enums\SiteMapType;
-use App\Models\ConeMapBar;
-use App\Models\ConeMapBarricade;
-use App\Models\ConeMapCone;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\FestivalEditionEquipment;
 use App\Models\SiteMap;
-use App\Repositories\Contracts\SiteMapRepositoryInterface;
+use App\Services\EquipmentRequirementAggregationService;
 use Illuminate\Support\Facades\DB;
 
 class ConeMapEquipmentSyncService
 {
     public function __construct(
-        protected SiteMapRepositoryInterface $siteMapRepository,
+        protected ConeMapEquipmentAggregationService $coneMapAggregationService,
+        protected EquipmentRequirementAggregationService $requirementAggregationService,
     ) {}
 
     /**
-     * 同一開催年次の全カラーコーン配置図から機材ごとの最大値（ピーク数）を算出し、
+     * 同一開催年次の全カラーコーン配置図の合計値とブース・設備マスターの開催日ピーク最大値を合算し、
      * festival_edition_equipments.required_quantity へ自動反映する（stock_quantity / bring_in_quantity / notes は保持）。
      *
      * @param  list<int>  $extraEquipmentIds
      * @return array{
-     *     peak_by_equipment_id: array<int, int>,
-     *     peak_by_code: array<string, int>,
-     *     peak_site_map_by_equipment_id: array<int, SiteMap>,
+     *     total_by_equipment_id: array<int, int>,
+     *     total_by_code: array<string, int>,
      *     by_site_map: list<array{
+     *         site_map: SiteMap,
      *         site_map_id: int,
      *         title: string,
      *         counts_by_equipment_id: array<int, int>,
@@ -42,8 +39,9 @@ class ConeMapEquipmentSyncService
         array $extraEquipmentIds = []
     ): array {
         return DB::transaction(function () use ($edition, $userId, $extraEquipmentIds): array {
-            $summary = $this->getEditionPeakSummary($edition);
-            $peakByEquipmentId = $summary['peak_by_equipment_id'];
+            $summary = $this->coneMapAggregationService->getEditionTotalSummary($edition);
+            $totalByEquipmentId = $summary['total_by_equipment_id'];
+            $boothPeakByEquipmentId = $this->requirementAggregationService->calculateBoothPeakByEquipmentId($edition);
 
             $systemEquipmentIds = Equipment::query()
                 ->whereIn('code', Equipment::systemCalculationCodes())
@@ -61,12 +59,13 @@ class ConeMapEquipmentSyncService
             $managedIds = array_values(array_unique(array_filter(array_merge(
                 $systemEquipmentIds,
                 $existingConeEquipments,
-                array_keys($peakByEquipmentId),
+                array_keys($totalByEquipmentId),
                 array_map(static fn (mixed $id): int => (int) $id, $extraEquipmentIds)
             ))));
 
             foreach ($managedIds as $eqId) {
-                $peakQty = (int) ($peakByEquipmentId[$eqId] ?? 0);
+                $autoRequiredQty = (int) ($boothPeakByEquipmentId[$eqId] ?? 0)
+                    + (int) ($totalByEquipmentId[$eqId] ?? 0);
 
                 $existing = FestivalEditionEquipment::query()
                     ->where('festival_edition_id', $edition->id)
@@ -75,14 +74,14 @@ class ConeMapEquipmentSyncService
 
                 if ($existing instanceof FestivalEditionEquipment) {
                     $existing->update([
-                        'required_quantity' => $peakQty,
+                        'required_quantity' => $autoRequiredQty,
                         'updated_by' => $userId ?? $existing->updated_by,
                     ]);
-                } elseif ($peakQty > 0) {
+                } elseif ($autoRequiredQty > 0) {
                     FestivalEditionEquipment::create([
                         'festival_edition_id' => $edition->id,
                         'equipment_id' => $eqId,
-                        'required_quantity' => $peakQty,
+                        'required_quantity' => $autoRequiredQty,
                         'updated_by' => $userId,
                     ]);
                 }
@@ -90,123 +89,5 @@ class ConeMapEquipmentSyncService
 
             return $summary;
         });
-    }
-
-    /**
-     * 指定開催年次の全カラーコーン配置図の機材別ピーク最大値・図面別内訳を集計（読取専用）
-     *
-     * @return array{
-     *     peak_by_equipment_id: array<int, int>,
-     *     peak_by_code: array<string, int>,
-     *     peak_site_map_by_equipment_id: array<int, SiteMap>,
-     *     by_site_map: list<array{
-     *         site_map_id: int,
-     *         title: string,
-     *         counts_by_equipment_id: array<int, int>,
-     *         counts_by_code: array<string, int>
-     *     }>
-     * }
-     */
-    public function getEditionPeakSummary(FestivalEdition $edition): array
-    {
-        $coneMaps = $this->siteMapRepository->getForEditionAndType($edition, SiteMapType::Cone);
-        $equipmentCodeById = Equipment::query()
-            ->whereNotNull('code')
-            ->pluck('code', 'id')
-            ->all();
-
-        $peakByEquipmentId = [];
-        $peakByCode = [];
-        foreach (Equipment::systemCalculationCodes() as $sysCode) {
-            $peakByCode[$sysCode] = 0;
-        }
-        $peakSiteMapByEquipmentId = [];
-        $bySiteMap = [];
-
-        if ($coneMaps->isEmpty()) {
-            return [
-                'peak_by_equipment_id' => [],
-                'peak_by_code' => $peakByCode,
-                'peak_site_map_by_equipment_id' => [],
-                'by_site_map' => [],
-            ];
-        }
-
-        $mapIds = $coneMaps->pluck('id')->all();
-
-        $coneCounts = ConeMapCone::query()
-            ->whereIn('site_map_id', $mapIds)
-            ->selectRaw('site_map_id, equipment_id, COUNT(*) as cnt')
-            ->groupBy('site_map_id', 'equipment_id')
-            ->get();
-
-        $weightCounts = ConeMapCone::query()
-            ->whereIn('site_map_id', $mapIds)
-            ->whereNotNull('weight_equipment_id')
-            ->selectRaw('site_map_id, weight_equipment_id as equipment_id, COUNT(*) as cnt')
-            ->groupBy('site_map_id', 'weight_equipment_id')
-            ->get();
-
-        $barCounts = ConeMapBar::query()
-            ->whereIn('site_map_id', $mapIds)
-            ->selectRaw('site_map_id, equipment_id, COUNT(*) as cnt')
-            ->groupBy('site_map_id', 'equipment_id')
-            ->get();
-
-        $barricadeCounts = ConeMapBarricade::query()
-            ->whereIn('site_map_id', $mapIds)
-            ->selectRaw('site_map_id, equipment_id, COUNT(*) as cnt')
-            ->groupBy('site_map_id', 'equipment_id')
-            ->get();
-
-        $countsByMap = [];
-        foreach ([$coneCounts, $weightCounts, $barCounts, $barricadeCounts] as $rows) {
-            foreach ($rows as $row) {
-                $mapId = (int) $row->site_map_id;
-                $eqId = (int) $row->equipment_id;
-                $cnt = (int) $row->cnt;
-                if ($eqId <= 0 || $cnt <= 0) {
-                    continue;
-                }
-                $countsByMap[$mapId][$eqId] = ($countsByMap[$mapId][$eqId] ?? 0) + $cnt;
-            }
-        }
-
-        foreach ($coneMaps as $coneMap) {
-            $mapEquipCounts = $countsByMap[$coneMap->id] ?? [];
-            $countsByCode = [];
-            foreach (Equipment::systemCalculationCodes() as $sysCode) {
-                $countsByCode[$sysCode] = 0;
-            }
-
-            foreach ($mapEquipCounts as $eqId => $qty) {
-                if ($qty > ($peakByEquipmentId[$eqId] ?? 0)) {
-                    $peakByEquipmentId[$eqId] = $qty;
-                    $peakSiteMapByEquipmentId[$eqId] = $coneMap;
-                }
-
-                $code = $equipmentCodeById[$eqId] ?? null;
-                if (is_string($code) && $code !== '') {
-                    $countsByCode[$code] = ($countsByCode[$code] ?? 0) + $qty;
-                    if ($qty > ($peakByCode[$code] ?? 0)) {
-                        $peakByCode[$code] = $qty;
-                    }
-                }
-            }
-
-            $bySiteMap[] = [
-                'site_map_id' => (int) $coneMap->id,
-                'title' => (string) $coneMap->title,
-                'counts_by_equipment_id' => $mapEquipCounts,
-                'counts_by_code' => $countsByCode,
-            ];
-        }
-
-        return [
-            'peak_by_equipment_id' => $peakByEquipmentId,
-            'peak_by_code' => $peakByCode,
-            'peak_site_map_by_equipment_id' => $peakSiteMapByEquipmentId,
-            'by_site_map' => $bySiteMap,
-        ];
     }
 }
