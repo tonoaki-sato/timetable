@@ -600,6 +600,18 @@ class GlobalSearchService
                 'plan_priority' => 3,
             ],
             [
+                'key' => 'goza_roster',
+                'icon' => '📋',
+                'title' => 'ござ市 出店・機材・料金一覧',
+                'subtitle' => '出店者・区分・ブース名・連絡先・貸出機材数量・料金一覧とPDF出力',
+                'url' => route('goza.roster.index', $edQuery),
+                'badge' => 'ござ市',
+                'keywords' => 'ござ市 出店 機材 料金 名簿 リスト レンタル pdf',
+                'allowed' => $user->can('viewAny', GozaApplication::class),
+                'ops_priority' => 33,
+                'plan_priority' => 4,
+            ],
+            [
                 'key' => 'goza_import',
                 'icon' => '📤',
                 'title' => 'Web申込 28項目CSVインポート',

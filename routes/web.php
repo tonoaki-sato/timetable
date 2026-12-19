@@ -17,6 +17,7 @@ use App\Http\Controllers\GozaCheckinController;
 use App\Http\Controllers\GozaIncidentController;
 use App\Http\Controllers\GozaPricingController;
 use App\Http\Controllers\GozaReportController;
+use App\Http\Controllers\GozaRosterController;
 use App\Http\Controllers\GozaSettlementController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LaneController;
@@ -344,6 +345,12 @@ Route::middleware('auth')->group(function () {
         Route::put('{application}', [GozaApplicationController::class, 'update'])->name('update');
         Route::patch('{application}/review', [GozaApplicationController::class, 'review'])->name('review');
         Route::delete('{application}', [GozaApplicationController::class, 'destroy'])->name('destroy');
+    });
+
+    // ござ市 出店・機材・料金一覧 (Goza Roster)
+    Route::prefix('goza/roster')->name('goza.roster.')->group(function () {
+        Route::get('/', [GozaRosterController::class, 'index'])->name('index');
+        Route::get('export-pdf', [GozaRosterController::class, 'exportPdf'])->name('export-pdf');
     });
 
     // ござ市 事後収支集計・年度評価確定 (Goza Settlement & Evaluation)

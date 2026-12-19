@@ -34,6 +34,7 @@ class WorkspaceContextService
         '/visitor-maps',
         '/goza/applications',
         '/goza/applications/import',
+        '/goza/roster',
         '/goza/equipments',
         '/goza/settlement',
         '/logistics',

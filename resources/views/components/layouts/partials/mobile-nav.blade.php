@@ -148,13 +148,17 @@ $currentUri = request()->getRequestUri();
                 </div>
             </div>
 
-            <!-- 3. ござ市・会場 (5) -->
+            <!-- 3. ござ市・会場 (6〜7) -->
             <div>
                 <div class="text-[11px] font-bold text-orange-300 mb-1.5">🎪 ござ市・会場</div>
                 <div class="grid grid-cols-2 gap-1.5 text-xs">
                     <a href="{{ route('goza.applications.index', $editionQuery) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">📝</span>
                         <span class="font-bold truncate">申込・審査</span>
+                    </a>
+                    <a href="{{ route('goza.roster.index', $editionQuery) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
+                        <span class="text-base shrink-0">📋</span>
+                        <span class="font-bold truncate">出店・機材・料金一覧</span>
                     </a>
                     <a href="{{ route('booth-facility-masters.index', $editionQuery) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">🗂️</span>

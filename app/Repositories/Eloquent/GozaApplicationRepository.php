@@ -2,7 +2,9 @@
 
 namespace App\Repositories\Eloquent;
 
+use App\DTOs\Goza\GozaRosterFilterDTO;
 use App\DTOs\GozaApplicationFilterDTO;
+use App\Enums\BoothFacilityCategory;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaNotificationStatus;
 use App\Models\FestivalEdition;
@@ -12,6 +14,8 @@ use App\Support\TableQueryOptions;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Facades\DB;
 use Override;
 
 class GozaApplicationRepository implements GozaApplicationRepositoryInterface
@@ -28,6 +32,50 @@ class GozaApplicationRepository implements GozaApplicationRepositoryInterface
     public function getForPdfExport(GozaApplicationFilterDTO $filter): Collection
     {
         return $this->buildFilteredQuery($filter)->get();
+    }
+
+    #[Override]
+    public function getForRoster(GozaRosterFilterDTO $filter, bool $includeSensitive = false): Collection
+    {
+        $gozaCategories = BoothFacilityCategory::gozaValues();
+
+        return GozaApplication::query()
+            ->with([
+                'festivalEdition',
+                'vendor.evaluations.festivalEdition',
+                'vendor.relations.relatedVendor',
+                'lines',
+                'equipments.rentalItem',
+            ])
+            ->when($filter->festivalEditionId !== null, fn (Builder $q) => $q->where('festival_edition_id', $filter->festivalEditionId))
+            ->when($filter->status !== GozaRosterFilterDTO::STATUS_ALL, fn (Builder $q) => $q->where('status', $filter->status))
+            ->when($filter->memberType !== null, fn (Builder $q) => $q->where('member_type', $filter->memberType))
+            ->when($filter->search !== null && $filter->search !== '', function (Builder $q) use ($filter, $includeSensitive, $gozaCategories): void {
+                $kw = '%'.$filter->search.'%';
+                $q->where(function (Builder $sub) use ($kw, $includeSensitive, $gozaCategories): void {
+                    $sub->where('application_code', 'like', $kw)
+                        ->orWhereHas('vendor', function (Builder $vq) use ($kw, $includeSensitive): void {
+                            $vq->where('name', 'like', $kw)
+                                ->orWhere('name_kana', 'like', $kw);
+
+                            if ($includeSensitive) {
+                                $vq->orWhere('contact_person', 'like', $kw)
+                                    ->orWhere('contact', 'like', $kw);
+                            }
+                        })
+                        ->orWhereExists(function (QueryBuilder $eq) use ($kw, $gozaCategories): void {
+                            $eq->select(DB::raw(1))
+                                ->from('booth_facility_masters')
+                                ->whereColumn('booth_facility_masters.vendor_id', 'goza_applications.vendor_id')
+                                ->whereColumn('booth_facility_masters.festival_edition_id', 'goza_applications.festival_edition_id')
+                                ->whereIn('booth_facility_masters.category', $gozaCategories)
+                                ->where('booth_facility_masters.name', 'like', $kw);
+                        });
+                });
+            })
+            ->orderBy('application_code')
+            ->orderBy('id')
+            ->get();
     }
 
     /**

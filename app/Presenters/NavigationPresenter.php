@@ -124,11 +124,17 @@ class NavigationPresenter
     public function isGozaWorkspaceActive(): bool
     {
         return request()->routeIs('goza.applications.*')
+            || $this->isGozaRosterGroupActive()
             || $this->isBoothFacilityMastersGroupActive()
             || $this->isMapsGroupActive()
             || $this->isVisitorMapsGroupActive()
             || $this->isGozaOpsGroupActive()
             || $this->isGozaSummaryGroupActive();
+    }
+
+    public function isGozaRosterGroupActive(): bool
+    {
+        return request()->routeIs('goza.roster.*');
     }
 
     public function isVisitorMapsGroupActive(): bool

@@ -2,6 +2,7 @@
 
 namespace App\Repositories\Contracts;
 
+use App\DTOs\Goza\GozaRosterFilterDTO;
 use App\DTOs\GozaApplicationFilterDTO;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
@@ -18,6 +19,13 @@ interface GozaApplicationRepositoryInterface
      * @return Collection<int, GozaApplication>
      */
     public function getForPdfExport(GozaApplicationFilterDTO $filter): Collection;
+
+    /**
+     * 出店・機材・料金一覧（名簿）用の全件取得
+     *
+     * @return Collection<int, GozaApplication>
+     */
+    public function getForRoster(GozaRosterFilterDTO $filter, bool $includeSensitive = false): Collection;
 
     /**
      * グローバル検索用のクイック検索

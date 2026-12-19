@@ -115,6 +115,8 @@ class NavigationMenuStructureTest extends TestCase
         // ござ市・会場のスリム化後4リンクと開催回次設定入口が含まれていること
         $this->assertStringContainsString(route('goza.applications.index'), $sidebarHtml);
         $this->assertStringContainsString('申込・審査', $sidebarHtml);
+        $this->assertStringContainsString(route('goza.roster.index'), $sidebarHtml);
+        $this->assertStringContainsString('出店・機材・料金一覧', $sidebarHtml);
         $this->assertStringContainsString(route('booth-facility-masters.index', ['festival_edition_id' => $this->timetable->festival_edition_id]), $sidebarHtml);
         $this->assertStringContainsString('ブース・設備マスター', $sidebarHtml);
         $this->assertStringNotContainsString('会場配置・消火器', $sidebarHtml);
@@ -306,6 +308,7 @@ class NavigationMenuStructureTest extends TestCase
             route('areas.index'),
             route('timetables.print-assignments', $this->timetable),
             route('site-maps.index'),
+            route('goza.roster.index'),
             route('timetables.goza.checkin.index', $this->timetable),
             route('timetables.goza.setup-patrol.index', $this->timetable),
             route('timetables.goza.incidents.index', $this->timetable),

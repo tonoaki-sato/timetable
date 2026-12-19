@@ -99,6 +99,12 @@
                     <span class="sidebar-label truncate">申込・審査</span>
                 </a>
 
+                <a href="{{ route('goza.roster.index', $editionQuery) }}" title="出店・機材・料金一覧（名簿・貸出機材数量・料金サマリー・PDF出力）"
+                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isGozaRosterGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                    <span class="text-base shrink-0">📋</span>
+                    <span class="sidebar-label truncate">出店・機材・料金一覧</span>
+                </a>
+
                 <a href="{{ route('booth-facility-masters.index', $editionQuery) }}" title="ブース・設備マスター台帳"
                     class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isBoothFacilityMastersGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                     <span class="text-base shrink-0">🗂️</span>

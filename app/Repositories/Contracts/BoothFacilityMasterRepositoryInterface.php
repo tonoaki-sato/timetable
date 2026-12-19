@@ -70,4 +70,12 @@ interface BoothFacilityMasterRepositoryInterface
      * @return Collection<int, BoothFacilityMaster>
      */
     public function searchQuick(string $keyword, ?int $festivalEditionId = null, int $limit = 5): Collection;
+
+    /**
+     * 開催年次・出店者IDごとのござ市ブース登録名称（booth_facility_masters.name のみ）を一括取得
+     *
+     * @param  list<int>  $vendorIds
+     * @return array<int, list<string>>
+     */
+    public function getGozaBoothNamesByVendor(int $festivalEditionId, array $vendorIds): array;
 }

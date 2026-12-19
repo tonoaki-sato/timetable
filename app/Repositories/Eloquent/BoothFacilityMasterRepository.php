@@ -230,4 +230,39 @@ class BoothFacilityMasterRepository implements BoothFacilityMasterRepositoryInte
             ->limit($limit)
             ->get();
     }
+
+    #[Override]
+    public function getGozaBoothNamesByVendor(int $festivalEditionId, array $vendorIds): array
+    {
+        if ($vendorIds === []) {
+            return [];
+        }
+
+        $rows = BoothFacilityMaster::query()
+            ->where('festival_edition_id', $festivalEditionId)
+            ->whereIn('category', BoothFacilityCategory::gozaValues())
+            ->whereIn('vendor_id', $vendorIds)
+            ->whereNotNull('name')
+            ->orderBy('id')
+            ->get(['vendor_id', 'name']);
+
+        $result = [];
+        foreach ($rows as $row) {
+            $trimmed = trim((string) $row->name);
+            if ($trimmed === '') {
+                continue;
+            }
+
+            $vendorId = (int) $row->vendor_id;
+            if (! isset($result[$vendorId])) {
+                $result[$vendorId] = [];
+            }
+
+            if (! in_array($trimmed, $result[$vendorId], true)) {
+                $result[$vendorId][] = $trimmed;
+            }
+        }
+
+        return $result;
+    }
 }
