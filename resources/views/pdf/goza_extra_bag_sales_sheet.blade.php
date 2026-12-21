@@ -80,14 +80,14 @@
             text-align: center;
         }
         .data-table td {
-            height: 22pt;
+            height: 20pt;
             font-size: 7.5pt;
         }
         .data-table th.col-no { width: 5%; }
         .data-table th.col-time { width: 8%; }
         .data-table th.col-code { width: 9%; }
-        .data-table th.col-vendor { width: 21%; }
-        .data-table th.col-item { width: 17%; }
+        .data-table th.col-vendor { width: 18%; }
+        .data-table th.col-item { width: 20%; }
         .data-table th.col-qty { width: 7%; }
         .data-table th.col-amount { width: 11%; }
         .data-table th.col-cash { width: 9%; }

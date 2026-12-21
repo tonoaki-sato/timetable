@@ -194,6 +194,7 @@ class GozaReportsAndDashboardTest extends TestCase
 
         $handoverDompdf = app(DownloadGozaEquipmentHandoverSheetPdfAction::class)->renderDompdf($this->edition, true);
         $setupPatrolDompdf = app(DownloadGozaSetupPatrolSheetPdfAction::class)->renderDompdf($this->edition);
+        $extraBagDompdf = app(DownloadGozaExtraBagSalesSheetPdfAction::class)->renderDompdf($this->edition);
 
         // DomPDF ページ余白が 0 にリセットされていないことを全6テンプレート検証
         $dompdfs = [
@@ -202,7 +203,7 @@ class GozaReportsAndDashboardTest extends TestCase
             app(DownloadGozaReceptionLedgerPdfAction::class)->renderDompdf($this->edition, true),
             $handoverDompdf,
             $setupPatrolDompdf,
-            app(DownloadGozaExtraBagSalesSheetPdfAction::class)->renderDompdf($this->edition),
+            $extraBagDompdf,
         ];
 
         foreach ($dompdfs as $dompdf) {
@@ -239,11 +240,12 @@ class GozaReportsAndDashboardTest extends TestCase
         }
         $this->assertGreaterThanOrEqual(4, $alignedDigitPairs);
 
-        // ④ 追加ゴミ袋シートに consumable マスター品目・単価が渡ること
+        // ④ 追加ゴミ袋シートが1ページに収まり、consumable マスター品目・単価が渡ること
+        $this->assertSame(1, $extraBagDompdf->getCanvas()->get_page_count());
         $extraBagData = app(DownloadGozaExtraBagSalesSheetPdfAction::class)->buildViewData($this->edition);
         $this->assertSame('追加ゴミ袋（45L）', $extraBagData['consumableItems']->first()?->name);
         $this->assertSame(100, (int) $extraBagData['consumableItems']->first()?->unit_price);
-        $this->assertSame(25, $extraBagData['blankRowCount']);
+        $this->assertSame(20, $extraBagData['blankRowCount']);
 
         // ② 備品貸出・返却シートに1日目・2日目セクションが含まれ、各日の合計が正しいこと
         $handoverData = app(DownloadGozaEquipmentHandoverSheetPdfAction::class)->buildViewData($this->edition, true);

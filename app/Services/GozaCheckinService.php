@@ -656,7 +656,7 @@ class GozaCheckinService
     {
         return [
             'consumable_items' => $this->checkinRepository->getActiveConsumableItems(),
-            'blank_row_count' => 25,
+            'blank_row_count' => 20,
         ];
     }
 }
