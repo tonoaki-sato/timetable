@@ -84,14 +84,64 @@
             font-size: 7.5pt;
         }
         .data-table th.col-no { width: 5%; }
-        .data-table th.col-time { width: 9%; }
-        .data-table th.col-code { width: 10%; }
-        .data-table th.col-vendor { width: 24%; }
-        .data-table th.col-item { width: 14%; }
-        .data-table th.col-qty { width: 8%; }
+        .data-table th.col-time { width: 8%; }
+        .data-table th.col-code { width: 9%; }
+        .data-table th.col-vendor { width: 21%; }
+        .data-table th.col-item { width: 17%; }
+        .data-table th.col-qty { width: 7%; }
         .data-table th.col-amount { width: 11%; }
-        .data-table th.col-cash { width: 7%; }
-        .data-table th.col-notes { width: 12%; }
+        .data-table th.col-cash { width: 9%; }
+        .data-table th.col-notes { width: 13%; }
+        .chk-box {
+            display: inline-block;
+            width: 10pt;
+            height: 10pt;
+            line-height: 10pt;
+            border: 0.9pt solid #334155;
+            background-color: #ffffff;
+            vertical-align: middle;
+            margin-right: 4.5pt;
+        }
+        .chk-box-done {
+            display: inline-block;
+            width: 11pt;
+            height: 10pt;
+            line-height: 9.5pt;
+            text-align: center;
+            font-size: 6.4pt;
+            font-weight: bold;
+            border: 0.9pt solid #047857;
+            color: #047857;
+            background-color: #ecfdf5;
+            vertical-align: middle;
+            margin-right: 4.5pt;
+        }
+        .chk-label {
+            display: inline-block;
+            vertical-align: middle;
+            line-height: 1.1;
+        }
+        .chk-label-text {
+            vertical-align: baseline;
+        }
+        .chk-box-muted {
+            border-color: #94a3b8;
+        }
+        .chk-box-solo {
+            width: 11pt;
+            height: 11pt;
+            margin-right: 0;
+            vertical-align: middle;
+        }
+        .check-line {
+            margin-bottom: 2.5pt;
+            line-height: 1.5;
+        }
+        .check-sep {
+            display: inline-block;
+            width: 8pt;
+            vertical-align: middle;
+        }
         .text-center { text-align: center; }
         .muted { color: #64748b; font-size: 6.8pt; }
         .summary-table {
@@ -163,13 +213,13 @@
                     <td></td>
                     <td class="muted">
                         @if($consumableItems->count() === 2)
-                            □{{ str_replace(['追加ゴミ袋（', '）'], '', $consumableItems[0]->name) }} □{{ str_replace(['追加ゴミ袋（', '）'], '', $consumableItems[1]->name) }}
+                            <span class="chk-box chk-box-muted"></span><span class="chk-label"><span class="chk-label-text">{{ str_replace(['追加ゴミ袋（', '）'], '', $consumableItems[0]->name) }}</span></span><span class="check-sep"></span><span class="chk-box chk-box-muted"></span><span class="chk-label"><span class="chk-label-text">{{ str_replace(['追加ゴミ袋（', '）'], '', $consumableItems[1]->name) }}</span></span>
                         @endif
                     </td>
                     <td></td>
                     <td></td>
-                    <td class="text-center">□</td>
-                    <td class="muted">□転記</td>
+                    <td class="text-center"><span class="chk-box chk-box-solo"></span></td>
+                    <td class="muted"><span class="chk-box chk-box-muted"></span><span class="chk-label"><span class="chk-label-text">転記</span></span></td>
                 </tr>
             @endfor
         </tbody>

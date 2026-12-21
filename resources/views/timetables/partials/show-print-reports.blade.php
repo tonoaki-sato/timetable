@@ -115,7 +115,7 @@
                         class="flex items-center justify-between p-2 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group text-xs">
                         <span class="font-bold text-slate-800 group-hover:text-indigo-700 flex items-center space-x-1.5 truncate">
                             <span>🦺</span>
-                            <span class="truncate">③ 設営確認巡回シート (A4縦)</span>
+                            <span class="truncate">③ 設営確認巡回シート (A4横)</span>
                         </span>
                         <span class="text-[10px] text-slate-400 shrink-0 ml-1">↗</span>
                     </a>

@@ -58,12 +58,62 @@
             font-size: 7.1pt;
         }
         .data-table th.col-code { width: 9%; }
-        .data-table th.col-vendor { width: 21%; }
+        .data-table th.col-vendor { width: 19%; }
         .data-table th.col-member { width: 8%; }
         .data-table th.col-fee { width: 15%; text-align: right; }
-        .data-table th.col-equip { width: 17%; }
-        .data-table th.col-check { width: 17%; }
-        .data-table th.col-notes { width: 13%; }
+        .data-table th.col-equip { width: 15%; }
+        .data-table th.col-check { width: 22%; }
+        .data-table th.col-notes { width: 12%; }
+        .chk-box {
+            display: inline-block;
+            width: 10pt;
+            height: 10pt;
+            line-height: 10pt;
+            border: 0.9pt solid #334155;
+            background-color: #ffffff;
+            vertical-align: middle;
+            margin-right: 4.5pt;
+        }
+        .chk-box-done {
+            display: inline-block;
+            width: 11pt;
+            height: 10pt;
+            line-height: 9.5pt;
+            text-align: center;
+            font-size: 6.4pt;
+            font-weight: bold;
+            border: 0.9pt solid #047857;
+            color: #047857;
+            background-color: #ecfdf5;
+            vertical-align: middle;
+            margin-right: 4.5pt;
+        }
+        .chk-label {
+            display: inline-block;
+            vertical-align: middle;
+            line-height: 1.1;
+        }
+        .chk-label-text {
+            vertical-align: baseline;
+        }
+        .chk-box-muted {
+            border-color: #94a3b8;
+        }
+        .chk-box-solo {
+            width: 11pt;
+            height: 11pt;
+            margin-right: 0;
+            vertical-align: middle;
+        }
+        .check-line {
+            margin-bottom: 2.5pt;
+            line-height: 1.5;
+        }
+        .check-sep {
+            display: inline-block;
+            width: 8pt;
+            vertical-align: middle;
+        }
         .text-right { text-align: right; }
         .paid-tag { color: #047857; font-weight: bold; }
         .due-tag { color: #b91c1c; font-weight: bold; }
@@ -173,9 +223,22 @@
                         @endif
                     </td>
                     <td>
-                        <div>[{{ $row->attendanceStatus === 'checked_in' ? '済' : ' ' }}] 出席 ／ □ 欠席</div>
-                        <div>[{{ $row->paidAnywhere ? '済' : ' ' }}] 集金済</div>
-                        <div>□ 許可証 ／ □ 基本袋(45L×2)</div>
+                        <div class="check-line">
+                            @if($row->attendanceStatus === 'checked_in')
+                                <span class="chk-box-done">済</span><span class="chk-label"><span class="chk-label-text">出席</span></span>
+                            @else
+                                <span class="chk-box"></span><span class="chk-label"><span class="chk-label-text">出席</span></span>
+                            @endif
+                            <span class="check-sep"></span><span class="chk-box"></span><span class="chk-label"><span class="chk-label-text">欠席</span></span>
+                        </div>
+                        <div class="check-line">
+                            @if($row->paidAnywhere)
+                                <span class="chk-box-done">済</span><span class="chk-label"><span class="chk-label-text">集金済</span></span>
+                            @else
+                                <span class="chk-box"></span><span class="chk-label"><span class="chk-label-text">集金済</span></span>
+                            @endif
+                        </div>
+                        <div class="check-line"><span class="chk-box"></span><span class="chk-label"><span class="chk-label-text">許可証</span></span><span class="check-sep"></span><span class="chk-box"></span><span class="chk-label"><span class="chk-label-text">基本袋(45L×2)</span></span></div>
                     </td>
                     <td class="sub-note">{{ $row->checkin?->notes ?: ($app->adjustment_reason ?: '') }}</td>
                 </tr>

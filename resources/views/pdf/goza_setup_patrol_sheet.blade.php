@@ -17,7 +17,7 @@
             font-style: normal;
         }
         @page {
-            size: A4 portrait;
+            size: A4 landscape;
             margin: 10mm;
         }
         body, table, th, td, h1, h2, h3, div, span, strong, b, p, ul, li {
@@ -37,10 +37,10 @@
             padding-bottom: 4pt;
             margin-bottom: 5pt;
         }
-        .header-table th.col-left { width: 65%; text-align: left; }
-        .header-table th.col-right { width: 35%; text-align: right; font-weight: normal; font-size: 7.2pt; color: #334155; }
-        .title { font-size: 11.5pt; font-weight: bold; }
-        .subtitle { font-size: 7.6pt; color: #475569; margin-top: 1pt; }
+        .header-table th.col-left { width: 68%; text-align: left; }
+        .header-table th.col-right { width: 32%; text-align: right; font-weight: normal; font-size: 7.3pt; color: #334155; }
+        .title { font-size: 12pt; font-weight: bold; }
+        .subtitle { font-size: 7.8pt; color: #475569; margin-top: 1pt; }
         .guide-box {
             border: 0.75pt solid #94a3b8;
             background-color: #f8fafc;
@@ -65,12 +65,62 @@
             font-weight: bold;
             font-size: 7.2pt;
         }
-        .data-table th.col-code { width: 14%; }
-        .data-table th.col-vendor { width: 28%; }
+        .data-table th.col-code { width: 10%; }
+        .data-table th.col-vendor { width: 24%; }
         .data-table th.col-weight { width: 11%; text-align: center; }
-        .data-table th.col-screen { width: 13%; text-align: center; }
+        .data-table th.col-screen { width: 12%; text-align: center; }
         .data-table th.col-permit { width: 11%; text-align: center; }
-        .data-table th.col-notes { width: 23%; }
+        .data-table th.col-notes { width: 32%; }
+        .chk-box {
+            display: inline-block;
+            width: 10pt;
+            height: 10pt;
+            line-height: 10pt;
+            border: 0.9pt solid #334155;
+            background-color: #ffffff;
+            vertical-align: middle;
+            margin-right: 4.5pt;
+        }
+        .chk-box-done {
+            display: inline-block;
+            width: 11pt;
+            height: 10pt;
+            line-height: 9.5pt;
+            text-align: center;
+            font-size: 6.4pt;
+            font-weight: bold;
+            border: 0.9pt solid #047857;
+            color: #047857;
+            background-color: #ecfdf5;
+            vertical-align: middle;
+            margin-right: 4.5pt;
+        }
+        .chk-label {
+            display: inline-block;
+            vertical-align: middle;
+            line-height: 1.1;
+        }
+        .chk-label-text {
+            vertical-align: baseline;
+        }
+        .chk-box-muted {
+            border-color: #94a3b8;
+        }
+        .chk-box-solo {
+            width: 11pt;
+            height: 11pt;
+            margin-right: 0;
+            vertical-align: middle;
+        }
+        .check-line {
+            margin-bottom: 2.5pt;
+            line-height: 1.5;
+        }
+        .check-sep {
+            display: inline-block;
+            width: 8pt;
+            vertical-align: middle;
+        }
         .text-center { text-align: center; }
         .required-tag { color: #b91c1c; font-weight: bold; font-size: 6.8pt; display: block; }
         .muted { color: #94a3b8; font-size: 7pt; }
@@ -126,17 +176,17 @@
                             @endif
                         </div>
                     </td>
-                    <td class="text-center">□ OK</td>
+                    <td class="text-center"><span class="chk-box"></span><span class="chk-label"><span class="chk-label-text">OK</span></span></td>
                     <td class="text-center">
                         @if($row->needsScreen)
                             <span class="required-tag">★必須</span>
-                            <span>□ OK</span>
+                            <span><span class="chk-box"></span><span class="chk-label"><span class="chk-label-text">OK</span></span></span>
                         @else
                             <span class="muted">対象外</span>
                         @endif
                     </td>
-                    <td class="text-center">□ OK</td>
-                    <td><span class="muted">□転記</span></td>
+                    <td class="text-center"><span class="chk-box"></span><span class="chk-label"><span class="chk-label-text">OK</span></span></td>
+                    <td><span class="muted"><span class="chk-box chk-box-muted"></span><span class="chk-label"><span class="chk-label-text">転記</span></span></span></td>
                 </tr>
             @empty
                 <tr>

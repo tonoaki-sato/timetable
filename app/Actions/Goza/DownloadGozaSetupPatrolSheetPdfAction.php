@@ -21,7 +21,7 @@ class DownloadGozaSetupPatrolSheetPdfAction
         $viewData = $this->buildViewData($timetable);
         $filename = 'goza_setup_patrol_sheet_'.($timetable->target_date?->format('Ymd') ?? $timetable->id).'.pdf';
 
-        return $this->pdfService->download('pdf.goza_setup_patrol_sheet', $viewData, $filename, 'portrait');
+        return $this->pdfService->download('pdf.goza_setup_patrol_sheet', $viewData, $filename, 'landscape');
     }
 
     public function renderDompdf(Timetable $timetable): Dompdf
@@ -29,7 +29,7 @@ class DownloadGozaSetupPatrolSheetPdfAction
         return $this->pdfService->renderDompdf(
             'pdf.goza_setup_patrol_sheet',
             $this->buildViewData($timetable),
-            'portrait'
+            'landscape'
         );
     }
 

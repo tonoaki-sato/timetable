@@ -65,13 +65,63 @@
             font-weight: bold;
             font-size: 7.2pt;
         }
-        .data-table th.col-code { width: 10%; }
-        .data-table th.col-vendor { width: 19%; }
-        .data-table th.col-items { width: 31%; }
-        .data-table th.col-deliver { width: 12%; }
-        .data-table th.col-return { width: 12%; }
-        .data-table th.col-notes { width: 16%; }
-        .item-line { margin-bottom: 1.5pt; }
+        .data-table th.col-code { width: 9%; }
+        .data-table th.col-vendor { width: 18%; }
+        .data-table th.col-items { width: 28%; }
+        .data-table th.col-deliver { width: 15%; }
+        .data-table th.col-return { width: 15%; }
+        .data-table th.col-notes { width: 15%; }
+        .item-line { margin-bottom: 2.5pt; line-height: 1.45; }
+        .chk-box {
+            display: inline-block;
+            width: 10pt;
+            height: 10pt;
+            line-height: 10pt;
+            border: 0.9pt solid #334155;
+            background-color: #ffffff;
+            vertical-align: middle;
+            margin-right: 4.5pt;
+        }
+        .chk-box-done {
+            display: inline-block;
+            width: 11pt;
+            height: 10pt;
+            line-height: 9.5pt;
+            text-align: center;
+            font-size: 6.4pt;
+            font-weight: bold;
+            border: 0.9pt solid #047857;
+            color: #047857;
+            background-color: #ecfdf5;
+            vertical-align: middle;
+            margin-right: 4.5pt;
+        }
+        .chk-label {
+            display: inline-block;
+            vertical-align: middle;
+            line-height: 1.1;
+        }
+        .chk-label-text {
+            vertical-align: baseline;
+        }
+        .chk-box-muted {
+            border-color: #94a3b8;
+        }
+        .chk-box-solo {
+            width: 11pt;
+            height: 11pt;
+            margin-right: 0;
+            vertical-align: middle;
+        }
+        .check-line {
+            margin-bottom: 2.5pt;
+            line-height: 1.5;
+        }
+        .check-sep {
+            display: inline-block;
+            width: 8pt;
+            vertical-align: middle;
+        }
         .sub-note { font-size: 6.7pt; color: #475569; }
         .summary-title {
             font-size: 8.5pt;
@@ -93,12 +143,12 @@
             background-color: #e2e8f0;
             font-weight: bold;
         }
-        .summary-table th.col-sum-name { width: 32%; text-align: left; }
+        .summary-table th.col-sum-name { width: 28%; text-align: left; }
         .summary-table th.col-sum-count { width: 12%; text-align: right; }
         .summary-table th.col-sum-req { width: 16%; text-align: right; }
         .summary-table th.col-sum-phys { width: 16%; text-align: right; }
-        .summary-table th.col-sum-out { width: 12%; text-align: center; }
-        .summary-table th.col-sum-in { width: 12%; text-align: center; }
+        .summary-table th.col-sum-out { width: 14%; text-align: center; }
+        .summary-table th.col-sum-in { width: 14%; text-align: center; }
         .text-right { text-align: right; }
         .text-center { text-align: center; }
     </style>
@@ -164,12 +214,12 @@
                     </td>
                     <td>
                         @foreach($row->items as $item)
-                            <div class="item-line">□ {{ $item['requested_qty'] }}{{ $item['unit_label'] }} 引渡済</div>
+                            <div class="item-line"><span class="chk-box"></span><span class="chk-label"><span class="chk-label-text">{{ $item['requested_qty'] }}{{ $item['unit_label'] }} 引渡済</span></span></div>
                         @endforeach
                     </td>
                     <td>
                         @foreach($row->items as $item)
-                            <div class="item-line">□ {{ $item['requested_qty'] }}{{ $item['unit_label'] }} 返却済</div>
+                            <div class="item-line"><span class="chk-box"></span><span class="chk-label"><span class="chk-label-text">{{ $item['requested_qty'] }}{{ $item['unit_label'] }} 返却済</span></span></div>
                         @endforeach
                     </td>
                     <td></td>
@@ -207,8 +257,8 @@
                             {{ number_format($total['requested_qty_total']) }} {{ $total['unit_label'] }}
                         @endif
                     </td>
-                    <td class="text-center">□ 確認済</td>
-                    <td class="text-center">□ 確認済</td>
+                    <td class="text-center"><span class="chk-box"></span><span class="chk-label"><span class="chk-label-text">確認済</span></span></td>
+                    <td class="text-center"><span class="chk-box"></span><span class="chk-label"><span class="chk-label-text">確認済</span></span></td>
                 </tr>
             @empty
                 <tr>

@@ -188,13 +188,16 @@ class GozaReportsAndDashboardTest extends TestCase
             $this->assertStringStartsWith('%PDF-', (string) $res->getContent());
         }
 
+        $handoverDompdf = app(DownloadGozaEquipmentHandoverSheetPdfAction::class)->renderDompdf($this->timetable, true);
+        $setupPatrolDompdf = app(DownloadGozaSetupPatrolSheetPdfAction::class)->renderDompdf($this->timetable);
+
         // DomPDF ページ余白が 0 にリセットされていないことを全6テンプレート検証
         $dompdfs = [
             app(DownloadGozaPermitsPdfAction::class)->renderDompdf($this->timetable),
             app(DownloadGozaHealthCenterPdfAction::class)->renderDompdf($this->timetable, true),
             app(DownloadGozaReceptionLedgerPdfAction::class)->renderDompdf($this->timetable, true),
-            app(DownloadGozaEquipmentHandoverSheetPdfAction::class)->renderDompdf($this->timetable, true),
-            app(DownloadGozaSetupPatrolSheetPdfAction::class)->renderDompdf($this->timetable),
+            $handoverDompdf,
+            $setupPatrolDompdf,
             app(DownloadGozaExtraBagSalesSheetPdfAction::class)->renderDompdf($this->timetable),
         ];
 
@@ -202,6 +205,35 @@ class GozaReportsAndDashboardTest extends TestCase
             $pageStyles = $dompdf->getCss()->get_page_styles();
             $this->assertGreaterThan(0, (float) $pageStyles['base']->margin_top);
         }
+
+        // ③ 設営確認巡回チェックシートが A4 横向きで描画されること
+        $this->assertGreaterThan(
+            $setupPatrolDompdf->getCanvas()->get_height(),
+            $setupPatrolDompdf->getCanvas()->get_width(),
+        );
+
+        // ② 備品貸出・返却チェックシートで半角数字と後続和文のベースライン Y 座標が一致すること
+        $handoverStreams = '';
+        foreach ($handoverDompdf->getCanvas()->get_cpdf()->objects as $obj) {
+            if (($obj['t'] ?? '') === 'contents' && isset($obj['c'])) {
+                $handoverStreams .= "\n".$obj['c'];
+            }
+        }
+        $runCount = preg_match_all(
+            '/BT\s+([\d.]+)\s+([\d.]+)\s+Td\s+\/F\d+\s+[\d.]+\s+Tf\s+\[\((.*?)\)\]\s+TJ\s+ET/s',
+            $handoverStreams,
+            $runs,
+            PREG_SET_ORDER,
+        );
+        $this->assertGreaterThan(0, $runCount);
+        $alignedDigitPairs = 0;
+        for ($i = 0; $i < count($runs) - 1; $i++) {
+            if ($runs[$i][3] === '2') {
+                $this->assertEqualsWithDelta((float) $runs[$i][2], (float) $runs[$i + 1][2], 0.01);
+                $alignedDigitPairs++;
+            }
+        }
+        $this->assertGreaterThanOrEqual(2, $alignedDigitPairs);
 
         // ④ 追加ゴミ袋シートに consumable マスター品目・単価が渡ること
         $extraBagData = app(DownloadGozaExtraBagSalesSheetPdfAction::class)->buildViewData($this->timetable);
@@ -369,6 +401,7 @@ class GozaReportsAndDashboardTest extends TestCase
         $response->assertOk();
         $response->assertSee('当日現場チェックシート PDF（4種）');
         $response->assertSee('提出帳票・データ出力');
+        $response->assertSee('③ 設営確認巡回シート (A4横)');
         $response->assertSee(route('timetables.goza.reports.reception-ledger-pdf', $this->timetable), false);
         $response->assertSee(route('timetables.goza.reports.equipment-handover-pdf', $this->timetable), false);
         $response->assertSee(route('timetables.goza.reports.setup-patrol-pdf', $this->timetable), false);
