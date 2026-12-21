@@ -58,12 +58,13 @@
             font-size: 7.5pt;
         }
         .data-table th.col-code { width: 6%; }
-        .data-table th.col-area { width: 10%; }
-        .data-table th.col-vendor { width: 14%; }
-        .data-table th.col-hygiene { width: 12%; }
-        .data-table th.col-items { width: 16%; }
-        .data-table th.col-process { width: 15%; }
-        .data-table th.col-manager { width: 12%; }
+        .data-table th.col-day { width: 6%; }
+        .data-table th.col-area { width: 9%; }
+        .data-table th.col-vendor { width: 13%; }
+        .data-table th.col-hygiene { width: 11%; }
+        .data-table th.col-items { width: 15%; }
+        .data-table th.col-process { width: 14%; }
+        .data-table th.col-manager { width: 11%; }
         .data-table th.col-handwash { width: 8%; }
         .data-table th.col-screen { width: 7%; }
         .mono { font-weight: bold; }
@@ -79,7 +80,7 @@
         <tr>
             <th class="col-left">
                 <div class="title">保健所提出用 食品衛生・出店者明細一覧（ござ市）</div>
-                <div class="subtitle">{{ $edition?->name ?? 'ござ市' }} ／ 対象運行日: {{ $timetable->target_date?->format('Y年m月d日') ?? $timetable->name }}（全{{ count($foodItems) }}ブース）</div>
+                <div class="subtitle">{{ $edition?->name ?? 'ござ市' }} ／ 開催期間: {{ $periodLabel }}（全{{ count($foodItems) }}ブース）</div>
             </th>
             <th class="col-right">
                 <div>出力日時: {{ $generatedAt }}</div>
@@ -92,6 +93,7 @@
         <thead>
             <tr>
                 <th class="col-code">コマ</th>
+                <th class="col-day">出店日</th>
                 <th class="col-area">エリア</th>
                 <th class="col-vendor">屋号・出店者名</th>
                 <th class="col-hygiene">衛生取扱区分</th>
@@ -106,6 +108,7 @@
             @forelse($foodItems as $row)
                 <tr>
                     <td class="mono">{{ $row['code'] }}</td>
+                    <td>{{ $row['participation_label'] }}</td>
                     <td>{{ $row['area'] }}</td>
                     <td><strong>{{ $row['vendor_name'] }}</strong></td>
                     <td>{{ $row['hygiene_label'] }}</td>
@@ -117,7 +120,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="9">該当する食品取扱出店者データがありません。</td>
+                    <td colspan="10">該当する食品取扱出店者データがありません。</td>
                 </tr>
             @endforelse
         </tbody>

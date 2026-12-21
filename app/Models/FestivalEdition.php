@@ -91,6 +91,16 @@ class FestivalEdition extends Model
         return $this->hasMany(GozaApplication::class, 'festival_edition_id');
     }
 
+    public function gozaDayItemSales(): HasMany
+    {
+        return $this->hasMany(GozaDayItemSale::class, 'festival_edition_id');
+    }
+
+    public function gozaIncidents(): HasMany
+    {
+        return $this->hasMany(GozaIncident::class, 'festival_edition_id');
+    }
+
     public function vendorEvaluations(): HasMany
     {
         return $this->hasMany(VendorEvaluation::class, 'festival_edition_id');

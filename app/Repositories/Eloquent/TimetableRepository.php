@@ -141,9 +141,6 @@ class TimetableRepository implements TimetableRepositoryInterface
                 $q->orderBy('start_time', 'asc')
                     ->with(['timetableLane.lane']);
             },
-        ])->withCount([
-            'gozaDayCheckins',
-            'gozaIncidents',
         ])->find($id);
     }
 

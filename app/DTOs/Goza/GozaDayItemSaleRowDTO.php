@@ -6,6 +6,7 @@ readonly class GozaDayItemSaleRowDTO
 {
     public function __construct(
         public int $id,
+        public int $saleDay,
         public ?int $gozaApplicationId,
         public string $vendorLabel,
         public int $gozaRentalItemId,

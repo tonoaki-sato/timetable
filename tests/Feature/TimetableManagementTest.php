@@ -87,8 +87,8 @@ class TimetableManagementTest extends TestCase
             $response->assertSee(route('timetables.assignments', $timetableA));
             $response->assertSee(route('booth-facility-masters.index', ['festival_edition_id' => $timetableA->festival_edition_id]));
             $response->assertSee(route('site-maps.index'));
-            $response->assertSee(route('timetables.goza.checkin.index', $timetableA));
-            $response->assertSee(route('timetables.goza.incidents.index', $timetableA));
+            $response->assertSee(route('goza.checkin.index', ['festival_edition_id' => $timetableA->festival_edition_id]));
+            $response->assertSee(route('goza.incidents.index', ['festival_edition_id' => $timetableA->festival_edition_id]));
             $response->assertDontSee('設営確認巡回');
             $response->assertSee('編集');
             $response->assertSee('担当班');

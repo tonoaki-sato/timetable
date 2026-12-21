@@ -43,7 +43,6 @@ class GozaSettlementController extends Controller
         return view('goza.settlement.index', [
             'editions' => $editions,
             'selectedEdition' => $selectedEdition,
-            'timetables' => $data['timetables'] ?? collect(),
             'rows' => $data['rows'],
             'unassignedItemSales' => $data['unassigned_item_sales'],
             'summary' => $data['summary'],

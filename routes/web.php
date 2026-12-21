@@ -239,22 +239,23 @@ Route::middleware('auth')->group(function () {
         Route::post('/copy-from', [BoothFacilityMasterController::class, 'copyFrom'])->name('copy-from');
     });
 
-    Route::scopeBindings()->group(function () {
-        // ござ市 当日受付・インシデント記録 (Goza Day Operations)
-        Route::get('timetables/{timetable}/goza/checkin', [GozaCheckinController::class, 'index'])->name('timetables.goza.checkin.index');
-        Route::post('timetables/{timetable}/goza/checkin/bulk', [GozaCheckinController::class, 'bulkUpdate'])->name('timetables.goza.checkin.bulk-update');
-        Route::get('timetables/{timetable}/goza/incidents', [GozaIncidentController::class, 'index'])->name('timetables.goza.incidents.index');
-        Route::post('timetables/{timetable}/goza/incidents', [GozaIncidentController::class, 'store'])->name('timetables.goza.incidents.store');
-        Route::delete('timetables/{timetable}/goza/incidents/{gozaIncident}', [GozaIncidentController::class, 'destroy'])->name('timetables.goza.incidents.destroy');
+    // ござ市 当日受付・集金／インシデント記録／各種帳票出力（開催回次単位・運行日切替なし）
+    Route::prefix('goza')->name('goza.')->group(function () {
+        Route::get('checkin', [GozaCheckinController::class, 'index'])->name('checkin.index');
+        Route::post('checkin/bulk', [GozaCheckinController::class, 'bulkUpdate'])->name('checkin.bulk-update');
+        Route::get('incidents', [GozaIncidentController::class, 'index'])->name('incidents.index');
+        Route::post('incidents', [GozaIncidentController::class, 'store'])->name('incidents.store');
+        Route::delete('incidents/{gozaIncident}', [GozaIncidentController::class, 'destroy'])->name('incidents.destroy');
 
-        // ござ市 各種帳票出力 (Goza Reports: Permits, Health Center, Checksheets)
-        Route::get('timetables/{timetable}/goza/reports/permits-pdf', [GozaReportController::class, 'permitsPdf'])->name('timetables.goza.reports.permits-pdf');
-        Route::get('timetables/{timetable}/goza/reports/health-center-pdf', [GozaReportController::class, 'healthCenterPdf'])->name('timetables.goza.reports.health-center-pdf');
-        Route::get('timetables/{timetable}/goza/reports/reception-ledger-pdf', [GozaReportController::class, 'receptionLedgerPdf'])->name('timetables.goza.reports.reception-ledger-pdf');
-        Route::get('timetables/{timetable}/goza/reports/equipment-handover-pdf', [GozaReportController::class, 'equipmentHandoverPdf'])->name('timetables.goza.reports.equipment-handover-pdf');
-        Route::get('timetables/{timetable}/goza/reports/setup-patrol-pdf', [GozaReportController::class, 'setupPatrolPdf'])->name('timetables.goza.reports.setup-patrol-pdf');
-        Route::get('timetables/{timetable}/goza/reports/extra-bag-sales-pdf', [GozaReportController::class, 'extraBagSalesPdf'])->name('timetables.goza.reports.extra-bag-sales-pdf');
-        Route::get('timetables/{timetable}/goza/reports/reception-ledger-csv', [GozaReportController::class, 'receptionLedgerCsv'])->name('timetables.goza.reports.reception-ledger-csv');
+        Route::prefix('reports')->name('reports.')->group(function () {
+            Route::get('permits-pdf', [GozaReportController::class, 'permitsPdf'])->name('permits-pdf');
+            Route::get('health-center-pdf', [GozaReportController::class, 'healthCenterPdf'])->name('health-center-pdf');
+            Route::get('reception-ledger-pdf', [GozaReportController::class, 'receptionLedgerPdf'])->name('reception-ledger-pdf');
+            Route::get('equipment-handover-pdf', [GozaReportController::class, 'equipmentHandoverPdf'])->name('equipment-handover-pdf');
+            Route::get('setup-patrol-pdf', [GozaReportController::class, 'setupPatrolPdf'])->name('setup-patrol-pdf');
+            Route::get('extra-bag-sales-pdf', [GozaReportController::class, 'extraBagSalesPdf'])->name('extra-bag-sales-pdf');
+            Route::get('reception-ledger-csv', [GozaReportController::class, 'receptionLedgerCsv'])->name('reception-ledger-csv');
+        });
     });
 
     // 統合白地図（開催年次別・複数図面管理・エディタ・動的A3 PDF出力）

@@ -5,37 +5,32 @@ namespace App\Services;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaIncident;
-use App\Models\Timetable;
 use Illuminate\Database\Eloquent\Collection;
 
 class GozaIncidentService
 {
     /**
-     * 指定運行日のインシデント記録一覧および選択用確定申込を取得
+     * 指定開催回次のインシデント記録一覧および選択用申込一覧を取得
      *
      * @return array{
      *   incidents: Collection<int, GozaIncident>,
      *   applications: Collection<int, GozaApplication>
      * }
      */
-    public function getScreenData(Timetable $timetable): array
+    public function getScreenData(FestivalEdition $edition): array
     {
-        $editionId = $timetable->festival_edition_id ?? FestivalEdition::orderedDesc()->value('id');
-
         $incidents = GozaIncident::query()
-            ->where('timetable_id', $timetable->id)
+            ->where('festival_edition_id', $edition->id)
             ->with(['application.vendor', 'reporter'])
             ->orderByDesc('occurred_at')
             ->orderByDesc('id')
             ->get();
 
-        $applications = $editionId
-            ? GozaApplication::query()
-                ->where('festival_edition_id', $editionId)
-                ->with(['vendor'])
-                ->orderBy('application_code')
-                ->get()
-            : new Collection;
+        $applications = GozaApplication::query()
+            ->where('festival_edition_id', $edition->id)
+            ->with(['vendor'])
+            ->orderBy('application_code')
+            ->get();
 
         return [
             'incidents' => $incidents,
@@ -48,11 +43,16 @@ class GozaIncidentService
      *
      * @param  array<string, mixed>  $data
      */
-    public function store(Timetable $timetable, array $data, ?int $userId): GozaIncident
+    public function store(FestivalEdition $edition, array $data, ?int $userId): GozaIncident
     {
+        $incidentDay = isset($data['incident_day']) && $data['incident_day'] !== '' && $data['incident_day'] !== null
+            ? (int) $data['incident_day']
+            : null;
+
         $incident = GozaIncident::create([
-            'timetable_id' => $timetable->id,
-            'goza_application_id' => $data['goza_application_id'],
+            'festival_edition_id' => $edition->id,
+            'incident_day' => $incidentDay,
+            'goza_application_id' => $data['goza_application_id'] ?? null,
             'category' => $data['category'],
             'severity' => $data['severity'],
             'description' => trim((string) $data['description']),
@@ -71,10 +71,10 @@ class GozaIncidentService
         $incident->delete();
     }
 
-    public function countForTimetable(Timetable $timetable): int
+    public function countForEdition(FestivalEdition $edition): int
     {
         return GozaIncident::query()
-            ->where('timetable_id', $timetable->id)
+            ->where('festival_edition_id', $edition->id)
             ->count();
     }
 
@@ -83,10 +83,12 @@ class GozaIncidentService
      *
      * @return array<string, mixed>
      */
-    public function formatIncidentPayload(GozaIncident $incident, Timetable $timetable, bool $canDelete): array
+    public function formatIncidentPayload(GozaIncident $incident, bool $canDelete): array
     {
         return [
             'id' => $incident->id,
+            'incident_day' => $incident->incident_day,
+            'incident_day_label' => $incident->incident_day_label,
             'occurred_at_label' => $incident->occurred_at?->format('m/d H:i') ?? '—',
             'severity' => (string) $incident->severity,
             'severity_label' => $incident->severity_enum->label(),
@@ -98,7 +100,7 @@ class GozaIncidentService
             'description' => $incident->description,
             'reporter_name' => $incident->reporter?->name ?? '—',
             'can_delete' => $canDelete,
-            'delete_url' => route('timetables.goza.incidents.destroy', [$timetable, $incident]),
+            'delete_url' => route('goza.incidents.destroy', $incident),
         ];
     }
 }

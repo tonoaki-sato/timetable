@@ -117,7 +117,7 @@
                 <tr>
                     <th class="col-title">
                         <div class="permit-title">保土ヶ谷宿場まつり ござ市 出店許可証</div>
-                        <div class="permit-edition">{{ $edition?->name ?? 'ござ市' }} ／ 対象運行日: {{ $timetable->target_date?->format('Y年m月d日') ?? $timetable->name }}</div>
+                        <div class="permit-edition">{{ $edition?->name ?? 'ござ市' }} ／ 開催期間: {{ $periodLabel }}（出店日: {{ $row['participation_label'] }}）</div>
                     </th>
                     <th class="col-code">
                         <span class="booth-code-box">{{ $row['code'] }}</span>

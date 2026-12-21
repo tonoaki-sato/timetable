@@ -3,7 +3,6 @@
 namespace App\Actions\Goza;
 
 use App\Models\FestivalEdition;
-use App\Models\Timetable;
 use App\Services\GozaCheckinService;
 use App\Services\PdfService;
 use Dompdf\Dompdf;
@@ -16,19 +15,19 @@ class DownloadGozaReceptionLedgerPdfAction
         protected GozaCheckinService $checkinService,
     ) {}
 
-    public function execute(Timetable $timetable, bool $includeSensitive = false): Response
+    public function execute(FestivalEdition $edition, bool $includeSensitive = false): Response
     {
-        $viewData = $this->buildViewData($timetable, $includeSensitive);
-        $filename = 'goza_reception_ledger_'.($timetable->target_date?->format('Ymd') ?? $timetable->id).'.pdf';
+        $viewData = $this->buildViewData($edition, $includeSensitive);
+        $filename = 'goza_reception_ledger_'.$edition->year.'.pdf';
 
         return $this->pdfService->download('pdf.goza_reception_ledger', $viewData, $filename, 'landscape');
     }
 
-    public function renderDompdf(Timetable $timetable, bool $includeSensitive = false): Dompdf
+    public function renderDompdf(FestivalEdition $edition, bool $includeSensitive = false): Dompdf
     {
         return $this->pdfService->renderDompdf(
             'pdf.goza_reception_ledger',
-            $this->buildViewData($timetable, $includeSensitive),
+            $this->buildViewData($edition, $includeSensitive),
             'landscape'
         );
     }
@@ -36,14 +35,14 @@ class DownloadGozaReceptionLedgerPdfAction
     /**
      * @return array<string, mixed>
      */
-    public function buildViewData(Timetable $timetable, bool $includeSensitive = false): array
+    public function buildViewData(FestivalEdition $edition, bool $includeSensitive = false): array
     {
-        $timetable->loadMissing('festivalEdition');
-        $reception = $this->checkinService->getReceptionData($timetable);
+        $reception = $this->checkinService->getReceptionData($edition);
 
         return [
-            'timetable' => $timetable,
-            'edition' => $timetable->festivalEdition ?? FestivalEdition::orderedDesc()->first(),
+            'edition' => $edition,
+            'periodLabel' => $reception['period_label'],
+            'dayLabels' => $reception['day_labels'],
             'rows' => $reception['rows'],
             'summary' => $reception['summary'],
             'includeSensitive' => $includeSensitive,

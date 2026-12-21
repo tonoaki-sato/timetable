@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <title>③ 設営確認巡回チェックシート</title>
+    <title>③ 設営確認巡回チェックシート（両日セット）</title>
     <style>
         @font-face {
             font-family: 'JapaneseFont';
@@ -30,6 +30,9 @@
             color: #0f172a;
             font-size: 7.8pt;
             line-height: 1.3;
+        }
+        .page-break {
+            page-break-before: always;
         }
         .header-table {
             width: 100%;
@@ -81,20 +84,6 @@
             vertical-align: middle;
             margin-right: 4.5pt;
         }
-        .chk-box-done {
-            display: inline-block;
-            width: 11pt;
-            height: 10pt;
-            line-height: 9.5pt;
-            text-align: center;
-            font-size: 6.4pt;
-            font-weight: bold;
-            border: 0.9pt solid #047857;
-            color: #047857;
-            background-color: #ecfdf5;
-            vertical-align: middle;
-            margin-right: 4.5pt;
-        }
         .chk-label {
             display: inline-block;
             vertical-align: middle;
@@ -106,21 +95,6 @@
         .chk-box-muted {
             border-color: #94a3b8;
         }
-        .chk-box-solo {
-            width: 11pt;
-            height: 11pt;
-            margin-right: 0;
-            vertical-align: middle;
-        }
-        .check-line {
-            margin-bottom: 2.5pt;
-            line-height: 1.5;
-        }
-        .check-sep {
-            display: inline-block;
-            width: 8pt;
-            vertical-align: middle;
-        }
         .text-center { text-align: center; }
         .required-tag { color: #b91c1c; font-weight: bold; font-size: 6.8pt; display: block; }
         .muted { color: #94a3b8; font-size: 7pt; }
@@ -128,72 +102,77 @@
     </style>
 </head>
 <body>
-    <table class="header-table">
-        <tr>
-            <th class="col-left">
-                <div class="title">③ ござ市 設営確認巡回チェックシート</div>
-                <div class="subtitle">{{ $edition?->name ?? 'ござ市' }} ／ 運行日: {{ $timetable->target_date?->format('Y年m月d日') ?? $timetable->name }}（対象 {{ count($rows) }} ブース ／ 目安: 10:00〜11:00）</div>
-            </th>
-            <th class="col-right">
-                <div>出力日時: {{ $generatedAt }}</div>
-                <div>巡回担当: ____________________</div>
-            </th>
-        </tr>
-    </table>
-
-    <div class="guide-box">
-        <strong>運用ガイド:</strong> 設営完了後にウエイト養生・三方幕（★必須店舗）・出店許可証掲示を確認してください。問題のない店舗のシステム入力は不要です。<strong>違反・未設置・指導があった店舗のみ</strong>、事後にシステムの「現場インシデント記録」へ転記してください。
-    </div>
-
-    <table class="data-table">
-        <thead>
+    @foreach($daySections as $sectionIndex => $section)
+        @if($sectionIndex > 0)
+            <div class="page-break"></div>
+        @endif
+        <table class="header-table">
             <tr>
-                <th class="col-code">コマ / エリア</th>
-                <th class="col-vendor">屋号・出店者 / 区分</th>
-                <th class="col-weight">ウエイト養生</th>
-                <th class="col-screen">三方幕</th>
-                <th class="col-permit">許可証掲示</th>
-                <th class="col-notes">指摘・指導・備考（転記□）</th>
+                <th class="col-left">
+                    <div class="title">③ ござ市 設営確認巡回チェックシート — {{ $section['day_label'] }}</div>
+                    <div class="subtitle">{{ $edition?->name ?? 'ござ市' }}（対象 {{ count($section['rows']) }} ブース ／ 目安: 10:00〜11:00）</div>
+                </th>
+                <th class="col-right">
+                    <div>出力日時: {{ $generatedAt }}</div>
+                    <div>巡回担当: ____________________</div>
+                </th>
             </tr>
-        </thead>
-        <tbody>
-            @forelse($rows as $row)
-                @php
-                    /** @var App\DTOs\Goza\GozaSetupPatrolSheetRowDTO $row */
-                    $app = $row->application;
-                @endphp
+        </table>
+
+        <div class="guide-box">
+            <strong>運用ガイド:</strong> 設営完了後にウエイト養生・三方幕（★必須店舗）・出店許可証掲示を確認してください。問題のない店舗のシステム入力は不要です。<strong>違反・未設置・指導があった店舗のみ</strong>、事後にシステムの「現場インシデント記録」へ転記してください。
+        </div>
+
+        <table class="data-table">
+            <thead>
                 <tr>
-                    <td>
-                        <strong>{{ implode(', ', $row->boothCodes) ?: '未配置' }}</strong>
-                        <div class="sub-note">{{ $row->areaName }}</div>
-                    </td>
-                    <td>
-                        <strong>{{ $app->vendor?->name ?? '(名称未設定)' }}</strong>
-                        <div class="sub-note">
-                            {{ $app->application_code }}
-                            @if($app->fire_usage_type_enum->value !== 'none')
-                                ／ 火気: {{ $app->fire_usage_type_enum->label() }}
+                    <th class="col-code">コマ / エリア</th>
+                    <th class="col-vendor">屋号・出店者 / 区分</th>
+                    <th class="col-weight">ウエイト養生</th>
+                    <th class="col-screen">三方幕</th>
+                    <th class="col-permit">許可証掲示</th>
+                    <th class="col-notes">指摘・指導・備考（転記□）</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse($section['rows'] as $row)
+                    @php
+                        /** @var App\DTOs\Goza\GozaSetupPatrolSheetRowDTO $row */
+                        $app = $row->application;
+                    @endphp
+                    <tr>
+                        <td>
+                            <strong>{{ implode(', ', $row->boothCodes) ?: '未配置' }}</strong>
+                            <div class="sub-note">{{ $row->areaName }}</div>
+                        </td>
+                        <td>
+                            <strong>{{ $app->vendor?->name ?? '(名称未設定)' }}</strong>
+                            <div class="sub-note">
+                                {{ $app->application_code }}
+                                @if($app->fire_usage_type_enum->value !== 'none')
+                                    ／ 火気: {{ $app->fire_usage_type_enum->label() }}
+                                @endif
+                            </div>
+                        </td>
+                        <td class="text-center"><span class="chk-box"></span><span class="chk-label"><span class="chk-label-text">OK</span></span></td>
+                        <td class="text-center">
+                            @if($row->needsScreen)
+                                <span class="required-tag">★必須</span>
+                                <span><span class="chk-box"></span><span class="chk-label"><span class="chk-label-text">OK</span></span></span>
+                            @else
+                                <span class="muted">対象外</span>
                             @endif
-                        </div>
-                    </td>
-                    <td class="text-center"><span class="chk-box"></span><span class="chk-label"><span class="chk-label-text">OK</span></span></td>
-                    <td class="text-center">
-                        @if($row->needsScreen)
-                            <span class="required-tag">★必須</span>
-                            <span><span class="chk-box"></span><span class="chk-label"><span class="chk-label-text">OK</span></span></span>
-                        @else
-                            <span class="muted">対象外</span>
-                        @endif
-                    </td>
-                    <td class="text-center"><span class="chk-box"></span><span class="chk-label"><span class="chk-label-text">OK</span></span></td>
-                    <td><span class="muted"><span class="chk-box chk-box-muted"></span><span class="chk-label"><span class="chk-label-text">転記</span></span></span></td>
-                </tr>
-            @empty
-                <tr>
-                    <td colspan="6" class="text-center">本日の巡回対象ブースはありません。</td>
-                </tr>
-            @endforelse
-        </tbody>
-    </table>
+                        </td>
+                        <td class="text-center"><span class="chk-box"></span><span class="chk-label"><span class="chk-label-text">OK</span></span></td>
+                        <td><span class="muted"><span class="chk-box chk-box-muted"></span><span class="chk-label"><span class="chk-label-text">転記</span></span></span></td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="6" class="text-center">{{ $section['day_label'] }}の巡回対象ブースはありません。</td>
+                    </tr>
+                @endforelse
+            </tbody>
+        </table>
+    @endforeach
 </body>
 </html>

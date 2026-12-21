@@ -11,8 +11,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable([
+    'festival_edition_id',
+    'incident_day',
     'goza_application_id',
-    'timetable_id',
     'category',
     'severity',
     'description',
@@ -30,8 +31,9 @@ class GozaIncident extends Model
     protected function casts(): array
     {
         return [
+            'festival_edition_id' => 'integer',
+            'incident_day' => 'integer',
             'goza_application_id' => 'integer',
-            'timetable_id' => 'integer',
             'occurred_at' => 'datetime',
             'reported_by' => 'integer',
         ];
@@ -47,14 +49,23 @@ class GozaIncident extends Model
         return GozaIncidentSeverity::tryFrom((string) $this->severity) ?? GozaIncidentSeverity::Warning;
     }
 
+    public function getIncidentDayLabelAttribute(): string
+    {
+        return match ($this->incident_day) {
+            1 => '1日目',
+            2 => '2日目',
+            default => 'その他',
+        };
+    }
+
+    public function festivalEdition(): BelongsTo
+    {
+        return $this->belongsTo(FestivalEdition::class, 'festival_edition_id');
+    }
+
     public function application(): BelongsTo
     {
         return $this->belongsTo(GozaApplication::class, 'goza_application_id');
-    }
-
-    public function timetable(): BelongsTo
-    {
-        return $this->belongsTo(Timetable::class, 'timetable_id');
     }
 
     public function reporter(): BelongsTo

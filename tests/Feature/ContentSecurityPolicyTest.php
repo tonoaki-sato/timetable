@@ -325,10 +325,10 @@ class ContentSecurityPolicyTest extends TestCase
         ]);
         GozaDayCheckin::factory()->create([
             'goza_application_id' => $cspGozaApp->id,
-            'timetable_id' => $timetable->id,
         ]);
         GozaDayItemSale::factory()->create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
+            'sale_day' => 1,
             'goza_application_id' => $cspGozaApp->id,
             'goza_rental_item_id' => $cspConsumableItem->id,
             'quantity' => 2,
@@ -336,7 +336,8 @@ class ContentSecurityPolicyTest extends TestCase
             'subtotal_amount' => 200,
         ]);
         GozaDayItemSale::factory()->create([
-            'timetable_id' => $timetable->id,
+            'festival_edition_id' => $edition->id,
+            'sale_day' => 2,
             'goza_application_id' => null,
             'goza_rental_item_id' => $cspConsumableItem->id,
             'quantity' => 3,
@@ -344,8 +345,9 @@ class ContentSecurityPolicyTest extends TestCase
             'subtotal_amount' => 300,
         ]);
         GozaIncident::factory()->create([
+            'festival_edition_id' => $edition->id,
+            'incident_day' => 1,
             'goza_application_id' => $cspGozaApp->id,
-            'timetable_id' => $timetable->id,
         ]);
         $boothMaster = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
@@ -429,8 +431,8 @@ class ContentSecurityPolicyTest extends TestCase
             route('goza.pricing.index'),
             route('goza.applications.index'),
             route('goza.applications.import'),
-            route('timetables.goza.checkin.index', $timetable),
-            route('timetables.goza.incidents.index', $timetable),
+            route('goza.checkin.index', ['festival_edition_id' => $edition->id]),
+            route('goza.incidents.index', ['festival_edition_id' => $edition->id]),
             route('goza.settlement.index'),
         ];
 

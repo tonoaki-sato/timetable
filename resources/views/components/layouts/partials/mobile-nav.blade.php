@@ -20,7 +20,7 @@ $currentUri = request()->getRequestUri();
         <span class="text-[10px] mt-0.5">進行表</span>
     </a>
     @if($isOps)
-    <a href="{{ route('timetables.goza.checkin.index', $selectedTimetable) }}" class="flex flex-col items-center py-1 px-2 whitespace-nowrap {{ request()->routeIs('timetables.goza.*') ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-white' }}">
+    <a href="{{ route('goza.checkin.index', $editionQuery) }}" class="flex flex-col items-center py-1 px-2 whitespace-nowrap {{ request()->routeIs('goza.checkin.*', 'goza.incidents.*') ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-white' }}">
         <span class="text-base">🧾</span>
         <span class="text-[10px] mt-0.5">当日受付</span>
     </a>
@@ -172,13 +172,11 @@ $currentUri = request()->getRequestUri();
                         <span class="text-base shrink-0">🗾</span>
                         <span class="font-bold truncate">来場者マップ</span>
                     </a>
-                    @if($selectedTimetable)
-                    <a href="{{ route('timetables.goza.checkin.index', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
+                    <a href="{{ route('goza.checkin.index', $editionQuery) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">🧾</span>
                         <span class="font-bold truncate">当日受付・事案</span>
                     </a>
-                    @endif
-                    <a href="{{ route('goza.settlement.index', $editionQuery) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0 {{ $selectedTimetable ? 'col-span-2' : '' }}">
+                    <a href="{{ route('goza.settlement.index', $editionQuery) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0 col-span-2">
                         <span class="text-base shrink-0">📊</span>
                         <span class="font-bold truncate">事後精算・評価確定</span>
                     </a>

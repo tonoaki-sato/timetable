@@ -3,7 +3,7 @@
 namespace App\Actions\Goza;
 
 use App\DTOs\Goza\GozaReceptionRowDTO;
-use App\Models\Timetable;
+use App\Models\FestivalEdition;
 use App\Services\GozaCheckinService;
 use App\Support\CsvSanitizer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -14,12 +14,12 @@ class ExportGozaReceptionLedgerCsvAction
         protected GozaCheckinService $checkinService,
     ) {}
 
-    public function execute(Timetable $timetable, bool $includeSensitive = false): StreamedResponse
+    public function execute(FestivalEdition $edition, bool $includeSensitive = false): StreamedResponse
     {
-        $reception = $this->checkinService->getReceptionData($timetable);
+        $reception = $this->checkinService->getReceptionData($edition);
         $rows = $reception['rows'];
 
-        $fileName = 'goza_reception_ledger_'.($timetable->target_date?->format('Ymd') ?? $timetable->id).'_'.now()->format('His').'.csv';
+        $fileName = 'goza_reception_ledger_'.$edition->year.'_'.now()->format('Ymd_His').'.csv';
 
         $headers = [
             'Content-Type' => 'text/csv; charset=UTF-8',
@@ -29,26 +29,28 @@ class ExportGozaReceptionLedgerCsvAction
             'Expires' => '0',
         ];
 
-        return response()->stream(function () use ($timetable, $rows, $includeSensitive): void {
+        return response()->stream(function () use ($edition, $rows, $includeSensitive): void {
             $handle = fopen('php://output', 'w');
             fwrite($handle, "\xEF\xBB\xBF");
 
             fputcsv($handle, [
-                '運行日',
+                '開催回次',
+                '参加日程',
                 'コマ番号',
                 '申込番号',
                 '屋号・出店者',
                 '担当者',
                 '連絡先',
                 '加盟区分',
-                '当日出欠',
+                '1日目出欠',
+                '2日目出欠',
                 '出店料小計',
                 '貸出備品料小計',
                 '特例調整額',
                 '契約確定額(2日分)',
-                '本日要集金額',
-                '本日集金済額',
-                '他日程集金済',
+                '集金状態',
+                '集金済額',
+                '集金日',
                 '当日追加販売合計',
                 '貸出備品契約明細',
                 '備考',
@@ -63,22 +65,24 @@ class ExportGozaReceptionLedgerCsvAction
                     ->implode(' / ');
 
                 fputcsv($handle, [
-                    CsvSanitizer::sanitizeForExport($timetable->target_date?->format('Y-m-d') ?? $timetable->name),
+                    CsvSanitizer::sanitizeForExport($edition->name),
+                    CsvSanitizer::sanitizeForExport($row->participationDays->label()),
                     CsvSanitizer::sanitizeForExport(implode(', ', $row->boothCodes) ?: '未配置'),
                     CsvSanitizer::sanitizeForExport($app->application_code),
                     CsvSanitizer::sanitizeForExport($app->vendor?->name ?? ''),
                     CsvSanitizer::sanitizeForExport($includeSensitive ? ($app->vendor?->contact_person ?? '') : '非公開'),
                     CsvSanitizer::sanitizeForExport($includeSensitive ? ($app->vendor?->contact ?? '') : '非公開'),
                     CsvSanitizer::sanitizeForExport($app->member_type_enum->shortLabel()),
-                    CsvSanitizer::sanitizeForExport($row->attendanceEnum->label()),
+                    CsvSanitizer::sanitizeForExport($row->participatesDay1 ? $row->day1AttendanceEnum->label() : '対象外'),
+                    CsvSanitizer::sanitizeForExport($row->participatesDay2 ? $row->day2AttendanceEnum->label() : '対象外'),
                     (int) $app->booth_fee_subtotal,
                     (int) $app->rental_fee_subtotal,
                     (int) $app->fee_adjustment,
                     (int) $app->total_fee,
-                    (int) $row->dueAmountToday,
-                    (int) $row->collectedAmountToday,
-                    $row->paidOtherDay ? '済('.$row->paidOtherDayLabel.')' : '未',
-                    (int) $row->itemSalesTodayAmount,
+                    $row->paymentCompleted ? '済' : '未',
+                    (int) $row->collectedAmount,
+                    $row->collectedDay !== null ? "{$row->collectedDay}日目" : '',
+                    (int) $row->itemSalesAmount,
                     CsvSanitizer::sanitizeForExport($equipText),
                     CsvSanitizer::sanitizeForExport($ci?->notes ?? ($app->adjustment_reason ?? '')),
                 ]);

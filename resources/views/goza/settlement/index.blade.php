@@ -86,12 +86,12 @@
                 @foreach($dayStats as $ds)
                     <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs flex items-center justify-between gap-3 text-xs">
                         <div>
-                            <div class="font-bold text-slate-900">{{ $ds['target_date'] ? $ds['target_date'] . ' ' : '' }}{{ $ds['name'] }}</div>
+                            <div class="font-bold text-slate-900">{{ $ds['day_label'] }}</div>
                             <div class="text-[11px] text-slate-500 mt-0.5">
                                 出席受付 <strong class="font-mono text-emerald-700">{{ $ds['checked_in_count'] }}</strong>件 ／
                                 欠席・キャンセル <strong class="font-mono text-amber-700">{{ $ds['absent_count'] }}</strong>件
                             </div>
-                            <a href="{{ route('timetables.goza.checkin.index', $ds['timetable_id']) }}"
+                            <a href="{{ route('goza.checkin.index', ['festival_edition_id' => $selectedEdition->id]) }}"
                                 class="inline-flex items-center gap-1 mt-1 text-[11px] font-bold text-indigo-600 hover:text-indigo-800 hover:underline">
                                 <span>🧾</span>
                                 <span>受付・集金転記へ →</span>
@@ -151,13 +151,13 @@
                                     </td>
 
                                     <td class="py-2.5 px-3 space-y-1">
-                                        @foreach($timetables as $tt)
+                                        @foreach($dayStats as $ds)
                                             @php
                                                 /** @var App\Enums\Goza\GozaAttendanceStatus $attEnum */
-                                                $attEnum = $row['day_statuses'][$tt->id] ?? App\Enums\Goza\GozaAttendanceStatus::Expected;
+                                                $attEnum = $row['day_statuses'][$ds['day_number']] ?? App\Enums\Goza\GozaAttendanceStatus::Expected;
                                             @endphp
                                             <div class="flex items-center space-x-1 text-[10px]">
-                                                <span class="text-slate-500">{{ $tt->target_date?->format('m/d') ?? $tt->name }}:</span>
+                                                <span class="text-slate-500">{{ $ds['day_label'] }}:</span>
                                                 <span class="px-1.5 py-0.2 rounded font-bold border {{ $attEnum->badgeClasses() }}">{{ $attEnum->label() }}</span>
                                             </div>
                                         @endforeach
@@ -221,7 +221,7 @@
                                     </td>
                                     <td class="py-2.5 px-3 text-[10px] text-orange-900 space-y-0.5">
                                         @foreach($unassignedItemSales['items'] as $uItem)
-                                            <div>{{ $uItem['timetable_name'] }}: {{ $uItem['item_name'] }} ×{{ $uItem['quantity'] }}{{ $uItem['unit_label'] }}</div>
+                                            <div>{{ $uItem['day_label'] }}: {{ $uItem['item_name'] }} ×{{ $uItem['quantity'] }}{{ $uItem['unit_label'] }}</div>
                                         @endforeach
                                     </td>
                                     <td class="py-2.5 px-3 text-right font-mono font-bold text-orange-800 whitespace-nowrap">

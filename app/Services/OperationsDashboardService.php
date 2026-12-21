@@ -128,15 +128,38 @@ class OperationsDashboardService
         $laneIds = $lanes->pluck('id')->map(fn ($id): int => (int) $id)->all();
         $pendingLaneRequests = $this->laneRequestRepository->getPendingForLanes($laneIds, 8);
 
-        // ござ市 当日受付・インシデント速報
-        $gozaReceptionData = $this->gozaCheckinService->getReceptionData($timetable);
-        $recentGozaIncidents = GozaIncident::query()
-            ->with(['application.vendor', 'reporter'])
-            ->where('timetable_id', $timetable->id)
-            ->orderByDesc('occurred_at')
-            ->orderByDesc('id')
-            ->limit(5)
-            ->get();
+        // ござ市 当日受付・インシデント速報（開催回次データから当該開催日分を抽出）
+        $gozaReceptionSummary = [
+            'approved_count' => 0,
+            'checked_in_count' => 0,
+            'expected_count' => 0,
+            'absent_count' => 0,
+            'unpaid_all_count' => 0,
+            'collected_today_amount' => 0,
+            'item_sales_today_amount' => 0,
+            'total_cash_today_amount' => 0,
+            'rented_apps_count' => 0,
+        ];
+        $recentGozaIncidents = new Collection;
+
+        $edition = $timetable->festivalEdition;
+        if ($edition !== null) {
+            $dayNumber = $timetable->resolveEditionDayNumber() === 2 ? 2 : 1;
+            $gozaReceptionData = $this->gozaCheckinService->getReceptionData($edition);
+            $gozaReceptionSummary = $gozaReceptionData['summary']->forDay($dayNumber);
+
+            $recentGozaIncidents = GozaIncident::query()
+                ->with(['application.vendor', 'reporter'])
+                ->where('festival_edition_id', $edition->id)
+                ->where(static function ($q) use ($dayNumber): void {
+                    $q->where('incident_day', $dayNumber)
+                        ->orWhereNull('incident_day');
+                })
+                ->orderByDesc('occurred_at')
+                ->orderByDesc('id')
+                ->limit(5)
+                ->get();
+        }
 
         return new OperationsDashboardDTO(
             timetable: $timetable,
@@ -150,7 +173,7 @@ class OperationsDashboardService
             activeDispatchesCount: $activeDispatchesCount,
             pendingLaneRequestsCount: $pendingLaneRequests->count(),
             pendingLaneRequests: $pendingLaneRequests,
-            gozaReceptionSummary: $gozaReceptionData['summary']->toArray(),
+            gozaReceptionSummary: $gozaReceptionSummary,
             recentGozaIncidents: $recentGozaIncidents,
         );
     }

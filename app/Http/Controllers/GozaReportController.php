@@ -12,7 +12,7 @@ use App\Actions\Goza\ExportGozaReceptionLedgerCsvAction;
 use App\Actions\Goza\ExportGozaSettlementCsvAction;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
-use App\Models\Timetable;
+use App\Services\WorkspaceContextService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -28,70 +28,77 @@ class GozaReportController extends Controller
         protected DownloadGozaExtraBagSalesSheetPdfAction $extraBagSalesSheetPdfAction,
         protected ExportGozaReceptionLedgerCsvAction $receptionLedgerCsvAction,
         protected ExportGozaSettlementCsvAction $settlementCsvAction,
+        protected WorkspaceContextService $workspaceContext,
     ) {}
 
-    public function permitsPdf(Timetable $timetable): Response
+    public function permitsPdf(Request $request): Response
     {
         $this->authorize('viewAny', GozaApplication::class);
 
-        return $this->permitsPdfAction->execute($timetable);
+        return $this->permitsPdfAction->execute($this->resolveEditionOrFail($request));
     }
 
-    public function healthCenterPdf(Request $request, Timetable $timetable): Response
+    public function healthCenterPdf(Request $request): Response
     {
         $this->authorize('viewAny', GozaApplication::class);
         $includeSensitive = $request->user()?->can('viewSensitive', GozaApplication::class) ?? false;
 
-        return $this->healthCenterPdfAction->execute($timetable, $includeSensitive);
+        return $this->healthCenterPdfAction->execute($this->resolveEditionOrFail($request), $includeSensitive);
     }
 
-    public function receptionLedgerPdf(Request $request, Timetable $timetable): Response
+    public function receptionLedgerPdf(Request $request): Response
     {
         $this->authorize('viewAny', GozaApplication::class);
         $includeSensitive = $request->user()?->can('viewSensitive', GozaApplication::class) ?? false;
 
-        return $this->receptionLedgerPdfAction->execute($timetable, $includeSensitive);
+        return $this->receptionLedgerPdfAction->execute($this->resolveEditionOrFail($request), $includeSensitive);
     }
 
-    public function equipmentHandoverPdf(Request $request, Timetable $timetable): Response
+    public function equipmentHandoverPdf(Request $request): Response
     {
         $this->authorize('viewAny', GozaApplication::class);
         $includeSensitive = $request->user()?->can('viewSensitive', GozaApplication::class) ?? false;
 
-        return $this->equipmentHandoverSheetPdfAction->execute($timetable, $includeSensitive);
+        return $this->equipmentHandoverSheetPdfAction->execute($this->resolveEditionOrFail($request), $includeSensitive);
     }
 
-    public function setupPatrolPdf(Timetable $timetable): Response
+    public function setupPatrolPdf(Request $request): Response
     {
         $this->authorize('viewAny', GozaApplication::class);
 
-        return $this->setupPatrolSheetPdfAction->execute($timetable);
+        return $this->setupPatrolSheetPdfAction->execute($this->resolveEditionOrFail($request));
     }
 
-    public function extraBagSalesPdf(Timetable $timetable): Response
+    public function extraBagSalesPdf(Request $request): Response
     {
         $this->authorize('viewAny', GozaApplication::class);
 
-        return $this->extraBagSalesSheetPdfAction->execute($timetable);
+        return $this->extraBagSalesSheetPdfAction->execute($this->resolveEditionOrFail($request));
     }
 
-    public function receptionLedgerCsv(Request $request, Timetable $timetable): StreamedResponse
+    public function receptionLedgerCsv(Request $request): StreamedResponse
     {
         $this->authorize('viewAny', GozaApplication::class);
         $includeSensitive = $request->user()?->can('viewSensitive', GozaApplication::class) ?? false;
 
-        return $this->receptionLedgerCsvAction->execute($timetable, $includeSensitive);
+        return $this->receptionLedgerCsvAction->execute($this->resolveEditionOrFail($request), $includeSensitive);
     }
 
     public function settlementCsv(Request $request): StreamedResponse
     {
         $this->authorize('viewAny', GozaApplication::class);
 
-        $editionId = $request->integer('festival_edition_id');
-        $edition = $editionId > 0
-            ? FestivalEdition::findOrFail($editionId)
-            : FestivalEdition::orderedDesc()->firstOrFail();
+        return $this->settlementCsvAction->execute($this->resolveEditionOrFail($request));
+    }
 
-        return $this->settlementCsvAction->execute($edition);
+    protected function resolveEditionOrFail(Request $request): FestivalEdition
+    {
+        $editionId = $request->integer('festival_edition_id');
+        if ($editionId > 0) {
+            return FestivalEdition::findOrFail($editionId);
+        }
+
+        return $this->workspaceContext->getSelectedEdition($request)
+            ?? FestivalEdition::orderedDesc()->firstOrFail();
     }
 }

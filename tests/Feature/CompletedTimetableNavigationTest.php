@@ -148,11 +148,11 @@ class CompletedTimetableNavigationTest extends TestCase
 
         GozaDayCheckin::factory()->create([
             'goza_application_id' => $gozaApp->id,
-            'timetable_id' => $this->completedTimetable->id,
         ]);
         GozaIncident::factory()->create([
+            'festival_edition_id' => $this->edition->id,
+            'incident_day' => 1,
             'goza_application_id' => $gozaApp->id,
-            'timetable_id' => $this->completedTimetable->id,
         ]);
 
         $master = BoothFacilityMaster::create([
@@ -235,10 +235,10 @@ class CompletedTimetableNavigationTest extends TestCase
             route('logistics.print', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
             route('timetables.print-assignments', $this->completedTimetable),
             route('site-maps.index', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
-            route('timetables.goza.reports.permits-pdf', $this->completedTimetable),
-            route('timetables.goza.reports.reception-ledger-pdf', $this->completedTimetable),
-            route('timetables.goza.reports.reception-ledger-csv', $this->completedTimetable),
-            route('timetables.goza.reports.health-center-pdf', $this->completedTimetable),
+            route('goza.reports.permits-pdf', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
+            route('goza.reports.reception-ledger-pdf', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
+            route('goza.reports.reception-ledger-csv', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
+            route('goza.reports.health-center-pdf', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
         ];
         foreach ($expectedReportLinks as $url) {
             $response->assertSee($url);
@@ -274,14 +274,6 @@ class CompletedTimetableNavigationTest extends TestCase
             [
                 'url' => route('timetables.assignments', $this->completedTimetable),
                 'active_switch_target' => route('timetables.assignments', $this->activeTimetable),
-            ],
-            [
-                'url' => route('timetables.goza.checkin.index', $this->completedTimetable),
-                'active_switch_target' => route('timetables.goza.checkin.index', $this->activeTimetable),
-            ],
-            [
-                'url' => route('timetables.goza.incidents.index', $this->completedTimetable),
-                'active_switch_target' => route('timetables.goza.incidents.index', $this->activeTimetable),
             ],
         ];
 
@@ -320,8 +312,8 @@ class CompletedTimetableNavigationTest extends TestCase
         // 完了済み行の管理メニューにマスター・白地図一覧・ござ市リンクが含まれること
         $response->assertSee(route('booth-facility-masters.index', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]), false);
         $response->assertSee(route('site-maps.index', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]), false);
-        $response->assertSee(route('timetables.goza.checkin.index', $this->completedTimetable), false);
-        $response->assertSee(route('timetables.goza.incidents.index', $this->completedTimetable), false);
+        $response->assertSee(route('goza.checkin.index', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]), false);
+        $response->assertSee(route('goza.incidents.index', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]), false);
         $response->assertDontSee('設営確認巡回');
 
         // モーダルDOMおよび専用JSアセットの存在検証

@@ -169,25 +169,25 @@ return new class extends Migration
             $table->unique(['goza_application_id', 'goza_rental_item_id'], 'goza_app_equip_unique');
         });
 
-        // 9. ござ市 当日受付・集金（事後転記）
+        // 9. ござ市 当日受付・集金（開催回次単位・1申込1レコード・事後転記）
         Schema::create('goza_day_checkins', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('goza_application_id')->constrained('goza_applications')->cascadeOnDelete();
-            $table->foreignId('timetable_id')->constrained('timetables')->cascadeOnDelete();
-            $table->string('attendance_status', 20)->default('expected')->comment('出欠状態: expected/checked_in/cancelled/no_show');
-            $table->unsignedInteger('collected_amount')->default(0)->comment('当日本体現金集金額');
-            $table->boolean('payment_completed')->default(false)->comment('集金完了フラグ');
+            $table->foreignId('goza_application_id')->unique()->constrained('goza_applications')->cascadeOnDelete();
+            $table->string('day1_attendance_status', 20)->default('expected')->comment('1日目出欠: expected/checked_in/cancelled/no_show');
+            $table->string('day2_attendance_status', 20)->default('expected')->comment('2日目出欠: expected/checked_in/cancelled/no_show');
+            $table->boolean('payment_completed')->default(false)->comment('本体集金完了フラグ（2日分込み一括）');
+            $table->unsignedInteger('collected_amount')->default(0)->comment('本体現金集金額');
+            $table->unsignedTinyInteger('collected_day')->nullable()->comment('集金実施日: 1=1日目, 2=2日目');
             $table->text('notes')->nullable()->comment('当日受付メモ');
             $table->dateTime('created_at')->nullable();
             $table->dateTime('updated_at')->nullable();
-
-            $table->unique(['goza_application_id', 'timetable_id'], 'goza_day_checkin_app_timetable_unique');
         });
 
-        // 10. ござ市 当日追加販売明細（追加ゴミ袋等の発生分のみ記録）
+        // 10. ござ市 当日追加販売明細（開催回次単位・追加ゴミ袋等の発生分のみ記録）
         Schema::create('goza_day_item_sales', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('timetable_id')->constrained('timetables')->cascadeOnDelete();
+            $table->foreignId('festival_edition_id')->constrained('festival_editions')->cascadeOnDelete();
+            $table->unsignedTinyInteger('sale_day')->default(1)->comment('販売日区分: 1=1日目, 2=2日目');
             $table->foreignId('goza_application_id')->nullable()->constrained('goza_applications')->nullOnDelete()->comment('購入出店者申込ID（NULL可: 店舗未指定・日計まとめ）');
             $table->foreignId('goza_rental_item_id')->constrained('goza_rental_items')->restrictOnDelete()->comment('当日販売品マスターID');
             $table->unsignedSmallInteger('quantity')->comment('販売数量');
@@ -197,15 +197,17 @@ return new class extends Migration
             $table->dateTime('created_at')->nullable();
             $table->dateTime('updated_at')->nullable();
 
-            $table->index(['timetable_id', 'goza_application_id'], 'goza_day_item_sales_tt_app_idx');
+            $table->index(['festival_edition_id', 'sale_day'], 'goza_day_item_sales_ed_day_idx');
+            $table->index(['festival_edition_id', 'goza_application_id'], 'goza_day_item_sales_ed_app_idx');
             $table->index('goza_rental_item_id');
         });
 
-        // 12. ござ市 開催中ルール違反・インシデント記録
+        // 11. ござ市 開催中ルール違反・インシデント記録（開催回次単位）
         Schema::create('goza_incidents', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('goza_application_id')->constrained('goza_applications')->cascadeOnDelete();
-            $table->foreignId('timetable_id')->constrained('timetables')->cascadeOnDelete();
+            $table->foreignId('festival_edition_id')->constrained('festival_editions')->cascadeOnDelete();
+            $table->unsignedTinyInteger('incident_day')->nullable()->comment('発生日区分: 1=1日目, 2=2日目, NULL=その他');
+            $table->foreignId('goza_application_id')->nullable()->constrained('goza_applications')->nullOnDelete()->comment('対象出店者申込ID（NULL可: 全体事象）');
             $table->string('category', 40)->comment('違反種別');
             $table->string('severity', 20)->default('warning')->comment('重要度: info/warning/critical');
             $table->text('description')->comment('事象・指導内容');
@@ -214,7 +216,8 @@ return new class extends Migration
             $table->dateTime('created_at')->nullable();
             $table->dateTime('updated_at')->nullable();
 
-            $table->index(['timetable_id', 'severity']);
+            $table->index(['festival_edition_id', 'severity']);
+            $table->index(['festival_edition_id', 'incident_day']);
         });
     }
 

@@ -105,7 +105,7 @@ class GozaReportsAndDashboardTest extends TestCase
         ]);
         $app->equipments()->create([
             'goza_rental_item_id' => $tarpRental->id,
-            'requested_qty' => 2, // 在庫1に対し不足1
+            'requested_qty' => 2,
             'unit_price' => 2000,
             'unit_pack_size' => 1,
             'unit_label' => '張',
@@ -130,10 +130,11 @@ class GozaReportsAndDashboardTest extends TestCase
 
         GozaDayCheckin::create([
             'goza_application_id' => $app->id,
-            'timetable_id' => $this->timetable->id,
-            'attendance_status' => GozaAttendanceStatus::CheckedIn->value,
+            'day1_attendance_status' => GozaAttendanceStatus::CheckedIn->value,
+            'day2_attendance_status' => GozaAttendanceStatus::Expected->value,
             'payment_completed' => true,
             'collected_amount' => 14000,
+            'collected_day' => 1,
         ]);
 
         $bag45 = GozaRentalItem::factory()->create([
@@ -144,7 +145,8 @@ class GozaReportsAndDashboardTest extends TestCase
             'unit_label' => '枚',
         ]);
         GozaDayItemSale::create([
-            'timetable_id' => $this->timetable->id,
+            'festival_edition_id' => $this->edition->id,
+            'sale_day' => 1,
             'goza_application_id' => $app->id,
             'goza_rental_item_id' => $bag45->id,
             'quantity' => 1,
@@ -152,7 +154,8 @@ class GozaReportsAndDashboardTest extends TestCase
             'subtotal_amount' => 100,
         ]);
         GozaDayItemSale::create([
-            'timetable_id' => $this->timetable->id,
+            'festival_edition_id' => $this->edition->id,
+            'sale_day' => 2,
             'goza_application_id' => null,
             'goza_rental_item_id' => $bag45->id,
             'quantity' => 3,
@@ -172,13 +175,14 @@ class GozaReportsAndDashboardTest extends TestCase
 
     public function test_all_six_goza_pdfs_generate_valid_pdf_with_preserved_page_margins(): void
     {
+        $query = ['festival_edition_id' => $this->edition->id];
         $routes = [
-            route('timetables.goza.reports.permits-pdf', $this->timetable),
-            route('timetables.goza.reports.health-center-pdf', $this->timetable),
-            route('timetables.goza.reports.reception-ledger-pdf', $this->timetable),
-            route('timetables.goza.reports.equipment-handover-pdf', $this->timetable),
-            route('timetables.goza.reports.setup-patrol-pdf', $this->timetable),
-            route('timetables.goza.reports.extra-bag-sales-pdf', $this->timetable),
+            route('goza.reports.permits-pdf', $query),
+            route('goza.reports.health-center-pdf', $query),
+            route('goza.reports.reception-ledger-pdf', $query),
+            route('goza.reports.equipment-handover-pdf', $query),
+            route('goza.reports.setup-patrol-pdf', $query),
+            route('goza.reports.extra-bag-sales-pdf', $query),
         ];
 
         foreach ($routes as $url) {
@@ -188,17 +192,17 @@ class GozaReportsAndDashboardTest extends TestCase
             $this->assertStringStartsWith('%PDF-', (string) $res->getContent());
         }
 
-        $handoverDompdf = app(DownloadGozaEquipmentHandoverSheetPdfAction::class)->renderDompdf($this->timetable, true);
-        $setupPatrolDompdf = app(DownloadGozaSetupPatrolSheetPdfAction::class)->renderDompdf($this->timetable);
+        $handoverDompdf = app(DownloadGozaEquipmentHandoverSheetPdfAction::class)->renderDompdf($this->edition, true);
+        $setupPatrolDompdf = app(DownloadGozaSetupPatrolSheetPdfAction::class)->renderDompdf($this->edition);
 
         // DomPDF ページ余白が 0 にリセットされていないことを全6テンプレート検証
         $dompdfs = [
-            app(DownloadGozaPermitsPdfAction::class)->renderDompdf($this->timetable),
-            app(DownloadGozaHealthCenterPdfAction::class)->renderDompdf($this->timetable, true),
-            app(DownloadGozaReceptionLedgerPdfAction::class)->renderDompdf($this->timetable, true),
+            app(DownloadGozaPermitsPdfAction::class)->renderDompdf($this->edition),
+            app(DownloadGozaHealthCenterPdfAction::class)->renderDompdf($this->edition, true),
+            app(DownloadGozaReceptionLedgerPdfAction::class)->renderDompdf($this->edition, true),
             $handoverDompdf,
             $setupPatrolDompdf,
-            app(DownloadGozaExtraBagSalesSheetPdfAction::class)->renderDompdf($this->timetable),
+            app(DownloadGozaExtraBagSalesSheetPdfAction::class)->renderDompdf($this->edition),
         ];
 
         foreach ($dompdfs as $dompdf) {
@@ -233,34 +237,39 @@ class GozaReportsAndDashboardTest extends TestCase
                 $alignedDigitPairs++;
             }
         }
-        $this->assertGreaterThanOrEqual(2, $alignedDigitPairs);
+        $this->assertGreaterThanOrEqual(4, $alignedDigitPairs);
 
         // ④ 追加ゴミ袋シートに consumable マスター品目・単価が渡ること
-        $extraBagData = app(DownloadGozaExtraBagSalesSheetPdfAction::class)->buildViewData($this->timetable);
+        $extraBagData = app(DownloadGozaExtraBagSalesSheetPdfAction::class)->buildViewData($this->edition);
         $this->assertSame('追加ゴミ袋（45L）', $extraBagData['consumableItems']->first()?->name);
         $this->assertSame(100, (int) $extraBagData['consumableItems']->first()?->unit_price);
         $this->assertSame(25, $extraBagData['blankRowCount']);
 
-        // ② 備品貸出・返却シートに貸出あり店舗のみ含まれ、品目別合計が正しいこと
-        $handoverData = app(DownloadGozaEquipmentHandoverSheetPdfAction::class)->buildViewData($this->timetable, true);
-        $this->assertCount(1, $handoverData['rows']);
-        $this->assertSame(2, $handoverData['itemTotals'][0]['requested_qty_total']);
+        // ② 備品貸出・返却シートに1日目・2日目セクションが含まれ、各日の合計が正しいこと
+        $handoverData = app(DownloadGozaEquipmentHandoverSheetPdfAction::class)->buildViewData($this->edition, true);
+        $this->assertCount(2, $handoverData['daySections']);
+        $this->assertCount(1, $handoverData['daySections'][0]['rows']);
+        $this->assertSame(2, $handoverData['daySections'][0]['item_totals'][0]['requested_qty_total']);
+        $this->assertCount(1, $handoverData['daySections'][1]['rows']);
+        $this->assertSame(2, $handoverData['daySections'][1]['item_totals'][0]['requested_qty_total']);
     }
 
     public function test_reception_and_settlement_csvs_sanitize_formula_injection_and_mask_viewer_pii(): void
     {
         // Admin 用 CSV
         $adminReceptionCsv = $this->actingAs($this->admin)
-            ->get(route('timetables.goza.reports.reception-ledger-csv', $this->timetable));
+            ->get(route('goza.reports.reception-ledger-csv', ['festival_edition_id' => $this->edition->id]));
         $adminReceptionCsv->assertStatus(200);
         $adminCsvBody = $adminReceptionCsv->streamedContent();
         $this->assertStringStartsWith("\xEF\xBB\xBF", $adminCsvBody);
         $this->assertStringContainsString("'=CMD|やきそば商店", $adminCsvBody);
         $this->assertStringContainsString('090-1234-5678', $adminCsvBody);
+        $this->assertStringContainsString('1日目出欠', $adminCsvBody);
+        $this->assertStringContainsString('2日目出欠', $adminCsvBody);
 
         // Viewer 用 CSV では連絡先がマスクされること
         $viewerReceptionCsv = $this->actingAs($this->viewer)
-            ->get(route('timetables.goza.reports.reception-ledger-csv', $this->timetable));
+            ->get(route('goza.reports.reception-ledger-csv', ['festival_edition_id' => $this->edition->id]));
         $viewerReceptionCsv->assertStatus(200);
         $viewerCsvBody = $viewerReceptionCsv->streamedContent();
         $this->assertStringNotContainsString('090-1234-5678', $viewerCsvBody);
@@ -324,87 +333,98 @@ class GozaReportsAndDashboardTest extends TestCase
             'pos_y' => 100.0,
         ]);
 
-        $viewData = app(DownloadGozaHealthCenterPdfAction::class)->buildViewData($this->timetable, true);
+        $viewData = app(DownloadGozaHealthCenterPdfAction::class)->buildViewData($this->edition, true);
         $codes = collect($viewData['foodItems'])->pluck('code')->all();
 
         $this->assertContains('A01', $codes);
         $this->assertNotContains('A02', $codes);
     }
 
-    public function test_pdfs_filter_booths_by_participation_day(): void
+    public function test_two_day_pdf_sections_filter_booths_by_participation_day_and_permits_show_labels(): void
     {
         $area = Area::firstOrFail();
-        $app = GozaApplication::firstOrFail();
-        $day2 = Timetable::factory()->create([
+        $vD1 = Vendor::factory()->create(['name' => '1日限定店']);
+        $appD1 = GozaApplication::factory()->create([
             'festival_edition_id' => $this->edition->id,
-            'target_date' => '2026-10-18',
+            'vendor_id' => $vD1->id,
+            'application_code' => 'GZ-2026-D1',
+            'status' => GozaApplicationStatus::Approved->value,
+            'food_hygiene_type' => GozaFoodHygieneType::Prepackaged->value,
         ]);
-
-        $day1Only = BoothFacilityMaster::create([
+        $mD1 = BoothFacilityMaster::create([
             'festival_edition_id' => $this->edition->id,
             'area_id' => $area->id,
-            'vendor_id' => $app->vendor_id,
-            'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
+            'vendor_id' => $vD1->id,
+            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
             'booth_type' => BoothType::Tent->value,
             'participation_days' => ParticipationDay::Day1->value,
         ]);
         SiteMapPlacement::create([
             'site_map_id' => $this->siteMap->id,
-            'booth_facility_master_id' => $day1Only->id,
+            'booth_facility_master_id' => $mD1->id,
             'code' => 'A11',
             'pos_x' => 140.0,
             'pos_y' => 100.0,
         ]);
 
-        $day2Only = BoothFacilityMaster::create([
+        $vD2 = Vendor::factory()->create(['name' => '2日限定店']);
+        $appD2 = GozaApplication::factory()->create([
+            'festival_edition_id' => $this->edition->id,
+            'vendor_id' => $vD2->id,
+            'application_code' => 'GZ-2026-D2',
+            'status' => GozaApplicationStatus::Approved->value,
+            'food_hygiene_type' => GozaFoodHygieneType::Prepackaged->value,
+        ]);
+        $mD2 = BoothFacilityMaster::create([
             'festival_edition_id' => $this->edition->id,
             'area_id' => $area->id,
-            'vendor_id' => $app->vendor_id,
-            'category' => BoothFacilityCategory::GozaOutdoorCooking->value,
+            'vendor_id' => $vD2->id,
+            'category' => BoothFacilityCategory::GozaGeneralGoods->value,
             'booth_type' => BoothType::Tent->value,
             'participation_days' => ParticipationDay::Day2->value,
         ]);
         SiteMapPlacement::create([
             'site_map_id' => $this->siteMap->id,
-            'booth_facility_master_id' => $day2Only->id,
+            'booth_facility_master_id' => $mD2->id,
             'code' => 'A12',
             'pos_x' => 160.0,
             'pos_y' => 100.0,
         ]);
 
-        $healthDay1 = collect(app(DownloadGozaHealthCenterPdfAction::class)->buildViewData($this->timetable, true)['foodItems'])->pluck('code')->implode(', ');
-        $healthDay2 = collect(app(DownloadGozaHealthCenterPdfAction::class)->buildViewData($day2, true)['foodItems'])->pluck('code')->implode(', ');
-        $this->assertStringContainsString('A01', $healthDay1);
-        $this->assertStringContainsString('A11', $healthDay1);
-        $this->assertStringNotContainsString('A12', $healthDay1);
-        $this->assertStringContainsString('A01', $healthDay2);
-        $this->assertStringContainsString('A12', $healthDay2);
-        $this->assertStringNotContainsString('A11', $healthDay2);
+        // 設営確認巡回PDFの1日目/2日目セクションで参加日フィルタが効いていること
+        $patrolData = app(DownloadGozaSetupPatrolSheetPdfAction::class)->buildViewData($this->edition);
+        $day1Codes = collect($patrolData['daySections'][0]['rows'])->pluck('primaryCode')->all();
+        $day2Codes = collect($patrolData['daySections'][1]['rows'])->pluck('primaryCode')->all();
+        $this->assertContains('A01', $day1Codes);
+        $this->assertContains('A11', $day1Codes);
+        $this->assertNotContains('A12', $day1Codes);
+        $this->assertContains('A01', $day2Codes);
+        $this->assertContains('A12', $day2Codes);
+        $this->assertNotContains('A11', $day2Codes);
 
-        $permitsDay1 = collect(app(DownloadGozaPermitsPdfAction::class)->buildViewData($this->timetable)['permitRows'])
-            ->pluck('code')
-            ->implode(', ');
-        $permitsDay2 = collect(app(DownloadGozaPermitsPdfAction::class)->buildViewData($day2)['permitRows'])
-            ->pluck('code')
-            ->implode(', ');
-        $this->assertStringContainsString('A01', $permitsDay1);
-        $this->assertStringContainsString('A11', $permitsDay1);
-        $this->assertStringNotContainsString('A12', $permitsDay1);
-        $this->assertStringContainsString('A01', $permitsDay2);
-        $this->assertStringContainsString('A12', $permitsDay2);
-        $this->assertStringNotContainsString('A11', $permitsDay2);
+        // 出店許可証・保健所食品明細PDFは全確定店舗を1PDFに含め、出店日ラベルを付すこと
+        $permitRows = collect(app(DownloadGozaPermitsPdfAction::class)->buildViewData($this->edition)['permitRows'])->keyBy('code');
+        $this->assertSame('両日', $permitRows->get('A01')['participation_label']);
+        $this->assertSame('1日目のみ', $permitRows->get('A11')['participation_label']);
+        $this->assertSame('2日目のみ', $permitRows->get('A12')['participation_label']);
+
+        $healthItems = collect(app(DownloadGozaHealthCenterPdfAction::class)->buildViewData($this->edition, true)['foodItems'])->keyBy('code');
+        $this->assertSame('両日', $healthItems->get('A01')['participation_label']);
+        $this->assertSame('1日目', $healthItems->get('A11')['participation_label']);
+        $this->assertSame('2日目', $healthItems->get('A12')['participation_label']);
     }
 
     public function test_timetable_show_displays_two_group_goza_checksheet_hub(): void
     {
+        $query = ['festival_edition_id' => $this->edition->id];
         $response = $this->actingAs($this->admin)->get(route('timetables.show', $this->timetable));
         $response->assertOk();
-        $response->assertSee('当日現場チェックシート PDF（4種）');
+        $response->assertSee('当日現場チェックシート PDF（4種・開催回次統合）');
         $response->assertSee('提出帳票・データ出力');
-        $response->assertSee('③ 設営確認巡回シート (A4横)');
-        $response->assertSee(route('timetables.goza.reports.reception-ledger-pdf', $this->timetable), false);
-        $response->assertSee(route('timetables.goza.reports.equipment-handover-pdf', $this->timetable), false);
-        $response->assertSee(route('timetables.goza.reports.setup-patrol-pdf', $this->timetable), false);
-        $response->assertSee(route('timetables.goza.reports.extra-bag-sales-pdf', $this->timetable), false);
+        $response->assertSee('③ 設営確認巡回シート (両日・A4横)');
+        $response->assertSee(route('goza.reports.reception-ledger-pdf', $query), false);
+        $response->assertSee(route('goza.reports.equipment-handover-pdf', $query), false);
+        $response->assertSee(route('goza.reports.setup-patrol-pdf', $query), false);
+        $response->assertSee(route('goza.reports.extra-bag-sales-pdf', $query), false);
     }
 }

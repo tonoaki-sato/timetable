@@ -226,12 +226,12 @@
                                                         <div class="px-2 py-1 text-[10px] font-bold text-orange-700 uppercase tracking-wider bg-orange-50 rounded-lg">
                                                             🎪 ござ市当日
                                                         </div>
-                                                        <a href="{{ route('timetables.goza.checkin.index', $timetable) }}"
+                                                        <a href="{{ route('goza.checkin.index', array_filter(['festival_edition_id' => $timetable->festival_edition_id])) }}"
                                                             class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
                                                             <span>🧾</span>
                                                             <span class="font-medium truncate">当日受付・集金</span>
                                                         </a>
-                                                        <a href="{{ route('timetables.goza.incidents.index', $timetable) }}"
+                                                        <a href="{{ route('goza.incidents.index', array_filter(['festival_edition_id' => $timetable->festival_edition_id])) }}"
                                                             class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
                                                             <span>🚨</span>
                                                             <span class="font-medium truncate">現場インシデント</span>

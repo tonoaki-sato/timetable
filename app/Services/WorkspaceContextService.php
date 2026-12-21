@@ -36,6 +36,8 @@ class WorkspaceContextService
         '/goza/applications/import',
         '/goza/roster',
         '/goza/equipments',
+        '/goza/checkin',
+        '/goza/incidents',
         '/goza/settlement',
         '/logistics',
         '/logistics/timeline',

@@ -167,7 +167,7 @@
         <tr>
             <th class="col-left">
                 <div class="title">④ ござ市 追加ゴミ袋販売・現金受領チェックシート（開催中随時記入）</div>
-                <div class="subtitle">{{ $edition?->name ?? 'ござ市' }} ／ 運行日: {{ $timetable->target_date?->format('Y年m月d日') ?? $timetable->name }}（シート ____ 枚目）</div>
+                <div class="subtitle">{{ $edition?->name ?? 'ござ市' }} ／ 実施日: ____月____日（<span class="chk-box"></span><span class="chk-label"><span class="chk-label-text">1日目</span></span><span class="check-sep"></span><span class="chk-box"></span><span class="chk-label"><span class="chk-label-text">2日目</span></span>）／ シート ____ 枚目</div>
             </th>
             <th class="col-right">
                 <div>出力日時: {{ $generatedAt }}</div>

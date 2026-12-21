@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
     'festival_edition_id',
@@ -148,9 +149,9 @@ class GozaApplication extends Model
         return $this->hasMany(GozaApplicationEquipment::class, 'goza_application_id')->orderBy('id');
     }
 
-    public function dayCheckins(): HasMany
+    public function dayCheckin(): HasOne
     {
-        return $this->hasMany(GozaDayCheckin::class, 'goza_application_id');
+        return $this->hasOne(GozaDayCheckin::class, 'goza_application_id');
     }
 
     public function dayItemSales(): HasMany

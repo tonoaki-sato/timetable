@@ -4,9 +4,9 @@ namespace Database\Factories;
 
 use App\Enums\Goza\GozaIncidentCategory;
 use App\Enums\Goza\GozaIncidentSeverity;
+use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaIncident;
-use App\Models\Timetable;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -23,8 +23,9 @@ class GozaIncidentFactory extends Factory
     public function definition(): array
     {
         return [
+            'festival_edition_id' => FestivalEdition::factory(),
+            'incident_day' => 1,
             'goza_application_id' => GozaApplication::factory(),
-            'timetable_id' => Timetable::factory(),
             'category' => GozaIncidentCategory::BoundaryViolation->value,
             'severity' => GozaIncidentSeverity::Warning->value,
             'description' => 'テストインシデント記録',

@@ -7,11 +7,11 @@ use App\Enums\Goza\GozaAttendanceStatus;
 use App\Enums\Goza\GozaEvaluationGrade;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
+use App\Models\GozaDayCheckin;
 use App\Models\GozaDayItemSale;
 use App\Models\Timetable;
 use App\Models\VendorEvaluation;
 use App\Repositories\Contracts\VendorEvaluationRepositoryInterface;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 class GozaSettlementService
@@ -25,13 +25,12 @@ class GozaSettlementService
      *
      * @return array{
      *   edition: ?FestivalEdition,
-     *   timetables?: Collection<int, Timetable>,
      *   rows: array<int, array<string, mixed>>,
      *   unassigned_item_sales: array{
      *     total_amount: int,
      *     count: int,
      *     items: list<array{
-     *       timetable_name: string,
+     *       day_label: string,
      *       item_name: string,
      *       unit_label: string,
      *       quantity: int,
@@ -56,29 +55,25 @@ class GozaSettlementService
             ];
         }
 
-        $timetables = $edition->timetables()->get();
-        $timetableIds = $timetables->pluck('id')->all();
-        $timetablesById = $timetables->keyBy('id');
+        $timetables = $edition->timetables()->get()->values();
 
         $applications = GozaApplication::query()
             ->where('festival_edition_id', $edition->id)
             ->where('status', GozaApplicationStatus::Approved->value)
             ->with([
                 'vendor',
-                'dayCheckins',
+                'dayCheckin',
                 'incidents',
             ])
             ->orderBy('application_code')
             ->get();
 
-        $allItemSales = $timetableIds !== []
-            ? GozaDayItemSale::query()
-                ->whereIn('timetable_id', $timetableIds)
-                ->with('rentalItem')
-                ->orderBy('timetable_id')
-                ->orderBy('id')
-                ->get()
-            : collect();
+        $allItemSales = GozaDayItemSale::query()
+            ->where('festival_edition_id', $edition->id)
+            ->with('rentalItem')
+            ->orderBy('sale_day')
+            ->orderBy('id')
+            ->get();
 
         $itemSalesByAppId = [];
         $unassignedTotalAmount = 0;
@@ -93,11 +88,14 @@ class GozaSettlementService
         $summary['approved_count'] = $applications->count();
 
         $dayStatsMap = [];
-        foreach ($timetables as $tt) {
-            $dayStatsMap[$tt->id] = [
-                'timetable_id' => $tt->id,
-                'name' => $tt->name,
-                'target_date' => $tt->target_date?->format('m/d'),
+        foreach ([1, 2] as $dayNumber) {
+            /** @var Timetable|null $tt */
+            $tt = $timetables->get($dayNumber - 1);
+            $dayStatsMap[$dayNumber] = [
+                'day_number' => $dayNumber,
+                'name' => $tt?->name ?? "{$dayNumber}日目",
+                'target_date' => $tt?->target_date?->format('m/d'),
+                'day_label' => $tt?->target_date ? "{$dayNumber}日目（{$tt->target_date->format('m/d')}）" : "{$dayNumber}日目",
                 'checked_in_count' => 0,
                 'absent_count' => 0,
                 'collected_amount' => 0,
@@ -108,18 +106,16 @@ class GozaSettlementService
         foreach ($allItemSales as $sale) {
             /** @var GozaDayItemSale $sale */
             $subtotal = (int) $sale->subtotal_amount;
-            if (isset($dayStatsMap[$sale->timetable_id])) {
-                $dayStatsMap[$sale->timetable_id]['item_sales_amount'] += $subtotal;
-            }
+            $saleDay = (int) ($sale->sale_day === 2 ? 2 : 1);
+            $dayStatsMap[$saleDay]['item_sales_amount'] += $subtotal;
             $summary['item_sales_total'] += $subtotal;
 
             if ($sale->goza_application_id !== null) {
                 $itemSalesByAppId[(int) $sale->goza_application_id] = ($itemSalesByAppId[(int) $sale->goza_application_id] ?? 0) + $subtotal;
             } else {
                 $unassignedTotalAmount += $subtotal;
-                $tt = $timetablesById->get($sale->timetable_id);
                 $unassignedItems[] = [
-                    'timetable_name' => (string) ($tt?->target_date?->format('m/d') ? $tt->target_date->format('m/d').' '.$tt->name : ($tt?->name ?? '')),
+                    'day_label' => $dayStatsMap[$saleDay]['day_label'],
                     'item_name' => (string) ($sale->rentalItem?->name ?? '当日販売品'),
                     'unit_label' => (string) ($sale->rentalItem?->unit_label ?? '点'),
                     'quantity' => (int) $sale->quantity,
@@ -137,29 +133,35 @@ class GozaSettlementService
             $contractAdjustment = (int) $app->fee_adjustment;
             $contractTotalFee = (int) $app->total_fee;
 
-            $collectedTotal = (int) $app->dayCheckins->sum('collected_amount');
+            /** @var GozaDayCheckin|null $ci */
+            $ci = $app->dayCheckin;
+            $collectedTotal = (int) ($ci?->collected_amount ?? 0);
+            $collectedDay = $ci?->collected_day !== null ? (int) $ci->collected_day : null;
             $itemSalesAmount = (int) ($itemSalesByAppId[(int) $app->id] ?? 0);
-            $paymentCompleted = $app->dayCheckins->contains(static fn ($c): bool => (bool) $c->payment_completed);
+            $paymentCompleted = (bool) ($ci?->payment_completed ?? false);
+
+            if ($paymentCompleted && $collectedDay === 1) {
+                $dayStatsMap[1]['collected_amount'] += $collectedTotal;
+            } elseif ($paymentCompleted && $collectedDay === 2) {
+                $dayStatsMap[2]['collected_amount'] += $collectedTotal;
+            }
 
             $checkedInDays = 0;
             $absentDays = 0;
-            $dayStatuses = [];
+            $dayStatuses = [
+                1 => $ci?->day1_attendance_status_enum ?? GozaAttendanceStatus::Expected,
+                2 => $ci?->day2_attendance_status_enum ?? GozaAttendanceStatus::Expected,
+            ];
 
-            foreach ($timetables as $tt) {
-                $ci = $app->dayCheckins->firstWhere('timetable_id', $tt->id);
-                $statusVal = $ci?->attendance_status ?? GozaAttendanceStatus::Expected->value;
-                $enum = GozaAttendanceStatus::tryFrom($statusVal) ?? GozaAttendanceStatus::Expected;
-                $dayStatuses[$tt->id] = $enum;
-
+            foreach ([1, 2] as $dayNumber) {
+                $enum = $dayStatuses[$dayNumber];
                 if ($enum === GozaAttendanceStatus::CheckedIn) {
                     $checkedInDays++;
-                    $dayStatsMap[$tt->id]['checked_in_count']++;
+                    $dayStatsMap[$dayNumber]['checked_in_count']++;
                 } elseif ($enum->isAbsent()) {
                     $absentDays++;
-                    $dayStatsMap[$tt->id]['absent_count']++;
+                    $dayStatsMap[$dayNumber]['absent_count']++;
                 }
-
-                $dayStatsMap[$tt->id]['collected_amount'] += (int) ($ci?->collected_amount ?? 0);
             }
 
             $incidentCount = $app->incidents->count();
@@ -175,7 +177,7 @@ class GozaSettlementService
             if (! $paymentCompleted && $checkedInDays > 0) {
                 $summary['unpaid_attending_amount'] += $balance;
             }
-            if (! $paymentCompleted && $timetables->isNotEmpty() && $absentDays >= $timetables->count()) {
+            if (! $paymentCompleted && $absentDays >= 2) {
                 $summary['all_days_cancelled_count']++;
                 $summary['all_days_cancelled_amount'] += $contractTotalFee;
             }
@@ -198,6 +200,7 @@ class GozaSettlementService
                 'day_statuses' => $dayStatuses,
                 'payment_completed' => $paymentCompleted,
                 'collected_total' => $collectedTotal,
+                'collected_day' => $collectedDay,
                 'item_sales_amount' => $itemSalesAmount,
                 'balance' => $balance,
                 'incident_count' => $incidentCount,
@@ -209,7 +212,6 @@ class GozaSettlementService
 
         return [
             'edition' => $edition,
-            'timetables' => $timetables,
             'rows' => $rows,
             'unassigned_item_sales' => [
                 'total_amount' => $unassignedTotalAmount,

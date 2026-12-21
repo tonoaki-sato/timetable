@@ -3,7 +3,6 @@
 namespace App\Actions\Goza;
 
 use App\Models\FestivalEdition;
-use App\Models\Timetable;
 use App\Services\GozaCheckinService;
 use App\Services\PdfService;
 use Dompdf\Dompdf;
@@ -16,19 +15,19 @@ class DownloadGozaExtraBagSalesSheetPdfAction
         protected GozaCheckinService $checkinService,
     ) {}
 
-    public function execute(Timetable $timetable): Response
+    public function execute(FestivalEdition $edition): Response
     {
-        $viewData = $this->buildViewData($timetable);
-        $filename = 'goza_extra_bag_sales_sheet_'.($timetable->target_date?->format('Ymd') ?? $timetable->id).'.pdf';
+        $viewData = $this->buildViewData($edition);
+        $filename = 'goza_extra_bag_sales_sheet_'.$edition->year.'.pdf';
 
         return $this->pdfService->download('pdf.goza_extra_bag_sales_sheet', $viewData, $filename, 'portrait');
     }
 
-    public function renderDompdf(Timetable $timetable): Dompdf
+    public function renderDompdf(FestivalEdition $edition): Dompdf
     {
         return $this->pdfService->renderDompdf(
             'pdf.goza_extra_bag_sales_sheet',
-            $this->buildViewData($timetable),
+            $this->buildViewData($edition),
             'portrait'
         );
     }
@@ -36,14 +35,12 @@ class DownloadGozaExtraBagSalesSheetPdfAction
     /**
      * @return array<string, mixed>
      */
-    public function buildViewData(Timetable $timetable): array
+    public function buildViewData(FestivalEdition $edition): array
     {
-        $timetable->loadMissing('festivalEdition');
-        $data = $this->checkinService->getExtraBagSalesSheetData($timetable);
+        $data = $this->checkinService->getExtraBagSalesSheetData($edition);
 
         return [
-            'timetable' => $timetable,
-            'edition' => $timetable->festivalEdition ?? FestivalEdition::orderedDesc()->first(),
+            'edition' => $edition,
             'consumableItems' => $data['consumable_items'],
             'blankRowCount' => $data['blank_row_count'],
             'generatedAt' => now()->format('Y年m月d日 H:i'),

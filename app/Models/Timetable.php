@@ -329,22 +329,6 @@ class Timetable extends Model
     }
 
     /**
-     * 運行情報に紐づくござ市当日受付・集金・確認記録一覧
-     */
-    public function gozaDayCheckins(): HasMany
-    {
-        return $this->hasMany(GozaDayCheckin::class, 'timetable_id');
-    }
-
-    /**
-     * 運行情報に紐づくござ市インシデント記録一覧
-     */
-    public function gozaIncidents(): HasMany
-    {
-        return $this->hasMany(GozaIncident::class, 'timetable_id');
-    }
-
-    /**
      * 運行情報に紐づく班長応援・機材申請一覧とのリレーション
      */
     public function laneRequests(): HasMany

@@ -122,7 +122,7 @@
             </div>
 
             <!-- ござ市 当日受付・集金・インシデント -->
-            <a href="{{ route('timetables.goza.checkin.index', $tt) }}" class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3 hover:border-orange-400 transition flex flex-col justify-between">
+            <a href="{{ route('goza.checkin.index', array_filter(['festival_edition_id' => $tt->festival_edition_id])) }}" class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3 hover:border-orange-400 transition flex flex-col justify-between">
                 <div class="flex items-center justify-between text-[11px] font-bold text-slate-500">
                     <span>🧾 ござ市 当日受付</span>
                     <span class="font-mono px-1.5 py-0.2 rounded text-[10px] border {{ $unpaidGoza > 0 ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200' }}">
@@ -310,10 +310,10 @@
                             <span>ござ市 集金・インシデント速報</span>
                         </h3>
                         <div class="flex items-center gap-2 text-[11px] font-bold">
-                            <a href="{{ route('timetables.goza.checkin.index', $tt) }}" class="text-emerald-700 hover:underline">
+                            <a href="{{ route('goza.checkin.index', array_filter(['festival_edition_id' => $tt->festival_edition_id])) }}" class="text-emerald-700 hover:underline">
                                 🧾 帳票・転記へ →
                             </a>
-                            <a href="{{ route('timetables.goza.incidents.index', $tt) }}" class="text-indigo-600 hover:underline">
+                            <a href="{{ route('goza.incidents.index', array_filter(['festival_edition_id' => $tt->festival_edition_id])) }}" class="text-indigo-600 hover:underline">
                                 事案記録 →
                             </a>
                         </div>
@@ -380,7 +380,7 @@
                             <span>🚐 班別配置・本部応援</span>
                             <span>→</span>
                         </a>
-                        <a href="{{ route('timetables.goza.checkin.index', $tt) }}"
+                        <a href="{{ route('goza.checkin.index', array_filter(['festival_edition_id' => $tt->festival_edition_id])) }}"
                             class="flex items-center justify-between p-2 rounded-lg bg-slate-50 hover:bg-emerald-50 border border-slate-200 font-bold text-slate-800 transition">
                             <span>🧾 当日受付・集金（帳票・転記）</span>
                             <span>→</span>

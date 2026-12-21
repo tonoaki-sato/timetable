@@ -162,14 +162,16 @@ class OperationsDashboardTest extends TestCase
         ]);
         GozaDayCheckin::factory()->create([
             'goza_application_id' => $gozaApp->id,
-            'timetable_id' => $timetable->id,
-            'attendance_status' => 'checked_in',
+            'day1_attendance_status' => 'checked_in',
+            'day2_attendance_status' => 'expected',
             'payment_completed' => true,
             'collected_amount' => 4000,
+            'collected_day' => 1,
         ]);
         GozaIncident::factory()->create([
+            'festival_edition_id' => $edition->id,
+            'incident_day' => 1,
             'goza_application_id' => $gozaApp->id,
-            'timetable_id' => $timetable->id,
             'description' => '通路はみ出し注意対応',
             'occurred_at' => now('Asia/Tokyo'),
         ]);

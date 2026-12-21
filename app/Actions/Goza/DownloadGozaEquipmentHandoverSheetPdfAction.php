@@ -3,7 +3,6 @@
 namespace App\Actions\Goza;
 
 use App\Models\FestivalEdition;
-use App\Models\Timetable;
 use App\Services\GozaCheckinService;
 use App\Services\PdfService;
 use Dompdf\Dompdf;
@@ -16,19 +15,19 @@ class DownloadGozaEquipmentHandoverSheetPdfAction
         protected GozaCheckinService $checkinService,
     ) {}
 
-    public function execute(Timetable $timetable, bool $includeSensitive = false): Response
+    public function execute(FestivalEdition $edition, bool $includeSensitive = false): Response
     {
-        $viewData = $this->buildViewData($timetable, $includeSensitive);
-        $filename = 'goza_equipment_handover_sheet_'.($timetable->target_date?->format('Ymd') ?? $timetable->id).'.pdf';
+        $viewData = $this->buildViewData($edition, $includeSensitive);
+        $filename = 'goza_equipment_handover_sheet_'.$edition->year.'.pdf';
 
         return $this->pdfService->download('pdf.goza_equipment_handover_sheet', $viewData, $filename, 'landscape');
     }
 
-    public function renderDompdf(Timetable $timetable, bool $includeSensitive = false): Dompdf
+    public function renderDompdf(FestivalEdition $edition, bool $includeSensitive = false): Dompdf
     {
         return $this->pdfService->renderDompdf(
             'pdf.goza_equipment_handover_sheet',
-            $this->buildViewData($timetable, $includeSensitive),
+            $this->buildViewData($edition, $includeSensitive),
             'landscape'
         );
     }
@@ -36,16 +35,13 @@ class DownloadGozaEquipmentHandoverSheetPdfAction
     /**
      * @return array<string, mixed>
      */
-    public function buildViewData(Timetable $timetable, bool $includeSensitive = false): array
+    public function buildViewData(FestivalEdition $edition, bool $includeSensitive = false): array
     {
-        $timetable->loadMissing('festivalEdition');
-        $data = $this->checkinService->getEquipmentHandoverSheetData($timetable);
+        $data = $this->checkinService->getEquipmentHandoverSheetData($edition);
 
         return [
-            'timetable' => $timetable,
-            'edition' => $timetable->festivalEdition ?? FestivalEdition::orderedDesc()->first(),
-            'rows' => $data['rows'],
-            'itemTotals' => $data['item_totals'],
+            'edition' => $edition,
+            'daySections' => $data['day_sections'],
             'includeSensitive' => $includeSensitive,
             'generatedAt' => now()->format('Y年m月d日 H:i'),
         ];

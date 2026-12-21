@@ -9,7 +9,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable([
-    'timetable_id',
+    'festival_edition_id',
+    'sale_day',
     'goza_application_id',
     'goza_rental_item_id',
     'quantity',
@@ -28,7 +29,8 @@ class GozaDayItemSale extends Model
     protected function casts(): array
     {
         return [
-            'timetable_id' => 'integer',
+            'festival_edition_id' => 'integer',
+            'sale_day' => 'integer',
             'goza_application_id' => 'integer',
             'goza_rental_item_id' => 'integer',
             'quantity' => 'integer',
@@ -37,9 +39,9 @@ class GozaDayItemSale extends Model
         ];
     }
 
-    public function timetable(): BelongsTo
+    public function festivalEdition(): BelongsTo
     {
-        return $this->belongsTo(Timetable::class, 'timetable_id');
+        return $this->belongsTo(FestivalEdition::class, 'festival_edition_id');
     }
 
     public function application(): BelongsTo

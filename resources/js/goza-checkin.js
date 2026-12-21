@@ -1,5 +1,5 @@
 /**
- * ござ市 当日受付・集金（事後一括転記）画面スクリプト (Strict CSP準拠・ES Module)
+ * ござ市 当日受付・集金（開催回次統合・両日一括転記）画面スクリプト (Strict CSP準拠・ES Module)
  */
 const formatYen = (value) => `¥${Number(value || 0).toLocaleString('ja-JP')}`;
 
@@ -68,55 +68,77 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const recalcKpis = () => {
-        let checkedIn = 0;
-        let expected = 0;
-        let absent = 0;
+        let day1CheckedIn = 0;
+        let day2CheckedIn = 0;
         let unpaidAll = 0;
         let collectedTotal = 0;
+        let collectedDay1 = 0;
+        let collectedDay2 = 0;
 
         getCheckinRows().forEach((row) => {
-            const attSelect = row.querySelector('[data-role="attendance"]');
-            const att = attSelect ? attSelect.value : row.dataset.attendance || 'expected';
-            const paidOther = row.dataset.paidOtherDay === '1';
+            const d1Active = row.dataset.day1Active === '1';
+            const d2Active = row.dataset.day2Active === '1';
+            const d1Select = row.querySelector('[data-role="day1-attendance"]');
+            const d2Select = row.querySelector('[data-role="day2-attendance"]');
+            const d1Status = d1Select instanceof HTMLSelectElement ? d1Select.value : row.dataset.day1Status || 'expected';
+            const d2Status = d2Select instanceof HTMLSelectElement ? d2Select.value : row.dataset.day2Status || 'expected';
+
             const payChk = row.querySelector('[data-role="payment-completed"]');
             const amtInput = row.querySelector('[data-role="collected-amount"]');
-            const paidToday = Boolean(payChk && payChk.checked);
-            const amt = paidToday && amtInput ? Math.max(0, Number(amtInput.value || 0)) : 0;
+            const daySelect = row.querySelector('[data-role="collected-day"]');
+            const paid = Boolean(payChk instanceof HTMLInputElement && payChk.checked);
+            const amt = paid && amtInput instanceof HTMLInputElement ? Math.max(0, Number(amtInput.value || 0)) : 0;
+            const cDay = daySelect instanceof HTMLSelectElement ? daySelect.value : '';
 
-            row.dataset.attendance = att;
-            row.dataset.paidAnywhere = paidOther || paidToday ? '1' : '0';
+            row.dataset.day1Status = d1Status;
+            row.dataset.day2Status = d2Status;
+            row.dataset.paid = paid ? '1' : '0';
 
-            if (att === 'checked_in') {
-                checkedIn++;
-            } else if (att === 'cancelled' || att === 'no_show') {
-                absent++;
-            } else {
-                expected++;
+            if (d1Active && d1Status === 'checked_in') {
+                day1CheckedIn++;
             }
-
-            if (!paidOther && !paidToday) {
+            if (d2Active && d2Status === 'checked_in') {
+                day2CheckedIn++;
+            }
+            if (!paid) {
                 unpaidAll++;
             }
             collectedTotal += amt;
+            if (paid && cDay === '1') {
+                collectedDay1 += amt;
+            } else if (paid && cDay === '2') {
+                collectedDay2 += amt;
+            }
         });
 
         let itemSalesTotal = 0;
+        let itemSalesDay1 = 0;
+        let itemSalesDay2 = 0;
         getSaleRows().forEach((row) => {
+            const daySelect = row.querySelector('[data-role="sale-day"]');
             const qtyInput = row.querySelector('[data-role="sale-qty"]');
             const subtotalEl = row.querySelector('[data-role="sale-subtotal"]');
             const qty = Math.max(0, Number(qtyInput?.value || 0));
             const subtotal = qty * resolveSaleUnitPrice(row);
             setText(subtotalEl, formatYen(subtotal));
             itemSalesTotal += subtotal;
+            if (daySelect instanceof HTMLSelectElement && daySelect.value === '2') {
+                itemSalesDay2 += subtotal;
+            } else {
+                itemSalesDay1 += subtotal;
+            }
         });
 
-        setText(document.querySelector('[data-kpi="checked_in"]'), String(checkedIn));
-        setText(document.querySelector('[data-kpi="expected"]'), String(expected));
-        setText(document.querySelector('[data-kpi="absent"]'), String(absent));
+        setText(document.querySelector('[data-kpi="day1_checked_in"]'), String(day1CheckedIn));
+        setText(document.querySelector('[data-kpi="day2_checked_in"]'), String(day2CheckedIn));
         setText(document.querySelector('[data-kpi="unpaid_all"]'), String(unpaidAll));
         setText(document.querySelector('[data-kpi="collected_amount"]'), formatYen(collectedTotal));
         setText(document.querySelector('[data-kpi="item_sales_amount"]'), formatYen(itemSalesTotal));
+        setText(document.querySelector('[data-kpi="item_sales_day1"]'), formatYen(itemSalesDay1));
+        setText(document.querySelector('[data-kpi="item_sales_day2"]'), formatYen(itemSalesDay2));
         setText(document.querySelector('[data-kpi="total_cash_amount"]'), formatYen(collectedTotal + itemSalesTotal));
+        setText(document.querySelector('[data-kpi="total_cash_day1"]'), formatYen(collectedDay1 + itemSalesDay1));
+        setText(document.querySelector('[data-kpi="total_cash_day2"]'), formatYen(collectedDay2 + itemSalesDay2));
     };
 
     const syncUrlParams = () => {
@@ -141,20 +163,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
         getCheckinRows().forEach((row) => {
             const haystack = (row.dataset.search || '').toLowerCase();
-            const att = row.dataset.attendance || 'expected';
-            const paidAnywhere = row.dataset.paidAnywhere === '1';
+            const d1Active = row.dataset.day1Active === '1';
+            const d2Active = row.dataset.day2Active === '1';
+            const d1Status = row.dataset.day1Status || 'expected';
+            const d2Status = row.dataset.day2Status || 'expected';
+            const paid = row.dataset.paid === '1';
 
             const matchesSearch = !term || haystack.includes(term);
             let matchesFilter = true;
 
             if (currentFilter === 'expected') {
-                matchesFilter = att === 'expected';
-            } else if (currentFilter === 'checked_in') {
-                matchesFilter = att === 'checked_in';
+                matchesFilter = (d1Active && d1Status === 'expected') || (d2Active && d2Status === 'expected');
             } else if (currentFilter === 'unpaid') {
-                matchesFilter = !paidAnywhere;
+                matchesFilter = !paid;
             } else if (currentFilter === 'absent') {
-                matchesFilter = att === 'cancelled' || att === 'no_show';
+                matchesFilter = (d1Active && (d1Status === 'cancelled' || d1Status === 'no_show'))
+                    || (d2Active && (d2Status === 'cancelled' || d2Status === 'no_show'));
+            } else if (currentFilter === 'day1') {
+                matchesFilter = d1Active;
+            } else if (currentFilter === 'day2') {
+                matchesFilter = d2Active;
             }
 
             const show = matchesSearch && matchesFilter;
@@ -209,8 +237,16 @@ document.addEventListener('DOMContentLoaded', () => {
         if (target.matches('[data-role="payment-completed"]')) {
             const row = target.closest('[data-checkin-row]');
             const amtInput = row?.querySelector('[data-role="collected-amount"]');
+            const daySelect = row?.querySelector('[data-role="collected-day"]');
             if (amtInput instanceof HTMLInputElement) {
-                amtInput.value = target.checked ? String(row?.dataset.dueAmount || 0) : '0';
+                amtInput.value = target.checked ? String(row?.dataset.totalFee || 0) : '0';
+            }
+            if (daySelect instanceof HTMLSelectElement) {
+                if (target.checked && daySelect.value === '') {
+                    daySelect.value = row?.dataset.day1Active === '1' ? '1' : '2';
+                } else if (!target.checked) {
+                    daySelect.value = '';
+                }
             }
         }
         markDirty();
@@ -227,28 +263,32 @@ document.addEventListener('DOMContentLoaded', () => {
         recalcKpis();
     });
 
-    // 未転記を全員「出席・満額集金済」に一括セット
+    // 未転記を全員「両日出席・満額集金済(1日目)」に一括セット
     if (bulkFillBtn) {
         bulkFillBtn.addEventListener('click', () => {
             getCheckinRows().forEach((row) => {
-                const attSelect = row.querySelector('[data-role="attendance"]');
-                if (!(attSelect instanceof HTMLSelectElement) || attSelect.disabled) {
-                    return;
+                const d1Active = row.dataset.day1Active === '1';
+                const d2Active = row.dataset.day2Active === '1';
+                const d1Select = row.querySelector('[data-role="day1-attendance"]');
+                const d2Select = row.querySelector('[data-role="day2-attendance"]');
+
+                if (d1Active && d1Select instanceof HTMLSelectElement && !d1Select.disabled && d1Select.value === 'expected') {
+                    d1Select.value = 'checked_in';
                 }
-                if (attSelect.value !== 'expected') {
-                    return;
+                if (d2Active && d2Select instanceof HTMLSelectElement && !d2Select.disabled && d2Select.value === 'expected') {
+                    d2Select.value = 'checked_in';
                 }
 
-                attSelect.value = 'checked_in';
-                const paidOther = row.dataset.paidOtherDay === '1';
-                if (!paidOther) {
-                    const payChk = row.querySelector('[data-role="payment-completed"]');
-                    const amtInput = row.querySelector('[data-role="collected-amount"]');
-                    if (payChk instanceof HTMLInputElement && !payChk.disabled) {
-                        payChk.checked = true;
-                    }
+                const payChk = row.querySelector('[data-role="payment-completed"]');
+                const amtInput = row.querySelector('[data-role="collected-amount"]');
+                const daySelect = row.querySelector('[data-role="collected-day"]');
+                if (payChk instanceof HTMLInputElement && !payChk.disabled && !payChk.checked) {
+                    payChk.checked = true;
                     if (amtInput instanceof HTMLInputElement && !amtInput.disabled) {
-                        amtInput.value = String(row.dataset.dueAmount || 0);
+                        amtInput.value = String(row.dataset.totalFee || 0);
+                    }
+                    if (daySelect instanceof HTMLSelectElement && !daySelect.disabled && daySelect.value === '') {
+                        daySelect.value = d1Active ? '1' : '2';
                     }
                 }
             });
@@ -342,10 +382,12 @@ document.addEventListener('DOMContentLoaded', () => {
             setText(document.getElementById('detailAdjustment'), `${adj > 0 ? '+' : ''}${formatYen(adj)}`);
             setText(document.getElementById('detailAdjustmentReason'), d.adjustment_reason ? `理由: ${d.adjustment_reason}` : '');
             setText(document.getElementById('detailTotalFee'), formatYen(d.total_fee));
-            setText(
-                document.getElementById('detailDueToday'),
-                d.paid_other_day ? `¥0 (${d.paid_other_day_label || '他日程'}済)` : formatYen(d.due_amount_today)
-            );
+            const payLabel = d.payment_completed
+                ? `集金済 ${formatYen(d.collected_amount)}${d.collected_day ? ` (${d.collected_day}日目)` : ''}`
+                : '未集金';
+            setText(document.getElementById('detailPaymentStatus'), payLabel);
+            setText(document.getElementById('detailParticipation'), d.participation_label || '両日');
+            setText(document.getElementById('detailAttendancePair'), `1日目: ${d.day1_status_label || '—'} ／ 2日目: ${d.day2_status_label || '—'}`);
             setText(document.getElementById('detailMemberType'), d.member_type_label || '—');
             setText(document.getElementById('detailItemsSummary'), d.items_summary || '—');
             setText(document.getElementById('detailContactPerson'), d.contact_person || '—');
@@ -368,16 +410,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 '貸出備品なし'
             );
             fillList(
-                'detailOtherDaysList',
-                d.other_days,
-                (od) => `・${od.timetable_name}: ${od.attendance_label} ／ ${od.payment_completed ? `集金済 ${formatYen(od.collected_amount)}` : '未集金'}`,
-                '他日程の記録なし'
-            );
-            fillList(
-                'detailTodaySalesList',
-                d.today_sales,
-                (s) => `・${s.item_name} ×${s.quantity}${s.unit_label} (${formatYen(s.subtotal_amount)})${s.notes ? ` — ${s.notes}` : ''}`,
-                '本日の追加販売なし'
+                'detailItemSalesList',
+                d.item_sales,
+                (s) => `・[${s.sale_day}日目] ${s.item_name} ×${s.quantity}${s.unit_label} (${formatYen(s.subtotal_amount)})${s.notes ? ` — ${s.notes}` : ''}`,
+                '当日追加販売なし'
             );
 
             const watchEl = document.getElementById('detailWatchlistFlag');

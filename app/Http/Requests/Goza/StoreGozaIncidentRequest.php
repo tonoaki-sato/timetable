@@ -24,6 +24,9 @@ class StoreGozaIncidentRequest extends FormRequest
         if ($this->input('occurred_at') === '') {
             $this->merge(['occurred_at' => null]);
         }
+        if ($this->input('incident_day') === '') {
+            $this->merge(['incident_day' => null]);
+        }
     }
 
     /**
@@ -32,6 +35,8 @@ class StoreGozaIncidentRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'festival_edition_id' => ['nullable', 'integer', 'exists:festival_editions,id'],
+            'incident_day' => ['nullable', 'integer', Rule::in([1, 2])],
             'goza_application_id' => ['nullable', 'integer', 'exists:goza_applications,id'],
             'category' => ['required', Rule::enum(GozaIncidentCategory::class)],
             'severity' => ['required', Rule::enum(GozaIncidentSeverity::class)],
@@ -46,6 +51,8 @@ class StoreGozaIncidentRequest extends FormRequest
     public function attributes(): array
     {
         return [
+            'festival_edition_id' => '開催回次',
+            'incident_day' => '発生日区分',
             'goza_application_id' => '対象出店者・申込',
             'category' => '事象分類',
             'severity' => '重要度',

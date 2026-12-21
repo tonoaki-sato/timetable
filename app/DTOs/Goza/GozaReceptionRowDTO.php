@@ -3,6 +3,7 @@
 namespace App\DTOs\Goza;
 
 use App\Enums\Goza\GozaAttendanceStatus;
+use App\Enums\ParticipationDay;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
 
@@ -24,31 +25,26 @@ readonly class GozaReceptionRowDTO
      *   booth_units: float,
      *   subtotal_fee: int
      * }>  $applicationLines
-     * @param  list<array{
-     *   timetable_name: string,
-     *   attendance_label: string,
-     *   payment_completed: bool,
-     *   collected_amount: int
-     * }>  $otherDayStatuses
-     * @param  list<GozaDayItemSaleRowDTO>  $todayItemSales
+     * @param  list<GozaDayItemSaleRowDTO>  $itemSales
      */
     public function __construct(
         public GozaApplication $application,
         public ?GozaDayCheckin $checkin,
         public string $primaryCode,
         public array $boothCodes,
-        public string $attendanceStatus,
-        public GozaAttendanceStatus $attendanceEnum,
-        public bool $paidToday,
-        public bool $paidOtherDay,
-        public string $paidOtherDayLabel,
-        public bool $paidAnywhere,
-        public int $dueAmountToday,
-        public int $collectedAmountToday,
-        public int $itemSalesTodayAmount,
+        public ParticipationDay $participationDays,
+        public bool $participatesDay1,
+        public bool $participatesDay2,
+        public string $day1AttendanceStatus,
+        public GozaAttendanceStatus $day1AttendanceEnum,
+        public string $day2AttendanceStatus,
+        public GozaAttendanceStatus $day2AttendanceEnum,
+        public bool $paymentCompleted,
+        public int $collectedAmount,
+        public ?int $collectedDay,
+        public int $itemSalesAmount,
         public array $rentalEquipments,
         public array $applicationLines,
-        public array $otherDayStatuses,
-        public array $todayItemSales,
+        public array $itemSales,
     ) {}
 }

@@ -18,7 +18,7 @@ class ExportGozaSettlementCsvAction
     {
         $data = $this->settlementService->getSettlementData($edition);
         $rows = $data['rows'];
-        $timetables = $data['timetables'] ?? collect();
+        $dayStats = $data['day_stats'] ?? [];
         $unassigned = $data['unassigned_item_sales'] ?? ['total_amount' => 0, 'count' => 0, 'items' => []];
 
         $fileName = 'goza_settlement_'.$edition->year.'_'.now()->format('Ymd_His').'.csv';
@@ -31,14 +31,14 @@ class ExportGozaSettlementCsvAction
             'Expires' => '0',
         ];
 
-        return response()->stream(function () use ($edition, $rows, $timetables, $unassigned): void {
+        return response()->stream(function () use ($edition, $rows, $dayStats, $unassigned): void {
             $handle = fopen('php://output', 'w');
             fwrite($handle, "\xEF\xBB\xBF");
 
-            $dayHeaders = [];
-            foreach ($timetables as $tt) {
-                $dayHeaders[] = ($tt->target_date?->format('m/d') ?? $tt->name).'出欠';
-            }
+            $dayHeaders = array_map(
+                static fn (array $ds): string => ($ds['day_label'] ?? ($ds['day_number'].'日目')).'出欠',
+                $dayStats
+            );
 
             fputcsv($handle, array_merge([
                 '開催回次',
@@ -65,8 +65,9 @@ class ExportGozaSettlementCsvAction
                 $eval = $row['evaluation'];
 
                 $dayCols = [];
-                foreach ($timetables as $tt) {
-                    $attEnum = $row['day_statuses'][$tt->id] ?? null;
+                foreach ($dayStats as $ds) {
+                    $dayNum = (int) $ds['day_number'];
+                    $attEnum = $row['day_statuses'][$dayNum] ?? null;
                     $dayCols[] = CsvSanitizer::sanitizeForExport($attEnum ? $attEnum->label() : '');
                 }
 
@@ -94,7 +95,7 @@ class ExportGozaSettlementCsvAction
 
             if ((int) ($unassigned['total_amount'] ?? 0) > 0) {
                 $memo = collect($unassigned['items'] ?? [])
-                    ->map(static fn (array $item): string => sprintf('%s %s×%d%s(¥%s)', $item['timetable_name'], $item['item_name'], $item['quantity'], $item['unit_label'], number_format($item['subtotal_amount'])))
+                    ->map(static fn (array $item): string => sprintf('%s %s×%d%s(¥%s)', $item['day_label'], $item['item_name'], $item['quantity'], $item['unit_label'], number_format($item['subtotal_amount'])))
                     ->implode(' / ');
 
                 fputcsv($handle, array_merge([

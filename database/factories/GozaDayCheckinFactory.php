@@ -5,7 +5,6 @@ namespace Database\Factories;
 use App\Enums\Goza\GozaAttendanceStatus;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
-use App\Models\Timetable;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -22,10 +21,11 @@ class GozaDayCheckinFactory extends Factory
     {
         return [
             'goza_application_id' => GozaApplication::factory(),
-            'timetable_id' => Timetable::factory(),
-            'attendance_status' => GozaAttendanceStatus::Expected->value,
-            'collected_amount' => 0,
+            'day1_attendance_status' => GozaAttendanceStatus::Expected->value,
+            'day2_attendance_status' => GozaAttendanceStatus::Expected->value,
             'payment_completed' => false,
+            'collected_amount' => 0,
+            'collected_day' => null,
             'notes' => null,
         ];
     }

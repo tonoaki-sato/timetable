@@ -11,10 +11,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable([
     'goza_application_id',
-    'timetable_id',
-    'attendance_status',
-    'collected_amount',
+    'day1_attendance_status',
+    'day2_attendance_status',
     'payment_completed',
+    'collected_amount',
+    'collected_day',
     'notes',
 ])]
 class GozaDayCheckin extends Model
@@ -29,24 +30,31 @@ class GozaDayCheckin extends Model
     {
         return [
             'goza_application_id' => 'integer',
-            'timetable_id' => 'integer',
-            'collected_amount' => 'integer',
             'payment_completed' => 'boolean',
+            'collected_amount' => 'integer',
+            'collected_day' => 'integer',
         ];
     }
 
-    public function getAttendanceStatusEnumAttribute(): GozaAttendanceStatus
+    public function getDay1AttendanceStatusEnumAttribute(): GozaAttendanceStatus
     {
-        return GozaAttendanceStatus::tryFrom((string) $this->attendance_status) ?? GozaAttendanceStatus::Expected;
+        return GozaAttendanceStatus::tryFrom((string) $this->day1_attendance_status) ?? GozaAttendanceStatus::Expected;
+    }
+
+    public function getDay2AttendanceStatusEnumAttribute(): GozaAttendanceStatus
+    {
+        return GozaAttendanceStatus::tryFrom((string) $this->day2_attendance_status) ?? GozaAttendanceStatus::Expected;
+    }
+
+    public function attendanceEnumForDay(int $day): GozaAttendanceStatus
+    {
+        return $day === 2
+            ? $this->day2_attendance_status_enum
+            : $this->day1_attendance_status_enum;
     }
 
     public function application(): BelongsTo
     {
         return $this->belongsTo(GozaApplication::class, 'goza_application_id');
-    }
-
-    public function timetable(): BelongsTo
-    {
-        return $this->belongsTo(Timetable::class, 'timetable_id');
     }
 }

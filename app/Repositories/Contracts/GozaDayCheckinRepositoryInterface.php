@@ -19,6 +19,13 @@ interface GozaDayCheckinRepositoryInterface
     public function getApprovedApplicationsForEdition(int $editionId): Collection;
 
     /**
+     * 対象開催回次の全ござ市区分ブースマスターを vendor_id キーで取得（日程フィルタなし）
+     *
+     * @return Collection<int, Collection<int, BoothFacilityMaster>>
+     */
+    public function getBoothMastersByVendorForEdition(int $editionId): Collection;
+
+    /**
      * 対象開催回次・開催日のござ市区分ブースマスターを vendor_id キーで取得
      *
      * @return Collection<int, Collection<int, BoothFacilityMaster>>
@@ -40,37 +47,30 @@ interface GozaDayCheckinRepositoryInterface
     public function getActiveConsumableItems(): Collection;
 
     /**
-     * 指定運行日の当日追加販売明細一覧を取得
+     * 指定開催回次の当日追加販売明細一覧を取得（販売日・ID昇順）
      *
      * @return Collection<int, GozaDayItemSale>
      */
-    public function getItemSalesForTimetable(int $timetableId): Collection;
+    public function getItemSalesForEdition(int $editionId): Collection;
 
     /**
-     * 他日程の当日受付レコード一覧を取得
-     *
-     * @param  array<int, int>  $applicationIds
-     * @return Collection<int, GozaDayCheckin>
-     */
-    public function getCheckinsByApplicationIdsForOtherDays(array $applicationIds, int $excludeTimetableId): Collection;
-
-    /**
-     * 指定運行日・申込IDの当日受付レコードを upsert
+     * 指定申込IDの当日受付レコードを upsert（1申込1レコード）
      *
      * @param  array<string, mixed>  $attributes
      */
-    public function upsertCheckinForTimetable(int $timetableId, int $applicationId, array $attributes): GozaDayCheckin;
+    public function upsertCheckinForApplication(int $applicationId, array $attributes): GozaDayCheckin;
 
     /**
-     * 指定運行日の当日追加販売明細を一括同期（既存行の品目不変時は単価スナップショットを維持）
+     * 指定開催回次の当日追加販売明細を一括同期（既存行の品目不変時は単価スナップショットを維持）
      *
      * @param  array<int, array{
      *   id?: int|null,
+     *   sale_day?: int|string|null,
      *   goza_application_id?: int|null,
      *   goza_rental_item_id: int,
      *   quantity: int,
      *   notes?: string|null
      * }>  $salesPayloads
      */
-    public function syncItemSalesForTimetable(int $timetableId, array $salesPayloads): void;
+    public function syncItemSalesForEdition(int $editionId, array $salesPayloads): void;
 }

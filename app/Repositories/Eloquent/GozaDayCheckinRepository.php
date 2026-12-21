@@ -27,10 +27,31 @@ class GozaDayCheckinRepository implements GozaDayCheckinRepositoryInterface
                 'vendor',
                 'lines',
                 'equipments.rentalItem',
-                'dayCheckins.timetable',
+                'dayCheckin',
             ])
             ->orderBy('application_code')
             ->get();
+    }
+
+    #[Override]
+    public function getBoothMastersByVendorForEdition(int $editionId): Collection
+    {
+        return BoothFacilityMaster::query()
+            ->where('festival_edition_id', $editionId)
+            ->whereIn('category', BoothFacilityCategory::gozaValues())
+            ->whereNotNull('vendor_id')
+            ->with([
+                'area',
+                'siteMapPlacements' => static function ($pq) use ($editionId): void {
+                    $pq->whereHas('siteMap', static function ($sq) use ($editionId): void {
+                        $sq->where('festival_edition_id', $editionId)
+                            ->where('map_type', SiteMapType::BoothFacility->value);
+                    })->orderBy('site_map_id')->orderBy('id');
+                },
+            ])
+            ->orderBy('id')
+            ->get()
+            ->groupBy('vendor_id');
     }
 
     #[Override]
@@ -79,45 +100,30 @@ class GozaDayCheckinRepository implements GozaDayCheckinRepositoryInterface
     }
 
     #[Override]
-    public function getItemSalesForTimetable(int $timetableId): Collection
+    public function getItemSalesForEdition(int $editionId): Collection
     {
         return GozaDayItemSale::query()
-            ->where('timetable_id', $timetableId)
+            ->where('festival_edition_id', $editionId)
             ->with(['application.vendor', 'rentalItem'])
+            ->orderBy('sale_day')
             ->orderBy('id')
             ->get();
     }
 
     #[Override]
-    public function getCheckinsByApplicationIdsForOtherDays(array $applicationIds, int $excludeTimetableId): Collection
-    {
-        if ($applicationIds === []) {
-            return new Collection;
-        }
-
-        return GozaDayCheckin::query()
-            ->whereIn('goza_application_id', $applicationIds)
-            ->where('timetable_id', '!=', $excludeTimetableId)
-            ->get();
-    }
-
-    #[Override]
-    public function upsertCheckinForTimetable(int $timetableId, int $applicationId, array $attributes): GozaDayCheckin
+    public function upsertCheckinForApplication(int $applicationId, array $attributes): GozaDayCheckin
     {
         return GozaDayCheckin::updateOrCreate(
-            [
-                'goza_application_id' => $applicationId,
-                'timetable_id' => $timetableId,
-            ],
+            ['goza_application_id' => $applicationId],
             $attributes
         );
     }
 
     #[Override]
-    public function syncItemSalesForTimetable(int $timetableId, array $salesPayloads): void
+    public function syncItemSalesForEdition(int $editionId, array $salesPayloads): void
     {
         $existingSales = GozaDayItemSale::query()
-            ->where('timetable_id', $timetableId)
+            ->where('festival_edition_id', $editionId)
             ->get()
             ->keyBy('id');
 
@@ -149,6 +155,11 @@ class GozaDayCheckinRepository implements GozaDayCheckinRepositoryInterface
                 ]);
             }
 
+            $saleDay = (int) ($payload['sale_day'] ?? 1);
+            if (! in_array($saleDay, [1, 2], true)) {
+                $saleDay = 1;
+            }
+
             $qty = max(1, (int) $payload['quantity']);
             $rawAppId = $payload['goza_application_id'] ?? null;
             $appId = $rawAppId !== null && $rawAppId !== '' ? (int) $rawAppId : null;
@@ -165,6 +176,7 @@ class GozaDayCheckinRepository implements GozaDayCheckinRepositoryInterface
                     : (int) $item->unit_price;
 
                 $existing->update([
+                    'sale_day' => $saleDay,
                     'goza_application_id' => $appId,
                     'goza_rental_item_id' => $itemId,
                     'quantity' => $qty,
@@ -176,7 +188,8 @@ class GozaDayCheckinRepository implements GozaDayCheckinRepositoryInterface
             } else {
                 $unitPrice = (int) $item->unit_price;
                 $created = GozaDayItemSale::create([
-                    'timetable_id' => $timetableId,
+                    'festival_edition_id' => $editionId,
+                    'sale_day' => $saleDay,
                     'goza_application_id' => $appId,
                     'goza_rental_item_id' => $itemId,
                     'quantity' => $qty,
@@ -188,7 +201,7 @@ class GozaDayCheckinRepository implements GozaDayCheckinRepositoryInterface
             }
         }
 
-        $deleteQuery = GozaDayItemSale::query()->where('timetable_id', $timetableId);
+        $deleteQuery = GozaDayItemSale::query()->where('festival_edition_id', $editionId);
         if ($keptIds !== []) {
             $deleteQuery->whereNotIn('id', $keptIds);
         }

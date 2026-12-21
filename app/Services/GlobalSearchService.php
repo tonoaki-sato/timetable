@@ -115,7 +115,7 @@ class GlobalSearchService
             $isOps = $context->isOperationsMode() && $selectedTimetable !== null;
 
             $appItems = $this->gozaApplicationRepository->searchQuick($keyword, $editionId, $limitPerCategory)
-                ->map(function (GozaApplication $app) use ($isOps, $selectedTimetable): array {
+                ->map(function (GozaApplication $app) use ($isOps): array {
                     $vendorName = $app->vendor?->name ?? '（未紐づけ）';
                     $subtitle = implode('・', array_filter([
                         $app->application_code,
@@ -123,7 +123,7 @@ class GlobalSearchService
                         $app->festivalEdition?->name,
                     ]));
                     $url = $isOps
-                        ? route('timetables.goza.checkin.index', [$selectedTimetable, 'search' => $app->application_code])
+                        ? route('goza.checkin.index', ['festival_edition_id' => $app->festival_edition_id, 'search' => $app->application_code])
                         : route('goza.applications.index', ['festival_edition_id' => $app->festival_edition_id, 'search' => $app->application_code]);
 
                     return (new GlobalSearchResultDTO(
@@ -523,34 +523,34 @@ class GlobalSearchService
                     'ops_priority' => 30,
                     'plan_priority' => 11,
                 ],
-                [
-                    'key' => 'goza_checkin',
-                    'icon' => '🧾',
-                    'title' => '当日受付・集金（チェックシート・事後転記）',
-                    'subtitle' => "{$tt->name} チェックシート4種印刷・一括転記・追加販売",
-                    'url' => route('timetables.goza.checkin.index', $tt),
-                    'badge' => '当日ござ市',
-                    'keywords' => '受付 集金 現金 チェックイン チェックシート 印刷 巡回 備品 貸出 返却 ゴミ袋 転記',
-                    'allowed' => $user->can('viewAny', GozaDayCheckin::class),
-                    'ops_priority' => 3,
-                    'plan_priority' => 25,
-                ],
-                [
-                    'key' => 'goza_incidents',
-                    'icon' => '🚨',
-                    'title' => '現場インシデント記録',
-                    'subtitle' => "{$tt->name} 越境・ゴミ違反・破損等の即時記録",
-                    'url' => route('timetables.goza.incidents.index', $tt),
-                    'badge' => '当日ござ市',
-                    'keywords' => 'インシデント 違反 トラブル 越境 破損',
-                    'allowed' => $user->can('viewAny', GozaIncident::class),
-                    'ops_priority' => 6,
-                    'plan_priority' => 27,
-                ],
             ]);
         }
 
         $catalog = array_merge($catalog, [
+            [
+                'key' => 'goza_checkin',
+                'icon' => '🧾',
+                'title' => '当日受付・集金（チェックシート・事後転記）',
+                'subtitle' => ($ed ? "{$ed->name} " : '').'両日統合チェックシート印刷・一括転記・追加販売',
+                'url' => route('goza.checkin.index', $edQuery),
+                'badge' => '当日ござ市',
+                'keywords' => '受付 集金 現金 チェックイン チェックシート 印刷 巡回 備品 貸出 返却 ゴミ袋 転記',
+                'allowed' => $user->can('viewAny', GozaDayCheckin::class),
+                'ops_priority' => 3,
+                'plan_priority' => 25,
+            ],
+            [
+                'key' => 'goza_incidents',
+                'icon' => '🚨',
+                'title' => '現場インシデント記録',
+                'subtitle' => ($ed ? "{$ed->name} " : '').'越境・ゴミ違反・破損等の記録',
+                'url' => route('goza.incidents.index', $edQuery),
+                'badge' => '当日ござ市',
+                'keywords' => 'インシデント 違反 トラブル 越境 破損',
+                'allowed' => $user->can('viewAny', GozaIncident::class),
+                'ops_priority' => 6,
+                'plan_priority' => 27,
+            ],
             [
                 'key' => 'booth_facility_masters',
                 'icon' => '🗂️',

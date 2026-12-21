@@ -128,15 +128,15 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
     public function test_goza_day_ops_tabs_exclude_extinguisher_tab(): void
     {
         $dayOpsRoutes = [
-            route('timetables.goza.checkin.index', $this->timetable),
-            route('timetables.goza.incidents.index', $this->timetable),
+            route('goza.checkin.index', ['festival_edition_id' => $this->edition->id]),
+            route('goza.incidents.index', ['festival_edition_id' => $this->edition->id]),
         ];
 
         foreach ($dayOpsRoutes as $url) {
             $response = $this->actingAs($this->admin)->get($url);
             $response->assertStatus(200);
 
-            preg_match('/<nav aria-label="同グループ内サブナビゲーション".*?<\/nav>/s', $response->getContent(), $navMatches);
+            preg_match('/<nav aria-label="当日運営セクション切り替え".*?<\/nav>/s', $response->getContent(), $navMatches);
             $this->assertNotEmpty($navMatches);
             $subNavHtml = $navMatches[0];
 
@@ -145,6 +145,7 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
             $this->assertStringContainsString('インシデント記録', $subNavHtml);
             $this->assertStringNotContainsString('消火器算定・制約', $subNavHtml);
             $this->assertStringNotContainsString('data-placement-alert-badge', $subNavHtml);
+            $this->assertStringNotContainsString('id="timetable-day-switcher"', $response->getContent());
         }
     }
 
