@@ -5,7 +5,7 @@
         <x-page-header
             title="事後収支サマリー ＆ 次回評価確定"
             icon="📊"
-            description="開催回次別の出店料・備品料・ゴミ袋売上の実収支、日別出欠、インシデントを集計し、次回募集向けの年度評価(○/●/★)を確定します。">
+            description="開催回次別の出店料・備品料・当日追加販売（ゴミ袋等）の実収支、日別出欠、インシデントを集計し、次回募集向けの年度評価(○/●/★)を確定します。">
             <x-slot:breadcrumbs>
                 <a href="{{ route('goza.applications.index') }}" class="hover:text-indigo-600 transition flex items-center space-x-1 shrink-0">
                     <span>📝</span>
@@ -54,10 +54,10 @@
             </div>
 
             <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-                <div class="text-[11px] font-bold text-slate-500">現金総収入（集金＋ゴミ袋）</div>
+                <div class="text-[11px] font-bold text-slate-500">現金総収入（本体＋当日販売）</div>
                 <div class="mt-1 font-mono text-2xl font-bold text-emerald-700">¥{{ number_format($summary['total_cash_revenue']) }}</div>
                 <div class="mt-1 text-[10px] text-slate-500">
-                    本体集金 ¥{{ number_format($summary['collected_total']) }} ＋ 袋 ¥{{ number_format($summary['extra_bag_sales_total']) }}
+                    本体集金 ¥{{ number_format($summary['collected_total']) }} ＋ 当日販売 ¥{{ number_format($summary['item_sales_total']) }}
                 </div>
             </div>
 
@@ -72,9 +72,9 @@
             </div>
 
             <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-                <div class="text-[11px] font-bold text-slate-500">インシデント ／ 未返却備品</div>
-                <div class="mt-1 font-mono text-2xl font-bold {{ ($summary['incident_total'] + $summary['unreturned_total']) > 0 ? 'text-amber-700' : 'text-emerald-700' }}">
-                    {{ $summary['incident_total'] }}件 / {{ $summary['unreturned_total'] }}点
+                <div class="text-[11px] font-bold text-slate-500">インシデント記録件数</div>
+                <div class="mt-1 font-mono text-2xl font-bold {{ $summary['incident_total'] > 0 ? 'text-amber-700' : 'text-emerald-700' }}">
+                    {{ $summary['incident_total'] }}件
                 </div>
                 <div class="mt-1 text-[10px] text-slate-500">確定出店 {{ $summary['approved_count'] }} 件対象</div>
             </div>
@@ -84,17 +84,22 @@
         @if(!empty($dayStats))
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 @foreach($dayStats as $ds)
-                    <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs flex items-center justify-between text-xs">
+                    <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs flex items-center justify-between gap-3 text-xs">
                         <div>
                             <div class="font-bold text-slate-900">{{ $ds['target_date'] ? $ds['target_date'] . ' ' : '' }}{{ $ds['name'] }}</div>
                             <div class="text-[11px] text-slate-500 mt-0.5">
                                 出席受付 <strong class="font-mono text-emerald-700">{{ $ds['checked_in_count'] }}</strong>件 ／
                                 欠席・キャンセル <strong class="font-mono text-amber-700">{{ $ds['absent_count'] }}</strong>件
                             </div>
+                            <a href="{{ route('timetables.goza.checkin.index', $ds['timetable_id']) }}"
+                                class="inline-flex items-center gap-1 mt-1 text-[11px] font-bold text-indigo-600 hover:text-indigo-800 hover:underline">
+                                <span>🧾</span>
+                                <span>受付・集金転記へ →</span>
+                            </a>
                         </div>
-                        <div class="text-right font-mono">
+                        <div class="text-right font-mono shrink-0">
                             <div class="font-bold text-indigo-700">¥{{ number_format($ds['collected_amount']) }}</div>
-                            <div class="text-[10px] text-slate-500">袋 +¥{{ number_format($ds['extra_bag_sales_amount']) }}</div>
+                            <div class="text-[10px] text-orange-700">当日販売 +¥{{ number_format($ds['item_sales_amount']) }}</div>
                         </div>
                     </div>
                 @endforeach
@@ -122,8 +127,8 @@
                             <tr class="bg-slate-50/80 border-b border-slate-200 text-slate-600 font-semibold">
                                 <th class="py-2.5 px-3">申込 / 出店者</th>
                                 <th class="py-2.5 px-3">日別出欠</th>
-                                <th class="py-2.5 px-3 text-right">契約額 / 集金 / 袋</th>
-                                <th class="py-2.5 px-3">違反・返却状況</th>
+                                <th class="py-2.5 px-3 text-right">契約額 / 集金 / 当日販売</th>
+                                <th class="py-2.5 px-3">インシデント・事象</th>
                                 <th class="py-2.5 px-3">年度評価ランク</th>
                                 <th class="py-2.5 px-3">悪い点タグ・評価メモ</th>
                             </tr>
@@ -163,8 +168,8 @@
                                         <div class="{{ $row['payment_completed'] ? 'text-emerald-700 font-bold' : 'text-red-700 font-bold' }}">
                                             集金: ¥{{ number_format($row['collected_total']) }}
                                         </div>
-                                        @if($row['extra_bag_sales'] > 0)
-                                            <div class="text-[10px] text-orange-700">袋: +¥{{ number_format($row['extra_bag_sales']) }}</div>
+                                        @if($row['item_sales_amount'] > 0)
+                                            <div class="text-[10px] text-orange-700">当日販売: +¥{{ number_format($row['item_sales_amount']) }}</div>
                                         @endif
                                     </td>
 
@@ -175,14 +180,8 @@
                                                 <div class="text-[10px] text-slate-600 truncate max-w-[180px]">・{{ $inc->category_enum->label() }}</div>
                                             @endforeach
                                         @else
-                                            <span class="text-emerald-700">違反なし</span>
+                                            <span class="text-emerald-700">事象なし</span>
                                         @endif
-                                        @if($row['unreturned_qty'] > 0)
-                                            <div class="text-red-700 font-bold mt-0.5">⚠️ 未返却 {{ $row['unreturned_qty'] }}点</div>
-                                        @endif
-                                        @foreach($row['handover_issue_notes'] as $note)
-                                            <div class="text-[10px] text-amber-800">・{{ $note }}</div>
-                                        @endforeach
                                     </td>
 
                                     @if($vendor)
@@ -213,6 +212,30 @@
                                     <td colspan="6" class="py-8 text-center text-slate-400">確定出店申込データがありません。</td>
                                 </tr>
                             @endforelse
+
+                            @if(($unassignedItemSales['total_amount'] ?? 0) > 0)
+                                <tr class="bg-orange-50/60">
+                                    <td class="py-2.5 px-3">
+                                        <div class="font-bold text-orange-950">🛍️ 店舗未指定（日計まとめ）当日販売</div>
+                                        <div class="text-[10px] text-orange-800">{{ $unassignedItemSales['count'] }}件（現金総収入に合算済）</div>
+                                    </td>
+                                    <td class="py-2.5 px-3 text-[10px] text-orange-900 space-y-0.5">
+                                        @foreach($unassignedItemSales['items'] as $uItem)
+                                            <div>{{ $uItem['timetable_name'] }}: {{ $uItem['item_name'] }} ×{{ $uItem['quantity'] }}{{ $uItem['unit_label'] }}</div>
+                                        @endforeach
+                                    </td>
+                                    <td class="py-2.5 px-3 text-right font-mono font-bold text-orange-800 whitespace-nowrap">
+                                        当日販売: +¥{{ number_format($unassignedItemSales['total_amount']) }}
+                                    </td>
+                                    <td colspan="3" class="py-2.5 px-3 text-[10px] text-orange-900">
+                                        @foreach($unassignedItemSales['items'] as $uItem)
+                                            @if($uItem['notes'] !== '')
+                                                <div>・{{ $uItem['notes'] }}</div>
+                                            @endif
+                                        @endforeach
+                                    </td>
+                                </tr>
+                            @endif
                         </tbody>
                     </table>
                 </div>

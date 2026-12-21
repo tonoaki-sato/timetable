@@ -12,7 +12,7 @@
     $approvedGoza = (int) ($goza['approved_count'] ?? 0);
     $checkedInGoza = (int) ($goza['checked_in_count'] ?? 0);
     $unpaidGoza = (int) ($goza['unpaid_all_count'] ?? 0);
-    $unreturnedGoza = (int) ($goza['unreturned_apps_count'] ?? 0);
+    $totalCashGoza = (int) ($goza['total_cash_today_amount'] ?? 0);
 @endphp
 
 <div id="dashboard-realtime-root"
@@ -137,7 +137,7 @@
                     <span class="text-[10px] font-bold text-orange-700">受付画面 →</span>
                 </div>
                 <div class="mt-1 text-[10px] text-slate-500">
-                    未返却: {{ $unreturnedGoza }}件 ／ 事案: <span id="ops-goza-incidents-count">{{ $operations->recentGozaIncidents->count() }}</span>件
+                    本日現金: <span class="font-mono font-bold text-emerald-700">¥{{ number_format($totalCashGoza) }}</span> ／ 事案: <span id="ops-goza-incidents-count">{{ $operations->recentGozaIncidents->count() }}</span>件
                 </div>
             </a>
         </div>
@@ -309,9 +309,14 @@
                             <span>🚨</span>
                             <span>ござ市 集金・インシデント速報</span>
                         </h3>
-                        <a href="{{ route('timetables.goza.incidents.index', $tt) }}" class="text-[11px] font-bold text-indigo-600 hover:underline">
-                            事案記録 →
-                        </a>
+                        <div class="flex items-center gap-2 text-[11px] font-bold">
+                            <a href="{{ route('timetables.goza.checkin.index', $tt) }}" class="text-emerald-700 hover:underline">
+                                🧾 帳票・転記へ →
+                            </a>
+                            <a href="{{ route('timetables.goza.incidents.index', $tt) }}" class="text-indigo-600 hover:underline">
+                                事案記録 →
+                            </a>
+                        </div>
                     </div>
 
                     <div class="grid grid-cols-2 gap-2 text-xs">
@@ -322,9 +327,9 @@
                             </div>
                         </div>
                         <div class="p-2 rounded-lg bg-slate-50 border border-slate-200">
-                            <div class="text-[10px] text-slate-500 font-bold">🛍️ ゴミ袋売上</div>
+                            <div class="text-[10px] text-slate-500 font-bold">🛍️ 当日追加販売</div>
                             <div class="text-sm font-mono font-bold text-orange-700 mt-0.5">
-                                ¥{{ number_format((int) ($goza['extra_bag_sales_today_amount'] ?? 0)) }}
+                                ¥{{ number_format((int) ($goza['item_sales_today_amount'] ?? 0)) }}
                             </div>
                         </div>
                     </div>
@@ -377,12 +382,7 @@
                         </a>
                         <a href="{{ route('timetables.goza.checkin.index', $tt) }}"
                             class="flex items-center justify-between p-2 rounded-lg bg-slate-50 hover:bg-emerald-50 border border-slate-200 font-bold text-slate-800 transition">
-                            <span>🧾 本陣受付・集金・返却</span>
-                            <span>→</span>
-                        </a>
-                        <a href="{{ route('timetables.goza.setup-patrol.index', $tt) }}"
-                            class="flex items-center justify-between p-2 rounded-lg bg-slate-50 hover:bg-emerald-50 border border-slate-200 font-bold text-slate-800 transition">
-                            <span>🦺 設営確認巡回</span>
+                            <span>🧾 当日受付・集金（帳票・転記）</span>
                             <span>→</span>
                         </a>
                         <a href="{{ route('logistics.timeline', ['festival_edition_id' => $tt->festival_edition_id]) }}"

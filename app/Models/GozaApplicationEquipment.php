@@ -7,7 +7,6 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'goza_application_id',
@@ -50,10 +49,5 @@ class GozaApplicationEquipment extends Model
     public function rentalItem(): BelongsTo
     {
         return $this->belongsTo(GozaRentalItem::class, 'goza_rental_item_id');
-    }
-
-    public function dayHandovers(): HasMany
-    {
-        return $this->hasMany(GozaDayEquipmentHandover::class, 'goza_application_equipment_id');
     }
 }

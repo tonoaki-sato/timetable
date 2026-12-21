@@ -2,9 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Goza\DownloadGozaEquipmentHandoverSheetPdfAction;
+use App\Actions\Goza\DownloadGozaExtraBagSalesSheetPdfAction;
 use App\Actions\Goza\DownloadGozaHealthCenterPdfAction;
 use App\Actions\Goza\DownloadGozaPermitsPdfAction;
 use App\Actions\Goza\DownloadGozaReceptionLedgerPdfAction;
+use App\Actions\Goza\DownloadGozaSetupPatrolSheetPdfAction;
 use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
 use App\Enums\Goza\GozaApplicationStatus;
@@ -19,6 +22,7 @@ use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
+use App\Models\GozaDayItemSale;
 use App\Models\GozaRentalItem;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
@@ -130,7 +134,31 @@ class GozaReportsAndDashboardTest extends TestCase
             'attendance_status' => GozaAttendanceStatus::CheckedIn->value,
             'payment_completed' => true,
             'collected_amount' => 14000,
-            'extra_bag_sales_amount' => 100,
+        ]);
+
+        $bag45 = GozaRentalItem::factory()->create([
+            'item_role' => GozaRentalItemRole::Consumable->value,
+            'name' => '追加ゴミ袋（45L）',
+            'unit_price' => 100,
+            'unit_pack_size' => 1,
+            'unit_label' => '枚',
+        ]);
+        GozaDayItemSale::create([
+            'timetable_id' => $this->timetable->id,
+            'goza_application_id' => $app->id,
+            'goza_rental_item_id' => $bag45->id,
+            'quantity' => 1,
+            'unit_price' => 100,
+            'subtotal_amount' => 100,
+        ]);
+        GozaDayItemSale::create([
+            'timetable_id' => $this->timetable->id,
+            'goza_application_id' => null,
+            'goza_rental_item_id' => $bag45->id,
+            'quantity' => 3,
+            'unit_price' => 100,
+            'subtotal_amount' => 300,
+            'notes' => '店舗未指定まとめテスト',
         ]);
 
         VendorEvaluation::create([
@@ -142,12 +170,15 @@ class GozaReportsAndDashboardTest extends TestCase
         ]);
     }
 
-    public function test_all_three_goza_pdfs_generate_valid_pdf_with_preserved_page_margins(): void
+    public function test_all_six_goza_pdfs_generate_valid_pdf_with_preserved_page_margins(): void
     {
         $routes = [
             route('timetables.goza.reports.permits-pdf', $this->timetable),
             route('timetables.goza.reports.health-center-pdf', $this->timetable),
             route('timetables.goza.reports.reception-ledger-pdf', $this->timetable),
+            route('timetables.goza.reports.equipment-handover-pdf', $this->timetable),
+            route('timetables.goza.reports.setup-patrol-pdf', $this->timetable),
+            route('timetables.goza.reports.extra-bag-sales-pdf', $this->timetable),
         ];
 
         foreach ($routes as $url) {
@@ -157,17 +188,31 @@ class GozaReportsAndDashboardTest extends TestCase
             $this->assertStringStartsWith('%PDF-', (string) $res->getContent());
         }
 
-        // DomPDF ページ余白が 0 にリセットされていないことを全テンプレート検証
+        // DomPDF ページ余白が 0 にリセットされていないことを全6テンプレート検証
         $dompdfs = [
             app(DownloadGozaPermitsPdfAction::class)->renderDompdf($this->timetable),
             app(DownloadGozaHealthCenterPdfAction::class)->renderDompdf($this->timetable, true),
             app(DownloadGozaReceptionLedgerPdfAction::class)->renderDompdf($this->timetable, true),
+            app(DownloadGozaEquipmentHandoverSheetPdfAction::class)->renderDompdf($this->timetable, true),
+            app(DownloadGozaSetupPatrolSheetPdfAction::class)->renderDompdf($this->timetable),
+            app(DownloadGozaExtraBagSalesSheetPdfAction::class)->renderDompdf($this->timetable),
         ];
 
         foreach ($dompdfs as $dompdf) {
             $pageStyles = $dompdf->getCss()->get_page_styles();
             $this->assertGreaterThan(0, (float) $pageStyles['base']->margin_top);
         }
+
+        // ④ 追加ゴミ袋シートに consumable マスター品目・単価が渡ること
+        $extraBagData = app(DownloadGozaExtraBagSalesSheetPdfAction::class)->buildViewData($this->timetable);
+        $this->assertSame('追加ゴミ袋（45L）', $extraBagData['consumableItems']->first()?->name);
+        $this->assertSame(100, (int) $extraBagData['consumableItems']->first()?->unit_price);
+        $this->assertSame(25, $extraBagData['blankRowCount']);
+
+        // ② 備品貸出・返却シートに貸出あり店舗のみ含まれ、品目別合計が正しいこと
+        $handoverData = app(DownloadGozaEquipmentHandoverSheetPdfAction::class)->buildViewData($this->timetable, true);
+        $this->assertCount(1, $handoverData['rows']);
+        $this->assertSame(2, $handoverData['itemTotals'][0]['requested_qty_total']);
     }
 
     public function test_reception_and_settlement_csvs_sanitize_formula_injection_and_mask_viewer_pii(): void
@@ -197,6 +242,8 @@ class GozaReportsAndDashboardTest extends TestCase
         $this->assertStringStartsWith("\xEF\xBB\xBF", $settlementBody);
         $this->assertStringContainsString("'=CMD|やきそば商店", $settlementBody);
         $this->assertStringContainsString("'=HYPERLINK(", $settlementBody);
+        $this->assertStringContainsString('店舗未指定（日計まとめ）当日販売', $settlementBody);
+        $this->assertStringNotContainsString('備品未返却数', $settlementBody);
     }
 
     public function test_dashboard_renders_goza_operations_card_cleanly(): void
@@ -314,5 +361,17 @@ class GozaReportsAndDashboardTest extends TestCase
         $this->assertStringContainsString('A01', $permitsDay2);
         $this->assertStringContainsString('A12', $permitsDay2);
         $this->assertStringNotContainsString('A11', $permitsDay2);
+    }
+
+    public function test_timetable_show_displays_two_group_goza_checksheet_hub(): void
+    {
+        $response = $this->actingAs($this->admin)->get(route('timetables.show', $this->timetable));
+        $response->assertOk();
+        $response->assertSee('当日現場チェックシート PDF（4種）');
+        $response->assertSee('提出帳票・データ出力');
+        $response->assertSee(route('timetables.goza.reports.reception-ledger-pdf', $this->timetable), false);
+        $response->assertSee(route('timetables.goza.reports.equipment-handover-pdf', $this->timetable), false);
+        $response->assertSee(route('timetables.goza.reports.setup-patrol-pdf', $this->timetable), false);
+        $response->assertSee(route('timetables.goza.reports.extra-bag-sales-pdf', $this->timetable), false);
     }
 }

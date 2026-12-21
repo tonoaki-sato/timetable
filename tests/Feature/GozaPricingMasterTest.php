@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Enums\Goza\GozaRentalItemRole;
 use App\Models\GozaFeeMaster;
-use App\Models\GozaPricingSetting;
 use App\Models\GozaRentalItem;
 use App\Models\User;
 use Database\Seeders\EquipmentSeeder;
@@ -59,7 +58,18 @@ class GozaPricingMasterTest extends TestCase
         $response->assertSee('id="modal-fee-master-form"', false);
         $response->assertSee('id="modal-rental-item-form"', false);
         $response->assertSee('id="rental_item_role"', false);
-        $response->assertSee('id="modal-pricing-setting-form"', false);
+        $response->assertSee('貸出品・当日販売品単価マスター');
+        $response->assertSee('追加ゴミ袋（45L）');
+        $response->assertSee('追加ゴミ袋（70L）');
+        $response->assertSee('当日販売');
+        $response->assertDontSee('id="modal-pricing-setting-form"', false);
+        $response->assertDontSee('追加ゴミ袋等 随時改定単価設定');
+
+        // 基本セット付属貸出品の選択肢に consumable 品目が含まれないこと
+        $bag45 = GozaRentalItem::where('name', '追加ゴミ袋（45L）')->firstOrFail();
+        preg_match('/<select id="rental_bundled_rental_item_id".*?<\/select>/s', (string) $response->getContent(), $selMatches);
+        $this->assertNotEmpty($selMatches);
+        $this->assertStringNotContainsString('value="'.$bag45->id.'"', $selMatches[0]);
 
         $html = (string) $response->getContent();
         $this->assertMatchesRegularExpression('/goza-pricing(?:-[a-zA-Z0-9_-]+)?\.js/', $html);
@@ -152,20 +162,29 @@ class GozaPricingMasterTest extends TestCase
             'revision_note' => '物価改定',
         ]);
 
-        $bagSetting = GozaPricingSetting::where('setting_key', 'garbage_bag_45l_price')->firstOrFail();
-        $this->actingAs($this->admin)->put(route('goza.pricing.settings.update', $bagSetting), [
-            'label' => '追加ゴミ袋（45L）',
-            'amount' => 120,
-            'revised_at' => '2027-04-01',
-            'revision_note' => '資材高騰改定',
+        $bag45 = GozaRentalItem::where('name', '追加ゴミ袋（45L）')->firstOrFail();
+        $this->actingAs($this->admin)->put(route('goza.pricing.rentals.update', $bag45), [
+            'item_role' => GozaRentalItemRole::Consumable->value,
+            'name' => '追加ゴミ袋（45L）',
+            'unit_price' => 120,
+            'unit_pack_size' => 1,
+            'unit_label' => '枚',
+            'is_active' => '1',
         ])->assertRedirect(route('goza.pricing.index'));
 
-        $this->assertDatabaseHas('goza_pricing_settings', [
-            'id' => $bagSetting->id,
-            'amount' => 120,
+        $this->assertDatabaseHas('goza_rental_items', [
+            'id' => $bag45->id,
+            'item_role' => GozaRentalItemRole::Consumable->value,
+            'unit_price' => 120,
         ]);
 
-        // 4. タープテントとタープテント用三方幕の基本セット紐づけ確認と自己参照拒否
+        // 旧 goza/pricing/settings ルートは 404 となること
+        $this->actingAs($this->admin)->put('/goza/pricing/settings/1', [
+            'label' => '旧設定',
+            'amount' => 120,
+        ])->assertStatus(404);
+
+        // 4. タープテントとタープテント用三方幕の基本セット紐づけ確認と自己参照・consumable指定拒否
         $tarp = GozaRentalItem::where('name', 'タープテント')->firstOrFail();
         $screen = GozaRentalItem::where('name', 'タープテント用三方幕')->firstOrFail();
         $this->assertSame($screen->id, $tarp->bundled_rental_item_id);
@@ -173,6 +192,16 @@ class GozaPricingMasterTest extends TestCase
         $this->actingAs($this->admin)->put(route('goza.pricing.rentals.update', $tarp), [
             'item_role' => $tarp->item_role,
             'bundled_rental_item_id' => $tarp->id,
+            'name' => $tarp->name,
+            'unit_price' => $tarp->unit_price,
+            'unit_pack_size' => $tarp->unit_pack_size,
+            'unit_label' => $tarp->unit_label,
+            'is_active' => '1',
+        ])->assertSessionHasErrors('bundled_rental_item_id');
+
+        $this->actingAs($this->admin)->put(route('goza.pricing.rentals.update', $tarp), [
+            'item_role' => $tarp->item_role,
+            'bundled_rental_item_id' => $bag45->id,
             'name' => $tarp->name,
             'unit_price' => $tarp->unit_price,
             'unit_pack_size' => $tarp->unit_pack_size,

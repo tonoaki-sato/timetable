@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Enums\Goza\GozaIncidentCategory;
 use App\Enums\Goza\GozaIncidentSeverity;
 use App\Http\Requests\Goza\StoreGozaIncidentRequest;
+use App\Models\BoothFacilityMaster;
 use App\Models\GozaIncident;
 use App\Models\Timetable;
+use App\Services\GozaCheckinService;
 use App\Services\GozaIncidentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,6 +18,7 @@ class GozaIncidentController extends Controller
 {
     public function __construct(
         protected GozaIncidentService $incidentService,
+        protected GozaCheckinService $checkinService,
     ) {}
 
     public function index(Request $request, Timetable $timetable): View
@@ -28,10 +31,29 @@ class GozaIncidentController extends Controller
             ? $requestedAppId
             : null;
 
+        $boothCodesByVendorId = [];
+        if ($timetable->festival_edition_id !== null) {
+            $boothMastersByVendor = $this->checkinService->resolveBoothMastersByVendorForDay(
+                (int) $timetable->festival_edition_id,
+                $timetable->resolveEditionDayNumber()
+            );
+            foreach ($boothMastersByVendor as $vendorId => $booths) {
+                $codes = $booths
+                    ->map(static fn (BoothFacilityMaster $m): ?string => $m->presenter()->primaryPlacementCode())
+                    ->filter()
+                    ->values()
+                    ->all();
+                if ($codes !== []) {
+                    $boothCodesByVendorId[(int) $vendorId] = implode(', ', $codes);
+                }
+            }
+        }
+
         return view('goza.incidents.index', [
             'timetable' => $timetable,
             'incidents' => $data['incidents'],
             'applications' => $data['applications'],
+            'boothCodesByVendorId' => $boothCodesByVendorId,
             'selectedApplicationId' => $selectedApplicationId,
             'categories' => GozaIncidentCategory::cases(),
             'severities' => GozaIncidentSeverity::cases(),

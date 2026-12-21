@@ -4,10 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreGozaRentalItemRequest;
 use App\Http\Requests\UpdateGozaFeeMasterRequest;
-use App\Http\Requests\UpdateGozaPricingSettingRequest;
 use App\Http\Requests\UpdateGozaRentalItemRequest;
 use App\Models\GozaFeeMaster;
-use App\Models\GozaPricingSetting;
 use App\Models\GozaRentalItem;
 use App\Services\GozaPricingMasterService;
 use Illuminate\Http\RedirectResponse;
@@ -64,16 +62,6 @@ class GozaPricingController extends Controller
         $this->pricingService->deleteRentalItem($rentalItem);
 
         return redirect()->route('goza.pricing.index')
-            ->with('success', "ござ市貸出品「{$name}」を削除しました。");
-    }
-
-    public function updatePricingSetting(UpdateGozaPricingSettingRequest $request, GozaPricingSetting $setting): RedirectResponse
-    {
-        $this->authorize('manage', GozaPricingSetting::class);
-
-        $updated = $this->pricingService->updatePricingSetting($setting, $request->validated());
-
-        return redirect()->route('goza.pricing.index')
-            ->with('success', "単価設定「{$updated->label}」を改定しました。");
+            ->with('success', "ござ市貸出品・当日販売品「{$name}」を削除しました。");
     }
 }

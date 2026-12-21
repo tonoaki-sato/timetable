@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use App\Enums\Goza\GozaBoothCategory;
 use App\Models\GozaFeeMaster;
-use App\Models\GozaPricingSetting;
 use App\Models\GozaRentalItem;
 use Illuminate\Database\Seeder;
 
@@ -129,6 +128,30 @@ class GozaMasterSeeder extends Seeder
                 'revised_at' => $today,
                 'revision_note' => '2026年基準単価（2日間込み）',
             ],
+            [
+                'item_role' => 'consumable',
+                'name' => '追加ゴミ袋（45L）',
+                'unit_price' => 100,
+                'unit_pack_size' => 1,
+                'unit_label' => '枚',
+                'description' => '開催中の当日追加販売用（基本支給2枚以降の追加分）。事前申込・備品貸出返却シート対象外。',
+                'is_active' => true,
+                'display_order' => 110,
+                'revised_at' => $today,
+                'revision_note' => '初期設定単価（支給2枚以降の追加分）',
+            ],
+            [
+                'item_role' => 'consumable',
+                'name' => '追加ゴミ袋（70L）',
+                'unit_price' => 150,
+                'unit_pack_size' => 1,
+                'unit_label' => '枚',
+                'description' => '開催中の当日追加販売用（大容量70L）。事前申込・備品貸出返却シート対象外。',
+                'is_active' => true,
+                'display_order' => 120,
+                'revised_at' => $today,
+                'revision_note' => '初期設定単価',
+            ],
         ];
 
         foreach ($rentalDefinitions as $item) {
@@ -155,31 +178,6 @@ class GozaMasterSeeder extends Seeder
         $screenRental = GozaRentalItem::where('name', 'タープテント用三方幕')->first();
         if ($tarpRental && $screenRental && $tarpRental->bundled_rental_item_id !== $screenRental->id) {
             $tarpRental->update(['bundled_rental_item_id' => $screenRental->id]);
-        }
-
-        // 3. その他随時改定単価設定（追加ゴミ袋単価）
-        $settings = [
-            [
-                'setting_key' => 'garbage_bag_45l_price',
-                'label' => '追加ゴミ袋（45L）販売単価',
-                'amount' => 100,
-                'revised_at' => $today,
-                'revision_note' => '初期設定単価（支給2枚以降の追加分）',
-            ],
-            [
-                'setting_key' => 'garbage_bag_70l_price',
-                'label' => '追加ゴミ袋（70L）販売単価',
-                'amount' => 150,
-                'revised_at' => $today,
-                'revision_note' => '初期設定単価',
-            ],
-        ];
-
-        foreach ($settings as $setting) {
-            GozaPricingSetting::updateOrCreate(
-                ['setting_key' => $setting['setting_key']],
-                $setting
-            );
         }
     }
 }

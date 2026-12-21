@@ -7,8 +7,11 @@ use App\Enums\Goza\GozaAttendanceStatus;
 use App\Enums\Goza\GozaEvaluationGrade;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
+use App\Models\GozaDayItemSale;
+use App\Models\Timetable;
 use App\Models\VendorEvaluation;
 use App\Repositories\Contracts\VendorEvaluationRepositoryInterface;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 class GozaSettlementService
@@ -22,7 +25,21 @@ class GozaSettlementService
      *
      * @return array{
      *   edition: ?FestivalEdition,
+     *   timetables?: Collection<int, Timetable>,
      *   rows: array<int, array<string, mixed>>,
+     *   unassigned_item_sales: array{
+     *     total_amount: int,
+     *     count: int,
+     *     items: list<array{
+     *       timetable_name: string,
+     *       item_name: string,
+     *       unit_label: string,
+     *       quantity: int,
+     *       unit_price: int,
+     *       subtotal_amount: int,
+     *       notes: string
+     *     }>
+     *   },
      *   summary: array<string, int>,
      *   day_stats: array<int, array<string, mixed>>
      * }
@@ -33,25 +50,39 @@ class GozaSettlementService
             return [
                 'edition' => null,
                 'rows' => [],
+                'unassigned_item_sales' => ['total_amount' => 0, 'count' => 0, 'items' => []],
                 'summary' => $this->emptySummary(),
                 'day_stats' => [],
             ];
         }
 
         $timetables = $edition->timetables()->get();
+        $timetableIds = $timetables->pluck('id')->all();
+        $timetablesById = $timetables->keyBy('id');
 
         $applications = GozaApplication::query()
             ->where('festival_edition_id', $edition->id)
             ->where('status', GozaApplicationStatus::Approved->value)
             ->with([
                 'vendor',
-                'equipments.rentalItem',
-                'equipments.dayHandovers',
                 'dayCheckins',
                 'incidents',
             ])
             ->orderBy('application_code')
             ->get();
+
+        $allItemSales = $timetableIds !== []
+            ? GozaDayItemSale::query()
+                ->whereIn('timetable_id', $timetableIds)
+                ->with('rentalItem')
+                ->orderBy('timetable_id')
+                ->orderBy('id')
+                ->get()
+            : collect();
+
+        $itemSalesByAppId = [];
+        $unassignedTotalAmount = 0;
+        $unassignedItems = [];
 
         $evaluationsByVendorId = VendorEvaluation::query()
             ->where('festival_edition_id', $edition->id)
@@ -70,8 +101,33 @@ class GozaSettlementService
                 'checked_in_count' => 0,
                 'absent_count' => 0,
                 'collected_amount' => 0,
-                'extra_bag_sales_amount' => 0,
+                'item_sales_amount' => 0,
             ];
+        }
+
+        foreach ($allItemSales as $sale) {
+            /** @var GozaDayItemSale $sale */
+            $subtotal = (int) $sale->subtotal_amount;
+            if (isset($dayStatsMap[$sale->timetable_id])) {
+                $dayStatsMap[$sale->timetable_id]['item_sales_amount'] += $subtotal;
+            }
+            $summary['item_sales_total'] += $subtotal;
+
+            if ($sale->goza_application_id !== null) {
+                $itemSalesByAppId[(int) $sale->goza_application_id] = ($itemSalesByAppId[(int) $sale->goza_application_id] ?? 0) + $subtotal;
+            } else {
+                $unassignedTotalAmount += $subtotal;
+                $tt = $timetablesById->get($sale->timetable_id);
+                $unassignedItems[] = [
+                    'timetable_name' => (string) ($tt?->target_date?->format('m/d') ? $tt->target_date->format('m/d').' '.$tt->name : ($tt?->name ?? '')),
+                    'item_name' => (string) ($sale->rentalItem?->name ?? '当日販売品'),
+                    'unit_label' => (string) ($sale->rentalItem?->unit_label ?? '点'),
+                    'quantity' => (int) $sale->quantity,
+                    'unit_price' => (int) $sale->unit_price,
+                    'subtotal_amount' => $subtotal,
+                    'notes' => (string) ($sale->notes ?? ''),
+                ];
+            }
         }
 
         $rows = [];
@@ -82,8 +138,8 @@ class GozaSettlementService
             $contractTotalFee = (int) $app->total_fee;
 
             $collectedTotal = (int) $app->dayCheckins->sum('collected_amount');
-            $extraBagSales = (int) $app->dayCheckins->sum('extra_bag_sales_amount');
-            $paymentCompleted = $app->dayCheckins->contains(fn ($c): bool => (bool) $c->payment_completed);
+            $itemSalesAmount = (int) ($itemSalesByAppId[(int) $app->id] ?? 0);
+            $paymentCompleted = $app->dayCheckins->contains(static fn ($c): bool => (bool) $c->payment_completed);
 
             $checkedInDays = 0;
             $absentDays = 0;
@@ -104,20 +160,6 @@ class GozaSettlementService
                 }
 
                 $dayStatsMap[$tt->id]['collected_amount'] += (int) ($ci?->collected_amount ?? 0);
-                $dayStatsMap[$tt->id]['extra_bag_sales_amount'] += (int) ($ci?->extra_bag_sales_amount ?? 0);
-            }
-
-            // 未返却・破損集計
-            $unreturnedQty = 0;
-            $handoverIssueNotes = [];
-            foreach ($app->equipments as $eq) {
-                foreach ($eq->dayHandovers as $handover) {
-                    $diff = max(0, (int) $handover->delivered_qty - (int) $handover->returned_qty);
-                    $unreturnedQty += $diff;
-                    if ($handover->condition_notes) {
-                        $handoverIssueNotes[] = ($eq->rentalItem?->name ?? '備品').': '.$handover->condition_notes;
-                    }
-                }
             }
 
             $incidentCount = $app->incidents->count();
@@ -128,10 +170,7 @@ class GozaSettlementService
             $summary['contract_adjustment_total'] += $contractAdjustment;
             $summary['contract_total_fee'] += $contractTotalFee;
             $summary['collected_total'] += $collectedTotal;
-            $summary['extra_bag_sales_total'] += $extraBagSales;
-            $summary['total_cash_revenue'] += $collectedTotal + $extraBagSales;
             $summary['incident_total'] += $incidentCount;
-            $summary['unreturned_total'] += $unreturnedQty;
 
             if (! $paymentCompleted && $checkedInDays > 0) {
                 $summary['unpaid_attending_amount'] += $balance;
@@ -145,7 +184,7 @@ class GozaSettlementService
             $evaluation = $app->vendor_id ? $evaluationsByVendorId->get($app->vendor_id) : null;
 
             $suggestedGrade = GozaEvaluationGrade::Good->value;
-            if ($unreturnedQty > 0 || $app->incidents->contains(fn ($inc): bool => $inc->severity === 'critical')) {
+            if ($app->incidents->contains(static fn ($inc): bool => $inc->severity === 'critical')) {
                 $suggestedGrade = GozaEvaluationGrade::Caution->value;
             } elseif ($incidentCount > 0 || $absentDays > 0) {
                 $suggestedGrade = GozaEvaluationGrade::Normal->value;
@@ -159,19 +198,24 @@ class GozaSettlementService
                 'day_statuses' => $dayStatuses,
                 'payment_completed' => $paymentCompleted,
                 'collected_total' => $collectedTotal,
-                'extra_bag_sales' => $extraBagSales,
+                'item_sales_amount' => $itemSalesAmount,
                 'balance' => $balance,
-                'unreturned_qty' => $unreturnedQty,
-                'handover_issue_notes' => $handoverIssueNotes,
                 'incident_count' => $incidentCount,
                 'incidents' => $app->incidents,
             ];
         }
 
+        $summary['total_cash_revenue'] = $summary['collected_total'] + $summary['item_sales_total'];
+
         return [
             'edition' => $edition,
             'timetables' => $timetables,
             'rows' => $rows,
+            'unassigned_item_sales' => [
+                'total_amount' => $unassignedTotalAmount,
+                'count' => count($unassignedItems),
+                'items' => $unassignedItems,
+            ],
             'summary' => $summary,
             'day_stats' => array_values($dayStatsMap),
         ];
@@ -224,13 +268,12 @@ class GozaSettlementService
             'contract_adjustment_total' => 0,
             'contract_total_fee' => 0,
             'collected_total' => 0,
-            'extra_bag_sales_total' => 0,
+            'item_sales_total' => 0,
             'total_cash_revenue' => 0,
             'unpaid_attending_amount' => 0,
             'all_days_cancelled_count' => 0,
             'all_days_cancelled_amount' => 0,
             'incident_total' => 0,
-            'unreturned_total' => 0,
         ];
     }
 }

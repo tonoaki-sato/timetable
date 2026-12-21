@@ -5,7 +5,7 @@
     <x-page-header
         title="料金・貸出単価設定（随時改定）"
         icon="💴"
-        description="時世に応じて改定可能な現行の出店料・貸出備品単価（2日分込み）・追加ゴミ袋単価を管理します。過去の確定申込は申込時単価がスナップショット保護されます。">
+        description="時世に応じて改定可能な現行の出店料・貸出品・当日販売品単価を管理します。過去の確定申込・販売は当時単価がスナップショット保護されます。">
         <x-slot:breadcrumbs>
             <span class="text-slate-500">🎪 ござ市</span>
             <span class="text-slate-300">/</span>
@@ -16,7 +16,7 @@
             @can('manage', App\Models\GozaRentalItem::class)
                 <x-ui.button variant="header-action" id="btn-open-create-rental-item" data-store-url="{{ route('goza.pricing.rentals.store') }}">
                     <span>➕</span>
-                    <span>貸出品を追加</span>
+                    <span>貸出品・販売品を追加</span>
                 </x-ui.button>
             @endcan
         </x-slot:actions>
@@ -92,22 +92,22 @@
         </div>
     </section>
 
-    <!-- 3. ござ市 貸出品単価マスター -->
+    <!-- 3. ござ市 貸出品・当日販売品単価マスター -->
     <section class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
         <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
             <div>
-                <h2 class="text-sm font-bold text-slate-800">🏕️ 現行 ござ市貸出品単価マスター（2日間込み）</h2>
-                <p class="text-[11px] text-slate-500 mt-0.5">ウエイト等の貸出単位は「個」や「組」を柔軟に設定可能です（在庫換算係数により保有在庫実数を算出）。</p>
+                <h2 class="text-sm font-bold text-slate-800">🏕️ 現行 貸出品・当日販売品単価マスター</h2>
+                <p class="text-[11px] text-slate-500 mt-0.5">貸出品（2日分込み）と当日販売消耗品（追加ゴミ袋等）の現行単価を一元管理します。ウエイト等の貸出単位は実数換算係数で管理します。</p>
             </div>
         </div>
         <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
                 <thead class="bg-slate-50/70 text-slate-600 font-semibold border-b border-slate-200">
                     <tr>
-                        <th class="px-4 py-2.5">貸出品名</th>
+                        <th class="px-4 py-2.5">品目名</th>
                         <th class="px-4 py-2.5">品目役割</th>
-                        <th class="px-4 py-2.5 text-right">単価（2日分込み）</th>
-                        <th class="px-4 py-2.5">貸出単位 / 実数換算</th>
+                        <th class="px-4 py-2.5 text-right">現行単価</th>
+                        <th class="px-4 py-2.5">単位 / 実数換算</th>
                         <th class="px-4 py-2.5">状態 / 最終改定</th>
                         <th class="px-4 py-2.5 text-right">操作</th>
                     </tr>
@@ -116,6 +116,7 @@
                     @forelse($rentalItems as $rentalItem)
                         @php
                             $rentalPayload = json_encode(\App\Presenters\GozaPricingPresenter::rentalItemPayload($rentalItem), JSON_UNESCAPED_UNICODE);
+                            $isConsumable = $rentalItem->isConsumable();
                         @endphp
                         <tr class="hover:bg-slate-50/60 transition">
                             <td class="px-4 py-3">
@@ -130,9 +131,16 @@
                                 @endif
                             </td>
                             <td class="px-4 py-3">
-                                <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border bg-slate-100 text-slate-700 border-slate-200">
-                                    {{ $rentalItem->item_role_enum->shortLabel() }}
-                                </span>
+                                @if($isConsumable)
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border bg-orange-50 text-orange-800 border-orange-200">
+                                        <span>🛍️</span>
+                                        <span>{{ $rentalItem->item_role_enum->shortLabel() }}</span>
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border bg-slate-100 text-slate-700 border-slate-200">
+                                        {{ $rentalItem->item_role_enum->shortLabel() }}
+                                    </span>
+                                @endif
                                 <div class="text-[10px] text-slate-500 mt-0.5">{{ $rentalItem->item_role_enum->label() }}</div>
                             </td>
                             <td class="px-4 py-3 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
@@ -159,7 +167,7 @@
                                             <span>編集</span>
                                         </button>
                                         <form method="POST" action="{{ route('goza.pricing.rentals.destroy', $rentalItem) }}" class="inline"
-                                            data-confirm="貸出品「{{ $rentalItem->name }}」を削除しますか？&#10;※ 申込明細で使用中の場合は削除できず、受付停止へ切り替える必要があります。">
+                                            data-confirm="品目「{{ $rentalItem->name }}」を削除しますか？&#10;※ 申込明細または当日販売履歴で使用中の場合は削除できず、停止中へ切り替える必要があります。">
                                             @csrf
                                             @method('DELETE')
                                             <x-ui.button variant="delete" size="xs" type="submit">
@@ -173,54 +181,9 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-4 py-6 text-center text-slate-400">貸出品が登録されていません。</td>
+                            <td colspan="6" class="px-4 py-6 text-center text-slate-400">貸出品・当日販売品が登録されていません。</td>
                         </tr>
                     @endforelse
-                </tbody>
-            </table>
-        </div>
-    </section>
-
-    <!-- 4. その他随時改定単価設定（追加ゴミ袋等） -->
-    <section class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200">
-            <h2 class="text-sm font-bold text-slate-800">🛍️ 追加ゴミ袋等 随時改定単価設定</h2>
-            <p class="text-[11px] text-slate-500 mt-0.5">当日受付（9:00〜）の追加ゴミ袋販売時に本単価がスナップショット適用されます。</p>
-        </div>
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
-                <thead class="bg-slate-50/70 text-slate-600 font-semibold border-b border-slate-200">
-                    <tr>
-                        <th class="px-4 py-2.5">項目名</th>
-                        <th class="px-4 py-2.5 text-right">単価</th>
-                        <th class="px-4 py-2.5">最終改定日 / メモ</th>
-                        <th class="px-4 py-2.5 text-right">操作</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    @foreach($pricingSettings as $setting)
-                        @php
-                            $settingPayload = json_encode(\App\Presenters\GozaPricingPresenter::settingPayload($setting), JSON_UNESCAPED_UNICODE);
-                        @endphp
-                        <tr class="hover:bg-slate-50/60 transition">
-                            <td class="px-4 py-3 font-bold text-slate-900">{{ $setting->label }}</td>
-                            <td class="px-4 py-3 text-right font-mono font-bold text-slate-900">{{ number_format($setting->amount) }} 円</td>
-                            <td class="px-4 py-3 text-slate-600">
-                                <span class="font-mono text-[11px]">{{ $setting->revised_at?->format('Y-m-d') ?? '—' }}</span>
-                                <span class="ml-2 text-[11px] text-slate-500">{{ $setting->revision_note ?: '—' }}</span>
-                            </td>
-                            <td class="px-4 py-3 text-right">
-                                @can('manage', $setting)
-                                    <button type="button"
-                                        class="btn-edit-pricing-setting inline-flex items-center space-x-1 px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-lg text-xs font-bold transition cursor-pointer"
-                                        data-setting="{{ $settingPayload }}">
-                                        <span>✏️</span>
-                                        <span>改定</span>
-                                    </button>
-                                @endcan
-                            </td>
-                        </tr>
-                    @endforeach
                 </tbody>
             </table>
         </div>
@@ -311,9 +274,9 @@
                     <div>
                         <label for="rental_bundled_rental_item_id" class="block font-bold text-slate-700 mb-1">基本セット付属貸出品（任意・現地調理で同数まで0円連動）</label>
                         <select id="rental_bundled_rental_item_id" name="bundled_rental_item_id"
-                            class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900">
-                            <option value="">（なし・単独貸出品）</option>
-                            @foreach($rentalItems as $candidateItem)
+                            class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 disabled:bg-slate-100 disabled:text-slate-400">
+                            <option value="">（なし・単独品目）</option>
+                            @foreach($rentalItems->reject(static fn ($item): bool => $item->isConsumable()) as $candidateItem)
                                 <option value="{{ $candidateItem->id }}">
                                     {{ $candidateItem->name }}（{{ number_format($candidateItem->unit_price) }}円/{{ $candidateItem->unit_label }}）
                                 </option>
@@ -322,13 +285,13 @@
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label for="rental_name" class="block font-bold text-slate-700 mb-1">貸出品表示名 <span class="text-red-500">*</span></label>
+                            <label for="rental_name" class="block font-bold text-slate-700 mb-1">品目表示名 <span class="text-red-500">*</span></label>
                             <input type="text" id="rental_name" name="name" required maxlength="100"
-                                placeholder="例: ウエイト / ウエイト（4個セット）"
+                                placeholder="例: ウエイト / 追加ゴミ袋（45L）"
                                 class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900">
                         </div>
                         <div>
-                            <label for="rental_unit_price" class="block font-bold text-slate-700 mb-1">貸出単価（2日分込み・円） <span class="text-red-500">*</span></label>
+                            <label for="rental_unit_price" id="rental_unit_price_label" class="block font-bold text-slate-700 mb-1">貸出単価（2日分込み・円） <span class="text-red-500">*</span></label>
                             <input type="number" id="rental_unit_price" name="unit_price" required min="0"
                                 class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900">
                         </div>
@@ -372,58 +335,13 @@
                     <div>
                         <label class="inline-flex items-center space-x-2 cursor-pointer">
                             <input type="checkbox" id="rental_is_active" name="is_active" value="1" checked class="rounded border-slate-300 text-indigo-600">
-                            <span class="font-bold text-slate-700">現行申込の貸出対象として受け付ける（有効）</span>
+                            <span id="rental_is_active_label" class="font-bold text-slate-700">現行申込の貸出対象として受け付ける（有効）</span>
                         </label>
                     </div>
                 </div>
                 <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end space-x-2">
                     <x-ui.button variant="secondary" size="sm" type="button" class="btn-close-modal">キャンセル</x-ui.button>
-                    <x-ui.button variant="primary" size="sm" type="submit" id="rental-form-submit-btn">貸出品を保存する</x-ui.button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<!-- モーダル3: その他単価設定改定 -->
-<div id="modal-pricing-setting-form" class="hidden fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="setting-modal-title">
-    <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity modal-backdrop"></div>
-    <div class="flex min-h-full items-center justify-center p-4">
-        <div class="relative w-full sm:max-w-md rounded-2xl bg-white shadow-xl border border-slate-200 overflow-hidden">
-            <form id="form-pricing-setting-mutation" method="POST" action="">
-                @csrf
-                @method('PUT')
-                <div class="px-5 py-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
-                    <h3 id="setting-modal-title" class="text-sm font-bold text-slate-800">🛍️ 単価設定の改定</h3>
-                    <button type="button" class="btn-close-modal text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
-                </div>
-                <div class="p-5 space-y-3.5 text-xs">
-                    <div>
-                        <label for="setting_label" class="block font-bold text-slate-700 mb-1">設定名称 <span class="text-red-500">*</span></label>
-                        <input type="text" id="setting_label" name="label" required maxlength="100"
-                            class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900">
-                    </div>
-                    <div>
-                        <label for="setting_amount" class="block font-bold text-slate-700 mb-1">単価（円） <span class="text-red-500">*</span></label>
-                        <input type="number" id="setting_amount" name="amount" required min="0"
-                            class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900">
-                    </div>
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label for="setting_revised_at" class="block font-bold text-slate-700 mb-1">改定日</label>
-                            <input type="date" id="setting_revised_at" name="revised_at"
-                                class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900">
-                        </div>
-                        <div>
-                            <label for="setting_revision_note" class="block font-bold text-slate-700 mb-1">時世改定メモ</label>
-                            <input type="text" id="setting_revision_note" name="revision_note" maxlength="255"
-                                class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900">
-                        </div>
-                    </div>
-                </div>
-                <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end space-x-2">
-                    <x-ui.button variant="secondary" size="sm" type="button" class="btn-close-modal">キャンセル</x-ui.button>
-                    <x-ui.button variant="primary" size="sm" type="submit">設定を保存する</x-ui.button>
+                    <x-ui.button variant="primary" size="sm" type="submit" id="rental-form-submit-btn">品目を保存する</x-ui.button>
                 </div>
             </form>
         </div>

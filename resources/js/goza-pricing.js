@@ -1,5 +1,5 @@
 /**
- * ござ市 料金・貸出単価設定（随時改定）スクリプト (CSP準拠・外部ESモジュール)
+ * ござ市 料金・貸出品・当日販売品単価設定（随時改定）スクリプト (CSP準拠・外部ESモジュール)
  */
 document.addEventListener('DOMContentLoaded', () => {
     const feeModal = document.getElementById('modal-fee-master-form');
@@ -7,12 +7,35 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const rentalModal = document.getElementById('modal-rental-item-form');
     const rentalForm = document.getElementById('form-rental-item-mutation');
+    const roleSelect = document.getElementById('rental_item_role');
+    const bundledSelect = document.getElementById('rental_bundled_rental_item_id');
+    const unitPriceLabel = document.getElementById('rental_unit_price_label');
+    const isActiveLabel = document.getElementById('rental_is_active_label');
 
-    const settingModal = document.getElementById('modal-pricing-setting-form');
-    const settingForm = document.getElementById('form-pricing-setting-mutation');
+    const syncRoleDependentFields = () => {
+        const isConsumable = roleSelect?.value === 'consumable';
+        if (bundledSelect) {
+            bundledSelect.disabled = isConsumable;
+            if (isConsumable) {
+                bundledSelect.value = '';
+            }
+        }
+        if (unitPriceLabel) {
+            unitPriceLabel.textContent = isConsumable ? '当日販売単価（円） *' : '貸出単価（2日分込み・円） *';
+        }
+        if (isActiveLabel) {
+            isActiveLabel.textContent = isConsumable
+                ? '当日販売対象として受け付ける（有効）'
+                : '現行申込の貸出対象として受け付ける（有効）';
+        }
+    };
+
+    if (roleSelect) {
+        roleSelect.addEventListener('change', syncRoleDependentFields);
+    }
 
     const closeAllModals = () => {
-        [feeModal, rentalModal, settingModal].forEach((m) => m?.classList.add('hidden'));
+        [feeModal, rentalModal].forEach((m) => m?.classList.add('hidden'));
         document.body.classList.remove('overflow-hidden');
     };
 
@@ -60,7 +83,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // 2. 貸出品新規登録
+    // 2. 貸出品・当日販売品 新規登録
     const btnCreateRental = document.getElementById('btn-open-create-rental-item');
     if (btnCreateRental && rentalForm && rentalModal) {
         btnCreateRental.addEventListener('click', () => {
@@ -68,7 +91,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const methodInput = document.getElementById('rental-form-method');
             if (methodInput) methodInput.value = 'POST';
             const titleEl = document.getElementById('rental-modal-title');
-            if (titleEl) titleEl.textContent = '🏕️ ござ市貸出品の新規登録';
+            if (titleEl) titleEl.textContent = '🏕️ 貸出品・当日販売品の新規登録';
 
             const resetVal = (id, val) => {
                 const el = document.getElementById(id);
@@ -76,9 +99,8 @@ document.addEventListener('DOMContentLoaded', () => {
             };
             resetVal('rental_item_role', 'other');
             resetVal('rental_bundled_rental_item_id', '');
-            const bundledSel = document.getElementById('rental_bundled_rental_item_id');
-            if (bundledSel) {
-                Array.from(bundledSel.options).forEach((opt) => {
+            if (bundledSelect) {
+                Array.from(bundledSelect.options).forEach((opt) => {
                     opt.disabled = false;
                 });
             }
@@ -93,11 +115,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const activeChk = document.getElementById('rental_is_active');
             if (activeChk) activeChk.checked = true;
 
+            syncRoleDependentFields();
             openModal(rentalModal);
         });
     }
 
-    // 3. 貸出品編集
+    // 3. 貸出品・当日販売品 編集
     document.querySelectorAll('.btn-edit-rental-item').forEach((btn) => {
         btn.addEventListener('click', () => {
             if (!rentalForm || !rentalModal) return;
@@ -112,7 +135,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const methodInput = document.getElementById('rental-form-method');
             if (methodInput) methodInput.value = 'PUT';
             const titleEl = document.getElementById('rental-modal-title');
-            if (titleEl) titleEl.textContent = `🏕️ ござ市貸出品の編集: ${payload.name || ''}`;
+            if (titleEl) titleEl.textContent = `🏕️ 貸出品・当日販売品の編集: ${payload.name || ''}`;
 
             const setVal = (id, val) => {
                 const el = document.getElementById(id);
@@ -120,9 +143,8 @@ document.addEventListener('DOMContentLoaded', () => {
             };
 
             setVal('rental_item_role', payload.item_role || 'other');
-            const bundledSel = document.getElementById('rental_bundled_rental_item_id');
-            if (bundledSel) {
-                Array.from(bundledSel.options).forEach((opt) => {
+            if (bundledSelect) {
+                Array.from(bundledSelect.options).forEach((opt) => {
                     opt.disabled = opt.value !== '' && String(opt.value) === String(payload.id ?? '');
                 });
             }
@@ -138,33 +160,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const activeChk = document.getElementById('rental_is_active');
             if (activeChk) activeChk.checked = Boolean(payload.is_active);
 
+            syncRoleDependentFields();
             openModal(rentalModal);
-        });
-    });
-
-    // 4. その他単価設定改定
-    document.querySelectorAll('.btn-edit-pricing-setting').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            if (!settingForm || !settingModal) return;
-            let payload = {};
-            try {
-                payload = JSON.parse(btn.dataset.setting || '{}');
-            } catch {
-                return;
-            }
-
-            settingForm.action = payload.update_url || '';
-            const setVal = (id, val) => {
-                const el = document.getElementById(id);
-                if (el) el.value = val ?? '';
-            };
-
-            setVal('setting_label', payload.label || '');
-            setVal('setting_amount', payload.amount ?? 0);
-            setVal('setting_revised_at', payload.revised_at || '');
-            setVal('setting_revision_note', payload.revision_note || '');
-
-            openModal(settingModal);
         });
     });
 });

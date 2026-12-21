@@ -22,7 +22,7 @@ $currentUri = request()->getRequestUri();
     @if($isOps)
     <a href="{{ route('timetables.goza.checkin.index', $selectedTimetable) }}" class="flex flex-col items-center py-1 px-2 whitespace-nowrap {{ request()->routeIs('timetables.goza.*') ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-white' }}">
         <span class="text-base">🧾</span>
-        <span class="text-[10px] mt-0.5">受付・巡回</span>
+        <span class="text-[10px] mt-0.5">当日受付</span>
     </a>
     @else
     <a href="{{ route('goza.applications.index', $editionQuery) }}" class="flex flex-col items-center py-1 px-2 whitespace-nowrap {{ request()->routeIs('goza.applications.*') ? 'text-indigo-400 font-bold' : 'text-slate-400 hover:text-white' }}">
@@ -175,7 +175,7 @@ $currentUri = request()->getRequestUri();
                     @if($selectedTimetable)
                     <a href="{{ route('timetables.goza.checkin.index', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">🧾</span>
-                        <span class="font-bold truncate">当日受付・巡回・事案</span>
+                        <span class="font-bold truncate">当日受付・事案</span>
                     </a>
                     @endif
                     <a href="{{ route('goza.settlement.index', $editionQuery) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0 {{ $selectedTimetable ? 'col-span-2' : '' }}">

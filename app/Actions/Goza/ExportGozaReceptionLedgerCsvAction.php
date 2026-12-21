@@ -2,7 +2,7 @@
 
 namespace App\Actions\Goza;
 
-use App\Models\GozaApplication;
+use App\DTOs\Goza\GozaReceptionRowDTO;
 use App\Models\Timetable;
 use App\Services\GozaCheckinService;
 use App\Support\CsvSanitizer;
@@ -42,42 +42,44 @@ class ExportGozaReceptionLedgerCsvAction
                 '連絡先',
                 '加盟区分',
                 '当日出欠',
+                '出店料小計',
+                '貸出備品料小計',
+                '特例調整額',
                 '契約確定額(2日分)',
                 '本日要集金額',
                 '本日集金済額',
                 '他日程集金済',
-                '許可証交付状態',
-                '基本ゴミ袋交付状態',
-                '追加ゴミ袋売上',
-                '貸出備品明細',
+                '当日追加販売合計',
+                '貸出備品契約明細',
                 '備考',
             ]);
 
             foreach ($rows as $row) {
-                /** @var GozaApplication $app */
-                $app = $row['application'];
-                $ci = $row['checkin'];
-                $handoverText = collect($row['handovers'])
-                    ->map(static fn (array $h): string => sprintf('%s×%d%s(引%d/返%d)', $h['name'], $h['requested_qty'], $h['unit_label'], $h['delivered_qty'], $h['returned_qty']))
+                /** @var GozaReceptionRowDTO $row */
+                $app = $row->application;
+                $ci = $row->checkin;
+                $equipText = collect($row->rentalEquipments)
+                    ->map(static fn (array $eq): string => sprintf('%s×%d%s', $eq['name'], $eq['requested_qty'], $eq['unit_label']))
                     ->implode(' / ');
 
                 fputcsv($handle, [
                     CsvSanitizer::sanitizeForExport($timetable->target_date?->format('Y-m-d') ?? $timetable->name),
-                    CsvSanitizer::sanitizeForExport(implode(', ', $row['booth_codes']) ?: '未配置'),
+                    CsvSanitizer::sanitizeForExport(implode(', ', $row->boothCodes) ?: '未配置'),
                     CsvSanitizer::sanitizeForExport($app->application_code),
                     CsvSanitizer::sanitizeForExport($app->vendor?->name ?? ''),
                     CsvSanitizer::sanitizeForExport($includeSensitive ? ($app->vendor?->contact_person ?? '') : '非公開'),
                     CsvSanitizer::sanitizeForExport($includeSensitive ? ($app->vendor?->contact ?? '') : '非公開'),
                     CsvSanitizer::sanitizeForExport($app->member_type_enum->shortLabel()),
-                    CsvSanitizer::sanitizeForExport($row['attendance_enum']->label()),
+                    CsvSanitizer::sanitizeForExport($row->attendanceEnum->label()),
+                    (int) $app->booth_fee_subtotal,
+                    (int) $app->rental_fee_subtotal,
+                    (int) $app->fee_adjustment,
                     (int) $app->total_fee,
-                    (int) $row['due_amount_today'],
-                    (int) ($ci?->collected_amount ?? 0),
-                    $row['paid_other_day'] ? '済('.$row['paid_other_day_label'].')' : '未',
-                    $row['permit_anywhere'] ? '済' : '未',
-                    $row['bags_anywhere'] ? '済' : '未',
-                    (int) ($ci?->extra_bag_sales_amount ?? 0),
-                    CsvSanitizer::sanitizeForExport($handoverText),
+                    (int) $row->dueAmountToday,
+                    (int) $row->collectedAmountToday,
+                    $row->paidOtherDay ? '済('.$row->paidOtherDayLabel.')' : '未',
+                    (int) $row->itemSalesTodayAmount,
+                    CsvSanitizer::sanitizeForExport($equipText),
                     CsvSanitizer::sanitizeForExport($ci?->notes ?? ($app->adjustment_reason ?? '')),
                 ]);
             }

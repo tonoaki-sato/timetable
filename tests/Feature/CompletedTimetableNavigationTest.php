@@ -280,10 +280,6 @@ class CompletedTimetableNavigationTest extends TestCase
                 'active_switch_target' => route('timetables.goza.checkin.index', $this->activeTimetable),
             ],
             [
-                'url' => route('timetables.goza.setup-patrol.index', $this->completedTimetable),
-                'active_switch_target' => route('timetables.goza.setup-patrol.index', $this->activeTimetable),
-            ],
-            [
                 'url' => route('timetables.goza.incidents.index', $this->completedTimetable),
                 'active_switch_target' => route('timetables.goza.incidents.index', $this->activeTimetable),
             ],
@@ -325,8 +321,8 @@ class CompletedTimetableNavigationTest extends TestCase
         $response->assertSee(route('booth-facility-masters.index', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]), false);
         $response->assertSee(route('site-maps.index', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]), false);
         $response->assertSee(route('timetables.goza.checkin.index', $this->completedTimetable), false);
-        $response->assertSee(route('timetables.goza.setup-patrol.index', $this->completedTimetable), false);
         $response->assertSee(route('timetables.goza.incidents.index', $this->completedTimetable), false);
+        $response->assertDontSee('設営確認巡回');
 
         // モーダルDOMおよび専用JSアセットの存在検証
         $response->assertSee('id="modal-timetable-form"', false);

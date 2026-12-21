@@ -88,44 +88,79 @@
         </div>
 
         <!-- ござ市 各種帳票 (PDF / CSV) -->
-        <div class="lg:col-span-8 space-y-1.5">
-            <div class="text-[11px] font-bold text-slate-600 flex items-center space-x-1">
-                <span>🎪</span>
-                <span>ござ市 各種帳票（PDF / CSV）</span>
+        <div class="lg:col-span-8 space-y-2">
+            <div class="space-y-1">
+                <div class="text-[11px] font-bold text-slate-600 flex items-center space-x-1">
+                    <span>📋</span>
+                    <span>当日現場チェックシート PDF（4種）</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    <a href="{{ route('timetables.goza.reports.reception-ledger-pdf', $timetable) }}" target="_blank"
+                        class="flex items-center justify-between p-2 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group text-xs">
+                        <span class="font-bold text-slate-800 group-hover:text-indigo-700 flex items-center space-x-1.5 truncate">
+                            <span>🖨️</span>
+                            <span class="truncate">① 受付・集金シート (A4横)</span>
+                        </span>
+                        <span class="text-[10px] text-slate-400 shrink-0 ml-1">↗</span>
+                    </a>
+                    <a href="{{ route('timetables.goza.reports.equipment-handover-pdf', $timetable) }}" target="_blank"
+                        class="flex items-center justify-between p-2 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group text-xs">
+                        <span class="font-bold text-slate-800 group-hover:text-indigo-700 flex items-center space-x-1.5 truncate">
+                            <span>📦</span>
+                            <span class="truncate">② 備品貸出・返却シート (A4横)</span>
+                        </span>
+                        <span class="text-[10px] text-slate-400 shrink-0 ml-1">↗</span>
+                    </a>
+                    <a href="{{ route('timetables.goza.reports.setup-patrol-pdf', $timetable) }}" target="_blank"
+                        class="flex items-center justify-between p-2 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group text-xs">
+                        <span class="font-bold text-slate-800 group-hover:text-indigo-700 flex items-center space-x-1.5 truncate">
+                            <span>🦺</span>
+                            <span class="truncate">③ 設営確認巡回シート (A4縦)</span>
+                        </span>
+                        <span class="text-[10px] text-slate-400 shrink-0 ml-1">↗</span>
+                    </a>
+                    <a href="{{ route('timetables.goza.reports.extra-bag-sales-pdf', $timetable) }}" target="_blank"
+                        class="flex items-center justify-between p-2 rounded-xl border border-orange-200 bg-orange-50/40 hover:border-orange-300 hover:bg-orange-50 transition group text-xs">
+                        <span class="font-bold text-orange-900 flex items-center space-x-1.5 truncate">
+                            <span>🛍️</span>
+                            <span class="truncate">④ 追加ゴミ袋販売シート (A4縦)</span>
+                        </span>
+                        <span class="text-[10px] text-orange-500 shrink-0 ml-1">↗</span>
+                    </a>
+                </div>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
-                <a href="{{ route('timetables.goza.reports.permits-pdf', $timetable) }}" target="_blank"
-                    class="flex items-center justify-between p-2 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group text-xs">
-                    <span class="font-bold text-slate-800 group-hover:text-indigo-700 flex items-center space-x-1.5 truncate">
-                        <span>🪪</span>
-                        <span class="truncate">出店許可証一括 PDF</span>
-                    </span>
-                    <span class="text-[10px] text-slate-400 shrink-0 ml-1">↗</span>
-                </a>
-                <a href="{{ route('timetables.goza.reports.reception-ledger-pdf', $timetable) }}" target="_blank"
-                    class="flex items-center justify-between p-2 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group text-xs">
-                    <span class="font-bold text-slate-800 group-hover:text-indigo-700 flex items-center space-x-1.5 truncate">
-                        <span>🖨️</span>
-                        <span class="truncate">受付集金台帳 PDF</span>
-                    </span>
-                    <span class="text-[10px] text-slate-400 shrink-0 ml-1">↗</span>
-                </a>
-                <a href="{{ route('timetables.goza.reports.reception-ledger-csv', $timetable) }}"
-                    class="flex items-center justify-between p-2 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group text-xs">
-                    <span class="font-bold text-slate-800 group-hover:text-indigo-700 flex items-center space-x-1.5 truncate">
-                        <span>📄</span>
-                        <span class="truncate">受付集金台帳 CSV</span>
-                    </span>
-                    <span class="text-[10px] text-slate-400 shrink-0 ml-1">↓</span>
-                </a>
-                <a href="{{ route('timetables.goza.reports.health-center-pdf', $timetable) }}" target="_blank"
-                    class="flex items-center justify-between p-2 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group text-xs">
-                    <span class="font-bold text-slate-800 group-hover:text-indigo-700 flex items-center space-x-1.5 truncate">
-                        <span>🩺</span>
-                        <span class="truncate">保健所食品明細 PDF</span>
-                    </span>
-                    <span class="text-[10px] text-slate-400 shrink-0 ml-1">↗</span>
-                </a>
+
+            <div class="space-y-1">
+                <div class="text-[11px] font-bold text-slate-600 flex items-center space-x-1">
+                    <span>🪪</span>
+                    <span>提出帳票・データ出力</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                    <a href="{{ route('timetables.goza.reports.permits-pdf', $timetable) }}" target="_blank"
+                        class="flex items-center justify-between p-2 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group text-xs">
+                        <span class="font-bold text-slate-800 group-hover:text-indigo-700 flex items-center space-x-1.5 truncate">
+                            <span>🪪</span>
+                            <span class="truncate">出店許可証一括 PDF</span>
+                        </span>
+                        <span class="text-[10px] text-slate-400 shrink-0 ml-1">↗</span>
+                    </a>
+                    <a href="{{ route('timetables.goza.reports.health-center-pdf', $timetable) }}" target="_blank"
+                        class="flex items-center justify-between p-2 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group text-xs">
+                        <span class="font-bold text-slate-800 group-hover:text-indigo-700 flex items-center space-x-1.5 truncate">
+                            <span>🩺</span>
+                            <span class="truncate">保健所食品明細 PDF</span>
+                        </span>
+                        <span class="text-[10px] text-slate-400 shrink-0 ml-1">↗</span>
+                    </a>
+                    <a href="{{ route('timetables.goza.reports.reception-ledger-csv', $timetable) }}"
+                        class="flex items-center justify-between p-2 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group text-xs">
+                        <span class="font-bold text-slate-800 group-hover:text-indigo-700 flex items-center space-x-1.5 truncate">
+                            <span>📄</span>
+                            <span class="truncate">受付・集金台帳 CSV</span>
+                        </span>
+                        <span class="text-[10px] text-slate-400 shrink-0 ml-1">↓</span>
+                    </a>
+                </div>
             </div>
         </div>
     </div>

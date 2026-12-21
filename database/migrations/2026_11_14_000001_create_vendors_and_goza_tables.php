@@ -44,17 +44,17 @@ return new class extends Migration
             $table->dateTime('updated_at')->nullable();
         });
 
-        // 3. 随時改定 ござ市貸出品単価マスター（独立単価マスター）
+        // 3. 随時改定 ござ市貸出品・当日販売品単価マスター（独立単価マスター）
         Schema::create('goza_rental_items', function (Blueprint $table) {
             $table->id();
             $table->foreignId('bundled_rental_item_id')->nullable()->constrained('goza_rental_items')->nullOnDelete()->comment('基本セット付属貸出品ID（例: タープテント→タープテント用三方幕）');
-            $table->string('item_role', 30)->default('other')->index()->comment('ござ市業務役割: tarp_tent/screen/weight/table/chair/other');
-            $table->string('name', 100)->comment('貸出品表示名');
-            $table->unsignedInteger('unit_price')->comment('現行: 1単位あたり貸出単価（2日分込み）');
+            $table->string('item_role', 30)->default('other')->index()->comment('ござ市業務役割: tarp_tent/screen/weight/table/chair/other/consumable');
+            $table->string('name', 100)->comment('貸出品・当日販売品表示名');
+            $table->unsignedInteger('unit_price')->comment('現行: 1単位あたり単価（貸出品は2日分込み）');
             $table->unsignedSmallInteger('unit_pack_size')->default(1)->comment('在庫換算係数（1貸出単位あたりの実数・デフォルト1）');
-            $table->string('unit_label', 20)->default('個')->comment('貸出表示単位（個/張/枚/台/脚/組等）');
+            $table->string('unit_label', 20)->default('個')->comment('表示単位（個/張/枚/台/脚/組等）');
             $table->string('description', 500)->nullable()->comment('単位・運用ガイドメモ');
-            $table->boolean('is_active')->default(true)->comment('現行貸出受付中フラグ');
+            $table->boolean('is_active')->default(true)->comment('現行受付中フラグ');
             $table->unsignedInteger('display_order')->default(0)->comment('表示順');
             $table->date('revised_at')->nullable()->comment('最終改定日');
             $table->string('revision_note', 255)->nullable()->comment('時世改定メモ');
@@ -64,19 +64,7 @@ return new class extends Migration
             $table->index(['is_active', 'display_order']);
         });
 
-        // 4. 随時改定 その他料金設定（追加ゴミ袋単価等）
-        Schema::create('goza_pricing_settings', function (Blueprint $table) {
-            $table->id();
-            $table->string('setting_key', 50)->unique()->comment('設定キー');
-            $table->string('label', 100)->comment('設定名');
-            $table->unsignedInteger('amount')->comment('現行単価');
-            $table->date('revised_at')->nullable()->comment('最終改定日');
-            $table->string('revision_note', 255)->nullable()->comment('時世改定メモ');
-            $table->dateTime('created_at')->nullable();
-            $table->dateTime('updated_at')->nullable();
-        });
-
-        // 5. 開催回別 出店者評価履歴
+        // 4. 開催回別 出店者評価履歴
         Schema::create('vendor_evaluations', function (Blueprint $table) {
             $table->id();
             $table->foreignId('vendor_id')->constrained('vendors')->cascadeOnDelete();
@@ -181,48 +169,36 @@ return new class extends Migration
             $table->unique(['goza_application_id', 'goza_rental_item_id'], 'goza_app_equip_unique');
         });
 
-        // 10. ござ市 日別備品引渡・返却履歴（1日目返却→2日目再貸出対応）
-        Schema::create('goza_day_equipment_handovers', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('goza_application_equipment_id')
-                ->constrained('goza_application_equipments', indexName: 'fk_goza_handover_app_equip')
-                ->cascadeOnDelete();
-            $table->foreignId('timetable_id')->constrained('timetables')->cascadeOnDelete();
-            $table->unsignedSmallInteger('delivered_qty')->default(0)->comment('当日引渡済数量');
-            $table->dateTime('delivered_at')->nullable()->comment('引渡時刻');
-            $table->unsignedSmallInteger('returned_qty')->default(0)->comment('当日返却済数量');
-            $table->dateTime('returned_at')->nullable()->comment('返却時刻');
-            $table->string('condition_notes', 500)->nullable()->comment('破損・未返却メモ');
-            $table->dateTime('created_at')->nullable();
-            $table->dateTime('updated_at')->nullable();
-
-            $table->unique(['goza_application_equipment_id', 'timetable_id'], 'goza_day_equip_handover_unique');
-        });
-
-        // 11. ござ市 当日受付・集金・ゴミ袋・設営確認
+        // 9. ござ市 当日受付・集金（事後転記）
         Schema::create('goza_day_checkins', function (Blueprint $table) {
             $table->id();
             $table->foreignId('goza_application_id')->constrained('goza_applications')->cascadeOnDelete();
             $table->foreignId('timetable_id')->constrained('timetables')->cascadeOnDelete();
             $table->string('attendance_status', 20)->default('expected')->comment('出欠状態: expected/checked_in/cancelled/no_show');
-            $table->dateTime('checked_in_at')->nullable()->comment('受付時刻');
-            $table->unsignedInteger('collected_amount')->default(0)->comment('当日現金集金額');
+            $table->unsignedInteger('collected_amount')->default(0)->comment('当日本体現金集金額');
             $table->boolean('payment_completed')->default(false)->comment('集金完了フラグ');
-            $table->boolean('permit_issued')->default(false)->comment('出店許可証交付済');
-            $table->boolean('base_garbage_bags_issued')->default(false)->comment('支給45L×2交付済');
-            $table->unsignedSmallInteger('extra_bag_45l_qty')->default(0)->comment('追加45L販売枚数');
-            $table->unsignedInteger('extra_bag_45l_unit_price')->default(0)->comment('販売時45L単価スナップショット');
-            $table->unsignedSmallInteger('extra_bag_70l_qty')->default(0)->comment('追加70L販売枚数');
-            $table->unsignedInteger('extra_bag_70l_unit_price')->default(0)->comment('販売時70L単価スナップショット');
-            $table->unsignedInteger('extra_bag_sales_amount')->default(0)->comment('追加ゴミ袋売上合計');
-            $table->boolean('weight_checked')->default(false)->comment('ウエイト防風確認済');
-            $table->boolean('screen_checked')->default(false)->comment('三方幕確認済');
-            $table->boolean('permit_displayed')->default(false)->comment('許可証掲示確認済');
             $table->text('notes')->nullable()->comment('当日受付メモ');
             $table->dateTime('created_at')->nullable();
             $table->dateTime('updated_at')->nullable();
 
             $table->unique(['goza_application_id', 'timetable_id'], 'goza_day_checkin_app_timetable_unique');
+        });
+
+        // 10. ござ市 当日追加販売明細（追加ゴミ袋等の発生分のみ記録）
+        Schema::create('goza_day_item_sales', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('timetable_id')->constrained('timetables')->cascadeOnDelete();
+            $table->foreignId('goza_application_id')->nullable()->constrained('goza_applications')->nullOnDelete()->comment('購入出店者申込ID（NULL可: 店舗未指定・日計まとめ）');
+            $table->foreignId('goza_rental_item_id')->constrained('goza_rental_items')->restrictOnDelete()->comment('当日販売品マスターID');
+            $table->unsignedSmallInteger('quantity')->comment('販売数量');
+            $table->unsignedInteger('unit_price')->comment('販売時単価スナップショット');
+            $table->unsignedInteger('subtotal_amount')->comment('小計金額');
+            $table->string('notes', 255)->nullable()->comment('備考・実績メモ');
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
+
+            $table->index(['timetable_id', 'goza_application_id'], 'goza_day_item_sales_tt_app_idx');
+            $table->index('goza_rental_item_id');
         });
 
         // 12. ござ市 開催中ルール違反・インシデント記録
@@ -248,14 +224,13 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('goza_incidents');
+        Schema::dropIfExists('goza_day_item_sales');
         Schema::dropIfExists('goza_day_checkins');
-        Schema::dropIfExists('goza_day_equipment_handovers');
         Schema::dropIfExists('goza_application_equipments');
         Schema::dropIfExists('goza_application_lines');
         Schema::dropIfExists('goza_applications');
         Schema::dropIfExists('vendor_relations');
         Schema::dropIfExists('vendor_evaluations');
-        Schema::dropIfExists('goza_pricing_settings');
         Schema::dropIfExists('goza_rental_items');
         Schema::dropIfExists('goza_fee_masters');
         Schema::dropIfExists('vendors');

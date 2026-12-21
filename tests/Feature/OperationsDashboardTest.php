@@ -189,6 +189,10 @@ class OperationsDashboardTest extends TestCase
         $response->assertSee('東口に増員希望');
         $response->assertSee('通路はみ出し注意対応');
         $response->assertSee('data-lane-request-action="approved"', false);
+        $response->assertSee('当日受付・集金（帳票・転記）');
+        $response->assertSee('当日追加販売');
+        $response->assertDontSee('未返却:');
+        $response->assertDontSee('設営確認巡回');
         $response->assertDontSee('rose-');
 
         // 厳格CSP検証と旧要請フォーム撤去確認

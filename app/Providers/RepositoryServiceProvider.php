@@ -10,6 +10,7 @@ use App\Repositories\Contracts\FeatureSettingRepositoryInterface;
 use App\Repositories\Contracts\FestivalEditionEquipmentRepositoryInterface;
 use App\Repositories\Contracts\FestivalEditionRepositoryInterface;
 use App\Repositories\Contracts\GozaApplicationRepositoryInterface;
+use App\Repositories\Contracts\GozaDayCheckinRepositoryInterface;
 use App\Repositories\Contracts\GozaMasterRepositoryInterface;
 use App\Repositories\Contracts\LaneRepositoryInterface;
 use App\Repositories\Contracts\LaneRequestRepositoryInterface;
@@ -44,6 +45,7 @@ use App\Repositories\Eloquent\FeatureSettingRepository;
 use App\Repositories\Eloquent\FestivalEditionEquipmentRepository;
 use App\Repositories\Eloquent\FestivalEditionRepository;
 use App\Repositories\Eloquent\GozaApplicationRepository;
+use App\Repositories\Eloquent\GozaDayCheckinRepository;
 use App\Repositories\Eloquent\GozaMasterRepository;
 use App\Repositories\Eloquent\LaneRepository;
 use App\Repositories\Eloquent\LaneRequestRepository;
@@ -112,6 +114,7 @@ class RepositoryServiceProvider extends ServiceProvider
         VendorRelationRepositoryInterface::class => VendorRelationRepository::class,
         FestivalEditionRepositoryInterface::class => FestivalEditionRepository::class,
         GozaApplicationRepositoryInterface::class => GozaApplicationRepository::class,
+        GozaDayCheckinRepositoryInterface::class => GozaDayCheckinRepository::class,
         GozaMasterRepositoryInterface::class => GozaMasterRepository::class,
         VisitorMapRepositoryInterface::class => VisitorMapRepository::class,
     ];

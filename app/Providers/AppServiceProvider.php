@@ -5,7 +5,6 @@ namespace App\Providers;
 use App\Models\FeatureSetting;
 use App\Models\FestivalEdition;
 use App\Models\GozaFeeMaster;
-use App\Models\GozaPricingSetting;
 use App\Models\GozaRentalItem;
 use App\Models\LaneRequest;
 use App\Models\RentalOrder;
@@ -42,7 +41,6 @@ class AppServiceProvider extends ServiceProvider
     {
         Gate::policy(GozaFeeMaster::class, GozaPricingMasterPolicy::class);
         Gate::policy(GozaRentalItem::class, GozaPricingMasterPolicy::class);
-        Gate::policy(GozaPricingSetting::class, GozaPricingMasterPolicy::class);
         Gate::policy(RentalOrder::class, RentalOrderPolicy::class);
 
         Timetable::saved(static function (Timetable $timetable): void {

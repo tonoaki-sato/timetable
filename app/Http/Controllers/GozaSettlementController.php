@@ -45,6 +45,7 @@ class GozaSettlementController extends Controller
             'selectedEdition' => $selectedEdition,
             'timetables' => $data['timetables'] ?? collect(),
             'rows' => $data['rows'],
+            'unassignedItemSales' => $data['unassigned_item_sales'],
             'summary' => $data['summary'],
             'dayStats' => $data['day_stats'],
             'evaluationGrades' => GozaEvaluationGrade::cases(),

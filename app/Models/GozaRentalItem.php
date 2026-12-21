@@ -49,6 +49,11 @@ class GozaRentalItem extends Model
         return GozaRentalItemRole::tryFrom((string) $this->item_role) ?? GozaRentalItemRole::Other;
     }
 
+    public function isConsumable(): bool
+    {
+        return $this->item_role_enum->isConsumable();
+    }
+
     public function bundledRentalItem(): BelongsTo
     {
         return $this->belongsTo(self::class, 'bundled_rental_item_id');
@@ -59,9 +64,24 @@ class GozaRentalItem extends Model
         return $this->hasMany(GozaApplicationEquipment::class, 'goza_rental_item_id');
     }
 
+    public function dayItemSales(): HasMany
+    {
+        return $this->hasMany(GozaDayItemSale::class, 'goza_rental_item_id');
+    }
+
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);
+    }
+
+    public function scopeRentalOnly(Builder $query): Builder
+    {
+        return $query->where('item_role', '!=', GozaRentalItemRole::Consumable->value);
+    }
+
+    public function scopeConsumable(Builder $query): Builder
+    {
+        return $query->where('item_role', GozaRentalItemRole::Consumable->value);
     }
 
     public function scopeOrdered(Builder $query): Builder

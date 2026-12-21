@@ -50,10 +50,13 @@ class OperationsDashboardService
                     'checked_in_count' => 0,
                     'expected_count' => 0,
                     'absent_count' => 0,
+                    'unpaid_attending_count' => 0,
                     'unpaid_all_count' => 0,
-                    'unreturned_apps_count' => 0,
+                    'due_total_amount' => 0,
                     'collected_today_amount' => 0,
-                    'extra_bag_sales_today_amount' => 0,
+                    'item_sales_today_amount' => 0,
+                    'total_cash_today_amount' => 0,
+                    'rented_apps_count' => 0,
                 ],
                 recentGozaIncidents: new Collection,
             );
@@ -147,7 +150,7 @@ class OperationsDashboardService
             activeDispatchesCount: $activeDispatchesCount,
             pendingLaneRequestsCount: $pendingLaneRequests->count(),
             pendingLaneRequests: $pendingLaneRequests,
-            gozaReceptionSummary: $gozaReceptionData['summary'],
+            gozaReceptionSummary: $gozaReceptionData['summary']->toArray(),
             recentGozaIncidents: $recentGozaIncidents,
         );
     }

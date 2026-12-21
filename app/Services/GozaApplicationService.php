@@ -60,7 +60,9 @@ class GozaApplicationService
             'filter' => $effectiveFilter,
             'editions' => $editions,
             'vendors' => $this->vendorRepository->getAllForSelect(),
-            'rentalItems' => $this->gozaMasterRepository->getAllRentalItems()->where('is_active', true)->values(),
+            'rentalItems' => $this->gozaMasterRepository->getAllRentalItems()
+                ->filter(static fn (GozaRentalItem $item): bool => $item->is_active && ! $item->isConsumable())
+                ->values(),
             'feeMasters' => $this->gozaMasterRepository->getAllFeeMasters(),
             'canViewSensitive' => $includeSensitive,
         ];
@@ -73,7 +75,9 @@ class GozaApplicationService
      */
     public function getImportViewData(): array
     {
-        $rentalItems = $this->gozaMasterRepository->getAllRentalItems()->where('is_active', true)->values();
+        $rentalItems = $this->gozaMasterRepository->getAllRentalItems()
+            ->filter(static fn (GozaRentalItem $item): bool => $item->is_active && ! $item->isConsumable())
+            ->values();
         $weightRentalItems = $rentalItems
             ->filter(static fn (GozaRentalItem $item): bool => $item->item_role_enum === GozaRentalItemRole::Weight)
             ->values();

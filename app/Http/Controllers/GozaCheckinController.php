@@ -3,14 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Goza\GozaAttendanceStatus;
-use App\Http\Requests\Goza\UpdateGozaCheckinRequest;
-use App\Http\Requests\Goza\UpdateGozaEquipmentHandoverRequest;
-use App\Http\Requests\Goza\UpdateGozaSetupCheckRequest;
+use App\Http\Requests\Goza\BulkUpdateGozaCheckinsRequest;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
 use App\Models\Timetable;
 use App\Services\GozaCheckinService;
-use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -21,7 +19,7 @@ class GozaCheckinController extends Controller
     ) {}
 
     /**
-     * 動線1: 本陣受付（9:00〜）・集金・支給・日別備品引渡返却画面
+     * 当日受付・集金（チェックシート印刷ハブ・事後一括転記）画面
      */
     public function index(Request $request, Timetable $timetable): View
     {
@@ -34,72 +32,28 @@ class GozaCheckinController extends Controller
         return view('goza.checkin.index', [
             'timetable' => $timetable,
             'rows' => $data['rows'],
-            'bagPrices' => $data['bag_prices'],
+            'itemSales' => $data['item_sales'],
+            'consumableItems' => $data['consumable_items'],
             'summary' => $data['summary'],
             'search' => $search,
             'filter' => $filter,
             'attendanceStatuses' => GozaAttendanceStatus::cases(),
+            'canViewSensitive' => $request->user()?->can('viewSensitive', GozaApplication::class) ?? false,
         ]);
     }
 
     /**
-     * 本陣受付・集金・支給・追加ゴミ袋販売記録を更新
+     * 事後転記（受付・集金＋当日追加販売明細）を一括保存
      */
-    public function update(UpdateGozaCheckinRequest $request, Timetable $timetable, GozaApplication $application): JsonResponse
+    public function bulkUpdate(BulkUpdateGozaCheckinsRequest $request, Timetable $timetable): RedirectResponse
     {
-        $this->checkinService->recordReception($timetable, $application, $request->validated());
-        $vendorName = $application->vendor?->name ?? $application->application_code;
-        $payload = $this->checkinService->buildReceptionJsonPayload($timetable, $application);
+        $records = array_values($request->validated('records', []));
+        $itemSales = array_values($request->validated('item_sales', []));
 
-        return response()->json([
-            'message' => "「{$vendorName}（{$application->application_code}）」の当日受付・集金情報を保存しました。",
-            ...$payload,
-        ]);
-    }
+        $savedCount = $this->checkinService->bulkRecordReceptions($timetable, $records, $itemSales);
 
-    /**
-     * 日別 貸出備品引渡・返却記録を更新（1日目返却 → 2日目再貸出対応）
-     */
-    public function updateHandovers(UpdateGozaEquipmentHandoverRequest $request, Timetable $timetable, GozaApplication $application): JsonResponse
-    {
-        $this->checkinService->recordEquipmentHandovers($timetable, $application, $request->validated('items'));
-        $vendorName = $application->vendor?->name ?? $application->application_code;
-        $payload = $this->checkinService->buildReceptionJsonPayload($timetable, $application);
-
-        return response()->json([
-            'message' => "「{$vendorName}」の本日分の貸出備品引渡・返却状況を記録しました。",
-            ...$payload,
-        ]);
-    }
-
-    /**
-     * 動線2: 設営確認（10:00〜11:00）巡回画面
-     */
-    public function setupPatrol(Timetable $timetable): View
-    {
-        $this->authorize('viewAny', GozaDayCheckin::class);
-
-        $data = $this->checkinService->getSetupPatrolData($timetable);
-
-        return view('goza.checkin.setup_patrol', [
-            'timetable' => $timetable,
-            'patrolBooths' => $data['patrol_booths'],
-            'summary' => $data['summary'],
-        ]);
-    }
-
-    /**
-     * 設営確認チェック項目を更新
-     */
-    public function updateSetupCheck(UpdateGozaSetupCheckRequest $request, Timetable $timetable, GozaApplication $application): JsonResponse
-    {
-        $this->checkinService->recordSetupCheck($timetable, $application, $request->validated());
-        $vendorName = $application->vendor?->name ?? $application->application_code;
-        $payload = $this->checkinService->buildSetupCheckJsonPayload($timetable, $application);
-
-        return response()->json([
-            'message' => "「{$vendorName}」の設営確認チェックを更新しました。",
-            ...$payload,
-        ]);
+        return redirect()
+            ->route('timetables.goza.checkin.index', $timetable)
+            ->with('success', "当日受付・集金 {$savedCount}件 および当日追加販売 ".count($itemSales).'件を一括保存しました。');
     }
 }

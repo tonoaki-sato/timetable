@@ -13,19 +13,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'goza_application_id',
     'timetable_id',
     'attendance_status',
-    'checked_in_at',
     'collected_amount',
     'payment_completed',
-    'permit_issued',
-    'base_garbage_bags_issued',
-    'extra_bag_45l_qty',
-    'extra_bag_45l_unit_price',
-    'extra_bag_70l_qty',
-    'extra_bag_70l_unit_price',
-    'extra_bag_sales_amount',
-    'weight_checked',
-    'screen_checked',
-    'permit_displayed',
     'notes',
 ])]
 class GozaDayCheckin extends Model
@@ -41,19 +30,8 @@ class GozaDayCheckin extends Model
         return [
             'goza_application_id' => 'integer',
             'timetable_id' => 'integer',
-            'checked_in_at' => 'datetime',
             'collected_amount' => 'integer',
             'payment_completed' => 'boolean',
-            'permit_issued' => 'boolean',
-            'base_garbage_bags_issued' => 'boolean',
-            'extra_bag_45l_qty' => 'integer',
-            'extra_bag_45l_unit_price' => 'integer',
-            'extra_bag_70l_qty' => 'integer',
-            'extra_bag_70l_unit_price' => 'integer',
-            'extra_bag_sales_amount' => 'integer',
-            'weight_checked' => 'boolean',
-            'screen_checked' => 'boolean',
-            'permit_displayed' => 'boolean',
         ];
     }
 

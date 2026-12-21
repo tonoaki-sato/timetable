@@ -54,7 +54,6 @@ class TimetableContextBar extends Component
                 'tab' => is_string(request()->query('tab')) ? request()->query('tab') : null,
             ])),
             'goza-checkin' => route('timetables.goza.checkin.index', $target),
-            'goza-setup-patrol' => route('timetables.goza.setup-patrol.index', $target),
             'goza-incidents' => route('timetables.goza.incidents.index', $target),
             default => route('timetables.show', $target),
         };
@@ -69,7 +68,7 @@ class TimetableContextBar extends Component
             in_array($this->active, ['matrix', 'show'], true) => 'matrix',
             in_array($this->active, ['lanes', 'tasks'], true) => 'tasks',
             $this->active === 'assignments' => 'assignments',
-            in_array($this->active, ['goza-checkin', 'goza-setup-patrol', 'goza-incidents'], true) => 'goza',
+            in_array($this->active, ['goza-checkin', 'goza-incidents'], true) => 'goza',
             default => 'matrix',
         };
     }
@@ -99,7 +98,6 @@ class TimetableContextBar extends Component
             ],
             'goza' => [
                 ['key' => 'goza-checkin', 'label' => '当日受付・集金', 'icon' => '🧾', 'url' => route('timetables.goza.checkin.index', $this->timetable)],
-                ['key' => 'goza-setup-patrol', 'label' => '設営確認巡回', 'icon' => '🦺', 'url' => route('timetables.goza.setup-patrol.index', $this->timetable)],
                 ['key' => 'goza-incidents', 'label' => 'インシデント記録', 'icon' => '🚨', 'url' => route('timetables.goza.incidents.index', $this->timetable)],
             ],
             default => [],

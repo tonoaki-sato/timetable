@@ -153,6 +153,11 @@ class GozaApplication extends Model
         return $this->hasMany(GozaDayCheckin::class, 'goza_application_id');
     }
 
+    public function dayItemSales(): HasMany
+    {
+        return $this->hasMany(GozaDayItemSale::class, 'goza_application_id');
+    }
+
     public function incidents(): HasMany
     {
         return $this->hasMany(GozaIncident::class, 'goza_application_id')->orderByDesc('occurred_at');

@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Goza\DownloadGozaEquipmentHandoverSheetPdfAction;
+use App\Actions\Goza\DownloadGozaExtraBagSalesSheetPdfAction;
 use App\Actions\Goza\DownloadGozaHealthCenterPdfAction;
 use App\Actions\Goza\DownloadGozaPermitsPdfAction;
 use App\Actions\Goza\DownloadGozaReceptionLedgerPdfAction;
+use App\Actions\Goza\DownloadGozaSetupPatrolSheetPdfAction;
 use App\Actions\Goza\ExportGozaReceptionLedgerCsvAction;
 use App\Actions\Goza\ExportGozaSettlementCsvAction;
 use App\Models\FestivalEdition;
@@ -20,6 +23,9 @@ class GozaReportController extends Controller
         protected DownloadGozaPermitsPdfAction $permitsPdfAction,
         protected DownloadGozaHealthCenterPdfAction $healthCenterPdfAction,
         protected DownloadGozaReceptionLedgerPdfAction $receptionLedgerPdfAction,
+        protected DownloadGozaEquipmentHandoverSheetPdfAction $equipmentHandoverSheetPdfAction,
+        protected DownloadGozaSetupPatrolSheetPdfAction $setupPatrolSheetPdfAction,
+        protected DownloadGozaExtraBagSalesSheetPdfAction $extraBagSalesSheetPdfAction,
         protected ExportGozaReceptionLedgerCsvAction $receptionLedgerCsvAction,
         protected ExportGozaSettlementCsvAction $settlementCsvAction,
     ) {}
@@ -45,6 +51,28 @@ class GozaReportController extends Controller
         $includeSensitive = $request->user()?->can('viewSensitive', GozaApplication::class) ?? false;
 
         return $this->receptionLedgerPdfAction->execute($timetable, $includeSensitive);
+    }
+
+    public function equipmentHandoverPdf(Request $request, Timetable $timetable): Response
+    {
+        $this->authorize('viewAny', GozaApplication::class);
+        $includeSensitive = $request->user()?->can('viewSensitive', GozaApplication::class) ?? false;
+
+        return $this->equipmentHandoverSheetPdfAction->execute($timetable, $includeSensitive);
+    }
+
+    public function setupPatrolPdf(Timetable $timetable): Response
+    {
+        $this->authorize('viewAny', GozaApplication::class);
+
+        return $this->setupPatrolSheetPdfAction->execute($timetable);
+    }
+
+    public function extraBagSalesPdf(Timetable $timetable): Response
+    {
+        $this->authorize('viewAny', GozaApplication::class);
+
+        return $this->extraBagSalesSheetPdfAction->execute($timetable);
     }
 
     public function receptionLedgerCsv(Request $request, Timetable $timetable): StreamedResponse

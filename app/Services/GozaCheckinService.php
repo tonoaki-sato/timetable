@@ -2,23 +2,31 @@
 
 namespace App\Services;
 
+use App\DTOs\Goza\GozaDayItemSaleRowDTO;
+use App\DTOs\Goza\GozaEquipmentHandoverSheetRowDTO;
+use App\DTOs\Goza\GozaReceptionRowDTO;
+use App\DTOs\Goza\GozaReceptionSummaryDTO;
+use App\DTOs\Goza\GozaSetupPatrolSheetRowDTO;
 use App\Enums\BoothFacilityCategory;
-use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaAttendanceStatus;
 use App\Enums\Goza\GozaBoothCategory;
-use App\Enums\SiteMapType;
 use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
-use App\Models\GozaDayEquipmentHandover;
-use App\Models\GozaPricingSetting;
+use App\Models\GozaDayItemSale;
+use App\Models\GozaRentalItem;
 use App\Models\Timetable;
+use App\Repositories\Contracts\GozaDayCheckinRepositoryInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class GozaCheckinService
 {
+    public function __construct(
+        protected GozaDayCheckinRepositoryInterface $checkinRepository,
+    ) {}
+
     /**
      * 対象開催回次・開催日のござ市区分ブースマスターを vendor_id キーで解決（白地図配置コード付き）
      *
@@ -26,49 +34,17 @@ class GozaCheckinService
      */
     public function resolveBoothMastersByVendorForDay(int $editionId, ?int $dayNumber): Collection
     {
-        return BoothFacilityMaster::query()
-            ->where('festival_edition_id', $editionId)
-            ->forParticipationDayNumber($dayNumber)
-            ->whereIn('category', BoothFacilityCategory::gozaValues())
-            ->whereNotNull('vendor_id')
-            ->with([
-                'area',
-                'siteMapPlacements' => static function ($pq) use ($editionId): void {
-                    $pq->whereHas('siteMap', static function ($sq) use ($editionId): void {
-                        $sq->where('festival_edition_id', $editionId)
-                            ->where('map_type', SiteMapType::BoothFacility->value);
-                    })->orderBy('site_map_id')->orderBy('id');
-                },
-            ])
-            ->orderBy('id')
-            ->get()
-            ->groupBy('vendor_id');
+        return $this->checkinRepository->getBoothMastersByVendorForDay($editionId, $dayNumber);
     }
 
     /**
-     * 当日ゴミ袋現行単価を取得
-     *
-     * @return array{bag_45l_price: int, bag_70l_price: int}
-     */
-    public function getCurrentBagPrices(): array
-    {
-        $settings = GozaPricingSetting::query()
-            ->whereIn('setting_key', ['garbage_bag_45l_price', 'garbage_bag_70l_price'])
-            ->pluck('amount', 'setting_key');
-
-        return [
-            'bag_45l_price' => (int) ($settings->get('garbage_bag_45l_price') ?? 100),
-            'bag_70l_price' => (int) ($settings->get('garbage_bag_70l_price') ?? 150),
-        ];
-    }
-
-    /**
-     * 本陣受付（9:00〜）一覧用データを取得
+     * 当日受付・集金（チェックシート印刷・事後一括転記）画面用データを取得
      *
      * @return array{
-     *   rows: array<int, array<string, mixed>>,
-     *   bag_prices: array{bag_45l_price: int, bag_70l_price: int},
-     *   summary: array<string, int>,
+     *   rows: list<GozaReceptionRowDTO>,
+     *   item_sales: list<GozaDayItemSaleRowDTO>,
+     *   consumable_items: Collection<int, GozaRentalItem>,
+     *   summary: GozaReceptionSummaryDTO,
      *   edition_id: ?int
      * }
      */
@@ -76,66 +52,95 @@ class GozaCheckinService
     {
         $editionId = $timetable->festival_edition_id ?? FestivalEdition::orderedDesc()->value('id');
         $dayNumber = $timetable->resolveEditionDayNumber();
-        $bagPrices = $this->getCurrentBagPrices();
+        $consumableItems = $this->checkinRepository->getActiveConsumableItems();
 
         if (! $editionId) {
             return [
                 'rows' => [],
-                'bag_prices' => $bagPrices,
-                'summary' => $this->emptyReceptionSummary(),
+                'item_sales' => [],
+                'consumable_items' => $consumableItems,
+                'summary' => new GozaReceptionSummaryDTO,
                 'edition_id' => null,
             ];
         }
 
-        $applications = GozaApplication::query()
-            ->where('festival_edition_id', $editionId)
-            ->where('status', GozaApplicationStatus::Approved->value)
-            ->with([
-                'vendor',
-                'lines',
-                'equipments' => function ($q) use ($timetable): void {
-                    $q->with([
-                        'rentalItem',
-                        'dayHandovers' => fn ($hq) => $hq->where('timetable_id', $timetable->id),
-                    ]);
-                },
-                'dayCheckins.timetable',
-            ])
-            ->orderBy('application_code')
-            ->get();
+        $applications = $this->checkinRepository->getApprovedApplicationsForEdition((int) $editionId);
+        $boothMastersByVendor = $this->checkinRepository->getBoothMastersByVendorForDay((int) $editionId, $dayNumber);
+        $allGozaVendorIds = array_flip($this->checkinRepository->getAllGozaVendorIdsInEdition((int) $editionId));
+        $itemSaleModels = $this->checkinRepository->getItemSalesForTimetable($timetable->id);
 
-        $boothMastersByVendor = $this->resolveBoothMastersByVendorForDay((int) $editionId, $dayNumber);
+        $itemSalesByAppId = [];
+        $itemSaleDTOs = [];
+        $itemSalesTotalAmount = 0;
 
-        $allRows = [];
-        $summary = $this->emptyReceptionSummary();
-        $summary['approved_count'] = $applications->count();
+        foreach ($itemSaleModels as $sale) {
+            /** @var GozaDayItemSale $sale */
+            $appId = $sale->goza_application_id !== null ? (int) $sale->goza_application_id : null;
+            $vendorLabel = $appId !== null
+                ? (($sale->application?->vendor?->name ?? '(名称未設定)').'（'.($sale->application?->application_code ?? '').'）')
+                : '店舗未指定（日計まとめ）';
+
+            $dto = new GozaDayItemSaleRowDTO(
+                id: (int) $sale->id,
+                gozaApplicationId: $appId,
+                vendorLabel: $vendorLabel,
+                gozaRentalItemId: (int) $sale->goza_rental_item_id,
+                itemName: (string) ($sale->rentalItem?->name ?? '当日販売品'),
+                unitLabel: (string) ($sale->rentalItem?->unit_label ?? '点'),
+                quantity: (int) $sale->quantity,
+                unitPrice: (int) $sale->unit_price,
+                subtotalAmount: (int) $sale->subtotal_amount,
+                notes: (string) ($sale->notes ?? ''),
+            );
+
+            $itemSaleDTOs[] = $dto;
+            $itemSalesTotalAmount += $dto->subtotalAmount;
+            if ($appId !== null) {
+                $itemSalesByAppId[$appId][] = $dto;
+            }
+        }
+
+        $rows = [];
+        $approvedCount = 0;
+        $checkedInCount = 0;
+        $expectedCount = 0;
+        $absentCount = 0;
+        $unpaidAttendingCount = 0;
+        $unpaidAllCount = 0;
+        $dueTotalAmount = 0;
+        $collectedTodayAmount = 0;
+        $rentedAppsCount = 0;
 
         foreach ($applications as $app) {
+            $vendorBooths = $app->vendor_id !== null
+                ? ($boothMastersByVendor->get($app->vendor_id) ?? collect())
+                : collect();
+
+            // 参加日程フィルタリング: ブースマスター自体が存在する他日単日店舗は除外し、未配置申込は残す
+            if (
+                $app->vendor_id !== null
+                && $vendorBooths->isEmpty()
+                && isset($allGozaVendorIds[(int) $app->vendor_id])
+            ) {
+                continue;
+            }
+
+            $approvedCount++;
+
+            /** @var GozaDayCheckin|null $todayCheckin */
             $todayCheckin = $app->dayCheckins->firstWhere('timetable_id', $timetable->id);
             $otherCheckins = $app->dayCheckins->where('timetable_id', '!=', $timetable->id);
-
+            /** @var GozaDayCheckin|null $paidOther */
             $paidOther = $otherCheckins->firstWhere('payment_completed', true);
-            $permitOther = $otherCheckins->firstWhere('permit_issued', true);
-            $bagsOther = $otherCheckins->firstWhere('base_garbage_bags_issued', true);
 
             $paidToday = (bool) ($todayCheckin?->payment_completed ?? false);
             $paidOtherDay = $paidOther !== null;
             $paidAnywhere = $paidToday || $paidOtherDay;
-
-            $permitToday = (bool) ($todayCheckin?->permit_issued ?? false);
-            $permitOtherDay = $permitOther !== null;
-            $permitAnywhere = $permitToday || $permitOtherDay;
-
-            $bagsToday = (bool) ($todayCheckin?->base_garbage_bags_issued ?? false);
-            $bagsOtherDay = $bagsOther !== null;
-            $bagsAnywhere = $bagsToday || $bagsOtherDay;
+            $dueAmountToday = $paidOtherDay ? 0 : (int) $app->total_fee;
+            $collectedAmount = (int) ($todayCheckin?->collected_amount ?? 0);
 
             $attendanceValue = $todayCheckin?->attendance_status ?? GozaAttendanceStatus::Expected->value;
             $attendanceEnum = GozaAttendanceStatus::tryFrom($attendanceValue) ?? GozaAttendanceStatus::Expected;
-
-            $vendorBooths = $app->vendor_id !== null
-                ? ($boothMastersByVendor->get($app->vendor_id) ?? collect())
-                : collect();
 
             $boothCodes = $vendorBooths
                 ->map(static fn (BoothFacilityMaster $m): ?string => $m->presenter()->primaryPlacementCode())
@@ -144,492 +149,319 @@ class GozaCheckinService
                 ->all();
             $primaryCode = $boothCodes[0] ?? '未配置';
 
-            $handovers = [];
-            $unreturnedQty = 0;
-            $requestedEquipTotal = 0;
-            $deliveredEquipTotal = 0;
-            $returnedEquipTotal = 0;
-
+            $rentalEquipments = [];
             foreach ($app->equipments as $eq) {
-                if ((int) $eq->requested_qty <= 0) {
+                if ((int) $eq->requested_qty <= 0 || $eq->rentalItem?->isConsumable()) {
                     continue;
                 }
-                $handover = $eq->dayHandovers->first();
-                $delivered = (int) ($handover?->delivered_qty ?? 0);
-                $returned = (int) ($handover?->returned_qty ?? 0);
-                $unreturned = max(0, $delivered - $returned);
+                $packSize = max(1, (int) ($eq->unit_pack_size ?: ($eq->rentalItem?->unit_pack_size ?? 1)));
+                $qty = (int) $eq->requested_qty;
+                $rentalEquipments[] = [
+                    'name' => (string) ($eq->rentalItem?->name ?? '備品'),
+                    'unit_label' => (string) ($eq->unit_label ?: ($eq->rentalItem?->unit_label ?? '個')),
+                    'requested_qty' => $qty,
+                    'bundled_qty' => (int) $eq->bundled_qty,
+                    'unit_pack_size' => $packSize,
+                    'physical_qty' => $qty * $packSize,
+                    'subtotal_fee' => (int) $eq->subtotal_fee,
+                ];
+            }
+            if ($rentalEquipments !== []) {
+                $rentedAppsCount++;
+            }
 
-                $requestedEquipTotal += (int) $eq->requested_qty;
-                $deliveredEquipTotal += $delivered;
-                $returnedEquipTotal += $returned;
-                $unreturnedQty += $unreturned;
-
-                $handovers[] = [
-                    'application_equipment_id' => $eq->id,
-                    'name' => $eq->rentalItem?->name ?? '備品',
-                    'unit_label' => $eq->unit_label ?: ($eq->rentalItem?->unit_label ?? '個'),
-                    'requested_qty' => (int) $eq->requested_qty,
-                    'delivered_qty' => $delivered,
-                    'returned_qty' => $returned,
-                    'delivered_at' => $handover?->delivered_at?->format('H:i'),
-                    'returned_at' => $handover?->returned_at?->format('H:i'),
-                    'condition_notes' => $handover?->condition_notes ?? '',
+            $applicationLines = [];
+            foreach ($app->lines as $line) {
+                $catEnum = GozaBoothCategory::tryFrom((string) $line->booth_category);
+                $applicationLines[] = [
+                    'category_label' => $catEnum?->shortLabel() ?? (string) $line->booth_category,
+                    'booth_units' => (float) $line->booth_units,
+                    'subtotal_fee' => (int) $line->subtotal_fee,
                 ];
             }
 
+            $otherDayStatuses = [];
+            foreach ($otherCheckins as $other) {
+                $otherAttEnum = GozaAttendanceStatus::tryFrom((string) $other->attendance_status) ?? GozaAttendanceStatus::Expected;
+                $otherDayStatuses[] = [
+                    'timetable_name' => (string) ($other->timetable?->name ?? '他日程'),
+                    'attendance_label' => $otherAttEnum->label(),
+                    'payment_completed' => (bool) $other->payment_completed,
+                    'collected_amount' => (int) $other->collected_amount,
+                ];
+            }
+
+            $appItemSales = $itemSalesByAppId[(int) $app->id] ?? [];
+            $appItemSalesAmount = (int) array_sum(array_map(static fn (GozaDayItemSaleRowDTO $s): int => $s->subtotalAmount, $appItemSales));
+
             if ($attendanceEnum === GozaAttendanceStatus::CheckedIn) {
-                $summary['checked_in_count']++;
+                $checkedInCount++;
             } elseif ($attendanceEnum->isAbsent()) {
-                $summary['absent_count']++;
+                $absentCount++;
             } else {
-                $summary['expected_count']++;
+                $expectedCount++;
             }
 
-            if (! $paidAnywhere && ! $attendanceEnum->isAbsent()) {
-                $summary['unpaid_attending_count']++;
-            } elseif (! $paidAnywhere) {
-                $summary['unpaid_total_count']++;
-            }
             if (! $paidAnywhere) {
-                $summary['unpaid_all_count']++;
+                $unpaidAllCount++;
+                if (! $attendanceEnum->isAbsent()) {
+                    $unpaidAttendingCount++;
+                }
             }
 
-            $summary['collected_today_amount'] += (int) ($todayCheckin?->collected_amount ?? 0);
-            $summary['extra_bag_sales_today_amount'] += (int) ($todayCheckin?->extra_bag_sales_amount ?? 0);
-            if ($unreturnedQty > 0) {
-                $summary['unreturned_apps_count']++;
-            }
+            $dueTotalAmount += $dueAmountToday;
+            $collectedTodayAmount += $collectedAmount;
 
-            $allRows[] = [
-                'application' => $app,
-                'checkin' => $todayCheckin,
-                'primary_code' => $primaryCode,
-                'booth_codes' => $boothCodes,
-                'attendance_status' => $attendanceValue,
-                'attendance_enum' => $attendanceEnum,
-                'paid_today' => $paidToday,
-                'paid_other_day' => $paidOtherDay,
-                'paid_other_day_label' => $paidOther?->timetable?->name ?? '他日程',
-                'paid_anywhere' => $paidAnywhere,
-                'due_amount_today' => $paidOtherDay ? 0 : (int) $app->total_fee,
-                'permit_today' => $permitToday,
-                'permit_other_day' => $permitOtherDay,
-                'permit_other_day_label' => $permitOther?->timetable?->name ?? '他日程',
-                'permit_anywhere' => $permitAnywhere,
-                'bags_today' => $bagsToday,
-                'bags_other_day' => $bagsOtherDay,
-                'bags_other_day_label' => $bagsOther?->timetable?->name ?? '他日程',
-                'bags_anywhere' => $bagsAnywhere,
-                'handovers' => $handovers,
-                'requested_equip_total' => $requestedEquipTotal,
-                'delivered_equip_total' => $deliveredEquipTotal,
-                'returned_equip_total' => $returnedEquipTotal,
-                'unreturned_qty' => $unreturnedQty,
-            ];
+            $rows[] = new GozaReceptionRowDTO(
+                application: $app,
+                checkin: $todayCheckin,
+                primaryCode: $primaryCode,
+                boothCodes: $boothCodes,
+                attendanceStatus: $attendanceValue,
+                attendanceEnum: $attendanceEnum,
+                paidToday: $paidToday,
+                paidOtherDay: $paidOtherDay,
+                paidOtherDayLabel: (string) ($paidOther?->timetable?->name ?? '他日程'),
+                paidAnywhere: $paidAnywhere,
+                dueAmountToday: $dueAmountToday,
+                collectedAmountToday: $collectedAmount,
+                itemSalesTodayAmount: $appItemSalesAmount,
+                rentalEquipments: $rentalEquipments,
+                applicationLines: $applicationLines,
+                otherDayStatuses: $otherDayStatuses,
+                todayItemSales: $appItemSales,
+            );
         }
 
-        // ブースコード順 -> 申込番号順に並べる
-        usort($allRows, function (array $a, array $b): int {
-            $codeA = $a['primary_code'] === '未配置' ? 'ZZZZ' : $a['primary_code'];
-            $codeB = $b['primary_code'] === '未配置' ? 'ZZZZ' : $b['primary_code'];
+        usort($rows, static function (GozaReceptionRowDTO $a, GozaReceptionRowDTO $b): int {
+            $codeA = $a->primaryCode === '未配置' ? 'ZZZZ' : $a->primaryCode;
+            $codeB = $b->primaryCode === '未配置' ? 'ZZZZ' : $b->primaryCode;
 
             return strcmp($codeA, $codeB)
-                ?: strcmp($a['application']->application_code, $b['application']->application_code);
+                ?: strcmp($a->application->application_code, $b->application->application_code);
         });
 
-        return [
-            'rows' => $allRows,
-            'bag_prices' => $bagPrices,
-            'summary' => $summary,
-            'edition_id' => $editionId,
-        ];
-    }
-
-    /**
-     * 本陣受付の更新後JSONペイロード（単一店舗＋当日KPIサマリー）を構築
-     *
-     * @return array{row: array<string, mixed>, summary: array<string, int>}
-     */
-    public function buildReceptionJsonPayload(Timetable $timetable, GozaApplication $application): array
-    {
-        $data = $this->getReceptionData($timetable);
-        $matchedRow = collect($data['rows'])->first(
-            static fn (array $row): bool => $row['application']->id === $application->id
+        $summary = new GozaReceptionSummaryDTO(
+            approvedCount: $approvedCount,
+            checkedInCount: $checkedInCount,
+            expectedCount: $expectedCount,
+            absentCount: $absentCount,
+            unpaidAttendingCount: $unpaidAttendingCount,
+            unpaidAllCount: $unpaidAllCount,
+            dueTotalAmount: $dueTotalAmount,
+            collectedTodayAmount: $collectedTodayAmount,
+            itemSalesTodayAmount: $itemSalesTotalAmount,
+            totalCashTodayAmount: $collectedTodayAmount + $itemSalesTotalAmount,
+            rentedAppsCount: $rentedAppsCount,
         );
 
         return [
-            'row' => $matchedRow ? $this->formatReceptionRowPayload($matchedRow) : [],
-            'summary' => $data['summary'],
+            'rows' => $rows,
+            'item_sales' => $itemSaleDTOs,
+            'consumable_items' => $consumableItems,
+            'summary' => $summary,
+            'edition_id' => (int) $editionId,
         ];
     }
 
     /**
-     * 1店舗分の受付行データをJSONレスポンス用に整形
+     * 事後転記（受付・集金＋当日追加販売明細）を単一トランザクションで一括保存
      *
-     * @param  array<string, mixed>  $row
-     * @return array<string, mixed>
+     * @param  array<int, array<string, mixed>>  $records
+     * @param  array<int, array<string, mixed>>  $itemSales
      */
-    public function formatReceptionRowPayload(array $row): array
+    public function bulkRecordReceptions(Timetable $timetable, array $records, array $itemSales): int
     {
-        /** @var GozaApplication $app */
-        $app = $row['application'];
-        /** @var GozaDayCheckin|null $ci */
-        $ci = $row['checkin'];
-        /** @var GozaAttendanceStatus $attEnum */
-        $attEnum = $row['attendance_enum'];
+        $editionId = $timetable->festival_edition_id ?? FestivalEdition::orderedDesc()->value('id');
+        if (! $editionId) {
+            return 0;
+        }
 
-        return [
-            'application_id' => $app->id,
-            'application_code' => $app->application_code,
-            'vendor_name' => $app->vendor?->name ?? '(名称未設定)',
-            'items_summary' => $app->items_summary ?? '',
-            'booth_codes' => $row['booth_codes'],
-            'total_fee' => (int) $app->total_fee,
-            'due_amount_today' => (int) $row['due_amount_today'],
-            'attendance_status' => $row['attendance_status'],
-            'attendance_label' => $attEnum->label(),
-            'attendance_badge_classes' => $attEnum->badgeClasses(),
-            'is_absent' => $attEnum->isAbsent(),
-            'checked_in_at' => $ci?->checked_in_at?->format('H:i'),
-            'paid_today' => (bool) $row['paid_today'],
-            'paid_other_day' => (bool) $row['paid_other_day'],
-            'paid_other_day_label' => (string) $row['paid_other_day_label'],
-            'paid_anywhere' => (bool) $row['paid_anywhere'],
-            'collected_amount' => (int) ($ci?->collected_amount ?? 0),
-            'permit_today' => (bool) $row['permit_today'],
-            'permit_other_day' => (bool) $row['permit_other_day'],
-            'permit_other_day_label' => (string) $row['permit_other_day_label'],
-            'permit_anywhere' => (bool) $row['permit_anywhere'],
-            'bags_today' => (bool) $row['bags_today'],
-            'bags_other_day' => (bool) $row['bags_other_day'],
-            'bags_other_day_label' => (string) $row['bags_other_day_label'],
-            'bags_anywhere' => (bool) $row['bags_anywhere'],
-            'extra_bag_45l_qty' => (int) ($ci?->extra_bag_45l_qty ?? 0),
-            'extra_bag_70l_qty' => (int) ($ci?->extra_bag_70l_qty ?? 0),
-            'extra_bag_sales_amount' => (int) ($ci?->extra_bag_sales_amount ?? 0),
-            'notes' => (string) ($ci?->notes ?? ''),
-            'handovers' => $row['handovers'],
-            'requested_equip_total' => (int) $row['requested_equip_total'],
-            'delivered_equip_total' => (int) $row['delivered_equip_total'],
-            'returned_equip_total' => (int) $row['returned_equip_total'],
-            'unreturned_qty' => (int) $row['unreturned_qty'],
-        ];
-    }
+        return DB::transaction(function () use ($timetable, $editionId, $records, $itemSales): int {
+            $approvedApps = $this->checkinRepository
+                ->getApprovedApplicationsForEdition((int) $editionId)
+                ->keyBy('id');
 
-    /**
-     * 本陣受付・現金集金・許可証＆ゴミ袋支給・追加ゴミ袋販売を記録（同一申込の日程横断二重防止あり）
-     *
-     * @param  array<string, mixed>  $data
-     */
-    public function recordReception(Timetable $timetable, GozaApplication $application, array $data): GozaDayCheckin
-    {
-        return DB::transaction(function () use ($timetable, $application, $data): GozaDayCheckin {
-            $existingToday = GozaDayCheckin::query()
-                ->where('goza_application_id', $application->id)
-                ->where('timetable_id', $timetable->id)
-                ->first();
+            $appIds = array_values(array_unique(array_filter(array_map(
+                static fn (array $r): int => (int) ($r['goza_application_id'] ?? 0),
+                $records
+            ))));
 
-            $otherDays = GozaDayCheckin::query()
-                ->where('goza_application_id', $application->id)
-                ->where('timetable_id', '!=', $timetable->id)
-                ->get();
+            $otherDayCheckins = $this->checkinRepository
+                ->getCheckinsByApplicationIdsForOtherDays($appIds, $timetable->id)
+                ->groupBy('goza_application_id');
 
-            $paidElsewhere = $otherDays->contains(fn (GozaDayCheckin $c): bool => (bool) $c->payment_completed);
-            $permitElsewhere = $otherDays->contains(fn (GozaDayCheckin $c): bool => (bool) $c->permit_issued);
-            $bagsElsewhere = $otherDays->contains(fn (GozaDayCheckin $c): bool => (bool) $c->base_garbage_bags_issued);
+            $savedCount = 0;
 
-            $attendanceStatus = (string) ($data['attendance_status'] ?? GozaAttendanceStatus::Expected->value);
-
-            // 他日程で集金済みなら本日は0円・false固定（二重請求防止）
-            $paymentCompleted = $paidElsewhere ? false : (bool) ($data['payment_completed'] ?? false);
-            $collectedAmount = 0;
-            if ($paymentCompleted) {
-                $collectedAmount = isset($data['collected_amount']) && $data['collected_amount'] !== ''
-                    ? max(0, (int) $data['collected_amount'])
-                    : (int) $application->total_fee;
-            }
-
-            $permitIssued = $permitElsewhere ? false : (bool) ($data['permit_issued'] ?? false);
-            $baseBagsIssued = $bagsElsewhere ? false : (bool) ($data['base_garbage_bags_issued'] ?? false);
-
-            $bagPrices = $this->getCurrentBagPrices();
-            $extra45Qty = max(0, (int) ($data['extra_bag_45l_qty'] ?? 0));
-            $extra70Qty = max(0, (int) ($data['extra_bag_70l_qty'] ?? 0));
-
-            // 既販売分がある場合は既存スナップショット単価を優先（数量変更時は現行単価を適用）
-            $price45 = $existingToday && $existingToday->extra_bag_45l_qty === $extra45Qty && $existingToday->extra_bag_45l_unit_price > 0
-                ? (int) $existingToday->extra_bag_45l_unit_price
-                : $bagPrices['bag_45l_price'];
-            $price70 = $existingToday && $existingToday->extra_bag_70l_qty === $extra70Qty && $existingToday->extra_bag_70l_unit_price > 0
-                ? (int) $existingToday->extra_bag_70l_unit_price
-                : $bagPrices['bag_70l_price'];
-
-            $bagSales = ($extra45Qty * $price45) + ($extra70Qty * $price70);
-
-            $checkedInAt = $existingToday?->checked_in_at;
-            if ($attendanceStatus === GozaAttendanceStatus::CheckedIn->value && $checkedInAt === null) {
-                $checkedInAt = now();
-            }
-
-            // 注意: goza_applications.status (approved) は当日キャンセルでも変更しない（2日目参加可能にするため）
-            return GozaDayCheckin::updateOrCreate(
-                [
-                    'goza_application_id' => $application->id,
-                    'timetable_id' => $timetable->id,
-                ],
-                [
-                    'attendance_status' => $attendanceStatus,
-                    'checked_in_at' => $checkedInAt,
-                    'payment_completed' => $paymentCompleted,
-                    'collected_amount' => $collectedAmount,
-                    'permit_issued' => $permitIssued,
-                    'base_garbage_bags_issued' => $baseBagsIssued,
-                    'extra_bag_45l_qty' => $extra45Qty,
-                    'extra_bag_45l_unit_price' => $price45,
-                    'extra_bag_70l_qty' => $extra70Qty,
-                    'extra_bag_70l_unit_price' => $price70,
-                    'extra_bag_sales_amount' => $bagSales,
-                    'notes' => isset($data['notes']) && trim((string) $data['notes']) !== '' ? trim((string) $data['notes']) : null,
-                ]
-            );
-        });
-    }
-
-    /**
-     * 日別の貸出備品引渡・返却を記録（1日目返却 → 2日目再貸出対応）
-     *
-     * @param  array<int, array{goza_application_equipment_id: int, delivered_qty: int, returned_qty: int, condition_notes?: ?string}>  $items
-     */
-    public function recordEquipmentHandovers(Timetable $timetable, GozaApplication $application, array $items): void
-    {
-        $validEquipIds = $application->equipments()->pluck('id')->all();
-
-        DB::transaction(function () use ($timetable, $validEquipIds, $items): void {
-            foreach ($items as $row) {
-                $appEquipId = (int) ($row['goza_application_equipment_id'] ?? 0);
-                if (! in_array($appEquipId, $validEquipIds, true)) {
+            foreach ($records as $record) {
+                $appId = (int) ($record['goza_application_id'] ?? 0);
+                /** @var GozaApplication|null $application */
+                $application = $approvedApps->get($appId);
+                if ($application === null) {
                     continue;
                 }
 
-                $deliveredQty = max(0, (int) ($row['delivered_qty'] ?? 0));
-                $returnedQty = max(0, (int) ($row['returned_qty'] ?? 0));
-                $existing = GozaDayEquipmentHandover::query()
-                    ->where('goza_application_equipment_id', $appEquipId)
-                    ->where('timetable_id', $timetable->id)
-                    ->first();
+                $otherDays = $otherDayCheckins->get($appId) ?? collect();
+                $paidElsewhere = $otherDays->contains(static fn (GozaDayCheckin $c): bool => (bool) $c->payment_completed);
 
-                $deliveredAt = $deliveredQty > 0 ? ($existing?->delivered_at ?? now()) : null;
-                $returnedAt = ($deliveredQty > 0 && $returnedQty >= $deliveredQty)
-                    ? ($existing?->returned_at ?? now())
-                    : ($returnedQty > 0 ? ($existing?->returned_at ?? now()) : null);
+                $attendanceStatus = (string) ($record['attendance_status'] ?? GozaAttendanceStatus::Expected->value);
+                $paymentCompleted = $paidElsewhere ? false : (bool) ($record['payment_completed'] ?? false);
 
-                GozaDayEquipmentHandover::updateOrCreate(
-                    [
-                        'goza_application_equipment_id' => $appEquipId,
-                        'timetable_id' => $timetable->id,
-                    ],
-                    [
-                        'delivered_qty' => $deliveredQty,
-                        'delivered_at' => $deliveredAt,
-                        'returned_qty' => $returnedQty,
-                        'returned_at' => $returnedAt,
-                        'condition_notes' => isset($row['condition_notes']) && trim((string) $row['condition_notes']) !== ''
-                            ? trim((string) $row['condition_notes'])
-                            : null,
-                    ]
-                );
+                $collectedAmount = 0;
+                if ($paymentCompleted) {
+                    $rawAmount = $record['collected_amount'] ?? null;
+                    $collectedAmount = $rawAmount !== null && $rawAmount !== ''
+                        ? max(0, (int) $rawAmount)
+                        : (int) $application->total_fee;
+                }
+
+                $rawNotes = $record['notes'] ?? null;
+                $notes = $rawNotes !== null && trim((string) $rawNotes) !== ''
+                    ? trim((string) $rawNotes)
+                    : null;
+
+                $this->checkinRepository->upsertCheckinForTimetable($timetable->id, $appId, [
+                    'attendance_status' => $attendanceStatus,
+                    'payment_completed' => $paymentCompleted,
+                    'collected_amount' => $collectedAmount,
+                    'notes' => $notes,
+                ]);
+                $savedCount++;
             }
+
+            $this->checkinRepository->syncItemSalesForTimetable($timetable->id, $itemSales);
+
+            return $savedCount;
         });
     }
 
     /**
-     * 設営確認（10:00〜11:00）巡回用データを取得
+     * ② 備品貸出・返却チェックシートPDF用データを構築（貸出備品あり＆非consumableのみ）
      *
      * @return array{
-     *   patrol_booths: array<int, array<string, mixed>>,
-     *   summary: array<string, int>
+     *   rows: list<GozaEquipmentHandoverSheetRowDTO>,
+     *   item_totals: list<array{
+     *     name: string,
+     *     unit_label: string,
+     *     unit_pack_size: int,
+     *     vendor_count: int,
+     *     requested_qty_total: int,
+     *     physical_qty_total: int
+     *   }>
      * }
      */
-    public function getSetupPatrolData(Timetable $timetable): array
+    public function getEquipmentHandoverSheetData(Timetable $timetable): array
     {
-        $editionId = $timetable->festival_edition_id ?? FestivalEdition::orderedDesc()->value('id');
-        $dayNumber = $timetable->resolveEditionDayNumber();
+        $reception = $this->getReceptionData($timetable);
+        $rows = [];
+        $totalsMap = [];
 
-        if (! $editionId) {
-            return [
-                'patrol_booths' => [],
-                'summary' => [
-                    'patrol_total' => 0,
-                    'patrol_completed' => 0,
-                    'patrol_incomplete' => 0,
-                    'patrol_absent' => 0,
-                ],
-            ];
+        foreach ($reception['rows'] as $row) {
+            if ($row->rentalEquipments === []) {
+                continue;
+            }
+
+            $items = [];
+            $seenKeys = [];
+
+            foreach ($row->rentalEquipments as $eq) {
+                $items[] = [
+                    'name' => $eq['name'],
+                    'unit_label' => $eq['unit_label'],
+                    'requested_qty' => $eq['requested_qty'],
+                    'bundled_qty' => $eq['bundled_qty'],
+                    'unit_pack_size' => $eq['unit_pack_size'],
+                    'physical_qty' => $eq['physical_qty'],
+                ];
+
+                $key = $eq['name'].'|'.$eq['unit_label'].'|'.$eq['unit_pack_size'];
+                if (! isset($totalsMap[$key])) {
+                    $totalsMap[$key] = [
+                        'name' => $eq['name'],
+                        'unit_label' => $eq['unit_label'],
+                        'unit_pack_size' => $eq['unit_pack_size'],
+                        'vendor_count' => 0,
+                        'requested_qty_total' => 0,
+                        'physical_qty_total' => 0,
+                    ];
+                }
+                if (! isset($seenKeys[$key])) {
+                    $totalsMap[$key]['vendor_count']++;
+                    $seenKeys[$key] = true;
+                }
+                $totalsMap[$key]['requested_qty_total'] += $eq['requested_qty'];
+                $totalsMap[$key]['physical_qty_total'] += $eq['physical_qty'];
+            }
+
+            $rows[] = new GozaEquipmentHandoverSheetRowDTO(
+                application: $row->application,
+                primaryCode: $row->primaryCode,
+                boothCodes: $row->boothCodes,
+                items: $items,
+            );
         }
 
-        $applications = GozaApplication::query()
-            ->where('festival_edition_id', $editionId)
-            ->where('status', GozaApplicationStatus::Approved->value)
-            ->with(['vendor', 'lines'])
-            ->orderBy('application_code')
-            ->get();
+        return [
+            'rows' => $rows,
+            'item_totals' => array_values($totalsMap),
+        ];
+    }
 
-        $boothMastersByVendor = $this->resolveBoothMastersByVendorForDay((int) $editionId, $dayNumber);
+    /**
+     * ③ 設営確認巡回チェックシートPDF用データを構築
+     *
+     * @return list<GozaSetupPatrolSheetRowDTO>
+     */
+    public function getSetupPatrolSheetData(Timetable $timetable): array
+    {
+        $editionId = $timetable->festival_edition_id ?? FestivalEdition::orderedDesc()->value('id');
+        if (! $editionId) {
+            return [];
+        }
 
-        $appIds = $applications->pluck('id')->all();
-        $checkinsByAppId = GozaDayCheckin::query()
-            ->where('timetable_id', $timetable->id)
-            ->whereIn('goza_application_id', $appIds)
-            ->get()
-            ->keyBy('goza_application_id');
+        $dayNumber = $timetable->resolveEditionDayNumber();
+        $boothMastersByVendor = $this->checkinRepository->getBoothMastersByVendorForDay((int) $editionId, $dayNumber);
+        $reception = $this->getReceptionData($timetable);
+        $rows = [];
 
-        // 1申込につき1行巡回（代表ブースコード基準、未配置でも巡回対象として表示）
-        $patrolBooths = [];
-
-        foreach ($applications as $app) {
+        foreach ($reception['rows'] as $row) {
+            $app = $row->application;
             $vendorBooths = $app->vendor_id !== null
                 ? ($boothMastersByVendor->get($app->vendor_id) ?? collect())
                 : collect();
             /** @var BoothFacilityMaster|null $primary */
             $primary = $vendorBooths->first();
 
-            /** @var GozaDayCheckin|null $checkin */
-            $checkin = $checkinsByAppId->get($app->id);
-            $attendanceStatus = $checkin?->attendance_status ?? GozaAttendanceStatus::Expected->value;
-            $attendanceEnum = GozaAttendanceStatus::tryFrom($attendanceStatus) ?? GozaAttendanceStatus::Expected;
-
             $needsScreen = (bool) $app->needs_three_side_screen
                 || $app->lines->contains('booth_category', GozaBoothCategory::FoodOnsiteCooking->value)
                 || $primary?->categoryEnum() === BoothFacilityCategory::GozaOutdoorCooking;
-            $weightChecked = (bool) ($checkin?->weight_checked ?? false);
-            $screenChecked = (bool) ($checkin?->screen_checked ?? false);
-            $permitDisplayed = (bool) ($checkin?->permit_displayed ?? false);
-            $isCompleted = $weightChecked && $permitDisplayed && (! $needsScreen || $screenChecked);
 
-            $codes = $vendorBooths
-                ->map(static fn (BoothFacilityMaster $m): ?string => $m->presenter()->primaryPlacementCode())
-                ->filter()
-                ->values()
-                ->all();
-            $primaryCode = $codes[0] ?? '未配置';
-
-            $patrolBooths[] = [
-                'application' => $app,
-                'checkin' => $checkin,
-                'codes' => $codes,
-                'primary_code' => $primaryCode,
-                'area_name' => $primary?->area?->name ?? '通り',
-                'attendance_enum' => $attendanceEnum,
-                'is_absent' => $attendanceEnum->isAbsent(),
-                'needs_screen' => $needsScreen,
-                'weight_checked' => $weightChecked,
-                'screen_checked' => $screenChecked,
-                'permit_displayed' => $permitDisplayed,
-                'is_completed' => $isCompleted,
-                'checked_at' => $isCompleted ? $checkin?->updated_at?->format('H:i') : null,
-            ];
+            $rows[] = new GozaSetupPatrolSheetRowDTO(
+                application: $app,
+                primaryCode: $row->primaryCode,
+                boothCodes: $row->boothCodes,
+                areaName: (string) ($primary?->area?->name ?? '通り'),
+                needsScreen: $needsScreen,
+                attendanceEnum: $row->attendanceEnum,
+            );
         }
 
-        usort($patrolBooths, static function (array $a, array $b): int {
-            $codeA = $a['primary_code'] === '未配置' ? 'ZZZZ' : $a['primary_code'];
-            $codeB = $b['primary_code'] === '未配置' ? 'ZZZZ' : $b['primary_code'];
-
-            return strcmp($codeA, $codeB)
-                ?: strcmp($a['application']->application_code, $b['application']->application_code);
-        });
-
-        $patrolTotal = count($patrolBooths);
-        $patrolCompleted = collect($patrolBooths)->filter(fn (array $r): bool => $r['is_completed'])->count();
-        $patrolAbsent = collect($patrolBooths)->filter(fn (array $r): bool => $r['is_absent'])->count();
-        $patrolIncomplete = collect($patrolBooths)->filter(fn (array $r): bool => ! $r['is_completed'] && ! $r['is_absent'])->count();
-
-        return [
-            'patrol_booths' => $patrolBooths,
-            'summary' => [
-                'patrol_total' => $patrolTotal,
-                'patrol_completed' => $patrolCompleted,
-                'patrol_incomplete' => $patrolIncomplete,
-                'patrol_absent' => $patrolAbsent,
-            ],
-        ];
+        return $rows;
     }
 
     /**
-     * 設営チェック更新後のJSONペイロードを構築
+     * ④ 追加ゴミ袋販売・現金受領チェックシートPDF用データを構築
      *
-     * @return array{booth: array<string, mixed>, summary: array<string, int>}
+     * @return array{
+     *   consumable_items: Collection<int, GozaRentalItem>,
+     *   blank_row_count: int
+     * }
      */
-    public function buildSetupCheckJsonPayload(Timetable $timetable, GozaApplication $application): array
-    {
-        $data = $this->getSetupPatrolData($timetable);
-        $matched = collect($data['patrol_booths'])->first(
-            static fn (array $r): bool => $r['application']->id === $application->id
-        );
-
-        return [
-            'booth' => $matched ? [
-                'application_id' => $application->id,
-                'weight_checked' => (bool) $matched['weight_checked'],
-                'screen_checked' => (bool) $matched['screen_checked'],
-                'permit_displayed' => (bool) $matched['permit_displayed'],
-                'needs_screen' => (bool) $matched['needs_screen'],
-                'is_completed' => (bool) $matched['is_completed'],
-                'checked_at' => $matched['checked_at'],
-            ] : [
-                'application_id' => $application->id,
-                'weight_checked' => false,
-                'screen_checked' => false,
-                'permit_displayed' => false,
-                'needs_screen' => (bool) $application->needs_three_side_screen,
-                'is_completed' => false,
-                'checked_at' => null,
-            ],
-            'summary' => $data['summary'],
-        ];
-    }
-
-    /**
-     * 設営確認（10:00〜11:00）チェック項目を記録
-     *
-     * @param  array<string, mixed>  $data
-     */
-    public function recordSetupCheck(Timetable $timetable, GozaApplication $application, array $data): GozaDayCheckin
-    {
-        $existing = GozaDayCheckin::query()
-            ->where('goza_application_id', $application->id)
-            ->where('timetable_id', $timetable->id)
-            ->first();
-
-        return GozaDayCheckin::updateOrCreate(
-            [
-                'goza_application_id' => $application->id,
-                'timetable_id' => $timetable->id,
-            ],
-            [
-                'attendance_status' => $existing?->attendance_status ?? GozaAttendanceStatus::Expected->value,
-                'weight_checked' => (bool) ($data['weight_checked'] ?? false),
-                'screen_checked' => (bool) ($data['screen_checked'] ?? false),
-                'permit_displayed' => (bool) ($data['permit_displayed'] ?? false),
-            ]
-        );
-    }
-
-    /**
-     * @return array<string, int>
-     */
-    protected function emptyReceptionSummary(): array
+    public function getExtraBagSalesSheetData(Timetable $timetable): array
     {
         return [
-            'approved_count' => 0,
-            'checked_in_count' => 0,
-            'expected_count' => 0,
-            'absent_count' => 0,
-            'unpaid_attending_count' => 0,
-            'unpaid_total_count' => 0,
-            'unpaid_all_count' => 0,
-            'collected_today_amount' => 0,
-            'extra_bag_sales_today_amount' => 0,
-            'unreturned_apps_count' => 0,
+            'consumable_items' => $this->checkinRepository->getActiveConsumableItems(),
+            'blank_row_count' => 25,
         ];
     }
 }

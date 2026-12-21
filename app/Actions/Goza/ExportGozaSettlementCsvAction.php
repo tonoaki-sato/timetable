@@ -19,6 +19,7 @@ class ExportGozaSettlementCsvAction
         $data = $this->settlementService->getSettlementData($edition);
         $rows = $data['rows'];
         $timetables = $data['timetables'] ?? collect();
+        $unassigned = $data['unassigned_item_sales'] ?? ['total_amount' => 0, 'count' => 0, 'items' => []];
 
         $fileName = 'goza_settlement_'.$edition->year.'_'.now()->format('Ymd_His').'.csv';
 
@@ -30,7 +31,7 @@ class ExportGozaSettlementCsvAction
             'Expires' => '0',
         ];
 
-        return response()->stream(function () use ($edition, $rows, $timetables): void {
+        return response()->stream(function () use ($edition, $rows, $timetables, $unassigned): void {
             $handle = fopen('php://output', 'w');
             fwrite($handle, "\xEF\xBB\xBF");
 
@@ -49,10 +50,9 @@ class ExportGozaSettlementCsvAction
                 '特例調整額',
                 '契約確定合計',
                 '現金集金実績',
-                '追加ゴミ袋売上',
+                '当日追加販売売上',
                 '未収残額',
                 'インシデント件数',
-                '備品未返却数',
             ], $dayHeaders, [
                 '確定評価ランク',
                 '悪い点タグ',
@@ -82,14 +82,38 @@ class ExportGozaSettlementCsvAction
                     (int) $app->fee_adjustment,
                     (int) $app->total_fee,
                     (int) $row['collected_total'],
-                    (int) $row['extra_bag_sales'],
+                    (int) $row['item_sales_amount'],
                     (int) $row['balance'],
                     (int) $row['incident_count'],
-                    (int) $row['unreturned_qty'],
                 ], $dayCols, [
                     CsvSanitizer::sanitizeForExport($eval?->grade_enum->label() ?? '未確定'),
                     CsvSanitizer::sanitizeForExport($tagsText),
                     CsvSanitizer::sanitizeForExport($eval?->notes ?? ''),
+                ]));
+            }
+
+            if ((int) ($unassigned['total_amount'] ?? 0) > 0) {
+                $memo = collect($unassigned['items'] ?? [])
+                    ->map(static fn (array $item): string => sprintf('%s %s×%d%s(¥%s)', $item['timetable_name'], $item['item_name'], $item['quantity'], $item['unit_label'], number_format($item['subtotal_amount'])))
+                    ->implode(' / ');
+
+                fputcsv($handle, array_merge([
+                    CsvSanitizer::sanitizeForExport($edition->name),
+                    'UNASSIGNED',
+                    '店舗未指定（日計まとめ）当日販売',
+                    '—',
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    (int) $unassigned['total_amount'],
+                    0,
+                    0,
+                ], array_fill(0, count($dayHeaders), ''), [
+                    '—',
+                    '',
+                    CsvSanitizer::sanitizeForExport($memo),
                 ]));
             }
 

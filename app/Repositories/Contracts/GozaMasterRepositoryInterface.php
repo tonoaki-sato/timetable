@@ -3,7 +3,6 @@
 namespace App\Repositories\Contracts;
 
 use App\Models\GozaFeeMaster;
-use App\Models\GozaPricingSetting;
 use App\Models\GozaRentalItem;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -48,18 +47,4 @@ interface GozaMasterRepositoryInterface
      * 貸出品を削除
      */
     public function deleteRentalItem(GozaRentalItem $rentalItem): bool;
-
-    /**
-     * その他随時改定設定一覧を取得
-     *
-     * @return Collection<int, GozaPricingSetting>
-     */
-    public function getAllPricingSettings(): Collection;
-
-    /**
-     * その他随時改定設定を更新
-     *
-     * @param  array<string, mixed>  $data
-     */
-    public function updatePricingSetting(GozaPricingSetting $setting, array $data): GozaPricingSetting;
 }

@@ -5,7 +5,7 @@
         <x-page-header
             :title="$timetable->name . ' ござ市 現場インシデント・違反記録'"
             icon="🚨"
-            description="越境・ハミ出し・拡声器・ゴミ排出違反・私有地荷置き・備品破損などを即座に記録します。">
+            description="PDF②（備品貸出・返却）・PDF③（設営確認巡回）や開催中に発生した破損・未返却・ルール違反などの例外事案を記録します。">
             <x-slot:breadcrumbs>
                 <a href="{{ route('timetables.show', $timetable) }}" class="hover:text-indigo-600 transition flex items-center space-x-1 shrink-0">
                     <span>📅</span>
@@ -71,8 +71,11 @@
                     <select id="incAppSelect" name="goza_application_id" class="w-full bg-slate-50 border border-slate-300 rounded-lg py-1.5 px-2.5 text-slate-800">
                         <option value="">（全体・店舗特定なし）</option>
                         @foreach($applications as $app)
+                        @php
+                            $boothCodeLabel = $app->vendor_id !== null ? ($boothCodesByVendorId[(int) $app->vendor_id] ?? '') : '';
+                        @endphp
                         <option value="{{ $app->id }}" {{ $selectedApplicationId === $app->id ? 'selected' : '' }}>
-                            {{ $app->application_code }}: {{ $app->vendor?->name ?? '(名称未設定)' }}
+                            {{ $boothCodeLabel !== '' ? '['.$boothCodeLabel.'] ' : '' }}{{ $app->vendor?->name ?? '(名称未設定)' }} ({{ $app->application_code }})
                         </option>
                         @endforeach
                     </select>

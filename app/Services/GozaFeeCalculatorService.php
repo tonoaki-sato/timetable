@@ -102,6 +102,11 @@ class GozaFeeCalculatorService
                     'equipments' => ["選択された貸出品（ID: {$rentalItemId}）が見つかりません。"],
                 ]);
             }
+            if ($item->isConsumable()) {
+                throw ValidationException::withMessages([
+                    'equipments' => ["当日販売品「{$item->name}」は事前申込の貸出備品として指定できません。"],
+                ]);
+            }
 
             $normalizedEquipments[] = [
                 'item' => $item,

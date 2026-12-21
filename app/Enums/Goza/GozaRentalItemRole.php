@@ -10,6 +10,7 @@ enum GozaRentalItemRole: string
     case Table = 'table';
     case Chair = 'chair';
     case Other = 'other';
+    case Consumable = 'consumable';
 
     public function label(): string
     {
@@ -20,6 +21,7 @@ enum GozaRentalItemRole: string
             self::Table => '机（CSV連動）',
             self::Chair => '椅子（CSV連動）',
             self::Other => 'その他（一般貸出品）',
+            self::Consumable => '当日販売消耗品（追加ゴミ袋等）',
         };
     }
 
@@ -32,7 +34,13 @@ enum GozaRentalItemRole: string
             self::Table => '机',
             self::Chair => '椅子',
             self::Other => 'その他',
+            self::Consumable => '当日販売',
         };
+    }
+
+    public function isConsumable(): bool
+    {
+        return $this === self::Consumable;
     }
 
     /**

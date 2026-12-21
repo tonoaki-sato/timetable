@@ -3,7 +3,6 @@
 namespace App\Repositories\Eloquent;
 
 use App\Models\GozaFeeMaster;
-use App\Models\GozaPricingSetting;
 use App\Models\GozaRentalItem;
 use App\Repositories\Contracts\GozaMasterRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection;
@@ -32,7 +31,7 @@ class GozaMasterRepository implements GozaMasterRepositoryInterface
     {
         return GozaRentalItem::query()
             ->with(['bundledRentalItem'])
-            ->withCount('applicationEquipments')
+            ->withCount(['applicationEquipments', 'dayItemSales'])
             ->ordered()
             ->get();
     }
@@ -55,21 +54,5 @@ class GozaMasterRepository implements GozaMasterRepositoryInterface
     public function deleteRentalItem(GozaRentalItem $rentalItem): bool
     {
         return (bool) $rentalItem->delete();
-    }
-
-    #[Override]
-    public function getAllPricingSettings(): Collection
-    {
-        return GozaPricingSetting::query()
-            ->orderBy('id')
-            ->get();
-    }
-
-    #[Override]
-    public function updatePricingSetting(GozaPricingSetting $setting, array $data): GozaPricingSetting
-    {
-        $setting->update($data);
-
-        return $setting->fresh();
     }
 }

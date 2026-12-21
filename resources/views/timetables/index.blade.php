@@ -228,13 +228,8 @@
                                                         </div>
                                                         <a href="{{ route('timetables.goza.checkin.index', $timetable) }}"
                                                             class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
-                                                            <span>📋</span>
-                                                            <span class="font-medium truncate">本陣受付・集金</span>
-                                                        </a>
-                                                        <a href="{{ route('timetables.goza.setup-patrol.index', $timetable) }}"
-                                                            class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
-                                                            <span>🦺</span>
-                                                            <span class="font-medium truncate">設営確認巡回</span>
+                                                            <span>🧾</span>
+                                                            <span class="font-medium truncate">当日受付・集金</span>
                                                         </a>
                                                         <a href="{{ route('timetables.goza.incidents.index', $timetable) }}"
                                                             class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">

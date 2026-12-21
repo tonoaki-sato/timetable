@@ -16,9 +16,9 @@ use App\Models\EquipmentRentalPrice;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
+use App\Models\GozaDayItemSale;
 use App\Models\GozaFeeMaster;
 use App\Models\GozaIncident;
-use App\Models\GozaPricingSetting;
 use App\Models\GozaRentalItem;
 use App\Models\Lane;
 use App\Models\LaneRequest;
@@ -288,7 +288,13 @@ class ContentSecurityPolicyTest extends TestCase
         ]);
         GozaFeeMaster::factory()->create(['booth_category' => 'general']);
         $cspRentalItem = GozaRentalItem::factory()->create();
-        GozaPricingSetting::factory()->create(['setting_key' => 'garbage_bag_45l_price']);
+        $cspConsumableItem = GozaRentalItem::factory()->create([
+            'item_role' => 'consumable',
+            'name' => '追加ゴミ袋（45L）',
+            'unit_price' => 100,
+            'unit_pack_size' => 1,
+            'unit_label' => '枚',
+        ]);
         $cspGozaApp = GozaApplication::factory()->create([
             'festival_edition_id' => $edition->id,
             'vendor_id' => $vendor->id,
@@ -320,6 +326,22 @@ class ContentSecurityPolicyTest extends TestCase
         GozaDayCheckin::factory()->create([
             'goza_application_id' => $cspGozaApp->id,
             'timetable_id' => $timetable->id,
+        ]);
+        GozaDayItemSale::factory()->create([
+            'timetable_id' => $timetable->id,
+            'goza_application_id' => $cspGozaApp->id,
+            'goza_rental_item_id' => $cspConsumableItem->id,
+            'quantity' => 2,
+            'unit_price' => 100,
+            'subtotal_amount' => 200,
+        ]);
+        GozaDayItemSale::factory()->create([
+            'timetable_id' => $timetable->id,
+            'goza_application_id' => null,
+            'goza_rental_item_id' => $cspConsumableItem->id,
+            'quantity' => 3,
+            'unit_price' => 100,
+            'subtotal_amount' => 300,
         ]);
         GozaIncident::factory()->create([
             'goza_application_id' => $cspGozaApp->id,
@@ -408,7 +430,6 @@ class ContentSecurityPolicyTest extends TestCase
             route('goza.applications.index'),
             route('goza.applications.import'),
             route('timetables.goza.checkin.index', $timetable),
-            route('timetables.goza.setup-patrol.index', $timetable),
             route('timetables.goza.incidents.index', $timetable),
             route('goza.settlement.index'),
         ];

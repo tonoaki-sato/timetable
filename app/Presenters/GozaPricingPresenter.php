@@ -3,7 +3,6 @@
 namespace App\Presenters;
 
 use App\Models\GozaFeeMaster;
-use App\Models\GozaPricingSetting;
 use App\Models\GozaRentalItem;
 
 class GozaPricingPresenter
@@ -52,24 +51,6 @@ class GozaPricingPresenter
             'revised_at' => $rentalItem->revised_at?->format('Y-m-d') ?? '',
             'revision_note' => $rentalItem->revision_note ?? '',
             'update_url' => route('goza.pricing.rentals.update', $rentalItem),
-        ];
-    }
-
-    /**
-     * その他設定の編集モーダル用ペイロード
-     *
-     * @return array<string, mixed>
-     */
-    public static function settingPayload(GozaPricingSetting $setting): array
-    {
-        return [
-            'id' => $setting->id,
-            'setting_key' => $setting->setting_key,
-            'label' => $setting->label,
-            'amount' => $setting->amount,
-            'revised_at' => $setting->revised_at?->format('Y-m-d') ?? '',
-            'revision_note' => $setting->revision_note ?? '',
-            'update_url' => route('goza.pricing.settings.update', $setting),
         ];
     }
 }

@@ -155,7 +155,6 @@ class NavigationPresenter
     public function isGozaOpsGroupActive(): bool
     {
         return request()->routeIs('timetables.goza.checkin.*')
-            || request()->routeIs('timetables.goza.setup-patrol.*')
             || request()->routeIs('timetables.goza.incidents.*');
     }
 

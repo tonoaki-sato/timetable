@@ -81,7 +81,7 @@ class GozaRosterService
 
         /** @var Collection<int, GozaRentalItem> $rentalItems */
         $rentalItems = $allRentalItems
-            ->filter(static fn (GozaRentalItem $item): bool => $item->is_active || isset($usedRentalItemIds[$item->id]))
+            ->filter(static fn (GozaRentalItem $item): bool => ! $item->isConsumable() && ($item->is_active || isset($usedRentalItemIds[$item->id])))
             ->values();
 
         $rentalItemsById = $allRentalItems->keyBy('id');

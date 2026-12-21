@@ -129,7 +129,6 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
     {
         $dayOpsRoutes = [
             route('timetables.goza.checkin.index', $this->timetable),
-            route('timetables.goza.setup-patrol.index', $this->timetable),
             route('timetables.goza.incidents.index', $this->timetable),
         ];
 
@@ -142,7 +141,7 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
             $subNavHtml = $navMatches[0];
 
             $this->assertStringContainsString('当日受付・集金', $subNavHtml);
-            $this->assertStringContainsString('設営確認巡回', $subNavHtml);
+            $this->assertStringNotContainsString('設営確認巡回', $subNavHtml);
             $this->assertStringContainsString('インシデント記録', $subNavHtml);
             $this->assertStringNotContainsString('消火器算定・制約', $subNavHtml);
             $this->assertStringNotContainsString('data-placement-alert-badge', $subNavHtml);

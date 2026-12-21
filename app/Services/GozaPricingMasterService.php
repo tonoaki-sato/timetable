@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
+use App\Enums\Goza\GozaRentalItemRole;
 use App\Models\GozaFeeMaster;
-use App\Models\GozaPricingSetting;
 use App\Models\GozaRentalItem;
 use App\Repositories\Contracts\GozaMasterRepositoryInterface;
 use Illuminate\Validation\ValidationException;
@@ -24,7 +24,6 @@ class GozaPricingMasterService
         return [
             'feeMasters' => $this->gozaMasterRepository->getAllFeeMasters(),
             'rentalItems' => $this->gozaMasterRepository->getAllRentalItems(),
-            'pricingSettings' => $this->gozaMasterRepository->getAllPricingSettings(),
         ];
     }
 
@@ -45,7 +44,8 @@ class GozaPricingMasterService
      */
     public function createRentalItem(array $data): GozaRentalItem
     {
-        $bundledId = isset($data['bundled_rental_item_id']) && $data['bundled_rental_item_id'] !== ''
+        $isConsumable = ($data['item_role'] ?? '') === GozaRentalItemRole::Consumable->value;
+        $bundledId = ! $isConsumable && isset($data['bundled_rental_item_id']) && $data['bundled_rental_item_id'] !== ''
             ? (int) $data['bundled_rental_item_id']
             : null;
         $this->assertValidBundledRentalItem($bundledId);
@@ -66,7 +66,8 @@ class GozaPricingMasterService
      */
     public function updateRentalItem(GozaRentalItem $rentalItem, array $data): GozaRentalItem
     {
-        $bundledId = isset($data['bundled_rental_item_id']) && $data['bundled_rental_item_id'] !== ''
+        $isConsumable = ($data['item_role'] ?? '') === GozaRentalItemRole::Consumable->value;
+        $bundledId = ! $isConsumable && isset($data['bundled_rental_item_id']) && $data['bundled_rental_item_id'] !== ''
             ? (int) $data['bundled_rental_item_id']
             : null;
         $this->assertValidBundledRentalItem($bundledId, $rentalItem->id);
@@ -76,27 +77,17 @@ class GozaPricingMasterService
     }
 
     /**
-     * ござ市貸出品を削除（申込履歴から参照されている場合は拒否）
+     * ござ市貸出品・当日販売品を削除（申込明細・当日販売履歴から参照されている場合は拒否）
      */
     public function deleteRentalItem(GozaRentalItem $rentalItem): bool
     {
-        if ($rentalItem->applicationEquipments()->exists()) {
+        if ($rentalItem->applicationEquipments()->exists() || $rentalItem->dayItemSales()->exists()) {
             throw ValidationException::withMessages([
-                'rental_item' => ['この貸出品は既に申込明細から参照されているため削除できません。受付停止（無効化）へ切り替えてください。'],
+                'rental_item' => ['この品目は既に申込明細または当日販売履歴から参照されているため削除できません。受付停止（無効化）へ切り替えてください。'],
             ]);
         }
 
         return $this->gozaMasterRepository->deleteRentalItem($rentalItem);
-    }
-
-    /**
-     * その他随時改定設定を更新
-     *
-     * @param  array<string, mixed>  $data
-     */
-    public function updatePricingSetting(GozaPricingSetting $setting, array $data): GozaPricingSetting
-    {
-        return $this->gozaMasterRepository->updatePricingSetting($setting, $data);
     }
 
     /**
@@ -120,6 +111,12 @@ class GozaPricingMasterService
         if ($target === null) {
             throw ValidationException::withMessages([
                 'bundled_rental_item_id' => ['指定された基本セット付属貸出品が見つかりません。'],
+            ]);
+        }
+
+        if ($target->isConsumable()) {
+            throw ValidationException::withMessages([
+                'bundled_rental_item_id' => ['当日販売消耗品は基本セット付属貸出品に指定できません。'],
             ]);
         }
 

@@ -124,10 +124,10 @@
                 </a>
 
                 @if($selectedTimetable)
-                    <a href="{{ route('timetables.goza.checkin.index', $selectedTimetable) }}" title="当日受付・巡回・事案"
+                    <a href="{{ route('timetables.goza.checkin.index', $selectedTimetable) }}" title="当日受付・事案"
                         class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isGozaOpsGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                         <span class="text-base shrink-0">🧾</span>
-                        <span class="sidebar-label truncate flex-1">当日受付・巡回・事案</span>
+                        <span class="sidebar-label truncate flex-1">当日受付・事案</span>
                         @if($isOps)
                             <span class="sidebar-label w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
                         @endif

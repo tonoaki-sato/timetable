@@ -123,7 +123,7 @@ class NavigationMenuStructureTest extends TestCase
         $this->assertStringContainsString(route('site-maps.index', ['festival_edition_id' => $this->timetable->festival_edition_id]), $sidebarHtml);
         $this->assertStringContainsString('白地図', $sidebarHtml);
         $this->assertStringContainsString(route('timetables.goza.checkin.index', $this->timetable), $sidebarHtml);
-        $this->assertStringContainsString('当日受付・巡回・事案', $sidebarHtml);
+        $this->assertStringContainsString('当日受付・事案', $sidebarHtml);
         $this->assertStringContainsString(route('goza.settlement.index'), $sidebarHtml);
         $this->assertStringContainsString('事後精算・評価確定', $sidebarHtml);
         $this->assertStringContainsString(route('festival-editions.index'), $sidebarHtml);
@@ -131,7 +131,6 @@ class NavigationMenuStructureTest extends TestCase
         // タブ・コンテキストバーへ統合されたサブルートはサイドバーに重複出力されないこと
         $this->assertStringNotContainsString(route('goza.applications.import'), $sidebarHtml);
         $this->assertStringNotContainsString(route('goza.pricing.index'), $sidebarHtml);
-        $this->assertStringNotContainsString(route('timetables.goza.setup-patrol.index', $this->timetable), $sidebarHtml);
         $this->assertStringNotContainsString(route('timetables.goza.incidents.index', $this->timetable), $sidebarHtml);
 
         // ヘッダーヘルプドロップダウンにマニュアル・プレゼン・セルフ登録フォームが集約され、ダッシュボードにセルフ登録受付バーが出ないこと
@@ -310,7 +309,6 @@ class NavigationMenuStructureTest extends TestCase
             route('site-maps.index'),
             route('goza.roster.index'),
             route('timetables.goza.checkin.index', $this->timetable),
-            route('timetables.goza.setup-patrol.index', $this->timetable),
             route('timetables.goza.incidents.index', $this->timetable),
             route('goza.settlement.index'),
             route('staff.print-cards'),
@@ -352,6 +350,7 @@ class NavigationMenuStructureTest extends TestCase
         $this->assertStringContainsString('ブース・設備マスター', $sidebarHtml);
         $this->assertStringContainsString(route('booth-facility-masters.index', ['festival_edition_id' => $this->timetable->festival_edition_id]), $sidebarHtml);
         $this->assertStringContainsString(route('site-maps.index'), $sidebarHtml);
+        $this->assertStringNotContainsString('当日受付・事案', $sidebarHtml);
         $this->assertStringNotContainsString('当日受付・巡回・事案', $sidebarHtml);
 
         $response->assertSee('cursor-not-allowed');

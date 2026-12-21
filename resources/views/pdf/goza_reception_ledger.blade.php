@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <title>当日受付・現金集金チェック台帳</title>
+    <title>① 当日受付・現金集金チェックシート</title>
     <style>
         @font-face {
             font-family: 'JapaneseFont';
@@ -28,7 +28,7 @@
         }
         body {
             color: #0f172a;
-            font-size: 7.8pt;
+            font-size: 7.6pt;
             line-height: 1.3;
         }
         .header-table {
@@ -38,9 +38,9 @@
             margin-bottom: 6pt;
         }
         .header-table th.col-left { width: 65%; text-align: left; }
-        .header-table th.col-right { width: 35%; text-align: right; font-weight: normal; font-size: 7.5pt; color: #334155; }
+        .header-table th.col-right { width: 35%; text-align: right; font-weight: normal; font-size: 7.3pt; color: #334155; }
         .title { font-size: 12pt; font-weight: bold; }
-        .subtitle { font-size: 8pt; color: #475569; }
+        .subtitle { font-size: 7.8pt; color: #475569; margin-top: 1pt; }
         .data-table {
             width: 100%;
             border-collapse: collapse;
@@ -55,21 +55,44 @@
         .data-table th {
             background-color: #e2e8f0;
             font-weight: bold;
-            font-size: 7.2pt;
+            font-size: 7.1pt;
         }
-        .data-table th.col-code { width: 8%; }
+        .data-table th.col-code { width: 9%; }
         .data-table th.col-vendor { width: 21%; }
-        .data-table th.col-member { width: 9%; }
-        .data-table th.col-fee { width: 11%; text-align: right; }
-        .data-table th.col-equip { width: 24%; }
-        .data-table th.col-check { width: 13%; }
-        .data-table th.col-notes { width: 14%; }
+        .data-table th.col-member { width: 8%; }
+        .data-table th.col-fee { width: 15%; text-align: right; }
+        .data-table th.col-equip { width: 17%; }
+        .data-table th.col-check { width: 17%; }
+        .data-table th.col-notes { width: 13%; }
         .text-right { text-align: right; }
         .paid-tag { color: #047857; font-weight: bold; }
         .due-tag { color: #b91c1c; font-weight: bold; }
+        .sub-note { font-size: 6.6pt; color: #475569; }
+        .reconcile-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 8pt;
+        }
+        .reconcile-table th,
+        .reconcile-table td {
+            border: 1pt solid #0f172a;
+            padding: 4.5pt 6pt;
+            font-size: 7.6pt;
+        }
+        .reconcile-table th {
+            background-color: #e2e8f0;
+            font-weight: bold;
+            text-align: center;
+        }
+        .reconcile-table th.col-r1 { width: 18%; }
+        .reconcile-table th.col-r2 { width: 20%; }
+        .reconcile-table th.col-r3 { width: 22%; }
+        .reconcile-table th.col-r4 { width: 20%; }
+        .reconcile-table th.col-r5 { width: 20%; }
+        .reconcile-val { font-size: 9.5pt; font-weight: bold; text-align: right; }
         .footer-note {
-            margin-top: 6pt;
-            font-size: 7.2pt;
+            margin-top: 5pt;
+            font-size: 7pt;
             color: #475569;
         }
     </style>
@@ -78,11 +101,12 @@
     <table class="header-table">
         <tr>
             <th class="col-left">
-                <div class="title">ござ市 当日受付・現金集金チェック台帳</div>
-                <div class="subtitle">{{ $edition?->name ?? 'ござ市' }} ／ 運行日: {{ $timetable->target_date?->format('Y年m月d日') ?? $timetable->name }}（全{{ count($rows) }}件）</div>
+                <div class="title">① ござ市 当日受付・現金集金チェックシート</div>
+                <div class="subtitle">{{ $edition?->name ?? 'ござ市' }} ／ 運行日: {{ $timetable->target_date?->format('Y年m月d日') ?? $timetable->name }}（対象 {{ count($rows) }} 件）</div>
             </th>
             <th class="col-right">
                 <div>出力日時: {{ $generatedAt }}</div>
+                <div>※ 追加ゴミ袋販売は別紙④、備品引渡・返却詳細は別紙②を使用</div>
             </th>
         </tr>
     </table>
@@ -90,66 +114,102 @@
     <table class="data-table">
         <thead>
             <tr>
-                <th class="col-code">コマ / ID</th>
-                <th class="col-vendor">屋号・連絡先</th>
+                <th class="col-code">コマ / 申込番号</th>
+                <th class="col-vendor">屋号（よみ）・連絡先</th>
                 <th class="col-member">区分</th>
-                <th class="col-fee">請求額(2日分)</th>
-                <th class="col-equip">貸出備品（毎夕返却）</th>
-                <th class="col-check">受付・集金・支給</th>
-                <th class="col-notes">特記・備考</th>
+                <th class="col-fee">料金内訳 ＆ 本日要集金額</th>
+                <th class="col-equip">貸出備品有無・概要</th>
+                <th class="col-check">当日チェック（手書き）</th>
+                <th class="col-notes">備考</th>
             </tr>
         </thead>
         <tbody>
             @forelse($rows as $row)
                 @php
-                    /** @var App\Models\GozaApplication $app */
-                    $app = $row['application'];
+                    /** @var App\DTOs\Goza\GozaReceptionRowDTO $row */
+                    $app = $row->application;
                 @endphp
                 <tr>
                     <td>
-                        <strong>{{ implode(', ', $row['booth_codes']) ?: '未配置' }}</strong>
-                        <div>{{ $app->application_code }}</div>
+                        <strong>{{ implode(', ', $row->boothCodes) ?: '未配置' }}</strong>
+                        <div class="sub-note">{{ $app->application_code }}</div>
                     </td>
                     <td>
                         <strong>{{ $app->vendor?->name ?? '(名称未設定)' }}</strong>
+                        @if($app->vendor?->name_kana)
+                            <div class="sub-note">{{ $app->vendor->name_kana }}</div>
+                        @endif
                         @if($includeSensitive && ($app->vendor?->contact_person || $app->vendor?->contact))
-                            <div>{{ $app->vendor?->contact_person }} {{ $app->vendor?->contact }}</div>
+                            <div class="sub-note">{{ $app->vendor?->contact_person }} {{ $app->vendor?->contact }}</div>
                         @endif
                     </td>
-                    <td>{{ $app->member_type_enum->shortLabel() }}</td>
+                    <td>
+                        {{ $app->member_type_enum->shortLabel() }}
+                        @foreach($row->applicationLines as $line)
+                            <div class="sub-note">{{ $line['category_label'] }}</div>
+                        @endforeach
+                    </td>
                     <td class="text-right">
-                        @if($row['paid_other_day'])
-                            <div class="paid-tag">¥0 ({{ $row['paid_other_day_label'] }}済)</div>
-                        @elseif($row['paid_today'])
-                            <div class="paid-tag">済 ¥{{ number_format($row['checkin']->collected_amount) }}</div>
-                        @else
-                            <div class="due-tag">要 ¥{{ number_format($app->total_fee) }}</div>
+                        <div class="sub-note">出店 ¥{{ number_format($app->booth_fee_subtotal) }} / 備品 ¥{{ number_format($app->rental_fee_subtotal) }}</div>
+                        @if($app->fee_adjustment !== 0)
+                            <div class="sub-note">調整 {{ $app->fee_adjustment > 0 ? '+' : '' }}¥{{ number_format($app->fee_adjustment) }}</div>
                         @endif
-                        <div>契約 ¥{{ number_format($app->total_fee) }}</div>
+                        @if($row->paidOtherDay)
+                            <div class="paid-tag">¥0 ({{ $row->paidOtherDayLabel }}済)</div>
+                        @elseif($row->paidToday)
+                            <div class="paid-tag">済 ¥{{ number_format($row->collectedAmountToday) }}</div>
+                        @else
+                            <div class="due-tag">要 ¥{{ number_format($row->dueAmountToday) }}</div>
+                        @endif
                     </td>
                     <td>
-                        @forelse($row['handovers'] as $h)
-                            <div>・{{ $h['name'] }} ×{{ $h['requested_qty'] }}{{ $h['unit_label'] }} [引{{ $h['delivered_qty'] }}/返{{ $h['returned_qty'] }}]</div>
-                        @empty
-                            —
-                        @endforelse
+                        @if($row->rentalEquipments !== [])
+                            @foreach($row->rentalEquipments as $eq)
+                                <div class="sub-note">・{{ $eq['name'] }} ×{{ $eq['requested_qty'] }}{{ $eq['unit_label'] }}</div>
+                            @endforeach
+                            <div class="sub-note">※詳細は別紙②参照</div>
+                        @else
+                            <span class="sub-note">なし</span>
+                        @endif
                     </td>
                     <td>
-                        <div>[{{ $row['attendance_status'] === 'checked_in' ? '済' : ' ' }}] {{ $row['attendance_enum']->label() }}</div>
-                        <div>[{{ $row['permit_anywhere'] ? '済' : ' ' }}] 許可証 / [{{ $row['bags_anywhere'] ? '済' : ' ' }}] 袋×2</div>
+                        <div>[{{ $row->attendanceStatus === 'checked_in' ? '済' : ' ' }}] 出席 ／ □ 欠席</div>
+                        <div>[{{ $row->paidAnywhere ? '済' : ' ' }}] 集金済</div>
+                        <div>□ 許可証 ／ □ 基本袋(45L×2)</div>
                     </td>
-                    <td>{{ $row['checkin']?->notes ?: ($app->adjustment_reason ?: '') }}</td>
+                    <td class="sub-note">{{ $row->checkin?->notes ?: ($app->adjustment_reason ?: '') }}</td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="7">確定申込データがありません。</td>
+                    <td colspan="7">本日の確定申込データがありません。</td>
                 </tr>
             @endforelse
         </tbody>
     </table>
 
+    <table class="reconcile-table">
+        <thead>
+            <tr>
+                <th class="col-r1">当日集金予定額（要集金合計）</th>
+                <th class="col-r2">① 受付集金実績（手書き）</th>
+                <th class="col-r3">② 当日追加販売売上（別紙④転記）</th>
+                <th class="col-r4">①＋② 本日現金合計</th>
+                <th class="col-r5">確認担当者 ／ 時刻</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td class="reconcile-val">¥{{ number_format($summary->dueTotalAmount) }}</td>
+                <td class="reconcile-val">¥ ________________</td>
+                <td class="reconcile-val">¥ ________________</td>
+                <td class="reconcile-val">¥ ________________</td>
+                <td>担当: __________<br>時刻: ____ : ____</td>
+            </tr>
+        </tbody>
+    </table>
+
     <div class="footer-note">
-        1日目に集金済・交付済の場合は他日へ自動引き継ぎ済みと表示されます。1日目キャンセル時は2日目欄に請求額が表示されます。
+        ※ 2日分込みのため、1日目で集金・交付済みの店舗は2日目で「¥0 (1日目済)」と表示されます。終了後は①＋②の現金とシステム入力後の「本日 現金合計」を突合してください。
     </div>
 </body>
 </html>

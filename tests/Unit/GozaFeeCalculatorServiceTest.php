@@ -17,6 +17,7 @@ use Database\Seeders\StaffSeeder;
 use Database\Seeders\TimetableSeeder;
 use Database\Seeders\UserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class GozaFeeCalculatorServiceTest extends TestCase
@@ -191,5 +192,17 @@ class GozaFeeCalculatorServiceTest extends TestCase
         );
         $this->assertSame(5000, $resTentOnly->rentalFeeSubtotal);
         $this->assertCount(1, $resTentOnly->equipments);
+    }
+
+    public function test_consumable_item_is_rejected_by_fee_calculator(): void
+    {
+        $bag45 = GozaRentalItem::where('name', '追加ゴミ袋（45L）')->firstOrFail();
+
+        $this->expectException(ValidationException::class);
+        $this->calculator->calculate(
+            GozaMemberType::General,
+            [['booth_category' => GozaBoothCategory::General->value, 'booth_units' => 1.0]],
+            [['goza_rental_item_id' => $bag45->id, 'requested_qty' => 2]]
+        );
     }
 }
