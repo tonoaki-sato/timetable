@@ -35,14 +35,15 @@ use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Staff;
+use App\Models\Task;
+use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
 use App\Models\User;
 use App\Presenters\LanePresenter;
 use App\Presenters\LogisticsOperationPresenter;
+use App\Presenters\TaskPresenter;
 use App\Presenters\TimetablePresenter;
-use App\Presenters\TimetableTaskPresenter;
 use App\Repositories\Contracts\SiteMapPlacementRepositoryInterface;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
 use App\Repositories\Eloquent\SiteMapPlacementRepository;
@@ -66,9 +67,13 @@ class Phase2And3ArchitectureTest extends TestCase
             'jobs' => [['queue', 'reserved_at', 'available_at']],
             'staff' => [['is_active', 'kana', 'name']],
             'timetables' => [['target_date', 'start_time']],
-            'timetable_tasks' => [
-                ['timetable_id', 'start_time', 'end_time'],
-                ['timetable_lane_id', 'start_time'],
+            'task_groups' => [
+                ['lane_id', 'display_order'],
+                ['is_active', 'display_order'],
+            ],
+            'tasks' => [
+                ['task_group_id', 'start_at'],
+                ['start_at', 'end_at'],
             ],
             'lane_requests' => [
                 ['status', 'id'],
@@ -133,7 +138,12 @@ class Phase2And3ArchitectureTest extends TestCase
 
         $lane = TimetableLane::factory()->create(['timetable_id' => $timetable->id, 'lead_staff_id' => $staff->id]);
         $lane->fixedStaff()->attach($staff->id);
-        TimetableTask::factory()->create(['timetable_id' => $timetable->id, 'timetable_lane_id' => $lane->id]);
+        $group = TaskGroup::factory()->create(['lane_id' => $lane->lane_id]);
+        $task = Task::factory()->create([
+            'task_group_id' => $group->id,
+            'start_at' => '2026-10-18 09:00:00',
+            'end_at' => '2026-10-18 10:00:00',
+        ]);
         $laneRequest = LaneRequest::create([
             'timetable_id' => $timetable->id,
             'timetable_lane_id' => $lane->id,
@@ -237,7 +247,8 @@ class Phase2And3ArchitectureTest extends TestCase
         $this->assertDatabaseCount('timetables', 0);
         $this->assertDatabaseCount('timetable_lanes', 0);
         $this->assertDatabaseCount('lanes', 1);
-        $this->assertDatabaseCount('timetable_tasks', 0);
+        $this->assertDatabaseCount('task_groups', 1);
+        $this->assertDatabaseCount('tasks', 1);
         $this->assertDatabaseCount('timetable_lane_dispatches', 0);
         $this->assertDatabaseCount('lane_requests', 0);
         $this->assertDatabaseCount('locations', 1);
@@ -308,10 +319,14 @@ class Phase2And3ArchitectureTest extends TestCase
         $lanePresenter = new LanePresenter($lane);
         $this->assertSame('bg-sky-50', $lanePresenter->colorClasses()['bg']);
 
-        $task = new TimetableTask(['required_people_count' => 3, 'is_at_least' => true]);
-        $taskPresenter = new TimetableTaskPresenter($task);
-        $this->assertSame('3名以上', $taskPresenter->requiredPeopleLabel());
-        $this->assertSame('【3名以上】', $taskPresenter->matrixPeopleLabel());
+        $task = new Task([
+            'title' => 'プレゼンター確認',
+            'start_at' => '2026-10-17 09:00:00',
+            'end_at' => '2026-10-17 11:00:00',
+        ]);
+        $taskPresenter = new TaskPresenter($task);
+        $this->assertSame('09:00〜11:00', $taskPresenter->timeRange());
+        $this->assertSame('10/17(土) 09:00〜11:00', $taskPresenter->dateTimeRange());
 
         // Filter DTO の検証
         $vendorFilter = VendorFilterDTO::fromArray(['search' => '屋台', 'sort' => 'name', 'per_page' => '30']);

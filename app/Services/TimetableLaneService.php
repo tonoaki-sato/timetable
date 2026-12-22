@@ -5,13 +5,14 @@ namespace App\Services;
 use App\Models\Lane;
 use App\Models\LaneRequest;
 use App\Models\Staff;
+use App\Models\Task;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Repositories\Contracts\LaneRepositoryInterface;
 use App\Repositories\Contracts\LaneRequestRepositoryInterface;
 use App\Repositories\Contracts\StaffRepositoryInterface;
+use App\Repositories\Contracts\TaskRepositoryInterface;
 use App\Repositories\Contracts\TimetableLaneRepositoryInterface;
-use App\Repositories\Contracts\TimetableTaskRepositoryInterface;
 use DomainException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,7 @@ class TimetableLaneService
     public function __construct(
         protected TimetableLaneRepositoryInterface $timetableLaneRepository,
         protected LaneRepositoryInterface $laneRepository,
-        protected TimetableTaskRepositoryInterface $taskRepository,
+        protected TaskRepositoryInterface $taskRepository,
         protected StaffRepositoryInterface $staffRepository,
         protected LaneRequestRepositoryInterface $laneRequestRepository,
     ) {}
@@ -140,7 +141,7 @@ class TimetableLaneService
         }
 
         return $timetableLane->fresh(['lane', 'leadStaff', 'fixedStaff', 'parentTimetableLane.lane', 'childTimetableLanes.lane'])
-            ?->loadCount(['tasks', 'childTimetableLanes']) ?? $timetableLane;
+            ?->loadCount(['childTimetableLanes']) ?? $timetableLane;
     }
 
     /**
@@ -229,7 +230,7 @@ class TimetableLaneService
         }
 
         return $timetableLane->fresh(['lane', 'leadStaff', 'fixedStaff', 'parentTimetableLane.lane', 'childTimetableLanes.lane'])
-            ?->loadCount(['tasks', 'childTimetableLanes']) ?? $timetableLane;
+            ?->loadCount(['childTimetableLanes']) ?? $timetableLane;
     }
 
     /**
@@ -271,6 +272,30 @@ class TimetableLaneService
     }
 
     /**
+     * 当該運行日に各担当班IDへ紐づくタスクマップを取得（詳細モーダル参考表示用）
+     *
+     * @return array<int, \Illuminate\Support\Collection<int, Task>>
+     */
+    public function getDayTasksByLaneId(Timetable $timetable): array
+    {
+        if (! $timetable->target_date) {
+            return [];
+        }
+
+        $tasks = $this->taskRepository->getOverlappingDate($timetable->target_date);
+        $map = [];
+        foreach ($tasks as $task) {
+            $laneId = $task->taskGroup?->lane_id;
+            if ($laneId !== null) {
+                $map[(int) $laneId] ??= collect();
+                $map[(int) $laneId]->push($task);
+            }
+        }
+
+        return $map;
+    }
+
+    /**
      * 運行日別担当班編成の表示順を一括更新
      *
      * @param  array<int, int>  $timetableLaneIds
@@ -281,119 +306,30 @@ class TimetableLaneService
     }
 
     /**
-     * 運行日別担当班編成に紐づくタスク数を取得
-     */
-    public function countTimetableLaneTasks(TimetableLane $timetableLane): int
-    {
-        return $this->taskRepository->countByTimetableLane($timetableLane);
-    }
-
-    /**
-     * 同一タイムテーブル内の移行先日別編成を取得
-     */
-    public function findTargetTimetableLaneForMigration(Timetable $timetable, int $targetTimetableLaneId): ?TimetableLane
-    {
-        return $this->timetableLaneRepository->findForTimetableById($timetable, $targetTimetableLaneId);
-    }
-
-    /**
-     * タスクを別編成へ引き継いで日別編成を解除
-     */
-    public function migrateTasksAndDeleteTimetableLane(TimetableLane $timetableLane, TimetableLane $targetTimetableLane): void
-    {
-        DB::transaction(function () use ($timetableLane, $targetTimetableLane): void {
-            $this->taskRepository->migrateTimetableLaneTasks($timetableLane, $targetTimetableLane);
-            $this->timetableLaneRepository->delete($timetableLane);
-        });
-    }
-
-    /**
-     * 紐づくタスクごと日別編成を一括削除
-     */
-    public function cascadeDeleteTasksAndTimetableLane(TimetableLane $timetableLane): void
-    {
-        DB::transaction(function () use ($timetableLane): void {
-            $this->taskRepository->deleteByTimetableLane($timetableLane);
-            $this->timetableLaneRepository->delete($timetableLane);
-        });
-    }
-
-    /**
-     * 日別編成単体の解除・削除
-     */
-    public function deleteTimetableLane(TimetableLane $timetableLane): bool
-    {
-        return $this->timetableLaneRepository->delete($timetableLane);
-    }
-
-    /**
-     * 削除方針（タスク移行・カスケード削除・単体解除）に応じて日別編成削除を実行
+     * 同一タイムテーブル内の日別編成を解除・削除（タスクは独立管理のため影響しない）
      *
-     * @return array{status: string, message: string, task_count: int}
+     * @return array{status: string, message: string}
      */
     public function deleteTimetableLaneWithStrategy(
         Timetable $timetable,
         TimetableLane $timetableLane,
-        ?int $migrateToTimetableLaneId,
-        bool $cascadeDeleteTasks,
     ): array {
         $timetableLane->loadMissing('lane');
         $laneName = $timetableLane->name;
-        $taskCount = $this->countTimetableLaneTasks($timetableLane);
         $childrenCount = $this->timetableLaneRepository->countChildren($timetableLane);
 
         if ($childrenCount > 0) {
             return [
                 'status' => 'blocked_has_children',
                 'message' => "担当班「{$laneName}」には配下の子班が {$childrenCount} 件紐づいているため解除できません。先に子班の親班設定を解除または別の親班へ移動してください。",
-                'task_count' => $taskCount,
             ];
         }
 
-        if ($migrateToTimetableLaneId !== null && $migrateToTimetableLaneId > 0) {
-            $targetTimetableLane = $this->findTargetTimetableLaneForMigration($timetable, $migrateToTimetableLaneId);
-
-            if (! $targetTimetableLane || $targetTimetableLane->id === $timetableLane->id) {
-                return [
-                    'status' => 'invalid_target',
-                    'message' => '有効な移行先担当班を選択してください。',
-                    'task_count' => $taskCount,
-                ];
-            }
-
-            $this->migrateTasksAndDeleteTimetableLane($timetableLane, $targetTimetableLane);
-
-            return [
-                'status' => 'migrated',
-                'message' => "担当班「{$laneName}」の作業タスク {$taskCount} 件を「{$targetTimetableLane->name}」に引き継ぎ、編成から解除しました。",
-                'task_count' => $taskCount,
-            ];
-        }
-
-        if ($cascadeDeleteTasks) {
-            $this->cascadeDeleteTasksAndTimetableLane($timetableLane);
-
-            return [
-                'status' => 'cascaded',
-                'message' => "担当班「{$laneName}」の編成および紐づく作業タスク {$taskCount} 件をすべて削除しました。",
-                'task_count' => $taskCount,
-            ];
-        }
-
-        if ($taskCount > 0) {
-            return [
-                'status' => 'blocked',
-                'message' => "担当班「{$laneName}」には {$taskCount} 件の作業タスクが紐づいているため解除できません。引き継ぎ先を選択するか、タスクを含めて削除してください。",
-                'task_count' => $taskCount,
-            ];
-        }
-
-        $this->deleteTimetableLane($timetableLane);
+        $this->timetableLaneRepository->delete($timetableLane);
 
         return [
             'status' => 'deleted',
             'message' => "担当班「{$laneName}」の編成を解除しました。",
-            'task_count' => 0,
         ];
     }
 

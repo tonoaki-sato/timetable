@@ -246,6 +246,20 @@ class LanePresenter
             })
             : $this->lane->timetableLanes()->whereHas('childTimetableLanes')->exists();
 
+        $taskGroupsPayload = $this->lane->relationLoaded('taskGroups')
+            ? $this->lane->taskGroups
+                ->map(fn ($group): array => [
+                    'id' => (int) $group->id,
+                    'name' => (string) $group->name,
+                    'icon' => $group->presenter()->iconLabel(),
+                    'tasks_count' => array_key_exists('tasks_count', $group->getAttributes())
+                        ? (int) $group->getAttribute('tasks_count')
+                        : ($group->relationLoaded('tasks') ? $group->tasks->count() : $group->tasks()->count()),
+                ])
+                ->values()
+                ->all()
+            : [];
+
         return [
             'id' => (int) $this->lane->id,
             'name' => (string) $this->lane->name,
@@ -265,7 +279,9 @@ class LanePresenter
             'display_order' => (int) $this->lane->display_order,
             'is_active' => (bool) $this->lane->is_active,
             'timetable_lanes_count' => (int) ($this->lane->timetable_lanes_count ?? $this->lane->timetableLanes()->count()),
+            'task_groups_count' => (int) ($this->lane->task_groups_count ?? $this->lane->taskGroups()->count()),
             'tasks_count' => (int) ($this->lane->tasks_count ?? $this->lane->tasks()->count()),
+            'task_groups' => $taskGroupsPayload,
             'timetables' => $timetablesPayload,
             'update_url' => route('lanes.update', $this->lane),
             'destroy_url' => route('lanes.destroy', $this->lane),

@@ -148,14 +148,15 @@
                     @if($showAllTimetables || $groupedTasks->count() > 1)
                         <div class="pt-1">
                             <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800/90 text-indigo-300 border border-slate-700">
-                                📅 {{ $dateLabel }} {{ $dateTasks->first()?->timetable?->name ? ' - ' . $dateTasks->first()->timetable->name : '' }}
+                                📅 {{ $dateLabel }} {{ $dateTasks->first()?->getAttribute('context_timetable')?->name ? ' - ' . $dateTasks->first()->getAttribute('context_timetable')->name : '' }}
                             </span>
                         </div>
                     @endif
 
                     @foreach($dateTasks as $task)
                         @php
-                            $timetableLane = $task->timetableLane;
+                            $timetableLane = $task->getAttribute('context_timetable_lane');
+                            $contextTimetable = $task->getAttribute('context_timetable');
                             $laneLead = $timetableLane?->leadStaff;
                             $isCurrent = $currentTask !== null && $currentTask->id === $task->id;
                             $isNext = $nextTask !== null && $nextTask->id === $task->id;
@@ -164,20 +165,17 @@
                         @endphp
                         <div data-task-card
                              data-task-id="{{ $task->id }}"
-                             data-lane-id="{{ $task->timetable_lane_id ?? 'none' }}"
+                             data-lane-id="{{ $timetableLane?->id ?? 'none' }}"
                              class="myshift-task-card rounded-xl border transition overflow-hidden {{ $isCurrent ? 'bg-gradient-to-r from-indigo-950/95 via-slate-900 to-indigo-950/85 border-2 border-indigo-400 shadow-lg shadow-indigo-950/60 ring-1 ring-indigo-400/40' : ($isNext ? 'bg-slate-900/95 border-sky-500/60 shadow-sm' : 'bg-slate-900 border-slate-800/90 hover:border-slate-700') }}">
                             <div class="p-3.5 space-y-2">
                                 <!-- 上段: 時間帯・状態バッジ・詳細ボタン -->
                                 <div class="flex items-center justify-between gap-2">
                                     <div class="flex items-center gap-2 min-w-0 flex-wrap">
                                         <span class="font-mono text-xs font-bold shrink-0 {{ $isCurrent ? 'text-indigo-200' : ($isNext ? 'text-sky-300' : 'text-slate-300') }}">
-                                            {{ substr((string) $task->start_time, 0, 5) }}〜{{ $task->end_time ? substr((string) $task->end_time, 0, 5) : '' }}
+                                            {{ $contextTimetable?->target_date ? $task->presenter()->timeRangeForDate($contextTimetable->target_date) : $task->presenter()->timeRange() }}
                                         </span>
                                         <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border {{ $task->isRoutine() ? 'bg-teal-500/20 text-teal-200 border-teal-500/40' : 'bg-amber-500/20 text-amber-200 border-amber-500/40' }}">
                                             {{ $task->presenter()->taskTypeIcon() }} {{ $task->presenter()->taskTypeShortLabel() }}
-                                        </span>
-                                        <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-indigo-200 border border-slate-700">
-                                            👥 必要 {{ $task->presenter()->requiredPeopleLabel() }}
                                         </span>
                                         @if($task->is_critical)
                                             <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-500/20 text-red-300 border border-red-500/40">

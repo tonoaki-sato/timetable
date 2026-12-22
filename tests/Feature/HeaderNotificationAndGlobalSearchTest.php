@@ -7,9 +7,10 @@ use App\Models\Lane;
 use App\Models\LaneRequest;
 use App\Models\Schedule;
 use App\Models\Staff;
+use App\Models\Task;
+use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
 use App\Models\User;
 use App\Models\Vendor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -137,14 +138,17 @@ class HeaderNotificationAndGlobalSearchTest extends TestCase
         $timetable = Timetable::factory()->create(['created_by' => $this->admin->id]);
         $lane = TimetableLane::factory()->create(['timetable_id' => $timetable->id]);
 
+        $group = TaskGroup::factory()->create(['name' => '横断グループ']);
+
         Staff::factory()->create(['name' => '横断ターゲットスタッフ', 'kana' => 'オウダン']);
         Vendor::create(['name' => '横断ターゲット屋台']);
         Equipment::factory()->create(['name' => '横断ターゲット発電機', 'created_by' => $this->admin->id]);
         Schedule::factory()->create(['title' => '横断ターゲット協議会', 'created_by' => $this->admin->id]);
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '横断ターゲット巡回タスク',
+            'start_at' => '2026-10-11 09:00:00',
+            'end_at' => '2026-10-11 10:00:00',
         ]);
 
         // 空検索時はコマンドパレットの推奨画面ショートカット（screens）を返すこと

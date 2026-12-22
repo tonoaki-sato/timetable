@@ -2,16 +2,24 @@
 
 namespace Tests\Unit\Services;
 
+use App\Models\Lane;
+use App\Models\Staff;
+use App\Models\Task;
+use App\Models\TaskGroup;
 use App\Models\Timetable;
-use App\Models\TimetableTask;
+use App\Models\TimetableLane;
 use App\Repositories\Contracts\StaffRepositoryInterface;
+use App\Repositories\Contracts\TaskRepositoryInterface;
 use App\Services\StaffShiftViewService;
 use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\MockObject\Stub;
 use Tests\TestCase;
 
 class StaffShiftViewServiceTest extends TestCase
 {
+    use RefreshDatabase;
+
     private StaffShiftViewService $service;
 
     protected function setUp(): void
@@ -26,12 +34,11 @@ class StaffShiftViewServiceTest extends TestCase
     public function test_resolve_now_and_next_tasks_identifies_current_and_next_for_today(): void
     {
         $now = Carbon::create(2026, 10, 11, 11, 15, 0, 'Asia/Tokyo');
-        $todayTimetable = new Timetable(['target_date' => '2026-10-11']);
 
-        $pastTask = $this->makeTask($todayTimetable, '09:00:00', '10:00:00', '朝礼');
-        $currentTask = $this->makeTask($todayTimetable, '11:00:00', '12:00:00', '巡回');
-        $nextTask = $this->makeTask($todayTimetable, '13:00:00', '14:00:00', '片付け');
-        $laterTask = $this->makeTask($todayTimetable, '15:00:00', '16:00:00', '報告');
+        $pastTask = $this->makeTask('2026-10-11 09:00:00', '2026-10-11 10:00:00', '朝礼');
+        $currentTask = $this->makeTask('2026-10-11 11:00:00', '2026-10-11 12:00:00', '巡回');
+        $nextTask = $this->makeTask('2026-10-11 13:00:00', '2026-10-11 14:00:00', '片付け');
+        $laterTask = $this->makeTask('2026-10-11 15:00:00', '2026-10-11 16:00:00', '報告');
 
         $resolved = $this->service->resolveNowAndNextTasks(
             [$pastTask, $currentTask, $nextTask, $laterTask],
@@ -45,15 +52,13 @@ class StaffShiftViewServiceTest extends TestCase
     public function test_resolve_now_and_next_tasks_falls_back_to_first_future_day_task_when_none_today(): void
     {
         $now = Carbon::create(2026, 10, 10, 15, 0, 0, 'Asia/Tokyo');
-        $futureDay1 = new Timetable(['target_date' => '2026-10-11']);
-        $futureDay2 = new Timetable(['target_date' => '2026-10-12']);
 
-        $orphanTask = new TimetableTask(['title' => '日程なし', 'start_time' => '09:00:00']);
-        $firstFutureTask = $this->makeTask($futureDay1, '09:00:00', '10:00:00', '初日搬入');
-        $secondFutureTask = $this->makeTask($futureDay2, '09:00:00', '10:00:00', '二日目設営');
+        $incompleteTask = new Task(['title' => '日時未設定']);
+        $firstFutureTask = $this->makeTask('2026-10-11 09:00:00', '2026-10-11 10:00:00', '初日搬入');
+        $secondFutureTask = $this->makeTask('2026-10-12 09:00:00', '2026-10-12 10:00:00', '二日目設営');
 
         $resolved = $this->service->resolveNowAndNextTasks(
-            [$orphanTask, $firstFutureTask, $secondFutureTask],
+            [$incompleteTask, $firstFutureTask, $secondFutureTask],
             $now
         );
 
@@ -61,15 +66,54 @@ class StaffShiftViewServiceTest extends TestCase
         $this->assertSame($firstFutureTask, $resolved['next_task']);
     }
 
-    private function makeTask(Timetable $timetable, string $startTime, ?string $endTime, string $title): TimetableTask
+    public function test_get_my_shift_view_data_populates_tasks_by_timetable_lane_id_and_context_attributes(): void
     {
-        $task = new TimetableTask([
-            'title' => $title,
-            'start_time' => $startTime,
-            'end_time' => $endTime,
-        ]);
-        $task->setRelation('timetable', $timetable);
+        Carbon::setTestNow(Carbon::create(2026, 10, 11, 8, 0, 0, 'Asia/Tokyo'));
 
-        return $task;
+        try {
+            $staff = Staff::factory()->create();
+            $lane = Lane::factory()->create(['name' => '誘導班']);
+            $timetable = Timetable::factory()->create(['target_date' => '2026-10-11']);
+            $tLane = TimetableLane::factory()->create([
+                'timetable_id' => $timetable->id,
+                'lane_id' => $lane->id,
+                'lead_staff_id' => $staff->id,
+            ]);
+            $group = TaskGroup::factory()->create(['lane_id' => $lane->id]);
+            $task = Task::factory()->create([
+                'task_group_id' => $group->id,
+                'title' => '朝礼・配置確認',
+                'start_at' => '2026-10-11 08:30:00',
+                'end_at' => '2026-10-11 09:00:00',
+            ]);
+
+            $realService = new StaffShiftViewService(
+                app(StaffRepositoryInterface::class),
+                app(TaskRepositoryInterface::class),
+            );
+
+            $dto = $realService->getMyShiftViewData($staff, (string) $timetable->id);
+
+            $this->assertArrayHasKey($tLane->id, $dto->tasksByTimetableLaneId);
+            $this->assertSame([$task->id], $dto->tasksByTimetableLaneId[$tLane->id]->pluck('id')->all());
+            $this->assertCount(1, $dto->tasks);
+
+            $resolvedTask = $dto->tasks->first();
+            $this->assertSame($timetable->id, $resolvedTask?->getAttribute('context_timetable_id'));
+            $this->assertSame($tLane->id, $resolvedTask?->getAttribute('context_timetable_lane_id'));
+            $this->assertSame($timetable->id, $resolvedTask?->getAttribute('context_timetable')?->id);
+            $this->assertSame($tLane->id, $resolvedTask?->getAttribute('context_timetable_lane')?->id);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    private function makeTask(string $startAt, string $endAt, string $title): Task
+    {
+        return new Task([
+            'title' => $title,
+            'start_at' => $startAt,
+            'end_at' => $endAt,
+        ]);
     }
 }

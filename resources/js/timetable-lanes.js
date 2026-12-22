@@ -187,16 +187,16 @@ function initDetailModal() {
         if (tasksListEl) {
             const tasks = Array.isArray(tl.tasks) ? tl.tasks : [];
             if (tasks.length === 0) {
-                tasksListEl.innerHTML = '<div class="p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-slate-400 text-center">作業タスクはまだ登録されていません。</div>';
+                tasksListEl.innerHTML = '<div class="p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-slate-400 text-center">この日の該当タスクはありません。</div>';
             } else {
                 tasksListEl.innerHTML = tasks.map((t) => `
                     <div class="p-2 rounded-xl border border-slate-200 bg-white flex items-center justify-between gap-2">
                         <div class="min-w-0 truncate">
-                            <span class="font-mono text-indigo-700 font-bold mr-1.5">${escapeHtml(t.start_time)}〜${escapeHtml(t.end_time)}</span>
+                            <span class="font-mono text-indigo-700 font-bold mr-1.5">${escapeHtml(t.time_range || `${t.start_time}〜${t.end_time}`)}</span>
                             <span class="font-bold text-slate-800">${escapeHtml(t.title)}</span>
                             ${t.location ? `<span class="text-slate-400 ml-1">(${escapeHtml(t.location)})</span>` : ''}
                         </div>
-                        <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold shrink-0">${escapeHtml(t.required_people_label || '1名')}</span>
+                        ${t.group_name ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold shrink-0">${escapeHtml(t.group_name)}</span>` : ''}
                     </div>
                 `).join('');
             }
@@ -325,14 +325,6 @@ function initDeleteModal() {
     if (!modal || !form) return;
 
     const nameEl = document.getElementById('delete-tlane-name');
-    const noTasksMsg = document.getElementById('delete-no-tasks-msg');
-    const withTasksOptions = document.getElementById('delete-with-tasks-options');
-    const tasksCountEl = document.getElementById('delete-tlane-tasks-count');
-    const migrateSelect = document.getElementById('migrate-to-timetable-lane-id');
-    const cascadeCheckbox = document.getElementById('cascade-delete-tasks');
-    const errorBox = document.getElementById('delete-modal-error');
-
-    let currentTasksCount = 0;
 
     document.addEventListener('click', (e) => {
         const btn = e.target.closest('.btn-delete-tlane');
@@ -341,48 +333,10 @@ function initDeleteModal() {
         const tl = parsePayload(btn.dataset.tlane);
         if (!tl) return;
 
-        currentTasksCount = Number(tl.tasks_count ?? 0);
         form.action = tl.destroy_url || '';
         if (nameEl) nameEl.textContent = tl.name || '';
-        if (tasksCountEl) tasksCountEl.textContent = String(currentTasksCount);
-        if (errorBox) errorBox.classList.add('hidden');
-
-        if (migrateSelect) {
-            migrateSelect.value = '';
-            Array.from(migrateSelect.options).forEach((opt) => {
-                opt.disabled = opt.value !== '' && String(opt.value) === String(tl.id);
-            });
-        }
-        if (cascadeCheckbox) cascadeCheckbox.checked = false;
-
-        noTasksMsg?.classList.toggle('hidden', currentTasksCount > 0);
-        withTasksOptions?.classList.toggle('hidden', currentTasksCount <= 0);
 
         openModal(modal);
-    });
-
-    migrateSelect?.addEventListener('change', () => {
-        if (migrateSelect.value && cascadeCheckbox) {
-            cascadeCheckbox.checked = false;
-        }
-        errorBox?.classList.add('hidden');
-    });
-
-    cascadeCheckbox?.addEventListener('change', () => {
-        if (cascadeCheckbox.checked && migrateSelect) {
-            migrateSelect.value = '';
-        }
-        errorBox?.classList.add('hidden');
-    });
-
-    form.addEventListener('submit', (e) => {
-        if (currentTasksCount > 0 && !migrateSelect?.value && !cascadeCheckbox?.checked) {
-            e.preventDefault();
-            if (errorBox) {
-                errorBox.textContent = '移行先の担当班を選択するか、「タスクもまとめて完全に削除する」にチェックを入れてください。';
-                errorBox.classList.remove('hidden');
-            }
-        }
     });
 }
 

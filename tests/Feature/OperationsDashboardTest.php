@@ -17,9 +17,10 @@ use App\Models\Lane;
 use App\Models\LaneRequest;
 use App\Models\Location;
 use App\Models\Staff;
+use App\Models\Task;
+use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Services\ReadinessChecklistService;
@@ -58,11 +59,12 @@ class OperationsDashboardTest extends TestCase
             'lane_id' => $masterLane->id,
             'lead_staff_id' => null,
         ]);
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '朝礼準備',
-            'required_people_count' => 3,
+            'start_at' => '2026-10-10 09:00:00',
+            'end_at' => '2026-10-10 10:00:00',
         ]);
         GozaApplication::factory()->create([
             'festival_edition_id' => $edition->id,
@@ -119,20 +121,18 @@ class OperationsDashboardTest extends TestCase
             'lead_staff_id' => $staff->id,
         ]);
 
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '交差点コーン監視',
-            'start_time' => '10:00:00',
-            'end_time' => '11:00:00',
-            'required_people_count' => 1,
+            'start_at' => '2026-10-10 10:00:00',
+            'end_at' => '2026-10-10 11:00:00',
         ]);
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '昼交代ミーティング',
-            'start_time' => '10:45:00',
-            'end_time' => '11:30:00',
+            'start_at' => '2026-10-10 10:45:00',
+            'end_at' => '2026-10-10 11:30:00',
         ]);
         $lane->fixedStaff()->attach($staff->id);
 
@@ -367,9 +367,11 @@ class OperationsDashboardTest extends TestCase
             'lane_id' => $masterLane->id,
             'lead_staff_id' => $lead->id,
         ]);
-        TimetableTask::factory()->create([
-            'timetable_id' => $day1->id,
-            'timetable_lane_id' => $tl1->id,
+        $group1 = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
+        Task::factory()->create([
+            'task_group_id' => $group1->id,
+            'start_at' => '2026-10-10 09:00:00',
+            'end_at' => '2026-10-10 10:00:00',
         ]);
         // 2日目は担当班・タスク未設定
 

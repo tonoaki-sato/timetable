@@ -6,20 +6,25 @@ use App\Enums\LaneType;
 use App\Models\Lane;
 use App\Presenters\LanePresenter;
 use App\Repositories\Contracts\LaneRepositoryInterface;
-use App\Repositories\Contracts\TimetableTaskRepositoryInterface;
+use App\Repositories\Contracts\TaskGroupRepositoryInterface;
+use App\Repositories\Contracts\TaskRepositoryInterface;
 use DomainException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 class LaneService
 {
-    protected TimetableTaskRepositoryInterface $taskRepository;
+    protected TaskRepositoryInterface $taskRepository;
+
+    protected TaskGroupRepositoryInterface $taskGroupRepository;
 
     public function __construct(
         protected LaneRepositoryInterface $laneRepository,
-        ?TimetableTaskRepositoryInterface $taskRepository = null,
+        ?TaskRepositoryInterface $taskRepository = null,
+        ?TaskGroupRepositoryInterface $taskGroupRepository = null,
     ) {
-        $this->taskRepository = $taskRepository ?? app(TimetableTaskRepositoryInterface::class);
+        $this->taskRepository = $taskRepository ?? app(TaskRepositoryInterface::class);
+        $this->taskGroupRepository = $taskGroupRepository ?? app(TaskGroupRepositoryInterface::class);
     }
 
     /**
@@ -109,12 +114,17 @@ class LaneService
     }
 
     /**
-     * 担当班マスターを削除（運行計画で使用中の場合はブロック）
+     * 担当班マスターを削除（運行計画またはタスクグループで使用中の場合はブロック）
      */
     public function deleteLane(Lane $lane): void
     {
         if ($this->laneRepository->countTimetableLanes($lane) > 0) {
             throw new DomainException("担当班「{$lane->name}」は運行計画で使用中のため削除できません。不要な場合は無効化してください。");
+        }
+
+        $groupCount = $this->taskGroupRepository->countByLane($lane);
+        if ($groupCount > 0) {
+            throw new DomainException("担当班「{$lane->name}」には {$groupCount} 件のタスクグループが割り当てられているため削除できません。先にタスクグループの担当班割当を解除・変更してください。");
         }
 
         $this->laneRepository->delete($lane);

@@ -23,7 +23,7 @@
             </x-slot:breadcrumbs>
 
             <x-slot:actions>
-                <x-ui.button variant="header-action" :href="route('timetables.tasks.index', $timetable)" title="タスク管理一覧へ">
+                <x-ui.button variant="header-action" :href="route('tasks.index', array_filter(['date' => $timetable->target_date?->toDateString()]))" title="タスク管理一覧へ">
                     <span>📝</span>
                     <span>タスク管理</span>
                 </x-ui.button>

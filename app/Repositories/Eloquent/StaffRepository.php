@@ -227,7 +227,6 @@ class StaffRepository implements StaffRepositoryInterface
             'parentTimetableLane.leadStaff',
             'leadStaff',
             'fixedStaff',
-            'tasks.timetableLane.lane',
         ];
 
         $today = Carbon::now()->toDateString();
@@ -266,14 +265,12 @@ class StaffRepository implements StaffRepositoryInterface
                 'childTimetableLanes.leadStaff',
                 'childTimetableLanes.fixedStaff',
                 'childTimetableLanes.activeIncomingDispatches.staff',
-                'childTimetableLanes.tasks',
                 'childTimetableLanes.laneRequests.requestedByStaff',
                 'fixedStaff',
                 'activeIncomingDispatches.staff',
                 'activeIncomingDispatches.sourceTimetableLane.lane',
                 'activeOutgoingDispatches.staff',
                 'activeOutgoingDispatches.targetTimetableLane.lane',
-                'tasks.timetableLane.lane',
                 'laneRequests.requestedByStaff',
             ])
             ->get();

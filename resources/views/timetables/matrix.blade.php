@@ -46,6 +46,33 @@
             <x-timetable-context-bar :timetable="$selectedTimetable" active="matrix" />
             <span id="matrix-live-clock" class="hidden">{{ $nowTime }}</span>
         </div>
+
+        @php
+            $unassignedCount = ($unassignedLaneTasks ?? collect())->count();
+            $unscheduledCount = ($unscheduledLaneTasks ?? collect())->count();
+        @endphp
+        @if($unassignedCount > 0 || $unscheduledCount > 0)
+        <div id="matrix-unmapped-tasks-warning" class="print:hidden rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 space-y-1">
+            <div class="font-bold flex items-center gap-1.5">
+                <span>⚠️</span>
+                <span>進行表に未反映のタスクがあります（{{ $selectedTimetable->target_date?->format('Y/m/d') }}）</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
+                @if($unassignedCount > 0)
+                    <span>
+                        担当班未割当グループのタスク: <strong class="font-mono">{{ $unassignedCount }}件</strong>
+                        （<a href="{{ route('tasks.index', ['date' => $selectedTimetable->target_date?->toDateString(), 'lane' => 'unassigned']) }}" class="font-bold text-indigo-700 hover:underline">タスク管理で担当班を割当 →</a>）
+                    </span>
+                @endif
+                @if($unscheduledCount > 0)
+                    <span>
+                        当日編成に未追加の担当班のタスク: <strong class="font-mono">{{ $unscheduledCount }}件</strong>
+                        （<a href="{{ route('timetables.lanes.index', $selectedTimetable) }}" class="font-bold text-indigo-700 hover:underline">担当班編成を開く →</a>）
+                    </span>
+                @endif
+            </div>
+        </div>
+        @endif
         @endif
 
         <!-- 印刷用ヘッダー（印刷時のみ表示） -->
@@ -399,7 +426,8 @@
                                 <div class="{{ $isParallel ? 'flex-1 min-w-[145px] first:pl-0 pl-2' : '' }} space-y-1.5 h-full flex flex-col justify-between">
                                     <div>
                                         @if($column->showsLaneBadgeOnTask($task))
-                                        @php $sourceLane = $task->timetableLane; @endphp
+                                        @php $sourceLane = $task->taskGroup?->lane; @endphp
+                                        @if($sourceLane)
                                         <div class="mb-0.5">
                                             <span class="inline-flex items-center space-x-1 px-1.5 py-0.2 rounded text-[10px] font-bold border {{ $sourceLane->presenter()->colorClasses()['badge'] }}">
                                                 <span>{{ $sourceLane->presenter()->iconLabel() }}</span>
@@ -407,23 +435,30 @@
                                             </span>
                                         </div>
                                         @endif
+                                        @endif
 
-                                        @if($isParallel)
-                                        <div class="text-[10px] font-mono font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.2 rounded inline-block mb-0.5">
-                                            {{ substr($task->start_time, 0, 5) }}〜{{ substr($task->end_time, 0, 5) }}
+                                        @if($task->taskGroup && $task->taskGroup->name !== $column->title)
+                                        <div class="mb-0.5">
+                                            <span class="inline-flex items-center space-x-1 px-1.5 py-0.2 rounded text-[10px] font-semibold border border-slate-200 bg-slate-50 text-slate-700">
+                                                <span>{{ $task->presenter()->groupIconLabel() }}</span>
+                                                <span>{{ $task->presenter()->groupNameLabel() }}</span>
+                                            </span>
                                         </div>
                                         @endif
 
-                                        <!-- 作業タイトル ＋ 種別 ＋ 人員規模 -->
+                                        @if($isParallel)
+                                        <div class="text-[10px] font-mono font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.2 rounded inline-block mb-0.5">
+                                            {{ $task->presenter()->timeRangeForDate($selectedTimetable->target_date) }}
+                                        </div>
+                                        @endif
+
+                                        <!-- 作業タイトル ＋ 種別 -->
                                         <div class="font-bold text-xs text-slate-900 leading-snug">
                                             <span class="inline-block px-1 py-0.2 rounded text-[9px] font-bold border mr-0.5 {{ $task->presenter()->taskTypeBadgeClass() }}">{{ $task->presenter()->taskTypeIcon() }}{{ $task->presenter()->taskTypeShortLabel() }}</span>
-                                            <a href="{{ route('timetables.tasks.index', ['timetable' => $selectedTimetable, 'lane_id' => $task->timetable_lane_id]) . '#task-' . $task->id }}"
+                                            <a href="{{ route('tasks.index', ['date' => $selectedTimetable->target_date?->toDateString(), 'task_group_id' => $task->task_group_id]) . '#task-' . $task->id }}"
                                                 class="hover:text-indigo-600 transition hover:underline">
                                                 {{ $task->title }}
                                             </a>
-                                            @if($task->presenter()->matrixPeopleLabel())
-                                            <span class="font-bold text-indigo-700 ml-1">{{ $task->presenter()->matrixPeopleLabel() }}</span>
-                                            @endif
                                         </div>
 
                                         <!-- 作業指示概要・サブ作業箇条書き -->
@@ -444,7 +479,7 @@
 
                                     <!-- 下部: タスク管理詳細リンク（画面表示用） -->
                                     <div class="pt-1 border-t border-slate-100 flex items-center justify-end print:hidden">
-                                        <a href="{{ route('timetables.tasks.index', ['timetable' => $selectedTimetable, 'lane_id' => $task->timetable_lane_id]) . '#task-' . $task->id }}"
+                                        <a href="{{ route('tasks.index', ['date' => $selectedTimetable->target_date?->toDateString(), 'task_group_id' => $task->task_group_id]) . '#task-' . $task->id }}"
                                             class="text-[10px] text-slate-500 hover:text-indigo-600 font-bold hover:underline">
                                             詳細 →
                                         </a>
@@ -463,9 +498,9 @@
                                 <span class="text-slate-400 font-mono text-xs group-hover:opacity-30 transition">
                                     -
                                 </span>
-                                @can('create', App\Models\TimetableTask::class)
-                                <a href="{{ route('timetables.tasks.index', ['timetable' => $selectedTimetable, 'lane_id' => $column->primaryLane->id]) }}"
-                                    title="{{ $column->title }}のタスク計画"
+                                @can('create', App\Models\Task::class)
+                                <a href="{{ route('tasks.index', ['date' => $selectedTimetable->target_date?->toDateString(), 'lane' => $column->primaryLane->lane_id]) }}"
+                                    title="{{ $column->title }}のタスク管理"
                                     class="print:hidden absolute inset-0 opacity-0 group-hover:opacity-100 flex items-center justify-center text-xs font-bold text-indigo-600 bg-indigo-50/80 rounded transition">
                                     ➕
                                 </a>

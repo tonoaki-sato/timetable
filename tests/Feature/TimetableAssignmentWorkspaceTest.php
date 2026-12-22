@@ -4,10 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\Lane;
 use App\Models\Staff;
+use App\Models\Task;
+use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableLaneDispatch;
-use App\Models\TimetableTask;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -74,12 +75,12 @@ class TimetableAssignmentWorkspaceTest extends TestCase
         $this->hqLane->fixedStaff()->attach($hqMember->id);
         $this->guardLane->fixedStaff()->attach($guardMember->id);
 
-        TimetableTask::factory()->create([
-            'timetable_id' => $this->timetable->id,
-            'timetable_lane_id' => $this->guardLane->id,
+        $group = TaskGroup::factory()->create(['lane_id' => $this->guardLane->lane_id]);
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '東口警戒巡回',
-            'required_people_count' => 3,
-            'is_at_least' => true,
+            'start_at' => '2026-10-25 09:00:00',
+            'end_at' => '2026-10-25 10:00:00',
         ]);
 
         TimetableLaneDispatch::create([

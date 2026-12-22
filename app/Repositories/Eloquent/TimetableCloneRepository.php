@@ -2,9 +2,10 @@
 
 namespace App\Repositories\Eloquent;
 
+use App\Models\Task;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
 use App\Repositories\Contracts\TimetableCloneRepositoryInterface;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Override;
 
@@ -41,18 +42,23 @@ class TimetableCloneRepository implements TimetableCloneRepositoryInterface
     }
 
     #[Override]
-    public function getTasks(int $timetableId): Collection
+    public function getTasksForDateAndLaneIds(Carbon|string $date, array $laneIds): Collection
     {
-        return TimetableTask::query()
-            ->where('timetable_id', $timetableId)
-            ->orderBy('start_time')
-            ->orderBy('id')
+        if ($laneIds === []) {
+            return new Collection;
+        }
+
+        return Task::query()
+            ->with(['taskGroup.lane'])
+            ->overlappingDate($date)
+            ->forLaneIds($laneIds)
+            ->orderedBySchedule()
             ->get();
     }
 
     #[Override]
-    public function createTimetableTask(array $attributes): TimetableTask
+    public function createTask(array $attributes): Task
     {
-        return TimetableTask::create($attributes);
+        return Task::create($attributes);
     }
 }

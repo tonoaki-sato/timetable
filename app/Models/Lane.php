@@ -149,13 +149,23 @@ class Lane extends Model
     }
 
     /**
-     * 日別編成経由で紐づく全作業タスク一覧とのリレーション
+     * この担当班マスターに割り当てられたタスクグループ一覧
      *
-     * @return HasManyThrough<TimetableTask, TimetableLane, $this>
+     * @return HasMany<TaskGroup, $this>
+     */
+    public function taskGroups(): HasMany
+    {
+        return $this->hasMany(TaskGroup::class, 'lane_id')->ordered();
+    }
+
+    /**
+     * タスクグループ経由で紐づく全作業タスク一覧とのリレーション
+     *
+     * @return HasManyThrough<Task, TaskGroup, $this>
      */
     public function tasks(): HasManyThrough
     {
-        return $this->hasManyThrough(TimetableTask::class, TimetableLane::class, 'lane_id', 'timetable_lane_id');
+        return $this->hasManyThrough(Task::class, TaskGroup::class, 'lane_id', 'task_group_id');
     }
 
     /**

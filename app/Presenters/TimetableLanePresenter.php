@@ -5,8 +5,9 @@ namespace App\Presenters;
 use App\Enums\LaneType;
 use App\Models\LaneRequest;
 use App\Models\Staff;
+use App\Models\Task;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
+use Illuminate\Support\Collection;
 
 class TimetableLanePresenter
 {
@@ -125,38 +126,12 @@ class TimetableLanePresenter
     }
 
     /**
-     * 新規タスク追加時の推奨開始時刻を取得（最遅終了時刻または '08:00'）
-     */
-    public function suggestedStartTime(): string
-    {
-        $latestTask = $this->timetableLane->tasks->sortByDesc('end_time')->first();
-
-        return $latestTask ? substr((string) $latestTask->end_time, 0, 5) : '08:00';
-    }
-
-    /**
      * 詳細・編集モーダル用ペイロード配列を生成
      *
-     * @return array{
-     *     id: int,
-     *     timetable_id: int,
-     *     lane_id: int,
-     *     name: string,
-     *     description: ?string,
-     *     display_order: int,
-     *     notes: ?string,
-     *     lead_staff_id: ?int,
-     *     lead_staff_name: ?string,
-     *     fixed_staff_ids: list<int>,
-     *     fixed_staff: list<array{id: int, name: string, affiliation: ?string}>,
-     *     tasks_count: int,
-     *     tasks: list<array{id: int, title: string, start_time: string, end_time: string, location: ?string, status_label: string}>,
-     *     lane_requests: list<array{id: int, type_label: string, status: string, status_label: string, message: ?string, task_title: ?string, requested_by_name: ?string, created_at_label: ?string}>,
-     *     update_url: string,
-     *     destroy_url: string
-     * }
+     * @param  Collection<int, Task>|null  $dayTasks
+     * @return array<string, mixed>
      */
-    public function toModalPayload(): array
+    public function toModalPayload(?Collection $dayTasks = null): array
     {
         $fixedStaffList = $this->timetableLane->fixedStaff
             ->map(fn (Staff $staff): array => [
@@ -167,20 +142,29 @@ class TimetableLanePresenter
             ->values()
             ->all();
 
-        $tasksPayload = $this->timetableLane->relationLoaded('tasks')
-            ? $this->timetableLane->tasks
-                ->map(fn (TimetableTask $task): array => [
+        $targetDate = $this->timetableLane->timetable?->target_date;
+        $tasksCollection = $dayTasks ?? collect();
+
+        $tasksPayload = $tasksCollection
+            ->map(function (Task $task) use ($targetDate): array {
+                $clipped = $targetDate ? $task->clippedTimeRangeForDate($targetDate) : [
+                    'start' => $task->start_at?->format('H:i') ?? '--:--',
+                    'end' => $task->end_at?->format('H:i') ?? '--:--',
+                ];
+
+                return [
                     'id' => (int) $task->id,
                     'title' => (string) $task->title,
-                    'start_time' => substr((string) $task->start_time, 0, 5),
-                    'end_time' => substr((string) $task->end_time, 0, 5),
+                    'group_name' => $task->taskGroup?->name ?? '',
+                    'start_time' => $clipped['start'],
+                    'end_time' => $clipped['end'],
+                    'time_range' => $targetDate ? $task->presenter()->timeRangeForDate($targetDate) : $task->presenter()->timeRange(),
                     'location' => $task->location,
-                    'required_people_label' => $task->presenter()->requiredPeopleLabel(),
                     'is_critical' => (bool) $task->is_critical,
-                ])
-                ->values()
-                ->all()
-            : [];
+                ];
+            })
+            ->values()
+            ->all();
 
         $laneRequestsPayload = $this->timetableLane->relationLoaded('laneRequests')
             ? $this->timetableLane->laneRequests
@@ -247,7 +231,7 @@ class TimetableLanePresenter
             'lead_staff_name' => $this->timetableLane->leadStaff?->name,
             'fixed_staff_ids' => array_values(array_map('intval', $this->timetableLane->fixed_staff_ids)),
             'fixed_staff' => $fixedStaffList,
-            'tasks_count' => (int) ($this->timetableLane->tasks_count ?? $this->timetableLane->tasks()->count()),
+            'tasks_count' => count($tasksPayload),
             'tasks' => $tasksPayload,
             'lane_requests' => $laneRequestsPayload,
             'update_url' => route('timetables.lanes.update', [$this->timetableLane->timetable_id, $this->timetableLane->id]),

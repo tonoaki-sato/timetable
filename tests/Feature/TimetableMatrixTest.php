@@ -4,9 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Lane;
 use App\Models\Staff;
+use App\Models\Task;
+use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -61,14 +62,16 @@ class TimetableMatrixTest extends TestCase
             'display_order' => 10,
         ]);
 
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        $group = TaskGroup::factory()->create([
+            'name' => 'コーン設置',
+            'lane_id' => $masterLane->id,
+        ]);
+
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '中央通りコーン設置',
-            'start_time' => '10:00:00',
-            'end_time' => '11:00:00',
-            'required_people_count' => 2,
-            'is_at_least' => true,
+            'start_at' => '2026-10-17 10:00:00',
+            'end_at' => '2026-10-17 11:00:00',
         ]);
 
         $response = $this->get(route('timetable.index'));
@@ -77,7 +80,7 @@ class TimetableMatrixTest extends TestCase
         $response->assertSee('1日目 本祭運行');
         $response->assertSee('カラーコーン');
         $response->assertSee('中央通りコーン設置');
-        $response->assertSee('【2名以上】');
+        $response->assertDontSee('【2名以上】');
         // 30分刻みスロットと道路・まつり判定
         $response->assertSee('07:00');
         $response->assertSee('10:00');
@@ -179,13 +182,24 @@ class TimetableMatrixTest extends TestCase
             'target_date' => '2026-10-18',
         ]);
 
-        $task1 = TimetableTask::factory()->create([
-            'timetable_id' => $timetable1->id,
+        $master1 = Lane::factory()->create(['name' => 'パレード班']);
+        $master2 = Lane::factory()->create(['name' => '撤収班']);
+        TimetableLane::factory()->create(['timetable_id' => $timetable1->id, 'lane_id' => $master1->id]);
+        TimetableLane::factory()->create(['timetable_id' => $timetable2->id, 'lane_id' => $master2->id]);
+        $group1 = TaskGroup::factory()->create(['lane_id' => $master1->id]);
+        $group2 = TaskGroup::factory()->create(['lane_id' => $master2->id]);
+
+        Task::factory()->create([
+            'task_group_id' => $group1->id,
             'title' => 'パレード誘導',
+            'start_at' => '2026-10-17 09:00:00',
+            'end_at' => '2026-10-17 10:00:00',
         ]);
-        $task2 = TimetableTask::factory()->create([
-            'timetable_id' => $timetable2->id,
+        Task::factory()->create([
+            'task_group_id' => $group2->id,
             'title' => 'パイプ椅子撤収',
+            'start_at' => '2026-10-18 09:00:00',
+            'end_at' => '2026-10-18 10:00:00',
         ]);
 
         $response1 = $this->get(route('timetable.index', ['timetable_id' => $timetable1->id]));
@@ -211,11 +225,15 @@ class TimetableMatrixTest extends TestCase
             'target_date' => now('Asia/Tokyo')->toDateString(),
         ]);
 
-        $task = TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
+        $master = Lane::factory()->create(['name' => 'ゲート警備']);
+        TimetableLane::factory()->create(['timetable_id' => $timetable->id, 'lane_id' => $master->id]);
+        $group = TaskGroup::factory()->create(['lane_id' => $master->id]);
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '重要ゲート封鎖',
             'is_critical' => true,
-            'required_people_count' => 4,
+            'start_at' => now('Asia/Tokyo')->format('Y-m-d').' 09:00:00',
+            'end_at' => now('Asia/Tokyo')->format('Y-m-d').' 10:00:00',
         ]);
 
         // 準備モードのダッシュボード側: 運行計画のゲートウェイとして機能し、個別のタスク詳細は非表示
@@ -264,8 +282,9 @@ class TimetableMatrixTest extends TestCase
             $response->assertSee(route('timetable.index', ['timetable_id' => $activeTimetable->id]));
             $response->assertSee('本祭2日目');
 
-            // タスク・担当班 & 班別配置・応援 & 搬入出管理
-            $response->assertSee('タスク・担当班');
+            // タスク管理 & 担当班編成 & 班別配置・応援 & 搬入出管理
+            $response->assertSee('タスク管理');
+            $response->assertSee('担当班編成');
             $response->assertSee('班別配置・応援');
             $response->assertSee('搬入出管理');
             $response->assertSee(route('timetables.assignments', $activeTimetable));
@@ -448,39 +467,33 @@ class TimetableMatrixTest extends TestCase
             'display_order' => 10,
         ]);
 
+        $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
+
         // 09:00〜10:00 と 09:30〜10:30（時間帯の一部が重なる）および 11:00〜12:00 の2タスク（完全重複）
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '東口コーン設置',
-            'start_time' => '09:00:00',
-            'end_time' => '10:00:00',
-            'required_people_count' => 2,
+            'start_at' => '2026-10-17 09:00:00',
+            'end_at' => '2026-10-17 10:00:00',
         ]);
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '西口コーン設置',
-            'start_time' => '09:30:00',
-            'end_time' => '10:30:00',
-            'required_people_count' => 3,
+            'start_at' => '2026-10-17 09:30:00',
+            'end_at' => '2026-10-17 10:30:00',
         ]);
 
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '南側バリケード確認',
-            'start_time' => '11:00:00',
-            'end_time' => '12:00:00',
-            'required_people_count' => 1,
+            'start_at' => '2026-10-17 11:00:00',
+            'end_at' => '2026-10-17 12:00:00',
         ]);
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '北側バリケード確認',
-            'start_time' => '11:00:00',
-            'end_time' => '12:00:00',
-            'required_people_count' => 1,
+            'start_at' => '2026-10-17 11:00:00',
+            'end_at' => '2026-10-17 12:00:00',
         ]);
 
         $response = $this->get(route('timetable.index', ['timetable_id' => $timetable->id]));
@@ -551,33 +564,35 @@ class TimetableMatrixTest extends TestCase
             'display_order' => 50,
         ]);
 
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $honjinTl->id,
+        $honjinGroup = TaskGroup::factory()->create(['lane_id' => $honjinMaster->id]);
+        $chochinGroup = TaskGroup::factory()->create(['lane_id' => $chochinMaster->id]);
+        $coneGroup = TaskGroup::factory()->create(['lane_id' => $coneMaster->id]);
+        $soloGroup = TaskGroup::factory()->create(['lane_id' => $soloTsMaster->id]);
+        $dateStr = $timetable->target_date->format('Y-m-d');
+
+        Task::factory()->create([
+            'task_group_id' => $honjinGroup->id,
             'title' => '本陣設営',
-            'start_time' => '08:00:00',
-            'end_time' => '09:00:00',
+            'start_at' => "{$dateStr} 08:00:00",
+            'end_at' => "{$dateStr} 09:00:00",
         ]);
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $chochinTl->id,
+        Task::factory()->create([
+            'task_group_id' => $chochinGroup->id,
             'title' => '提灯掲揚',
-            'start_time' => '09:00:00',
-            'end_time' => '10:00:00',
+            'start_at' => "{$dateStr} 09:00:00",
+            'end_at' => "{$dateStr} 10:00:00",
         ]);
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $coneTl->id,
+        Task::factory()->create([
+            'task_group_id' => $coneGroup->id,
             'title' => 'コーン設置',
-            'start_time' => '09:30:00',
-            'end_time' => '10:30:00',
+            'start_at' => "{$dateStr} 09:30:00",
+            'end_at' => "{$dateStr} 10:30:00",
         ]);
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $soloTsTl->id,
+        Task::factory()->create([
+            'task_group_id' => $soloGroup->id,
             'title' => '路面清掃作業',
-            'start_time' => '10:30:00',
-            'end_time' => '11:30:00',
+            'start_at' => "{$dateStr} 10:30:00",
+            'end_at' => "{$dateStr} 11:30:00",
         ]);
 
         // 1. デフォルト（grouped）モード: 2段ヘッダー（本部 colspan=2: 本陣 + 本部（個別時間帯））+ 右端「個別時間帯作業」集約列
@@ -606,5 +621,46 @@ class TimetableMatrixTest extends TestCase
         $expandedRes->assertSee('ちょうちん');
         $expandedRes->assertSee('カラーコーン');
         $expandedRes->assertSee('独立清掃');
+    }
+
+    /**
+     * 当日のタスクに担当班未割当グループや当日編成外の班に属するタスクがある場合、警告バナーが表示されること
+     */
+    public function test_matrix_displays_warning_banner_for_unassigned_or_unscheduled_tasks(): void
+    {
+        $this->actingAs($this->operator);
+
+        $timetable = Timetable::factory()->create([
+            'name' => '未反映警告検証運行日',
+            'target_date' => '2026-10-17',
+            'start_time' => '08:00:00',
+            'end_time' => '12:00:00',
+        ]);
+
+        // 1. 担当班未割当グループのタスク
+        $unassignedGroup = TaskGroup::factory()->unassigned()->create(['name' => '未割当グループ']);
+        Task::factory()->create([
+            'task_group_id' => $unassignedGroup->id,
+            'title' => '未割当作業A',
+            'start_at' => '2026-10-17 09:00:00',
+            'end_at' => '2026-10-17 10:00:00',
+        ]);
+
+        // 2. 当日編成に未追加の担当班に紐づくタスク
+        $unscheduledLane = Lane::factory()->create(['name' => '編成外班']);
+        $unscheduledGroup = TaskGroup::factory()->create(['lane_id' => $unscheduledLane->id, 'name' => '編成外グループ']);
+        Task::factory()->create([
+            'task_group_id' => $unscheduledGroup->id,
+            'title' => '編成外作業B',
+            'start_at' => '2026-10-17 10:00:00',
+            'end_at' => '2026-10-17 11:00:00',
+        ]);
+
+        $response = $this->get(route('timetable.index', ['timetable_id' => $timetable->id]));
+        $response->assertOk();
+        $response->assertSee('id="matrix-unmapped-tasks-warning"', false);
+        $response->assertSee('進行表に未反映のタスクがあります');
+        $response->assertSee('担当班未割当グループのタスク:');
+        $response->assertSee('当日編成に未追加の担当班のタスク:');
     }
 }

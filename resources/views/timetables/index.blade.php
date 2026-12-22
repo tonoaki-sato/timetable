@@ -191,7 +191,7 @@
                                                             <span>🏷️</span>
                                                             <span class="font-medium truncate">担当班</span>
                                                         </a>
-                                                        <a href="{{ route('timetables.tasks.index', $timetable) }}"
+                                                        <a href="{{ route('tasks.index', array_filter(['date' => $timetable->target_date?->toDateString()])) }}"
                                                             class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
                                                             <span>📝</span>
                                                             <span class="font-medium truncate">タスク管理</span>

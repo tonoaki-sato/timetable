@@ -3,10 +3,10 @@
 namespace App\DTOs\Staff;
 
 use App\Models\Staff;
+use App\Models\Task;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableLaneDispatch;
-use App\Models\TimetableTask;
 use Illuminate\Support\Collection;
 
 readonly class MyShiftViewDataDTO
@@ -15,10 +15,11 @@ readonly class MyShiftViewDataDTO
      * @param  Collection<int, MyShiftTimetableOptionDTO>  $timetableOptions
      * @param  Collection<int, TimetableLane>  $affiliatedLanes
      * @param  Collection<int, TimetableLaneDispatch>  $activeDispatches
-     * @param  Collection<int, TimetableTask>  $tasks
-     * @param  Collection<string, Collection<int, TimetableTask>>  $groupedTasks
+     * @param  Collection<int, Task>  $tasks
+     * @param  Collection<string, Collection<int, Task>>  $groupedTasks
      * @param  Collection<int, MyShiftLaneFilterOptionDTO>  $laneFilters
      * @param  Collection<int, TimetableLane>  $ledLanes
+     * @param  array<int, Collection<int, Task>>  $tasksByTimetableLaneId
      */
     public function __construct(
         public Staff $staff,
@@ -34,11 +35,12 @@ readonly class MyShiftViewDataDTO
         public Collection $tasks,
         public Collection $groupedTasks,
         public Collection $laneFilters,
-        public ?TimetableTask $currentTask,
-        public ?TimetableTask $nextTask,
+        public ?Task $currentTask,
+        public ?Task $nextTask,
         public Collection $ledLanes,
         public int $totalTaskCount,
         public int $pendingLeaderRequestCount,
+        public array $tasksByTimetableLaneId = [],
     ) {}
 
     /**
@@ -68,6 +70,7 @@ readonly class MyShiftViewDataDTO
             'ledLanes' => $this->ledLanes,
             'totalTaskCount' => $this->totalTaskCount,
             'pendingLeaderRequestCount' => $this->pendingLeaderRequestCount,
+            'tasksByTimetableLaneId' => $this->tasksByTimetableLaneId,
         ];
     }
 }

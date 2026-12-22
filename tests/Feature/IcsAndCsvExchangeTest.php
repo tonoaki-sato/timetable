@@ -7,9 +7,10 @@ use App\Models\Lane;
 use App\Models\Location;
 use App\Models\Schedule;
 use App\Models\Staff;
+use App\Models\Task;
+use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
 use App\Models\User;
 use App\Models\Vendor;
 use Carbon\Carbon;
@@ -78,18 +79,18 @@ class IcsAndCsvExchangeTest extends TestCase
             $masterLane = Lane::factory()->create(['name' => '受付班']);
             $lane = TimetableLane::factory()->create(['timetable_id' => $timetable->id, 'lane_id' => $masterLane->id]);
             $lane->fixedStaff()->attach($staff->id);
-            TimetableTask::factory()->create([
-                'timetable_id' => $timetable->id,
-                'timetable_lane_id' => $lane->id,
+            $group = TaskGroup::factory()->create(['name' => '受付運営', 'lane_id' => $masterLane->id]);
+            Task::factory()->create([
+                'task_group_id' => $group->id,
                 'title' => '受付設営作業',
-                'start_time' => '08:30:00',
-                'end_time' => '10:00:00',
+                'start_at' => '2026-10-18 08:30:00',
+                'end_at' => '2026-10-18 10:00:00',
             ]);
 
             $shiftRes = $this->get(route('staff.myshift.ics', ['token' => $staff->access_token]));
             $shiftRes->assertStatus(200);
             $shiftContent = (string) $shiftRes->getContent();
-            $this->assertStringContainsString('SUMMARY:[受付班] 受付設営作業', $shiftContent);
+            $this->assertStringContainsString('SUMMARY:[受付班 / 受付運営] 受付設営作業', $shiftContent);
             $this->assertStringContainsString('DTSTART;TZID=Asia/Tokyo:20261018T083000', $shiftContent);
 
             // 無効トークンは404

@@ -132,10 +132,10 @@
             <div class="p-1.5 bg-red-50/60 rounded border border-red-100 flex items-center justify-between text-xs">
                 <div class="min-w-0 flex-1 pr-2">
                     <div class="font-bold text-slate-900 text-[11px] truncate">
-                        [{{ $critTask->timetableLane?->name ?? '班' }}] {{ $critTask->title }}
+                        [{{ $critTask->presenter()->groupNameLabel() }}] {{ $critTask->title }}
                     </div>
                     <div class="text-[10px] text-slate-500 font-mono">
-                        {{ substr($critTask->start_time, 0, 5) }}〜{{ substr($critTask->end_time, 0, 5) }} / 必要: {{ $critTask->presenter()->requiredPeopleLabel() }}
+                        {{ $timetable->target_date ? $critTask->presenter()->timeRangeForDate($timetable->target_date) : $critTask->presenter()->timeRange() }}
                     </div>
                 </div>
                 <span class="text-[9px] px-1.5 py-0.2 rounded font-bold shrink-0 {{ $critTask->presenter()->taskTypeBadgeClass() }}">

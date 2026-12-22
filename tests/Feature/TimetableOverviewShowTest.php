@@ -11,9 +11,10 @@ use App\Models\LaneRequest;
 use App\Models\LogisticsOperation;
 use App\Models\LogisticsOperationItem;
 use App\Models\Staff;
+use App\Models\Task;
+use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -77,13 +78,12 @@ class TimetableOverviewShowTest extends TestCase
         ]);
 
         // クリティカル・最優先タスク
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '通行止め直後の最優先コーン設置',
-            'start_time' => '10:00:00',
-            'end_time' => '10:30:00',
-            'required_people_count' => 2,
+            'start_at' => '2026-10-11 10:00:00',
+            'end_at' => '2026-10-11 10:30:00',
             'is_critical' => true,
         ]);
 

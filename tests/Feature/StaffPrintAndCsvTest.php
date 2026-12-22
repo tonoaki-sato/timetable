@@ -4,9 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Lane;
 use App\Models\Staff;
+use App\Models\Task;
+use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -184,10 +185,13 @@ class StaffPrintAndCsvTest extends TestCase
             'timetable_id' => $timetable->id,
             'lane_id' => $masterLane->id,
         ]);
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
+        $dateStr = $timetable->target_date->format('Y-m-d');
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '交差点A 交通遮断',
+            'start_at' => "{$dateStr} 09:00:00",
+            'end_at' => "{$dateStr} 10:00:00",
         ]);
         $staff = Staff::factory()->create(['name' => '警備 隊長']);
         $lane->fixedStaff()->attach($staff->id);

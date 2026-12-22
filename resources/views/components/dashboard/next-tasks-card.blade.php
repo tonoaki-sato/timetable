@@ -66,14 +66,14 @@
                         </div>
                     </div>
 
-                    <!-- 下段: 場所 & 人員配置/不足アラート -->
+                    <!-- 下段: 場所 & グループ名 -->
                     <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70 text-[11px]">
                         <span class="text-slate-500 truncate">
                             📍 {{ $task->location ?: '現場各所' }}
                         </span>
 
-                        <span class="shrink-0 font-bold px-1.5 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded text-[10px]">
-                            👥 必要 {{ $task->presenter()->requiredPeopleLabel() }}
+                        <span class="shrink-0 font-medium px-1.5 py-0.5 bg-white text-slate-600 border border-slate-200 rounded text-[10px]">
+                            {{ $task->presenter()->groupIconLabel() }} {{ $task->presenter()->groupNameLabel() }}
                         </span>
                     </div>
                 </div>

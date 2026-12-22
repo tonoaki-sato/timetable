@@ -4,9 +4,10 @@ namespace Tests\Feature\Dashboard;
 
 use App\Models\Lane;
 use App\Models\Staff;
+use App\Models\Task;
+use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
 use App\Services\NowTasksService;
 use App\View\Components\Dashboard\NowTasksCard;
 use Carbon\Carbon;
@@ -51,17 +52,17 @@ class NowTasksCardTest extends TestCase
         $masterLane = Lane::factory()->create([
             'name' => 'カラーコーン',
         ]);
-        $lane = TimetableLane::factory()->create([
+        TimetableLane::factory()->create([
             'timetable_id' => $timetable->id,
             'lane_id' => $masterLane->id,
         ]);
+        $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
 
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '06時終了の早朝準備タスク',
-            'start_time' => '06:00:00',
-            'end_time' => '06:15:00',
+            'start_at' => '2026-10-11 06:00:00',
+            'end_at' => '2026-10-11 06:15:00',
         ]);
 
         $html = $this->renderCard();
@@ -86,22 +87,23 @@ class NowTasksCardTest extends TestCase
             'name' => 'カラーコーン',
             'icon' => '🔺',
         ]);
-        $lane = TimetableLane::factory()->create([
+        TimetableLane::factory()->create([
             'timetable_id' => $timetable->id,
             'lane_id' => $masterLane->id,
             'lead_staff_id' => $leader->id,
         ]);
+        $group = TaskGroup::factory()->create([
+            'name' => 'コーン設置',
+            'lane_id' => $masterLane->id,
+        ]);
 
-        $task = TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        $task = Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '支道接続点カラーコーン本設置',
             'location' => '税務署前交差点',
             'content' => '通行止め開始後速やかにコーンを設置',
-            'start_time' => '10:00:00',
-            'end_time' => '11:00:00',
-            'required_people_count' => 3,
-            'is_at_least' => false,
+            'start_at' => '2026-10-11 10:00:00',
+            'end_at' => '2026-10-11 11:00:00',
             'is_critical' => true,
         ]);
 
@@ -111,7 +113,8 @@ class NowTasksCardTest extends TestCase
         $this->assertStringContainsString('支道接続点カラーコーン本設置', $html);
         $this->assertStringContainsString('カラーコーン', $html);
         $this->assertStringContainsString('カラーコーン (漆原 功)', $html);
-        $this->assertStringContainsString('👥 必要 3名', $html);
+        $this->assertStringContainsString('コーン設置', $html);
+        $this->assertStringNotContainsString('👥 必要', $html);
         $this->assertStringContainsString('最優先設置', $html);
         $this->assertStringContainsString('税務署前交差点', $html);
         $this->assertStringContainsString('data-task-id="'.$task->id.'"', $html);

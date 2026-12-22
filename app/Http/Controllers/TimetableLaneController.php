@@ -43,6 +43,7 @@ class TimetableLaneController extends Controller
         $availableMasterLanes = $this->timetableLaneService->getAvailableMasterLanes($timetable);
         $parentCandidates = $this->timetableLaneService->getParentCandidates($timetable);
         $activeStaff = $this->timetableLaneService->getActiveStaffOrderedByAffiliation();
+        $dayTasksByLaneId = $this->timetableLaneService->getDayTasksByLaneId($timetable);
 
         return view('timetable_lanes.index', [
             'timetable' => $timetable,
@@ -50,6 +51,7 @@ class TimetableLaneController extends Controller
             'availableMasterLanes' => $availableMasterLanes,
             'parentCandidates' => $parentCandidates,
             'activeStaff' => $activeStaff,
+            'dayTasksByLaneId' => $dayTasksByLaneId,
         ]);
     }
 
@@ -156,7 +158,7 @@ class TimetableLaneController extends Controller
     }
 
     /**
-     * 運行日別担当班編成の解除・削除（タスク移行・カスケード削除対応）
+     * 運行日別担当班編成の解除・削除（タスクは独立管理のため影響しない）
      */
     public function destroy(
         DestroyTimetableLaneRequest $request,
@@ -165,22 +167,16 @@ class TimetableLaneController extends Controller
     ): JsonResponse|RedirectResponse {
         $this->authorize('delete', $timetableLane);
 
-        $migrateToId = $request->filled('migrate_to_timetable_lane_id')
-            ? (int) $request->validated('migrate_to_timetable_lane_id')
-            : null;
         $result = $this->timetableLaneService->deleteTimetableLaneWithStrategy(
             timetable: $timetable,
             timetableLane: $timetableLane,
-            migrateToTimetableLaneId: $migrateToId,
-            cascadeDeleteTasks: $request->boolean('cascade_delete_tasks'),
         );
 
-        if (in_array($result['status'], ['invalid_target', 'blocked', 'blocked_has_children'], true)) {
+        if ($result['status'] === 'blocked_has_children') {
             if ($request->wantsJson()) {
                 return response()->json([
                     'success' => false,
                     'message' => $result['message'],
-                    'task_count' => $result['task_count'],
                 ], 422);
             }
 

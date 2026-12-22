@@ -23,7 +23,6 @@ class TimetableLaneTaskCloner
         $sourceLanesById = [];
         $sourceLanes = $this->cloneRepository->getLanesWithFixedStaff($source->id);
 
-        // 1パス目: parent_timetable_lane_id = null で全編成を作成し、旧ID→新IDの対応表を確立
         foreach ($sourceLanes as $sourceLane) {
             $fixedStaffIds = $copyLaneStaff && $sourceLane->fixedStaff->isNotEmpty()
                 ? $sourceLane->fixedStaff->pluck('id')->all()
@@ -43,7 +42,6 @@ class TimetableLaneTaskCloner
             $sourceLanesById[$sourceLane->id] = $sourceLane;
         }
 
-        // 2パス目: 防御的整合性ガードをすべて満たす場合のみ親班IDを新IDへ解決・反映
         foreach ($sourceLanes as $sourceLane) {
             if ($sourceLane->parent_timetable_lane_id === null) {
                 continue;
@@ -67,7 +65,7 @@ class TimetableLaneTaskCloner
     }
 
     /**
-     * 作業タスクを複製し、作成件数を返却
+     * 複製元運行日の対象日に重なるタスクを、日数差オフセット加算で同一タスクグループ配下へ複製
      *
      * @param  array<int, int>  $laneIdMap
      */
@@ -76,27 +74,46 @@ class TimetableLaneTaskCloner
         Timetable $newTimetable,
         array $laneIdMap,
     ): int {
+        if (! $source->target_date || ! $newTimetable->target_date) {
+            return 0;
+        }
+
+        $sourceMasterLaneIds = $this->cloneRepository->getLanesWithFixedStaff($source->id)
+            ->filter(fn ($tl): bool => isset($laneIdMap[$tl->id]))
+            ->pluck('lane_id')
+            ->unique()
+            ->map(fn ($id): int => (int) $id)
+            ->values()
+            ->all();
+
+        if ($sourceMasterLaneIds === []) {
+            return 0;
+        }
+
+        $dayOffset = (int) $source->target_date->copy()->startOfDay()->diffInDays(
+            $newTimetable->target_date->copy()->startOfDay(),
+            false
+        );
+
+        $sourceTasks = $this->cloneRepository->getTasksForDateAndLaneIds(
+            $source->target_date,
+            $sourceMasterLaneIds
+        );
+
         $tasksCount = 0;
-
-        $sourceTasks = $this->cloneRepository->getTasks($source->id);
-
         foreach ($sourceTasks as $sourceTask) {
-            $newLaneId = $sourceTask->timetable_lane_id ? ($laneIdMap[$sourceTask->timetable_lane_id] ?? null) : null;
-            if (! $newLaneId) {
+            if (! $sourceTask->start_at || ! $sourceTask->end_at) {
                 continue;
             }
 
-            $this->cloneRepository->createTimetableTask([
-                'timetable_id' => $newTimetable->id,
-                'timetable_lane_id' => $newLaneId,
+            $this->cloneRepository->createTask([
+                'task_group_id' => $sourceTask->task_group_id,
                 'task_type' => $sourceTask->task_type_enum->value,
                 'title' => $sourceTask->title,
                 'content' => $sourceTask->content,
                 'location' => $sourceTask->location,
-                'start_time' => $sourceTask->start_time,
-                'end_time' => $sourceTask->end_time,
-                'required_people_count' => $sourceTask->required_people_count,
-                'is_at_least' => $sourceTask->is_at_least,
+                'start_at' => $sourceTask->start_at->copy()->addDays($dayOffset),
+                'end_at' => $sourceTask->end_at->copy()->addDays($dayOffset),
                 'is_critical' => $sourceTask->is_critical,
             ]);
             $tasksCount++;

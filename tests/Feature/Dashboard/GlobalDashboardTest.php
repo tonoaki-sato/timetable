@@ -7,9 +7,10 @@ use App\Models\Lane;
 use App\Models\Location;
 use App\Models\Schedule;
 use App\Models\Staff;
+use App\Models\Task;
+use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -64,13 +65,13 @@ class GlobalDashboardTest extends TestCase
         ]);
 
         $masterLane = Lane::factory()->create(['name' => 'カラーコーン']);
-        $lane = TimetableLane::factory()->create(['timetable_id' => $timetable->id, 'lane_id' => $masterLane->id]);
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        TimetableLane::factory()->create(['timetable_id' => $timetable->id, 'lane_id' => $masterLane->id]);
+        $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '通行止めコーン一斉設置作業',
-            'start_time' => '10:00:00',
-            'end_time' => '11:00:00',
+            'start_at' => '2026-10-11 10:00:00',
+            'end_at' => '2026-10-11 11:00:00',
         ]);
 
         $response = $this->actingAs($this->admin)

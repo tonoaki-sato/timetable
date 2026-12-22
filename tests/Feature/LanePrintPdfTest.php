@@ -6,9 +6,10 @@ use App\Actions\Lane\DownloadLanesPdfAction;
 use App\Enums\LaneType;
 use App\Models\Lane;
 use App\Models\Staff;
+use App\Models\Task;
+use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
 use App\Models\User;
 use App\Services\PdfService;
 use Dompdf\Frame;
@@ -131,10 +132,12 @@ class LanePrintPdfTest extends TestCase
             'display_order' => 20,
         ]);
 
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane1->id,
+        $group1 = TaskGroup::factory()->create(['lane_id' => $master1->id]);
+        Task::factory()->create([
+            'task_group_id' => $group1->id,
             'title' => '朝礼準備',
+            'start_at' => '2027-10-16 09:00:00',
+            'end_at' => '2027-10-16 10:00:00',
         ]);
 
         /** @var DownloadLanesPdfAction $action */
@@ -332,10 +335,13 @@ class LanePrintPdfTest extends TestCase
             'lead_staff_id' => $leadStaff->id,
         ]);
         $lane->fixedStaff()->attach([$leadStaff->id, $fixedStaff->id]);
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        $group = TaskGroup::factory()->create(['lane_id' => $master->id]);
+        $dateStr = $timetable->target_date->format('Y-m-d');
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '会場見回り',
+            'start_at' => "{$dateStr} 09:00:00",
+            'end_at' => "{$dateStr} 10:00:00",
         ]);
 
         $response = $this->actingAs($this->operator)

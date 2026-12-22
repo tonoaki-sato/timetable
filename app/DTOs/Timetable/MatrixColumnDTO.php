@@ -2,8 +2,8 @@
 
 namespace App\DTOs\Timetable;
 
+use App\Models\Task;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
 
 /**
  * 進行表マトリックス（Web / PDF共通）の1列分の構造・表示定義を保持するDTO
@@ -46,8 +46,8 @@ readonly class MatrixColumnDTO
     /**
      * タスクカード上部に元の役割バッジを表示すべきか判定
      */
-    public function showsLaneBadgeOnTask(TimetableTask $task): bool
+    public function showsLaneBadgeOnTask(Task $task): bool
     {
-        return $this->isAggregateColumn() && $task->timetableLane !== null;
+        return $this->isAggregateColumn() && $task->taskGroup?->lane !== null;
     }
 }

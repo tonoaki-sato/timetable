@@ -135,16 +135,6 @@ class TimetableLane extends Model
     }
 
     /**
-     * 所属作業タスク一覧とのリレーション
-     *
-     * @return HasMany<TimetableTask, $this>
-     */
-    public function tasks(): HasMany
-    {
-        return $this->hasMany(TimetableTask::class, 'timetable_lane_id')->orderBy('start_time', 'asc');
-    }
-
-    /**
      * 他班から当班への一時応援派遣一覧とのリレーション
      *
      * @return HasMany<TimetableLaneDispatch, $this>

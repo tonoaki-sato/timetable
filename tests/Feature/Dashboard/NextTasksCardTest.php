@@ -4,9 +4,10 @@ namespace Tests\Feature\Dashboard;
 
 use App\Models\Lane;
 use App\Models\Staff;
+use App\Models\Task;
+use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
 use App\Services\NextTasksService;
 use App\View\Components\Dashboard\NextTasksCard;
 use Carbon\Carbon;
@@ -47,16 +48,13 @@ class NextTasksCardTest extends TestCase
         $timetable = Timetable::factory()->create([
             'target_date' => '2026-10-11',
         ]);
-        $lane = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
-        ]);
+        $group = TaskGroup::factory()->create();
 
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '終了済の朝礼タスク',
-            'start_time' => '07:00:00',
-            'end_time' => '07:30:00',
+            'start_at' => '2026-10-11 07:00:00',
+            'end_at' => '2026-10-11 07:30:00',
         ]);
 
         $html = $this->renderCard();
@@ -78,33 +76,31 @@ class NextTasksCardTest extends TestCase
             'name' => '衛生',
             'icon' => '🚻',
         ]);
-        $lane = TimetableLane::factory()->create([
+        TimetableLane::factory()->create([
             'timetable_id' => $timetable->id,
             'lane_id' => $masterLane->id,
             'lead_staff_id' => $leader->id,
         ]);
+        $group = TaskGroup::factory()->create([
+            'name' => '衛生巡回',
+            'lane_id' => $masterLane->id,
+        ]);
 
-        $task = TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '北川製粉所横ゴミステーション巡回回収',
             'location' => '北川製粉所横',
-            'start_time' => '11:00:00',
-            'end_time' => '12:00:00',
-            'required_people_count' => 4,
-            'is_at_least' => true,
+            'start_at' => '2026-10-11 11:00:00',
+            'end_at' => '2026-10-11 12:00:00',
             'is_critical' => true,
         ]);
 
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '午後開始の巡回タスク',
             'location' => '宿場通り中央',
-            'start_time' => '12:00:00',
-            'end_time' => '13:00:00',
-            'required_people_count' => 2,
-            'is_at_least' => false,
+            'start_at' => '2026-10-11 12:00:00',
+            'end_at' => '2026-10-11 13:00:00',
             'is_critical' => false,
         ]);
 
@@ -113,14 +109,15 @@ class NextTasksCardTest extends TestCase
         $this->assertStringContainsString('(直近11:00開始)', $html);
         $this->assertStringContainsString('あと 35分後 開始', $html);
         $this->assertStringContainsString('あと 1時間35分後 開始', $html);
-        $this->assertStringContainsString('11:00 - 12:00', $html);
-        $this->assertStringContainsString('12:00 - 13:00', $html);
+        $this->assertStringContainsString('11:00〜12:00', $html);
+        $this->assertStringContainsString('12:00〜13:00', $html);
         $this->assertStringContainsString('🚻 衛生 (有エ 喜一郎)', $html);
         $this->assertStringContainsString('🚨 最優先', $html);
         $this->assertStringNotContainsString('要確認・立会', $html);
         $this->assertStringContainsString('北川製粉所横ゴミステーション巡回回収', $html);
         $this->assertStringContainsString('午後開始の巡回タスク', $html);
         $this->assertStringContainsString('📍 北川製粉所横', $html);
-        $this->assertStringContainsString('👥 必要 4名以上', $html);
+        $this->assertStringContainsString('衛生巡回', $html);
+        $this->assertStringNotContainsString('👥 必要', $html);
     }
 }

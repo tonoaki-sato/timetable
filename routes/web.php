@@ -44,12 +44,13 @@ use App\Http\Controllers\StaffCsvController;
 use App\Http\Controllers\StaffJoinController;
 use App\Http\Controllers\StaffPrintController;
 use App\Http\Controllers\StaffShiftController;
+use App\Http\Controllers\TaskController;
+use App\Http\Controllers\TaskGroupController;
 use App\Http\Controllers\TimetableAssignmentWorkspaceController;
 use App\Http\Controllers\TimetableController;
 use App\Http\Controllers\TimetableLaneController;
 use App\Http\Controllers\TimetableMatrixController;
 use App\Http\Controllers\TimetablePrintController;
-use App\Http\Controllers\TimetableTaskController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VendorController;
 use App\Http\Controllers\VendorCsvController;
@@ -142,7 +143,6 @@ Route::middleware('auth')->group(function () {
     Route::get('timetables/{timetable}/print-roll-call', [TimetablePrintController::class, 'printRollCall'])->name('timetables.print-roll-call');
     Route::get('timetables/{timetable}/lanes/{timetableLane}/print-roll-call', [TimetablePrintController::class, 'printLaneRollCall'])->name('timetables.lanes.print-roll-call');
     Route::get('timetables/{timetable}/print-matrix', [TimetablePrintController::class, 'printMatrix'])->name('timetables.print-matrix');
-    Route::get('timetables/{timetable}/tasks', [TimetableTaskController::class, 'indexByTimetable'])->name('timetables.tasks.index');
     Route::resource('timetables', TimetableController::class)->except(['create', 'edit']);
 
     // 担当班マスター管理 (Lane Master)
@@ -162,11 +162,13 @@ Route::middleware('auth')->group(function () {
     });
     Route::patch('lane-requests/{laneRequest}/status', [LaneRequestController::class, 'updateStatus'])->name('lane-requests.update-status');
 
-    // 作業タスクリソースルート（モーダルによる登録・更新対応）
-    Route::post('timetable-tasks/common', [TimetableTaskController::class, 'storeCommon'])->name('timetable-tasks.common.store');
-    Route::resource('timetable-tasks', TimetableTaskController::class)
-        ->parameters(['timetable-tasks' => 'task'])
-        ->only(['index', 'store', 'update', 'destroy']);
+    // タスクグループ＆作業タスクリソースルート（運行日非依存・日時ベース管理）
+    Route::post('task-groups/reorder', [TaskGroupController::class, 'reorder'])->name('task-groups.reorder');
+    Route::patch('task-groups/{taskGroup}/assign-lane', [TaskGroupController::class, 'assignLane'])->name('task-groups.assign-lane');
+    Route::resource('task-groups', TaskGroupController::class)->only(['store', 'update', 'destroy']);
+
+    Route::post('tasks/common', [TaskController::class, 'storeCommon'])->name('tasks.common.store');
+    Route::resource('tasks', TaskController::class)->only(['index', 'store', 'update', 'destroy']);
 
     // 自身のプロフィールへのショートカット
     Route::get('/profile', [UserController::class, 'profile'])->name('profile');

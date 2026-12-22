@@ -8,10 +8,11 @@ use App\Models\GozaDayCheckin;
 use App\Models\GozaIncident;
 use App\Models\LogisticsOperation;
 use App\Models\SiteMapPlacement;
+use App\Models\Task;
 use App\Models\Timetable;
-use App\Models\TimetableTask;
 use App\Repositories\Contracts\LaneRequestRepositoryInterface;
 use App\Repositories\Contracts\LogisticsOperationRepositoryInterface;
+use App\Repositories\Contracts\TaskRepositoryInterface;
 use App\Repositories\Contracts\TimetableLaneDispatchRepositoryInterface;
 use Carbon\Carbon;
 
@@ -23,14 +24,18 @@ class TimetableOverviewService
 
     protected TimetableLaneDispatchRepositoryInterface $dispatchRepository;
 
+    protected TaskRepositoryInterface $taskRepository;
+
     public function __construct(
         ?LaneRequestRepositoryInterface $laneRequestRepository = null,
         ?LogisticsOperationRepositoryInterface $logisticsOperationRepository = null,
         ?TimetableLaneDispatchRepositoryInterface $dispatchRepository = null,
+        ?TaskRepositoryInterface $taskRepository = null,
     ) {
         $this->laneRequestRepository = $laneRequestRepository ?? app(LaneRequestRepositoryInterface::class);
         $this->logisticsOperationRepository = $logisticsOperationRepository ?? app(LogisticsOperationRepositoryInterface::class);
         $this->dispatchRepository = $dispatchRepository ?? app(TimetableLaneDispatchRepositoryInterface::class);
+        $this->taskRepository = $taskRepository ?? app(TaskRepositoryInterface::class);
     }
 
     /**
@@ -65,14 +70,15 @@ class TimetableOverviewService
         $weekdayLabel = $timetable->target_date ? $weekdayNames[$timetable->target_date->dayOfWeek] : '';
         $isWeekend = in_array($timetable->target_date?->dayOfWeek, [0, 6], true);
 
-        // 2. 作業タスク計画集計
-        $tasks = $timetable->tasks;
+        // 2. 作業タスク計画集計（対象日ベース・疎結合）
+        $tasks = $timetable->target_date !== null
+            ? $this->taskRepository->getOverlappingDate($timetable->target_date)
+            : collect();
         $totalTasks = $tasks->count();
-        $spotTasksCount = $tasks->filter(fn (TimetableTask $t): bool => $t->isSpot())->count();
+        $spotTasksCount = $tasks->filter(fn (Task $t): bool => $t->isSpot())->count();
         $routineTasksCount = $totalTasks - $spotTasksCount;
-        $totalRequiredPeople = (int) $tasks->sum('required_people_count');
 
-        $criticalTasksCollection = $tasks->filter(fn ($t): bool => (bool) $t->is_critical)->values();
+        $criticalTasksCollection = $tasks->filter(fn (Task $t): bool => (bool) $t->is_critical)->values();
         $criticalTasksCount = $criticalTasksCollection->count();
 
         // 3. 担当班編成・一時応援派遣集計
@@ -156,7 +162,6 @@ class TimetableOverviewService
             totalTasks: $totalTasks,
             spotTasksCount: $spotTasksCount,
             routineTasksCount: $routineTasksCount,
-            totalRequiredPeople: $totalRequiredPeople,
             criticalTasksCount: $criticalTasksCount,
             criticalTasks: $criticalTasksCollection->all(),
             lanesCount: $lanesCount,

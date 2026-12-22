@@ -22,9 +22,10 @@ use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Staff;
+use App\Models\Task;
+use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
 use App\Models\User;
 use App\Repositories\Contracts\AreaRepositoryInterface;
 use App\Repositories\Contracts\LocationRepositoryInterface;
@@ -75,7 +76,13 @@ class Phase1PerformanceOptimizationTest extends TestCase
     {
         $timetable = Timetable::factory()->active()->create();
         $lane = TimetableLane::factory()->create(['timetable_id' => $timetable->id]);
-        TimetableTask::factory()->create(['timetable_id' => $timetable->id, 'timetable_lane_id' => $lane->id]);
+        $group = TaskGroup::factory()->create(['lane_id' => $lane->lane_id]);
+        $dateStr = $timetable->target_date->format('Y-m-d');
+        Task::factory()->create([
+            'task_group_id' => $group->id,
+            'start_at' => "{$dateStr} 09:00:00",
+            'end_at' => "{$dateStr} 10:00:00",
+        ]);
         $locationType = LocationType::create([
             'name' => 'test_type',
             'label' => 'テスト拠点種別',
@@ -99,9 +106,7 @@ class Phase1PerformanceOptimizationTest extends TestCase
         $this->assertStringNotContainsString('(1)', $html);
         $this->assertStringNotContainsString('配置表PDF', $html);
         $this->assertFalse($freshTimetable->relationLoaded('timetableLanes'));
-        $this->assertFalse($freshTimetable->relationLoaded('tasks'));
         $this->assertArrayNotHasKey('timetable_lanes_count', $freshTimetable->getAttributes());
-        $this->assertArrayNotHasKey('tasks_count', $freshTimetable->getAttributes());
     }
 
     public function test_dashboard_realtime_runs_lightweight_queries_and_matches_overview(): void
@@ -257,7 +262,12 @@ class Phase1PerformanceOptimizationTest extends TestCase
         // CloneTimetableAction のバルクインサートがJSONメタデータ含め正確に複製すること
         $user = User::factory()->create(['role' => 'admin', 'is_active' => true]);
         $staff = Staff::factory()->create();
-        TimetableTask::factory()->create(['timetable_id' => $timetable->id, 'timetable_lane_id' => $lane1->id]);
+        $group = TaskGroup::factory()->create(['lane_id' => $lane1->lane_id]);
+        Task::factory()->create([
+            'task_group_id' => $group->id,
+            'start_at' => '2026-10-17 09:00:00',
+            'end_at' => '2026-10-17 10:00:00',
+        ]);
         $lane1->fixedStaff()->attach($staff->id);
         $locType = LocationType::create([
             'name' => 'clone_loc',

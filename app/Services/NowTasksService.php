@@ -3,83 +3,92 @@
 namespace App\Services;
 
 use App\DTOs\NowTasksContext;
+use App\Models\Task;
 use App\Models\Timetable;
-use App\Models\TimetableTask;
+use App\Repositories\Contracts\TaskRepositoryInterface;
 use Carbon\Carbon;
 
 class NowTasksService
 {
+    public function __construct(
+        protected ?TaskRepositoryInterface $taskRepository = null,
+    ) {
+        $this->taskRepository ??= app(TaskRepositoryInterface::class);
+    }
+
     /**
-     * 現在（または指定日時）の進行中タスク状況を時刻ベースで一括取得
+     * 現在（または指定日時）の進行中タスク状況を日時ベースで一括取得
      */
     public function getCurrentContext(?Carbon $now = null): NowTasksContext
     {
         $now = $now ?? Carbon::now('Asia/Tokyo');
         $todayStr = $now->toDateString();
-        $currentTime = $now->format('H:i:s');
         $currentTimeLabel = $now->format('H:i');
 
-        $timetable = Timetable::with([
-            'tasks.timetableLane.lane',
-            'tasks.timetableLane.leadStaff',
-        ])
+        $timetable = Timetable::query()
+            ->with(['timetableLanes.lane', 'timetableLanes.leadStaff'])
             ->whereDate('target_date', $todayStr)
             ->orderBy('id')
             ->first();
 
-        if ($timetable === null) {
+        $ongoingTasks = $this->taskRepository->getOngoingAt($now);
+
+        if ($timetable === null && $ongoingTasks->isEmpty()) {
             return new NowTasksContext(
                 isMainEventDay: false,
                 activeTimetable: null,
                 tasks: collect(),
                 currentTimeLabel: $currentTimeLabel,
-                actionUrl: route('timetables.index'),
+                actionUrl: route('tasks.index', ['date' => $todayStr]),
             );
         }
 
-        $nowTasks = $timetable->tasks
-            ->filter(function (TimetableTask $task) use ($currentTime): bool {
-                $start = (string) $task->start_time;
-                $end = (string) $task->end_time;
+        // 当日の編成情報があれば班長表示用に紐づけマップを作成
+        $laneLeadMap = [];
+        if ($timetable !== null) {
+            foreach ($timetable->timetableLanes as $tl) {
+                $laneLeadMap[(int) $tl->lane_id] = $tl;
+            }
+        }
 
-                if ($start === '' || $end === '') {
-                    return false;
-                }
-
-                if ($start === $end) {
-                    return $start <= $currentTime && $currentTime <= $end;
-                }
-
-                return $start <= $currentTime && $currentTime < $end;
-            })
-            ->sort(function (TimetableTask $a, TimetableTask $b): int {
+        $nowTasks = $ongoingTasks
+            ->sort(function (Task $a, Task $b): int {
                 if ($a->is_critical !== $b->is_critical) {
                     return $b->is_critical <=> $a->is_critical;
                 }
 
-                // 同時優先度内ではスポットタスクを定常タスクより上位に表示
                 if ($a->isSpot() !== $b->isSpot()) {
                     return $b->isSpot() <=> $a->isSpot();
                 }
 
-                if ($a->start_time !== $b->start_time) {
-                    return $a->start_time <=> $b->start_time;
+                $startCmp = ($a->start_at?->getTimestamp() ?? 0) <=> ($b->start_at?->getTimestamp() ?? 0);
+                if ($startCmp !== 0) {
+                    return $startCmp;
                 }
 
-                if ($a->end_time !== $b->end_time) {
-                    return $a->end_time <=> $b->end_time;
+                $endCmp = ($a->end_at?->getTimestamp() ?? 0) <=> ($b->end_at?->getTimestamp() ?? 0);
+                if ($endCmp !== 0) {
+                    return $endCmp;
                 }
 
                 return $a->id <=> $b->id;
             })
+            ->each(function (Task $task) use ($laneLeadMap): void {
+                $laneId = $task->taskGroup?->lane_id;
+                if ($laneId !== null && isset($laneLeadMap[(int) $laneId])) {
+                    $task->setAttribute('context_timetable_lane', $laneLeadMap[(int) $laneId]);
+                }
+            })
             ->values();
 
         return new NowTasksContext(
-            isMainEventDay: true,
+            isMainEventDay: $timetable !== null,
             activeTimetable: $timetable,
             tasks: $nowTasks,
             currentTimeLabel: $currentTimeLabel,
-            actionUrl: route('timetable.index', ['timetable_id' => $timetable->id]),
+            actionUrl: $timetable !== null
+                ? route('timetable.index', ['timetable_id' => $timetable->id])
+                : route('tasks.index', ['date' => $todayStr]),
         );
     }
 }

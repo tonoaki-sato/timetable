@@ -1,18 +1,17 @@
-@php
-    $matrixPeopleLabel = $task->presenter()->matrixPeopleLabel();
-@endphp
 <div class="task-card">
-    @if(!empty($showLaneBadge) && $task->timetableLane)
-        <div class="task-source-lane-badge">【{{ $task->timetableLane->name }}】</div>
+    @if(!empty($showLaneBadge) && $task->taskGroup?->lane)
+        <div class="task-source-lane-badge">【{{ $task->taskGroup->lane->name }}】</div>
+    @elseif($task->taskGroup && $task->taskGroup->lane && $task->taskGroup->name !== $task->taskGroup->lane->name)
+        <div class="task-source-lane-badge">［{{ $task->taskGroup->name }}］</div>
     @endif
 
     @if($isParallel)
-        <div class="task-time-badge">{{ substr($task->start_time, 0, 5) }}〜{{ substr($task->end_time, 0, 5) }}</div>
+        <div class="task-time-badge">{{ isset($timetable) && $timetable->target_date ? $task->presenter()->timeRangeForDate($timetable->target_date) : $task->presenter()->timeRange() }}</div>
     @endif
 
-    <!-- タイトル ＋ 種別 ＋ 人員規模 -->
+    <!-- タイトル ＋ 種別 -->
     <div class="task-header">
-        <span class="task-title">[{{ $task->presenter()->taskTypeShortLabel() }}] {{ $task->title }}</span>@if($matrixPeopleLabel)<span class="task-people">{{ $matrixPeopleLabel }}</span>@endif
+        <span class="task-title">[{{ $task->presenter()->taskTypeShortLabel() }}] {{ $task->title }}</span>
     </div>
 
     <!-- 作業内容（箇条書き等） -->

@@ -88,6 +88,7 @@ class NavigationPresenter
     {
         return $this->isMatrixGroupActive()
             || $this->isTasksGroupActive()
+            || $this->isLanesGroupActive()
             || $this->isAssignmentsGroupActive()
             || $this->isLogisticsGroupActive()
             || request()->routeIs('lane-requests.*');
@@ -101,9 +102,13 @@ class NavigationPresenter
 
     public function isTasksGroupActive(): bool
     {
-        return request()->routeIs('timetables.tasks.*')
-            || request()->routeIs('timetable-tasks.*')
-            || request()->routeIs('timetables.lanes.*')
+        return request()->routeIs('tasks.*')
+            || request()->routeIs('task-groups.*');
+    }
+
+    public function isLanesGroupActive(): bool
+    {
+        return request()->routeIs('timetables.lanes.*')
             || request()->routeIs('timetable-lanes.*');
     }
 

@@ -79,11 +79,10 @@ class TimetableLaneRepository implements TimetableLaneRepositoryInterface
                 'childTimetableLanes.leadStaff',
                 'leadStaff',
                 'fixedStaff',
-                'tasks',
                 'laneRequests.requestedByStaff',
                 'activeIncomingDispatches.staff',
             ])
-            ->withCount(['tasks', 'childTimetableLanes'])
+            ->withCount(['childTimetableLanes'])
             ->ordered()
             ->get();
     }
@@ -169,14 +168,11 @@ class TimetableLaneRepository implements TimetableLaneRepositoryInterface
                 'childTimetableLanes.leadStaff',
                 'leadStaff',
                 'fixedStaff',
-                'tasks' => function ($query): void {
-                    $query->orderBy('start_time', 'asc');
-                },
                 'laneRequests' => function ($query): void {
                     $query->with(['requestedByStaff'])->orderByDesc('id');
                 },
             ])
-            ->withCount(['tasks', 'childTimetableLanes'])
+            ->withCount(['childTimetableLanes'])
             ->where('id', $timetableLaneId)
             ->first();
 

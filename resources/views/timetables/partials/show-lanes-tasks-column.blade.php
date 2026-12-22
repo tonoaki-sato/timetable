@@ -61,7 +61,7 @@
                 <span>📋</span>
                 <span>作業タスク・班別配置サマリー</span>
             </h3>
-            <a href="{{ route('timetables.tasks.index', $timetable) }}"
+            <a href="{{ route('tasks.index', array_filter(['date' => $timetable->target_date?->toDateString()])) }}"
                 class="px-2 py-0.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-[11px] font-bold transition flex items-center space-x-0.5 shadow-2xs">
                 <span>タスク管理へ</span>
                 <span>→</span>
@@ -78,10 +78,10 @@
             </div>
 
             <div class="p-2 bg-slate-50 rounded-lg border border-slate-100">
-                <span class="text-[10px] font-bold text-slate-500 block">延べ必要人員</span>
+                <span class="text-[10px] font-bold text-slate-500 block">最優先タスク</span>
                 <div class="flex items-baseline space-x-1">
-                    <strong class="text-base font-bold font-mono text-slate-800">{{ $overview->totalRequiredPeople }}</strong>
-                    <span class="text-[10px] text-slate-500">人</span>
+                    <strong class="text-base font-bold font-mono {{ $overview->criticalTasksCount > 0 ? 'text-rose-700' : 'text-slate-800' }}">{{ $overview->criticalTasksCount }}</strong>
+                    <span class="text-[10px] text-slate-500">件</span>
                 </div>
             </div>
 

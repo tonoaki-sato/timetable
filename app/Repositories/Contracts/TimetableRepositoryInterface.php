@@ -64,7 +64,7 @@ interface TimetableRepositoryInterface
     public function findForDatePrioritizingActive(string $dateStr): ?Timetable;
 
     /**
-     * IDによる取得（担当班・タスク付き）
+     * IDによる取得（担当班付き）
      */
     public function findWithDetails(int $id): ?Timetable;
 
@@ -101,11 +101,6 @@ interface TimetableRepositoryInterface
      * 人員アサイン専用ワークスペース用のリレーションをロード
      */
     public function loadForAssignmentWorkspace(Timetable $timetable): Timetable;
-
-    /**
-     * 作業タスク管理画面用のリレーションをロード
-     */
-    public function loadForTasksIndex(Timetable $timetable): Timetable;
 
     /**
      * 複製元タイムテーブルを関連件数付きで取得

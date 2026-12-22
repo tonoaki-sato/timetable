@@ -48,7 +48,6 @@ class TimetableContextBar extends Component
                 'time_slot_mode' => request()->query('time_slot_mode') === 'expanded' ? 'expanded' : null,
             ])),
             'lanes' => route('timetables.lanes.index', $target),
-            'tasks' => route('timetables.tasks.index', $target),
             'assignments' => route('timetables.assignments', array_filter([
                 'timetable' => $target,
                 'tab' => is_string(request()->query('tab')) ? request()->query('tab') : null,
@@ -64,7 +63,7 @@ class TimetableContextBar extends Component
     {
         return match (true) {
             in_array($this->active, ['matrix', 'show'], true) => 'matrix',
-            in_array($this->active, ['lanes', 'tasks'], true) => 'tasks',
+            $this->active === 'lanes' => 'lanes',
             $this->active === 'assignments' => 'assignments',
             default => 'matrix',
         };
@@ -86,9 +85,9 @@ class TimetableContextBar extends Component
                 ['key' => 'matrix', 'label' => '当日進行表', 'icon' => '⏱️', 'url' => route('timetable.index', ['timetable_id' => $this->timetable->id])],
                 ['key' => 'show', 'label' => '運行概要・帳票ハブ', 'icon' => '🎛️', 'url' => route('timetables.show', $this->timetable)],
             ],
-            'tasks' => [
+            'lanes' => [
                 ['key' => 'lanes', 'label' => '担当班編成', 'icon' => '🏷️', 'url' => route('timetables.lanes.index', $this->timetable)],
-                ['key' => 'tasks', 'label' => 'タスク管理', 'icon' => '📋', 'url' => route('timetables.tasks.index', $this->timetable)],
+                ['key' => 'tasks', 'label' => 'この日のタスクを見る', 'icon' => '📋', 'url' => route('tasks.index', array_filter(['date' => $this->timetable->target_date?->toDateString()]))],
             ],
             'assignments' => [
                 ['key' => 'assignments', 'label' => '班別配置・応援派遣', 'icon' => '🧑‍🤝‍🧑', 'url' => route('timetables.assignments', $this->timetable)],

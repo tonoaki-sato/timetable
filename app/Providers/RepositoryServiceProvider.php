@@ -27,11 +27,12 @@ use App\Repositories\Contracts\SiteMapLogisticsRepositoryInterface;
 use App\Repositories\Contracts\SiteMapPlacementRepositoryInterface;
 use App\Repositories\Contracts\SiteMapRepositoryInterface;
 use App\Repositories\Contracts\StaffRepositoryInterface;
+use App\Repositories\Contracts\TaskGroupRepositoryInterface;
+use App\Repositories\Contracts\TaskRepositoryInterface;
 use App\Repositories\Contracts\TimetableCloneRepositoryInterface;
 use App\Repositories\Contracts\TimetableLaneDispatchRepositoryInterface;
 use App\Repositories\Contracts\TimetableLaneRepositoryInterface;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
-use App\Repositories\Contracts\TimetableTaskRepositoryInterface;
 use App\Repositories\Contracts\UserRepositoryInterface;
 use App\Repositories\Contracts\VendorEvaluationRepositoryInterface;
 use App\Repositories\Contracts\VendorRelationRepositoryInterface;
@@ -62,11 +63,12 @@ use App\Repositories\Eloquent\SiteMapLogisticsRepository;
 use App\Repositories\Eloquent\SiteMapPlacementRepository;
 use App\Repositories\Eloquent\SiteMapRepository;
 use App\Repositories\Eloquent\StaffRepository;
+use App\Repositories\Eloquent\TaskGroupRepository;
+use App\Repositories\Eloquent\TaskRepository;
 use App\Repositories\Eloquent\TimetableCloneRepository;
 use App\Repositories\Eloquent\TimetableLaneDispatchRepository;
 use App\Repositories\Eloquent\TimetableLaneRepository;
 use App\Repositories\Eloquent\TimetableRepository;
-use App\Repositories\Eloquent\TimetableTaskRepository;
 use App\Repositories\Eloquent\UserRepository;
 use App\Repositories\Eloquent\VendorEvaluationRepository;
 use App\Repositories\Eloquent\VendorRelationRepository;
@@ -92,7 +94,8 @@ class RepositoryServiceProvider extends ServiceProvider
         StaffRepositoryInterface::class => StaffRepository::class,
         TimetableRepositoryInterface::class => TimetableRepository::class,
         TimetableLaneRepositoryInterface::class => TimetableLaneRepository::class,
-        TimetableTaskRepositoryInterface::class => TimetableTaskRepository::class,
+        TaskGroupRepositoryInterface::class => TaskGroupRepository::class,
+        TaskRepositoryInterface::class => TaskRepository::class,
         FeatureSettingRepositoryInterface::class => FeatureSettingRepository::class,
         LaneRepositoryInterface::class => LaneRepository::class,
         LocationRepositoryInterface::class => LocationRepository::class,

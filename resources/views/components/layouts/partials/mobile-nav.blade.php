@@ -123,14 +123,18 @@ $currentUri = request()->getRequestUri();
             <div>
                 <div class="text-[11px] font-bold text-slate-300 mb-1.5">⏱️ 運行・人員</div>
                 <div class="grid grid-cols-2 gap-1.5 text-xs">
+                    <a href="{{ route('tasks.index') }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
+                        <span class="text-base shrink-0">📝</span>
+                        <span class="font-bold truncate">タスク管理</span>
+                    </a>
                     @if($selectedTimetable)
                     <a href="{{ route('timetable.index', ['timetable_id' => $selectedTimetable->id]) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">⏱️</span>
                         <span class="font-bold truncate">当日進行表・帳票</span>
                     </a>
-                    <a href="{{ route('timetables.tasks.index', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
-                        <span class="text-base shrink-0">📝</span>
-                        <span class="font-bold truncate">タスク・担当班</span>
+                    <a href="{{ route('timetables.lanes.index', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
+                        <span class="text-base shrink-0">🏷️</span>
+                        <span class="font-bold truncate">担当班編成</span>
                     </a>
                     <a href="{{ route('timetables.assignments', $selectedTimetable) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">🧑‍🤝‍🧑</span>

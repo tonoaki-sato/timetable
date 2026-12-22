@@ -29,9 +29,10 @@ use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Staff;
+use App\Models\Task;
+use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Presenters\LanePresenter;
@@ -330,14 +331,18 @@ class ModelPresentersTest extends TestCase
         ]);
         $tLane->fixedStaff()->attach($fixedStaff->id);
 
-        $task = TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $tLane->id,
+        $taskGroup = TaskGroup::factory()->create([
+            'name' => '誘導グループ',
+            'icon' => '🚩',
+            'color' => 'sky',
+            'lane_id' => $lane->id,
+        ]);
+
+        $task = Task::factory()->create([
+            'task_group_id' => $taskGroup->id,
             'title' => '会場警備',
-            'start_time' => '09:00:00',
-            'end_time' => '11:30:00',
-            'required_people_count' => 2,
-            'is_at_least' => true,
+            'start_at' => '2026-10-17 09:00:00',
+            'end_at' => '2026-10-17 11:30:00',
             'content' => 'ゲート前の混雑誘導',
         ]);
 
@@ -353,20 +358,25 @@ class ModelPresentersTest extends TestCase
             'status' => $requestStatus->value,
         ]);
 
-        $lane->load('timetableLanes.timetable');
+        $lane->load(['timetableLanes.timetable', 'taskGroups']);
         $this->assertSame('🚩', $lane->presenter()->iconLabel());
         $this->assertSame('🚩', $lane->presenter()->matrixIconLabel());
-        $this->assertSame('スカイ（空）', $lane->presenter()->toModalPayload()['color_label']);
+        $lanePayload = $lane->presenter()->toModalPayload();
+        $this->assertSame('スカイ（空）', $lanePayload['color_label']);
+        $this->assertSame(1, $lanePayload['task_groups_count']);
+        $this->assertCount(1, $lanePayload['task_groups']);
+        $this->assertSame('誘導グループ', $lanePayload['task_groups'][0]['name']);
         $this->assertStringContainsString('sky', LanePresenter::timelineBadgeClassFor('sky'));
 
-        $tLane->load(['lane', 'leadStaff', 'fixedStaff', 'tasks', 'laneRequests.requestedByStaff']);
+        $tLane->load(['timetable', 'lane', 'leadStaff', 'fixedStaff', 'laneRequests.requestedByStaff']);
+        $task->load(['taskGroup.lane']);
         $this->assertSame('宮永', $tLane->presenter()->leadShortName());
         $this->assertSame('（宮永さん）', $tLane->presenter()->pdfLeadSuffix());
-        $this->assertSame('11:30', $tLane->presenter()->suggestedStartTime());
-        $tLanePayload = $tLane->presenter()->toModalPayload();
+        $tLanePayload = $tLane->presenter()->toModalPayload(collect([$task]));
         $this->assertSame('誘導班', $tLanePayload['name']);
         $this->assertArrayHasKey('description', $tLanePayload);
         $this->assertCount(1, $tLanePayload['tasks']);
+        $this->assertSame('誘導グループ', $tLanePayload['tasks'][0]['group_name']);
         $this->assertCount(1, $tLanePayload['lane_requests']);
         $this->assertArrayNotHasKey('tasks_url', $tLanePayload);
         $this->assertArrayNotHasKey('color_classes', $tLanePayload);
@@ -376,13 +386,25 @@ class ModelPresentersTest extends TestCase
         $this->assertArrayHasKey('lane_type', $tLanePayload);
         $this->assertArrayHasKey('lead_role_label', $tLanePayload);
 
-        $task->load(['timetableLane.lane', 'timetableLane.leadStaff']);
+        $tLaneEmptyPayload = $tLane->presenter()->toModalPayload();
+        $this->assertSame(0, $tLaneEmptyPayload['tasks_count']);
+        $this->assertSame([], $tLaneEmptyPayload['tasks']);
+
+        $taskGroup->load(['lane', 'tasks']);
+        $groupPayload = $taskGroup->presenter()->toModalPayload();
+        $this->assertSame('誘導グループ', $groupPayload['name']);
+        $this->assertSame('誘導班', $groupPayload['lane_name']);
+        $this->assertFalse($groupPayload['is_unassigned']);
+        $this->assertSame(1, $groupPayload['tasks_count']);
+        $this->assertSame(route('task-groups.update', $taskGroup), $groupPayload['update_url']);
+        $this->assertSame(route('task-groups.assign-lane', $taskGroup), $groupPayload['assign_lane_url']);
+
         $this->assertSame('09:00〜11:30', $task->presenter()->timeRange());
-        $this->assertSame('2名以上', $task->presenter()->requiredPeopleLabel());
-        $this->assertSame('【2名以上】', $task->presenter()->matrixPeopleLabel());
+        $this->assertSame('10/17(土) 09:00〜11:30', $task->presenter()->dateTimeRange());
+        $this->assertSame('誘導グループ', $task->presenter()->groupNameLabel());
         $this->assertSame('誘導班', $task->presenter()->laneNameLabel());
         $this->assertSame('🚩', $task->presenter()->laneIconLabel());
-        $this->assertSame(route('timetable-tasks.update', $task), $task->presenter()->toModalPayload()['update_url']);
+        $this->assertSame(route('tasks.update', $task), $task->presenter()->toModalPayload()['update_url']);
 
         $this->assertSame($requestType->label(), $laneRequest->presenter()->typeLabel());
         $this->assertSame($requestStatus->label(), $laneRequest->presenter()->statusLabel());

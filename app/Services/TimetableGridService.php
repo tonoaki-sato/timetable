@@ -3,14 +3,14 @@
 namespace App\Services;
 
 use App\DTOs\Timetable\MatrixColumnDTO;
+use App\Models\Task;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
 use App\Presenters\LanePresenter;
 use App\Repositories\Contracts\LaneRepositoryInterface;
 use App\Repositories\Contracts\StaffRepositoryInterface;
+use App\Repositories\Contracts\TaskRepositoryInterface;
 use App\Repositories\Contracts\TimetableLaneRepositoryInterface;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
-use App\Repositories\Contracts\TimetableTaskRepositoryInterface;
 use App\Support\TimeSlotHelper;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -21,7 +21,7 @@ class TimetableGridService
         protected TimetableRepositoryInterface $timetableRepository,
         protected TimetableLaneRepositoryInterface $timetableLaneRepository,
         protected LaneRepositoryInterface $laneRepository,
-        protected TimetableTaskRepositoryInterface $taskRepository,
+        protected TaskRepositoryInterface $taskRepository,
         protected StaffRepositoryInterface $staffRepository,
     ) {}
 
@@ -51,30 +51,45 @@ class TimetableGridService
         $timetableLanes = collect();
         $availableMasterLanes = collect();
         $parentCandidates = collect();
-        $totalRequired = 0;
+        $unassignedLaneTasks = collect();
+        $unscheduledLaneTasks = collect();
         $tasksCount = 0;
+        $targetDate = $selectedTimetable?->target_date;
 
         if ($selectedTimetable !== null) {
             $timetableLanes = $this->timetableLaneRepository->getOrderedWithLeadForTimetable($selectedTimetable);
             $availableMasterLanes = $this->laneRepository->getAvailableForTimetable($selectedTimetable);
             $parentCandidates = $this->timetableLaneRepository->getParentCandidatesForTimetable($selectedTimetable);
-            $tasks = $this->taskRepository->getWithLaneByTimetableId($selectedTimetable->id);
+            $tasks = $targetDate !== null
+                ? $this->taskRepository->getOverlappingDate($targetDate)
+                : collect();
 
             $tasksCount = $tasks->count();
-            $totalRequired = (int) $tasks->sum('required_people_count');
+            $scheduledMasterLaneIds = $timetableLanes->pluck('lane_id')->map(fn ($id): int => (int) $id)->all();
 
             foreach ($timetableLanes as $timetableLane) {
-                $tasksByLane[$timetableLane->id] = $tasks->filter(function (TimetableTask $t) use ($timetableLane): bool {
-                    return $t->timetable_lane_id === $timetableLane->id;
+                $tasksByLane[$timetableLane->id] = $tasks->filter(function (Task $t) use ($timetableLane): bool {
+                    return $t->taskGroup?->lane_id !== null
+                        && (int) $t->taskGroup->lane_id === (int) $timetableLane->lane_id;
                 })->values();
             }
+
+            $unassignedLaneTasks = $tasks->filter(
+                fn (Task $t): bool => $t->taskGroup?->lane_id === null
+            )->values();
+
+            $unscheduledLaneTasks = $tasks->filter(function (Task $t) use ($scheduledMasterLaneIds): bool {
+                $laneId = $t->taskGroup?->lane_id;
+
+                return $laneId !== null && ! in_array((int) $laneId, $scheduledMasterLaneIds, true);
+            })->values();
         }
 
         $timeSlots = TimeSlotHelper::generateForTimetable($selectedTimetable);
         $columns = $this->buildMatrixColumns($timetableLanes, $tasksByLane, $timeSlotMode);
         $groupHeaders = $this->buildGroupHeaders($columns);
         $hasTwoTierHeader = collect($columns)->contains(fn (MatrixColumnDTO $col): bool => $col->hasGroupSpan);
-        $grid = $this->buildMatrixGrid($timeSlots, $columns, $tasksByLane);
+        $grid = $this->buildMatrixGrid($timeSlots, $columns, $tasksByLane, $targetDate);
         $nowTime = Carbon::now('Asia/Tokyo')->format('H:i');
         $activeStaff = $this->staffRepository->getActiveOrderedByAffiliation();
 
@@ -87,6 +102,8 @@ class TimetableGridService
             'availableMasterLanes' => $availableMasterLanes,
             'parentCandidates' => $parentCandidates,
             'tasksByLane' => $tasksByLane,
+            'unassignedLaneTasks' => $unassignedLaneTasks,
+            'unscheduledLaneTasks' => $unscheduledLaneTasks,
             'timeSlotMode' => $timeSlotMode,
             'columns' => $columns,
             'groupHeaders' => $groupHeaders,
@@ -95,7 +112,6 @@ class TimetableGridService
             'grid' => $grid,
             'nowTime' => $nowTime,
             'tasksCount' => $tasksCount,
-            'totalRequired' => $totalRequired,
             'activeStaff' => $activeStaff,
             'colorOptions' => LanePresenter::COLOR_OPTIONS,
         ];
@@ -105,7 +121,7 @@ class TimetableGridService
      * 運行日別担当班編成から進行表マトリックス列DTO配列を構築（2階層グループ＋個別時間帯集約対応）
      *
      * @param  Collection<int, TimetableLane>  $timetableLanes
-     * @param  array<int, Collection<int, TimetableTask>>  $tasksByLane
+     * @param  array<int, Collection<int, Task>>  $tasksByLane
      * @return array<int, MatrixColumnDTO>
      */
     public function buildMatrixColumns(Collection $timetableLanes, array $tasksByLane, string $timeSlotMode = 'grouped'): array
@@ -375,24 +391,44 @@ class TimetableGridService
     /**
      * 同一班のタスクリストから、時間帯の全部または一部が重なり合うタスク群（並行タスククラスタ）を構築
      *
-     * @param  Collection<int, TimetableTask>  $laneTasks
-     * @return array<int, array{start: Carbon, end: Carbon, tasks: Collection<int, TimetableTask>}>
+     * @param  Collection<int, Task>  $laneTasks
+     * @return array<int, array{start: Carbon, end: Carbon, tasks: Collection<int, Task>}>
      */
-    public function buildLaneTaskClusters(Collection $laneTasks): array
+    public function buildLaneTaskClusters(Collection $laneTasks, Carbon|string|null $targetDate = null): array
     {
-        $sorted = $laneTasks
-            ->filter(fn (TimetableTask $t): bool => ! empty($t->start_time) && ! empty($t->end_time))
-            ->sort(function (TimetableTask $a, TimetableTask $b): int {
-                $sA = substr((string) $a->start_time, 0, 5);
-                $sB = substr((string) $b->start_time, 0, 5);
-                if ($sA !== $sB) {
-                    return $sA <=> $sB;
-                }
+        $resolveTimes = function (Task $task) use ($targetDate): ?array {
+            if (! $task->start_at || ! $task->end_at) {
+                return null;
+            }
+            $date = $targetDate ?? $task->start_at;
+            $clipped = $task->clippedTimeRangeForDate($date);
+            $sHour = (int) substr($clipped['start'], 0, 2);
+            $sMin = (int) substr($clipped['start'], 3, 2);
+            $eHour = (int) substr($clipped['end'], 0, 2);
+            $eMin = (int) substr($clipped['end'], 3, 2);
 
-                $eA = substr((string) $a->end_time, 0, 5);
-                $eB = substr((string) $b->end_time, 0, 5);
-                if ($eA !== $eB) {
-                    return $eA <=> $eB;
+            $base = Carbon::today();
+
+            return [
+                'start' => $base->copy()->setTime($sHour, $sMin, 0),
+                'end' => $eHour >= 24
+                    ? $base->copy()->addDay()->startOfDay()
+                    : $base->copy()->setTime($eHour, $eMin, 0),
+                'start_str' => $clipped['start'],
+                'end_str' => $clipped['end'],
+            ];
+        };
+
+        $sorted = $laneTasks
+            ->filter(fn (Task $t): bool => $t->start_at !== null && $t->end_at !== null)
+            ->sort(function (Task $a, Task $b) use ($resolveTimes): int {
+                $rA = $resolveTimes($a);
+                $rB = $resolveTimes($b);
+                if ($rA['start_str'] !== $rB['start_str']) {
+                    return $rA['start_str'] <=> $rB['start_str'];
+                }
+                if ($rA['end_str'] !== $rB['end_str']) {
+                    return $rA['end_str'] <=> $rB['end_str'];
                 }
 
                 return $a->id <=> $b->id;
@@ -403,12 +439,13 @@ class TimetableGridService
         $currentCluster = null;
 
         foreach ($sorted as $task) {
-            $tStart = Carbon::createFromFormat('H:i', substr((string) $task->start_time, 0, 5));
-            $tEnd = Carbon::createFromFormat('H:i', substr((string) $task->end_time, 0, 5));
-
-            if ($tStart === false || $tEnd === false) {
+            $resolved = $resolveTimes($task);
+            if ($resolved === null) {
                 continue;
             }
+
+            $tStart = $resolved['start'];
+            $tEnd = $resolved['end'];
 
             if ($currentCluster === null) {
                 $currentCluster = [
@@ -420,7 +457,6 @@ class TimetableGridService
                 continue;
             }
 
-            // 前のタスク群の最遅終了時刻より前に開始する場合は同一クラスタへ統合（全部・一部重複対応）
             if ($tStart->lt($currentCluster['end'])) {
                 $currentCluster['tasks']->push($task);
                 if ($tEnd->gt($currentCluster['end'])) {
@@ -448,15 +484,15 @@ class TimetableGridService
      *
      * @param  array<int, array<string, mixed>>  $timeSlots
      * @param  array<int, MatrixColumnDTO>  $columns
-     * @param  array<int, Collection<int, TimetableTask>>  $tasksByLane
+     * @param  array<int, Collection<int, Task>>  $tasksByLane
      * @return array<int, array<string, array{
      *     type: string,
      *     rowspan?: int,
-     *     task?: TimetableTask,
-     *     tasks?: Collection<int, TimetableTask>
+     *     task?: Task,
+     *     tasks?: Collection<int, Task>
      * }>>
      */
-    public function buildMatrixGrid(array $timeSlots, array $columns, array $tasksByLane): array
+    public function buildMatrixGrid(array $timeSlots, array $columns, array $tasksByLane, Carbon|string|null $targetDate = null): array
     {
         $grid = [];
         $coveredUntil = [];
@@ -466,15 +502,16 @@ class TimetableGridService
         foreach ($columns as $column) {
             $colTasks = $this->collectTasksForColumn($column, $tasksByLane);
             $coveredUntil[$column->key] = -1;
-            $clustersByColumn[$column->key] = $this->buildLaneTaskClusters($colTasks);
+            $clustersByColumn[$column->key] = $this->buildLaneTaskClusters($colTasks, $targetDate);
             $renderedClusters[$column->key] = [];
         }
 
         $totalSlots = count($timeSlots);
+        $baseDay = Carbon::today();
 
         foreach ($timeSlots as $sIdx => $slot) {
             $slotTime = $slot['time'];
-            $slotCarbon = Carbon::createFromFormat('H:i', $slotTime);
+            $slotCarbon = $baseDay->copy()->setTime((int) substr($slotTime, 0, 2), (int) substr($slotTime, 3, 2), 0);
             $slotEndCarbon = $slotCarbon->copy()->addMinutes(30);
 
             $grid[$sIdx] = [];
@@ -535,15 +572,15 @@ class TimetableGridService
      *
      * @param  array<int, array<string, mixed>>  $timeSlots
      * @param  array<int, MatrixColumnDTO>  $columns
-     * @param  array<int, Collection<int, TimetableTask>>  $tasksByLane
+     * @param  array<int, Collection<int, Task>>  $tasksByLane
      * @return array<int, array<string, array{
      *     type: string,
-     *     task?: TimetableTask,
-     *     tasks?: Collection<int, TimetableTask>,
+     *     task?: Task,
+     *     tasks?: Collection<int, Task>,
      *     has_next?: bool
      * }>>
      */
-    public function buildPdfMatrixGrid(array $timeSlots, array $columns, array $tasksByLane): array
+    public function buildPdfMatrixGrid(array $timeSlots, array $columns, array $tasksByLane, Carbon|string|null $targetDate = null): array
     {
         $grid = [];
         $activeCluster = [];
@@ -552,12 +589,15 @@ class TimetableGridService
 
         foreach ($columns as $column) {
             $colTasks = $this->collectTasksForColumn($column, $tasksByLane);
-            $clustersByColumn[$column->key] = $this->buildLaneTaskClusters($colTasks);
+            $clustersByColumn[$column->key] = $this->buildLaneTaskClusters($colTasks, $targetDate);
             $renderedClusters[$column->key] = [];
         }
 
+        $baseDay = Carbon::today();
+
         foreach ($timeSlots as $sIdx => $slot) {
-            $slotCarbon = Carbon::createFromFormat('H:i', $slot['time']);
+            $slotTime = $slot['time'];
+            $slotCarbon = $baseDay->copy()->setTime((int) substr($slotTime, 0, 2), (int) substr($slotTime, 3, 2), 0);
             $slotEndCarbon = $slotCarbon->copy()->addMinutes(30);
 
             $grid[$sIdx] = [];
@@ -620,8 +660,8 @@ class TimetableGridService
     /**
      * 列DTOに紐づく全担当班（集約時は複数班）のタスクを統合して取得
      *
-     * @param  array<int, Collection<int, TimetableTask>>  $tasksByLane
-     * @return Collection<int, TimetableTask>
+     * @param  array<int, Collection<int, Task>>  $tasksByLane
+     * @return Collection<int, Task>
      */
     protected function collectTasksForColumn(MatrixColumnDTO $column, array $tasksByLane): Collection
     {
@@ -638,9 +678,9 @@ class TimetableGridService
     /**
      * 指定スロットの時間帯と重なる未描画の最初のクラスタを検索して返却
      *
-     * @param  array<int, array{start: Carbon, end: Carbon, tasks: Collection<int, TimetableTask>}>  $clusters
+     * @param  array<int, array{start: Carbon, end: Carbon, tasks: Collection<int, Task>}>  $clusters
      * @param  array<int, bool>  $renderedFlags
-     * @return array{index: int, cluster: array{start: Carbon, end: Carbon, tasks: Collection<int, TimetableTask>}}|null
+     * @return array{index: int, cluster: array{start: Carbon, end: Carbon, tasks: Collection<int, Task>}}|null
      */
     protected function findNextMatchingCluster(
         array $clusters,

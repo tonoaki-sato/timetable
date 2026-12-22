@@ -2,10 +2,10 @@
 
 namespace App\Actions\Timetable;
 
+use App\Models\Task;
 use App\Models\Timetable;
-use App\Models\TimetableTask;
+use App\Repositories\Contracts\TaskRepositoryInterface;
 use App\Repositories\Contracts\TimetableLaneRepositoryInterface;
-use App\Repositories\Contracts\TimetableTaskRepositoryInterface;
 use App\Services\PdfService;
 use App\Services\TimetableGridService;
 use App\Support\TimeSlotHelper;
@@ -18,7 +18,7 @@ class DownloadTimetableMatrixPdfAction
         protected PdfService $pdfService,
         protected TimetableGridService $gridService,
         protected TimetableLaneRepositoryInterface $timetableLaneRepository,
-        protected TimetableTaskRepositoryInterface $taskRepository
+        protected TaskRepositoryInterface $taskRepository
     ) {}
 
     /**
@@ -64,12 +64,15 @@ class DownloadTimetableMatrixPdfAction
     {
         $timeSlotMode = $timeSlotMode === 'expanded' ? 'expanded' : 'grouped';
         $lanes = $this->timetableLaneRepository->getOrderedWithLeadForTimetable($timetable, $laneIds);
-        $tasks = $this->taskRepository->getWithLaneByTimetableId($timetable->id);
+        $tasks = $timetable->target_date !== null
+            ? $this->taskRepository->getOverlappingDate($timetable->target_date)
+            : collect();
 
         $tasksByLane = [];
         foreach ($lanes as $lane) {
-            $tasksByLane[$lane->id] = $tasks->filter(function (TimetableTask $t) use ($lane): bool {
-                return $t->timetable_lane_id === $lane->id;
+            $tasksByLane[$lane->id] = $tasks->filter(function (Task $t) use ($lane): bool {
+                return $t->taskGroup?->lane_id !== null
+                    && (int) $t->taskGroup->lane_id === (int) $lane->lane_id;
             })->values();
         }
 
@@ -77,7 +80,7 @@ class DownloadTimetableMatrixPdfAction
         $columns = $this->gridService->buildMatrixColumns($lanes, $tasksByLane, $timeSlotMode);
         $groupHeaders = $this->gridService->buildGroupHeaders($columns);
         $hasTwoTierHeader = collect($columns)->contains(fn ($col): bool => $col->hasGroupSpan);
-        $grid = $this->gridService->buildPdfMatrixGrid($timeSlots, $columns, $tasksByLane);
+        $grid = $this->gridService->buildPdfMatrixGrid($timeSlots, $columns, $tasksByLane, $timetable->target_date);
 
         $dateLabel = '1日目';
         $dateTheme = 'day1';

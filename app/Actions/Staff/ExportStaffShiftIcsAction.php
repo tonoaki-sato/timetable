@@ -3,7 +3,8 @@
 namespace App\Actions\Staff;
 
 use App\Models\Staff;
-use App\Models\TimetableTask;
+use App\Models\Task;
+use App\Models\Timetable;
 use App\Services\IcsGeneratorService;
 use App\Services\StaffShiftViewService;
 use Illuminate\Http\Response;
@@ -23,20 +24,29 @@ class ExportStaffShiftIcsAction
         $viewData = $this->shiftViewService->getMyShiftViewData($staff, $timetableFilter);
 
         $events = $viewData->tasks
-            ->filter(fn (TimetableTask $task): bool => ($task->timetableLane?->timetable?->target_date ?? $task->timetable?->target_date) !== null)
-            ->map(function (TimetableTask $task) use ($staff): array {
-                $timetable = $task->timetableLane?->timetable ?? $task->timetable;
-                $laneName = $task->timetableLane?->name;
+            ->filter(fn (Task $task): bool => $task->start_at !== null && $task->end_at !== null)
+            ->map(function (Task $task) use ($staff): array {
+                /** @var Timetable|null $timetable */
+                $timetable = $task->getAttribute('context_timetable');
+                $laneName = $task->taskGroup?->lane?->name;
+                $groupName = $task->taskGroup?->name;
 
-                $summary = $laneName
-                    ? "[{$laneName}] {$task->title}"
+                $prefixParts = [];
+                if ($laneName) {
+                    $prefixParts[] = $laneName;
+                }
+                if ($groupName && $groupName !== $laneName) {
+                    $prefixParts[] = $groupName;
+                }
+
+                $summary = $prefixParts !== []
+                    ? '['.implode(' / ', $prefixParts)."] {$task->title}"
                     : $task->title;
 
                 $descLines = [];
-                if ($timetable->name) {
+                if ($timetable?->name) {
                     $descLines[] = "運行日: {$timetable->name}";
                 }
-                $descLines[] = '必要人員: '.$task->presenter()->requiredPeopleLabel();
                 if ($task->content) {
                     $descLines[] = $task->content;
                 }
@@ -44,10 +54,10 @@ class ExportStaffShiftIcsAction
                 return [
                     'uid' => "shift-{$staff->id}-task-{$task->id}@festival-timetable",
                     'summary' => $summary,
-                    'start_date' => $timetable->target_date,
-                    'end_date' => $timetable->target_date,
-                    'start_time' => $task->start_time,
-                    'end_time' => $task->end_time,
+                    'start_date' => $task->start_at,
+                    'end_date' => $task->end_at,
+                    'start_time' => $task->start_at->format('H:i:s'),
+                    'end_time' => $task->end_at->format('H:i:s'),
                     'location' => $task->location,
                     'description' => implode("\n", $descLines),
                 ];

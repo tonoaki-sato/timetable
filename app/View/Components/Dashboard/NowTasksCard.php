@@ -3,7 +3,8 @@
 namespace App\View\Components\Dashboard;
 
 use App\DTOs\NowTasksContext;
-use App\Models\TimetableTask;
+use App\Models\Task;
+use App\Models\TimetableLane;
 use App\Services\NowTasksService;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
@@ -16,9 +17,6 @@ class NowTasksCard extends Component
 
     public readonly Carbon $now;
 
-    /**
-     * Create a new component instance.
-     */
     public function __construct(
         protected NowTasksService $nowTasksService,
         ?Carbon $now = null,
@@ -28,54 +26,43 @@ class NowTasksCard extends Component
         $this->context = $nowTasksContext ?? $this->nowTasksService->getCurrentContext($this->now);
     }
 
-    /**
-     * 本番運行日かどうか
-     */
     public function isMainEventDay(): bool
     {
         return $this->context->isMainEventDay;
     }
 
-    /**
-     * 現在進行中のタスクが存在するかどうか
-     */
     public function hasTasks(): bool
     {
         return $this->context->tasks->isNotEmpty();
     }
 
-    /**
-     * 現在進行中のタスク件数
-     */
     public function taskCount(): int
     {
         return $this->context->tasks->count();
     }
 
-    /**
-     * タスクの時間帯表示（例: 10:00 - 11:00）
-     */
-    public function formatTimeRange(TimetableTask $task): string
+    public function formatTimeRange(Task $task): string
     {
-        $start = substr((string) $task->start_time, 0, 5);
-        $end = substr((string) $task->end_time, 0, 5);
-
-        return "{$start} - {$end}";
+        return $task->presenter()->timeRange();
     }
 
-    /**
-     * 担当班の表示文字列（アイコン＋班名＋主担当名）
-     */
-    public function formatLaneDisplay(TimetableTask $task): string
+    public function formatLaneDisplay(Task $task): string
     {
-        $lane = $task->timetableLane;
+        $group = $task->taskGroup;
+        $lane = $group?->lane;
+        /** @var TimetableLane|null $tl */
+        $tl = $task->getAttribute('context_timetable_lane');
+
         if ($lane === null) {
-            return '';
+            $gIcon = $group?->presenter()->iconLabel() ?? '📂';
+            $gName = $group?->name ?? '未分類';
+
+            return "{$gIcon} {$gName}（班未割当）";
         }
 
         $icon = $lane->icon ? "{$lane->icon} " : '';
         $name = $lane->name;
-        $leadName = $lane->leadStaff?->name;
+        $leadName = $tl?->leadStaff?->name;
 
         if ($leadName !== null && $leadName !== '') {
             return "{$icon}{$name} ({$leadName})";
@@ -84,10 +71,7 @@ class NowTasksCard extends Component
         return "{$icon}{$name}";
     }
 
-    /**
-     * 作業内容・指示の抜粋テキストを取得
-     */
-    public function formatContentSummary(TimetableTask $task): ?string
+    public function formatContentSummary(Task $task): ?string
     {
         $raw = $task->content;
         if ($raw === null || trim($raw) === '') {
@@ -99,9 +83,6 @@ class NowTasksCard extends Component
         return Str::limit($normalized, 45);
     }
 
-    /**
-     * Get the view / contents that represent the component.
-     */
     public function render(): View
     {
         return view('components.dashboard.now-tasks-card');

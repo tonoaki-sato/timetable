@@ -101,7 +101,7 @@
                         @php
                             $payload = $lane->presenter()->toModalPayload();
                             $payloadJson = json_encode($payload, JSON_UNESCAPED_UNICODE);
-                            $inUse = $lane->timetable_lanes_count > 0;
+                            $inUse = $lane->timetable_lanes_count > 0 || ($lane->task_groups_count ?? 0) > 0;
                         @endphp
                         <tr data-lane-id="{{ $lane->id }}"
                             data-lane-type="{{ $lane->lane_type_enum->value }}"
@@ -237,6 +237,11 @@
             <div class="space-y-1">
                 <div class="text-[11px] font-bold text-slate-500">標準役割概要・担当範囲</div>
                 <div id="detail-lane-description" class="p-3 bg-slate-50 rounded-xl border border-slate-200 text-slate-700 whitespace-pre-wrap leading-relaxed">-</div>
+            </div>
+
+            <div class="space-y-1.5">
+                <div class="text-[11px] font-bold text-slate-500">担当中のタスクグループ</div>
+                <div id="detail-lane-task-groups-list" class="flex flex-wrap gap-1.5"></div>
             </div>
 
             <div class="space-y-1.5">

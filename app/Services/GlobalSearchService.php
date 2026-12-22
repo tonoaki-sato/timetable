@@ -20,8 +20,8 @@ use App\Models\Schedule;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
 use App\Models\Staff;
+use App\Models\Task;
 use App\Models\Timetable;
-use App\Models\TimetableTask;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Repositories\Contracts\BoothFacilityMasterRepositoryInterface;
@@ -29,7 +29,7 @@ use App\Repositories\Contracts\EquipmentRepositoryInterface;
 use App\Repositories\Contracts\GozaApplicationRepositoryInterface;
 use App\Repositories\Contracts\ScheduleRepositoryInterface;
 use App\Repositories\Contracts\StaffRepositoryInterface;
-use App\Repositories\Contracts\TimetableTaskRepositoryInterface;
+use App\Repositories\Contracts\TaskRepositoryInterface;
 use App\Repositories\Contracts\VendorRepositoryInterface;
 
 class GlobalSearchService
@@ -39,7 +39,7 @@ class GlobalSearchService
         protected VendorRepositoryInterface $vendorRepository,
         protected EquipmentRepositoryInterface $equipmentRepository,
         protected ScheduleRepositoryInterface $scheduleRepository,
-        protected TimetableTaskRepositoryInterface $timetableTaskRepository,
+        protected TaskRepositoryInterface $taskRepository,
         protected ?GozaApplicationRepositoryInterface $gozaApplicationRepository = null,
         protected ?BoothFacilityMasterRepositoryInterface $boothFacilityMasterRepository = null,
     ) {
@@ -355,20 +355,18 @@ class GlobalSearchService
         }
 
         // 8. 作業タスク
-        if ($user->can('viewAny', TimetableTask::class)) {
-            $taskItems = $this->timetableTaskRepository->searchQuick($keyword, $limitPerCategory)
-                ->map(function (TimetableTask $task): array {
-                    $timeRange = ($task->start_time && $task->end_time)
-                        ? substr((string) $task->start_time, 0, 5).'〜'.substr((string) $task->end_time, 0, 5)
-                        : null;
+        if ($user->can('viewAny', Task::class)) {
+            $taskItems = $this->taskRepository->searchQuick($keyword, $limitPerCategory)
+                ->map(function (Task $task): array {
                     $subtitle = implode('・', array_filter([
-                        $task->timetable?->name,
-                        $task->timetableLane?->name,
-                        $timeRange,
+                        $task->presenter()->dateTimeRange(),
+                        $task->presenter()->groupNameLabel(),
+                        $task->presenter()->laneNameLabel(),
                     ]));
-                    $url = $task->timetable_id
-                        ? route('timetables.tasks.index', [$task->timetable_id, 'lane_id' => $task->timetable_lane_id])."#task-{$task->id}"
-                        : route('timetable-tasks.index');
+                    $url = route('tasks.index', array_filter([
+                        'date' => $task->start_at?->toDateString(),
+                        'task_group_id' => $task->task_group_id,
+                    ]))."#task-{$task->id}";
 
                     return (new GlobalSearchResultDTO(
                         category: 'tasks',
@@ -377,7 +375,7 @@ class GlobalSearchService
                         title: $task->title,
                         subtitle: $subtitle !== '' ? $subtitle : '作業タスク',
                         url: $url,
-                        badge: $task->presenter()->requiredPeopleLabel(),
+                        badge: $task->is_critical ? '最優先' : $task->presenter()->taskTypeShortLabel(),
                     ))->toArray();
                 })
                 ->values()
@@ -471,6 +469,18 @@ class GlobalSearchService
                 'ops_priority' => 40,
                 'plan_priority' => 8,
             ],
+            [
+                'key' => 'tasks',
+                'icon' => '📋',
+                'title' => 'タスク管理',
+                'subtitle' => 'タスクグループ管理・日時ベース作業計画・担当班割当',
+                'url' => route('tasks.index'),
+                'badge' => '運行',
+                'keywords' => 'タスク グループ 作業 計画 共通タスク タスク管理',
+                'allowed' => $user->can('viewAny', Task::class),
+                'ops_priority' => 25,
+                'plan_priority' => 10,
+            ],
         ];
 
         if ($tt !== null) {
@@ -498,18 +508,6 @@ class GlobalSearchService
                     'allowed' => $user->can('view', $tt),
                     'ops_priority' => 5,
                     'plan_priority' => 2,
-                ],
-                [
-                    'key' => 'tasks',
-                    'icon' => '📋',
-                    'title' => 'タスク管理',
-                    'subtitle' => "{$tt->name} 作業タスク登録・編集",
-                    'url' => route('timetables.tasks.index', $tt),
-                    'badge' => '運行',
-                    'keywords' => 'タスク 作業 計画 共通タスク タスク管理',
-                    'allowed' => $user->can('viewAny', TimetableTask::class),
-                    'ops_priority' => 25,
-                    'plan_priority' => 10,
                 ],
                 [
                     'key' => 'lanes',

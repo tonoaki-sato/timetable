@@ -11,27 +11,42 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('timetable_tasks', function (Blueprint $table) {
+        Schema::create('task_groups', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('timetable_id')->constrained('timetables')->cascadeOnDelete();
-            $table->foreignId('timetable_lane_id')->constrained('timetable_lanes')->restrictOnDelete();
-            $table->string('task_type', 20)->default('spot');
-            $table->string('title');
-            $table->text('content')->nullable(); // 作業内容
-            $table->string('location')->nullable();
-            $table->time('start_time');
-            $table->time('end_time');
-            $table->unsignedSmallInteger('required_people_count')->default(1);
-            $table->boolean('is_at_least')->default(false); // 「〇〇名以上」フラグ
-            $table->boolean('is_critical')->default(false);
+            $table->foreignId('lane_id')->nullable()->constrained('lanes')->nullOnDelete()->comment('担当班マスターID（未割当可）');
+            $table->string('name', 100)->unique()->comment('タスクグループ名');
+            $table->string('color', 30)->default('slate')->comment('識別カラー');
+            $table->string('icon', 50)->nullable()->comment('アイコン絵文字');
+            $table->text('description')->nullable()->comment('グループ概要・申し送り');
+            $table->unsignedInteger('display_order')->default(0)->comment('表示順');
+            $table->boolean('is_active')->default(true)->comment('有効フラグ');
 
             // 2038年問題対策として DATETIME 型を採用
             $table->dateTime('created_at')->nullable();
             $table->dateTime('updated_at')->nullable();
 
-            $table->index(['timetable_id', 'start_time', 'end_time']);
-            $table->index(['timetable_lane_id', 'start_time']);
-            $table->index(['timetable_lane_id', 'task_type', 'start_time'], 'tt_tasks_lane_type_start_idx');
+            $table->index(['lane_id', 'display_order'], 'task_groups_lane_order_idx');
+            $table->index(['is_active', 'display_order'], 'task_groups_active_order_idx');
+        });
+
+        Schema::create('tasks', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('task_group_id')->constrained('task_groups')->restrictOnDelete()->comment('タスクグループID');
+            $table->string('task_type', 20)->default('spot')->comment('タスク種別: spot / routine');
+            $table->string('title')->comment('作業タスク名');
+            $table->text('content')->nullable()->comment('作業内容・手順');
+            $table->string('location')->nullable()->comment('実施場所');
+            $table->dateTime('start_at')->comment('開始日時');
+            $table->dateTime('end_at')->comment('終了日時');
+            $table->boolean('is_critical')->default(false)->comment('最優先フラグ');
+
+            // 2038年問題対策として DATETIME 型を採用
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
+
+            $table->index(['start_at', 'end_at'], 'tasks_start_end_idx');
+            $table->index(['task_group_id', 'start_at'], 'tasks_group_start_idx');
+            $table->index(['task_group_id', 'task_type', 'start_at'], 'tasks_group_type_start_idx');
         });
 
         Schema::create('lane_requests', function (Blueprint $table) {
@@ -61,6 +76,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('lane_requests');
-        Schema::dropIfExists('timetable_tasks');
+        Schema::dropIfExists('tasks');
+        Schema::dropIfExists('task_groups');
     }
 };

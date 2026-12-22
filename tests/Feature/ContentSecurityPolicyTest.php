@@ -32,9 +32,10 @@ use App\Models\SiteMap;
 use App\Models\SiteMapCallout;
 use App\Models\SiteMapPlacement;
 use App\Models\Staff;
+use App\Models\Task;
+use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorEvaluation;
@@ -111,20 +112,29 @@ class ContentSecurityPolicyTest extends TestCase
             'notes' => 'CSP検証用当日メモ',
         ]);
         $lane->fixedStaff()->attach([$staff->id]);
-        $task = TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
-            'required_people_count' => 2,
-            'task_type' => 'spot',
-            'start_time' => '10:00:00',
-            'end_time' => '11:00:00',
+        $assignedGroup = TaskGroup::factory()->create([
+            'name' => 'CSP検証グループ',
+            'lane_id' => $masterLane->id,
         ]);
-        $routineTask = TimetableTask::factory()->routine()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
-            'required_people_count' => 1,
-            'start_time' => '09:00:00',
-            'end_time' => '12:00:00',
+        $unassignedGroup = TaskGroup::factory()->unassigned()->create([
+            'name' => 'CSP未割当グループ',
+        ]);
+        $task = Task::factory()->create([
+            'task_group_id' => $assignedGroup->id,
+            'task_type' => 'spot',
+            'start_at' => $timetable->target_date->format('Y-m-d').' 10:00:00',
+            'end_at' => $timetable->target_date->format('Y-m-d').' 11:00:00',
+        ]);
+        $routineTask = Task::factory()->routine()->create([
+            'task_group_id' => $assignedGroup->id,
+            'start_at' => $timetable->target_date->format('Y-m-d').' 09:00:00',
+            'end_at' => $timetable->target_date->format('Y-m-d').' 12:00:00',
+        ]);
+        Task::factory()->create([
+            'task_group_id' => $unassignedGroup->id,
+            'task_type' => 'spot',
+            'start_at' => $timetable->target_date->format('Y-m-d').' 13:00:00',
+            'end_at' => $timetable->target_date->format('Y-m-d').' 14:00:00',
         ]);
         LaneRequest::create([
             'timetable_id' => $timetable->id,
@@ -401,7 +411,8 @@ class ContentSecurityPolicyTest extends TestCase
             route('timetables.index'),
             route('timetables.assignments', $timetable),
             route('timetable.index', ['timetable_id' => $timetable->id]),
-            route('timetables.tasks.index', $timetable),
+            route('tasks.index'),
+            route('tasks.index', ['date' => $timetable->target_date->toDateString()]),
             route('lanes.index'),
             route('timetables.lanes.index', $timetable),
             route('locations.index'),
@@ -416,7 +427,6 @@ class ContentSecurityPolicyTest extends TestCase
             route('site-maps.editor', $boothSiteMap),
             route('site-maps.editor', $coneSiteMap),
             route('site-maps.editor', $logisticsSiteMap),
-            route('timetables.tasks.index', $timetable),
             route('timetables.assignments', $timetable),
             route('staff.index'),
             route('staff.myshift', ['token' => $staff->access_token]),
@@ -487,12 +497,12 @@ class ContentSecurityPolicyTest extends TestCase
             'lead_staff_id' => $leadStaff->id,
         ]);
 
-        $task = TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        $group = TaskGroup::factory()->create(['lane_id' => $leadMaster->id]);
+        $task = Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '本部テント設営',
-            'start_time' => now()->subMinute()->format('H:i:s'),
-            'end_time' => now()->addHour()->format('H:i:s'),
+            'start_at' => now()->subMinute()->format('Y-m-d H:i:s'),
+            'end_at' => now()->addHour()->format('Y-m-d H:i:s'),
             'content' => 'テントフレーム組み立ておよびウェイト固定。',
         ]);
 
@@ -549,9 +559,11 @@ class ContentSecurityPolicyTest extends TestCase
             'lead_staff_id' => $leadStaff->id,
         ]);
 
-        TimetableTask::factory()->create([
-            'timetable_id' => $futureTimetable->id,
-            'timetable_lane_id' => $lane->id,
+        $futureGroup = TaskGroup::factory()->create(['lane_id' => $futureMaster->id]);
+        Task::factory()->create([
+            'task_group_id' => $futureGroup->id,
+            'start_at' => $futureTimetable->target_date->format('Y-m-d').' 09:00:00',
+            'end_at' => $futureTimetable->target_date->format('Y-m-d').' 10:00:00',
         ]);
         $lane->fixedStaff()->attach($leadStaff->id);
 

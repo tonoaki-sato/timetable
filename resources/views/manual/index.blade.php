@@ -205,9 +205,9 @@
                                         </tr>
                                         <tr class="hover:bg-slate-50/70">
                                             <td class="py-2.5 px-3.5 font-bold">
-                                                <a href="{{ route('timetable-tasks.index') }}" class="text-indigo-600 hover:underline">📝 タスク計画</a>
+                                                <a href="{{ route('tasks.index') }}" class="text-indigo-600 hover:underline">📝 タスク管理</a>
                                             </td>
-                                            <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/timetable-tasks</td>
+                                            <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/tasks</td>
                                             <td class="py-2.5 px-3.5"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">管理者 / 本部</span></td>
                                             <td class="py-2.5 px-3.5 text-slate-600">班別の作業タスク（開始/終了時刻、場所、必要人数、重要フラグ、使用機材、手順メモ）および全班一括の「共通タスク」登録。</td>
                                         </tr>
@@ -636,7 +636,7 @@
                                 <div class="p-3 bg-white rounded-xl border border-slate-200 space-y-1">
                                     <div class="font-bold text-indigo-700">Step 3. 個別・共通タスク登録</div>
                                     <p class="text-[11px] text-slate-600 leading-relaxed">
-                                        <a href="{{ route('timetable-tasks.index') }}" class="text-indigo-600 font-bold hover:underline">タスク計画</a>で班ごとのタスクと、朝礼や撤収など複数班へ一括登録できる「共通タスク」を作成します。
+                                        <a href="{{ route('tasks.index') }}" class="text-indigo-600 font-bold hover:underline">タスク管理</a>でタスクグループごとの日時ベース作業と、複数グループへ一括登録できる「共通タスク」を作成します。担当班は後から割り当てできます。
                                     </p>
                                 </div>
                                 <div class="p-3 bg-white rounded-xl border border-slate-200 space-y-1">
@@ -1388,7 +1388,7 @@
                                 <span>共通タスク一括登録（全班・複数班共通業務）</span>
                             </h4>
                             <p class="text-indigo-900 leading-relaxed">
-                                タスク計画（<code class="px-1 py-0.2 bg-white rounded text-indigo-600 font-mono">/timetable-tasks</code>）の「🌐 共通タスク一括登録」ボタンから、朝礼・開会式・一斉清掃・撤収確認など<strong>複数班にまたがる共通タスクを1回の入力で全対象班へ同時生成</strong>できます。
+                                タスク管理（<code class="px-1 py-0.2 bg-white rounded text-indigo-600 font-mono">/tasks</code>）の「🌐 共通タスク一括」ボタンから、朝礼・開会式・一斉清掃・撤収確認など<strong>複数タスクグループにまたがる共通タスクを1回の入力で全対象グループへ同時生成</strong>できます。
                             </p>
                         </div>
                     </div>

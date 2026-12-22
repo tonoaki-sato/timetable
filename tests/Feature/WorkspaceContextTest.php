@@ -193,7 +193,7 @@ class WorkspaceContextTest extends TestCase
             $emptyRes = $this->actingAs($this->admin)->post(route('workspace-context.update'), [
                 'festival_edition_id' => $editionEmpty->id,
                 'changed_field' => 'edition',
-                'current_url' => route('timetables.tasks.index', $day2027),
+                'current_url' => route('timetables.lanes.index', $day2027),
             ]);
             $emptyRes->assertRedirect(route('timetables.index'));
             $emptyRes->assertSessionHas('info');

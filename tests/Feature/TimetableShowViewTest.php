@@ -3,9 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\Lane;
+use App\Models\Task;
+use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -66,13 +67,12 @@ class TimetableShowViewTest extends TestCase
             'lane_id' => $masterLane->id,
         ]);
 
-        TimetableTask::factory()->create([
-            'timetable_id' => $this->timetable->id,
-            'timetable_lane_id' => $lane->id,
+        $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '交差点誘導',
-            'start_time' => '08:30:00',
-            'end_time' => '12:00:00',
-            'required_people_count' => 2,
+            'start_at' => '2026-10-17 08:30:00',
+            'end_at' => '2026-10-17 12:00:00',
         ]);
     }
 

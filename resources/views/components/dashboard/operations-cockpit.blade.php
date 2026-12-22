@@ -182,11 +182,11 @@
                     </div>
                     <div class="space-y-1.5 max-h-60 overflow-y-auto pr-0.5">
                         @forelse($operations->nowTasks as $task)
-                            <a href="{{ route('timetables.tasks.index', ['timetable' => $tt, 'lane_id' => $task->timetable_lane_id]) . '#task-' . $task->id }}"
+                            <a href="{{ route('tasks.index', ['date' => $tt->target_date?->toDateString(), 'task_group_id' => $task->task_group_id]) . '#task-' . $task->id }}"
                                 class="block p-2 rounded-lg border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40 transition text-xs space-y-1">
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="font-mono font-bold text-[11px] text-indigo-700">
-                                        {{ substr((string) $task->start_time, 0, 5) }}〜{{ substr((string) $task->end_time, 0, 5) }}
+                                        {{ $tt->target_date ? $task->presenter()->timeRangeForDate($tt->target_date) : $task->presenter()->timeRange() }}
                                     </span>
                                     <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 truncate max-w-[130px]">
                                         {{ $task->presenter()->laneNameLabel() }}
@@ -195,8 +195,8 @@
                                 <div class="font-bold text-slate-900 truncate">{{ $task->title }}</div>
                                 <div class="flex items-center justify-between text-[10px] text-slate-500">
                                     <span>📍 {{ $task->location ?: '場所未設定' }}</span>
-                                    <span class="font-mono text-indigo-700 font-bold">
-                                        👥 必要 {{ $task->presenter()->requiredPeopleLabel() }}
+                                    <span class="font-medium text-slate-600">
+                                        {{ $task->presenter()->groupIconLabel() }} {{ $task->presenter()->groupNameLabel() }}
                                     </span>
                                 </div>
                             </a>
@@ -217,17 +217,14 @@
                     </div>
                     <div class="space-y-1.5 max-h-48 overflow-y-auto pr-0.5">
                         @forelse($operations->nextTasks as $task)
-                            <a href="{{ route('timetables.tasks.index', ['timetable' => $tt, 'lane_id' => $task->timetable_lane_id]) . '#task-' . $task->id }}"
+                            <a href="{{ route('tasks.index', ['date' => $tt->target_date?->toDateString(), 'task_group_id' => $task->task_group_id]) . '#task-' . $task->id }}"
                                 class="flex items-center justify-between gap-2 p-2 rounded-lg border border-slate-200 hover:border-indigo-300 bg-slate-50/60 text-xs transition">
                                 <div class="min-w-0">
                                     <div class="font-bold text-slate-800 truncate">{{ $task->title }}</div>
-                                    <div class="text-[10px] text-slate-500 truncate">{{ $task->presenter()->laneNameLabel() }}</div>
+                                    <div class="text-[10px] text-slate-500 truncate">{{ $task->presenter()->groupNameLabel() }} / {{ $task->presenter()->laneNameLabel() }}</div>
                                 </div>
                                 <div class="text-right shrink-0 font-mono">
-                                    <div class="text-[11px] font-bold text-indigo-700">{{ substr((string) $task->start_time, 0, 5) }}〜</div>
-                                    <div class="text-[10px] text-indigo-700 font-bold">
-                                        必要 {{ $task->presenter()->requiredPeopleLabel() }}
-                                    </div>
+                                    <div class="text-[11px] font-bold text-indigo-700">{{ $task->start_at?->format('H:i') }}〜</div>
                                 </div>
                             </a>
                         @empty

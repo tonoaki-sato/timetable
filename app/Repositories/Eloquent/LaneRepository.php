@@ -19,8 +19,11 @@ class LaneRepository implements LaneRepositoryInterface
                 'timetableLanes' => function ($query): void {
                     $query->with('timetable')->withCount('childTimetableLanes');
                 },
+                'taskGroups' => function ($query): void {
+                    $query->withCount('tasks')->ordered();
+                },
             ])
-            ->withCount(['timetableLanes', 'tasks'])
+            ->withCount(['timetableLanes', 'taskGroups', 'tasks'])
             ->ordered()
             ->get();
     }
@@ -73,7 +76,10 @@ class LaneRepository implements LaneRepositoryInterface
             'timetableLanes' => function ($query): void {
                 $query->with('timetable')->withCount('childTimetableLanes');
             },
-        ])?->loadCount(['timetableLanes', 'tasks']) ?? $lane;
+            'taskGroups' => function ($query): void {
+                $query->withCount('tasks')->ordered();
+            },
+        ])?->loadCount(['timetableLanes', 'taskGroups', 'tasks']) ?? $lane;
     }
 
     #[Override]
@@ -85,7 +91,10 @@ class LaneRepository implements LaneRepositoryInterface
             'timetableLanes' => function ($query): void {
                 $query->with('timetable')->withCount('childTimetableLanes');
             },
-        ])?->loadCount(['timetableLanes', 'tasks']) ?? $lane;
+            'taskGroups' => function ($query): void {
+                $query->withCount('tasks')->ordered();
+            },
+        ])?->loadCount(['timetableLanes', 'taskGroups', 'tasks']) ?? $lane;
     }
 
     #[Override]

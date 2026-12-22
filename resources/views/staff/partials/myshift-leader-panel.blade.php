@@ -47,6 +47,7 @@
                 $childLanes = $ledLane->childTimetableLanes;
                 $pendingChildRequests = $childLanes->flatMap(fn ($c) => $c->laneRequests->where('status', 'pending'))->values();
                 $incomingDispatches = $ledLane->activeIncomingDispatches ?? collect();
+                $ledLaneTasks = $tasksByTimetableLaneId[$ledLane->id] ?? collect();
             @endphp
             <div data-leader-lane-panel="{{ $ledLane->id }}"
                  class="{{ $loop->first ? '' : 'hidden ' }}p-4 rounded-2xl bg-gradient-to-br from-amber-950/80 via-slate-900 to-slate-900 border border-amber-500/50 shadow-xl space-y-4">
@@ -82,7 +83,7 @@
                         @if($incomingDispatches->isNotEmpty())
                             <div class="text-sky-300">応援: +{{ $incomingDispatches->count() }}名</div>
                         @endif
-                        <div>タスク: {{ $ledLane->tasks->count() }}件</div>
+                        <div>タスク: {{ $ledLaneTasks->count() }}件</div>
                     </div>
                 </div>
 
@@ -124,7 +125,7 @@
                         <div class="space-y-2">
                             @foreach($childLanes as $childLane)
                                 @php
-                                    $childTasks = $childLane->tasks;
+                                    $childTasks = $tasksByTimetableLaneId[$childLane->id] ?? collect();
                                 @endphp
                                 <div class="p-3 rounded-xl bg-slate-900/95 border border-slate-800 text-xs space-y-1.5">
                                     <div class="flex items-center justify-between gap-2">
@@ -185,26 +186,28 @@
                 <div class="space-y-2">
                     <h3 class="text-xs font-bold text-amber-200 flex items-center space-x-1">
                         <span>📋</span>
-                        <span>班の予定タスク（全 {{ $ledLane->tasks->count() }} 件）</span>
+                        <span>班の予定タスク（全 {{ $ledLaneTasks->count() }} 件）</span>
                     </h3>
-                    @if($ledLane->tasks->isEmpty())
+                    @if($ledLaneTasks->isEmpty())
                         <div class="p-4 rounded-xl bg-slate-950/60 border border-slate-800 text-center text-xs text-slate-400">
                             この担当班に登録されたタスクはありません。
                         </div>
                     @else
                         <div class="space-y-2 max-h-80 overflow-y-auto pr-1">
-                            @foreach($ledLane->tasks as $laneTask)
+                            @foreach($ledLaneTasks as $laneTask)
                                 <div class="p-3 rounded-xl bg-slate-900/95 border border-slate-800 space-y-1.5 text-xs">
                                     <div class="flex items-start justify-between gap-2">
                                         <div class="min-w-0">
                                             <div class="font-mono text-amber-300 font-bold text-[11px]">
-                                                {{ substr((string) $laneTask->start_time, 0, 5) }}〜{{ substr((string) $laneTask->end_time, 0, 5) }}
+                                                {{ $ledLane->timetable?->target_date ? $laneTask->presenter()->timeRangeForDate($ledLane->timetable->target_date) : $laneTask->presenter()->timeRange() }}
                                             </div>
                                             <div class="font-bold text-white break-words mt-0.5">{{ $laneTask->title }}</div>
                                         </div>
-                                        <span class="shrink-0 text-[10px] px-2 py-0.5 rounded font-bold bg-indigo-950/80 text-indigo-200 border border-indigo-700/50">
-                                            必要 {{ $laneTask->presenter()->requiredPeopleLabel() }}
-                                        </span>
+                                        @if($laneTask->taskGroup && $laneTask->taskGroup->name !== $ledLane->name)
+                                            <span class="shrink-0 text-[10px] px-2 py-0.5 rounded font-bold bg-slate-800 text-slate-200 border border-slate-700">
+                                                {{ $laneTask->presenter()->groupIconLabel() }} {{ $laneTask->presenter()->groupNameLabel() }}
+                                            </span>
+                                        @endif
                                     </div>
                                     @if($laneTask->location || $laneTask->content)
                                         <div class="text-[11px] text-slate-400 space-y-0.5">

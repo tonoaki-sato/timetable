@@ -4,9 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Lane;
 use App\Models\Staff;
+use App\Models\Task;
+use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
@@ -106,10 +107,12 @@ class LaneManagementTest extends TestCase
             ->firstOrFail();
         $firstLane->update(['lead_staff_id' => $lead->id]);
 
-        TimetableTask::factory()->create([
-            'timetable_id' => $this->timetable->id,
-            'timetable_lane_id' => $firstLane->id,
+        $group = TaskGroup::factory()->create(['lane_id' => $firstLane->lane_id]);
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => 'コーン搬入確認',
+            'start_at' => '2027-10-17 09:00:00',
+            'end_at' => '2027-10-17 10:00:00',
         ]);
 
         $response = $this->actingAs($this->adminUser)
@@ -354,27 +357,45 @@ class LaneManagementTest extends TestCase
     }
 
     /**
-     * 6. タスクが紐づいている編成は戦略未指定だと削除できずブロックされること
+     * 6. タスクが紐づく担当班マスターを参照している日別編成であっても、日別編成の解除自体はタスクに影響せず実行できること
      */
-    public function test_cannot_delete_lane_with_tasks(): void
+    public function test_can_delete_timetable_lane_independently_of_tasks(): void
     {
         $this->createSampleLanes($this->timetable);
         $lane = $this->timetable->timetableLanes()
             ->whereHas('lane', fn ($q) => $q->where('name', 'カラーコーン'))
             ->firstOrFail();
 
-        // タスクを作成
-        TimetableTask::factory()->create([
-            'timetable_id' => $this->timetable->id,
-            'timetable_lane_id' => $lane->id,
+        $group = TaskGroup::factory()->create(['lane_id' => $lane->lane_id]);
+        $task = Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '規制コーン本設置',
+            'start_at' => '2027-10-17 09:00:00',
+            'end_at' => '2027-10-17 10:00:00',
         ]);
 
         $response = $this->actingAs($this->adminUser)
             ->delete(route('timetables.lanes.destroy', [$this->timetable, $lane]));
 
-        $response->assertSessionHas('error');
-        $this->assertDatabaseHas('timetable_lanes', ['id' => $lane->id]);
+        $response->assertRedirect(route('timetables.lanes.index', $this->timetable));
+        $this->assertDatabaseMissing('timetable_lanes', ['id' => $lane->id]);
+        $this->assertDatabaseHas('tasks', ['id' => $task->id]);
+        $this->assertDatabaseHas('task_groups', ['id' => $group->id, 'lane_id' => $lane->lane_id]);
+    }
+
+    /**
+     * 6b. 担当班マスターがタスクグループから参照されている場合はマスター削除がブロックされること
+     */
+    public function test_cannot_delete_master_lane_referenced_by_task_groups(): void
+    {
+        $master = Lane::factory()->create(['name' => 'グループ参照中マスター班']);
+        TaskGroup::factory()->create(['name' => '参照中グループ', 'lane_id' => $master->id]);
+
+        $response = $this->actingAs($this->adminUser)
+            ->deleteJson(route('lanes.destroy', $master));
+
+        $response->assertStatus(422);
+        $this->assertDatabaseHas('lanes', ['id' => $master->id]);
     }
 
     /**
@@ -397,40 +418,39 @@ class LaneManagementTest extends TestCase
     }
 
     /**
-     * 8. 日別編成単位でタスクを作成し、班・必要人員が紐づくこと（タスク単位自動アサインは行わない）
+     * 8. タスクグループ経由でタスクを作成し、担当班マスターが正しく紐づくこと
      */
-    public function test_task_creation_binds_to_lane_without_task_level_auto_assignments(): void
+    public function test_task_creation_binds_to_task_group_and_master_lane(): void
     {
         $this->createSampleLanes($this->timetable);
         $lane = $this->timetable->timetableLanes()
             ->whereHas('lane', fn ($q) => $q->where('name', '給水設備'))
             ->firstOrFail();
 
-        $leadStaff = Staff::factory()->create([
-            'name' => '宮永 健一',
-            'is_active' => true,
+        $group = TaskGroup::factory()->create([
+            'name' => '給水設備グループ',
+            'lane_id' => $lane->lane_id,
         ]);
-        $lane->update(['lead_staff_id' => $leadStaff->id]);
 
         $taskData = [
-            'timetable_id' => $this->timetable->id,
-            'timetable_lane_id' => $lane->id,
+            'task_group_id' => $group->id,
             'title' => '足踏み式給水設備 設置点検',
             'location' => '番所前',
+            'start_date' => '2027-10-17',
             'start_time' => '10:00',
+            'end_date' => '2027-10-17',
             'end_time' => '11:00',
-            'required_people_count' => 2,
-            'is_at_least' => false,
+            'task_type' => 'spot',
             'is_critical' => false,
         ];
 
         $response = $this->actingAs($this->adminUser)
-            ->post(route('timetable-tasks.store'), $taskData);
+            ->post(route('tasks.store'), $taskData);
 
-        $response->assertRedirect(route('timetables.tasks.index', $this->timetable));
+        $response->assertRedirect();
 
-        $task = TimetableTask::where('title', '足踏み式給水設備 設置点検')->firstOrFail();
-        $this->assertSame($lane->id, $task->timetable_lane_id);
+        $task = Task::where('title', '足踏み式給水設備 設置点検')->firstOrFail();
+        $this->assertSame($group->id, $task->task_group_id);
         $this->assertSame('給水設備', $task->presenter()->laneNameLabel());
     }
 
@@ -513,70 +533,35 @@ class LaneManagementTest extends TestCase
     }
 
     /**
-     * 12. タスクが存在する編成を別の編成にタスク移管して安全に解除できること
+     * 12. 共通タスク一括登録モーダルで終日担当に紐づくタスクグループがデフォルト選択ON・個別時間帯担当はOFFになること
      */
-    public function test_can_delete_lane_with_task_migration(): void
+    public function test_common_task_create_modal_defaults_to_full_day_lanes_only(): void
     {
-        $this->createSampleLanes($this->timetable);
-        $sourceLane = $this->timetable->timetableLanes()
-            ->whereHas('lane', fn ($q) => $q->where('name', 'ステカン'))
-            ->firstOrFail();
-        $targetLane = $this->timetable->timetableLanes()
-            ->whereHas('lane', fn ($q) => $q->where('name', '道路清掃'))
-            ->firstOrFail();
+        $fullDayMaster = Lane::factory()->fullDay()->create(['name' => '終日モーダル班']);
+        $timeSlotMaster = Lane::factory()->timeSlot()->create(['name' => '個別時間帯モーダル班']);
 
-        // ステカンにタスクを作成
-        $task = TimetableTask::factory()->create([
-            'timetable_id' => $this->timetable->id,
-            'timetable_lane_id' => $sourceLane->id,
-            'title' => 'ステカン撤去作業',
+        $fullDayGroup = TaskGroup::factory()->create([
+            'name' => '終日グループ',
+            'lane_id' => $fullDayMaster->id,
+        ]);
+        $timeSlotGroup = TaskGroup::factory()->create([
+            'name' => '個別時間帯グループ',
+            'lane_id' => $timeSlotMaster->id,
         ]);
 
-        $this->assertSame($sourceLane->id, $task->timetable_lane_id);
+        $response = $this->actingAs($this->operatorUser)
+            ->get(route('tasks.index'));
 
-        // 移管先を指定して解除
-        $response = $this->actingAs($this->adminUser)
-            ->delete(route('timetables.lanes.destroy', [$this->timetable, $sourceLane]), [
-                'migrate_to_timetable_lane_id' => $targetLane->id,
-            ]);
+        $response->assertStatus(200);
+        $html = $response->getContent();
 
-        $response->assertRedirect(route('timetables.lanes.index', $this->timetable));
-        $response->assertSessionHas('success');
-
-        // ソース編成は解除されていること
-        $this->assertDatabaseMissing('timetable_lanes', ['id' => $sourceLane->id]);
-
-        // タスクはターゲット編成に引き継がれていること
-        $task->refresh();
-        $this->assertSame($targetLane->id, $task->timetable_lane_id);
-    }
-
-    /**
-     * 13. タスクが存在する編成をタスクごと一括強制削除できること
-     */
-    public function test_can_delete_lane_with_cascade_tasks(): void
-    {
-        $this->createSampleLanes($this->timetable);
-        $lane = $this->timetable->timetableLanes()
-            ->whereHas('lane', fn ($q) => $q->where('name', 'キッズ村'))
-            ->firstOrFail();
-
-        $task = TimetableTask::factory()->create([
-            'timetable_id' => $this->timetable->id,
-            'timetable_lane_id' => $lane->id,
-            'title' => 'キッズコーナー風船配布',
-        ]);
-
-        $response = $this->actingAs($this->adminUser)
-            ->delete(route('timetables.lanes.destroy', [$this->timetable, $lane]), [
-                'cascade_delete_tasks' => '1',
-            ]);
-
-        $response->assertRedirect(route('timetables.lanes.index', $this->timetable));
-        $response->assertSessionHas('success');
-
-        $this->assertDatabaseMissing('timetable_lanes', ['id' => $lane->id]);
-        $this->assertDatabaseMissing('timetable_tasks', ['id' => $task->id]);
+        $this->assertMatchesRegularExpression(
+            '/<input[^>]*name="task_group_ids\[\]"[^>]*value="'.$fullDayGroup->id.'"[^>]*checked/s',
+            $html
+        );
+        preg_match('/<input[^>]*name="task_group_ids\[\]"[^>]*value="'.$timeSlotGroup->id.'"[^>]*>/s', $html, $timeSlotInputMatch);
+        $this->assertNotEmpty($timeSlotInputMatch);
+        $this->assertStringNotContainsString('checked', $timeSlotInputMatch[0] ?? '');
     }
 
     /**
@@ -787,44 +772,5 @@ class LaneManagementTest extends TestCase
         $indexRes->assertSee('🔒');
         $indexRes->assertSee('子班あり');
         $indexRes->assertSee('└');
-    }
-
-    /**
-     * 25. 共通タスク一括登録モーダルで終日担当のみデフォルト選択ON・個別時間帯担当はOFFになること
-     */
-    public function test_common_task_create_modal_defaults_to_full_day_lanes_only(): void
-    {
-        $fullDayMaster = Lane::factory()->fullDay()->create(['name' => '終日モーダル班']);
-        $timeSlotMaster = Lane::factory()->timeSlot()->create(['name' => '個別時間帯モーダル班']);
-
-        $fullDayTl = TimetableLane::factory()->create([
-            'timetable_id' => $this->timetable->id,
-            'lane_id' => $fullDayMaster->id,
-        ]);
-        $timeSlotTl = TimetableLane::factory()->create([
-            'timetable_id' => $this->timetable->id,
-            'lane_id' => $timeSlotMaster->id,
-        ]);
-
-        $response = $this->actingAs($this->operatorUser)
-            ->get(route('timetables.tasks.index', $this->timetable));
-
-        $response->assertStatus(200);
-        $html = $response->getContent();
-
-        $this->assertMatchesRegularExpression(
-            '/<input[^>]*value="'.$fullDayTl->id.'"[^>]*data-lane-type="full_day"[^>]*checked/s',
-            $html
-        );
-        $this->assertMatchesRegularExpression(
-            '/<input[^>]*value="'.$timeSlotTl->id.'"[^>]*data-lane-type="time_slot"/s',
-            $html
-        );
-        $this->assertMatchesRegularExpression(
-            '/<input[^>]*value="'.$timeSlotTl->id.'"[^>]*>/s',
-            $html
-        );
-        preg_match('/<input[^>]*value="'.$timeSlotTl->id.'"[^>]*>/s', $html, $timeSlotInputMatch);
-        $this->assertStringNotContainsString('checked', $timeSlotInputMatch[0] ?? '');
     }
 }

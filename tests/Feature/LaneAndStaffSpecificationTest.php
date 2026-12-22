@@ -6,9 +6,10 @@ use App\Enums\LaneDispatchStatus;
 use App\Models\Lane;
 use App\Models\LaneRequest;
 use App\Models\Staff;
+use App\Models\Task;
+use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -37,14 +38,13 @@ class LaneAndStaffSpecificationTest extends TestCase
             'lead_staff_id' => null,
         ]);
 
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
+        $dateStr = $timetable->target_date->format('Y-m-d');
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => 'コーン搬入',
-            'start_time' => '08:00:00',
-            'end_time' => '09:00:00',
-            'required_people_count' => 4,
-            'is_at_least' => true,
+            'start_at' => "{$dateStr} 08:00:00",
+            'end_at' => "{$dateStr} 09:00:00",
         ]);
 
         $response = $this->actingAs($admin)->put(route('timetables.lanes.update', [$timetable, $lane]), [

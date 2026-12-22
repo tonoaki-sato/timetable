@@ -20,7 +20,6 @@ readonly class TimetableOverviewDTO
         public int $totalTasks,
         public int $spotTasksCount,
         public int $routineTasksCount,
-        public int $totalRequiredPeople,
         public int $criticalTasksCount,
         public array $criticalTasks,
 

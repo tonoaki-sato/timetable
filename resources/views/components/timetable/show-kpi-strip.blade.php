@@ -31,8 +31,8 @@
             </span>
         </div>
         <div class="flex items-center justify-between text-[11px] text-slate-500 font-mono mt-2">
-            <span>延べ必要: <strong class="text-slate-800">{{ $overview->totalRequiredPeople }}人</strong></span>
             <span>担当班: <strong class="text-slate-700">{{ $overview->lanesCount }}班</strong></span>
+            <span>班長設定: <strong class="text-slate-700">{{ $overview->leadConfiguredCount }}班</strong></span>
             @if($overview->activeDispatchesCount > 0)
                 <span class="text-amber-700 font-bold text-[10px] bg-amber-50 px-1 rounded">応援中: {{ $overview->activeDispatchesCount }}</span>
             @endif

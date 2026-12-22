@@ -10,16 +10,22 @@ use App\Models\FestivalEdition;
 use App\Models\SiteMap;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
 use App\Repositories\Contracts\GozaApplicationRepositoryInterface;
+use App\Repositories\Contracts\TaskRepositoryInterface;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
 class ReadinessChecklistService
 {
+    protected TaskRepositoryInterface $taskRepository;
+
     public function __construct(
         protected GozaApplicationRepositoryInterface $gozaApplicationRepository,
         protected EquipmentRequirementAggregationService $equipmentRequirementService,
-    ) {}
+        ?TaskRepositoryInterface $taskRepository = null,
+    ) {
+        $this->taskRepository = $taskRepository ?? app(TaskRepositoryInterface::class);
+    }
 
     /**
      * 準備モード用の完了度チェックリストと達成率を算出
@@ -176,29 +182,39 @@ class ReadinessChecklistService
             );
         }
 
-        $timetableIds = $timetables->pluck('id')->map(static fn ($id): int => (int) $id)->all();
-        $taskStatsByTimetable = TimetableTask::query()
-            ->whereIn('timetable_id', $timetableIds)
-            ->selectRaw('timetable_id, COUNT(*) as cnt, COALESCE(SUM(required_people_count), 0) as req_sum')
-            ->groupBy('timetable_id')
-            ->get()
-            ->keyBy('timetable_id');
+        $validTimetables = $timetables->filter(fn (Timetable $t): bool => $t->target_date !== null)->values();
+        $minDate = $validTimetables->min(fn (Timetable $t): string => $t->target_date->toDateString());
+        $maxDate = $validTimetables->max(fn (Timetable $t): string => $t->target_date->toDateString());
+
+        $statsByDate = ($minDate && $maxDate)
+            ? $this->taskRepository->countByDateRangeGroupedByDate(
+                Carbon::parse((string) $minDate)->startOfDay(),
+                Carbon::parse((string) $maxDate)->startOfDay()
+            )
+            : [];
 
         $totalTasksCount = 0;
-        $totalRequired = 0;
         $emptyTimetableCount = 0;
         $firstEmptyTimetable = null;
+        $unassignedGroupIds = [];
+        $firstUnassignedDate = null;
 
-        foreach ($timetables as $timetable) {
-            $stat = $taskStatsByTimetable->get($timetable->id);
-            $cnt = (int) ($stat->cnt ?? 0);
-            $reqSum = (int) ($stat->req_sum ?? 0);
+        foreach ($validTimetables as $timetable) {
+            $dStr = $timetable->target_date->toDateString();
+            $stat = $statsByDate[$dStr] ?? ['count' => 0, 'unassigned_count' => 0, 'unassigned_group_ids' => []];
+            $cnt = (int) $stat['count'];
             $totalTasksCount += $cnt;
-            $totalRequired += $reqSum;
 
             if ($cnt === 0) {
                 $emptyTimetableCount++;
                 $firstEmptyTimetable ??= $timetable;
+            }
+
+            if ($stat['unassigned_count'] > 0) {
+                $firstUnassignedDate ??= $dStr;
+                foreach ($stat['unassigned_group_ids'] as $gid) {
+                    $unassignedGroupIds[$gid] = $gid;
+                }
             }
         }
 
@@ -213,8 +229,24 @@ class ReadinessChecklistService
                     ? "{$firstEmptyTimetable->name} など {$emptyTimetableCount}日程で作業タスクが未登録です。"
                     : "{$firstEmptyTimetable->name} の作業タスクがまだ登録されていません。",
                 actionLabel: 'タスクを登録',
-                actionUrl: route('timetables.tasks.index', $firstEmptyTimetable),
+                actionUrl: route('tasks.index', ['date' => $firstEmptyTimetable->target_date?->toDateString()]),
                 issueCount: $emptyTimetableCount,
+            );
+        }
+
+        if ($unassignedGroupIds !== []) {
+            $unassignedGroupsCount = count($unassignedGroupIds);
+
+            return new ReadinessItemDTO(
+                key: 'tasks',
+                category: 'タスク管理',
+                icon: '⚠️',
+                title: 'タスク管理',
+                status: 'warning',
+                summary: "全{$totalTasksCount}件のタスクが登録済みですが、{$unassignedGroupsCount}件のタスクグループで担当班が未割当です。",
+                actionLabel: '担当班を割当',
+                actionUrl: route('tasks.index', ['date' => $firstUnassignedDate, 'lane' => 'unassigned']),
+                issueCount: $unassignedGroupsCount,
             );
         }
 
@@ -228,10 +260,10 @@ class ReadinessChecklistService
             title: 'タスク管理',
             status: 'ok',
             summary: $daysCount > 1
-                ? "全{$daysCount}日程・計{$totalTasksCount}件の作業タスクが登録済みです（延べ必要人員 {$totalRequired}名）。"
-                : "全{$totalTasksCount}件の作業タスクが登録済みです（延べ必要人員 {$totalRequired}名）。",
+                ? "全{$daysCount}日程・計{$totalTasksCount}件の作業タスクが登録済みです。"
+                : "全{$totalTasksCount}件の作業タスクが登録済みです。",
             actionLabel: 'タスク一覧を見る',
-            actionUrl: route('timetables.tasks.index', $targetTimetable),
+            actionUrl: route('tasks.index', array_filter(['date' => $targetTimetable?->target_date?->toDateString()])),
             issueCount: 0,
         );
     }

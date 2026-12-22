@@ -20,8 +20,9 @@ class DatabaseSeeder extends Seeder
         // 3. 組織・担当初期データ
         $this->call(OrganizationSeeder::class);
 
-        // 担当班マスター
+        // 担当班マスター・タスクグループ
         $this->call(LaneSeeder::class);
+        $this->call(TaskGroupSeeder::class);
 
         // 4. 開催回次およびタイムテーブル＆タスク初期データ
         $this->call(FestivalEditionSeeder::class);

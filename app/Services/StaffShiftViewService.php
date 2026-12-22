@@ -6,11 +6,12 @@ use App\DTOs\Staff\MyShiftLaneFilterOptionDTO;
 use App\DTOs\Staff\MyShiftTimetableOptionDTO;
 use App\DTOs\Staff\MyShiftViewDataDTO;
 use App\Models\Staff;
+use App\Models\Task;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableLaneDispatch;
-use App\Models\TimetableTask;
 use App\Repositories\Contracts\StaffRepositoryInterface;
+use App\Repositories\Contracts\TaskRepositoryInterface;
 use Carbon\Carbon;
 use Illuminate\Support\Collection as SupportCollection;
 
@@ -18,10 +19,13 @@ class StaffShiftViewService
 {
     public function __construct(
         protected StaffRepositoryInterface $staffRepository,
-    ) {}
+        protected ?TaskRepositoryInterface $taskRepository = null,
+    ) {
+        $this->taskRepository ??= app(TaskRepositoryInterface::class);
+    }
 
     /**
-     * 現場マイタイムテーブル画面表示用データを構築（所属班＋本部一時応援派遣ベース）
+     * 現場マイタイムテーブル画面表示用データを構築（所属班＋本部一時応援派遣ベース、日時×lane_id 疎結合）
      */
     public function getMyShiftViewData(Staff $staff, ?string $timetableFilter = null): MyShiftViewDataDTO
     {
@@ -41,7 +45,24 @@ class StaffShiftViewService
             ->values();
 
         $allAffiliatedLanes = $this->mergeUniqueLanes($allLedLanes, $allFixedLanes, $allActiveDispatches);
-        $allTasks = $this->collectSortedTasksForLanes($allAffiliatedLanes);
+
+        // 班長配下子班も含めた全対象班の (target_date, lane_id) から最小クエリで一括取得
+        $allRelevantLanes = collect();
+        foreach ($allAffiliatedLanes as $lane) {
+            $allRelevantLanes->put($lane->id, $lane);
+        }
+        foreach ($allLedLanes as $ledLane) {
+            foreach ($ledLane->childTimetableLanes as $childLane) {
+                if (! $childLane->relationLoaded('timetable') && $ledLane->timetable) {
+                    $childLane->setRelation('timetable', $ledLane->timetable);
+                }
+                $allRelevantLanes->put($childLane->id, $childLane);
+            }
+        }
+
+        $tasksByTimetableLaneId = $this->loadTasksByTimetableLane($allRelevantLanes->values());
+
+        $allTasks = $this->collectSortedTasksForLanes($allAffiliatedLanes, $tasksByTimetableLaneId);
 
         $timetables = $this->collectSortedTimetablesForShift($allAffiliatedLanes);
 
@@ -76,14 +97,19 @@ class StaffShiftViewService
         $ledLanes = $this->filterByTimetable($allLedLanes, $activeTimetable, $showAllTimetables);
 
         $resolvedTasks = $this->resolveNowAndNextTasks($tasks);
-        $groupedTasks = $tasks->groupBy(function (TimetableTask $task): string {
-            $timetable = $task->timetableLane?->timetable ?? $task->timetable;
-            if (! $timetable || ! $timetable->target_date) {
-                return '日付未設定';
-            }
-            $weekday = $timetable->presenter()->weekdayLabel();
+        $groupedTasks = $tasks->groupBy(function (Task $task): string {
+            $timetable = $task->getAttribute('context_timetable');
+            if ($timetable instanceof Timetable && $timetable->target_date) {
+                $weekday = $timetable->presenter()->weekdayLabel();
 
-            return $timetable->target_date->format('Y年n月j日').($weekday !== '' ? "（{$weekday}）" : '');
+                return $timetable->target_date->format('Y年n月j日').($weekday !== '' ? "（{$weekday}）" : '');
+            }
+
+            if ($task->start_at) {
+                return $task->presenter()->dateLabel();
+            }
+
+            return '日付未設定';
         });
         $laneFilters = $this->buildLaneFilters($tasks, $affiliatedLanes);
 
@@ -119,51 +145,43 @@ class StaffShiftViewService
             ledLanes: $ledLanes,
             totalTaskCount: $tasks->count(),
             pendingLeaderRequestCount: $pendingLeaderRequestCount,
+            tasksByTimetableLaneId: $tasksByTimetableLaneId,
         );
     }
 
     /**
-     * 所属班・応援先班のタスク一覧から現在時刻に基づく Now & Next タスクを判定
+     * 所属班・応援先班のタスク一覧から現在日時に基づく Now & Next タスクを判定
      *
-     * @param  iterable<TimetableTask>  $tasks
+     * @param  iterable<Task>  $tasks
      * @return array{
-     *     current_task: ?TimetableTask,
-     *     next_task: ?TimetableTask
+     *     current_task: ?Task,
+     *     next_task: ?Task
      * }
      */
     public function resolveNowAndNextTasks(iterable $tasks, ?Carbon $now = null): array
     {
         $now = $now ?? now();
-        $todayDate = $now->format('Y-m-d');
-        $currentTime = $now->format('H:i:s');
 
         $currentTask = null;
         $nextTask = null;
 
         foreach ($tasks as $task) {
-            $timetable = $task->timetableLane?->timetable ?? $task->timetable;
-            if (! $timetable) {
+            if (! $task->start_at || ! $task->end_at) {
                 continue;
             }
 
-            $taskDate = $timetable->target_date?->format('Y-m-d');
+            $isMatchNow = $task->start_at->equalTo($task->end_at)
+                ? $task->start_at->equalTo($now)
+                : ($task->start_at->lte($now) && $now->lt($task->end_at));
 
-            if ($taskDate === $todayDate) {
-                $isMatchNow = ($task->start_time === $task->end_time)
-                    ? ($task->start_time <= $currentTime && $currentTime <= $task->end_time)
-                    : ($task->start_time <= $currentTime && $currentTime < $task->end_time);
-
-                if ($isMatchNow) {
-                    if (! $currentTask) {
-                        $currentTask = $task;
-                    }
-                } elseif ($task->start_time > $currentTime) {
-                    if (! $nextTask) {
-                        $nextTask = $task;
-                    }
+            if ($isMatchNow) {
+                if (! $currentTask) {
+                    $currentTask = $task;
                 }
-            } elseif ($taskDate > $todayDate && ! $currentTask && ! $nextTask) {
-                $nextTask = $task;
+            } elseif ($task->start_at->gt($now)) {
+                if (! $nextTask) {
+                    $nextTask = $task;
+                }
             }
         }
 
@@ -174,8 +192,59 @@ class StaffShiftViewService
     }
 
     /**
-     * 班長・固定所属・一時応援先の班を重複排除して整列
+     * 対象 TimetableLane 集合の (target_date, lane_id) に合致するタスクを一括取得
      *
+     * @param  SupportCollection<int, TimetableLane>  $lanes
+     * @return array<int, SupportCollection<int, Task>>
+     */
+    protected function loadTasksByTimetableLane(SupportCollection $lanes): array
+    {
+        $map = [];
+        $validLanes = $lanes->filter(fn (TimetableLane $l): bool => $l->timetable?->target_date !== null);
+        if ($validLanes->isEmpty()) {
+            return $map;
+        }
+
+        $minDate = $validLanes->min(fn (TimetableLane $l): string => $l->timetable->target_date->toDateString());
+        $maxDate = $validLanes->max(fn (TimetableLane $l): string => $l->timetable->target_date->toDateString());
+        $laneIds = $validLanes->pluck('lane_id')->unique()->map(fn ($id): int => (int) $id)->values()->all();
+
+        $allCandidates = $this->taskRepository->getOverlappingDateRange(
+            Carbon::parse((string) $minDate)->startOfDay(),
+            Carbon::parse((string) $maxDate)->addDay()->startOfDay(),
+            $laneIds
+        );
+
+        foreach ($validLanes as $tl) {
+            $dStart = $tl->timetable->target_date->copy()->startOfDay();
+            $dEnd = $dStart->copy()->addDay();
+
+            $map[(int) $tl->id] = $allCandidates
+                ->filter(function (Task $task) use ($tl, $dStart, $dEnd): bool {
+                    if ($task->taskGroup?->lane_id === null || (int) $task->taskGroup->lane_id !== (int) $tl->lane_id) {
+                        return false;
+                    }
+                    if (! $task->start_at || ! $task->end_at) {
+                        return false;
+                    }
+                    if ($task->start_at->equalTo($task->end_at)) {
+                        return $task->start_at->gte($dStart) && $task->start_at->lt($dEnd);
+                    }
+
+                    return $task->start_at->lt($dEnd) && $task->end_at->gt($dStart);
+                })
+                ->sortBy([
+                    fn (Task $a, Task $b): int => ($a->start_at?->getTimestamp() ?? 0) <=> ($b->start_at?->getTimestamp() ?? 0),
+                    fn (Task $a, Task $b): int => ($a->end_at?->getTimestamp() ?? 0) <=> ($b->end_at?->getTimestamp() ?? 0),
+                    fn (Task $a, Task $b): int => $a->id <=> $b->id,
+                ])
+                ->values();
+        }
+
+        return $map;
+    }
+
+    /**
      * @param  SupportCollection<int, TimetableLane>  $ledLanes
      * @param  SupportCollection<int, TimetableLane>  $fixedLanes
      * @param  SupportCollection<int, TimetableLaneDispatch>  $dispatches
@@ -213,36 +282,36 @@ class StaffShiftViewService
     }
 
     /**
-     * 所属班に紐づく全タスクを重複排除して時系列ソート
+     * 所属班に紐づく全タスクを重複排除して時系列ソート（表示コンテキスト属性を付与）
      *
      * @param  SupportCollection<int, TimetableLane>  $lanes
-     * @return SupportCollection<int, TimetableTask>
+     * @param  array<int, SupportCollection<int, Task>>  $tasksByTimetableLaneId
+     * @return SupportCollection<int, Task>
      */
-    protected function collectSortedTasksForLanes(SupportCollection $lanes): SupportCollection
+    protected function collectSortedTasksForLanes(SupportCollection $lanes, array $tasksByTimetableLaneId): SupportCollection
     {
-        /** @var SupportCollection<int, TimetableTask> $tasksById */
-        $tasksById = collect();
+        /** @var SupportCollection<string, Task> $entries */
+        $entries = collect();
 
         foreach ($lanes as $lane) {
-            foreach ($lane->tasks as $task) {
-                if (! $task->relationLoaded('timetableLane')) {
-                    $task->setRelation('timetableLane', $lane);
-                } elseif ($task->timetableLane && ! $task->timetableLane->relationLoaded('timetable') && $lane->timetable) {
-                    $task->timetableLane->setRelation('timetable', $lane->timetable);
-                }
-
-                if (! $tasksById->has($task->id)) {
-                    $tasksById->put($task->id, $task);
+            $laneTasks = $tasksByTimetableLaneId[(int) $lane->id] ?? collect();
+            foreach ($laneTasks as $task) {
+                $key = "{$lane->timetable_id}-{$task->id}";
+                if (! $entries->has($key)) {
+                    $cloned = clone $task;
+                    $cloned->setAttribute('context_timetable_id', (int) $lane->timetable_id);
+                    $cloned->setAttribute('context_timetable_lane_id', (int) $lane->id);
+                    $cloned->setAttribute('context_timetable', $lane->timetable);
+                    $cloned->setAttribute('context_timetable_lane', $lane);
+                    $entries->put($key, $cloned);
                 }
             }
         }
 
-        return $tasksById->sortBy([
-            fn (TimetableTask $a, TimetableTask $b): int => ($a->timetableLane?->timetable?->target_date?->format('Y-m-d') ?? '9999-12-31')
-                <=> ($b->timetableLane?->timetable?->target_date?->format('Y-m-d') ?? '9999-12-31'),
-            fn (TimetableTask $a, TimetableTask $b): int => strcmp((string) $a->start_time, (string) $b->start_time),
-            fn (TimetableTask $a, TimetableTask $b): int => strcmp((string) $a->end_time, (string) $b->end_time),
-            fn (TimetableTask $a, TimetableTask $b): int => (int) $a->id <=> (int) $b->id,
+        return $entries->sortBy([
+            fn (Task $a, Task $b): int => ($a->start_at?->getTimestamp() ?? 0) <=> ($b->start_at?->getTimestamp() ?? 0),
+            fn (Task $a, Task $b): int => ($a->end_at?->getTimestamp() ?? 0) <=> ($b->end_at?->getTimestamp() ?? 0),
+            fn (Task $a, Task $b): int => $a->id <=> $b->id,
         ])->values();
     }
 
@@ -270,8 +339,6 @@ class StaffShiftViewService
     }
 
     /**
-     * 表示対象の運行日を決定（指定ID優先、未指定時は 本日 > 直近未来 > 直近過去）
-     *
      * @param  SupportCollection<int, Timetable>  $timetables
      */
     protected function resolveSelectedTimetable(SupportCollection $timetables, ?string $timetableFilter): ?Timetable
@@ -303,18 +370,14 @@ class StaffShiftViewService
             return $futureMatch;
         }
 
-        $pastMatch = $timetables->last(
+        return $timetables->last(
             fn (Timetable $t): bool => $t->target_date !== null && $t->target_date->format('Y-m-d') < $todayDate
-        );
-
-        return $pastMatch ?? $timetables->first();
+        ) ?? $timetables->first();
     }
 
     /**
-     * 運行日スイッチャー用の選択肢DTOリストを構築
-     *
      * @param  SupportCollection<int, Timetable>  $timetables
-     * @param  SupportCollection<int, TimetableTask>  $allTasks
+     * @param  SupportCollection<int, Task>  $allTasks
      * @param  SupportCollection<int, TimetableLane>  $allLedLanes
      * @return SupportCollection<int, MyShiftTimetableOptionDTO>
      */
@@ -327,7 +390,7 @@ class StaffShiftViewService
         $todayDate = now()->format('Y-m-d');
 
         $taskCounts = $allTasks
-            ->groupBy(fn (TimetableTask $t): int => (int) $t->timetable_id)
+            ->groupBy(fn (Task $t): int => (int) ($t->getAttribute('context_timetable_id') ?? 0))
             ->map->count();
 
         $ledLaneCounts = $allLedLanes
@@ -408,8 +471,8 @@ class StaffShiftViewService
     }
 
     /**
-     * @param  SupportCollection<int, TimetableTask>  $tasks
-     * @return SupportCollection<int, TimetableTask>
+     * @param  SupportCollection<int, Task>  $tasks
+     * @return SupportCollection<int, Task>
      */
     protected function filterTasksByTimetable(
         SupportCollection $tasks,
@@ -421,14 +484,12 @@ class StaffShiftViewService
         }
 
         return $tasks
-            ->filter(fn (TimetableTask $t): bool => (int) $t->timetable_id === $activeTimetable->id)
+            ->filter(fn (Task $t): bool => (int) ($t->getAttribute('context_timetable_id') ?? 0) === $activeTimetable->id)
             ->values();
     }
 
     /**
-     * 表示中タスクから担当班フィルター選択肢一覧を抽出
-     *
-     * @param  SupportCollection<int, TimetableTask>  $tasks
+     * @param  SupportCollection<int, Task>  $tasks
      * @param  SupportCollection<int, TimetableLane>  $affiliatedLanes
      * @return SupportCollection<int, MyShiftLaneFilterOptionDTO>
      */
@@ -438,8 +499,9 @@ class StaffShiftViewService
         $laneLookup = $affiliatedLanes->keyBy('id');
 
         foreach ($tasks as $task) {
-            $lane = $task->timetableLane ?? $laneLookup->get($task->timetable_lane_id);
-            if (! $lane) {
+            $tlId = (int) ($task->getAttribute('context_timetable_lane_id') ?? 0);
+            $lane = $task->getAttribute('context_timetable_lane') ?? $laneLookup->get($tlId);
+            if (! $lane instanceof TimetableLane) {
                 continue;
             }
 

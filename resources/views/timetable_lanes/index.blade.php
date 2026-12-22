@@ -114,7 +114,8 @@
                 <tbody id="timetable-lanes-sortable-body" class="divide-y divide-slate-100 bg-white">
                     @forelse($timetableLanes as $tl)
                         @php
-                            $payload = $tl->presenter()->toModalPayload();
+                            $dayTasks = $dayTasksByLaneId[$tl->lane_id] ?? collect();
+                            $payload = $tl->presenter()->toModalPayload($dayTasks);
                             $payloadJson = json_encode($payload, JSON_UNESCAPED_UNICODE);
                             $pendingCount = $tl->laneRequests->where('status', 'pending')->count();
                             $isChildRow = $tl->parent_timetable_lane_id !== null && in_array($tl->parent_timetable_lane_id, $laneIdsInView, true);

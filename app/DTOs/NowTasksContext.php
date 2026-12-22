@@ -2,14 +2,14 @@
 
 namespace App\DTOs;
 
+use App\Models\Task;
 use App\Models\Timetable;
-use App\Models\TimetableTask;
 use Illuminate\Support\Collection;
 
 readonly class NowTasksContext
 {
     /**
-     * @param  Collection<int, TimetableTask>  $tasks
+     * @param  Collection<int, Task>  $tasks
      */
     public function __construct(
         public bool $isMainEventDay,

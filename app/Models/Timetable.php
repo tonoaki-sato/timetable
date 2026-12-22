@@ -199,14 +199,6 @@ class Timetable extends Model
     }
 
     /**
-     * 紐づく作業タスク一覧とのリレーション
-     */
-    public function tasks(): HasMany
-    {
-        return $this->hasMany(TimetableTask::class)->orderBy('start_time', 'asc');
-    }
-
-    /**
      * 紐づく運行日別担当班編成一覧とのリレーション
      */
     public function timetableLanes(): HasMany

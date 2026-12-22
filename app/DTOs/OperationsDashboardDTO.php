@@ -4,8 +4,8 @@ namespace App\DTOs;
 
 use App\Models\GozaIncident;
 use App\Models\LaneRequest;
+use App\Models\Task;
 use App\Models\Timetable;
-use App\Models\TimetableTask;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -14,8 +14,8 @@ use Illuminate\Database\Eloquent\Collection;
 readonly class OperationsDashboardDTO
 {
     /**
-     * @param  Collection<int, TimetableTask>  $nowTasks
-     * @param  Collection<int, TimetableTask>  $nextTasks
+     * @param  Collection<int, Task>  $nowTasks
+     * @param  Collection<int, Task>  $nextTasks
      * @param  array{status: string, label: string}  $roadStatus
      * @param  array{status: string, label: string}  $festivalStatus
      * @param  Collection<int, LaneRequest>  $pendingLaneRequests

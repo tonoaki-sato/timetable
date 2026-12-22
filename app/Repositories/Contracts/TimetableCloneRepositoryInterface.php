@@ -2,8 +2,9 @@
 
 namespace App\Repositories\Contracts;
 
+use App\Models\Task;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 
 interface TimetableCloneRepositoryInterface
@@ -29,16 +30,17 @@ interface TimetableCloneRepositoryInterface
     public function updateTimetableLaneParent(TimetableLane $timetableLane, int $parentTimetableLaneId): void;
 
     /**
-     * 複製元の作業タスク一覧を取得
+     * 複製元の対象日・対象担当班IDに該当する作業タスク一覧を取得
      *
-     * @return Collection<int, TimetableTask>
+     * @param  array<int, int>  $laneIds
+     * @return Collection<int, Task>
      */
-    public function getTasks(int $timetableId): Collection;
+    public function getTasksForDateAndLaneIds(Carbon|string $date, array $laneIds): Collection;
 
     /**
      * 複製先の作業タスクを作成
      *
      * @param  array<string, mixed>  $attributes
      */
-    public function createTimetableTask(array $attributes): TimetableTask;
+    public function createTask(array $attributes): Task;
 }

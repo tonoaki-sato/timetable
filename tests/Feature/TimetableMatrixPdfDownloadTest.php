@@ -5,9 +5,10 @@ namespace Tests\Feature;
 use App\Actions\Timetable\DownloadTimetableMatrixPdfAction;
 use App\Models\Lane;
 use App\Models\Staff;
+use App\Models\Task;
+use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
 use App\Models\User;
 use App\Services\PdfService;
 use Dompdf\Adapter\CPDF;
@@ -63,13 +64,12 @@ class TimetableMatrixPdfDownloadTest extends TestCase
             'display_order' => 10,
         ]);
 
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        $group = TaskGroup::factory()->create(['lane_id' => $master->id]);
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => 'ゴミ箱配置',
-            'start_time' => '10:00:00',
-            'end_time' => '11:00:00',
-            'required_people_count' => 4,
+            'start_at' => '2026-10-11 10:00:00',
+            'end_at' => '2026-10-11 11:00:00',
         ]);
 
         $response = $this->get(route('timetables.print-matrix', $timetable));
@@ -193,14 +193,12 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         ]);
 
         // 7:30〜9:00 のタスク (3スロット分: 07:30開始, 08:00継続, 08:30継続)
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        $group = TaskGroup::factory()->create(['lane_id' => $master->id, 'name' => '衛生']);
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '事前準備',
-            'start_time' => '07:30:00',
-            'end_time' => '09:00:00',
-            'required_people_count' => 4,
-            'is_at_least' => true,
+            'start_at' => '2026-10-11 07:30:00',
+            'end_at' => '2026-10-11 09:00:00',
             'content' => "① 名札設置\n② 袋設置",
         ]);
 
@@ -212,7 +210,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('有江さん');
         $response->assertSee('事前準備');
-        $response->assertSee('【4名以上】');
+        $response->assertDontSee('【4名以上】');
         $response->assertSee('① 名札設置');
         $response->assertSee('② 袋設置');
         $response->assertSee('cell-task-continue', false);
@@ -246,15 +244,13 @@ class TimetableMatrixPdfDownloadTest extends TestCase
             'display_order' => 10,
         ]);
 
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        $group = TaskGroup::factory()->create(['lane_id' => $master->id, 'name' => 'カラーコーン']);
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '全体ミーティング',
             'location' => '本陣',
-            'start_time' => '07:00:00',
-            'end_time' => '07:30:00',
-            'required_people_count' => 1,
-            'is_at_least' => true,
+            'start_at' => '2026-10-11 07:00:00',
+            'end_at' => '2026-10-11 07:30:00',
         ]);
 
         $response = $this->get(route('timetables.print-matrix', [
@@ -271,7 +267,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
 
         // タスク情報
         $response->assertSee('全体ミーティング');
-        $response->assertSee('【1名以上】');
+        $response->assertDontSee('【1名以上】');
         $response->assertSee('本陣');
         $response->assertDontSee('status-badge-satisfied', false);
         $response->assertDontSee('staff-pill', false);
@@ -463,14 +459,12 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         }
 
         // 11:00〜17:00（複数ページをまたぐ長時間タスク）
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lanes[1]->id, // 給水設備
+        $waterGroup = TaskGroup::factory()->create(['lane_id' => $lanes[1]->lane_id]);
+        Task::factory()->create([
+            'task_group_id' => $waterGroup->id,
             'title' => '定期巡回',
-            'start_time' => '11:00:00',
-            'end_time' => '17:00:00',
-            'required_people_count' => 2,
-            'is_at_least' => true,
+            'start_at' => '2027-10-10 11:00:00',
+            'end_at' => '2027-10-10 17:00:00',
         ]);
 
         $action = app(DownloadTimetableMatrixPdfAction::class);
@@ -558,21 +552,18 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         ]);
 
         // 一部重複する並行タスク（09:00〜10:00 と 09:30〜10:30）
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        $group = TaskGroup::factory()->create(['lane_id' => $master->id]);
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '並行作業Alpha',
-            'start_time' => '09:00:00',
-            'end_time' => '10:00:00',
-            'required_people_count' => 2,
+            'start_at' => '2026-10-17 09:00:00',
+            'end_at' => '2026-10-17 10:00:00',
         ]);
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '並行作業Beta',
-            'start_time' => '09:30:00',
-            'end_time' => '10:30:00',
-            'required_people_count' => 3,
+            'start_at' => '2026-10-17 09:30:00',
+            'end_at' => '2026-10-17 10:30:00',
         ]);
 
         // プレビューHTML上で横並びテーブルおよび各タスク情報が出力されていること
@@ -635,19 +626,19 @@ class TimetableMatrixPdfDownloadTest extends TestCase
             'display_order' => 30,
         ]);
 
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $honjinTl->id,
+        $honjinGroup = TaskGroup::factory()->create(['lane_id' => $honjinMaster->id]);
+        $chochinGroup = TaskGroup::factory()->create(['lane_id' => $chochinMaster->id]);
+        Task::factory()->create([
+            'task_group_id' => $honjinGroup->id,
             'title' => '本陣設営',
-            'start_time' => '08:00:00',
-            'end_time' => '09:00:00',
+            'start_at' => '2026-10-17 08:00:00',
+            'end_at' => '2026-10-17 09:00:00',
         ]);
-        TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $chochinTl->id,
+        Task::factory()->create([
+            'task_group_id' => $chochinGroup->id,
             'title' => '提灯掲揚',
-            'start_time' => '09:00:00',
-            'end_time' => '10:00:00',
+            'start_at' => '2026-10-17 09:00:00',
+            'end_at' => '2026-10-17 10:00:00',
         ]);
 
         // 1. groupedプレビュー: 2段ヘッダー＋集約列＋元役割バッジ【ちょうちん】が出力されること

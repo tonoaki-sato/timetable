@@ -120,6 +120,7 @@ function initDetailModal(timetableLanesUrlTemplate) {
     const timetablesCountEl = document.getElementById('detail-lane-timetables-count');
     const tasksCountEl = document.getElementById('detail-lane-tasks-count');
     const descriptionEl = document.getElementById('detail-lane-description');
+    const taskGroupsListEl = document.getElementById('detail-lane-task-groups-list');
     const timetablesListEl = document.getElementById('detail-lane-timetables-list');
 
     document.addEventListener('click', (e) => {
@@ -157,6 +158,21 @@ function initDetailModal(timetableLanesUrlTemplate) {
         if (timetablesCountEl) timetablesCountEl.textContent = String(lane.timetable_lanes_count ?? 0);
         if (tasksCountEl) tasksCountEl.textContent = String(lane.tasks_count ?? 0);
         if (descriptionEl) descriptionEl.textContent = lane.description || '登録されていません。';
+
+        if (taskGroupsListEl) {
+            const groups = Array.isArray(lane.task_groups) ? lane.task_groups : [];
+            if (groups.length === 0) {
+                taskGroupsListEl.innerHTML = '<span class="text-slate-400">割り当てられているタスクグループはありません。</span>';
+            } else {
+                taskGroupsListEl.innerHTML = groups.map((g) => `
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold">
+                        <span>${escapeHtml(g.icon || '📂')}</span>
+                        <span>${escapeHtml(g.name)}</span>
+                        <span class="font-mono text-[10px] opacity-75">(${escapeHtml(String(g.tasks_count ?? 0))}件)</span>
+                    </span>
+                `).join('');
+            }
+        }
 
         if (timetablesListEl) {
             const timetables = Array.isArray(lane.timetables) ? lane.timetables : [];

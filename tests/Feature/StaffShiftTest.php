@@ -7,10 +7,11 @@ use App\Enums\LaneDispatchStatus;
 use App\Models\Lane;
 use App\Models\LaneRequest;
 use App\Models\Staff;
+use App\Models\Task;
+use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
 use App\Models\TimetableLaneDispatch;
-use App\Models\TimetableTask;
 use Carbon\Carbon;
 use Dompdf\Dompdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -97,17 +98,20 @@ class StaffShiftTest extends TestCase
             'notes' => '給水補助応援',
         ]);
 
-        TimetableTask::factory()->create([
-            'timetable_id' => $this->timetable->id,
-            'timetable_lane_id' => $this->lane->id,
+        $dateStr = $this->timetable->target_date->format('Y-m-d');
+        $laneGroup = TaskGroup::factory()->create(['lane_id' => $this->lane->lane_id]);
+        $unrelatedGroup = TaskGroup::factory()->create(['lane_id' => $unrelatedMaster->id]);
+        Task::factory()->create([
+            'task_group_id' => $laneGroup->id,
             'title' => '給水所A タンク設置',
-            'required_people_count' => 2,
-            'is_at_least' => true,
+            'start_at' => "{$dateStr} 09:00:00",
+            'end_at' => "{$dateStr} 10:00:00",
         ]);
-        TimetableTask::factory()->create([
-            'timetable_id' => $this->timetable->id,
-            'timetable_lane_id' => $unrelatedLane->id,
+        Task::factory()->create([
+            'task_group_id' => $unrelatedGroup->id,
             'title' => '他班のみの極秘タスク',
+            'start_at' => "{$dateStr} 09:00:00",
+            'end_at' => "{$dateStr} 10:00:00",
         ]);
 
         $response = $this->get(route('staff.myshift', ['token' => $this->staff->access_token]));
@@ -116,7 +120,7 @@ class StaffShiftTest extends TestCase
         $response->assertSee('本部応援・一時派遣中');
         $response->assertSee('給水補助応援');
         $response->assertSee('給水所A タンク設置');
-        $response->assertSee('必要 2名以上');
+        $response->assertDontSee('必要 2名以上');
         $response->assertDontSee('他班のみの極秘タスク');
     }
 
@@ -226,25 +230,20 @@ class StaffShiftTest extends TestCase
             ]);
             $tLane->fixedStaff()->attach([$this->staff->id, $coMember->id]);
 
-            TimetableTask::factory()->create([
-                'timetable_id' => $todayTimetable->id,
-                'timetable_lane_id' => $tLane->id,
+            $group = TaskGroup::factory()->create(['lane_id' => $master->id]);
+            Task::factory()->create([
+                'task_group_id' => $group->id,
                 'title' => '午前現在進行タスク',
                 'location' => '東口テント',
                 'content' => '来場者案内を実施する。',
-                'start_time' => '10:00:00',
-                'end_time' => '11:00:00',
-                'required_people_count' => 2,
-                'is_at_least' => false,
+                'start_at' => '2026-10-17 10:00:00',
+                'end_at' => '2026-10-17 11:00:00',
             ]);
-            TimetableTask::factory()->create([
-                'timetable_id' => $todayTimetable->id,
-                'timetable_lane_id' => $tLane->id,
+            Task::factory()->create([
+                'task_group_id' => $group->id,
                 'title' => '午後予定タスク',
-                'start_time' => '11:30:00',
-                'end_time' => '12:30:00',
-                'required_people_count' => 3,
-                'is_at_least' => true,
+                'start_at' => '2026-10-17 11:30:00',
+                'end_at' => '2026-10-17 12:30:00',
             ]);
 
             $response = $this->get(route('staff.myshift', [
@@ -261,8 +260,8 @@ class StaffShiftTest extends TestCase
             $response->assertSee('佐藤 班長');
             $response->assertSee('来場者案内を実施する。');
             $response->assertSee('鈴木 同班');
-            $response->assertSee('必要 2名');
-            $response->assertSee('必要 3名以上');
+            $response->assertDontSee('必要 2名');
+            $response->assertDontSee('必要 3名以上');
             $response->assertDontSee('未完了のみ');
             $response->assertDontSee('assignmentStatusBtn');
         } finally {
@@ -280,10 +279,13 @@ class StaffShiftTest extends TestCase
             'timetable_id' => $completedTimetable->id,
         ]);
         $completedLane->fixedStaff()->attach($this->staff->id);
-        TimetableTask::factory()->create([
-            'timetable_id' => $completedTimetable->id,
-            'timetable_lane_id' => $completedLane->id,
+        $completedGroup = TaskGroup::factory()->create(['lane_id' => $completedLane->lane_id]);
+        $completedDate = $completedTimetable->target_date->format('Y-m-d');
+        Task::factory()->create([
+            'task_group_id' => $completedGroup->id,
             'title' => '過去完了タスク',
+            'start_at' => "{$completedDate} 09:00:00",
+            'end_at' => "{$completedDate} 10:00:00",
         ]);
 
         $response = $this->get(route('staff.myshift', ['token' => $this->staff->access_token]));
@@ -364,12 +366,13 @@ class StaffShiftTest extends TestCase
                 'lead_staff_id' => $childLead->id,
             ]);
 
-            TimetableTask::factory()->create([
-                'timetable_id' => $this->timetable->id,
-                'timetable_lane_id' => $chochinTl->id,
+            $chochinGroup = TaskGroup::factory()->create(['lane_id' => $chochinMaster->id]);
+            $dateStr = $this->timetable->target_date->format('Y-m-d');
+            Task::factory()->create([
+                'task_group_id' => $chochinGroup->id,
                 'title' => '提灯掲揚マイシフト',
-                'required_people_count' => 2,
-                'is_at_least' => true,
+                'start_at' => "{$dateStr} 09:00:00",
+                'end_at' => "{$dateStr} 10:00:00",
             ]);
 
             LaneRequest::create([
@@ -400,7 +403,7 @@ class StaffShiftTest extends TestCase
             $childRes->assertSee('統括班:');
             $childRes->assertSee('統括本部');
             $childRes->assertSee($this->staff->name);
-            $childRes->assertSee('必要 2名以上');
+            $childRes->assertDontSee('必要 2名以上');
         } finally {
             Carbon::setTestNow();
         }

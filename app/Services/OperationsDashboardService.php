@@ -4,11 +4,11 @@ namespace App\Services;
 
 use App\DTOs\OperationsDashboardDTO;
 use App\Models\GozaIncident;
+use App\Models\Task;
 use App\Models\Timetable;
-use App\Models\TimetableTask;
 use App\Repositories\Contracts\LaneRequestRepositoryInterface;
+use App\Repositories\Contracts\TaskRepositoryInterface;
 use App\Repositories\Contracts\TimetableLaneDispatchRepositoryInterface;
-use App\Repositories\Contracts\TimetableTaskRepositoryInterface;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -17,7 +17,7 @@ class OperationsDashboardService
     protected TimetableLaneDispatchRepositoryInterface $dispatchRepository;
 
     public function __construct(
-        protected TimetableTaskRepositoryInterface $taskRepository,
+        protected TaskRepositoryInterface $taskRepository,
         protected LaneRequestRepositoryInterface $laneRequestRepository,
         protected GozaCheckinService $gozaCheckinService,
         ?TimetableLaneDispatchRepositoryInterface $dispatchRepository = null,
@@ -63,33 +63,34 @@ class OperationsDashboardService
         }
 
         $nowHi = $now->format('H:i');
-        $plus60Hi = $now->copy()->addMinutes(60)->format('H:i');
+        $targetDate = $timetable->target_date ?? $now;
+        $refNow = $targetDate->copy()->setTime($now->hour, $now->minute, 0);
+        $plus60 = $refNow->copy()->addMinutes(60);
 
-        $tasks = $this->taskRepository->getWithLaneByTimetableId($timetable->id);
+        $tasks = $timetable->target_date !== null
+            ? $this->taskRepository->getOverlappingDate($timetable->target_date)
+            : new Collection;
         $totalTasks = $tasks->count();
 
-        $nowTasks = $tasks->filter(function (TimetableTask $task) use ($nowHi): bool {
-            $start = substr((string) $task->start_time, 0, 5);
-            $end = substr((string) $task->end_time, 0, 5);
-            if ($start === '' || $end === '') {
+        $nowTasks = $tasks->filter(function (Task $task) use ($refNow): bool {
+            if (! $task->start_at || ! $task->end_at) {
                 return false;
             }
-            if ($start === $end) {
-                return $start <= $nowHi && $nowHi <= $end;
+            if ($task->start_at->equalTo($task->end_at)) {
+                return $task->start_at->equalTo($refNow);
             }
 
-            return $start <= $nowHi && $nowHi < $end;
+            return $task->start_at->lte($refNow) && $refNow->lt($task->end_at);
         })->take(6)->values();
 
         $nowTaskIds = $nowTasks->pluck('id')->all();
 
-        $nextTasks = $tasks->filter(function (TimetableTask $task) use ($nowHi, $plus60Hi, $nowTaskIds): bool {
-            if (in_array($task->id, $nowTaskIds, true)) {
+        $nextTasks = $tasks->filter(function (Task $task) use ($refNow, $plus60, $nowTaskIds): bool {
+            if (in_array($task->id, $nowTaskIds, true) || ! $task->start_at) {
                 return false;
             }
-            $start = substr((string) $task->start_time, 0, 5);
 
-            return $start > $nowHi && $start <= $plus60Hi;
+            return $task->start_at->gt($refNow) && $task->start_at->lte($plus60);
         })->take(6)->values();
 
         // 班単位の配置ユニーク人数（班長・主担当 ＋ 固定メンバー）および本部待機・応援状況を算出

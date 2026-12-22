@@ -68,11 +68,8 @@
                     </div>
 
                     <div class="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
-                        <span class="text-xs font-bold px-2 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded">
-                            👥 必要 {{ $task->presenter()->requiredPeopleLabel() }}
-                        </span>
                         <span class="text-xs font-medium px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200">
-                            {{ $task->presenter()->taskTypeIcon() }} {{ $task->presenter()->taskTypeShortLabel() }}
+                            {{ $task->presenter()->groupIconLabel() }} {{ $task->presenter()->groupNameLabel() }}
                         </span>
                     </div>
                 </div>

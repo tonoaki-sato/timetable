@@ -137,10 +137,6 @@ class TimetableRepository implements TimetableRepositoryInterface
                     'activeIncomingDispatches.staff',
                 ]);
             },
-            'tasks' => function ($q): void {
-                $q->orderBy('start_time', 'asc')
-                    ->with(['timetableLane.lane']);
-            },
         ])->find($id);
     }
 
@@ -166,9 +162,6 @@ class TimetableRepository implements TimetableRepositoryInterface
     public function delete(Timetable $timetable): bool
     {
         return DB::transaction(function () use ($timetable): bool {
-            // タスクを削除（これにより timetable_lanes.id への RESTRICT 外部キー制約が解除される）
-            $timetable->tasks()->delete();
-
             // 一時応援派遣履歴を削除
             TimetableLaneDispatch::where('timetable_id', $timetable->id)->delete();
 
@@ -223,7 +216,6 @@ class TimetableRepository implements TimetableRepositoryInterface
                     'fixedStaff',
                     'parentTimetableLane.lane',
                     'childTimetableLanes.lane',
-                    'tasks',
                     'activeIncomingDispatches.staff',
                     'activeIncomingDispatches.sourceTimetableLane.lane',
                     'activeIncomingDispatches.laneRequest',
@@ -236,31 +228,10 @@ class TimetableRepository implements TimetableRepositoryInterface
     }
 
     #[Override]
-    public function loadForTasksIndex(Timetable $timetable): Timetable
-    {
-        return $timetable->load([
-            'timetableLanes' => function ($q): void {
-                $q->ordered()->with([
-                    'lane',
-                    'leadStaff',
-                    'parentTimetableLane.lane',
-                    'childTimetableLanes',
-                    'tasks' => function ($tQuery): void {
-                        $tQuery->orderBy('start_time', 'asc')
-                            ->orderBy('end_time', 'asc')
-                            ->orderBy('id', 'asc');
-                    },
-                ]);
-            },
-        ]);
-    }
-
-    #[Override]
     public function findForClone(int $id): ?Timetable
     {
         return Timetable::withCount([
             'timetableLanes',
-            'tasks',
         ])->find($id);
     }
 }

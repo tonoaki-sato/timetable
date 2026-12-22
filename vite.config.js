@@ -16,7 +16,7 @@ export default defineConfig({
                 'resources/js/lanes.js',
                 'resources/js/timetable-lanes.js',
                 'resources/js/timetable-assignments.js',
-                'resources/js/timetable-task-modal.js',
+                'resources/js/tasks.js',
                 'resources/js/presentation.js',
                 'resources/js/locations.js',
                 'resources/js/equipments.js',

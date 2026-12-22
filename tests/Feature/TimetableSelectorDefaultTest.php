@@ -96,7 +96,7 @@ class TimetableSelectorDefaultTest extends TestCase
             'end_time' => '18:00:00',
         ]);
 
-        $response = $this->get(route('timetables.tasks.index', $d2));
+        $response = $this->get(route('timetables.lanes.index', $d2));
         $response->assertOk();
 
         $content = $response->getContent();
@@ -142,7 +142,7 @@ class TimetableSelectorDefaultTest extends TestCase
             'name' => '事後撤収日',
             'target_date' => '2026-10-13',
         ]);
-        $fiveDaysRes = $this->get(route('timetables.tasks.index', $d2));
+        $fiveDaysRes = $this->get(route('timetables.lanes.index', $d2));
         $fiveDaysRes->assertOk()->assertSee('id="timetable-day-switcher-select"', false);
 
         // 厳格なCSP検証
@@ -191,9 +191,9 @@ class TimetableSelectorDefaultTest extends TestCase
         $lanesResponse = $this->get(route('timetable-lanes.index'));
         $lanesResponse->assertRedirect(route('timetables.lanes.index', $d2));
 
-        // 3. /timetable-tasks
-        $tasksResponse = $this->get(route('timetable-tasks.index'));
-        $tasksResponse->assertRedirect(route('timetables.tasks.index', $d2));
+        // 3. /tasks (独立画面のため 200 OK)
+        $tasksResponse = $this->get(route('tasks.index'));
+        $tasksResponse->assertOk();
 
         // 4. /assignments
         $assignmentsResponse = $this->get(route('assignments.index'));

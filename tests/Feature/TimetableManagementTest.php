@@ -5,9 +5,10 @@ namespace Tests\Feature;
 use App\Models\FestivalEdition;
 use App\Models\Lane;
 use App\Models\Schedule;
+use App\Models\Task;
+use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\TimetableLane;
-use App\Models\TimetableTask;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -83,7 +84,7 @@ class TimetableManagementTest extends TestCase
             $response->assertSee(route('timetables.update', $timetableA));
             $response->assertSee(route('timetable.index', ['timetable_id' => $timetableA->id]));
             $response->assertSee(route('timetables.lanes.index', $timetableA));
-            $response->assertSee(route('timetables.tasks.index', $timetableA));
+            $response->assertSee(route('tasks.index', ['date' => $timetableA->target_date->toDateString()]));
             $response->assertSee(route('timetables.assignments', $timetableA));
             $response->assertSee(route('booth-facility-masters.index', ['festival_edition_id' => $timetableA->festival_edition_id]));
             $response->assertSee(route('site-maps.index'));
@@ -347,21 +348,26 @@ class TimetableManagementTest extends TestCase
 
         $timetable = Timetable::factory()->create(['name' => 'タスク付き運行']);
         $masterLane = Lane::factory()->create();
-        $lane = TimetableLane::factory()->create([
+        TimetableLane::factory()->create([
             'timetable_id' => $timetable->id,
             'lane_id' => $masterLane->id,
         ]);
-        $task = TimetableTask::factory()->create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
+        $dateStr = $timetable->target_date->format('Y-m-d');
+        $task = Task::factory()->create([
+            'task_group_id' => $group->id,
             'title' => '削除テスト用タスク',
+            'start_at' => "{$dateStr} 09:00:00",
+            'end_at' => "{$dateStr} 10:00:00",
         ]);
 
         $response = $this->delete(route('timetables.destroy', $timetable));
         $response->assertRedirect(route('timetables.index'));
 
         $this->assertDatabaseMissing('timetables', ['id' => $timetable->id]);
-        $this->assertDatabaseMissing('timetable_tasks', ['id' => $task->id]);
+        // タスクとタスクグループは運行日に依存しない独立エンティティのため維持されること
+        $this->assertDatabaseHas('tasks', ['id' => $task->id]);
+        $this->assertDatabaseHas('task_groups', ['id' => $group->id]);
         $this->assertDatabaseMissing('timetable_lanes', ['timetable_id' => $timetable->id]);
         $this->assertDatabaseHas('lanes', ['id' => $masterLane->id]);
     }
