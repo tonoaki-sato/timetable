@@ -253,19 +253,35 @@ class SiteBaseMapViewerTest extends TestCase
             $this->assertNotContains($lineD, $jsonDs, "不要な寸法線 {$lineD} がJSONに残存してはならない");
         }
 
-        // ラベルの整合性および削除済みテキストの非残存を検証
+        // ラベルの整合性（テキストおよび座標）と削除済みテキストの非残存を検証
         $svgLabels = [];
+        $svgLabelEntries = [];
         foreach ($dom->getElementsByTagName('text') as $textEl) {
-            $svgLabels[] = trim((string) $textEl->textContent);
+            $text = trim((string) $textEl->textContent);
+            $svgLabels[] = $text;
+            $svgLabelEntries[] = [
+                'text' => $text,
+                'x' => round((float) $textEl->getAttribute('x'), 2),
+                'y' => round((float) $textEl->getAttribute('y'), 2),
+            ];
         }
         $jsonLabels = array_map(
             fn (array $lbl): string => trim((string) ($lbl['text'] ?? '')),
+            $jsonData['labels'] ?? []
+        );
+        $jsonLabelEntries = array_map(
+            fn (array $lbl): array => [
+                'text' => trim((string) ($lbl['text'] ?? '')),
+                'x' => round((float) ($lbl['x'] ?? 0), 2),
+                'y' => round((float) ($lbl['y'] ?? 0), 2),
+            ],
             $jsonData['labels'] ?? []
         );
 
         $this->assertCount(80, $svgLabels);
         $this->assertCount(80, $jsonLabels);
         $this->assertSame($svgLabels, $jsonLabels, '白地図SVGとJSONのラベル配列が1対1で一致していること');
+        $this->assertSame($svgLabelEntries, $jsonLabelEntries, '白地図SVGとJSONのラベルテキスト・座標が1対1で一致していること');
         $this->assertNotContains('(手洗い建物内対応)', $svgLabels, '不要なラベルがSVGに残存してはならない');
         $this->assertNotContains('(手洗い建物内対応)', $jsonLabels, '不要なラベルがJSONに残存してはならない');
         $this->assertNotContains('テーブル　L1800　　　8台', $svgLabels, '不要なテーブルラベルがSVGに残存してはならない');
@@ -273,9 +289,31 @@ class SiteBaseMapViewerTest extends TestCase
         $this->assertNotContains('パイプ椅子　　　　　48脚', $svgLabels, '不要なパイプ椅子ラベルがSVGに残存してはならない');
         $this->assertNotContains('パイプ椅子　　　　　48脚', $jsonLabels, '不要なパイプ椅子ラベルがJSONに残存してはならない');
 
-        // 道路西側のHermoniaがアパートへ更新され、東側のHermoniaは1件保持されていることを検証
-        $this->assertContains('アパート', $svgLabels);
-        $this->assertSame(1, count(array_filter($svgLabels, fn (string $label): bool => $label === 'Hermonia')));
+        // 旧名称5件がSVG/JSONに残存していないことを検証
+        foreach (['アパート', '旧タカオクリニック', '鈴木邸', 'Hermonia', '斎藤邸'] as $oldLabel) {
+            $this->assertNotContains($oldLabel, $svgLabels, "旧ラベル「{$oldLabel}」がSVGに残存してはならない");
+            $this->assertNotContains($oldLabel, $jsonLabels, "旧ラベル「{$oldLabel}」がJSONに残存してはならない");
+        }
+
+        // 新名称5件が各1件ずつ存在し、SVG/JSONの両方で期待座標と一致することを検証
+        $expectedUpdatedLabels = [
+            '帷子ハウス' => ['x' => 630.18, 'y' => 430.20],
+            'SHOKEN Residence' => ['x' => 582.00, 'y' => 216.54],
+            'Nステージ保土ヶ谷' => ['x' => 599.18, 'y' => 768.30],
+            'Harmonia' => ['x' => 749.70, 'y' => 315.42],
+            '更地（旧斎藤邸）' => ['x' => 749.70, 'y' => 363.84],
+        ];
+        foreach ($expectedUpdatedLabels as $labelText => $coords) {
+            $svgMatches = array_values(array_filter($svgLabelEntries, fn (array $entry): bool => $entry['text'] === $labelText));
+            $jsonMatches = array_values(array_filter($jsonLabelEntries, fn (array $entry): bool => $entry['text'] === $labelText));
+
+            $this->assertCount(1, $svgMatches, "新ラベル「{$labelText}」がSVGに1件存在すること");
+            $this->assertCount(1, $jsonMatches, "新ラベル「{$labelText}」がJSONに1件存在すること");
+            $this->assertSame($coords['x'], $svgMatches[0]['x'], "新ラベル「{$labelText}」のSVG X座標が一致すること");
+            $this->assertSame($coords['y'], $svgMatches[0]['y'], "新ラベル「{$labelText}」のSVG Y座標が一致すること");
+            $this->assertSame($coords['x'], $jsonMatches[0]['x'], "新ラベル「{$labelText}」のJSON X座標が一致すること");
+            $this->assertSame($coords['y'], $jsonMatches[0]['y'], "新ラベル「{$labelText}」のJSON Y座標が一致すること");
+        }
 
         // ストークマンション直下に4行のテナント・設備ラベルが順序通り追加されていることを検証
         $stokeIndex = array_search('ストークマンション', $svgLabels, true);
