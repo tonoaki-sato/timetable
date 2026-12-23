@@ -94,7 +94,7 @@ class TimetableCloneTest extends TestCase
             'lane_id' => $masterLane->id,
             'lead_staff_id' => $leadStaff->id,
         ]);
-        $lane->fixedStaff()->sync([$fixedStaff->id]);
+        $lane->members()->sync([$fixedStaff->id]);
 
         $group = TaskGroup::factory()->create([
             'name' => 'コーン設置グループ',

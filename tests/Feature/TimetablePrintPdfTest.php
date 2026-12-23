@@ -62,8 +62,8 @@ class TimetablePrintPdfTest extends TestCase
         $hqStaff = Staff::factory()->create(['name' => '本部 応援者']);
         $guardStaff = Staff::factory()->create(['name' => '警備 太郎']);
 
-        $hqLane->fixedStaff()->attach($hqStaff->id);
-        $guardLane->fixedStaff()->attach($guardStaff->id);
+        $hqLane->members()->attach($hqStaff->id);
+        $guardLane->members()->attach($guardStaff->id);
 
         LaneDispatch::create([
             'festival_edition_id' => $edition->id,
@@ -114,7 +114,7 @@ class TimetablePrintPdfTest extends TestCase
         $hqMaster = Lane::factory()->headquarters()->create(['name' => '本部']);
         $hqLane = EditionLane::factory()->create(['festival_edition_id' => $edition->id, 'lane_id' => $hqMaster->id]);
         $staff = Staff::factory()->create(['name' => '待機 メンバー']);
-        $hqLane->fixedStaff()->attach($staff->id);
+        $hqLane->members()->attach($staff->id);
 
         $response = $this->get(route('assignments.print', [
             'festival_edition_id' => $edition->id,
@@ -157,7 +157,7 @@ class TimetablePrintPdfTest extends TestCase
             'lane_id' => $laneMaster->id,
             'lead_staff_id' => $lead->id,
         ]);
-        $el->fixedStaff()->attach([$lead->id, $fixed->id]);
+        $el->members()->attach([$fixed->id]);
 
         // 全班一括ダウンロード
         $allRes = $this->get(route('assignments.roll-call-pdf', ['festival_edition_id' => $edition->id]));

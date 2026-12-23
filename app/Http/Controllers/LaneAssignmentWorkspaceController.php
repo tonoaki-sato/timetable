@@ -3,14 +3,24 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Lane\DownloadLaneRollCallPdfAction;
+use App\Actions\Task\CopyEditionTaskGroupStaffAction;
 use App\Actions\Timetable\DownloadTimetableAssignmentsPdfAction;
-use App\Http\Requests\AttachFixedStaffRequest;
+use App\Enums\AssignmentPhase;
+use App\Enums\StaffMobilityType;
+use App\Enums\TaskGroupStaffRole;
+use App\Http\Requests\AttachLaneStaffRequest;
+use App\Http\Requests\CopyEditionTaskGroupStaffRequest;
+use App\Http\Requests\StoreEditionTaskGroupStaffRequest;
 use App\Http\Requests\StoreLaneDispatchRequest;
+use App\Http\Requests\UpdateLaneStaffRequest;
 use App\Models\EditionLane;
+use App\Models\EditionLaneStaff;
+use App\Models\EditionTaskGroupStaff;
 use App\Models\FestivalEdition;
 use App\Models\LaneDispatch;
-use App\Models\Staff;
+use App\Models\TaskGroup;
 use App\Repositories\Contracts\FestivalEditionRepositoryInterface;
+use App\Services\EditionTaskGroupStaffService;
 use App\Services\LaneDispatchService;
 use App\Services\WorkspaceContextService;
 use Carbon\Carbon;
@@ -26,12 +36,13 @@ class LaneAssignmentWorkspaceController extends Controller
 {
     public function __construct(
         protected LaneDispatchService $dispatchService,
+        protected EditionTaskGroupStaffService $taskGroupStaffService,
         protected FestivalEditionRepositoryInterface $editionRepository,
         protected WorkspaceContextService $workspaceContextService,
     ) {}
 
     /**
-     * 班別人員配置（回次共通）・本部一時応援派遣（日付単位）ワークスペース画面の表示
+     * 人員割り当て統合ワークスペース（4タブ）画面の表示
      */
     public function index(Request $request): View
     {
@@ -51,66 +62,88 @@ class LaneAssignmentWorkspaceController extends Controller
         $targetDate = is_string($request->input('date')) && trim($request->input('date')) !== ''
             ? $request->input('date')
             : $this->workspaceContextService->getSelectedTimetable($request)?->target_date?->toDateString();
+        $filterFrom = is_string($request->input('free_from')) ? $request->input('free_from') : null;
+        $filterTo = is_string($request->input('free_to')) ? $request->input('free_to') : null;
 
-        $viewData = $this->dispatchService->getAssignmentWorkspaceViewData($edition, $targetDate, $initialTab);
+        $viewData = $this->dispatchService->getAssignmentWorkspaceViewData(
+            edition: $edition,
+            targetDate: $targetDate,
+            initialTab: $initialTab,
+            filterFrom: $filterFrom,
+            filterTo: $filterTo,
+        );
         $viewData['editions'] = $editions;
+        $viewData['copySourceEditions'] = $editions
+            ->reject(static fn (FestivalEdition $e): bool => (int) $e->id === (int) $edition->id)
+            ->values();
 
         return view('assignments.index', $viewData);
     }
 
     /**
-     * 担当班への固定メンバー追加（回次共通）
+     * 担当班へのメンバー追加（計画配置 / 当日配置・流動可 / 専任固定）
      */
-    public function attachFixedStaff(AttachFixedStaffRequest $request): RedirectResponse|JsonResponse
+    public function attachLaneStaff(AttachLaneStaffRequest $request): RedirectResponse|JsonResponse
     {
         $validated = $request->validated();
         $edition = FestivalEdition::findOrFail((int) $validated['festival_edition_id']);
-        $editionLane = EditionLane::findOrFail((int) $validated['edition_lane_id']);
-        $staffId = (int) $validated['staff_id'];
+        $editionLane = EditionLane::with('lane')->findOrFail((int) $validated['edition_lane_id']);
+        $phase = AssignmentPhase::from((string) $validated['assignment_phase']);
+        $mobility = StaffMobilityType::from((string) $validated['mobility_type']);
 
         try {
-            $this->dispatchService->attachFixedStaff($edition, $editionLane, $staffId);
+            $assignment = $this->dispatchService->attachLaneStaff(
+                edition: $edition,
+                editionLane: $editionLane,
+                staffId: (int) $validated['staff_id'],
+                phase: $phase,
+                mobility: $mobility,
+                targetDate: $validated['target_date'] ?? null,
+                notes: $validated['notes'] ?? null,
+            );
         } catch (DomainException $e) {
             return $this->domainErrorResponse($request, $e);
         }
 
-        $message = "「{$editionLane->name}」に固定メンバーを追加しました。";
+        $message = "「{$editionLane->name}」に{$phase->label()}としてメンバーを追加しました。";
 
         if ($request->wantsJson()) {
             return response()->json([
                 'success' => true,
                 'message' => $message,
-            ]);
+                'assignment_id' => $assignment->id,
+            ], 201);
         }
 
-        return redirect()->route('assignments.index', [
+        return redirect()->route('assignments.index', array_filter([
             'festival_edition_id' => $edition->id,
-            'tab' => 'fixed',
-        ])->with('success', $message);
+            'date' => $validated['target_date'] ?? $request->input('redirect_date'),
+            'tab' => 'lanes',
+        ]))->with('success', $message);
     }
 
     /**
-     * 担当班からの固定メンバー解除（回次共通）
+     * 班所属メンバーの流動性区分・メモを更新
      */
-    public function detachFixedStaff(
-        Request $request,
-        EditionLane $editionLane,
-        Staff $staff
+    public function updateLaneStaff(
+        UpdateLaneStaffRequest $request,
+        EditionLaneStaff $editionLaneStaff
     ): RedirectResponse|JsonResponse {
-        $this->authorize('update', $editionLane);
-
-        $edition = $editionLane->festivalEdition;
-        if ($edition === null) {
-            abort(404);
-        }
+        $validated = $request->validated();
+        $mobility = StaffMobilityType::from((string) $validated['mobility_type']);
 
         try {
-            $this->dispatchService->detachFixedStaff($edition, $editionLane, (int) $staff->id);
+            $updated = $this->dispatchService->updateLaneStaff(
+                assignment: $editionLaneStaff,
+                mobility: $mobility,
+                notes: array_key_exists('notes', $validated) ? $validated['notes'] : null,
+            );
         } catch (DomainException $e) {
             return $this->domainErrorResponse($request, $e);
         }
 
-        $message = "「{$editionLane->name}」から {$staff->name} さんを解除しました。";
+        $staffName = $updated->staff?->name ?? 'スタッフ';
+        $message = "{$staffName} さんの区分を「{$mobility->label()}」に更新しました。";
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -119,14 +152,165 @@ class LaneAssignmentWorkspaceController extends Controller
             ]);
         }
 
-        return redirect()->route('assignments.index', [
-            'festival_edition_id' => $edition->id,
-            'tab' => 'fixed',
-        ])->with('success', $message);
+        return redirect()->route('assignments.index', array_filter([
+            'festival_edition_id' => $updated->editionLane?->festival_edition_id,
+            'date' => $request->input('date'),
+            'tab' => 'lanes',
+        ]))->with('success', $message);
     }
 
     /**
-     * 本部固定メンバーを他班へ一時応援派遣（日付単位）
+     * 担当班からのメンバー解除
+     */
+    public function detachLaneStaff(
+        Request $request,
+        EditionLaneStaff $editionLaneStaff
+    ): RedirectResponse|JsonResponse {
+        $this->authorize('update', EditionLane::class);
+
+        $editionLaneStaff->loadMissing(['editionLane', 'staff']);
+        $editionId = $editionLaneStaff->editionLane?->festival_edition_id;
+        $laneName = $editionLaneStaff->editionLane?->name ?? '担当班';
+        $staffName = $editionLaneStaff->staff?->name ?? 'スタッフ';
+
+        try {
+            $this->dispatchService->detachLaneStaff($editionLaneStaff);
+        } catch (DomainException $e) {
+            return $this->domainErrorResponse($request, $e);
+        }
+
+        $message = "「{$laneName}」から {$staffName} さんを解除しました。";
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+            ]);
+        }
+
+        return redirect()->route('assignments.index', array_filter([
+            'festival_edition_id' => $editionId,
+            'date' => $request->input('date'),
+            'tab' => 'lanes',
+        ]))->with('success', $message);
+    }
+
+    /**
+     * タスクグループへの年次担当者割当（担当班とは疎結合）
+     */
+    public function storeTaskGroupStaff(StoreEditionTaskGroupStaffRequest $request): RedirectResponse|JsonResponse
+    {
+        $validated = $request->validated();
+        $edition = FestivalEdition::findOrFail((int) $validated['festival_edition_id']);
+        $taskGroup = TaskGroup::findOrFail((int) $validated['task_group_id']);
+        $role = TaskGroupStaffRole::from((string) $validated['role']);
+
+        try {
+            $result = $this->taskGroupStaffService->assignStaff(
+                edition: $edition,
+                taskGroup: $taskGroup,
+                staffId: (int) $validated['staff_id'],
+                role: $role,
+                targetDate: $validated['target_date'] ?? null,
+                notes: $validated['notes'] ?? null,
+            );
+        } catch (DomainException $e) {
+            return $this->domainErrorResponse($request, $e);
+        }
+
+        $staffName = $result['assignment']->staff?->name ?? 'スタッフ';
+        $message = "「{$taskGroup->name}」に {$staffName} さんを{$role->label()}として割り当てました。";
+        if ($result['conflicts'] !== []) {
+            $conflictCount = count($result['conflicts']);
+            $message .= "（※時間帯重複が {$conflictCount} 件あります。「空き時間」タブで確認してください）";
+        }
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'assignment_id' => $result['assignment']->id,
+                'conflict_count' => count($result['conflicts']),
+            ], 201);
+        }
+
+        return redirect()->route('assignments.index', array_filter([
+            'festival_edition_id' => $edition->id,
+            'date' => $request->input('redirect_date') ?? ($validated['target_date'] ?? null),
+            'tab' => 'task_groups',
+        ]))->with('success', $message);
+    }
+
+    /**
+     * タスクグループ年次担当者割当の解除
+     */
+    public function destroyTaskGroupStaff(
+        Request $request,
+        EditionTaskGroupStaff $editionTaskGroupStaff
+    ): RedirectResponse|JsonResponse {
+        $this->authorize('update', EditionLane::class);
+
+        $editionTaskGroupStaff->loadMissing(['taskGroup', 'staff']);
+        $editionId = (int) $editionTaskGroupStaff->festival_edition_id;
+        $groupName = $editionTaskGroupStaff->taskGroup?->name ?? 'タスクグループ';
+        $staffName = $editionTaskGroupStaff->staff?->name ?? 'スタッフ';
+
+        $this->taskGroupStaffService->removeAssignment($editionTaskGroupStaff);
+
+        $message = "「{$groupName}」から {$staffName} さんの担当割当を解除しました。";
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+            ]);
+        }
+
+        return redirect()->route('assignments.index', array_filter([
+            'festival_edition_id' => $editionId,
+            'date' => $request->input('date'),
+            'tab' => 'task_groups',
+        ]))->with('success', $message);
+    }
+
+    /**
+     * 過去の開催回次からタスクグループ年次担当を一括コピー
+     */
+    public function copyTaskGroupStaff(
+        CopyEditionTaskGroupStaffRequest $request,
+        CopyEditionTaskGroupStaffAction $copyAction
+    ): RedirectResponse|JsonResponse {
+        $validated = $request->validated();
+        $source = FestivalEdition::findOrFail((int) $validated['source_edition_id']);
+        $target = FestivalEdition::findOrFail((int) $validated['target_edition_id']);
+
+        try {
+            $result = $copyAction->execute($source, $target);
+        } catch (DomainException $e) {
+            return $this->domainErrorResponse($request, $e);
+        }
+
+        $message = "「{$source->name}」からタスクグループ担当 {$result['copied_count']} 件をコピーしました。"
+            .($result['skipped_count'] > 0 ? "（既存 {$result['skipped_count']} 件はスキップ）" : '');
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'copied_count' => $result['copied_count'],
+                'skipped_count' => $result['skipped_count'],
+            ]);
+        }
+
+        return redirect()->route('assignments.index', array_filter([
+            'festival_edition_id' => $target->id,
+            'date' => $request->input('date'),
+            'tab' => 'task_groups',
+        ]))->with('success', $message);
+    }
+
+    /**
+     * 本部または空き時間のある他班（流動可メンバー）から一時応援派遣
      */
     public function storeDispatch(StoreLaneDispatchRequest $request): RedirectResponse|JsonResponse
     {
@@ -135,12 +319,13 @@ class LaneAssignmentWorkspaceController extends Controller
         $targetDate = (string) $validated['target_date'];
 
         try {
-            $dispatches = $this->dispatchService->dispatchFromHeadquarters(
+            $dispatches = $this->dispatchService->dispatchStaff(
                 edition: $edition,
                 targetDate: $targetDate,
                 sourceLaneId: (int) $validated['source_lane_id'],
                 targetLaneId: (int) $validated['target_lane_id'],
                 staffIds: $validated['staff_ids'],
+                targetTaskGroupId: isset($validated['target_task_group_id']) ? (int) $validated['target_task_group_id'] : null,
                 laneRequestId: isset($validated['lane_request_id']) ? (int) $validated['lane_request_id'] : null,
                 notes: isset($validated['notes']) && trim((string) $validated['notes']) !== '' ? trim((string) $validated['notes']) : null,
                 userId: $request->user()?->id,
@@ -168,20 +353,21 @@ class LaneAssignmentWorkspaceController extends Controller
     }
 
     /**
-     * 一時応援派遣中のスタッフを本部へ帰任
+     * 一時応援派遣中のスタッフを派遣元班へ帰任
      */
     public function returnDispatch(Request $request, LaneDispatch $dispatch): RedirectResponse|JsonResponse
     {
         $this->authorize('update', EditionLane::class);
 
         try {
-            $returned = $this->dispatchService->returnToHeadquarters($dispatch);
+            $returned = $this->dispatchService->returnToSourceLane($dispatch);
         } catch (DomainException $e) {
             return $this->domainErrorResponse($request, $e);
         }
 
         $staffName = $returned->staff?->name ?? 'スタッフ';
-        $message = "{$staffName} さんを本部へ帰任させました。";
+        $sourceName = $returned->sourceLane?->name ?? '派遣元班';
+        $message = "{$staffName} さんを{$sourceName}へ帰任させました。";
 
         if ($request->wantsJson()) {
             return response()->json([

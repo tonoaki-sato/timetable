@@ -160,8 +160,10 @@
                             $laneLead = $editionLane?->leadStaff;
                             $isCurrent = $currentTask !== null && $currentTask->id === $task->id;
                             $isNext = $nextTask !== null && $nextTask->id === $task->id;
-                            $fixedMembers = $editionLane?->fixedStaff ?? collect();
-                            $hasDetails = filled($task->content) || $fixedMembers->isNotEmpty();
+                            $isAssignedTaskGroup = (bool) ($task->getAttribute('is_assigned_task_group') ?? false);
+                            $assignedTgRoleLabel = $task->getAttribute('assigned_task_group_role_label');
+                            $coMemberAssignments = $editionLane?->staffAssignmentsForDate($contextTimetable?->target_date) ?? collect();
+                            $hasDetails = filled($task->content) || $coMemberAssignments->isNotEmpty();
                         @endphp
                         <div data-task-card
                              data-task-id="{{ $task->id }}"
@@ -177,6 +179,11 @@
                                         <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border {{ $task->isRoutine() ? 'bg-teal-500/20 text-teal-200 border-teal-500/40' : 'bg-amber-500/20 text-amber-200 border-amber-500/40' }}">
                                             {{ $task->presenter()->taskTypeIcon() }} {{ $task->presenter()->taskTypeShortLabel() }}
                                         </span>
+                                        @if($isAssignedTaskGroup)
+                                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-500/25 text-indigo-200 border border-indigo-400/50">
+                                                🎯 {{ $assignedTgRoleLabel ?: '担当' }}
+                                            </span>
+                                        @endif
                                         @if($task->is_critical)
                                             <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-500/20 text-red-300 border border-red-500/40">
                                                 🚨 最優先
@@ -250,20 +257,23 @@
                                             </div>
                                         @endif
 
-                                        @if($fixedMembers->isNotEmpty())
+                                        @if($coMemberAssignments->isNotEmpty())
                                             <div class="space-y-1">
-                                                <div class="text-[11px] font-bold text-slate-400">👥 同じ班の固定メンバー（{{ $fixedMembers->count() }}名）</div>
+                                                <div class="text-[11px] font-bold text-slate-400">👥 同じ班のメンバー（{{ $coMemberAssignments->count() }}名）</div>
                                                 <div class="flex flex-wrap gap-1.5">
-                                                    @foreach($fixedMembers as $coMember)
+                                                    @foreach($coMemberAssignments as $coAssignment)
                                                         @php
+                                                            $coMember = $coAssignment->staff;
+                                                            if (! $coMember) {
+                                                                continue;
+                                                            }
                                                             $isSelf = (int) $coMember->id === (int) $staff->id;
-                                                            $isCoLead = $laneLead && (int) $laneLead->id === (int) $coMember->id;
                                                         @endphp
                                                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] border {{ $isSelf ? 'bg-indigo-950/80 text-indigo-200 border-indigo-600/60 font-bold' : 'bg-slate-950/80 text-slate-300 border-slate-800' }}">
-                                                            @if($isCoLead)
-                                                                <span>👑</span>
-                                                            @endif
                                                             <span>{{ $coMember->name }}</span>
+                                                            @if($coAssignment->isDayOf())
+                                                                <span class="text-[9px] text-emerald-300">当日</span>
+                                                            @endif
                                                             @if($isSelf)
                                                                 <span class="text-[10px] text-indigo-300">(あなた)</span>
                                                             @endif

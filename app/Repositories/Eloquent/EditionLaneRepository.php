@@ -2,7 +2,10 @@
 
 namespace App\Repositories\Eloquent;
 
+use App\Enums\AssignmentPhase;
+use App\Enums\StaffMobilityType;
 use App\Models\EditionLane;
+use App\Models\EditionLaneStaff;
 use App\Models\FestivalEdition;
 use App\Repositories\Contracts\EditionLaneRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection;
@@ -22,7 +25,7 @@ class EditionLaneRepository implements EditionLaneRepositoryInterface
                 'lane.parentLane',
                 'lane.childLanes',
                 'leadStaff',
-                'fixedStaff',
+                'staffAssignments.staff',
             ])
             ->orderBy('lanes.display_order', 'asc')
             ->orderBy('lanes.id', 'asc')
@@ -44,7 +47,7 @@ class EditionLaneRepository implements EditionLaneRepositoryInterface
                     $query->withCount('tasks')->ordered();
                 },
                 'leadStaff',
-                'fixedStaff',
+                'staffAssignments.staff',
             ])
             ->orderBy('lanes.display_order', 'asc')
             ->orderBy('lanes.id', 'asc')
@@ -63,7 +66,7 @@ class EditionLaneRepository implements EditionLaneRepositoryInterface
         return EditionLane::query()
             ->where('festival_edition_id', $edition->id)
             ->where('id', $editionLaneId)
-            ->with(['lane.parentLane', 'lane.childLanes', 'leadStaff', 'fixedStaff'])
+            ->with(['lane.parentLane', 'lane.childLanes', 'leadStaff', 'staffAssignments.staff'])
             ->first();
     }
 
@@ -73,7 +76,7 @@ class EditionLaneRepository implements EditionLaneRepositoryInterface
         return EditionLane::query()
             ->where('festival_edition_id', $edition->id)
             ->where('lane_id', $laneId)
-            ->with(['lane.parentLane', 'lane.childLanes', 'leadStaff', 'fixedStaff'])
+            ->with(['lane.parentLane', 'lane.childLanes', 'leadStaff', 'staffAssignments.staff'])
             ->first();
     }
 
@@ -94,26 +97,90 @@ class EditionLaneRepository implements EditionLaneRepositoryInterface
     #[Override]
     public function delete(EditionLane $editionLane): bool
     {
-        $editionLane->fixedStaff()->detach();
+        $editionLane->staffAssignments()->delete();
 
         return (bool) $editionLane->delete();
     }
 
     #[Override]
-    public function syncFixedStaff(EditionLane $editionLane, array $staffIds): void
+    public function syncPlannedCommonMembers(EditionLane $editionLane, array $staffIds): void
     {
-        $editionLane->fixedStaff()->sync($staffIds);
+        $cleanIds = array_values(array_unique(array_map('intval', array_filter($staffIds))));
+        if ($editionLane->lead_staff_id !== null) {
+            $leadId = (int) $editionLane->lead_staff_id;
+            $cleanIds = array_values(array_filter($cleanIds, static fn (int $id): bool => $id !== $leadId));
+        }
+
+        $existing = EditionLaneStaff::query()
+            ->where('edition_lane_id', $editionLane->id)
+            ->where('assignment_phase', AssignmentPhase::Planned->value)
+            ->whereNull('target_date')
+            ->get()
+            ->keyBy('staff_id');
+
+        $toDeleteIds = $existing
+            ->keys()
+            ->map(static fn ($id): int => (int) $id)
+            ->reject(static fn (int $id): bool => in_array($id, $cleanIds, true))
+            ->values()
+            ->all();
+
+        if ($toDeleteIds !== []) {
+            EditionLaneStaff::query()
+                ->where('edition_lane_id', $editionLane->id)
+                ->where('assignment_phase', AssignmentPhase::Planned->value)
+                ->whereNull('target_date')
+                ->whereIn('staff_id', $toDeleteIds)
+                ->delete();
+        }
+
+        foreach ($cleanIds as $staffId) {
+            if ($existing->has($staffId)) {
+                continue;
+            }
+
+            EditionLaneStaff::create([
+                'edition_lane_id' => $editionLane->id,
+                'staff_id' => $staffId,
+                'assignment_phase' => AssignmentPhase::Planned->value,
+                'mobility_type' => StaffMobilityType::Flexible->value,
+                'target_date' => null,
+                'notes' => null,
+            ]);
+        }
     }
 
     #[Override]
-    public function syncFixedStaffWithoutDetaching(EditionLane $editionLane, array $staffIds): void
+    public function findStaffAssignment(int $editionLaneId, int $staffId, ?string $targetDate): ?EditionLaneStaff
     {
-        $editionLane->fixedStaff()->syncWithoutDetaching($staffIds);
+        $query = EditionLaneStaff::query()
+            ->where('edition_lane_id', $editionLaneId)
+            ->where('staff_id', $staffId);
+
+        if ($targetDate === null || trim($targetDate) === '') {
+            $query->whereNull('target_date');
+        } else {
+            $query->whereDate('target_date', substr(trim($targetDate), 0, 10));
+        }
+
+        return $query->first();
     }
 
     #[Override]
-    public function detachFixedStaff(EditionLane $editionLane, int $staffId): void
+    public function createStaffAssignment(array $attributes): EditionLaneStaff
     {
-        $editionLane->fixedStaff()->detach($staffId);
+        return EditionLaneStaff::create($attributes);
+    }
+
+    #[Override]
+    public function updateStaffAssignment(EditionLaneStaff $assignment, array $attributes): bool
+    {
+        return $assignment->update($attributes);
+    }
+
+    #[Override]
+    public function deleteStaffAssignment(EditionLaneStaff $assignment): bool
+    {
+        return (bool) $assignment->delete();
     }
 }

@@ -141,7 +141,7 @@ class StaffRepository implements StaffRepositoryInterface
     {
         return Staff::where('is_active', true)
             ->where(function ($q): void {
-                $q->whereHas('fixedEditionLanes')
+                $q->whereHas('editionLaneAssignments')
                     ->orWhereHas('ledEditionLanes');
             })
             ->distinct()
@@ -225,17 +225,30 @@ class StaffRepository implements StaffRepositoryInterface
             'lane.parentLane',
             'lane.childLanes',
             'leadStaff',
-            'fixedStaff',
+            'staffAssignments.staff',
         ];
 
         $today = Carbon::now()->toDateString();
 
         $staff->load([
-            'fixedEditionLanes' => function ($query) use ($laneRelations, $today): void {
+            'editionLaneAssignments' => function ($query) use ($laneRelations, $today): void {
+                $query->whereHas('editionLane.festivalEdition.timetables', function ($tq) use ($today): void {
+                    $tq->whereDate('target_date', '>=', $today);
+                })
+                    ->with([
+                        'editionLane' => static function ($elQuery) use ($laneRelations): void {
+                            $elQuery->with($laneRelations);
+                        },
+                    ]);
+            },
+            'editionTaskGroupAssignments' => function ($query) use ($today): void {
                 $query->whereHas('festivalEdition.timetables', function ($tq) use ($today): void {
                     $tq->whereDate('target_date', '>=', $today);
                 })
-                    ->with($laneRelations);
+                    ->with([
+                        'festivalEdition',
+                        'taskGroup.lane',
+                    ]);
             },
             'laneDispatches' => function ($query) use ($today): void {
                 $query->whereDate('target_date', '>=', $today)
@@ -244,6 +257,7 @@ class StaffRepository implements StaffRepositoryInterface
                         'festivalEdition',
                         'sourceLane',
                         'targetLane.parentLane',
+                        'targetTaskGroup',
                     ]);
             },
         ]);

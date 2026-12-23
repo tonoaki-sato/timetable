@@ -80,11 +80,11 @@
                 </div>
 
                 <div>
-                    <div class="font-bold text-slate-700 mb-1">📌 固定スタッフ（回次共通）</div>
+                    <div class="font-bold text-slate-700 mb-1">👥 メンバー（回次共通・計画配置／班長除く）</div>
                     <div class="max-h-40 overflow-y-auto border border-slate-200 rounded-xl p-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5 bg-slate-50/50">
                         @foreach($activeStaff as $st)
                             <label class="flex items-center space-x-2 p-1.5 rounded-lg hover:bg-white cursor-pointer">
-                                <input type="checkbox" name="fixed_staff_ids[]" value="{{ $st->id }}"
+                                <input type="checkbox" name="member_staff_ids[]" value="{{ $st->id }}"
                                     class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5">
                                 <span class="truncate text-slate-700 font-medium">
                                     {{ $st->name }}

@@ -46,12 +46,14 @@ class StaffShiftViewService
     public function getMyShiftViewData(Staff $staff, ?string $timetableFilter = null): MyShiftViewDataDTO
     {
         $allLedEditionLanes = $this->staffRepository->loadShiftRelationsAndGetLedEditionLanes($staff);
-        $allFixedEditionLanes = $staff->fixedEditionLanes;
+        $allLaneAssignments = $staff->editionLaneAssignments;
+        $allTgAssignments = $staff->editionTaskGroupAssignments;
         $allActiveDispatches = $staff->laneDispatches->filter(fn (LaneDispatch $d): bool => $d->isDispatched())->values();
 
-        // 所属する開催回次ID群および応援派遣対象日から、未完了の運行日（Timetable）を収集
+        // 所属する開催回次ID群（班長・班メンバー・タスクグループ担当）および応援派遣対象日から、未完了の運行日（Timetable）を収集
         $editionIds = $allLedEditionLanes->pluck('festival_edition_id')
-            ->concat($allFixedEditionLanes->pluck('festival_edition_id'))
+            ->concat($allLaneAssignments->map(static fn ($a): ?int => $a->editionLane?->festival_edition_id))
+            ->concat($allTgAssignments->pluck('festival_edition_id'))
             ->filter()
             ->map(static fn ($id): int => (int) $id)
             ->unique()
@@ -85,7 +87,10 @@ class StaffShiftViewService
 
         // 所属班（回次別）のユニーク集合
         $allAffiliatedByKey = collect();
-        foreach ($allLedEditionLanes->concat($allFixedEditionLanes) as $el) {
+        $allMemberEditionLanes = $allLaneAssignments
+            ->map(static fn ($a): ?EditionLane => $a->editionLane)
+            ->filter();
+        foreach ($allLedEditionLanes->concat($allMemberEditionLanes) as $el) {
             $key = "{$el->festival_edition_id}-{$el->lane_id}";
             if (! $allAffiliatedByKey->has($key)) {
                 $allAffiliatedByKey->put($key, $el);
@@ -124,16 +129,30 @@ class StaffShiftViewService
                 $taskLaneIds[(int) $childEl->lane_id] = (int) $childEl->lane_id;
             }
         }
+        // タスクグループ年次担当として紐づく task_group_id 群（班未所属・班未割当タスクグループにも対応）
+        $assignedTaskGroupIds = $allTgAssignments->pluck('task_group_id')->map(static fn ($id): int => (int) $id)->unique()->values()->all();
 
         $allCandidates = collect();
-        if ($timetables->isNotEmpty() && $taskLaneIds !== []) {
+        if ($timetables->isNotEmpty() && ($taskLaneIds !== [] || $assignedTaskGroupIds !== [])) {
             $minDate = $timetables->min(static fn (Timetable $t): string => $t->target_date->toDateString());
             $maxDate = $timetables->max(static fn (Timetable $t): string => $t->target_date->toDateString());
-            $allCandidates = $this->taskRepository->getOverlappingDateRange(
-                Carbon::parse((string) $minDate)->startOfDay(),
-                Carbon::parse((string) $maxDate)->addDay()->startOfDay(),
-                array_values($taskLaneIds)
-            );
+            $rangeFrom = Carbon::parse((string) $minDate)->startOfDay();
+            $rangeTo = Carbon::parse((string) $maxDate)->addDay()->startOfDay();
+
+            $laneCandidates = $taskLaneIds !== []
+                ? $this->taskRepository->getOverlappingDateRange($rangeFrom, $rangeTo, array_values($taskLaneIds))
+                : collect();
+
+            $tgCandidates = $assignedTaskGroupIds !== []
+                ? Task::query()
+                    ->with(['taskGroup.lane'])
+                    ->whereIn('task_group_id', $assignedTaskGroupIds)
+                    ->overlappingRange($rangeFrom, $rangeTo)
+                    ->orderedBySchedule()
+                    ->get()
+                : collect();
+
+            $allCandidates = $laneCandidates->concat($tgCandidates)->unique('id')->values();
         }
 
         // 運行日ごとのタスク・所属班展開
@@ -152,11 +171,32 @@ class StaffShiftViewService
                 static fn (LaneDispatch $d): bool => $d->target_date?->toDateString() === $dStr
             );
 
-            $dayAffiliated = $allAffiliatedEditionLanes
-                ->filter(static fn (EditionLane $el): bool => (int) $el->festival_edition_id === $edId)
-                ->values();
+            $dayAffiliatedByKey = collect();
+            foreach ($allLedEditionLanes->filter(static fn (EditionLane $el): bool => (int) $el->festival_edition_id === $edId) as $ledEl) {
+                $dayAffiliatedByKey->put((int) $ledEl->lane_id, $ledEl);
+            }
+            foreach ($allLaneAssignments as $la) {
+                $el = $la->editionLane;
+                if ($el === null || (int) $el->festival_edition_id !== $edId) {
+                    continue;
+                }
+                if (! $la->appliesToDate($dStr)) {
+                    continue;
+                }
+                $dayAffiliatedByKey->put((int) $el->lane_id, $el);
+            }
+            $dayAffiliated = $dayAffiliatedByKey->values();
 
-            // 応援先班が所属班リストに無ければ EditionLane を追加（無ければダミー保持せず skip or 取得）
+            // 当日に有効なタスクグループ担当マップ
+            $dayTgRoleByGroupId = [];
+            foreach ($allTgAssignments as $tga) {
+                if ((int) $tga->festival_edition_id !== $edId || ! $tga->appliesToDate($dStr)) {
+                    continue;
+                }
+                $dayTgRoleByGroupId[(int) $tga->task_group_id] = $tga->role_enum->shortLabel();
+            }
+
+            // 応援先班が所属班リストに無ければ EditionLane を追加
             foreach ($dayDispatches as $dispatch) {
                 $targetLaneId = (int) $dispatch->target_lane_id;
                 if (! $dayAffiliated->contains('lane_id', $targetLaneId)) {
@@ -183,7 +223,11 @@ class StaffShiftViewService
 
             foreach ($allCandidates as $task) {
                 $laneId = $task->taskGroup?->lane_id;
-                if ($laneId === null || ! $dayLaneLookup->has((int) $laneId)) {
+                $groupId = (int) $task->task_group_id;
+                $isAssignedGroup = isset($dayTgRoleByGroupId[$groupId]);
+                $inDayLane = $laneId !== null && $dayLaneLookup->has((int) $laneId);
+
+                if (! $inDayLane && ! $isAssignedGroup) {
                     continue;
                 }
                 if (! $task->start_at || ! $task->end_at) {
@@ -197,18 +241,22 @@ class StaffShiftViewService
                     continue;
                 }
 
-                $tasksByTimetableAndLane[$timetable->id][(int) $laneId] ??= collect();
-                $tasksByTimetableAndLane[$timetable->id][(int) $laneId]->push($task);
+                if ($inDayLane) {
+                    $tasksByTimetableAndLane[$timetable->id][(int) $laneId] ??= collect();
+                    $tasksByTimetableAndLane[$timetable->id][(int) $laneId]->push($task);
+                }
 
-                // マイシフトタイムラインには所属・応援先班のタスクのみ追加
-                if ($dayAffiliated->contains('lane_id', (int) $laneId)) {
+                // マイシフトタイムラインには所属・応援先班のタスク、および自分の年次担当タスクグループのタスクを追加
+                if (($laneId !== null && $dayAffiliated->contains('lane_id', (int) $laneId)) || $isAssignedGroup) {
                     $key = "{$timetable->id}-{$task->id}";
                     if (! $allTasksEntries->has($key)) {
                         $cloned = clone $task;
                         $cloned->setAttribute('context_timetable_id', (int) $timetable->id);
                         $cloned->setAttribute('context_timetable', $timetable);
-                        $cloned->setAttribute('context_lane_id', (int) $laneId);
-                        $cloned->setAttribute('context_edition_lane', $dayAffiliated->firstWhere('lane_id', (int) $laneId));
+                        $cloned->setAttribute('context_lane_id', $laneId !== null ? (int) $laneId : 0);
+                        $cloned->setAttribute('context_edition_lane', $laneId !== null ? $dayAffiliated->firstWhere('lane_id', (int) $laneId) : null);
+                        $cloned->setAttribute('is_assigned_task_group', $isAssignedGroup);
+                        $cloned->setAttribute('assigned_task_group_role_label', $dayTgRoleByGroupId[$groupId] ?? null);
                         $allTasksEntries->put($key, $cloned);
                     }
                 }

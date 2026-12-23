@@ -80,7 +80,7 @@ class IcsAndCsvExchangeTest extends TestCase
             Timetable::factory()->create(['festival_edition_id' => $edition->id, 'target_date' => '2026-10-18', 'created_by' => $this->admin->id]);
             $masterLane = Lane::factory()->create(['name' => '受付班']);
             $lane = EditionLane::factory()->create(['festival_edition_id' => $edition->id, 'lane_id' => $masterLane->id]);
-            $lane->fixedStaff()->attach($staff->id);
+            $lane->members()->attach($staff->id);
             $group = TaskGroup::factory()->create(['name' => '受付運営', 'lane_id' => $masterLane->id]);
             Task::factory()->create([
                 'task_group_id' => $group->id,

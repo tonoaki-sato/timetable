@@ -136,7 +136,7 @@ function initDetailModal() {
     const descEl = document.getElementById('detail-elane-description');
     const leadLabelEl = document.getElementById('detail-elane-lead-label');
     const leadEl = document.getElementById('detail-elane-lead');
-    const fixedStaffEl = document.getElementById('detail-elane-fixed-staff');
+    const membersEl = document.getElementById('detail-elane-members');
     const groupsListEl = document.getElementById('detail-elane-task-groups-list');
     const notesEl = document.getElementById('detail-elane-notes');
 
@@ -177,14 +177,15 @@ function initDetailModal() {
         if (leadEl) leadEl.textContent = el.lead_staff_name ? `${el.lead_role_icon || '👑'} ${el.lead_staff_name}` : '未設定';
         if (notesEl) notesEl.textContent = el.notes || '特記メモはありません。';
 
-        if (fixedStaffEl) {
-            const staffList = Array.isArray(el.fixed_staff) ? el.fixed_staff : [];
+        if (membersEl) {
+            const staffList = Array.isArray(el.member_assignments) ? el.member_assignments : [];
             if (staffList.length === 0) {
-                fixedStaffEl.innerHTML = '<span class="text-slate-400">未設定</span>';
+                membersEl.innerHTML = '<span class="text-slate-400">未設定</span>';
             } else {
-                fixedStaffEl.innerHTML = staffList.map((s) => `
-                    <span class="inline-flex items-center px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold">
-                        ${escapeHtml(s.name)}
+                membersEl.innerHTML = staffList.map((s) => `
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold">
+                        <span>${escapeHtml(s.name)}</span>
+                        <span class="text-[9px] opacity-75">(${escapeHtml(s.mobility_label || '流動')})</span>
                     </span>
                 `).join('');
             }
@@ -218,10 +219,10 @@ function initEditModal() {
     const typeBadgeEl = document.getElementById('edit-elane-type-badge');
     const descEl = document.getElementById('edit-elane-description');
     const leadLabelEl = document.getElementById('edit-elane-lead-label');
-    const fixedTimeSlotNote = document.getElementById('edit-elane-fixed-time-slot-note');
+    const memberTimeSlotNote = document.getElementById('edit-elane-member-time-slot-note');
     const leadSelect = document.getElementById('edit-elane-lead-staff-id');
     const notesInput = document.getElementById('edit-elane-notes');
-    const fixedCheckboxes = Array.from(form.querySelectorAll('.edit-elane-fixed-staff-checkbox'));
+    const memberCheckboxes = Array.from(form.querySelectorAll('.edit-elane-member-checkbox'));
 
     document.addEventListener('click', (e) => {
         const btn = e.target.closest('.btn-edit-elane');
@@ -242,15 +243,15 @@ function initEditModal() {
             const roleLabel = el.lead_role_label || '班長';
             leadLabelEl.textContent = `${el.lead_role_icon || '👑'} ${roleLabel}${isTimeSlot ? '（任意）' : ''}`;
         }
-        if (fixedTimeSlotNote) {
-            fixedTimeSlotNote.classList.toggle('hidden', el.lane_type !== 'time_slot');
+        if (memberTimeSlotNote) {
+            memberTimeSlotNote.classList.toggle('hidden', el.lane_type !== 'time_slot');
         }
         if (leadSelect) leadSelect.value = el.lead_staff_id ? String(el.lead_staff_id) : '';
         if (notesInput) notesInput.value = el.notes || '';
 
-        const fixedSet = new Set((el.fixed_staff_ids || []).map((id) => String(id)));
-        fixedCheckboxes.forEach((cb) => {
-            cb.checked = fixedSet.has(String(cb.value));
+        const memberSet = new Set((el.member_staff_ids || []).map((id) => String(id)));
+        memberCheckboxes.forEach((cb) => {
+            cb.checked = memberSet.has(String(cb.value));
         });
 
         openModal(modal);

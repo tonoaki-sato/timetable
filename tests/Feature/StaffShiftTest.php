@@ -94,7 +94,7 @@ class StaffShiftTest extends TestCase
         ]);
 
         $dateStr = $this->timetable->target_date->format('Y-m-d');
-        $hqLane->fixedStaff()->attach($this->staff->id);
+        $hqLane->members()->attach($this->staff->id);
         LaneDispatch::create([
             'festival_edition_id' => $this->edition->id,
             'target_date' => $dateStr,
@@ -160,7 +160,7 @@ class StaffShiftTest extends TestCase
             'lane_id' => $parentMaster->id,
             'lead_staff_id' => $leader->id,
         ]);
-        $parentEl->fixedStaff()->attach($member->id);
+        $parentEl->members()->attach($member->id);
 
         $childEl = EditionLane::factory()->create([
             'festival_edition_id' => $this->edition->id,
@@ -195,7 +195,7 @@ class StaffShiftTest extends TestCase
         $this->assertGreaterThan(0, $basePageStyle->margin_top);
         $this->assertGreaterThan(0, $basePageStyle->margin_left);
 
-        $viewData = $action->buildViewData($this->edition, collect([$parentEl->load(['lane', 'leadStaff', 'fixedStaff']), $childEl->load(['lane', 'leadStaff', 'fixedStaff'])]));
+        $viewData = $action->buildViewData($this->edition, collect([$parentEl->load(['lane', 'leadStaff', 'staffAssignments.staff']), $childEl->load(['lane', 'leadStaff', 'staffAssignments.staff'])]));
         $html = view('pdf.lane_roll_call', [...$viewData, 'japaneseFontPath' => ''])->render();
         $this->assertStringContainsString('総務統括班', $html);
         $this->assertStringContainsString('高橋 班長', $html);
@@ -235,7 +235,7 @@ class StaffShiftTest extends TestCase
                 'lane_id' => $master->id,
                 'lead_staff_id' => $leadStaff->id,
             ]);
-            $eLane->fixedStaff()->attach([$this->staff->id, $coMember->id]);
+            $eLane->members()->attach([$this->staff->id, $coMember->id]);
 
             $group = TaskGroup::factory()->create(['lane_id' => $master->id]);
             Task::factory()->create([
@@ -287,7 +287,7 @@ class StaffShiftTest extends TestCase
         $completedLane = EditionLane::factory()->create([
             'festival_edition_id' => $completedEdition->id,
         ]);
-        $completedLane->fixedStaff()->attach($this->staff->id);
+        $completedLane->members()->attach($this->staff->id);
         $completedGroup = TaskGroup::factory()->create(['lane_id' => $completedLane->lane_id]);
         $completedDate = $completedTimetable->target_date->format('Y-m-d');
         Task::factory()->create([
@@ -421,6 +421,85 @@ class StaffShiftTest extends TestCase
         } finally {
             Carbon::setTestNow();
         }
+    }
+
+    public function test_my_shift_displays_assigned_task_group_without_lane_and_scopes_day_of_assignment(): void
+    {
+        $day1Date = $this->timetable->target_date->format('Y-m-d');
+        $day2Date = $this->timetable->target_date->copy()->addDay()->format('Y-m-d');
+        $day2Timetable = Timetable::factory()->create([
+            'festival_edition_id' => $this->edition->id,
+            'target_date' => $day2Date,
+            'name' => '2日目運行テスト',
+        ]);
+
+        // 1. 班未所属でも年次担当タスクグループのタスクと担当バッジが表示されること
+        $standaloneGroup = TaskGroup::factory()->create([
+            'name' => '独立企画グループ',
+            'lane_id' => null,
+        ]);
+        Task::factory()->create([
+            'task_group_id' => $standaloneGroup->id,
+            'title' => '年次担当タスク表示テスト',
+            'start_at' => "{$day1Date} 10:00:00",
+            'end_at' => "{$day1Date} 11:00:00",
+        ]);
+        $standaloneGroup->editionStaffAssignments()->create([
+            'festival_edition_id' => $this->edition->id,
+            'staff_id' => $this->staff->id,
+            'role' => 'lead',
+            'target_date' => null,
+        ]);
+
+        $resAssigned = $this->get(route('staff.myshift', [
+            'token' => $this->staff->access_token,
+            'timetable_id' => $this->timetable->id,
+        ]));
+        $resAssigned->assertOk()
+            ->assertSee('年次担当タスク表示テスト')
+            ->assertSee('🎯 主担当');
+
+        // 2. 当日配置（day_of, target_date = day1Date）は1日目のみに反映され、2日目には出ないこと
+        $dayOfStaff = Staff::factory()->create(['name' => '当日参加 太郎', 'is_active' => true]);
+        $dayLaneMaster = Lane::factory()->create(['name' => '当日応援先班']);
+        $dayLane = EditionLane::factory()->create([
+            'festival_edition_id' => $this->edition->id,
+            'lane_id' => $dayLaneMaster->id,
+        ]);
+        $dayLane->staffAssignments()->create([
+            'staff_id' => $dayOfStaff->id,
+            'assignment_phase' => 'day_of',
+            'mobility_type' => 'flexible',
+            'target_date' => $day1Date,
+        ]);
+        $laneGroup = TaskGroup::factory()->create(['lane_id' => $dayLaneMaster->id]);
+        Task::factory()->create([
+            'task_group_id' => $laneGroup->id,
+            'title' => '1日目限定班タスク',
+            'start_at' => "{$day1Date} 13:00:00",
+            'end_at' => "{$day1Date} 14:00:00",
+        ]);
+        Task::factory()->create([
+            'task_group_id' => $laneGroup->id,
+            'title' => '2日目限定班タスク',
+            'start_at' => "{$day2Date} 13:00:00",
+            'end_at' => "{$day2Date} 14:00:00",
+        ]);
+
+        $resDay1 = $this->get(route('staff.myshift', [
+            'token' => $dayOfStaff->access_token,
+            'timetable_id' => $this->timetable->id,
+        ]));
+        $resDay1->assertOk()
+            ->assertSee('当日応援先班')
+            ->assertSee('1日目限定班タスク');
+
+        $resDay2 = $this->get(route('staff.myshift', [
+            'token' => $dayOfStaff->access_token,
+            'timetable_id' => $day2Timetable->id,
+        ]));
+        $resDay2->assertOk()
+            ->assertDontSee('2日目限定班タスク');
     }
 
     public function test_shift_endpoints_are_rate_limited(): void

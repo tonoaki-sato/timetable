@@ -150,9 +150,9 @@ class EditionLaneController extends Controller
     public function update(UpdateEditionLaneRequest $request, EditionLane $editionLane): JsonResponse|RedirectResponse
     {
         $validated = $request->validated();
-        $hasFixedStaffInput = array_key_exists('fixed_staff_ids', $validated) || $request->boolean('sync_fixed_staff');
+        $hasMembersInput = array_key_exists('member_staff_ids', $validated) || $request->boolean('sync_members');
 
-        $updated = $this->editionLaneService->updateEditionLane($editionLane, $validated, $hasFixedStaffInput);
+        $updated = $this->editionLaneService->updateEditionLane($editionLane, $validated, $hasMembersInput);
 
         if ($request->wantsJson()) {
             return response()->json([

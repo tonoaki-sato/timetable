@@ -13,6 +13,14 @@ class StoreLaneDispatchRequest extends FormRequest
         return $this->user()?->can('update', EditionLane::class) ?? false;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $taskGroupId = $this->input('target_task_group_id');
+        if ($taskGroupId === '' || $taskGroupId === null) {
+            $this->merge(['target_task_group_id' => null]);
+        }
+    }
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -23,6 +31,7 @@ class StoreLaneDispatchRequest extends FormRequest
             'target_date' => ['required', 'date'],
             'source_lane_id' => ['required', 'integer', 'exists:lanes,id'],
             'target_lane_id' => ['required', 'integer', 'exists:lanes,id', 'different:source_lane_id'],
+            'target_task_group_id' => ['nullable', 'integer', 'exists:task_groups,id'],
             'staff_ids' => ['required', 'array', 'min:1'],
             'staff_ids.*' => ['required', 'integer', 'exists:staff,id'],
             'lane_request_id' => ['nullable', 'integer', 'exists:lane_requests,id'],
@@ -38,8 +47,9 @@ class StoreLaneDispatchRequest extends FormRequest
         return [
             'festival_edition_id' => '開催回次',
             'target_date' => '実施日',
-            'source_lane_id' => '派遣元班（本部）',
+            'source_lane_id' => '派遣元班',
             'target_lane_id' => '応援先班',
+            'target_task_group_id' => '応援先タスクグループ',
             'staff_ids' => '派遣スタッフ',
             'lane_request_id' => '増員要請',
             'notes' => '連絡メモ',

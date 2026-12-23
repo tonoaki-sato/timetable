@@ -2,14 +2,18 @@
 
 namespace App\Models;
 
+use App\Enums\AssignmentPhase;
 use App\Enums\LaneType;
 use App\Presenters\EditionLanePresenter;
+use Carbon\Carbon;
 use Database\Factories\EditionLaneFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'festival_edition_id',
@@ -79,14 +83,86 @@ class EditionLane extends Model
     }
 
     /**
-     * 固定スタッフ一覧との多対多リレーション
+     * 班所属メンバー配置一覧（計画配置・当日配置）とのリレーション
+     *
+     * @return HasMany<EditionLaneStaff, $this>
+     */
+    public function staffAssignments(): HasMany
+    {
+        return $this->hasMany(EditionLaneStaff::class, 'edition_lane_id')
+            ->orderByRaw("CASE WHEN assignment_phase = 'planned' THEN 0 ELSE 1 END")
+            ->orderBy('id');
+    }
+
+    /**
+     * 班所属メンバー一覧との多対多リレーション
      *
      * @return BelongsToMany<Staff, $this>
      */
-    public function fixedStaff(): BelongsToMany
+    public function members(): BelongsToMany
     {
-        return $this->belongsToMany(Staff::class, 'edition_lane_fixed_staff')
+        return $this->belongsToMany(Staff::class, 'edition_lane_staff')
+            ->withPivot(['id', 'assignment_phase', 'mobility_type', 'target_date', 'notes'])
             ->withTimestamps();
+    }
+
+    /**
+     * 指定日に有効な班所属メンバー配置一覧を取得
+     *
+     * @return Collection<int, EditionLaneStaff>
+     */
+    public function staffAssignmentsForDate(Carbon|string|null $date): Collection
+    {
+        $assignments = $this->relationLoaded('staffAssignments')
+            ? $this->staffAssignments
+            : $this->staffAssignments()->with('staff')->get();
+
+        if ($date === null) {
+            return $assignments;
+        }
+
+        return $assignments
+            ->filter(static fn (EditionLaneStaff $assignment): bool => $assignment->appliesToDate($date))
+            ->values();
+    }
+
+    /**
+     * 回次共通の計画配置メンバー（assignment_phase = planned, target_date = NULL）のユニークスタッフID配列
+     *
+     * @return array<int, int>
+     */
+    public function plannedCommonStaffIds(): array
+    {
+        $assignments = $this->relationLoaded('staffAssignments')
+            ? $this->staffAssignments
+            : $this->staffAssignments()->get();
+
+        return $assignments
+            ->filter(static fn (EditionLaneStaff $assignment): bool => $assignment->assignment_phase_enum === AssignmentPhase::Planned && $assignment->target_date === null)
+            ->pluck('staff_id')
+            ->map(static fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * 班長および対象日の所属メンバーを合算したユニークスタッフID配列を取得
+     *
+     * @return array<int, int>
+     */
+    public function allUniqueMemberStaffIds(Carbon|string|null $date = null): array
+    {
+        $ids = [];
+        if ($this->lead_staff_id !== null) {
+            $ids[(int) $this->lead_staff_id] = (int) $this->lead_staff_id;
+        }
+
+        foreach ($this->staffAssignmentsForDate($date) as $assignment) {
+            $ids[(int) $assignment->staff_id] = (int) $assignment->staff_id;
+        }
+
+        return array_values($ids);
     }
 
     /**
@@ -211,15 +287,5 @@ class EditionLane extends Model
     public function getDisplayOrderAttribute(): int
     {
         return (int) ($this->lane?->display_order ?? 0);
-    }
-
-    /**
-     * 固定スタッフID配列アクセサ
-     *
-     * @return array<int, int>
-     */
-    public function getFixedStaffIdsAttribute(): array
-    {
-        return $this->fixedStaff->pluck('id')->all();
     }
 }

@@ -26,7 +26,7 @@ readonly class TimetableOverviewDTO
         // 担当班編成・人員配置
         public int $lanesCount,
         public int $leadConfiguredCount,
-        public int $fixedStaffCount,
+        public int $memberStaffCount,
         public int $activeDispatchesCount,
 
         // 資材搬入出・物流配備

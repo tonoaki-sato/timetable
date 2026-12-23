@@ -3,6 +3,7 @@
 namespace App\Repositories\Contracts;
 
 use App\Models\EditionLane;
+use App\Models\EditionLaneStaff;
 use App\Models\FestivalEdition;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -59,21 +60,34 @@ interface EditionLaneRepositoryInterface
     public function delete(EditionLane $editionLane): bool;
 
     /**
-     * 固定スタッフを同期
+     * 回次共通の計画配置メンバー（assignment_phase = planned, target_date = NULL）を同期
+     * 既存の mobility_type / notes を保持し、当日配置や特定日配置は変更しない
      *
      * @param  array<int, int>  $staffIds
      */
-    public function syncFixedStaff(EditionLane $editionLane, array $staffIds): void;
+    public function syncPlannedCommonMembers(EditionLane $editionLane, array $staffIds): void;
 
     /**
-     * 既存を保持したまま固定スタッフを追加
+     * 同一班・同一スタッフ・同一対象日の配置レコードを検索
+     */
+    public function findStaffAssignment(int $editionLaneId, int $staffId, ?string $targetDate): ?EditionLaneStaff;
+
+    /**
+     * 班所属メンバー配置レコードを作成
      *
-     * @param  array<int, int>  $staffIds
+     * @param  array<string, mixed>  $attributes
      */
-    public function syncFixedStaffWithoutDetaching(EditionLane $editionLane, array $staffIds): void;
+    public function createStaffAssignment(array $attributes): EditionLaneStaff;
 
     /**
-     * 固定スタッフを解除
+     * 班所属メンバー配置レコードを更新
+     *
+     * @param  array<string, mixed>  $attributes
      */
-    public function detachFixedStaff(EditionLane $editionLane, int $staffId): void;
+    public function updateStaffAssignment(EditionLaneStaff $assignment, array $attributes): bool;
+
+    /**
+     * 班所属メンバー配置レコードを削除
+     */
+    public function deleteStaffAssignment(EditionLaneStaff $assignment): bool;
 }

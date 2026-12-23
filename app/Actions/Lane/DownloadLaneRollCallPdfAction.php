@@ -3,8 +3,8 @@
 namespace App\Actions\Lane;
 
 use App\Models\EditionLane;
+use App\Models\EditionLaneStaff;
 use App\Models\FestivalEdition;
-use App\Models\Staff;
 use App\Repositories\Contracts\EditionLaneRepositoryInterface;
 use App\Services\EditionLaneService;
 use App\Services\PdfService;
@@ -90,7 +90,7 @@ class DownloadLaneRollCallPdfAction
     }
 
     /**
-     * 班別固定メンバー点呼表PDFのビューデータを構築
+     * 班別メンバー点呼表PDFのビューデータを構築
      *
      * @param  Collection<int, EditionLane>  $lanes
      * @return array<string, mixed>
@@ -106,7 +106,7 @@ class DownloadLaneRollCallPdfAction
 
         $pages = [];
         foreach ($lanes as $editionLane) {
-            $editionLane->loadMissing(['lane.parentLane', 'leadStaff', 'fixedStaff']);
+            $editionLane->loadMissing(['lane.parentLane', 'leadStaff', 'staffAssignments.staff']);
 
             $parentLaneId = $editionLane->lane?->parent_lane_id;
             $parentEditionLane = $parentLaneId !== null ? ($editionMapByLaneId[(int) $parentLaneId] ?? null) : null;
@@ -120,20 +120,29 @@ class DownloadLaneRollCallPdfAction
                 ];
             }
 
-            $fixedMembers = $editionLane->fixedStaff
-                ->reject(fn (Staff $staff): bool => $editionLane->lead_staff_id !== null && (int) $staff->id === (int) $editionLane->lead_staff_id)
-                ->sortBy(fn (Staff $staff): array => [
-                    (string) ($staff->kana ?? ''),
-                    (string) $staff->name,
-                    (int) $staff->id,
+            $dayAssignments = $editionLane->staffAssignmentsForDate($targetDate)
+                ->reject(static fn (EditionLaneStaff $assignment): bool => $editionLane->lead_staff_id !== null && (int) $assignment->staff_id === (int) $editionLane->lead_staff_id)
+                ->filter(static fn (EditionLaneStaff $assignment): bool => $assignment->staff !== null)
+                ->sortBy(static fn (EditionLaneStaff $assignment): array => [
+                    (string) ($assignment->staff?->kana ?? ''),
+                    (string) ($assignment->staff?->name ?? ''),
+                    (int) $assignment->staff_id,
                 ])
                 ->values();
 
-            foreach ($fixedMembers as $member) {
+            foreach ($dayAssignments as $assignment) {
+                $roleParts = [];
+                if ($assignment->isDayOf()) {
+                    $roleParts[] = '当日';
+                }
+                $roleParts[] = $editionLane->isHeadquarters()
+                    ? '流動'
+                    : ($assignment->isFixed() ? '専任固定' : '流動');
+
                 $members[] = [
-                    'role_label' => '固定',
+                    'role_label' => implode('・', $roleParts),
                     'is_lead' => false,
-                    'staff' => $member,
+                    'staff' => $assignment->staff,
                 ];
             }
 
@@ -181,7 +190,7 @@ class DownloadLaneRollCallPdfAction
      */
     protected function resolveLanesForSingleLane(EditionLane $editionLane, bool $includeChildren): Collection
     {
-        $editionLane->loadMissing(['festivalEdition', 'lane.parentLane', 'lane.childLanes', 'leadStaff', 'fixedStaff']);
+        $editionLane->loadMissing(['festivalEdition', 'lane.parentLane', 'lane.childLanes', 'leadStaff', 'staffAssignments.staff']);
         $collection = new Collection([$editionLane]);
 
         if ($includeChildren && $editionLane->festivalEdition !== null) {

@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Enums;
+
+enum TaskGroupStaffRole: string
+{
+    case Lead = 'lead';
+    case Member = 'member';
+
+    /**
+     * 日本語表示ラベルを取得
+     */
+    public function label(): string
+    {
+        return match ($this) {
+            self::Lead => '主担当',
+            self::Member => '担当',
+        };
+    }
+
+    /**
+     * 短縮バッジラベルを取得
+     */
+    public function shortLabel(): string
+    {
+        return $this->label();
+    }
+
+    /**
+     * バッジ用 Tailwind CSS クラスを取得
+     */
+    public function badgeClasses(): string
+    {
+        return match ($this) {
+            self::Lead => 'bg-indigo-50 text-indigo-700 border-indigo-200',
+            self::Member => 'bg-slate-100 text-slate-700 border-slate-200',
+        };
+    }
+
+    /**
+     * 選択肢配列（value => label）を取得
+     *
+     * @return array<string, string>
+     */
+    public static function options(): array
+    {
+        $options = [];
+        foreach (self::cases() as $case) {
+            $options[$case->value] = $case->label();
+        }
+
+        return $options;
+    }
+
+    /**
+     * 全値配列を取得
+     *
+     * @return array<int, string>
+     */
+    public static function values(): array
+    {
+        return array_column(self::cases(), 'value');
+    }
+}

@@ -155,7 +155,7 @@ class EditionLaneManagementTest extends TestCase
                 'festival_edition_id' => $this->edition->id,
                 'lane_id' => $master1->id,
                 'lead_staff_id' => $lead->id,
-                'fixed_staff_ids' => [$fixed->id],
+                'member_staff_ids' => [$fixed->id],
                 'notes' => '朝7時にステージ裏集合',
             ]);
 
@@ -165,9 +165,16 @@ class EditionLaneManagementTest extends TestCase
             ->firstOrFail();
         $this->assertSame($lead->id, (int) $editionLane->lead_staff_id);
         $this->assertSame('朝7時にステージ裏集合', $editionLane->notes);
-        $this->assertDatabaseHas('edition_lane_fixed_staff', [
+        $this->assertDatabaseHas('edition_lane_staff', [
             'edition_lane_id' => $editionLane->id,
             'staff_id' => $fixed->id,
+            'assignment_phase' => 'planned',
+            'mobility_type' => 'flexible',
+        ]);
+        // 班長はメンバー表へ二重登録されない
+        $this->assertDatabaseMissing('edition_lane_staff', [
+            'edition_lane_id' => $editionLane->id,
+            'staff_id' => $lead->id,
         ]);
 
         // 一括追加
@@ -203,9 +210,21 @@ class EditionLaneManagementTest extends TestCase
             'lead_staff_id' => $lead->id,
             'notes' => '昨年引き継ぎメモ',
         ]);
-        $sourceEl->fixedStaff()->attach([$lead->id, $fixed->id]);
+        $sourceEl->staffAssignments()->create([
+            'staff_id' => $fixed->id,
+            'assignment_phase' => 'planned',
+            'mobility_type' => 'fixed',
+            'target_date' => null,
+        ]);
+        $dayOfStaff = Staff::factory()->create(['name' => '当日飛び込み員', 'is_active' => true]);
+        $sourceEl->staffAssignments()->create([
+            'staff_id' => $dayOfStaff->id,
+            'assignment_phase' => 'day_of',
+            'mobility_type' => 'flexible',
+            'target_date' => '2026-10-11',
+        ]);
 
-        // スタッフ引き継ぎあり
+        // スタッフ引き継ぎあり（planned 共通のみコピーされ、day_of は除外されること）
         $resWithStaff = $this->actingAs($this->adminUser)->postJson(route('edition-lanes.copy-from'), [
             'source_edition_id' => $source->id,
             'target_edition_id' => $this->edition->id,
@@ -218,7 +237,8 @@ class EditionLaneManagementTest extends TestCase
             ->firstOrFail();
         $this->assertSame($lead->id, $copied->lead_staff_id);
         $this->assertSame('昨年引き継ぎメモ', $copied->notes);
-        $this->assertEqualsCanonicalizing([$lead->id, $fixed->id], $copied->fixedStaff()->pluck('staff.id')->all());
+        $this->assertEqualsCanonicalizing([$fixed->id], $copied->staffAssignments()->pluck('staff_id')->all());
+        $this->assertSame('fixed', $copied->staffAssignments()->first()->mobility_type);
 
         // スタッフ引き継ぎなし
         $thirdEdition = FestivalEdition::factory()->create(['name' => '2028年本祭', 'year' => 2028]);
@@ -233,7 +253,7 @@ class EditionLaneManagementTest extends TestCase
             ->where('lane_id', $master->id)
             ->firstOrFail();
         $this->assertNull($copiedNoStaff->lead_staff_id);
-        $this->assertCount(0, $copiedNoStaff->fixedStaff);
+        $this->assertCount(0, $copiedNoStaff->staffAssignments);
 
         // 同一回次コピーはエラー
         $this->actingAs($this->adminUser)->postJson(route('edition-lanes.copy-from'), [
@@ -267,7 +287,10 @@ class EditionLaneManagementTest extends TestCase
 
         $editionLane->refresh();
         $this->assertSame($staff->id, $editionLane->lead_staff_id);
-        $this->assertTrue($editionLane->fixedStaff->contains($staff));
+        $this->assertDatabaseMissing('edition_lane_staff', [
+            'edition_lane_id' => $editionLane->id,
+            'staff_id' => $staff->id,
+        ]);
         $this->assertTrue($staff->ledEditionLanes->contains($editionLane));
 
         // 解除してもタスク・タスクグループ・マスターは残る

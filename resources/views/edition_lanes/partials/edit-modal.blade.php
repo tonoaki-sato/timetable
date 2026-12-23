@@ -3,7 +3,7 @@
     <form id="elane-edit-form" action="" method="POST" class="space-y-4 text-xs">
         @csrf
         @method('PUT')
-        <input type="hidden" name="sync_fixed_staff" value="1">
+        <input type="hidden" name="sync_members" value="1">
 
         <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
             <div class="flex flex-wrap items-center gap-2">
@@ -29,16 +29,16 @@
 
         <div>
             <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-                <div class="font-bold text-slate-700">📌 固定スタッフ（回次共通）</div>
-                <span id="edit-elane-fixed-time-slot-note" class="hidden text-[11px] text-amber-700 font-medium">
-                    ※時間割班は固定メンバーなし（必要人員は当日の各班リーダー判断で充当）
+                <div class="font-bold text-slate-700">👥 メンバー（回次共通・計画配置／班長除く）</div>
+                <span id="edit-elane-member-time-slot-note" class="hidden text-[11px] text-amber-700 font-medium">
+                    ※個別時間帯担当は必要に応じてタスクグループ担当から割り当て可能です
                 </span>
             </div>
             <div class="max-h-44 overflow-y-auto border border-slate-200 rounded-xl p-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5 bg-slate-50/50">
                 @foreach($activeStaff as $st)
                     <label class="flex items-center space-x-2 p-1.5 rounded-lg hover:bg-white cursor-pointer">
-                        <input type="checkbox" name="fixed_staff_ids[]" value="{{ $st->id }}"
-                            class="edit-elane-fixed-staff-checkbox rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5">
+                        <input type="checkbox" name="member_staff_ids[]" value="{{ $st->id }}"
+                            class="edit-elane-member-checkbox rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5">
                         <span class="truncate text-slate-700 font-medium">
                             {{ $st->name }}
                             @if($st->affiliation)

@@ -205,7 +205,7 @@
                             </td>
 
                             <td class="px-4 py-3 whitespace-nowrap font-mono text-slate-700">
-                                {{ $el->fixedStaff->count() }}名
+                                {{ $el->staffAssignments->count() }}名
                             </td>
 
                             <td class="px-4 py-3 text-slate-600 max-w-md">

@@ -330,7 +330,11 @@ class ModelPresentersTest extends TestCase
             'lane_id' => $lane->id,
             'lead_staff_id' => $leadStaff->id,
         ]);
-        $eLane->fixedStaff()->attach($fixedStaff->id);
+        $eLane->staffAssignments()->create([
+            'staff_id' => $fixedStaff->id,
+            'assignment_phase' => 'planned',
+            'mobility_type' => 'flexible',
+        ]);
 
         $taskGroup = TaskGroup::factory()->create([
             'name' => '誘導グループ',
@@ -370,7 +374,7 @@ class ModelPresentersTest extends TestCase
         $this->assertSame('誘導グループ', $lanePayload['task_groups'][0]['name']);
         $this->assertStringContainsString('sky', LanePresenter::timelineBadgeClassFor('sky'));
 
-        $eLane->load(['festivalEdition', 'lane.taskGroups', 'leadStaff', 'fixedStaff']);
+        $eLane->load(['festivalEdition', 'lane.taskGroups', 'leadStaff', 'staffAssignments.staff']);
         $task->load(['taskGroup.lane']);
         $this->assertSame('宮永', $eLane->presenter()->leadShortName());
         $this->assertSame('（宮永さん）', $eLane->presenter()->pdfLeadSuffix());
@@ -380,7 +384,8 @@ class ModelPresentersTest extends TestCase
         $this->assertSame('🚩', $eLanePayload['icon']);
         $this->assertArrayHasKey('lane_type', $eLanePayload);
         $this->assertArrayHasKey('lead_role_label', $eLanePayload);
-        $this->assertSame([$fixedStaff->id], $eLanePayload['fixed_staff_ids']);
+        $this->assertSame([$fixedStaff->id], $eLanePayload['member_staff_ids']);
+        $this->assertCount(1, $eLanePayload['member_assignments']);
         $this->assertCount(1, $eLanePayload['task_groups']);
 
         $taskGroup->load(['lane', 'tasks']);

@@ -134,7 +134,7 @@ class OperationsDashboardTest extends TestCase
             'start_at' => '2026-10-10 10:45:00',
             'end_at' => '2026-10-10 11:30:00',
         ]);
-        $lane->fixedStaff()->attach($staff->id);
+        $lane->members()->attach($staff->id);
 
         $hqMaster = Lane::factory()->headquarters()->create(['name' => '本部']);
         $hqStaff = Staff::factory()->create(['name' => '本部待機スタッフ', 'is_active' => true]);
@@ -142,7 +142,7 @@ class OperationsDashboardTest extends TestCase
             'festival_edition_id' => $edition->id,
             'lane_id' => $hqMaster->id,
         ]);
-        $hqLane->fixedStaff()->attach($hqStaff->id);
+        $hqLane->members()->attach($hqStaff->id);
 
         LaneRequest::create([
             'festival_edition_id' => $edition->id,

@@ -47,14 +47,22 @@ return new class extends Migration
             $table->index(['festival_edition_id', 'lead_staff_id']);
         });
 
-        Schema::create('edition_lane_fixed_staff', function (Blueprint $table) {
+        Schema::create('edition_lane_staff', function (Blueprint $table) {
             $table->id();
             $table->foreignId('edition_lane_id')->constrained('edition_lanes')->cascadeOnDelete();
             $table->foreignId('staff_id')->constrained('staff')->cascadeOnDelete();
+            $table->string('assignment_phase', 20)->default('planned')->comment('配置段階: planned(計画配置) / day_of(当日配置)');
+            $table->string('mobility_type', 20)->default('flexible')->comment('流動性区分: flexible(流動可) / fixed(専任固定)');
+            $table->date('target_date')->nullable()->comment('対象日(NULL=回次共通、日付指定=特定日・当日配置)');
+            $table->text('notes')->nullable()->comment('配置メモ');
+
+            // 2038年問題対策として DATETIME 型を採用
             $table->dateTime('created_at')->nullable();
             $table->dateTime('updated_at')->nullable();
 
-            $table->unique(['edition_lane_id', 'staff_id']);
+            $table->index(['edition_lane_id', 'target_date'], 'els_lane_date_idx');
+            $table->index(['staff_id', 'target_date'], 'els_staff_date_idx');
+            $table->index(['edition_lane_id', 'assignment_phase', 'mobility_type'], 'els_lane_phase_mobility_idx');
         });
     }
 
@@ -63,7 +71,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('edition_lane_fixed_staff');
+        Schema::dropIfExists('edition_lane_staff');
         Schema::dropIfExists('edition_lanes');
         Schema::dropIfExists('lanes');
     }

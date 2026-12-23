@@ -6,6 +6,7 @@ use App\Repositories\Contracts\AreaRepositoryInterface;
 use App\Repositories\Contracts\BoothFacilityMasterRepositoryInterface;
 use App\Repositories\Contracts\ConeMapRepositoryInterface;
 use App\Repositories\Contracts\EditionLaneRepositoryInterface;
+use App\Repositories\Contracts\EditionTaskGroupStaffRepositoryInterface;
 use App\Repositories\Contracts\EquipmentRepositoryInterface;
 use App\Repositories\Contracts\FeatureSettingRepositoryInterface;
 use App\Repositories\Contracts\FestivalEditionEquipmentRepositoryInterface;
@@ -42,6 +43,7 @@ use App\Repositories\Eloquent\AreaRepository;
 use App\Repositories\Eloquent\BoothFacilityMasterRepository;
 use App\Repositories\Eloquent\ConeMapRepository;
 use App\Repositories\Eloquent\EditionLaneRepository;
+use App\Repositories\Eloquent\EditionTaskGroupStaffRepository;
 use App\Repositories\Eloquent\EquipmentRepository;
 use App\Repositories\Eloquent\FeatureSettingRepository;
 use App\Repositories\Eloquent\FestivalEditionEquipmentRepository;
@@ -94,6 +96,7 @@ class RepositoryServiceProvider extends ServiceProvider
         StaffRepositoryInterface::class => StaffRepository::class,
         TimetableRepositoryInterface::class => TimetableRepository::class,
         EditionLaneRepositoryInterface::class => EditionLaneRepository::class,
+        EditionTaskGroupStaffRepositoryInterface::class => EditionTaskGroupStaffRepository::class,
         TaskGroupRepositoryInterface::class => TaskGroupRepository::class,
         TaskRepositoryInterface::class => TaskRepository::class,
         FeatureSettingRepositoryInterface::class => FeatureSettingRepository::class,

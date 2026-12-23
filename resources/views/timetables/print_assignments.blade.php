@@ -53,8 +53,8 @@
                         <th>No.</th>
                         <th>担当班・区分</th>
                         <th>班長 / 主担当</th>
-                        <th>固定配置メンバー（出欠 [ ]）</th>
-                        <th>本部応援・一時派遣</th>
+                        <th>メンバー（出欠 [ ] / 区分）</th>
+                        <th>一時応援・派遣</th>
                         <th>運用メモ</th>
                     </tr>
                 </thead>
@@ -64,7 +64,7 @@
                             /** @var \App\Models\EditionLane $lane */
                             $lane = $row['lane'];
                             $isChild = $row['is_child'];
-                            $fixedMembers = $row['fixed_members'];
+                            $memberAssignments = $row['member_assignments'];
                             $incomingDispatches = $row['incoming_dispatches'];
                             $outgoingDispatches = $row['outgoing_dispatches'];
                         @endphp
@@ -81,26 +81,37 @@
                                 <div>{{ $lane->leadRoleLabel() }}: <strong>{{ $lane->leadStaff?->name ?: '未設定' }}</strong></div>
                             </td>
                             <td>
-                                @if($lane->isTimeSlot())
-                                    <span>時間割班（当日班長判断）</span>
-                                @else
-                                    @forelse($fixedMembers as $member)
-                                        @php
-                                            $isDispatchedOut = in_array($member->id, $activeDispatchedStaffIds, true);
-                                        @endphp
-                                        <span class="staff-chip">
-                                            <span class="check-box"></span>
-                                            <strong>{{ $member->name }}</strong>{{ $isDispatchedOut ? '（応援中）' : '' }}
-                                        </span>
-                                    @empty
-                                        <span>（固定メンバー未配置）</span>
-                                    @endforelse
-                                @endif
+                                @forelse($memberAssignments as $assignment)
+                                    @php
+                                        $member = $assignment->staff;
+                                        if (! $member) {
+                                            continue;
+                                        }
+                                        $isDispatchedOut = in_array($member->id, $activeDispatchedStaffIds, true);
+                                        $roleTags = [];
+                                        if ($assignment->isDayOf()) {
+                                            $roleTags[] = '当日';
+                                        }
+                                        if (! $lane->isHeadquarters() && $assignment->isFixed()) {
+                                            $roleTags[] = '固定';
+                                        }
+                                        $roleSuffix = $roleTags !== [] ? ' ['.implode('/', $roleTags).']' : '';
+                                    @endphp
+                                    <span class="staff-chip">
+                                        <span class="check-box"></span>
+                                        <strong>{{ $member->name }}</strong>{{ $roleSuffix }}{{ $isDispatchedOut ? '（応援中）' : '' }}
+                                    </span>
+                                @empty
+                                    <span>（メンバー未配置）</span>
+                                @endforelse
                             </td>
                             <td>
                                 @foreach($incomingDispatches as $dispatch)
                                     <span class="staff-chip">
-                                        [応援受入] <strong>{{ $dispatch->staff?->name }}</strong>
+                                        [応援受入] <strong>{{ $dispatch->staff?->name }}</strong>（{{ $dispatch->sourceLane?->name ?? '本部' }}）
+                                        @if($dispatch->targetTaskGroup)
+                                            / {{ $dispatch->targetTaskGroup->name }}
+                                        @endif
                                     </span>
                                 @endforeach
                                 @foreach($outgoingDispatches as $dispatch)

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Lane;
 
+use App\Enums\AssignmentPhase;
 use App\Models\FestivalEdition;
 use App\Repositories\Contracts\EditionLaneRepositoryInterface;
 use DomainException;
@@ -14,7 +15,8 @@ class CopyEditionLanesAction
     ) {}
 
     /**
-     * 過去の開催回次から担当班体制（および任意で班長・固定メンバー）をコピーする
+     * 過去の開催回次から担当班体制（および任意で班長・回次共通の計画配置メンバー）をコピーする
+     * 当日配置（day_of）および特定日配置（target_date IS NOT NULL）はコピー対象外とする
      *
      * @return array{copied_count: int, skipped_count: int}
      */
@@ -48,17 +50,22 @@ class CopyEditionLanesAction
                 ]);
 
                 if ($copyStaff) {
-                    $staffIds = $sourceLane->fixedStaff
-                        ->pluck('id')
-                        ->map(static fn ($id): int => (int) $id)
-                        ->all();
+                    $plannedCommonAssignments = $sourceLane->staffAssignments
+                        ->filter(static fn ($a): bool => $a->assignment_phase_enum === AssignmentPhase::Planned && $a->target_date === null);
 
-                    if ($newLane->lead_staff_id !== null && ! in_array((int) $newLane->lead_staff_id, $staffIds, true)) {
-                        $staffIds[] = (int) $newLane->lead_staff_id;
-                    }
+                    foreach ($plannedCommonAssignments as $assignment) {
+                        if ($newLane->lead_staff_id !== null && (int) $assignment->staff_id === (int) $newLane->lead_staff_id) {
+                            continue;
+                        }
 
-                    if ($staffIds !== []) {
-                        $this->editionLaneRepository->syncFixedStaff($newLane, array_values(array_unique($staffIds)));
+                        $this->editionLaneRepository->createStaffAssignment([
+                            'edition_lane_id' => $newLane->id,
+                            'staff_id' => (int) $assignment->staff_id,
+                            'assignment_phase' => AssignmentPhase::Planned->value,
+                            'mobility_type' => $assignment->mobility_type,
+                            'target_date' => null,
+                            'notes' => $assignment->notes,
+                        ]);
                     }
                 }
 

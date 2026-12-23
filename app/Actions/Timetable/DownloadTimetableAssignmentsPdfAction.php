@@ -3,6 +3,7 @@
 namespace App\Actions\Timetable;
 
 use App\Models\EditionLane;
+use App\Models\EditionLaneStaff;
 use App\Models\FestivalEdition;
 use App\Repositories\Contracts\EditionLaneRepositoryInterface;
 use App\Repositories\Contracts\LaneDispatchRepositoryInterface;
@@ -79,15 +80,20 @@ class DownloadTimetableAssignmentsPdfAction
             if ($editionLane->lead_staff_id !== null) {
                 $uniqueStaffIds[(int) $editionLane->lead_staff_id] = true;
             }
-            foreach ($editionLane->fixedStaff as $fs) {
-                $uniqueStaffIds[(int) $fs->id] = true;
+
+            $dayAssignments = $editionLane->staffAssignmentsForDate($targetDate)
+                ->reject(static fn (EditionLaneStaff $assignment): bool => $editionLane->lead_staff_id !== null && (int) $assignment->staff_id === (int) $editionLane->lead_staff_id)
+                ->values();
+
+            foreach ($dayAssignments as $assignment) {
+                $uniqueStaffIds[(int) $assignment->staff_id] = true;
             }
 
             $rows[] = [
                 'order_label' => $orderLabel,
                 'is_child' => $isChild,
                 'lane' => $editionLane,
-                'fixed_members' => $editionLane->fixedStaff->reject(fn ($s): bool => $editionLane->lead_staff_id !== null && (int) $s->id === (int) $editionLane->lead_staff_id)->values(),
+                'member_assignments' => $dayAssignments,
                 'incoming_dispatches' => $incomingByTarget->get($editionLane->lane_id, collect()),
                 'outgoing_dispatches' => $outgoingBySource->get($editionLane->lane_id, collect()),
             ];

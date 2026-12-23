@@ -80,7 +80,10 @@
                         @endif
                     </div>
                     <div class="text-right shrink-0 text-[11px] text-amber-300/90 font-mono space-y-0.5">
-                        <div>固定: {{ $ledLane->fixedStaff->count() }}名</div>
+                        @php
+                            $ledDayMembers = $ledLane->staffAssignmentsForDate($targetDateStr);
+                        @endphp
+                        <div>メンバー: {{ $ledDayMembers->count() }}名</div>
                         @if($incomingDispatches->isNotEmpty())
                             <div class="text-sky-300">応援: +{{ $incomingDispatches->count() }}名</div>
                         @endif
@@ -99,17 +102,22 @@
                         </a>
                     </div>
                     <div class="flex flex-wrap gap-1.5">
-                        @forelse($ledLane->fixedStaff as $fixedMember)
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-200 border border-slate-700">
-                                {{ $fixedMember->name }}
+                        @forelse($ledDayMembers as $memberAssignment)
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-200 border border-slate-700">
+                                <span>{{ $memberAssignment->staff?->name }}</span>
+                                @if($memberAssignment->isDayOf())
+                                    <span class="text-[9px] text-emerald-300">当日</span>
+                                @elseif($memberAssignment->isFixed() && ! $ledLane->isHeadquarters())
+                                    <span class="text-[9px] text-amber-300">固定</span>
+                                @endif
                             </span>
                         @empty
-                            <span class="text-[11px] text-slate-500">固定メンバー未設定</span>
+                            <span class="text-[11px] text-slate-500">メンバー未設定</span>
                         @endforelse
 
                         @foreach($incomingDispatches as $dispatch)
                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold bg-indigo-950/90 text-indigo-200 border border-indigo-600/50">
-                                <span>🚐 本部応援:</span>
+                                <span>🚐 応援({{ $dispatch->sourceLane?->name ?? '本部' }}):</span>
                                 <span>{{ $dispatch->staff?->name }}</span>
                             </span>
                         @endforeach
@@ -135,7 +143,7 @@
                                             <span>{{ $childLane->name }}</span>
                                         </div>
                                         <span class="font-mono text-[10px] text-slate-400">
-                                            タスク {{ $childTasks->count() }}件 / 固定 {{ $childLane->fixedStaff->count() }}名
+                                            タスク {{ $childTasks->count() }}件 / メンバー {{ $childLane->staffAssignmentsForDate($targetDateStr)->count() }}名
                                         </span>
                                     </div>
                                     <div class="flex items-center justify-between gap-2 text-[11px] text-slate-400">

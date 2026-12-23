@@ -197,7 +197,7 @@ class StaffPrintAndCsvTest extends TestCase
             'end_at' => "{$dateStr} 10:00:00",
         ]);
         $staff = Staff::factory()->create(['name' => '警備 隊長']);
-        $lane->fixedStaff()->attach($staff->id);
+        $lane->members()->attach($staff->id);
 
         // 1. デフォルト: PDFダウンロード
         $response = $this->get(route('assignments.print', ['festival_edition_id' => $edition->id, 'date' => $dateStr]));

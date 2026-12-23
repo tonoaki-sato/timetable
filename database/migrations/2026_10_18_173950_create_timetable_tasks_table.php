@@ -29,6 +29,23 @@ return new class extends Migration
             $table->index(['is_active', 'display_order'], 'task_groups_active_order_idx');
         });
 
+        Schema::create('edition_task_group_staff', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('festival_edition_id')->constrained('festival_editions')->cascadeOnDelete()->comment('開催回次ID');
+            $table->foreignId('task_group_id')->constrained('task_groups')->cascadeOnDelete()->comment('タスクグループID');
+            $table->foreignId('staff_id')->constrained('staff')->cascadeOnDelete()->comment('担当スタッフID');
+            $table->string('role', 20)->default('member')->comment('担当ロール: lead(主担当) / member(担当)');
+            $table->date('target_date')->nullable()->comment('対象日(NULL=回次共通、日付指定=特定日のみ)');
+            $table->text('notes')->nullable()->comment('担当メモ');
+
+            // 2038年問題対策として DATETIME 型を採用
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
+
+            $table->index(['festival_edition_id', 'task_group_id', 'target_date'], 'etgs_ed_tg_date_idx');
+            $table->index(['festival_edition_id', 'staff_id', 'target_date'], 'etgs_ed_staff_date_idx');
+        });
+
         Schema::create('tasks', function (Blueprint $table) {
             $table->id();
             $table->foreignId('task_group_id')->constrained('task_groups')->restrictOnDelete()->comment('タスクグループID');
@@ -81,6 +98,7 @@ return new class extends Migration
     {
         Schema::dropIfExists('lane_requests');
         Schema::dropIfExists('tasks');
+        Schema::dropIfExists('edition_task_group_staff');
         Schema::dropIfExists('task_groups');
     }
 };

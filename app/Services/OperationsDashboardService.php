@@ -94,11 +94,11 @@ class OperationsDashboardService
             return $task->start_at->gt($refNow) && $task->start_at->lte($plus60);
         })->take(6)->values();
 
-        // 開催回次単位の配置ユニーク人数（班長・主担当 ＋ 固定メンバー）および当日応援状況を算出
+        // 開催回次・対象日単位の配置ユニーク人数（班長・主担当 ＋ メンバー）および当日応援状況を算出
         $lanes = $timetable->festival_edition_id !== null
             ? EditionLane::query()
                 ->where('festival_edition_id', $timetable->festival_edition_id)
-                ->with(['fixedStaff:id', 'lane:id,is_headquarters'])
+                ->with(['staffAssignments', 'lane:id,is_headquarters'])
                 ->get(['id', 'lane_id', 'lead_staff_id'])
             : new Collection;
 
@@ -109,14 +109,14 @@ class OperationsDashboardService
             if ($el->lead_staff_id !== null) {
                 $laneStaffIds[] = (int) $el->lead_staff_id;
             }
-            foreach ($el->fixedStaff as $fs) {
-                $laneStaffIds[] = (int) $fs->id;
+            foreach ($el->staffAssignmentsForDate($timetable->target_date) as $assignment) {
+                $laneStaffIds[] = (int) $assignment->staff_id;
+                if ($el->isHeadquarters()) {
+                    $hqMemberIds->push((int) $assignment->staff_id);
+                }
             }
             foreach ($laneStaffIds as $staffId) {
                 $assignedStaffIds->push($staffId);
-                if ($el->isHeadquarters()) {
-                    $hqMemberIds->push($staffId);
-                }
             }
         }
         $assignedStaffIds = $assignedStaffIds->unique()->values();

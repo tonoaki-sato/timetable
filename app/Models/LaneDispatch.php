@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'target_date',
     'source_lane_id',
     'target_lane_id',
+    'target_task_group_id',
     'staff_id',
     'lane_request_id',
     'status',
@@ -41,6 +42,7 @@ class LaneDispatch extends Model
             'target_date' => 'date',
             'source_lane_id' => 'integer',
             'target_lane_id' => 'integer',
+            'target_task_group_id' => 'integer',
             'staff_id' => 'integer',
             'lane_request_id' => 'integer',
             'dispatched_at' => 'datetime',
@@ -123,6 +125,16 @@ class LaneDispatch extends Model
     public function targetLane(): BelongsTo
     {
         return $this->belongsTo(Lane::class, 'target_lane_id');
+    }
+
+    /**
+     * 応援先の対象タスクグループとのリレーション（任意）
+     *
+     * @return BelongsTo<TaskGroup, $this>
+     */
+    public function targetTaskGroup(): BelongsTo
+    {
+        return $this->belongsTo(TaskGroup::class, 'target_task_group_id');
     }
 
     /**

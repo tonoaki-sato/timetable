@@ -54,8 +54,8 @@ class LaneAndStaffSpecificationTest extends TestCase
 
         $response = $this->actingAs($admin)->put(route('edition-lanes.update', $lane), [
             'lead_staff_id' => $leader->id,
-            'fixed_staff_ids' => [$fixedStaff1->id, $fixedStaff2->id],
-            'sync_fixed_staff' => '1',
+            'member_staff_ids' => [$fixedStaff1->id, $fixedStaff2->id],
+            'sync_members' => '1',
         ]);
 
         $response->assertRedirect(route('edition-lanes.index', ['festival_edition_id' => $edition->id]));
@@ -63,8 +63,8 @@ class LaneAndStaffSpecificationTest extends TestCase
         $lane->refresh();
         $this->assertSame($leader->id, $lane->lead_staff_id);
         $this->assertEqualsCanonicalizing(
-            [$leader->id, $fixedStaff1->id, $fixedStaff2->id],
-            $lane->fixedStaff()->pluck('staff.id')->all()
+            [$fixedStaff1->id, $fixedStaff2->id],
+            $lane->staffAssignments()->pluck('staff_id')->all()
         );
     }
 
@@ -86,7 +86,11 @@ class LaneAndStaffSpecificationTest extends TestCase
             'lane_id' => $hqMaster->id,
             'lead_staff_id' => $hqLeader->id,
         ]);
-        $hqLane->fixedStaff()->attach($hqMember->id);
+        $hqLane->staffAssignments()->create([
+            'staff_id' => $hqMember->id,
+            'assignment_phase' => 'planned',
+            'mobility_type' => 'flexible',
+        ]);
 
         $targetMaster = Lane::factory()->create(['name' => '巡回']);
         EditionLane::factory()->create([
@@ -116,8 +120,8 @@ class LaneAndStaffSpecificationTest extends TestCase
             'staff_id' => $hqMember->id,
             'status' => LaneDispatchStatus::Dispatched->value,
         ]);
-        // 本部固定メンバー所属は維持されたままであること
-        $this->assertTrue($hqLane->fixedStaff()->where('staff_id', $hqMember->id)->exists());
+        // 本部所属メンバーは維持されたままであること
+        $this->assertTrue($hqLane->staffAssignments()->where('staff_id', $hqMember->id)->exists());
     }
 
     public function test_lane_leader_can_submit_lane_staffing_and_equipment_requests_and_admin_resolves(): void

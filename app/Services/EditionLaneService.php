@@ -95,27 +95,24 @@ class EditionLaneService
     }
 
     /**
-     * 単一の担当班を開催回次体制へ追加および固定スタッフの同期
+     * 単一の担当班を開催回次体制へ追加および計画配置メンバーの同期
+     * （班長 lead_staff_id はメンバー表へ二重登録しない）
      *
      * @param  array<string, mixed>  $data
      */
     public function createEditionLane(FestivalEdition $edition, array $data): EditionLane
     {
-        $fixedStaffIds = $data['fixed_staff_ids'] ?? [];
-        unset($data['fixed_staff_ids']);
+        $memberStaffIds = $data['member_staff_ids'] ?? [];
+        unset($data['member_staff_ids'], $data['sync_members']);
 
         $editionLane = $this->editionLaneRepository->create($edition, $data);
 
-        if ($editionLane->lead_staff_id && ! in_array((int) $editionLane->lead_staff_id, array_map('intval', $fixedStaffIds), true)) {
-            $fixedStaffIds[] = (int) $editionLane->lead_staff_id;
+        if (! empty($memberStaffIds)) {
+            $cleanIds = array_values(array_unique(array_map('intval', array_filter($memberStaffIds))));
+            $this->editionLaneRepository->syncPlannedCommonMembers($editionLane, $cleanIds);
         }
 
-        if (! empty($fixedStaffIds)) {
-            $cleanFixedIds = array_values(array_unique(array_map('intval', array_filter($fixedStaffIds))));
-            $this->editionLaneRepository->syncFixedStaff($editionLane, $cleanFixedIds);
-        }
-
-        return $editionLane->fresh(['festivalEdition', 'lane.parentLane', 'lane.childLanes', 'leadStaff', 'fixedStaff']) ?? $editionLane;
+        return $editionLane->fresh(['festivalEdition', 'lane.parentLane', 'lane.childLanes', 'leadStaff', 'staffAssignments.staff']) ?? $editionLane;
     }
 
     /**
@@ -160,30 +157,29 @@ class EditionLaneService
     }
 
     /**
-     * 開催回次別担当班体制の更新および班長・固定スタッフの同期
+     * 開催回次別担当班体制の更新および班長・計画配置メンバーの同期
+     * （班長 lead_staff_id はメンバー表へ二重登録せず、設定時はメンバー側の同一レコードを整理する）
      *
      * @param  array<string, mixed>  $validated
      */
-    public function updateEditionLane(EditionLane $editionLane, array $validated, bool $hasFixedStaffInput): EditionLane
+    public function updateEditionLane(EditionLane $editionLane, array $validated, bool $hasMembersInput): EditionLane
     {
-        $fixedStaffIds = $validated['fixed_staff_ids'] ?? [];
-        unset($validated['fixed_staff_ids']);
+        $memberStaffIds = $validated['member_staff_ids'] ?? [];
+        unset($validated['member_staff_ids'], $validated['sync_members']);
 
         $this->editionLaneRepository->update($editionLane, $validated);
 
-        if ($editionLane->lead_staff_id) {
-            $this->editionLaneRepository->syncFixedStaffWithoutDetaching($editionLane, [(int) $editionLane->lead_staff_id]);
+        if ($hasMembersInput) {
+            $cleanIds = array_values(array_unique(array_map('intval', array_filter($memberStaffIds))));
+            $this->editionLaneRepository->syncPlannedCommonMembers($editionLane, $cleanIds);
+        } elseif ($editionLane->lead_staff_id !== null) {
+            $editionLane->staffAssignments()
+                ->where('staff_id', (int) $editionLane->lead_staff_id)
+                ->whereNull('target_date')
+                ->delete();
         }
 
-        if ($hasFixedStaffInput) {
-            if ($editionLane->lead_staff_id && ! in_array((int) $editionLane->lead_staff_id, array_map('intval', $fixedStaffIds), true)) {
-                $fixedStaffIds[] = (int) $editionLane->lead_staff_id;
-            }
-            $cleanIds = array_values(array_unique(array_map('intval', array_filter($fixedStaffIds))));
-            $this->editionLaneRepository->syncFixedStaff($editionLane, $cleanIds);
-        }
-
-        return $editionLane->fresh(['festivalEdition', 'lane.parentLane', 'lane.childLanes', 'leadStaff', 'fixedStaff']) ?? $editionLane;
+        return $editionLane->fresh(['festivalEdition', 'lane.parentLane', 'lane.childLanes', 'leadStaff', 'staffAssignments.staff']) ?? $editionLane;
     }
 
     /**

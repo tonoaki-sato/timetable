@@ -4,7 +4,7 @@ namespace App\Presenters;
 
 use App\Enums\LaneType;
 use App\Models\EditionLane;
-use App\Models\Staff;
+use App\Models\EditionLaneStaff;
 use Illuminate\Support\Collection;
 
 class EditionLanePresenter
@@ -131,11 +131,18 @@ class EditionLanePresenter
      */
     public function toModalPayload(?Collection $childEditionLanes = null, ?EditionLane $parentEditionLane = null): array
     {
-        $fixedStaffList = $this->editionLane->fixedStaff
-            ->map(static fn (Staff $staff): array => [
-                'id' => (int) $staff->id,
-                'name' => (string) $staff->name,
-                'affiliation' => $staff->affiliation,
+        $isHeadquarters = $this->editionLane->isHeadquarters();
+        $memberAssignments = $this->editionLane->staffAssignments
+            ->map(static fn (EditionLaneStaff $assignment): array => [
+                'id' => (int) $assignment->id,
+                'staff_id' => (int) $assignment->staff_id,
+                'name' => (string) ($assignment->staff?->name ?? ''),
+                'affiliation' => $assignment->staff?->affiliation,
+                'assignment_phase' => $assignment->assignment_phase_enum->value,
+                'phase_label' => $assignment->assignment_phase_enum->shortLabel(),
+                'mobility_type' => $assignment->mobility_type_enum->value,
+                'mobility_label' => $isHeadquarters ? '流動' : $assignment->mobility_type_enum->shortLabel(),
+                'target_date' => $assignment->target_date?->toDateString(),
             ])
             ->values()
             ->all();
@@ -194,8 +201,8 @@ class EditionLanePresenter
             'notes' => $this->editionLane->notes,
             'lead_staff_id' => $this->editionLane->lead_staff_id !== null ? (int) $this->editionLane->lead_staff_id : null,
             'lead_staff_name' => $this->editionLane->leadStaff?->name,
-            'fixed_staff_ids' => array_values(array_map('intval', $this->editionLane->fixed_staff_ids)),
-            'fixed_staff' => $fixedStaffList,
+            'member_staff_ids' => array_values(array_map('intval', $this->editionLane->plannedCommonStaffIds())),
+            'member_assignments' => $memberAssignments,
             'update_url' => route('edition-lanes.update', $this->editionLane),
             'destroy_url' => route('edition-lanes.destroy', $this->editionLane),
         ];

@@ -113,7 +113,7 @@ class CompletedTimetableNavigationTest extends TestCase
             'lane_id' => $masterLane->id,
             'lead_staff_id' => $staff->id,
         ]);
-        $lane->fixedStaff()->attach($staff->id);
+        $lane->members()->attach($staff->id);
         $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
         Task::factory()->create([
             'task_group_id' => $group->id,

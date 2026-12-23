@@ -89,7 +89,8 @@ class DownloadLanesPdfAction
                 ? (string) $editionLane->color
                 : 'slate';
 
-            $assignedStaff = $editionLane->fixedStaff
+            $assignedStaff = $editionLane->staffAssignments
+                ->map(static fn ($assignment) => $assignment->staff)
                 ->filter()
                 ->unique('id');
 

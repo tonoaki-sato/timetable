@@ -17,6 +17,7 @@ class LaneDispatchRepository implements LaneDispatchRepositoryInterface
         return LaneDispatch::with([
             'sourceLane',
             'targetLane',
+            'targetTaskGroup',
             'staff',
             'laneRequest',
             'dispatchedByUser',
@@ -33,6 +34,7 @@ class LaneDispatchRepository implements LaneDispatchRepositoryInterface
         return LaneDispatch::with([
             'sourceLane',
             'targetLane',
+            'targetTaskGroup',
             'staff',
             'laneRequest',
         ])

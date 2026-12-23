@@ -27,8 +27,8 @@
                 <div id="detail-elane-lead" class="font-bold text-slate-800">未設定</div>
             </div>
             <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
-                <div class="text-[11px] font-bold text-slate-500">📌 固定スタッフ</div>
-                <div id="detail-elane-fixed-staff" class="flex flex-wrap gap-1"></div>
+                <div class="text-[11px] font-bold text-slate-500">👥 メンバー（計画配置）</div>
+                <div id="detail-elane-members" class="flex flex-wrap gap-1"></div>
             </div>
         </div>
 

@@ -148,14 +148,37 @@ class Staff extends Model
     }
 
     /**
-     * 固定スタッフとして所属する開催回次別担当班体制一覧との多対多リレーション
+     * 班所属メンバー配置一覧（計画配置・当日配置）とのリレーション
+     *
+     * @return HasMany<EditionLaneStaff, $this>
+     */
+    public function editionLaneAssignments(): HasMany
+    {
+        return $this->hasMany(EditionLaneStaff::class, 'staff_id')
+            ->orderBy('id');
+    }
+
+    /**
+     * メンバーとして所属する開催回次別担当班体制一覧との多対多リレーション
      *
      * @return BelongsToMany<EditionLane, $this>
      */
-    public function fixedEditionLanes(): BelongsToMany
+    public function editionLanes(): BelongsToMany
     {
-        return $this->belongsToMany(EditionLane::class, 'edition_lane_fixed_staff')
+        return $this->belongsToMany(EditionLane::class, 'edition_lane_staff')
+            ->withPivot(['id', 'assignment_phase', 'mobility_type', 'target_date', 'notes'])
             ->withTimestamps();
+    }
+
+    /**
+     * 開催回次別のタスクグループ担当割当一覧とのリレーション
+     *
+     * @return HasMany<EditionTaskGroupStaff, $this>
+     */
+    public function editionTaskGroupAssignments(): HasMany
+    {
+        return $this->hasMany(EditionTaskGroupStaff::class, 'staff_id')
+            ->orderBy('id');
     }
 
     /**

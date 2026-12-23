@@ -258,7 +258,7 @@
                     <div class="meta-value">{{ $page['lead_name'] ?? '未設定' }}</div>
                 </td>
                 <td>
-                    <div class="meta-label">固定配置人数（リーダー含む）</div>
+                    <div class="meta-label">配置人数（リーダー含む）</div>
                     <div class="meta-value">{{ $page['member_count'] }} 名</div>
                 </td>
                 <td class="meta-last">
@@ -318,14 +318,14 @@
                 @empty
                     <tr>
                         <td colspan="8" class="empty-notice">
-                            固定メンバーが登録されていません。必要に応じて下欄に手書きで追記してください。
+                            メンバーが登録されていません。必要に応じて下欄に手書きで追記してください。
                         </td>
                     </tr>
                 @endforelse
             </tbody>
         </table>
 
-        <div class="section-heading">当日追加・本部応援受入メンバー記入欄</div>
+        <div class="section-heading">当日追加・応援受入メンバー記入欄</div>
         <table class="roll-call-table">
             <thead>
                 <tr>

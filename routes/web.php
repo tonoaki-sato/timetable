@@ -151,11 +151,15 @@ Route::middleware('auth')->group(function () {
         Route::delete('/{editionLane}', [EditionLaneController::class, 'destroy'])->name('destroy');
     });
 
-    // 班別固定配置（開催回次単位）・本部一時応援派遣（実施日単位）
+    // 人員割り当て統合ワークスペース（タスクグループ年次担当・計画/当日班所属・空き時間・応援派遣）
     Route::prefix('assignments')->name('assignments.')->group(function () {
         Route::get('/', [LaneAssignmentWorkspaceController::class, 'index'])->name('index');
-        Route::post('/fixed-staff', [LaneAssignmentWorkspaceController::class, 'attachFixedStaff'])->name('fixed-staff.store');
-        Route::delete('/fixed-staff/{editionLane}/{staff}', [LaneAssignmentWorkspaceController::class, 'detachFixedStaff'])->name('fixed-staff.destroy');
+        Route::post('/lane-staff', [LaneAssignmentWorkspaceController::class, 'attachLaneStaff'])->name('lane-staff.store');
+        Route::patch('/lane-staff/{editionLaneStaff}', [LaneAssignmentWorkspaceController::class, 'updateLaneStaff'])->name('lane-staff.update');
+        Route::delete('/lane-staff/{editionLaneStaff}', [LaneAssignmentWorkspaceController::class, 'detachLaneStaff'])->name('lane-staff.destroy');
+        Route::post('/task-group-staff', [LaneAssignmentWorkspaceController::class, 'storeTaskGroupStaff'])->name('task-group-staff.store');
+        Route::delete('/task-group-staff/{editionTaskGroupStaff}', [LaneAssignmentWorkspaceController::class, 'destroyTaskGroupStaff'])->name('task-group-staff.destroy');
+        Route::post('/task-group-staff/copy-from', [LaneAssignmentWorkspaceController::class, 'copyTaskGroupStaff'])->name('task-group-staff.copy-from');
         Route::post('/dispatches', [LaneAssignmentWorkspaceController::class, 'storeDispatch'])->name('dispatches.store');
         Route::patch('/dispatches/{dispatch}/return', [LaneAssignmentWorkspaceController::class, 'returnDispatch'])->name('dispatches.return');
         Route::get('/print', [LaneAssignmentWorkspaceController::class, 'printAssignments'])->name('print');

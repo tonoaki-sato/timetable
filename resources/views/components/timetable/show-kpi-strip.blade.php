@@ -27,7 +27,7 @@
                 <span>班別人員体制</span>
             </span>
             <span class="font-mono font-bold text-xs text-indigo-700">
-                固定 {{ $overview->fixedStaffCount }}名
+                メンバー {{ $overview->memberStaffCount }}名
             </span>
         </div>
         <div class="flex items-center justify-between text-[11px] text-slate-500 font-mono mt-2">

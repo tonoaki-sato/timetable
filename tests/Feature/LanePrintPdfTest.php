@@ -69,7 +69,7 @@ class LanePrintPdfTest extends TestCase
             'lane_id' => $masterLane->id,
             'lead_staff_id' => $leadStaff->id,
         ]);
-        $lane->fixedStaff()->attach([$leadStaff->id, $fixedStaff->id]);
+        $lane->members()->attach([$fixedStaff->id]);
 
         foreach ([$this->operator, $this->viewer] as $user) {
             $response = $this->actingAs($user)
@@ -114,7 +114,7 @@ class LanePrintPdfTest extends TestCase
             'lane_id' => $master1->id,
             'lead_staff_id' => $leadStaff->id,
         ]);
-        $lane1->fixedStaff()->attach([$leadStaff->id, $fixedStaff->id]);
+        $lane1->members()->attach([$fixedStaff->id]);
 
         $master2 = Lane::factory()->timeSlot()->create([
             'name' => 'ステカン',
@@ -304,7 +304,7 @@ class LanePrintPdfTest extends TestCase
             'lane_id' => $master->id,
             'lead_staff_id' => $leadStaff->id,
         ]);
-        $lane->fixedStaff()->attach([$leadStaff->id, $fixedStaff->id]);
+        $lane->members()->attach([$fixedStaff->id]);
 
         $response = $this->actingAs($this->operator)
             ->get(route('edition-lanes.index', ['festival_edition_id' => $edition->id]));

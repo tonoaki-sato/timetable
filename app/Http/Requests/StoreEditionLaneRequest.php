@@ -42,8 +42,8 @@ class StoreEditionLaneRequest extends FormRequest
                 Rule::unique('edition_lanes', 'lane_id')->where('festival_edition_id', $editionId),
             ],
             'lead_staff_id' => ['nullable', 'integer', 'exists:staff,id'],
-            'fixed_staff_ids' => ['nullable', 'array'],
-            'fixed_staff_ids.*' => ['integer', 'exists:staff,id'],
+            'member_staff_ids' => ['nullable', 'array'],
+            'member_staff_ids.*' => ['integer', 'exists:staff,id'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ];
     }
@@ -57,7 +57,7 @@ class StoreEditionLaneRequest extends FormRequest
             'festival_edition_id' => '開催回次',
             'lane_id' => '担当班マスター',
             'lead_staff_id' => '班長・主担当',
-            'fixed_staff_ids' => '固定スタッフ',
+            'member_staff_ids' => 'メンバー',
             'notes' => '体制メモ',
         ];
     }

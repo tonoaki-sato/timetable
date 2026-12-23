@@ -43,9 +43,9 @@ class UpdateEditionLaneRequest extends FormRequest
     {
         return [
             'lead_staff_id' => ['nullable', 'integer', 'exists:staff,id'],
-            'fixed_staff_ids' => ['nullable', 'array'],
-            'fixed_staff_ids.*' => ['integer', 'exists:staff,id'],
-            'sync_fixed_staff' => ['nullable', 'boolean'],
+            'member_staff_ids' => ['nullable', 'array'],
+            'member_staff_ids.*' => ['integer', 'exists:staff,id'],
+            'sync_members' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ];
     }
@@ -57,7 +57,7 @@ class UpdateEditionLaneRequest extends FormRequest
     {
         return [
             'lead_staff_id' => '班長・主担当',
-            'fixed_staff_ids' => '固定スタッフ',
+            'member_staff_ids' => 'メンバー',
             'notes' => '体制メモ',
         ];
     }

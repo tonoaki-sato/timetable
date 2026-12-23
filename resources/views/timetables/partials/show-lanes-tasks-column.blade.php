@@ -44,7 +44,7 @@
                             {{ $lane->leadStaff ? $lane->leadStaff->name : '未設定' }}
                         </strong>
                     </span>
-                    <span class="text-[9px] font-mono text-slate-400 shrink-0">{{ $lane->fixedStaff->count() }}名</span>
+                    <span class="text-[9px] font-mono text-slate-400 shrink-0">{{ $lane->staffAssignmentsForDate($timetable->target_date)->count() }}名</span>
                 </div>
             </div>
             @empty
@@ -87,15 +87,15 @@
             </div>
 
             <div class="p-2 bg-slate-50 rounded-lg border border-slate-100">
-                <span class="text-[10px] font-bold text-slate-500 block">各班固定メンバー数</span>
+                <span class="text-[10px] font-bold text-slate-500 block">各班メンバー数</span>
                 <div class="flex items-baseline space-x-1">
-                    <strong class="text-base font-bold font-mono text-indigo-700">{{ $overview->fixedStaffCount }}</strong>
+                    <strong class="text-base font-bold font-mono text-indigo-700">{{ $overview->memberStaffCount }}</strong>
                     <span class="text-[10px] text-slate-500">人</span>
                 </div>
             </div>
 
             <div class="p-2 bg-slate-50 rounded-lg border border-slate-100">
-                <span class="text-[10px] font-bold text-slate-500 block">本部応援派遣中</span>
+                <span class="text-[10px] font-bold text-slate-500 block">応援派遣中</span>
                 <div class="flex items-baseline space-x-1">
                     <strong class="text-base font-bold font-mono {{ $overview->activeDispatchesCount > 0 ? 'text-amber-700' : 'text-slate-700' }}">
                         {{ $overview->activeDispatchesCount }}
@@ -107,7 +107,7 @@
 
         <div class="flex items-center justify-end">
             <a href="{{ route('assignments.index', array_filter(['festival_edition_id' => $timetable->festival_edition_id, 'date' => $timetable->target_date?->toDateString()])) }}" class="text-indigo-700 font-bold hover:underline text-[11px]">
-                班別固定配置・本部応援へ →
+                人員割り当て・応援派遣へ →
             </a>
         </div>
     </div>

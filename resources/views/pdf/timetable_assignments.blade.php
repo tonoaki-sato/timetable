@@ -234,8 +234,8 @@
                     <th class="col-no">No.</th>
                     <th class="col-lane">担当班・区分</th>
                     <th class="col-lead">班長 / 主担当</th>
-                    <th class="col-fixed">固定配置メンバー（出欠 [ ]）</th>
-                    <th class="col-dispatch">本部応援・一時派遣</th>
+                    <th class="col-fixed">メンバー（出欠 [ ] / 区分）</th>
+                    <th class="col-dispatch">一時応援・派遣</th>
                     <th class="col-notes">運用メモ</th>
                 </tr>
             </thead>
@@ -245,7 +245,7 @@
                         /** @var \App\Models\EditionLane $lane */
                         $lane = $row['lane'];
                         $isChild = $row['is_child'];
-                        $fixedMembers = $row['fixed_members'];
+                        $memberAssignments = $row['member_assignments'];
                         $incomingDispatches = $row['incoming_dispatches'];
                         $outgoingDispatches = $row['outgoing_dispatches'];
                     @endphp
@@ -270,17 +270,27 @@
                             <strong>{{ $lane->leadStaff?->name ?: '未設定' }}</strong>
                         </td>
                         <td class="col-fixed">
-                            @if($lane->isTimeSlot())
-                                <span class="muted-note">時間割班（当日班長判断で充当）</span>
-                            @elseif($fixedMembers->isEmpty())
-                                <span class="muted-note">（固定メンバー未配置）</span>
+                            @if($memberAssignments->isEmpty())
+                                <span class="muted-note">（メンバー未配置）</span>
                             @else
-                                @foreach($fixedMembers as $member)
+                                @foreach($memberAssignments as $assignment)
                                     @php
+                                        $member = $assignment->staff;
+                                        if (! $member) {
+                                            continue;
+                                        }
                                         $isDispatchedOut = in_array($member->id, $activeDispatchedStaffIds, true);
+                                        $roleTags = [];
+                                        if ($assignment->isDayOf()) {
+                                            $roleTags[] = '当日';
+                                        }
+                                        if (! $lane->isHeadquarters() && $assignment->isFixed()) {
+                                            $roleTags[] = '固定';
+                                        }
+                                        $roleSuffix = $roleTags !== [] ? ' ['.implode('/', $roleTags).']' : '';
                                     @endphp
                                     <span class="staff-tag {{ $isDispatchedOut ? 'staff-tag-away' : '' }}">
-                                        [ ] {{ $member->name }}{{ $isDispatchedOut ? ' (応援中)' : '' }}
+                                        [ ] {{ $member->name }}{{ $roleSuffix }}{{ $isDispatchedOut ? ' (応援中)' : '' }}
                                     </span>
                                 @endforeach
                             @endif
@@ -290,7 +300,10 @@
                                 <div style="font-size: 7.5px; color: #4338ca; font-weight: bold; margin-bottom: 1px;">受入応援:</div>
                                 @foreach($incomingDispatches as $dispatch)
                                     <span class="dispatch-tag">
-                                        [ ] {{ $dispatch->staff?->name }}
+                                        [ ] {{ $dispatch->staff?->name }}（{{ $dispatch->sourceLane?->name ?? '本部' }}）
+                                        @if($dispatch->targetTaskGroup)
+                                            /{{ $dispatch->targetTaskGroup->name }}
+                                        @endif
                                     </span>
                                 @endforeach
                             @endif

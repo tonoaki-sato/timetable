@@ -142,7 +142,7 @@ class Phase2And3ArchitectureTest extends TestCase
 
         $masterLane = Lane::factory()->create();
         $lane = EditionLane::factory()->create(['festival_edition_id' => $edition->id, 'lane_id' => $masterLane->id, 'lead_staff_id' => $staff->id]);
-        $lane->fixedStaff()->attach($staff->id);
+        $lane->members()->attach($staff->id);
         $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
         $task = Task::factory()->create([
             'task_group_id' => $group->id,

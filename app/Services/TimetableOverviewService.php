@@ -92,7 +92,7 @@ class TimetableOverviewService
             : collect();
         $lanesCount = $lanes->count();
         $leadConfiguredCount = $lanes->filter(fn ($l): bool => $l->lead_staff_id !== null)->count();
-        $fixedStaffCount = (int) $lanes->sum(fn ($l): int => $l->relationLoaded('fixedStaff') ? $l->fixedStaff->count() : 0);
+        $memberStaffCount = (int) $lanes->sum(fn ($l): int => $l->staffAssignmentsForDate($timetable->target_date)->count());
         $activeDispatchesCount = $timetable->target_date !== null
             ? $this->dispatchRepository->countActiveForDate($timetable->target_date)
             : 0;
@@ -176,7 +176,7 @@ class TimetableOverviewService
             criticalTasks: $criticalTasksCollection->all(),
             lanesCount: $lanesCount,
             leadConfiguredCount: $leadConfiguredCount,
-            fixedStaffCount: $fixedStaffCount,
+            memberStaffCount: $memberStaffCount,
             activeDispatchesCount: $activeDispatchesCount,
             uniqueEquipmentCount: $uniqueEquipmentCount,
             totalLogisticsOperations: $totalLogisticsOperations,

@@ -2,16 +2,31 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\AssignmentPhase;
+use App\Enums\StaffMobilityType;
 use App\Models\EditionLane;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-class AttachFixedStaffRequest extends FormRequest
+class AttachLaneStaffRequest extends FormRequest
 {
     public function authorize(): bool
     {
         return $this->user()?->can('update', EditionLane::class) ?? false;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $targetDate = $this->input('target_date');
+        $notes = $this->input('notes');
+
+        $this->merge([
+            'target_date' => (is_string($targetDate) && trim($targetDate) === '') ? null : $targetDate,
+            'notes' => (is_string($notes) && trim($notes) === '') ? null : $notes,
+            'assignment_phase' => $this->input('assignment_phase') ?: AssignmentPhase::Planned->value,
+            'mobility_type' => $this->input('mobility_type') ?: StaffMobilityType::Flexible->value,
+        ]);
     }
 
     /**
@@ -29,6 +44,10 @@ class AttachFixedStaffRequest extends FormRequest
                 Rule::exists('edition_lanes', 'id')->where('festival_edition_id', $editionId),
             ],
             'staff_id' => ['required', 'integer', 'exists:staff,id'],
+            'assignment_phase' => ['required', 'string', Rule::in(AssignmentPhase::values())],
+            'mobility_type' => ['required', 'string', Rule::in(StaffMobilityType::values())],
+            'target_date' => ['nullable', 'date'],
+            'notes' => ['nullable', 'string', 'max:500'],
         ];
     }
 
@@ -41,6 +60,10 @@ class AttachFixedStaffRequest extends FormRequest
             'festival_edition_id' => '開催回次',
             'edition_lane_id' => '担当班',
             'staff_id' => 'スタッフ',
+            'assignment_phase' => '配置段階',
+            'mobility_type' => '流動性区分',
+            'target_date' => '対象日',
+            'notes' => '配置メモ',
         ];
     }
 }

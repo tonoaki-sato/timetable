@@ -6,12 +6,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const tabs = Array.from(document.querySelectorAll('.js-workspace-tab'));
     const panels = {
-        fixed: document.getElementById('tab-panel-fixed'),
+        task_groups: document.getElementById('tab-panel-task_groups'),
+        lanes: document.getElementById('tab-panel-lanes'),
+        availability: document.getElementById('tab-panel-availability'),
         dispatch: document.getElementById('tab-panel-dispatch'),
     };
+    const dateTabInput = document.getElementById('assignments-date-tab-input');
 
     const switchTab = (tabName) => {
-        const target = tabName === 'dispatch' ? 'dispatch' : 'fixed';
+        const target = Object.prototype.hasOwnProperty.call(panels, tabName) ? tabName : 'lanes';
         tabs.forEach((btn) => {
             const isActive = btn.dataset.tabTarget === target;
             btn.classList.toggle('border-indigo-600', isActive);
@@ -26,15 +29,39 @@ document.addEventListener('DOMContentLoaded', () => {
                 panel.classList.toggle('hidden', key !== target);
             }
         });
+
+        if (dateTabInput) {
+            dateTabInput.value = target;
+        }
     };
 
     tabs.forEach((btn) => {
         btn.addEventListener('click', () => {
-            switchTab(btn.dataset.tabTarget || 'fixed');
+            switchTab(btn.dataset.tabTarget || 'lanes');
         });
     });
 
-    switchTab(workspace.dataset.initialTab || 'fixed');
+    switchTab(workspace.dataset.initialTab || 'lanes');
+
+    // 対象日切替の自動送信
+    document.querySelectorAll('.js-auto-submit-select').forEach((select) => {
+        select.addEventListener('change', () => {
+            select.form?.submit();
+        });
+    });
+
+    // 空き時間タイムラインのバー・目盛り位置を CSSOM 経由で設定（Strict CSP 遵守）
+    document.querySelectorAll('.js-timeline-marker').forEach((marker) => {
+        const leftPct = Number(marker.dataset.leftPct ?? '0');
+        marker.style.left = `${leftPct}%`;
+    });
+
+    document.querySelectorAll('.js-timeline-bar').forEach((bar) => {
+        const startPct = Number(bar.dataset.startPct ?? '0');
+        const widthPct = Number(bar.dataset.widthPct ?? '0');
+        bar.style.left = `${startPct}%`;
+        bar.style.width = `${widthPct}%`;
+    });
 
     // 未配置スタッフ検索
     const unassignedSearch = document.getElementById('unassigned-staff-search');
@@ -47,41 +74,35 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // 固定メンバー外す確認
-    document.querySelectorAll('.js-detach-fixed-staff-form').forEach((form) => {
+    // 解除確認ダイアログ
+    document.querySelectorAll('.js-confirm-submit').forEach((form) => {
         form.addEventListener('submit', (e) => {
-            const staffName = form.dataset.staffName || 'スタッフ';
-            const laneName = form.dataset.laneName || '担当班';
-            if (!window.confirm(`${staffName}さんを「${laneName}」の固定メンバーから外しますか？`)) {
+            const message = form.dataset.confirmMessage || 'この操作を実行しますか？';
+            if (!window.confirm(message)) {
                 e.preventDefault();
             }
         });
     });
 
-    // 要請からの応援プリフィル
-    const targetLaneSelect = document.getElementById('dispatch-target-lane');
-    const laneRequestIdInput = document.getElementById('dispatch-lane-request-id');
-    const prefillNote = document.getElementById('dispatch-prefill-note');
-
+    // 増員要請からの応援先プリフィル
     document.querySelectorAll('.js-prefill-dispatch').forEach((btn) => {
         btn.addEventListener('click', () => {
             const targetId = btn.dataset.targetLaneId || '';
             const requestId = btn.dataset.requestId || '';
-            const laneName = btn.dataset.laneName || '';
 
             switchTab('dispatch');
 
-            if (targetLaneSelect && targetId) {
-                targetLaneSelect.value = targetId;
-            }
-            if (laneRequestIdInput) {
-                laneRequestIdInput.value = requestId;
-            }
-            if (prefillNote && laneName) {
-                prefillNote.textContent = `増員要請連携中: ${laneName}`;
-                prefillNote.classList.remove('hidden');
-            }
-            targetLaneSelect?.focus();
+            document.querySelectorAll('.js-dispatch-target-lane').forEach((sel) => {
+                if (targetId && Array.from(sel.options).some((o) => o.value === targetId)) {
+                    sel.value = targetId;
+                }
+            });
+            document.querySelectorAll('.js-dispatch-lane-request-id').forEach((input) => {
+                input.value = requestId;
+            });
+
+            const firstSelect = document.querySelector('.js-dispatch-target-lane');
+            firstSelect?.focus();
         });
     });
 });

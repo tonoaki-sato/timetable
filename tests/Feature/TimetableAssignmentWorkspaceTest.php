@@ -80,8 +80,16 @@ class TimetableAssignmentWorkspaceTest extends TestCase
         $guardMember = Staff::factory()->create(['name' => '鈴木 一郎', 'is_active' => true]);
         $unassigned = Staff::factory()->create(['name' => '高橋 花子', 'is_active' => true]);
 
-        $this->hqLane->fixedStaff()->attach($hqMember->id);
-        $this->guardLane->fixedStaff()->attach($guardMember->id);
+        $this->hqLane->staffAssignments()->create([
+            'staff_id' => $hqMember->id,
+            'assignment_phase' => 'planned',
+            'mobility_type' => 'flexible',
+        ]);
+        $this->guardLane->staffAssignments()->create([
+            'staff_id' => $guardMember->id,
+            'assignment_phase' => 'planned',
+            'mobility_type' => 'flexible',
+        ]);
 
         $group = TaskGroup::factory()->create(['lane_id' => $this->guardLane->lane_id]);
         Task::factory()->create([
@@ -109,7 +117,7 @@ class TimetableAssignmentWorkspaceTest extends TestCase
 
         $response->assertOk();
         $response->assertViewIs('assignments.index');
-        $response->assertSee('班別固定配置・本部応援');
+        $response->assertSee('人員割り当て・応援派遣');
         $response->assertSee('本部');
         $response->assertSee('警備誘導班');
         $response->assertSee($hqMember->name);
@@ -124,7 +132,9 @@ class TimetableAssignmentWorkspaceTest extends TestCase
 
         $response->assertSee('timetable-assignments', false);
         $response->assertSee('id="assignments-workspace"', false);
-        $response->assertSee('id="tab-panel-fixed"', false);
+        $response->assertSee('id="tab-panel-task_groups"', false);
+        $response->assertSee('id="tab-panel-lanes"', false);
+        $response->assertSee('id="tab-panel-availability"', false);
         $response->assertSee('id="tab-panel-dispatch"', false);
 
         $html = (string) $response->getContent();
@@ -134,23 +144,18 @@ class TimetableAssignmentWorkspaceTest extends TestCase
     }
 
     /**
-     * クエリパラメータで tab=fixed / tab=dispatch を指定した場合に初期タブへ反映されること
+     * クエリパラメータで4タブを初期表示できること
      */
     public function test_initial_tab_can_be_specified_via_query_param(): void
     {
-        $responseFixed = $this->actingAs($this->user)->get(route('assignments.index', [
-            'festival_edition_id' => $this->edition->id,
-            'tab' => 'fixed',
-        ]));
-        $responseFixed->assertOk();
-        $responseFixed->assertViewHas('initialTab', 'fixed');
-
-        $responseDispatch = $this->actingAs($this->user)->get(route('assignments.index', [
-            'festival_edition_id' => $this->edition->id,
-            'tab' => 'dispatch',
-        ]));
-        $responseDispatch->assertOk();
-        $responseDispatch->assertViewHas('initialTab', 'dispatch');
+        foreach (['task_groups', 'lanes', 'availability', 'dispatch'] as $tab) {
+            $response = $this->actingAs($this->user)->get(route('assignments.index', [
+                'festival_edition_id' => $this->edition->id,
+                'tab' => $tab,
+            ]));
+            $response->assertOk();
+            $response->assertViewHas('initialTab', $tab);
+        }
     }
 
     /**

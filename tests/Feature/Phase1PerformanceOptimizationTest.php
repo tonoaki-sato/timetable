@@ -57,8 +57,8 @@ class Phase1PerformanceOptimizationTest extends TestCase
         $otherLane = EditionLane::factory()->create(['festival_edition_id' => $edition->id, 'lane_id' => $otherMaster->id]);
 
         $staffList = Staff::factory()->count(10)->create(['is_active' => true]);
-        $hqLane->fixedStaff()->attach($staffList->take(5)->pluck('id')->all());
-        $otherLane->fixedStaff()->attach($staffList->skip(5)->pluck('id')->all());
+        $hqLane->members()->attach($staffList->take(5)->pluck('id')->all());
+        $otherLane->members()->attach($staffList->skip(5)->pluck('id')->all());
 
         /** @var LaneDispatchService $dispatchService */
         $dispatchService = app(LaneDispatchService::class);

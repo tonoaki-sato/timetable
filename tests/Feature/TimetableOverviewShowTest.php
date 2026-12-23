@@ -86,7 +86,7 @@ class TimetableOverviewShowTest extends TestCase
             'is_critical' => true,
         ]);
 
-        $lane->fixedStaff()->attach([$leader->id, $member->id]);
+        $lane->members()->attach([$leader->id, $member->id]);
 
         $equipment = Equipment::factory()->create(['name' => 'カラーコーンセット']);
         $operation = LogisticsOperation::factory()->create([
