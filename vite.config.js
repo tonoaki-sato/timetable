@@ -18,6 +18,7 @@ export default defineConfig({
                 'resources/js/assignments.js',
                 'resources/js/tasks.js',
                 'resources/js/presentation.js',
+                'resources/js/manual.js',
                 'resources/js/locations.js',
                 'resources/js/equipments.js',
                 'resources/js/equipment-requirements.js',

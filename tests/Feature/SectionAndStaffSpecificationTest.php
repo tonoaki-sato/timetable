@@ -219,7 +219,7 @@ class SectionAndStaffSpecificationTest extends TestCase
         $response = $this->actingAs($admin)->get(route('manual.index'));
 
         $response->assertOk()
-            ->assertSee('班（レーン）・班長・固定スタッフ／本部応援メンバー運用仕様')
+            ->assertSee('担当班・班長・固定メンバー／一時応援派遣 運用仕様')
             ->assertSee('固定スタッフ（Fixed Staff）')
             ->assertSee('本部応援メンバー（Temporary HQ Dispatch）');
     }
