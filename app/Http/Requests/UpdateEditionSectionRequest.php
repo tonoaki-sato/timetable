@@ -21,9 +21,9 @@ class UpdateEditionSectionRequest extends FormRequest
     {
         $merge = [];
 
-        if ($this->has('lead_staff_id')) {
-            $leadId = $this->input('lead_staff_id');
-            $merge['lead_staff_id'] = ($leadId === '' || $leadId === null) ? null : (int) $leadId;
+        if ($this->has('meeting_point')) {
+            $meetingPoint = $this->input('meeting_point');
+            $merge['meeting_point'] = (is_string($meetingPoint) && trim($meetingPoint) === '') ? null : (is_string($meetingPoint) ? trim($meetingPoint) : $meetingPoint);
         }
 
         if ($this->has('notes')) {
@@ -42,10 +42,12 @@ class UpdateEditionSectionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'lead_staff_id' => ['nullable', 'integer', 'exists:staff,id'],
+            'meeting_point' => ['nullable', 'string', 'max:120'],
+            'leader_staff_ids' => ['nullable', 'array'],
+            'leader_staff_ids.*' => ['integer', 'exists:staff,id'],
             'member_staff_ids' => ['nullable', 'array'],
             'member_staff_ids.*' => ['integer', 'exists:staff,id'],
-            'sync_members' => ['nullable', 'boolean'],
+            'sync_assignments' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ];
     }
@@ -56,7 +58,8 @@ class UpdateEditionSectionRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'lead_staff_id' => '班長・主担当',
+            'meeting_point' => '集合場所',
+            'leader_staff_ids' => '班長・主担当',
             'member_staff_ids' => 'メンバー',
             'notes' => '体制メモ',
         ];

@@ -237,6 +237,9 @@
                         @if($page['parent_section_name'])
                             統括班: {{ $page['parent_section_name'] }}@if($page['parent_lead_name'])（班長: {{ $page['parent_lead_name'] }}）@endif ／
                         @endif
+                        @if(!empty($page['meeting_point']))
+                            集合場所: {{ $page['meeting_point'] }} ／
+                        @endif
                         {{ $edition?->name ?? '担当班点呼表' }}
                     </div>
                 </td>

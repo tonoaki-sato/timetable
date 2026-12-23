@@ -2,8 +2,7 @@
 
 namespace Database\Factories;
 
-use App\Enums\AssignmentPhase;
-use App\Enums\StaffMobilityType;
+use App\Enums\SectionStaffRole;
 use App\Models\EditionSection;
 use App\Models\EditionSectionStaff;
 use App\Models\Staff;
@@ -26,20 +25,31 @@ class EditionSectionStaffFactory extends Factory
         return [
             'edition_section_id' => EditionSection::factory(),
             'staff_id' => Staff::factory(),
-            'assignment_phase' => AssignmentPhase::Planned->value,
-            'mobility_type' => StaffMobilityType::Flexible->value,
+            'role' => SectionStaffRole::Member->value,
             'target_date' => null,
+            'is_day_of' => false,
+            'is_fixed' => false,
             'notes' => null,
         ];
     }
 
     /**
-     * 当日配置状態
+     * 班長/主担当状態
+     */
+    public function leader(): static
+    {
+        return $this->state(fn (): array => [
+            'role' => SectionStaffRole::Leader->value,
+        ]);
+    }
+
+    /**
+     * 当日追加配置状態
      */
     public function dayOf(string $targetDate): static
     {
         return $this->state(fn (): array => [
-            'assignment_phase' => AssignmentPhase::DayOf->value,
+            'is_day_of' => true,
             'target_date' => $targetDate,
         ]);
     }
@@ -50,7 +60,7 @@ class EditionSectionStaffFactory extends Factory
     public function fixed(): static
     {
         return $this->state(fn (): array => [
-            'mobility_type' => StaffMobilityType::Fixed->value,
+            'is_fixed' => true,
         ]);
     }
 }

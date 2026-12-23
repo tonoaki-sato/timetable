@@ -6,7 +6,6 @@ use App\Repositories\Contracts\AreaRepositoryInterface;
 use App\Repositories\Contracts\BoothFacilityMasterRepositoryInterface;
 use App\Repositories\Contracts\ConeMapRepositoryInterface;
 use App\Repositories\Contracts\EditionSectionRepositoryInterface;
-use App\Repositories\Contracts\EditionTaskGroupStaffRepositoryInterface;
 use App\Repositories\Contracts\EquipmentRepositoryInterface;
 use App\Repositories\Contracts\FeatureSettingRepositoryInterface;
 use App\Repositories\Contracts\FestivalEditionEquipmentRepositoryInterface;
@@ -29,6 +28,7 @@ use App\Repositories\Contracts\SiteMapCalloutRepositoryInterface;
 use App\Repositories\Contracts\SiteMapLogisticsRepositoryInterface;
 use App\Repositories\Contracts\SiteMapPlacementRepositoryInterface;
 use App\Repositories\Contracts\SiteMapRepositoryInterface;
+use App\Repositories\Contracts\StaffDayCheckinRepositoryInterface;
 use App\Repositories\Contracts\StaffRepositoryInterface;
 use App\Repositories\Contracts\TaskGroupRepositoryInterface;
 use App\Repositories\Contracts\TaskRepositoryInterface;
@@ -43,7 +43,6 @@ use App\Repositories\Eloquent\AreaRepository;
 use App\Repositories\Eloquent\BoothFacilityMasterRepository;
 use App\Repositories\Eloquent\ConeMapRepository;
 use App\Repositories\Eloquent\EditionSectionRepository;
-use App\Repositories\Eloquent\EditionTaskGroupStaffRepository;
 use App\Repositories\Eloquent\EquipmentRepository;
 use App\Repositories\Eloquent\FeatureSettingRepository;
 use App\Repositories\Eloquent\FestivalEditionEquipmentRepository;
@@ -66,6 +65,7 @@ use App\Repositories\Eloquent\SiteMapCalloutRepository;
 use App\Repositories\Eloquent\SiteMapLogisticsRepository;
 use App\Repositories\Eloquent\SiteMapPlacementRepository;
 use App\Repositories\Eloquent\SiteMapRepository;
+use App\Repositories\Eloquent\StaffDayCheckinRepository;
 use App\Repositories\Eloquent\StaffRepository;
 use App\Repositories\Eloquent\TaskGroupRepository;
 use App\Repositories\Eloquent\TaskRepository;
@@ -96,7 +96,7 @@ class RepositoryServiceProvider extends ServiceProvider
         StaffRepositoryInterface::class => StaffRepository::class,
         TimetableRepositoryInterface::class => TimetableRepository::class,
         EditionSectionRepositoryInterface::class => EditionSectionRepository::class,
-        EditionTaskGroupStaffRepositoryInterface::class => EditionTaskGroupStaffRepository::class,
+        StaffDayCheckinRepositoryInterface::class => StaffDayCheckinRepository::class,
         TaskGroupRepositoryInterface::class => TaskGroupRepository::class,
         TaskRepositoryInterface::class => TaskRepository::class,
         FeatureSettingRepositoryInterface::class => FeatureSettingRepository::class,

@@ -258,7 +258,7 @@
                                         </span>
                                     </div>
                                     @if(! $singleCol->isAggregateColumn())
-                                        <a href="{{ route('edition-sections.index', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id])) }}"
+                                        <a href="{{ route('assignments.index', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id, 'tab' => 'planning'])) }}"
                                             title="担当班体制設定"
                                             class="print:hidden text-[11px] text-slate-400 hover:text-indigo-600 transition">
                                             ⚙️
@@ -270,7 +270,7 @@
                         @endforeach
 
                         <th scope="col" rowspan="2" class="print:hidden border-b-2 border-slate-800 bg-slate-50 p-2 text-center w-[60px] min-w-[60px]">
-                            <a href="{{ route('edition-sections.index', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id])) }}"
+                            <a href="{{ route('assignments.index', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id, 'tab' => 'planning'])) }}"
                                 title="担当班体制を管理"
                                 class="inline-flex px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-xs font-bold transition">
                                 ⚙️
@@ -297,7 +297,7 @@
                                         </span>
                                     </div>
                                     @if(! $column->isAggregateColumn())
-                                        <a href="{{ route('edition-sections.index', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id])) }}"
+                                        <a href="{{ route('assignments.index', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id, 'tab' => 'planning'])) }}"
                                             title="担当班体制設定"
                                             class="print:hidden text-[11px] text-slate-400 hover:text-indigo-600 transition">
                                             ⚙️
@@ -348,7 +348,7 @@
                                     </span>
                                 </div>
                                 @if(! $column->isAggregateColumn())
-                                    <a href="{{ route('edition-sections.index', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id])) }}"
+                                    <a href="{{ route('assignments.index', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id, 'tab' => 'planning'])) }}"
                                         title="担当班体制設定"
                                         class="print:hidden text-[11px] text-slate-400 hover:text-indigo-600 transition">
                                         ⚙️
@@ -359,7 +359,7 @@
                         @endforeach
 
                         <th scope="col" class="print:hidden border-b-2 border-slate-800 bg-slate-50 p-2 text-center w-[60px] min-w-[60px]">
-                            <a href="{{ route('edition-sections.index', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id])) }}"
+                            <a href="{{ route('assignments.index', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id, 'tab' => 'planning'])) }}"
                                 title="担当班体制を管理"
                                 class="inline-flex px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-xs font-bold transition">
                                 ⚙️

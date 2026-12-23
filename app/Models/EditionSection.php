@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Enums\AssignmentPhase;
+use App\Enums\SectionStaffRole;
 use App\Enums\SectionType;
 use App\Presenters\EditionSectionPresenter;
 use Carbon\Carbon;
@@ -14,11 +14,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection as SupportCollection;
 
 #[Fillable([
     'festival_edition_id',
     'section_id',
-    'lead_staff_id',
+    'meeting_point',
     'notes',
 ])]
 class EditionSection extends Model
@@ -46,7 +47,6 @@ class EditionSection extends Model
         return [
             'festival_edition_id' => 'integer',
             'section_id' => 'integer',
-            'lead_staff_id' => 'integer',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ];
@@ -73,24 +73,15 @@ class EditionSection extends Model
     }
 
     /**
-     * 班長（主担当スタッフ）とのリレーション
-     *
-     * @return BelongsTo<Staff, $this>
-     */
-    public function leadStaff(): BelongsTo
-    {
-        return $this->belongsTo(Staff::class, 'lead_staff_id');
-    }
-
-    /**
-     * 班所属メンバー配置一覧（計画配置・当日配置）とのリレーション
+     * 班所属メンバー配置一覧（班長・計画配置・当日配置）とのリレーション
      *
      * @return HasMany<EditionSectionStaff, $this>
      */
     public function staffAssignments(): HasMany
     {
         return $this->hasMany(EditionSectionStaff::class, 'edition_section_id')
-            ->orderByRaw("CASE WHEN assignment_phase = 'planned' THEN 0 ELSE 1 END")
+            ->orderByRaw("CASE WHEN role = 'leader' THEN 0 ELSE 1 END")
+            ->orderBy('is_day_of')
             ->orderBy('id');
     }
 
@@ -102,12 +93,12 @@ class EditionSection extends Model
     public function members(): BelongsToMany
     {
         return $this->belongsToMany(Staff::class, 'edition_section_staff')
-            ->withPivot(['id', 'assignment_phase', 'mobility_type', 'target_date', 'notes'])
+            ->withPivot(['id', 'role', 'target_date', 'is_day_of', 'is_fixed', 'notes'])
             ->withTimestamps();
     }
 
     /**
-     * 指定日に有効な班所属メンバー配置一覧を取得
+     * 指定日に有効な班所属配置一覧を取得
      *
      * @return Collection<int, EditionSectionStaff>
      */
@@ -127,18 +118,112 @@ class EditionSection extends Model
     }
 
     /**
-     * 回次共通の計画配置メンバー（assignment_phase = planned, target_date = NULL）のユニークスタッフID配列
+     * 班長/主担当の配置レコード一覧を取得
+     *
+     * @return Collection<int, EditionSectionStaff>
+     */
+    public function leaderAssignments(Carbon|string|null $date = null): Collection
+    {
+        return $this->staffAssignmentsForDate($date)
+            ->filter(static fn (EditionSectionStaff $assignment): bool => $assignment->isLeader())
+            ->values();
+    }
+
+    /**
+     * メンバー（班長除く）の配置レコード一覧を取得
+     *
+     * @return Collection<int, EditionSectionStaff>
+     */
+    public function memberAssignments(Carbon|string|null $date = null): Collection
+    {
+        return $this->staffAssignmentsForDate($date)
+            ->filter(static fn (EditionSectionStaff $assignment): bool => $assignment->isMember())
+            ->values();
+    }
+
+    /**
+     * 班長/主担当スタッフ（ユニーク）一覧を取得
+     *
+     * @return SupportCollection<int, Staff>
+     */
+    public function leaders(Carbon|string|null $date = null): SupportCollection
+    {
+        return $this->leaderAssignments($date)
+            ->map(static fn (EditionSectionStaff $assignment): ?Staff => $assignment->staff)
+            ->filter()
+            ->unique('id')
+            ->values();
+    }
+
+    /**
+     * 代表の班長/主担当スタッフを取得
+     */
+    public function primaryLeader(Carbon|string|null $date = null): ?Staff
+    {
+        return $this->leaders($date)->first();
+    }
+
+    /**
+     * 班長/主担当の氏名表示文字列を取得（複数名時は「・」連結）
+     */
+    public function leaderNamesLabel(Carbon|string|null $date = null): string
+    {
+        return $this->leaders($date)
+            ->pluck('name')
+            ->filter()
+            ->implode('・');
+    }
+
+    /**
+     * 班長（主担当）が1名以上設定されているか
+     */
+    public function hasLead(Carbon|string|null $date = null): bool
+    {
+        return $this->leaderAssignments($date)->isNotEmpty();
+    }
+
+    /**
+     * 指定スタッフが班長（主担当）かどうか
+     */
+    public function isLedBy(int $staffId, Carbon|string|null $date = null): bool
+    {
+        return $this->leaderAssignments($date)
+            ->contains(static fn (EditionSectionStaff $assignment): bool => (int) $assignment->staff_id === $staffId);
+    }
+
+    /**
+     * 回次共通の計画配置（is_day_of = false, target_date = NULL）の班長スタッフID配列
      *
      * @return array<int, int>
      */
-    public function plannedCommonStaffIds(): array
+    public function plannedCommonLeaderStaffIds(): array
     {
         $assignments = $this->relationLoaded('staffAssignments')
             ? $this->staffAssignments
             : $this->staffAssignments()->get();
 
         return $assignments
-            ->filter(static fn (EditionSectionStaff $assignment): bool => $assignment->assignment_phase_enum === AssignmentPhase::Planned && $assignment->target_date === null)
+            ->filter(static fn (EditionSectionStaff $a): bool => $a->isLeader() && ! $a->is_day_of && $a->target_date === null)
+            ->pluck('staff_id')
+            ->map(static fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * 回次共通の計画配置（is_day_of = false, target_date = NULL）のメンバースタッフID配列
+     *
+     * @return array<int, int>
+     */
+    public function plannedCommonMemberStaffIds(): array
+    {
+        $assignments = $this->relationLoaded('staffAssignments')
+            ? $this->staffAssignments
+            : $this->staffAssignments()->get();
+
+        return $assignments
+            ->filter(static fn (EditionSectionStaff $a): bool => $a->isMember() && ! $a->is_day_of && $a->target_date === null)
             ->pluck('staff_id')
             ->map(static fn ($id): int => (int) $id)
             ->unique()
@@ -153,16 +238,20 @@ class EditionSection extends Model
      */
     public function allUniqueMemberStaffIds(Carbon|string|null $date = null): array
     {
-        $ids = [];
-        if ($this->lead_staff_id !== null) {
-            $ids[(int) $this->lead_staff_id] = (int) $this->lead_staff_id;
-        }
+        return $this->staffAssignmentsForDate($date)
+            ->pluck('staff_id')
+            ->map(static fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
 
-        foreach ($this->staffAssignmentsForDate($date) as $assignment) {
-            $ids[(int) $assignment->staff_id] = (int) $assignment->staff_id;
-        }
-
-        return array_values($ids);
+    /**
+     * 指定スタッフが全日程共通で班長か判定するクエリヘルパー用
+     */
+    public function hasLeaderRoleValue(SectionStaffRole $role): bool
+    {
+        return $role === SectionStaffRole::Leader;
     }
 
     /**
@@ -171,14 +260,6 @@ class EditionSection extends Model
     public function isHeadquarters(): bool
     {
         return (bool) ($this->section?->is_headquarters ?? false);
-    }
-
-    /**
-     * 班長（主担当）が設定されているか
-     */
-    public function hasLead(): bool
-    {
-        return $this->lead_staff_id !== null;
     }
 
     /**

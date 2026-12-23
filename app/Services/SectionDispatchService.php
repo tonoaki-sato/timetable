@@ -2,24 +2,26 @@
 
 namespace App\Services;
 
-use App\Enums\AssignmentPhase;
 use App\Enums\SectionDispatchStatus;
 use App\Enums\SectionRequestStatus;
-use App\Enums\StaffMobilityType;
-use App\Enums\TaskGroupStaffRole;
+use App\Enums\SectionStaffRole;
+use App\Enums\StaffAttendanceStatus;
+use App\Enums\StaffAttribute;
+use App\Enums\WorkspaceMode;
 use App\Models\EditionSection;
 use App\Models\EditionSectionStaff;
 use App\Models\FestivalEdition;
 use App\Models\SectionDispatch;
 use App\Models\SectionRequest;
 use App\Models\Staff;
-use App\Models\TaskGroup;
+use App\Models\StaffDayCheckin;
 use App\Models\Timetable;
 use App\Presenters\SectionPresenter;
 use App\Repositories\Contracts\EditionSectionRepositoryInterface;
-use App\Repositories\Contracts\EditionTaskGroupStaffRepositoryInterface;
 use App\Repositories\Contracts\SectionDispatchRepositoryInterface;
+use App\Repositories\Contracts\SectionRepositoryInterface;
 use App\Repositories\Contracts\SectionRequestRepositoryInterface;
+use App\Repositories\Contracts\StaffDayCheckinRepositoryInterface;
 use App\Repositories\Contracts\StaffRepositoryInterface;
 use App\Repositories\Contracts\TaskRepositoryInterface;
 use Carbon\Carbon;
@@ -31,16 +33,17 @@ class SectionDispatchService
 {
     public function __construct(
         protected EditionSectionRepositoryInterface $editionSectionRepository,
+        protected SectionRepositoryInterface $sectionRepository,
         protected SectionDispatchRepositoryInterface $dispatchRepository,
         protected SectionRequestRepositoryInterface $sectionRequestRepository,
         protected StaffRepositoryInterface $staffRepository,
-        protected EditionTaskGroupStaffRepositoryInterface $taskGroupStaffRepository,
+        protected StaffDayCheckinRepositoryInterface $checkinRepository,
         protected StaffAvailabilityService $availabilityService,
         protected TaskRepositoryInterface $taskRepository,
     ) {}
 
     /**
-     * 人員割り当て統合ワークスペース（4タブ）画面用データを構築
+     * 統合「人員配置」ワークスペース（3タブ: planning / checkin / dispatch）画面用データを構築
      *
      * @return array<string, mixed>
      */
@@ -50,6 +53,8 @@ class SectionDispatchService
         ?string $initialTab = null,
         ?string $filterFrom = null,
         ?string $filterTo = null,
+        ?WorkspaceMode $workspaceMode = null,
+        bool $allDatesScope = false,
     ): array {
         $edition->loadMissing('timetables');
         $editionTimetables = $edition->timetables;
@@ -63,24 +68,41 @@ class SectionDispatchService
         $orderedSections = EditionSectionService::orderIntoTree(
             $this->editionSectionRepository->getForEdition($edition)
         );
+        $availableMasterSections = SectionService::orderIntoTree(
+            $this->sectionRepository->getAvailableForEdition($edition)
+        );
         $activeStaff = $this->staffRepository->getActiveOrderedByAffiliation();
         $activeDispatches = $this->dispatchRepository->getActiveForDate($targetDateStr);
         $activeDispatchedStaffIds = $activeDispatches->pluck('staff_id')->map(static fn ($id): int => (int) $id)->unique()->all();
         $activeDispatchByStaffId = $activeDispatches->keyBy('staff_id');
         $dispatchLogs = $this->dispatchRepository->getForDate($targetDateStr);
         $pendingStaffingRequests = $this->sectionRequestRepository->getPendingStaffingForDate($targetDateStr);
+        $checkinsByStaffId = $this->checkinRepository
+            ->getForEditionAndDate($edition, $targetDateStr)
+            ->keyBy('staff_id');
 
-        // 班長・対象日有効メンバーとして配置済みのユニークスタッフID
+        // 対象日有効メンバー・班長・人数集計
         $assignedStaffIdSet = [];
         $dayAssignmentsBySectionId = [];
+        $leadersConfiguredCount = 0;
+        $assignmentsByStaffId = [];
+
+        /** @var EditionSection $el */
         foreach ($orderedSections as $el) {
-            if ($el->lead_staff_id !== null) {
-                $assignedStaffIdSet[(int) $el->lead_staff_id] = true;
+            $effectiveAssignments = $allDatesScope
+                ? $el->staffAssignments->values()
+                : $el->staffAssignmentsForDate($targetDateStr);
+            $dayAssignmentsBySectionId[(int) $el->id] = $effectiveAssignments;
+
+            if ($effectiveAssignments->contains(static fn (EditionSectionStaff $a): bool => $a->isLeader())) {
+                $leadersConfiguredCount++;
             }
-            $dayMembers = $el->staffAssignmentsForDate($targetDateStr);
-            $dayAssignmentsBySectionId[(int) $el->id] = $dayMembers;
-            foreach ($dayMembers as $assignment) {
-                $assignedStaffIdSet[(int) $assignment->staff_id] = true;
+
+            foreach ($effectiveAssignments as $assignment) {
+                $sid = (int) $assignment->staff_id;
+                $assignedStaffIdSet[$sid] = true;
+                $assignment->setRelation('editionSection', $el);
+                $assignmentsByStaffId[$sid][] = $assignment;
             }
         }
 
@@ -88,22 +110,36 @@ class SectionDispatchService
             ->reject(static fn (Staff $staff): bool => isset($assignedStaffIdSet[(int) $staff->id]))
             ->values();
 
-        // タスクグループ一覧（班未割当含む・年次担当者・当日タスク時間帯サマリー付き）
-        $taskGroups = TaskGroup::query()
-            ->with(['section'])
-            ->active()
-            ->ordered()
-            ->get();
-
-        $tgAssignmentsAll = $this->taskGroupStaffRepository->getForEdition($edition);
-        $tgAssignmentsForDate = $tgAssignmentsAll
-            ->filter(static fn ($a): bool => $a->appliesToDate($targetDateStr))
-            ->values();
-        $tgAssignmentsByGroup = $tgAssignmentsForDate->groupBy('task_group_id');
+        // 当日タスク・班別サマリー（目安最大人数・時間帯）
         $dayTasks = $this->taskRepository->getOverlappingDate($targetDateStr);
-        $dayTasksByGroup = $dayTasks->groupBy('task_group_id');
+        $dayTasksBySectionId = [];
+        foreach ($dayTasks as $task) {
+            $sectionId = $task->taskGroup?->section_id;
+            if ($sectionId !== null) {
+                $dayTasksBySectionId[(int) $sectionId][] = $task;
+            }
+        }
 
-        // 空き時間・稼働状態・応援候補レポート算出（取得済みコレクションを再利用して重複クエリを回避）
+        $sectionTaskSummaries = [];
+        foreach ($orderedSections as $el) {
+            $tasks = collect($dayTasksBySectionId[(int) $el->section_id] ?? []);
+            $maxRequired = $tasks->max('required_people_count');
+            $firstTask = $tasks->first();
+            $lastTask = $tasks->last();
+            $timeSummary = ($firstTask && $lastTask)
+                ? $firstTask->clippedTimeRangeForDate($targetDateStr)['start'].'〜'.$lastTask->clippedTimeRangeForDate($targetDateStr)['end']
+                : null;
+            $assignedCount = ($dayAssignmentsBySectionId[(int) $el->id] ?? collect())->count();
+
+            $sectionTaskSummaries[(int) $el->id] = [
+                'tasks_count' => $tasks->count(),
+                'time_summary' => $timeSummary,
+                'max_required_people' => $maxRequired !== null ? (int) $maxRequired : null,
+                'is_shortage' => $maxRequired !== null && $assignedCount < (int) $maxRequired,
+            ];
+        }
+
+        // 空き時間・稼働状態・応援候補レポート算出（欠席者除外済み）
         $availabilityReport = $this->availabilityService->buildDailyReport(
             edition: $edition,
             targetDate: $targetDateStr,
@@ -111,30 +147,68 @@ class SectionDispatchService
             filterFromHi: $filterFrom,
             filterToHi: $filterTo,
             editionSections: $orderedSections,
-            tgAssignments: $tgAssignmentsForDate,
             dayTasks: $dayTasks,
             activeDispatches: $activeDispatches,
+            checkinsByStaffId: $checkinsByStaffId,
         );
 
-        $taskGroupRows = $taskGroups->map(static function (TaskGroup $group) use ($tgAssignmentsByGroup, $dayTasksByGroup, $targetDateStr): array {
-            $tasks = $dayTasksByGroup->get($group->id) ?? collect();
-            $assignments = ($tgAssignmentsByGroup->get($group->id) ?? collect())->values();
-            $maxRequired = $tasks->max('required_people_count');
-            $firstTask = $tasks->first();
-            $lastTask = $tasks->last();
-            $timeSummary = ($firstTask && $lastTask)
-                ? $firstTask->clippedTimeRangeForDate($targetDateStr)['start'].'〜'.$lastTask->clippedTimeRangeForDate($targetDateStr)['end']
-                : null;
+        // 当日受付テーブル行構築（配置済スタッフ＋未配置スタッフ）
+        $checkinRows = [];
+        $checkinSummary = [
+            'planned_count' => 0,
+            'present_count' => 0,
+            'unconfirmed_count' => 0,
+            'late_count' => 0,
+            'absent_count' => 0,
+            'day_of_count' => 0,
+        ];
 
-            return [
-                'group' => $group,
-                'assignments' => $assignments,
-                'tasks_count' => $tasks->count(),
-                'time_summary' => $timeSummary,
-                'max_required_people' => $maxRequired !== null ? (int) $maxRequired : null,
-                'is_shortage' => $maxRequired !== null && $assignments->count() < (int) $maxRequired,
+        foreach ($activeStaff as $staff) {
+            $sid = (int) $staff->id;
+            /** @var array<int, EditionSectionStaff> $staffAssignments */
+            $staffAssignments = $assignmentsByStaffId[$sid] ?? [];
+            $isAssigned = $staffAssignments !== [];
+            $hasDayOf = false;
+            foreach ($staffAssignments as $sa) {
+                if ($sa->isDayOf()) {
+                    $hasDayOf = true;
+                }
+            }
+
+            /** @var StaffDayCheckin|null $checkin */
+            $checkin = $checkinsByStaffId->get($sid);
+            $statusEnum = $checkin?->attendance_status_enum ?? StaffAttendanceStatus::Unconfirmed;
+
+            if ($isAssigned) {
+                if ($hasDayOf) {
+                    $checkinSummary['day_of_count']++;
+                } else {
+                    $checkinSummary['planned_count']++;
+                }
+
+                match ($statusEnum) {
+                    StaffAttendanceStatus::Present => $checkinSummary['present_count']++,
+                    StaffAttendanceStatus::Late => $checkinSummary['late_count']++,
+                    StaffAttendanceStatus::Absent => $checkinSummary['absent_count']++,
+                    StaffAttendanceStatus::Unconfirmed => $checkinSummary['unconfirmed_count']++,
+                };
+            }
+
+            $checkinRows[] = [
+                'staff' => $staff,
+                'assignments' => $staffAssignments,
+                'is_assigned' => $isAssigned,
+                'has_day_of' => $hasDayOf,
+                'checkin' => $checkin,
+                'status' => $statusEnum,
+                'primary_section_id' => $isAssigned ? (int) $staffAssignments[0]->editionSection?->section_id : null,
+                'section_ids' => array_values(array_unique(array_map(
+                    static fn (EditionSectionStaff $a): int => (int) ($a->editionSection?->section_id ?? 0),
+                    $staffAssignments
+                ))),
+                'active_dispatch' => $activeDispatchByStaffId->get($sid),
             ];
-        })->values();
+        }
 
         // 応援候補を派遣元班（source_section_id）単位にグルーピング
         $candidatesBySourceSection = [];
@@ -150,18 +224,27 @@ class SectionDispatchService
         $headquartersSections = $orderedSections->filter(static fn (EditionSection $el): bool => $el->isHeadquarters())->values();
         $defaultHqSection = $headquartersSections->first();
 
-        $allowedTabs = ['task_groups', 'sections', 'availability', 'dispatch'];
-        $resolvedInitialTab = in_array($initialTab, $allowedTabs, true)
-            ? $initialTab
-            : ($pendingStaffingRequests->isNotEmpty() || $activeDispatches->isNotEmpty() ? 'dispatch' : 'sections');
+        $allowedTabs = ['planning', 'checkin', 'dispatch'];
+        if (in_array($initialTab, $allowedTabs, true)) {
+            $resolvedInitialTab = $initialTab;
+        } elseif ($workspaceMode === WorkspaceMode::Operations) {
+            $resolvedInitialTab = ($pendingStaffingRequests->isNotEmpty() || $activeDispatches->isNotEmpty())
+                ? 'dispatch'
+                : 'checkin';
+        } else {
+            $resolvedInitialTab = 'planning';
+        }
 
         return [
             'edition' => $edition,
             'editionTimetables' => $editionTimetables,
             'targetDate' => $resolvedDate,
             'targetDateStr' => $targetDateStr,
+            'allDatesScope' => $allDatesScope,
             'editionSections' => $orderedSections,
+            'availableMasterSections' => $availableMasterSections,
             'dayAssignmentsBySectionId' => $dayAssignmentsBySectionId,
+            'sectionTaskSummaries' => $sectionTaskSummaries,
             'defaultHqSection' => $defaultHqSection,
             'activeStaff' => $activeStaff,
             'unassignedStaff' => $unassignedStaff,
@@ -173,9 +256,9 @@ class SectionDispatchService
             'headquartersSections' => $headquartersSections,
             'targetDispatchSections' => $orderedSections->values(),
             'pendingStaffingRequests' => $pendingStaffingRequests,
-            'taskGroups' => $taskGroups,
-            'taskGroupRows' => $taskGroupRows,
-            'taskGroupAssignedUniqueStaffCount' => $tgAssignmentsAll->pluck('staff_id')->unique()->count(),
+            'checkinRows' => $checkinRows,
+            'checkinSummary' => $checkinSummary,
+            'leadersConfiguredCount' => $leadersConfiguredCount,
             'totalAssignedUniqueStaffCount' => count($assignedStaffIdSet),
             'unassignedStaffCount' => $unassignedStaff->count(),
             'hqStandbyCount' => count($availabilityReport['hqStandbyCandidates']),
@@ -187,22 +270,23 @@ class SectionDispatchService
             'filterFrom' => $filterFrom,
             'filterTo' => $filterTo,
             'initialTab' => $resolvedInitialTab,
-            'mobilityOptions' => StaffMobilityType::options(),
-            'phaseOptions' => AssignmentPhase::options(),
-            'taskGroupRoleOptions' => TaskGroupStaffRole::options(),
+            'roleOptions' => SectionStaffRole::options(),
+            'attendanceStatusOptions' => StaffAttendanceStatus::options(),
+            'staffAttributeOptions' => StaffAttribute::options(),
             'colorOptions' => SectionPresenter::COLOR_OPTIONS,
         ];
     }
 
     /**
-     * 班へのメンバー配置（計画配置 / 当日配置・流動可 / 専任固定）
+     * 班へのメンバー／班長配置
      */
     public function attachSectionStaff(
         FestivalEdition $edition,
         EditionSection $editionSection,
         int $staffId,
-        AssignmentPhase $phase = AssignmentPhase::Planned,
-        StaffMobilityType $mobility = StaffMobilityType::Flexible,
+        SectionStaffRole $role = SectionStaffRole::Member,
+        bool $isDayOf = false,
+        bool $isFixed = false,
         ?string $targetDate = null,
         ?string $notes = null,
     ): EditionSectionStaff {
@@ -215,14 +299,10 @@ class SectionDispatchService
             throw new DomainException("スタッフ「{$staff->name}」は現在無効化されているため配置できません。");
         }
 
-        if ($editionSection->lead_staff_id !== null && (int) $editionSection->lead_staff_id === $staffId) {
-            throw new DomainException("「{$staff->name}」はこの班の{$editionSection->leadRoleLabel()}として既に登録されています。");
-        }
-
         $normalizedDate = ($targetDate !== null && trim($targetDate) !== '') ? substr(trim($targetDate), 0, 10) : null;
 
-        // 本部班所属時は常に流動可（flexible）へ強制
-        $resolvedMobility = $editionSection->isHeadquarters() ? StaffMobilityType::Flexible : $mobility;
+        // 本部班所属時は常に流動可（is_fixed = false）へ強制
+        $resolvedFixed = $editionSection->isHeadquarters() ? false : $isFixed;
 
         if ($this->editionSectionRepository->findStaffAssignment((int) $editionSection->id, $staffId, $normalizedDate) !== null) {
             $scopeLabel = $normalizedDate !== null ? $normalizedDate : '全日程共通';
@@ -232,46 +312,61 @@ class SectionDispatchService
         return $this->editionSectionRepository->createStaffAssignment([
             'edition_section_id' => $editionSection->id,
             'staff_id' => $staffId,
-            'assignment_phase' => $phase->value,
-            'mobility_type' => $resolvedMobility->value,
+            'role' => $role->value,
             'target_date' => $normalizedDate,
+            'is_day_of' => $isDayOf,
+            'is_fixed' => $resolvedFixed,
             'notes' => ($notes !== null && trim($notes) !== '') ? trim($notes) : null,
         ]);
     }
 
     /**
-     * 班所属メンバーの流動区分・メモを更新
+     * 班所属メンバーの役割・専任固定フラグ・メモを更新
      */
     public function updateSectionStaff(
         EditionSectionStaff $assignment,
-        StaffMobilityType $mobility,
+        ?SectionStaffRole $role = null,
+        ?bool $isFixed = null,
         ?string $notes = null,
     ): EditionSectionStaff {
         $assignment->loadMissing(['editionSection.section', 'staff']);
         $editionSection = $assignment->editionSection;
 
-        if ($editionSection !== null && $editionSection->isHeadquarters() && $mobility === StaffMobilityType::Fixed) {
+        $isCurrentlyDispatched = $editionSection !== null
+            && $this->dispatchRepository->hasActiveForStaffInEdition(
+                (int) $editionSection->festival_edition_id,
+                (int) $assignment->staff_id,
+                (int) $editionSection->section_id
+            );
+
+        if ($isFixed === true && $editionSection !== null && $editionSection->isHeadquarters()) {
             throw new DomainException('本部所属メンバーは流動プールのため「専任固定」には変更できません。');
         }
 
-        if ($editionSection !== null
-            && $mobility === StaffMobilityType::Fixed
-            && $this->dispatchRepository->hasActiveForStaffInEdition((int) $editionSection->festival_edition_id, (int) $assignment->staff_id, (int) $editionSection->section_id)) {
-            throw new DomainException('現在他班へ一時応援派遣中のメンバーです。先に帰任させてから流動区分を変更してください。');
+        if ($isCurrentlyDispatched && ($isFixed === true || $role === SectionStaffRole::Leader)) {
+            throw new DomainException('現在他班へ一時応援派遣中のメンバーです。先に帰任させてから変更してください。');
         }
 
-        $payload = ['mobility_type' => $mobility->value];
+        $payload = [];
+        if ($role !== null) {
+            $payload['role'] = $role->value;
+        }
+        if ($isFixed !== null) {
+            $payload['is_fixed'] = $isFixed;
+        }
         if ($notes !== null) {
             $payload['notes'] = trim($notes) !== '' ? trim($notes) : null;
         }
 
-        $this->editionSectionRepository->updateStaffAssignment($assignment, $payload);
+        if ($payload !== []) {
+            $this->editionSectionRepository->updateStaffAssignment($assignment, $payload);
+        }
 
         return $assignment->fresh(['editionSection.section', 'staff']) ?? $assignment;
     }
 
     /**
-     * 班からのメンバー配置解除
+     * 班からのメンバー／班長配置解除
      */
     public function detachSectionStaff(EditionSectionStaff $assignment): void
     {
@@ -298,7 +393,6 @@ class SectionDispatchService
         int $sourceSectionId,
         int $targetSectionId,
         array $staffIds,
-        ?int $targetTaskGroupId = null,
         ?int $sectionRequestId = null,
         ?string $notes = null,
         ?int $userId = null,
@@ -316,7 +410,6 @@ class SectionDispatchService
             $sourceSectionId,
             $targetSectionId,
             $cleanStaffIds,
-            $targetTaskGroupId,
             $sectionRequestId,
             $notes,
             $userId,
@@ -349,6 +442,10 @@ class SectionDispatchService
                 ->staffAssignmentsForDate($dateStr)
                 ->keyBy('staff_id');
 
+            $checkinsByStaffId = $this->checkinRepository
+                ->getForEditionAndDate($edition, $dateStr)
+                ->keyBy('staff_id');
+
             $staffMap = $this->staffRepository->findByIds($cleanStaffIds)->keyBy('id');
             $now = now();
             $created = new Collection;
@@ -363,14 +460,21 @@ class SectionDispatchService
                 /** @var EditionSectionStaff|null $membership */
                 $membership = $sourceAssignmentsByStaffId->get($staffId);
                 if ($membership === null) {
-                    if ($sourceEditionSection->lead_staff_id !== null && (int) $sourceEditionSection->lead_staff_id === $staffId) {
-                        throw new DomainException("「{$staff->name}」は派遣元班（{$sourceEditionSection->name}）の{$sourceEditionSection->leadRoleLabel()}のため一時応援派遣できません。");
-                    }
                     throw new DomainException("スタッフ「{$staff->name}」は派遣元班（{$sourceEditionSection->name}）の対象日メンバーではありません。");
+                }
+
+                if ($membership->isLeader()) {
+                    throw new DomainException("「{$staff->name}」は派遣元班（{$sourceEditionSection->name}）の{$sourceEditionSection->leadRoleLabel()}のため一時応援派遣できません。");
                 }
 
                 if (! $sourceEditionSection->isHeadquarters() && $membership->isFixed()) {
                     throw new DomainException("スタッフ「{$staff->name}」は専任固定のため他班へ応援派遣できません。");
+                }
+
+                /** @var StaffDayCheckin|null $checkin */
+                $checkin = $checkinsByStaffId->get($staffId);
+                if ($checkin !== null && $checkin->isAbsent()) {
+                    throw new DomainException("スタッフ「{$staff->name}」は本日欠席のため応援派遣できません。");
                 }
 
                 $existingActive = $this->dispatchRepository->findActiveForStaffOnDate($dateStr, $staffId);
@@ -388,7 +492,6 @@ class SectionDispatchService
                     'target_date' => $dateStr,
                     'source_section_id' => $sourceSectionId,
                     'target_section_id' => $targetSectionId,
-                    'target_task_group_id' => $targetTaskGroupId,
                     'staff_id' => $staffId,
                     'section_request_id' => $sectionRequestId,
                     'status' => SectionDispatchStatus::Dispatched->value,
@@ -421,7 +524,7 @@ class SectionDispatchService
 
         $this->dispatchRepository->markReturned($dispatch, now());
 
-        return $dispatch->fresh(['staff', 'sourceSection', 'targetSection', 'targetTaskGroup']) ?? $dispatch;
+        return $dispatch->fresh(['staff', 'sourceSection', 'targetSection']) ?? $dispatch;
     }
 
     /**

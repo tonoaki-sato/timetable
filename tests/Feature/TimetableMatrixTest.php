@@ -302,10 +302,9 @@ class TimetableMatrixTest extends TestCase
             $response->assertSee(route('timetable.index', ['timetable_id' => $activeTimetable->id]));
             $response->assertSee('本祭2日目');
 
-            // タスク管理 & 担当班体制 & 班別配置・応援 & 搬入出管理
+            // タスク管理 & 人員配置 & 搬入出管理
             $response->assertSee('タスク管理');
-            $response->assertSee('担当班体制');
-            $response->assertSee('班別配置・応援');
+            $response->assertSee('人員配置');
             $response->assertSee('搬入出管理');
             $response->assertSee(route('assignments.index', ['festival_edition_id' => $activeTimetable->festival_edition_id]));
             $response->assertSee(route('logistics.index', ['festival_edition_id' => $activeTimetable->festival_edition_id]));
@@ -540,10 +539,13 @@ class TimetableMatrixTest extends TestCase
         $soloTsMaster = Section::factory()->timeSlot()->create(['name' => '独立清掃', 'icon' => '🧹', 'display_order' => 50]);
 
         $hqLead = Staff::factory()->create(['name' => '山田 太郎']);
-        EditionSection::factory()->create([
+        $hqSection = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
             'section_id' => $hqMaster->id,
-            'lead_staff_id' => $hqLead->id,
+        ]);
+        $hqSection->staffAssignments()->create([
+            'staff_id' => $hqLead->id,
+            'role' => 'leader',
         ]);
 
         $honjinGroup = TaskGroup::factory()->create(['section_id' => $honjinMaster->id]);

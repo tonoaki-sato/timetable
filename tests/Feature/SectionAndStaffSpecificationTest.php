@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\SectionDispatchStatus;
+use App\Enums\SectionStaffRole;
 use App\Models\EditionSection;
 use App\Models\FestivalEdition;
 use App\Models\Section;
@@ -40,7 +41,6 @@ class SectionAndStaffSpecificationTest extends TestCase
         $section = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
             'section_id' => $masterSection->id,
-            'lead_staff_id' => null,
         ]);
 
         $group = TaskGroup::factory()->create(['section_id' => $masterSection->id]);
@@ -52,18 +52,18 @@ class SectionAndStaffSpecificationTest extends TestCase
             'end_at' => "{$dateStr} 09:00:00",
         ]);
 
-        $response = $this->actingAs($admin)->put(route('edition-sections.update', $section), [
-            'lead_staff_id' => $leader->id,
+        $response = $this->actingAs($admin)->put(route('assignments.sections.update', $section), [
+            'leader_staff_ids' => [$leader->id],
             'member_staff_ids' => [$fixedStaff1->id, $fixedStaff2->id],
-            'sync_members' => '1',
+            'sync_assignments' => '1',
         ]);
 
-        $response->assertRedirect(route('edition-sections.index', ['festival_edition_id' => $edition->id]));
+        $response->assertRedirect(route('assignments.index', ['festival_edition_id' => $edition->id, 'tab' => 'planning']));
 
         $section->refresh();
-        $this->assertSame($leader->id, $section->lead_staff_id);
+        $this->assertTrue($section->isLedBy($leader->id));
         $this->assertEqualsCanonicalizing(
-            [$fixedStaff1->id, $fixedStaff2->id],
+            [$leader->id, $fixedStaff1->id, $fixedStaff2->id],
             $section->staffAssignments()->pluck('staff_id')->all()
         );
     }
@@ -84,12 +84,15 @@ class SectionAndStaffSpecificationTest extends TestCase
         $hqSection = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
             'section_id' => $hqMaster->id,
-            'lead_staff_id' => $hqLeader->id,
+        ]);
+        $hqSection->staffAssignments()->create([
+            'staff_id' => $hqLeader->id,
+            'role' => SectionStaffRole::Leader->value,
         ]);
         $hqSection->staffAssignments()->create([
             'staff_id' => $hqMember->id,
-            'assignment_phase' => 'planned',
-            'mobility_type' => 'flexible',
+            'role' => SectionStaffRole::Member->value,
+            'is_fixed' => false,
         ]);
 
         $targetMaster = Section::factory()->create(['name' => '巡回']);
@@ -139,7 +142,10 @@ class SectionAndStaffSpecificationTest extends TestCase
         $section = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
             'section_id' => $master->id,
-            'lead_staff_id' => $leader->id,
+        ]);
+        $section->staffAssignments()->create([
+            'staff_id' => $leader->id,
+            'role' => SectionStaffRole::Leader->value,
         ]);
 
         // 1. 班長が人員不足のため管理者へ班単位の応援要請を送信

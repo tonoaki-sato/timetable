@@ -328,12 +328,16 @@ class ModelPresentersTest extends TestCase
         $eSection = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
             'section_id' => $section->id,
-            'lead_staff_id' => $leadStaff->id,
+        ]);
+        $eSection->staffAssignments()->create([
+            'staff_id' => $leadStaff->id,
+            'role' => 'leader',
         ]);
         $eSection->staffAssignments()->create([
             'staff_id' => $fixedStaff->id,
-            'assignment_phase' => 'planned',
-            'mobility_type' => 'flexible',
+            'role' => 'member',
+            'is_day_of' => false,
+            'is_fixed' => false,
         ]);
 
         $taskGroup = TaskGroup::factory()->create([
@@ -374,7 +378,7 @@ class ModelPresentersTest extends TestCase
         $this->assertSame('誘導グループ', $sectionPayload['task_groups'][0]['name']);
         $this->assertStringContainsString('sky', SectionPresenter::timelineBadgeClassFor('sky'));
 
-        $eSection->load(['festivalEdition', 'section.taskGroups', 'leadStaff', 'staffAssignments.staff']);
+        $eSection->load(['festivalEdition', 'section.taskGroups', 'staffAssignments.staff']);
         $task->load(['taskGroup.section']);
         $this->assertSame('宮永', $eSection->presenter()->leadShortName());
         $this->assertSame('（宮永さん）', $eSection->presenter()->pdfLeadSuffix());
@@ -384,8 +388,9 @@ class ModelPresentersTest extends TestCase
         $this->assertSame('🚩', $eSectionPayload['icon']);
         $this->assertArrayHasKey('section_type', $eSectionPayload);
         $this->assertArrayHasKey('lead_role_label', $eSectionPayload);
+        $this->assertSame([$leadStaff->id], $eSectionPayload['leader_staff_ids']);
         $this->assertSame([$fixedStaff->id], $eSectionPayload['member_staff_ids']);
-        $this->assertCount(1, $eSectionPayload['member_assignments']);
+        $this->assertCount(2, $eSectionPayload['member_assignments']);
         $this->assertCount(1, $eSectionPayload['task_groups']);
 
         $taskGroup->load(['section', 'tasks']);

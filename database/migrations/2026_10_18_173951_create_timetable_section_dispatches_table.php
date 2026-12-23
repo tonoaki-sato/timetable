@@ -17,7 +17,6 @@ return new class extends Migration
             $table->date('target_date');
             $table->foreignId('source_section_id')->constrained('sections')->cascadeOnDelete();
             $table->foreignId('target_section_id')->constrained('sections')->cascadeOnDelete();
-            $table->foreignId('target_task_group_id')->nullable()->constrained('task_groups')->nullOnDelete()->comment('応援先タスクグループID（任意）');
             $table->foreignId('staff_id')->constrained('staff')->cascadeOnDelete();
             $table->foreignId('section_request_id')->nullable()->constrained('section_requests')->nullOnDelete();
             $table->string('status', 20)->default('dispatched');

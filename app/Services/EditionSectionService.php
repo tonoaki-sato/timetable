@@ -95,24 +95,27 @@ class EditionSectionService
     }
 
     /**
-     * 単一の担当班を開催回次体制へ追加および計画配置メンバーの同期
-     * （班長 lead_staff_id はメンバー表へ二重登録しない）
+     * 単一の担当班を開催回次体制へ追加および計画配置（班長・メンバー）の同期
      *
      * @param  array<string, mixed>  $data
      */
     public function createEditionSection(FestivalEdition $edition, array $data): EditionSection
     {
+        $leaderStaffIds = $data['leader_staff_ids'] ?? [];
         $memberStaffIds = $data['member_staff_ids'] ?? [];
-        unset($data['member_staff_ids'], $data['sync_members']);
+        unset($data['leader_staff_ids'], $data['member_staff_ids'], $data['sync_assignments']);
 
         $editionSection = $this->editionSectionRepository->create($edition, $data);
 
-        if (! empty($memberStaffIds)) {
-            $cleanIds = array_values(array_unique(array_map('intval', array_filter($memberStaffIds))));
-            $this->editionSectionRepository->syncPlannedCommonMembers($editionSection, $cleanIds);
+        if (! empty($leaderStaffIds) || ! empty($memberStaffIds)) {
+            $this->editionSectionRepository->syncPlannedCommonAssignments(
+                $editionSection,
+                is_array($leaderStaffIds) ? $leaderStaffIds : [],
+                is_array($memberStaffIds) ? $memberStaffIds : [],
+            );
         }
 
-        return $editionSection->fresh(['festivalEdition', 'section.parentSection', 'section.childSections', 'leadStaff', 'staffAssignments.staff']) ?? $editionSection;
+        return $editionSection->fresh(['festivalEdition', 'section.parentSection', 'section.childSections', 'section.taskGroups', 'staffAssignments.staff']) ?? $editionSection;
     }
 
     /**
@@ -147,7 +150,7 @@ class EditionSectionService
             foreach ($masters as $master) {
                 $created->push($this->editionSectionRepository->create($edition, [
                     'section_id' => $master->id,
-                    'lead_staff_id' => null,
+                    'meeting_point' => null,
                     'notes' => null,
                 ]));
             }
@@ -157,29 +160,27 @@ class EditionSectionService
     }
 
     /**
-     * 開催回次別担当班体制の更新および班長・計画配置メンバーの同期
-     * （班長 lead_staff_id はメンバー表へ二重登録せず、設定時はメンバー側の同一レコードを整理する）
+     * 開催回次別担当班体制の更新（集合場所・メモ・班長・計画配置メンバーの同期）
      *
      * @param  array<string, mixed>  $validated
      */
-    public function updateEditionSection(EditionSection $editionSection, array $validated, bool $hasMembersInput): EditionSection
+    public function updateEditionSection(EditionSection $editionSection, array $validated, bool $syncAssignments): EditionSection
     {
+        $leaderStaffIds = $validated['leader_staff_ids'] ?? [];
         $memberStaffIds = $validated['member_staff_ids'] ?? [];
-        unset($validated['member_staff_ids'], $validated['sync_members']);
+        unset($validated['leader_staff_ids'], $validated['member_staff_ids'], $validated['sync_assignments']);
 
         $this->editionSectionRepository->update($editionSection, $validated);
 
-        if ($hasMembersInput) {
-            $cleanIds = array_values(array_unique(array_map('intval', array_filter($memberStaffIds))));
-            $this->editionSectionRepository->syncPlannedCommonMembers($editionSection, $cleanIds);
-        } elseif ($editionSection->lead_staff_id !== null) {
-            $editionSection->staffAssignments()
-                ->where('staff_id', (int) $editionSection->lead_staff_id)
-                ->whereNull('target_date')
-                ->delete();
+        if ($syncAssignments) {
+            $this->editionSectionRepository->syncPlannedCommonAssignments(
+                $editionSection,
+                is_array($leaderStaffIds) ? $leaderStaffIds : [],
+                is_array($memberStaffIds) ? $memberStaffIds : [],
+            );
         }
 
-        return $editionSection->fresh(['festivalEdition', 'section.parentSection', 'section.childSections', 'leadStaff', 'staffAssignments.staff']) ?? $editionSection;
+        return $editionSection->fresh(['festivalEdition', 'section.parentSection', 'section.childSections', 'section.taskGroups', 'staffAssignments.staff']) ?? $editionSection;
     }
 
     /**

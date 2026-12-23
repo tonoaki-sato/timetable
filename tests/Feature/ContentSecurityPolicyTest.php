@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\BoothFacilityCategory;
 use App\Enums\ParticipationDay;
+use App\Enums\SectionStaffRole;
 use App\Enums\SiteMapShape;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
@@ -116,10 +117,12 @@ class ContentSecurityPolicyTest extends TestCase
         $section = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
             'section_id' => $masterSection->id,
-            'lead_staff_id' => $staff->id,
             'notes' => 'CSP検証用当日メモ',
         ]);
-        $section->members()->attach([$staff->id]);
+        $section->staffAssignments()->create([
+            'staff_id' => $staff->id,
+            'role' => SectionStaffRole::Leader->value,
+        ]);
         $assignedGroup = TaskGroup::factory()->create([
             'name' => 'CSP検証グループ',
             'section_id' => $masterSection->id,
@@ -431,7 +434,9 @@ class ContentSecurityPolicyTest extends TestCase
             route('tasks.index'),
             route('tasks.index', ['date' => $timetable->target_date->toDateString()]),
             route('sections.index'),
-            route('edition-sections.index', ['festival_edition_id' => $edition->id]),
+            route('assignments.index', ['festival_edition_id' => $edition->id, 'tab' => 'planning']),
+            route('assignments.index', ['festival_edition_id' => $edition->id, 'tab' => 'checkin']),
+            route('assignments.index', ['festival_edition_id' => $edition->id, 'tab' => 'dispatch']),
             route('locations.index'),
             route('site-base-maps.index'),
             route('areas.index'),
@@ -512,7 +517,10 @@ class ContentSecurityPolicyTest extends TestCase
         $section = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
             'section_id' => $leadMaster->id,
-            'lead_staff_id' => $leadStaff->id,
+        ]);
+        $section->staffAssignments()->create([
+            'staff_id' => $leadStaff->id,
+            'role' => SectionStaffRole::Leader->value,
         ]);
 
         $group = TaskGroup::factory()->create(['section_id' => $leadMaster->id]);
@@ -523,8 +531,6 @@ class ContentSecurityPolicyTest extends TestCase
             'end_at' => now()->addHour()->format('Y-m-d H:i:s'),
             'content' => 'テントフレーム組み立ておよびウェイト固定。',
         ]);
-
-        $section->members()->attach($leadStaff->id);
 
         SectionRequest::create([
             'festival_edition_id' => $edition->id,
@@ -577,7 +583,10 @@ class ContentSecurityPolicyTest extends TestCase
         $section = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
             'section_id' => $futureMaster->id,
-            'lead_staff_id' => $leadStaff->id,
+        ]);
+        $section->staffAssignments()->create([
+            'staff_id' => $leadStaff->id,
+            'role' => SectionStaffRole::Leader->value,
         ]);
 
         $futureGroup = TaskGroup::factory()->create(['section_id' => $futureMaster->id]);
@@ -586,7 +595,6 @@ class ContentSecurityPolicyTest extends TestCase
             'start_at' => $futureTimetable->target_date->format('Y-m-d').' 09:00:00',
             'end_at' => $futureTimetable->target_date->format('Y-m-d').' 10:00:00',
         ]);
-        $section->members()->attach($leadStaff->id);
 
         $response = $this->get(route('staff.myshift', ['token' => $leadStaff->access_token]));
         $response->assertStatus(200);

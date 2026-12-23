@@ -24,7 +24,7 @@ class EditionSectionFactory extends Factory
         return [
             'festival_edition_id' => FestivalEdition::factory(),
             'section_id' => Section::factory(),
-            'lead_staff_id' => null,
+            'meeting_point' => null,
             'notes' => null,
         ];
     }

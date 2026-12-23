@@ -8,7 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     const storeUrl = app.dataset.storeUrl || '';
     const reorderUrl = app.dataset.reorderUrl || '';
-    const editionSectionsUrlTemplate = app.dataset.editionSectionsUrlTemplate || '/edition-sections?festival_edition_id=__EDITION_ID__';
+    const editionSectionsUrlTemplate = app.dataset.editionSectionsUrlTemplate || '/assignments?festival_edition_id=__EDITION_ID__&tab=planning';
 
     initModalCloseHandlers();
     initSectionTypeFilters();

@@ -71,10 +71,11 @@
                             @endif
                         </h2>
                         @if($ledSection->hasParent() && $parentSection)
+                            @php $parentLeaderNames = $parentSection->leaderNamesLabel($targetDateStr); @endphp
                             <div class="text-[11px] text-amber-200/90 flex flex-wrap items-center gap-1.5">
                                 <span>🏛️ 統括班: <strong class="text-white">{{ $parentSection->name }}</strong></span>
-                                @if($parentSection->leadStaff)
-                                    <span class="text-amber-200/80">（班長: {{ $parentSection->leadStaff->name }}）</span>
+                                @if($parentLeaderNames !== '')
+                                    <span class="text-amber-200/80">（班長: {{ $parentLeaderNames }}）</span>
                                 @endif
                             </div>
                         @endif
@@ -103,8 +104,16 @@
                     </div>
                     <div class="flex flex-wrap gap-1.5">
                         @forelse($ledDayMembers as $memberAssignment)
+                            @php
+                                $mCheckin = $memberCheckinsByStaffId[(int) $memberAssignment->staff_id] ?? null;
+                                $mStatus = $mCheckin?->attendance_status_enum ?? \App\Enums\StaffAttendanceStatus::Unconfirmed;
+                            @endphp
                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-200 border border-slate-700">
+                                <span>{{ $mStatus->icon() }}</span>
                                 <span>{{ $memberAssignment->staff?->name }}</span>
+                                @if($memberAssignment->isLeader())
+                                    <span class="text-[9px] text-amber-300">班長</span>
+                                @endif
                                 @if($memberAssignment->isDayOf())
                                     <span class="text-[9px] text-emerald-300">当日</span>
                                 @elseif($memberAssignment->isFixed() && ! $ledSection->isHeadquarters())
@@ -149,7 +158,7 @@
                                     <div class="flex items-center justify-between gap-2 text-[11px] text-slate-400">
                                         <span>
                                             主担当:
-                                            <strong class="text-slate-200">{{ $childSection->leadStaff?->name ?? '未設定' }}</strong>
+                                            <strong class="text-slate-200">{{ $childSection->leaderNamesLabel($targetDateStr) ?: '未設定' }}</strong>
                                         </span>
                                     </div>
                                 </div>

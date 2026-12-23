@@ -2,9 +2,9 @@
 
 namespace App\Enums;
 
-enum TaskGroupStaffRole: string
+enum SectionStaffRole: string
 {
-    case Lead = 'lead';
+    case Leader = 'leader';
     case Member = 'member';
 
     /**
@@ -13,8 +13,8 @@ enum TaskGroupStaffRole: string
     public function label(): string
     {
         return match ($this) {
-            self::Lead => '主担当',
-            self::Member => '担当',
+            self::Leader => '班長/主担当',
+            self::Member => 'メンバー',
         };
     }
 
@@ -23,7 +23,10 @@ enum TaskGroupStaffRole: string
      */
     public function shortLabel(): string
     {
-        return $this->label();
+        return match ($this) {
+            self::Leader => '班長',
+            self::Member => 'メンバー',
+        };
     }
 
     /**
@@ -32,7 +35,7 @@ enum TaskGroupStaffRole: string
     public function badgeClasses(): string
     {
         return match ($this) {
-            self::Lead => 'bg-indigo-50 text-indigo-700 border-indigo-200',
+            self::Leader => 'bg-amber-50 text-amber-800 border-amber-300',
             self::Member => 'bg-slate-100 text-slate-700 border-slate-200',
         };
     }

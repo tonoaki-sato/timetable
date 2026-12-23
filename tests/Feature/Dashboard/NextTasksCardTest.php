@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Dashboard;
 
+use App\Enums\SectionStaffRole;
 use App\Models\EditionSection;
 use App\Models\FestivalEdition;
 use App\Models\Section;
@@ -79,10 +80,13 @@ class NextTasksCardTest extends TestCase
             'name' => '衛生',
             'icon' => '🚻',
         ]);
-        EditionSection::factory()->create([
+        $eSection = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
             'section_id' => $masterSection->id,
-            'lead_staff_id' => $leader->id,
+        ]);
+        $eSection->staffAssignments()->create([
+            'staff_id' => $leader->id,
+            'role' => SectionStaffRole::Leader->value,
         ]);
         $group = TaskGroup::factory()->create([
             'name' => '衛生巡回',

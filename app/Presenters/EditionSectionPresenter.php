@@ -96,16 +96,18 @@ class EditionSectionPresenter
     }
 
     /**
-     * 班長の苗字（短縮名）を取得
+     * 代表班長の苗字（短縮名）を取得
      */
     public function leadShortName(): string
     {
-        $leadStaff = $this->editionSection->leadStaff;
-        if (! $leadStaff) {
+        $leaders = $this->editionSection->leaders();
+        if ($leaders->isEmpty()) {
             return '';
         }
 
-        return explode(' ', $leadStaff->name)[0] ?? $leadStaff->name;
+        return $leaders
+            ->map(static fn ($staff): string => explode(' ', $staff->name)[0] ?? $staff->name)
+            ->implode('・');
     }
 
     /**
@@ -113,14 +115,20 @@ class EditionSectionPresenter
      */
     public function pdfLeadSuffix(): string
     {
-        $leadName = $this->leadShortName();
-        if ($leadName === '') {
+        $leaders = $this->editionSection->leaders();
+        if ($leaders->isEmpty()) {
             return '';
         }
 
-        return (str_ends_with($leadName, 'さん') || str_ends_with($leadName, '外'))
-            ? "（{$leadName}）"
-            : "（{$leadName}さん）";
+        $formatted = $leaders->map(static function ($staff): string {
+            $short = explode(' ', $staff->name)[0] ?? $staff->name;
+
+            return (str_ends_with($short, 'さん') || str_ends_with($short, '外'))
+                ? $short
+                : "{$short}さん";
+        })->implode('・');
+
+        return "（{$formatted}）";
     }
 
     /**
@@ -138,10 +146,10 @@ class EditionSectionPresenter
                 'staff_id' => (int) $assignment->staff_id,
                 'name' => (string) ($assignment->staff?->name ?? ''),
                 'affiliation' => $assignment->staff?->affiliation,
-                'assignment_phase' => $assignment->assignment_phase_enum->value,
-                'phase_label' => $assignment->assignment_phase_enum->shortLabel(),
-                'mobility_type' => $assignment->mobility_type_enum->value,
-                'mobility_label' => $isHeadquarters ? '流動' : $assignment->mobility_type_enum->shortLabel(),
+                'role' => $assignment->role_enum->value,
+                'role_label' => $assignment->role_enum->shortLabel(),
+                'is_day_of' => $assignment->isDayOf(),
+                'is_fixed' => $isHeadquarters ? false : $assignment->isFixed(),
                 'target_date' => $assignment->target_date?->toDateString(),
             ])
             ->values()
@@ -169,7 +177,7 @@ class EditionSectionPresenter
                 'name' => $child->name,
                 'icon' => $child->presenter()->iconLabel(),
                 'section_type_short_label' => $child->presenter()->sectionTypeShortLabel(),
-                'lead_staff_name' => $child->leadStaff?->name,
+                'leader_names' => $child->leaderNamesLabel(),
             ])
             ->values()
             ->all();
@@ -185,11 +193,11 @@ class EditionSectionPresenter
             'section_type_short_label' => $this->sectionTypeShortLabel(),
             'section_type_icon' => $this->sectionTypeIcon(),
             'section_type_badge_classes' => $this->sectionTypeBadgeClasses(),
-            'is_headquarters' => $this->editionSection->isHeadquarters(),
+            'is_headquarters' => $isHeadquarters,
             'parent_section_id' => $section?->parent_section_id !== null ? (int) $section->parent_section_id : null,
             'parent_section_name' => $parentEditionSection?->name ?? $parentMaster?->name,
             'parent_section_icon' => $parentEditionSection?->presenter()->iconLabel() ?? $parentMaster?->presenter()->iconLabel(),
-            'parent_lead_name' => $parentEditionSection?->leadStaff?->name,
+            'parent_leader_names' => $parentEditionSection?->leaderNamesLabel(),
             'is_child' => $this->editionSection->hasParent(),
             'children_count' => count($childrenPayload),
             'children' => $childrenPayload,
@@ -198,13 +206,14 @@ class EditionSectionPresenter
             'lead_role_icon' => $this->leadRoleIcon(),
             'description' => $this->editionSection->description,
             'display_order' => $this->editionSection->display_order,
+            'meeting_point' => $this->editionSection->meeting_point,
             'notes' => $this->editionSection->notes,
-            'lead_staff_id' => $this->editionSection->lead_staff_id !== null ? (int) $this->editionSection->lead_staff_id : null,
-            'lead_staff_name' => $this->editionSection->leadStaff?->name,
-            'member_staff_ids' => array_values(array_map('intval', $this->editionSection->plannedCommonStaffIds())),
+            'leader_staff_ids' => $this->editionSection->plannedCommonLeaderStaffIds(),
+            'leader_names' => $this->editionSection->leaderNamesLabel(),
+            'member_staff_ids' => $this->editionSection->plannedCommonMemberStaffIds(),
             'member_assignments' => $memberAssignments,
-            'update_url' => route('edition-sections.update', $this->editionSection),
-            'destroy_url' => route('edition-sections.destroy', $this->editionSection),
+            'update_url' => route('assignments.sections.update', $this->editionSection),
+            'destroy_url' => route('assignments.sections.destroy', $this->editionSection),
         ];
     }
 }

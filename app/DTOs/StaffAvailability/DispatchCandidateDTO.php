@@ -2,6 +2,7 @@
 
 namespace App\DTOs\StaffAvailability;
 
+use App\Enums\StaffAttendanceStatus;
 use App\Enums\StaffAvailabilityStatus;
 use App\Models\Staff;
 
@@ -17,6 +18,7 @@ readonly class DispatchCandidateDTO
         public ?string $freeUntilHi,
         public ?int $minutesUntilNextTask,
         public ?string $nextTaskLabel,
-        public string $assignmentPhaseLabel,
+        public bool $isDayOf,
+        public StaffAttendanceStatus $attendanceStatus = StaffAttendanceStatus::Unconfirmed,
     ) {}
 }

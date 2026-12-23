@@ -189,13 +189,13 @@ class WorkspaceContextTest extends TestCase
             $this->assertSame($day2027->id, session('workspace.timetable_id'));
 
             // 2. 運行日0件の回次へ切り替えた場合、SESSION_TIMETABLE_ID はクリアされ別回次へフォールバックしない
-            //    回次スコープ画面（/edition-sections）へ切り替えた場合は新回次のパラメータへ追従する
+            //    回次スコープ画面（/assignments）へ切り替えた場合は新回次のパラメータへ追従する
             $emptyRes = $this->actingAs($this->admin)->post(route('workspace-context.update'), [
                 'festival_edition_id' => $editionEmpty->id,
                 'changed_field' => 'edition',
-                'current_url' => route('edition-sections.index', ['festival_edition_id' => $edition2027->id], false),
+                'current_url' => route('assignments.index', ['festival_edition_id' => $edition2027->id], false),
             ]);
-            $emptyRes->assertRedirect(route('edition-sections.index', ['festival_edition_id' => $editionEmpty->id]));
+            $emptyRes->assertRedirect(route('assignments.index', ['festival_edition_id' => $editionEmpty->id]));
             $this->assertSame($editionEmpty->id, session('workspace.festival_edition_id'));
             $this->assertNull(session('workspace.timetable_id'));
 

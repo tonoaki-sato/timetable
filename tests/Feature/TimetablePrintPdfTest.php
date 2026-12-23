@@ -155,9 +155,15 @@ class TimetablePrintPdfTest extends TestCase
         $el = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
             'section_id' => $sectionMaster->id,
-            'lead_staff_id' => $lead->id,
         ]);
-        $el->members()->attach([$fixed->id]);
+        $el->staffAssignments()->create([
+            'staff_id' => $lead->id,
+            'role' => 'leader',
+        ]);
+        $el->staffAssignments()->create([
+            'staff_id' => $fixed->id,
+            'role' => 'member',
+        ]);
 
         // 全班一括ダウンロード
         $allRes = $this->get(route('assignments.roll-call-pdf', ['festival_edition_id' => $edition->id]));

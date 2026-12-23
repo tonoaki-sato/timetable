@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\SectionStaffRole;
 use App\Models\EditionSection;
 use App\Models\FestivalEdition;
 use App\Models\Section;
@@ -51,6 +52,7 @@ class TimetableAssignmentWorkspaceTest extends TestCase
         $this->hqSection = EditionSection::factory()->create([
             'festival_edition_id' => $this->edition->id,
             'section_id' => $hqMaster->id,
+            'meeting_point' => '本陣前テント',
         ]);
 
         $guardMaster = Section::factory()->create([
@@ -62,33 +64,29 @@ class TimetableAssignmentWorkspaceTest extends TestCase
         ]);
     }
 
-    /**
-     * 未ログインユーザーはログイン画面へリダイレクトされること
-     */
     public function test_guest_is_redirected_to_login(): void
     {
         $response = $this->get(route('assignments.index'));
         $response->assertRedirect(route('login'));
     }
 
-    /**
-     * ログインユーザーは班別固定配置・本部応援ワークスペースを正常に閲覧できること（Strict CSP & Vite検証含む）
-     */
-    public function test_authenticated_user_can_view_assignment_workspace(): void
+    public function test_authenticated_user_can_view_unified_assignment_workspace(): void
     {
         $hqMember = Staff::factory()->create(['name' => '佐藤 太郎', 'is_active' => true]);
-        $guardMember = Staff::factory()->create(['name' => '鈴木 一郎', 'is_active' => true]);
+        $guardLeader = Staff::factory()->create(['name' => '鈴木 一郎', 'is_active' => true]);
         $unassigned = Staff::factory()->create(['name' => '高橋 花子', 'is_active' => true]);
 
         $this->hqSection->staffAssignments()->create([
             'staff_id' => $hqMember->id,
-            'assignment_phase' => 'planned',
-            'mobility_type' => 'flexible',
+            'role' => SectionStaffRole::Member->value,
+            'is_day_of' => false,
+            'is_fixed' => false,
         ]);
         $this->guardSection->staffAssignments()->create([
-            'staff_id' => $guardMember->id,
-            'assignment_phase' => 'planned',
-            'mobility_type' => 'flexible',
+            'staff_id' => $guardLeader->id,
+            'role' => SectionStaffRole::Leader->value,
+            'is_day_of' => false,
+            'is_fixed' => false,
         ]);
 
         $group = TaskGroup::factory()->create(['section_id' => $this->guardSection->section_id]);
@@ -97,6 +95,7 @@ class TimetableAssignmentWorkspaceTest extends TestCase
             'title' => '東口警戒巡回',
             'start_at' => '2026-10-25 09:00:00',
             'end_at' => '2026-10-25 10:00:00',
+            'required_people_count' => 3,
         ]);
 
         SectionDispatch::create([
@@ -117,25 +116,30 @@ class TimetableAssignmentWorkspaceTest extends TestCase
 
         $response->assertOk();
         $response->assertViewIs('assignments.index');
-        $response->assertSee('人員割り当て・応援派遣');
+        $response->assertSee('人員配置');
         $response->assertSee('本部');
+        $response->assertSee('本陣前テント');
         $response->assertSee('警備誘導班');
         $response->assertSee($hqMember->name);
-        $response->assertSee($guardMember->name);
+        $response->assertSee($guardLeader->name);
         $response->assertSee($unassigned->name);
         $response->assertSee('午前ピーク応援');
 
         $response->assertViewHas('totalAssignedUniqueStaffCount', 2);
         $response->assertViewHas('unassignedStaffCount', 1);
         $response->assertViewHas('activeDispatchCount', 1);
-        $response->assertViewHas('initialTab', 'dispatch');
+        $response->assertViewHas('leadersConfiguredCount', 1);
+        $response->assertViewHas('initialTab', 'planning');
 
-        $response->assertSee('timetable-assignments', false);
+        $response->assertSee('assignments-', false);
         $response->assertSee('id="assignments-workspace"', false);
-        $response->assertSee('id="tab-panel-task_groups"', false);
-        $response->assertSee('id="tab-panel-sections"', false);
-        $response->assertSee('id="tab-panel-availability"', false);
+        $response->assertSee('id="tab-panel-planning"', false);
+        $response->assertSee('id="tab-panel-checkin"', false);
         $response->assertSee('id="tab-panel-dispatch"', false);
+        $response->assertSee('id="modal-section-add"', false);
+        $response->assertSee('id="modal-section-edit"', false);
+        $response->assertSee('id="modal-walk-in"', false);
+        $response->assertSee('id="modal-staff-qr"', false);
 
         $html = (string) $response->getContent();
         $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*(?:\bsrc=|\bnonce=))[^>]*>/i', $html);
@@ -143,12 +147,9 @@ class TimetableAssignmentWorkspaceTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/\sstyle=/i', $html);
     }
 
-    /**
-     * クエリパラメータで4タブを初期表示できること
-     */
     public function test_initial_tab_can_be_specified_via_query_param(): void
     {
-        foreach (['task_groups', 'sections', 'availability', 'dispatch'] as $tab) {
+        foreach (['planning', 'checkin', 'dispatch'] as $tab) {
             $response = $this->actingAs($this->user)->get(route('assignments.index', [
                 'festival_edition_id' => $this->edition->id,
                 'tab' => $tab,
@@ -158,9 +159,6 @@ class TimetableAssignmentWorkspaceTest extends TestCase
         }
     }
 
-    /**
-     * 停止中のユーザーはアクセスできないこと（403）
-     */
     public function test_inactive_user_cannot_access_assignment_workspace(): void
     {
         $inactiveUser = User::factory()->create([

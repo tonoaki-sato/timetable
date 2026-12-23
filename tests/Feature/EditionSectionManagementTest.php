@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\SectionStaffRole;
 use App\Models\EditionSection;
 use App\Models\FestivalEdition;
 use App\Models\Section;
@@ -43,9 +44,6 @@ class EditionSectionManagementTest extends TestCase
         ]);
     }
 
-    /**
-     * テスト用のサンプル担当班マスター＋回次体制を一括生成するヘルパー
-     */
     private function createSampleSections(FestivalEdition $edition): void
     {
         $hq = Section::firstOrCreate(
@@ -88,15 +86,11 @@ class EditionSectionManagementTest extends TestCase
             EditionSection::factory()->create([
                 'festival_edition_id' => $edition->id,
                 'section_id' => $master->id,
-                'lead_staff_id' => null,
             ]);
         }
     }
 
-    /**
-     * 1. 開催回次別担当班体制一覧画面の表示・モーダルDOM・Viteスクリプト・Strict CSP検証
-     */
-    public function test_admin_and_operator_can_view_edition_sections_index(): void
+    public function test_admin_can_view_unified_planning_tab(): void
     {
         $this->createSampleSections($this->edition);
 
@@ -108,78 +102,90 @@ class EditionSectionManagementTest extends TestCase
         $firstSection = $this->edition->editionSections()
             ->whereHas('section', fn ($q) => $q->where('name', 'カラーコーン'))
             ->firstOrFail();
-        $firstSection->update(['lead_staff_id' => $lead->id]);
+        $firstSection->staffAssignments()->create([
+            'staff_id' => $lead->id,
+            'role' => SectionStaffRole::Leader->value,
+        ]);
 
         $response = $this->actingAs($this->adminUser)
-            ->get(route('edition-sections.index', ['festival_edition_id' => $this->edition->id]));
+            ->get(route('assignments.index', ['festival_edition_id' => $this->edition->id, 'tab' => 'planning']));
 
         $response->assertStatus(200);
-        $response->assertSee($this->edition->name.' の担当班体制');
+        $response->assertSee($this->edition->name.' 人員配置');
         $response->assertSee(route('sections.index'));
-        $response->assertSee(route('assignments.index', ['festival_edition_id' => $this->edition->id]));
-        $response->assertSee(route('edition-sections.print', ['festival_edition_id' => $this->edition->id]));
+        $response->assertSee(route('assignments.sections-pdf', ['festival_edition_id' => $this->edition->id]));
         $response->assertSee('本部');
         $response->assertSee('カラーコーン');
         $response->assertSee('└');
         $response->assertSee('佐藤 友秋');
-        $response->assertSee('id="edition-sections-app"', false);
-        $response->assertSee('id="modal-esection-detail"', false);
-        $response->assertSee('id="modal-esection-add"', false);
-        $response->assertSee('id="modal-esection-edit"', false);
-        $response->assertSee('id="modal-esection-delete"', false);
-        $response->assertSee('id="btn-open-esection-add"', false);
-        $response->assertSee('edition-sections', false);
+        $response->assertSee('id="assignments-workspace"', false);
+        $response->assertSee('id="modal-section-add"', false);
+        $response->assertSee('id="modal-section-edit"', false);
+        $response->assertSee('id="modal-section-delete"', false);
+        $response->assertSee('id="btn-open-section-add"', false);
 
         $html = (string) $response->getContent();
         $this->assertTrue(
-            str_contains($html, 'edition-sections.js') || str_contains($html, 'edition-sections-'),
-            'edition-sections script asset should be loaded'
+            str_contains($html, 'assignments.js') || str_contains($html, 'assignments-'),
+            'assignments script asset should be loaded'
         );
         $this->assertDoesNotMatchRegularExpression('/\son[a-z]+\s*=/i', $html);
         $this->assertDoesNotMatchRegularExpression('/\sstyle\s*=/i', $html);
     }
 
-    /**
-     * 2. 単一追加（班長未設定可・班長＆固定スタッフ同時指定可）と重複追加の拒否
-     */
     public function test_store_and_bulk_store_edition_sections_and_reject_duplicate(): void
     {
         $master1 = Section::factory()->create(['name' => '音響・PA班']);
         $master2 = Section::factory()->create(['name' => '救護待機班']);
         $master3 = Section::factory()->create(['name' => '広報記録班']);
-        $lead = Staff::factory()->create(['name' => '班長リーダー', 'is_active' => true]);
-        $fixed = Staff::factory()->create(['name' => '固定スタッフA', 'is_active' => true]);
+        $lead1 = Staff::factory()->create(['name' => '班長リーダー1', 'is_active' => true]);
+        $lead2 = Staff::factory()->create(['name' => '班長リーダー2', 'is_active' => true]);
+        $member = Staff::factory()->create(['name' => 'メンバーA', 'is_active' => true]);
 
         $response = $this->actingAs($this->adminUser)
-            ->post(route('edition-sections.store'), [
+            ->post(route('assignments.sections.store'), [
                 'festival_edition_id' => $this->edition->id,
                 'section_id' => $master1->id,
-                'lead_staff_id' => $lead->id,
-                'member_staff_ids' => [$fixed->id],
+                'meeting_point' => 'ステージ裏',
+                'leader_staff_ids' => [$lead1->id, $lead2->id],
+                'member_staff_ids' => [$lead1->id, $member->id],
                 'notes' => '朝7時にステージ裏集合',
             ]);
 
-        $response->assertRedirect(route('edition-sections.index', ['festival_edition_id' => $this->edition->id]));
+        $response->assertRedirect(route('assignments.index', [
+            'festival_edition_id' => $this->edition->id,
+            'tab' => 'planning',
+        ]));
+
         $editionSection = EditionSection::where('festival_edition_id', $this->edition->id)
             ->where('section_id', $master1->id)
             ->firstOrFail();
-        $this->assertSame($lead->id, (int) $editionSection->lead_staff_id);
+
+        $this->assertSame('ステージ裏', $editionSection->meeting_point);
         $this->assertSame('朝7時にステージ裏集合', $editionSection->notes);
+        // 複数班長を許容し、重複指定時は leader ロールを優先する
         $this->assertDatabaseHas('edition_section_staff', [
             'edition_section_id' => $editionSection->id,
-            'staff_id' => $fixed->id,
-            'assignment_phase' => 'planned',
-            'mobility_type' => 'flexible',
+            'staff_id' => $lead1->id,
+            'role' => SectionStaffRole::Leader->value,
         ]);
-        // 班長はメンバー表へ二重登録されない
-        $this->assertDatabaseMissing('edition_section_staff', [
+        $this->assertDatabaseHas('edition_section_staff', [
             'edition_section_id' => $editionSection->id,
-            'staff_id' => $lead->id,
+            'staff_id' => $lead2->id,
+            'role' => SectionStaffRole::Leader->value,
         ]);
+        $this->assertDatabaseHas('edition_section_staff', [
+            'edition_section_id' => $editionSection->id,
+            'staff_id' => $member->id,
+            'role' => SectionStaffRole::Member->value,
+            'is_day_of' => false,
+            'is_fixed' => false,
+        ]);
+        $this->assertSame(3, $editionSection->staffAssignments()->count());
 
         // 一括追加
         $bulkRes = $this->actingAs($this->adminUser)
-            ->postJson(route('edition-sections.bulk-store'), [
+            ->postJson(route('assignments.sections.bulk-store'), [
                 'festival_edition_id' => $this->edition->id,
                 'section_ids' => [$master2->id, $master3->id],
             ]);
@@ -187,45 +193,51 @@ class EditionSectionManagementTest extends TestCase
 
         // 重複追加は422エラー
         $dupRes = $this->actingAs($this->adminUser)
-            ->postJson(route('edition-sections.store'), [
+            ->postJson(route('assignments.sections.store'), [
                 'festival_edition_id' => $this->edition->id,
                 'section_id' => $master1->id,
             ]);
         $dupRes->assertStatus(422)->assertJsonValidationErrors(['section_id']);
     }
 
-    /**
-     * 3. 過去の開催回次からのコピー（スタッフ引き継ぎあり／なし）と同一回次コピーの拒否
-     */
     public function test_copy_from_previous_edition_with_and_without_staff(): void
     {
         $source = FestivalEdition::factory()->create(['name' => '2026年本祭', 'year' => 2026]);
         $master = Section::factory()->create(['name' => '衛生コピー班']);
         $lead = Staff::factory()->create(['name' => '引き継ぎ班長', 'is_active' => true]);
         $fixed = Staff::factory()->create(['name' => '引き継ぎ固定員', 'is_active' => true]);
+        $dayOfStaff = Staff::factory()->create(['name' => '当日飛び込み員', 'is_active' => true]);
 
         $sourceEl = EditionSection::factory()->create([
             'festival_edition_id' => $source->id,
             'section_id' => $master->id,
-            'lead_staff_id' => $lead->id,
+            'meeting_point' => '北側詰所',
             'notes' => '昨年引き継ぎメモ',
         ]);
         $sourceEl->staffAssignments()->create([
-            'staff_id' => $fixed->id,
-            'assignment_phase' => 'planned',
-            'mobility_type' => 'fixed',
+            'staff_id' => $lead->id,
+            'role' => SectionStaffRole::Leader->value,
+            'is_day_of' => false,
+            'is_fixed' => false,
             'target_date' => null,
         ]);
-        $dayOfStaff = Staff::factory()->create(['name' => '当日飛び込み員', 'is_active' => true]);
+        $sourceEl->staffAssignments()->create([
+            'staff_id' => $fixed->id,
+            'role' => SectionStaffRole::Member->value,
+            'is_day_of' => false,
+            'is_fixed' => true,
+            'target_date' => null,
+        ]);
         $sourceEl->staffAssignments()->create([
             'staff_id' => $dayOfStaff->id,
-            'assignment_phase' => 'day_of',
-            'mobility_type' => 'flexible',
+            'role' => SectionStaffRole::Member->value,
+            'is_day_of' => true,
+            'is_fixed' => false,
             'target_date' => '2026-10-11',
         ]);
 
         // スタッフ引き継ぎあり（planned 共通のみコピーされ、day_of は除外されること）
-        $resWithStaff = $this->actingAs($this->adminUser)->postJson(route('edition-sections.copy-from'), [
+        $resWithStaff = $this->actingAs($this->adminUser)->postJson(route('assignments.sections.copy-from'), [
             'source_edition_id' => $source->id,
             'target_edition_id' => $this->edition->id,
             'copy_staff' => true,
@@ -235,14 +247,15 @@ class EditionSectionManagementTest extends TestCase
         $copied = EditionSection::where('festival_edition_id', $this->edition->id)
             ->where('section_id', $master->id)
             ->firstOrFail();
-        $this->assertSame($lead->id, $copied->lead_staff_id);
+        $this->assertSame('北側詰所', $copied->meeting_point);
         $this->assertSame('昨年引き継ぎメモ', $copied->notes);
-        $this->assertEqualsCanonicalizing([$fixed->id], $copied->staffAssignments()->pluck('staff_id')->all());
-        $this->assertSame('fixed', $copied->staffAssignments()->first()->mobility_type);
+        $this->assertTrue($copied->isLedBy($lead->id));
+        $this->assertEqualsCanonicalizing([$lead->id, $fixed->id], $copied->staffAssignments()->pluck('staff_id')->all());
+        $this->assertTrue((bool) $copied->staffAssignments()->where('staff_id', $fixed->id)->first()->is_fixed);
 
         // スタッフ引き継ぎなし
         $thirdEdition = FestivalEdition::factory()->create(['name' => '2028年本祭', 'year' => 2028]);
-        $resWithoutStaff = $this->actingAs($this->adminUser)->postJson(route('edition-sections.copy-from'), [
+        $resWithoutStaff = $this->actingAs($this->adminUser)->postJson(route('assignments.sections.copy-from'), [
             'source_edition_id' => $source->id,
             'target_edition_id' => $thirdEdition->id,
             'copy_staff' => false,
@@ -252,20 +265,17 @@ class EditionSectionManagementTest extends TestCase
         $copiedNoStaff = EditionSection::where('festival_edition_id', $thirdEdition->id)
             ->where('section_id', $master->id)
             ->firstOrFail();
-        $this->assertNull($copiedNoStaff->lead_staff_id);
+        $this->assertFalse($copiedNoStaff->hasLead());
         $this->assertCount(0, $copiedNoStaff->staffAssignments);
 
         // 同一回次コピーはエラー
-        $this->actingAs($this->adminUser)->postJson(route('edition-sections.copy-from'), [
+        $this->actingAs($this->adminUser)->postJson(route('assignments.sections.copy-from'), [
             'source_edition_id' => $source->id,
             'target_edition_id' => $source->id,
             'copy_staff' => true,
         ])->assertStatus(422);
     }
 
-    /**
-     * 4. 更新（班長の設定・解除）と削除（タスクやマスターに影響しないこと）
-     */
     public function test_update_and_destroy_edition_section(): void
     {
         $this->createSampleSections($this->edition);
@@ -277,69 +287,70 @@ class EditionSectionManagementTest extends TestCase
 
         $staff = Staff::factory()->create(['name' => '山田 太郎', 'is_active' => true]);
 
-        // 班長割り当て
         $this->actingAs($this->operatorUser)
-            ->put(route('edition-sections.update', $editionSection), [
-                'lead_staff_id' => $staff->id,
+            ->put(route('assignments.sections.update', $editionSection), [
+                'meeting_point' => '衛生テント',
+                'leader_staff_ids' => [$staff->id],
+                'sync_assignments' => 1,
                 'notes' => '衛生更新メモ',
             ])
-            ->assertRedirect(route('edition-sections.index', ['festival_edition_id' => $this->edition->id]));
+            ->assertRedirect(route('assignments.index', [
+                'festival_edition_id' => $this->edition->id,
+                'tab' => 'planning',
+            ]));
 
         $editionSection->refresh();
-        $this->assertSame($staff->id, $editionSection->lead_staff_id);
-        $this->assertDatabaseMissing('edition_section_staff', [
-            'edition_section_id' => $editionSection->id,
-            'staff_id' => $staff->id,
-        ]);
+        $this->assertSame('衛生テント', $editionSection->meeting_point);
+        $this->assertTrue($editionSection->isLedBy($staff->id));
         $this->assertTrue($staff->ledEditionSections->contains($editionSection));
 
         // 解除してもタスク・タスクグループ・マスターは残る
         $masterSectionId = $editionSection->section_id;
         $this->actingAs($this->adminUser)
-            ->delete(route('edition-sections.destroy', $editionSection))
-            ->assertRedirect(route('edition-sections.index', ['festival_edition_id' => $this->edition->id]));
+            ->delete(route('assignments.sections.destroy', $editionSection))
+            ->assertRedirect(route('assignments.index', [
+                'festival_edition_id' => $this->edition->id,
+                'tab' => 'planning',
+            ]));
 
         $this->assertDatabaseMissing('edition_sections', ['id' => $editionSection->id]);
         $this->assertDatabaseHas('sections', ['id' => $masterSectionId]);
         $this->assertDatabaseHas('tasks', ['id' => $task->id]);
     }
 
-    /**
-     * 5. 権限チェックと旧ルート完全削除の確認
-     */
     public function test_permissions_and_legacy_routes_removed(): void
     {
+        $this->assertFalse(Route::has('edition-sections.index'));
+        $this->assertFalse(Route::has('edition-sections.store'));
+        $this->assertFalse(Route::has('assignments.task-group-staff.store'));
         $this->assertFalse(Route::has('timetable-sections.index'));
         $this->assertFalse(Route::has('timetables.sections.index'));
-        $this->assertFalse(Route::has('timetables.sections.store'));
-        $this->assertFalse(Route::has('timetables.sections.reorder'));
 
         $this->createSampleSections($this->edition);
         $editionSection = $this->edition->editionSections()->firstOrFail();
 
         $viewer = User::factory()->create(['role' => 'viewer', 'is_active' => true]);
         $this->actingAs($viewer)
-            ->get(route('edition-sections.index', ['festival_edition_id' => $this->edition->id]))
+            ->get(route('assignments.index', ['festival_edition_id' => $this->edition->id]))
             ->assertOk()
-            ->assertSee('btn-view-esection', false)
-            ->assertDontSee('id="btn-open-esection-add"', false)
-            ->assertDontSee('btn-edit-esection', false)
-            ->assertDontSee('btn-delete-esection', false);
+            ->assertDontSee('id="btn-open-section-add"', false)
+            ->assertDontSee('js-btn-edit-section', false)
+            ->assertDontSee('js-btn-delete-section', false);
 
         $this->actingAs($viewer)
-            ->postJson(route('edition-sections.store'), [
+            ->postJson(route('assignments.sections.store'), [
                 'festival_edition_id' => $this->edition->id,
                 'section_id' => Section::factory()->create()->id,
             ])
             ->assertForbidden();
 
         $this->actingAs($viewer)
-            ->deleteJson(route('edition-sections.destroy', $editionSection))
+            ->deleteJson(route('assignments.sections.destroy', $editionSection))
             ->assertForbidden();
 
         $inactive = User::factory()->create(['role' => 'admin', 'is_active' => false]);
         $this->actingAs($inactive)
-            ->get(route('edition-sections.index', ['festival_edition_id' => $this->edition->id]))
+            ->get(route('assignments.index', ['festival_edition_id' => $this->edition->id]))
             ->assertForbidden();
     }
 }

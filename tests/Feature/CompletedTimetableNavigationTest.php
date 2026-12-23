@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
 use App\Enums\Goza\FestivalEditionStatus;
+use App\Enums\SectionStaffRole;
 use App\Enums\SiteMapShape;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
@@ -111,9 +112,11 @@ class CompletedTimetableNavigationTest extends TestCase
         $section = EditionSection::factory()->create([
             'festival_edition_id' => $this->edition->id,
             'section_id' => $masterSection->id,
-            'lead_staff_id' => $staff->id,
         ]);
-        $section->members()->attach($staff->id);
+        $section->staffAssignments()->create([
+            'staff_id' => $staff->id,
+            'role' => SectionStaffRole::Leader->value,
+        ]);
         $group = TaskGroup::factory()->create(['section_id' => $masterSection->id]);
         Task::factory()->create([
             'task_group_id' => $group->id,
@@ -231,7 +234,7 @@ class CompletedTimetableNavigationTest extends TestCase
         // 全帳票PDF/CSVリンク（運行4種 + 白地図一覧 + ござ市4種）
         $expectedReportLinks = [
             route('timetables.print-matrix', $this->completedTimetable),
-            route('edition-sections.print', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
+            route('assignments.sections-pdf', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
             route('logistics.print', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
             route('assignments.print', ['festival_edition_id' => $this->completedTimetable->festival_edition_id, 'date' => $this->completedTimetable->target_date->toDateString()]),
             route('site-maps.index', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),

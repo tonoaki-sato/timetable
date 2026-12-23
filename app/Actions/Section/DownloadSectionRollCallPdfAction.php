@@ -106,31 +106,38 @@ class DownloadSectionRollCallPdfAction
 
         $pages = [];
         foreach ($sections as $editionSection) {
-            $editionSection->loadMissing(['section.parentSection', 'leadStaff', 'staffAssignments.staff']);
+            $editionSection->loadMissing(['section.parentSection', 'staffAssignments.staff']);
 
             $parentSectionId = $editionSection->section?->parent_section_id;
             $parentEditionSection = $parentSectionId !== null ? ($editionMapBySectionId[(int) $parentSectionId] ?? null) : null;
 
             $members = [];
-            if ($editionSection->leadStaff !== null) {
+            $leaderAssignments = $editionSection->leaderAssignments($targetDate)
+                ->filter(static fn (EditionSectionStaff $a): bool => $a->staff !== null)
+                ->unique('staff_id')
+                ->values();
+
+            $leaderStaffIds = $leaderAssignments->pluck('staff_id')->map(static fn ($id): int => (int) $id)->all();
+
+            foreach ($leaderAssignments as $leaderAssignment) {
                 $members[] = [
                     'role_label' => $editionSection->leadRoleLabel(),
                     'is_lead' => true,
-                    'staff' => $editionSection->leadStaff,
+                    'staff' => $leaderAssignment->staff,
                 ];
             }
 
-            $dayAssignments = $editionSection->staffAssignmentsForDate($targetDate)
-                ->reject(static fn (EditionSectionStaff $assignment): bool => $editionSection->lead_staff_id !== null && (int) $assignment->staff_id === (int) $editionSection->lead_staff_id)
-                ->filter(static fn (EditionSectionStaff $assignment): bool => $assignment->staff !== null)
-                ->sortBy(static fn (EditionSectionStaff $assignment): array => [
-                    (string) ($assignment->staff?->kana ?? ''),
-                    (string) ($assignment->staff?->name ?? ''),
-                    (int) $assignment->staff_id,
+            $memberAssignments = $editionSection->memberAssignments($targetDate)
+                ->reject(static fn (EditionSectionStaff $a): bool => in_array((int) $a->staff_id, $leaderStaffIds, true))
+                ->filter(static fn (EditionSectionStaff $a): bool => $a->staff !== null)
+                ->sortBy(static fn (EditionSectionStaff $a): array => [
+                    (string) ($a->staff?->kana ?? ''),
+                    (string) ($a->staff?->name ?? ''),
+                    (int) $a->staff_id,
                 ])
                 ->values();
 
-            foreach ($dayAssignments as $assignment) {
+            foreach ($memberAssignments as $assignment) {
                 $roleParts = [];
                 if ($assignment->isDayOf()) {
                     $roleParts[] = '当日';
@@ -150,9 +157,10 @@ class DownloadSectionRollCallPdfAction
                 'section' => $editionSection,
                 'section_name' => $editionSection->name !== '' ? $editionSection->name : '担当班',
                 'parent_section_name' => $parentEditionSection?->name ?? $editionSection->section?->parentSection?->name,
-                'parent_lead_name' => $parentEditionSection?->leadStaff?->name,
+                'parent_lead_name' => $parentEditionSection?->leaderNamesLabel($targetDate) ?: null,
                 'lead_role_label' => $editionSection->leadRoleLabel(),
-                'lead_name' => $editionSection->leadStaff?->name,
+                'lead_name' => $editionSection->leaderNamesLabel($targetDate) ?: null,
+                'meeting_point' => $editionSection->meeting_point,
                 'is_time_slot' => $editionSection->isTimeSlot(),
                 'members' => $members,
                 'member_count' => count($members),
@@ -190,7 +198,7 @@ class DownloadSectionRollCallPdfAction
      */
     protected function resolveSectionsForSingleSection(EditionSection $editionSection, bool $includeChildren): Collection
     {
-        $editionSection->loadMissing(['festivalEdition', 'section.parentSection', 'section.childSections', 'leadStaff', 'staffAssignments.staff']);
+        $editionSection->loadMissing(['festivalEdition', 'section.parentSection', 'section.childSections', 'staffAssignments.staff']);
         $collection = new Collection([$editionSection]);
 
         if ($includeChildren && $editionSection->festivalEdition !== null) {

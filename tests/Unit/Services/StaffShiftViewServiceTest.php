@@ -2,6 +2,7 @@
 
 namespace Tests\Unit\Services;
 
+use App\Enums\SectionStaffRole;
 use App\Models\EditionSection;
 use App\Models\FestivalEdition;
 use App\Models\Section;
@@ -82,7 +83,10 @@ class StaffShiftViewServiceTest extends TestCase
             $eSection = EditionSection::factory()->create([
                 'festival_edition_id' => $edition->id,
                 'section_id' => $section->id,
-                'lead_staff_id' => $staff->id,
+            ]);
+            $eSection->staffAssignments()->create([
+                'staff_id' => $staff->id,
+                'role' => SectionStaffRole::Leader->value,
             ]);
             $group = TaskGroup::factory()->create(['section_id' => $section->id]);
             $task = Task::factory()->create([

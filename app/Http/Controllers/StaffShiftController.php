@@ -74,7 +74,7 @@ class StaffShiftController extends Controller
     ): Response {
         $staff = $this->resolveActiveStaffOrAbort($token);
 
-        if ((int) $editionSection->lead_staff_id !== (int) $staff->id) {
+        if (! $editionSection->isLedBy((int) $staff->id)) {
             abort(403, '担当する班の班長のみ点呼表PDFをダウンロードできます。');
         }
 
@@ -91,7 +91,7 @@ class StaffShiftController extends Controller
     ): JsonResponse|RedirectResponse {
         $staff = $this->resolveActiveStaffOrAbort($token);
 
-        if ((int) $editionSection->lead_staff_id !== (int) $staff->id) {
+        if (! $editionSection->isLedBy((int) $staff->id)) {
             abort(403, '担当する班の班長のみ管理者への要請・申請を行えます。');
         }
 

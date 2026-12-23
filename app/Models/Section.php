@@ -243,7 +243,7 @@ class Section extends Model
     public function festivalEditions(): BelongsToMany
     {
         return $this->belongsToMany(FestivalEdition::class, 'edition_sections')
-            ->withPivot(['id', 'lead_staff_id', 'notes'])
+            ->withPivot(['id', 'meeting_point', 'notes'])
             ->withTimestamps();
     }
 

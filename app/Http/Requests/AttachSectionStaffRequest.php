@@ -2,8 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\AssignmentPhase;
-use App\Enums\StaffMobilityType;
+use App\Enums\SectionStaffRole;
 use App\Models\EditionSection;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -24,8 +23,9 @@ class AttachSectionStaffRequest extends FormRequest
         $this->merge([
             'target_date' => (is_string($targetDate) && trim($targetDate) === '') ? null : $targetDate,
             'notes' => (is_string($notes) && trim($notes) === '') ? null : $notes,
-            'assignment_phase' => $this->input('assignment_phase') ?: AssignmentPhase::Planned->value,
-            'mobility_type' => $this->input('mobility_type') ?: StaffMobilityType::Flexible->value,
+            'role' => $this->input('role') ?: SectionStaffRole::Member->value,
+            'is_day_of' => $this->boolean('is_day_of'),
+            'is_fixed' => $this->boolean('is_fixed'),
         ]);
     }
 
@@ -44,10 +44,11 @@ class AttachSectionStaffRequest extends FormRequest
                 Rule::exists('edition_sections', 'id')->where('festival_edition_id', $editionId),
             ],
             'staff_id' => ['required', 'integer', 'exists:staff,id'],
-            'assignment_phase' => ['required', 'string', Rule::in(AssignmentPhase::values())],
-            'mobility_type' => ['required', 'string', Rule::in(StaffMobilityType::values())],
+            'role' => ['required', 'string', Rule::in(SectionStaffRole::values())],
             'target_date' => ['nullable', 'date'],
-            'notes' => ['nullable', 'string', 'max:500'],
+            'is_day_of' => ['boolean'],
+            'is_fixed' => ['boolean'],
+            'notes' => ['nullable', 'string', 'max:255'],
         ];
     }
 
@@ -60,9 +61,10 @@ class AttachSectionStaffRequest extends FormRequest
             'festival_edition_id' => '開催回次',
             'edition_section_id' => '担当班',
             'staff_id' => 'スタッフ',
-            'assignment_phase' => '配置段階',
-            'mobility_type' => '流動性区分',
+            'role' => '班内役割',
             'target_date' => '対象日',
+            'is_day_of' => '当日追加区分',
+            'is_fixed' => '専任固定',
             'notes' => '配置メモ',
         ];
     }

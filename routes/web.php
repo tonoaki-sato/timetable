@@ -5,7 +5,6 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\BoothFacilityMasterController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\EditionSectionController;
 use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\EquipmentCsvController;
 use App\Http\Controllers\EquipmentRequirementController;
@@ -33,7 +32,6 @@ use App\Http\Controllers\PresentationController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\SectionAssignmentWorkspaceController;
 use App\Http\Controllers\SectionController;
-use App\Http\Controllers\SectionPrintController;
 use App\Http\Controllers\SectionRequestController;
 use App\Http\Controllers\SiteBaseMapController;
 use App\Http\Controllers\SiteMapBoothPlacementController;
@@ -140,28 +138,22 @@ Route::middleware('auth')->group(function () {
     Route::post('sections/reorder', [SectionController::class, 'reorder'])->name('sections.reorder');
     Route::resource('sections', SectionController::class)->except(['create', 'show', 'edit']);
 
-    // 開催回次別 担当班体制管理 (Edition Sections)
-    Route::prefix('edition-sections')->name('edition-sections.')->group(function () {
-        Route::get('/', [EditionSectionController::class, 'index'])->name('index');
-        Route::get('/print', [SectionPrintController::class, 'print'])->name('print');
-        Route::post('/', [EditionSectionController::class, 'store'])->name('store');
-        Route::post('/bulk-store', [EditionSectionController::class, 'bulkStore'])->name('bulk-store');
-        Route::post('/copy-from', [EditionSectionController::class, 'copyFrom'])->name('copy-from');
-        Route::put('/{editionSection}', [EditionSectionController::class, 'update'])->name('update');
-        Route::delete('/{editionSection}', [EditionSectionController::class, 'destroy'])->name('destroy');
-    });
-
-    // 人員割り当て統合ワークスペース（タスクグループ年次担当・計画/当日班所属・空き時間・応援派遣）
+    // 人員配置 統合ワークスペース（編成・計画配置 / 当日受付・飛び込み / 空き時間・応援派遣）
     Route::prefix('assignments')->name('assignments.')->group(function () {
         Route::get('/', [SectionAssignmentWorkspaceController::class, 'index'])->name('index');
+        Route::post('/sections', [SectionAssignmentWorkspaceController::class, 'storeSection'])->name('sections.store');
+        Route::post('/sections/bulk-store', [SectionAssignmentWorkspaceController::class, 'bulkStoreSections'])->name('sections.bulk-store');
+        Route::post('/sections/copy-from', [SectionAssignmentWorkspaceController::class, 'copySectionsFrom'])->name('sections.copy-from');
+        Route::put('/sections/{editionSection}', [SectionAssignmentWorkspaceController::class, 'updateSection'])->name('sections.update');
+        Route::delete('/sections/{editionSection}', [SectionAssignmentWorkspaceController::class, 'destroySection'])->name('sections.destroy');
         Route::post('/section-staff', [SectionAssignmentWorkspaceController::class, 'attachSectionStaff'])->name('section-staff.store');
         Route::patch('/section-staff/{editionSectionStaff}', [SectionAssignmentWorkspaceController::class, 'updateSectionStaff'])->name('section-staff.update');
         Route::delete('/section-staff/{editionSectionStaff}', [SectionAssignmentWorkspaceController::class, 'detachSectionStaff'])->name('section-staff.destroy');
-        Route::post('/task-group-staff', [SectionAssignmentWorkspaceController::class, 'storeTaskGroupStaff'])->name('task-group-staff.store');
-        Route::delete('/task-group-staff/{editionTaskGroupStaff}', [SectionAssignmentWorkspaceController::class, 'destroyTaskGroupStaff'])->name('task-group-staff.destroy');
-        Route::post('/task-group-staff/copy-from', [SectionAssignmentWorkspaceController::class, 'copyTaskGroupStaff'])->name('task-group-staff.copy-from');
+        Route::post('/checkins', [SectionAssignmentWorkspaceController::class, 'upsertCheckin'])->name('checkins.upsert');
+        Route::post('/walk-in', [SectionAssignmentWorkspaceController::class, 'storeWalkIn'])->name('walk-in.store');
         Route::post('/dispatches', [SectionAssignmentWorkspaceController::class, 'storeDispatch'])->name('dispatches.store');
         Route::patch('/dispatches/{dispatch}/return', [SectionAssignmentWorkspaceController::class, 'returnDispatch'])->name('dispatches.return');
+        Route::get('/sections-pdf', [SectionAssignmentWorkspaceController::class, 'printSections'])->name('sections-pdf');
         Route::get('/print', [SectionAssignmentWorkspaceController::class, 'printAssignments'])->name('print');
         Route::get('/roll-call-pdf', [SectionAssignmentWorkspaceController::class, 'printRollCall'])->name('roll-call-pdf');
         Route::get('/edition-sections/{editionSection}/roll-call-pdf', [SectionAssignmentWorkspaceController::class, 'printSectionRollCall'])->name('section-roll-call-pdf');

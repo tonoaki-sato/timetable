@@ -140,10 +140,7 @@ class StaffRepository implements StaffRepositoryInterface
     public function getActiveLeaderCount(): int
     {
         return Staff::where('is_active', true)
-            ->where(function ($q): void {
-                $q->whereHas('editionSectionAssignments')
-                    ->orWhereHas('ledEditionSections');
-            })
+            ->whereHas('editionSectionAssignments')
             ->distinct()
             ->count('id');
     }
@@ -224,7 +221,6 @@ class StaffRepository implements StaffRepositoryInterface
             'festivalEdition',
             'section.parentSection',
             'section.childSections',
-            'leadStaff',
             'staffAssignments.staff',
         ];
 
@@ -241,14 +237,8 @@ class StaffRepository implements StaffRepositoryInterface
                         },
                     ]);
             },
-            'editionTaskGroupAssignments' => function ($query) use ($today): void {
-                $query->whereHas('festivalEdition.timetables', function ($tq) use ($today): void {
-                    $tq->whereDate('target_date', '>=', $today);
-                })
-                    ->with([
-                        'festivalEdition',
-                        'taskGroup.section',
-                    ]);
+            'dayCheckins' => function ($query) use ($today): void {
+                $query->whereDate('target_date', '>=', $today);
             },
             'sectionDispatches' => function ($query) use ($today): void {
                 $query->whereDate('target_date', '>=', $today)
@@ -257,17 +247,14 @@ class StaffRepository implements StaffRepositoryInterface
                         'festivalEdition',
                         'sourceSection',
                         'targetSection.parentSection',
-                        'targetTaskGroup',
                     ]);
             },
         ]);
 
-        return $staff->ledEditionSections()
-            ->whereHas('festivalEdition.timetables', function ($query) use ($today): void {
-                $query->whereDate('target_date', '>=', $today);
-            })
-            ->with($sectionRelations)
-            ->get()
+        return $staff->editionSectionAssignments
+            ->filter(static fn ($assignment): bool => $assignment->isLeader() && $assignment->editionSection !== null)
+            ->map(static fn ($assignment) => $assignment->editionSection)
+            ->unique('id')
             ->sortBy(static fn ($el): array => [$el->display_order, (int) $el->section_id])
             ->values();
     }

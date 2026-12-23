@@ -91,8 +91,8 @@ class TimetableOverviewService
             ? EditionSectionService::orderIntoTree($this->editionSectionRepository->getForEdition($timetable->festivalEdition))
             : collect();
         $sectionsCount = $sections->count();
-        $leadConfiguredCount = $sections->filter(fn ($l): bool => $l->lead_staff_id !== null)->count();
-        $memberStaffCount = (int) $sections->sum(fn ($l): int => $l->staffAssignmentsForDate($timetable->target_date)->count());
+        $leadConfiguredCount = $sections->filter(static fn ($l): bool => $l->hasLead())->count();
+        $memberStaffCount = (int) $sections->sum(static fn ($l): int => $l->memberAssignments($timetable->target_date)->count());
         $activeDispatchesCount = $timetable->target_date !== null
             ? $this->dispatchRepository->countActiveForDate($timetable->target_date)
             : 0;

@@ -3,7 +3,6 @@
 namespace App\Actions\Timetable;
 
 use App\Models\EditionSection;
-use App\Models\EditionSectionStaff;
 use App\Models\FestivalEdition;
 use App\Repositories\Contracts\EditionSectionRepositoryInterface;
 use App\Repositories\Contracts\SectionDispatchRepositoryInterface;
@@ -77,15 +76,13 @@ class DownloadTimetableAssignmentsPdfAction
                 $orderLabel = (string) $parentSeq;
             }
 
-            if ($editionSection->lead_staff_id !== null) {
-                $uniqueStaffIds[(int) $editionSection->lead_staff_id] = true;
+            $leaderNames = $editionSection->leaderNamesLabel($targetDate);
+            foreach ($editionSection->leaders($targetDate) as $leader) {
+                $uniqueStaffIds[(int) $leader->id] = true;
             }
 
-            $dayAssignments = $editionSection->staffAssignmentsForDate($targetDate)
-                ->reject(static fn (EditionSectionStaff $assignment): bool => $editionSection->lead_staff_id !== null && (int) $assignment->staff_id === (int) $editionSection->lead_staff_id)
-                ->values();
-
-            foreach ($dayAssignments as $assignment) {
+            $memberAssignments = $editionSection->memberAssignments($targetDate)->values();
+            foreach ($memberAssignments as $assignment) {
                 $uniqueStaffIds[(int) $assignment->staff_id] = true;
             }
 
@@ -93,7 +90,8 @@ class DownloadTimetableAssignmentsPdfAction
                 'order_label' => $orderLabel,
                 'is_child' => $isChild,
                 'section' => $editionSection,
-                'member_assignments' => $dayAssignments,
+                'leader_names' => $leaderNames,
+                'member_assignments' => $memberAssignments,
                 'incoming_dispatches' => $incomingByTarget->get($editionSection->section_id, collect()),
                 'outgoing_dispatches' => $outgoingBySource->get($editionSection->section_id, collect()),
             ];

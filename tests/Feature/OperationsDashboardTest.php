@@ -6,6 +6,7 @@ use App\DTOs\WorkspaceContextDTO;
 use App\Enums\BoothFacilityCategory;
 use App\Enums\Goza\FestivalEditionStatus;
 use App\Enums\Goza\GozaApplicationStatus;
+use App\Enums\SectionStaffRole;
 use App\Enums\WorkspaceMode;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
@@ -57,7 +58,6 @@ class OperationsDashboardTest extends TestCase
         EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
             'section_id' => $masterSection->id,
-            'lead_staff_id' => null,
         ]);
         $group = TaskGroup::factory()->create(['section_id' => $masterSection->id]);
         Task::factory()->create([
@@ -118,7 +118,10 @@ class OperationsDashboardTest extends TestCase
         $section = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
             'section_id' => $masterSection->id,
-            'lead_staff_id' => $staff->id,
+        ]);
+        $section->staffAssignments()->create([
+            'staff_id' => $staff->id,
+            'role' => SectionStaffRole::Leader->value,
         ]);
 
         $group = TaskGroup::factory()->create(['section_id' => $masterSection->id]);
@@ -298,12 +301,14 @@ class OperationsDashboardTest extends TestCase
         $fullDayEl = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
             'section_id' => $fullDayMaster->id,
-            'lead_staff_id' => $lead->id,
+        ]);
+        $fullDayEl->staffAssignments()->create([
+            'staff_id' => $lead->id,
+            'role' => SectionStaffRole::Leader->value,
         ]);
         EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
             'section_id' => $timeSlotMaster->id,
-            'lead_staff_id' => null,
         ]);
 
         /** @var ReadinessChecklistService $service */
@@ -323,7 +328,7 @@ class OperationsDashboardTest extends TestCase
         $this->assertSame('ok', $sectionsItemOk->status);
 
         // 終日担当の班長を外すと warning 判定になること
-        $fullDayEl->update(['lead_staff_id' => null]);
+        $fullDayEl->staffAssignments()->delete();
         $resultWarn = $service->evaluate($context);
         $sectionsItemWarn = collect($resultWarn['items'])->firstWhere('key', 'sections');
         $this->assertSame('warning', $sectionsItemWarn->status);
@@ -363,10 +368,13 @@ class OperationsDashboardTest extends TestCase
         ]);
         $lead = Staff::factory()->create();
         $masterSection = Section::factory()->fullDay()->create(['name' => '運営班']);
-        EditionSection::factory()->create([
+        $editionSection = EditionSection::factory()->create([
             'festival_edition_id' => $edition2026->id,
             'section_id' => $masterSection->id,
-            'lead_staff_id' => $lead->id,
+        ]);
+        $editionSection->staffAssignments()->create([
+            'staff_id' => $lead->id,
+            'role' => 'leader',
         ]);
         $group1 = TaskGroup::factory()->create(['section_id' => $masterSection->id]);
         Task::factory()->create([

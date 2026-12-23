@@ -62,9 +62,9 @@ class NowTasksCard extends Component
 
         $icon = $section->icon ? "{$section->icon} " : '';
         $name = $section->name;
-        $leadName = $el?->leadStaff?->name;
+        $leadName = $el?->leaderNamesLabel() ?? '';
 
-        if ($leadName !== null && $leadName !== '') {
+        if ($leadName !== '') {
             return "{$icon}{$name} ({$leadName})";
         }
 

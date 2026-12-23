@@ -48,7 +48,7 @@ class NowTasksService
         if ($timetable?->festival_edition_id !== null) {
             $editionSections = EditionSection::query()
                 ->where('festival_edition_id', $timetable->festival_edition_id)
-                ->with(['section', 'leadStaff'])
+                ->with(['section', 'staffAssignments.staff'])
                 ->get();
             foreach ($editionSections as $el) {
                 $sectionLeadMap[(int) $el->section_id] = $el;

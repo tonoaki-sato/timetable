@@ -2,7 +2,6 @@
 
 namespace App\Actions\Section;
 
-use App\Enums\AssignmentPhase;
 use App\Models\FestivalEdition;
 use App\Repositories\Contracts\EditionSectionRepositoryInterface;
 use DomainException;
@@ -15,8 +14,8 @@ class CopyEditionSectionsAction
     ) {}
 
     /**
-     * 過去の開催回次から担当班体制（および任意で班長・回次共通の計画配置メンバー）をコピーする
-     * 当日配置（day_of）および特定日配置（target_date IS NOT NULL）はコピー対象外とする
+     * 過去の開催回次から担当班体制（集合場所・メモ、および任意で班長・回次共通の計画配置メンバー）をコピーする
+     * 当日追加配置（is_day_of = true）および特定日配置（target_date IS NOT NULL）はコピー対象外とする
      *
      * @return array{copied_count: int, skipped_count: int}
      */
@@ -45,25 +44,22 @@ class CopyEditionSectionsAction
 
                 $newSection = $this->editionSectionRepository->create($target, [
                     'section_id' => $sourceSection->section_id,
-                    'lead_staff_id' => $copyStaff ? $sourceSection->lead_staff_id : null,
+                    'meeting_point' => $sourceSection->meeting_point,
                     'notes' => $sourceSection->notes,
                 ]);
 
                 if ($copyStaff) {
                     $plannedCommonAssignments = $sourceSection->staffAssignments
-                        ->filter(static fn ($a): bool => $a->assignment_phase_enum === AssignmentPhase::Planned && $a->target_date === null);
+                        ->filter(static fn ($a): bool => ! $a->is_day_of && $a->target_date === null);
 
                     foreach ($plannedCommonAssignments as $assignment) {
-                        if ($newSection->lead_staff_id !== null && (int) $assignment->staff_id === (int) $newSection->lead_staff_id) {
-                            continue;
-                        }
-
                         $this->editionSectionRepository->createStaffAssignment([
                             'edition_section_id' => $newSection->id,
                             'staff_id' => (int) $assignment->staff_id,
-                            'assignment_phase' => AssignmentPhase::Planned->value,
-                            'mobility_type' => $assignment->mobility_type,
+                            'role' => $assignment->role,
                             'target_date' => null,
+                            'is_day_of' => false,
+                            'is_fixed' => $sourceSection->isHeadquarters() ? false : (bool) $assignment->is_fixed,
                             'notes' => $assignment->notes,
                         ]);
                     }

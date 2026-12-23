@@ -7,19 +7,20 @@ use App\DTOs\StaffAvailability\StaffBusyIntervalDTO;
 use App\DTOs\StaffAvailability\StaffConflictDTO;
 use App\DTOs\StaffAvailability\StaffFreeIntervalDTO;
 use App\DTOs\StaffAvailability\StaffTimelineRowDTO;
+use App\Enums\StaffAttendanceStatus;
 use App\Enums\StaffAvailabilityStatus;
 use App\Enums\TaskType;
+use App\Models\EditionSection;
 use App\Models\EditionSectionStaff;
-use App\Models\EditionTaskGroupStaff;
 use App\Models\FestivalEdition;
 use App\Models\SectionDispatch;
 use App\Models\Staff;
+use App\Models\StaffDayCheckin;
 use App\Models\Task;
 use App\Models\Timetable;
 use App\Repositories\Contracts\EditionSectionRepositoryInterface;
-use App\Repositories\Contracts\EditionTaskGroupStaffRepositoryInterface;
 use App\Repositories\Contracts\SectionDispatchRepositoryInterface;
-use App\Repositories\Contracts\StaffRepositoryInterface;
+use App\Repositories\Contracts\StaffDayCheckinRepositoryInterface;
 use App\Repositories\Contracts\TaskRepositoryInterface;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -28,14 +29,14 @@ class StaffAvailabilityService
 {
     public function __construct(
         protected EditionSectionRepositoryInterface $editionSectionRepository,
-        protected EditionTaskGroupStaffRepositoryInterface $taskGroupStaffRepository,
+        protected StaffDayCheckinRepositoryInterface $checkinRepository,
         protected TaskRepositoryInterface $taskRepository,
         protected SectionDispatchRepositoryInterface $dispatchRepository,
-        protected StaffRepositoryInterface $staffRepository,
     ) {}
 
     /**
-     * 指定開催回次・対象日における全スタッフの稼働・空き時間・兼務競合・応援候補レポートを構築
+     * 指定開催回次・対象日における全配置スタッフの稼働・空き時間・兼務競合・応援候補レポートを構築
+     * 拘束時間帯は所属班（edition_section_staff）→ task_groups.section_id → tasks の1本道から算出する
      *
      * @return array{
      *   windowStartHi: string,
@@ -60,9 +61,9 @@ class StaffAvailabilityService
         ?string $filterFromHi = null,
         ?string $filterToHi = null,
         ?Collection $editionSections = null,
-        ?Collection $tgAssignments = null,
         ?Collection $dayTasks = null,
         ?Collection $activeDispatches = null,
+        ?Collection $checkinsByStaffId = null,
     ): array {
         $date = ($targetDate instanceof Carbon ? $targetDate->copy() : Carbon::parse($targetDate))->startOfDay();
         $dateStr = $date->toDateString();
@@ -85,26 +86,29 @@ class StaffAvailabilityService
         $editionSections = $editionSections ?? EditionSectionService::orderIntoTree(
             $this->editionSectionRepository->getForEdition($edition)
         );
-        $tgAssignments = $tgAssignments ?? $this->taskGroupStaffRepository->getForEdition($edition, $dateStr);
         $dayTasks = $dayTasks ?? $this->taskRepository->getOverlappingDate($dateStr);
         $activeDispatches = $activeDispatches ?? $this->dispatchRepository->getActiveForDate($dateStr);
         $activeDispatchByStaffId = $activeDispatches->keyBy('staff_id');
+        $checkinsByStaffId = $checkinsByStaffId ?? $this->checkinRepository
+            ->getForEditionAndDate($edition, $dateStr)
+            ->keyBy('staff_id');
 
-        $tasksByGroupId = $dayTasks->groupBy('task_group_id');
-        $tgAssignmentsByStaffId = $tgAssignments->groupBy('staff_id');
+        // 担当班IDごとの当日タスク一覧
+        $tasksBySectionId = [];
+        foreach ($dayTasks as $task) {
+            $sectionId = $task->taskGroup?->section_id;
+            if ($sectionId === null) {
+                continue;
+            }
+            $tasksBySectionId[(int) $sectionId][] = $task;
+        }
 
-        // スタッフIDごとの所属情報（班長 + 対象日有効メンバー配置）
+        // スタッフIDごとの所属情報（班長・メンバー統一）
         $staffMap = [];
-        $ledSectionsByStaffId = [];
         $sectionAssignmentsByStaffId = [];
 
+        /** @var EditionSection $editionSection */
         foreach ($editionSections as $editionSection) {
-            if ($editionSection->leadStaff !== null) {
-                $sid = (int) $editionSection->leadStaff->id;
-                $staffMap[$sid] = $editionSection->leadStaff;
-                $ledSectionsByStaffId[$sid][] = $editionSection;
-            }
-
             foreach ($editionSection->staffAssignmentsForDate($dateStr) as $assignment) {
                 if ($assignment->staff === null) {
                     continue;
@@ -116,15 +120,6 @@ class StaffAvailabilityService
             }
         }
 
-        // 班未所属でもタスクグループ担当を持つスタッフを含める
-        foreach ($tgAssignments as $tga) {
-            if ($tga->staff === null) {
-                continue;
-            }
-            $sid = (int) $tga->staff_id;
-            $staffMap[$sid] = $tga->staff;
-        }
-
         $timelineRows = [];
         $conflictCount = 0;
         $hqStandbyCandidates = [];
@@ -132,41 +127,30 @@ class StaffAvailabilityService
 
         foreach ($staffMap as $staffId => $staff) {
             /** @var Staff $staff */
-            $ledSections = $ledSectionsByStaffId[$staffId] ?? [];
+            /** @var array<int, EditionSectionStaff> $sectionAssignments */
             $sectionAssignments = $sectionAssignmentsByStaffId[$staffId] ?? [];
-            $staffTgAssignments = ($tgAssignmentsByStaffId->get($staffId) ?? collect())->values()->all();
+            /** @var StaffDayCheckin|null $checkin */
+            $checkin = $checkinsByStaffId->get($staffId);
+            $attendanceStatus = $checkin?->attendance_status_enum ?? StaffAttendanceStatus::Unconfirmed;
 
-            $isLeader = $ledSections !== [];
+            $isLeader = false;
             $isHeadquarters = false;
             $isFixed = false;
             $hasDayOfAssignment = false;
             $affiliations = [];
 
-            foreach ($ledSections as $el) {
-                if ($el->isHeadquarters()) {
-                    $isHeadquarters = true;
-                }
-                $affiliations[] = [
-                    'section_id' => (int) $el->section_id,
-                    'section_name' => $el->name,
-                    'section_icon' => $el->presenter()->iconLabel(),
-                    'is_lead' => true,
-                    'is_hq' => $el->isHeadquarters(),
-                    'mobility_label' => $el->leadRoleLabel(),
-                    'phase_label' => '計画',
-                ];
-            }
-
             foreach ($sectionAssignments as $la) {
-                /** @var EditionSectionStaff $la */
                 $el = $la->editionSection;
                 if ($el === null) {
                     continue;
                 }
+                if ($la->isLeader()) {
+                    $isLeader = true;
+                }
                 if ($el->isHeadquarters()) {
                     $isHeadquarters = true;
                 }
-                if ($la->isFixed() && ! $el->isHeadquarters()) {
+                if (! $el->isHeadquarters() && $la->isFixed()) {
                     $isFixed = true;
                 }
                 if ($la->isDayOf()) {
@@ -176,16 +160,17 @@ class StaffAvailabilityService
                     'section_id' => (int) $el->section_id,
                     'section_name' => $el->name,
                     'section_icon' => $el->presenter()->iconLabel(),
-                    'is_lead' => false,
+                    'is_lead' => $la->isLeader(),
                     'is_hq' => $el->isHeadquarters(),
-                    'mobility_label' => $el->isHeadquarters() ? '流動' : $la->mobility_type_enum->shortLabel(),
-                    'phase_label' => $la->assignment_phase_enum->shortLabel(),
+                    'role_label' => $la->isLeader() ? $el->leadRoleLabel() : 'メンバー',
+                    'mobility_label' => $el->isHeadquarters() ? '流動' : ($la->isFixed() ? '固定' : '流動'),
+                    'is_day_of' => $la->isDayOf(),
                 ];
             }
 
             $busyIntervals = $this->buildBusyIntervals(
-                $staffTgAssignments,
-                $tasksByGroupId,
+                $sectionAssignments,
+                $tasksBySectionId,
                 $date,
                 $windowStartMinutes,
                 $windowEndMinutes,
@@ -208,7 +193,6 @@ class StaffAvailabilityService
             /** @var SectionDispatch|null $activeDispatch */
             $activeDispatch = $activeDispatchByStaffId->get($staffId);
 
-            // 現在時刻でのステータス判定と次タスク算出
             [$currentStatus, $nextTaskStartHi, $minutesUntilNextTask, $nextTaskLabel] = $this->evaluateStatus(
                 busyIntervals: $busyIntervals,
                 activeDispatch: $activeDispatch,
@@ -227,7 +211,6 @@ class StaffAvailabilityService
                 isHeadquarters: $isHeadquarters,
                 isFixed: $isFixed,
                 hasDayOfAssignment: $hasDayOfAssignment,
-                taskGroupAssignments: $staffTgAssignments,
                 busyIntervals: $busyIntervals,
                 freeIntervals: $freeIntervals,
                 conflicts: $conflicts,
@@ -237,10 +220,15 @@ class StaffAvailabilityService
                 minutesUntilNextTask: $minutesUntilNextTask,
                 totalBusyMinutes: $totalBusyMinutes,
                 totalFreeMinutes: $totalFreeMinutes,
+                attendanceStatus: $attendanceStatus,
             );
             $timelineRows[] = $row;
 
-            // 当日応援候補の抽出（本部待機 = 第1候補、空き時間のある他班流動可メンバー = 第2候補）
+            // 欠席（absent）スタッフは応援派遣候補から自動除外する
+            if ($attendanceStatus->isAbsent()) {
+                continue;
+            }
+
             if ($currentStatus === StaffAvailabilityStatus::HqStandby) {
                 $hqAssignment = $this->pickSourceAssignment($sectionAssignments, preferHq: true);
                 if ($hqAssignment?->editionSection !== null) {
@@ -254,7 +242,8 @@ class StaffAvailabilityService
                         freeUntilHi: $nextTaskStartHi,
                         minutesUntilNextTask: $minutesUntilNextTask,
                         nextTaskLabel: $nextTaskLabel,
-                        assignmentPhaseLabel: $hqAssignment->assignment_phase_enum->shortLabel(),
+                        isDayOf: $hqAssignment->isDayOf(),
+                        attendanceStatus: $attendanceStatus,
                     );
                 }
             } elseif ($currentStatus === StaffAvailabilityStatus::Available) {
@@ -270,13 +259,13 @@ class StaffAvailabilityService
                         freeUntilHi: $nextTaskStartHi,
                         minutesUntilNextTask: $minutesUntilNextTask,
                         nextTaskLabel: $nextTaskLabel,
-                        assignmentPhaseLabel: $flexAssignment->assignment_phase_enum->shortLabel(),
+                        isDayOf: $flexAssignment->isDayOf(),
+                        attendanceStatus: $attendanceStatus,
                     );
                 }
             }
         }
 
-        // 応援候補を空き時間の長い順（次タスクなしを最優先）にソート
         $sortCandidate = static function (DispatchCandidateDTO $a, DispatchCandidateDTO $b): int {
             $aVal = $a->minutesUntilNextTask ?? PHP_INT_MAX;
             $bVal = $b->minutesUntilNextTask ?? PHP_INT_MAX;
@@ -290,7 +279,6 @@ class StaffAvailabilityService
         usort($availableOtherSectionCandidates, $sortCandidate);
         $dispatchCandidates = array_merge($hqStandbyCandidates, $availableOtherSectionCandidates);
 
-        // タイムライン表示順: 本部待機 → 空き時間あり → 定常/スポット稼働中 → 応援派遣中 → 固定/班長
         $statusPriority = static fn (StaffAvailabilityStatus $status): int => match ($status) {
             StaffAvailabilityStatus::HqStandby => 0,
             StaffAvailabilityStatus::Available => 1,
@@ -309,7 +297,6 @@ class StaffAvailabilityService
             return strcmp($a->staff->name, $b->staff->name);
         });
 
-        // 指定時間帯が空いているスタッフの絞り込み（任意）
         $filteredTimelineRows = $timelineRows;
         $cleanFrom = $this->normalizeOptionalHi($filterFromHi);
         $cleanTo = $this->normalizeOptionalHi($filterToHi);
@@ -320,7 +307,9 @@ class StaffAvailabilityService
                 $filteredTimelineRows = array_values(array_filter(
                     $timelineRows,
                     static function (StaffTimelineRowDTO $row) use ($fromMin, $toMin): bool {
-                        if ($row->activeDispatch !== null || $row->currentStatus === StaffAvailabilityStatus::Pinned) {
+                        if ($row->attendanceStatus->isAbsent()
+                            || $row->activeDispatch !== null
+                            || $row->currentStatus === StaffAvailabilityStatus::Pinned) {
                             return false;
                         }
                         foreach ($row->busyIntervals as $busy) {
@@ -352,7 +341,7 @@ class StaffAvailabilityService
     }
 
     /**
-     * 指定スタッフが特定時刻に担当タスクグループで稼働中か検証（応援派遣時のガード用）
+     * 指定スタッフが特定時刻に所属班のタスクで稼働中か検証（応援派遣時のガード用）
      */
     public function findActiveTaskForStaffAt(
         FestivalEdition $edition,
@@ -361,18 +350,29 @@ class StaffAvailabilityService
         ?Carbon $at = null,
     ): ?Task {
         $date = ($targetDate instanceof Carbon ? $targetDate->copy() : Carbon::parse($targetDate))->startOfDay();
-        $tgAssignments = $this->taskGroupStaffRepository->getForEditionAndStaff((int) $edition->id, $staffId, $date);
-        if ($tgAssignments->isEmpty()) {
+        $dateStr = $date->toDateString();
+
+        $editionSections = $this->editionSectionRepository->getForEdition($edition);
+        $assignedSectionIds = [];
+        foreach ($editionSections as $editionSection) {
+            $hasStaff = $editionSection->staffAssignmentsForDate($dateStr)
+                ->contains(static fn (EditionSectionStaff $a): bool => (int) $a->staff_id === $staffId);
+            if ($hasStaff) {
+                $assignedSectionIds[(int) $editionSection->section_id] = true;
+            }
+        }
+
+        if ($assignedSectionIds === []) {
             return null;
         }
 
-        $groupIds = $tgAssignments->pluck('task_group_id')->map(static fn ($id): int => (int) $id)->unique()->all();
         $checkTime = $at ?? Carbon::now('Asia/Tokyo');
         $ref = $date->copy()->setTime($checkTime->hour, $checkTime->minute, 0);
 
-        $tasks = $this->taskRepository->getOverlappingDate($date->toDateString());
+        $tasks = $this->taskRepository->getOverlappingDate($dateStr);
         foreach ($tasks as $task) {
-            if (! in_array((int) $task->task_group_id, $groupIds, true)) {
+            $sectionId = $task->taskGroup?->section_id;
+            if ($sectionId === null || ! isset($assignedSectionIds[(int) $sectionId])) {
                 continue;
             }
             if (! $task->start_at || ! $task->end_at) {
@@ -387,80 +387,15 @@ class StaffAvailabilityService
     }
 
     /**
-     * 新規タスクグループ担当割当時の時間帯重複チェック
+     * 所属班に紐づく当日タスクから拘束時間帯DTO配列を構築
      *
-     * @return array<int, StaffConflictDTO>
-     */
-    public function detectConflictsForNewAssignment(
-        FestivalEdition $edition,
-        int $staffId,
-        int $newTaskGroupId,
-        ?string $targetDate = null,
-    ): array {
-        $checkDate = $targetDate;
-        if ($checkDate === null) {
-            $edition->loadMissing('timetables');
-            $checkDate = $edition->timetables->first()?->target_date?->toDateString();
-        }
-        if ($checkDate === null) {
-            return [];
-        }
-
-        $date = Carbon::parse($checkDate)->startOfDay();
-        $dayTasks = $this->taskRepository->getOverlappingDate($date->toDateString());
-        $tasksByGroupId = $dayTasks->groupBy('task_group_id');
-
-        $existingAssignments = $this->taskGroupStaffRepository->getForEditionAndStaff((int) $edition->id, $staffId, $date);
-        $intervals = $this->buildBusyIntervals(
-            $existingAssignments->all(),
-            $tasksByGroupId,
-            $date,
-            0,
-            24 * 60,
-            24 * 60
-        );
-
-        $newGroupTasks = $tasksByGroupId->get($newTaskGroupId) ?? collect();
-        foreach ($newGroupTasks as $task) {
-            /** @var Task $task */
-            $clipped = $task->clippedRangeCarbonForDate($date);
-            $startMin = $clipped['start']->hour * 60 + $clipped['start']->minute;
-            $endMin = $clipped['end']->toDateString() > $date->toDateString()
-                ? 24 * 60
-                : ($clipped['end']->hour * 60 + $clipped['end']->minute);
-            if ($endMin <= $startMin) {
-                continue;
-            }
-            $intervals[] = new StaffBusyIntervalDTO(
-                taskId: (int) $task->id,
-                taskGroupId: $newTaskGroupId,
-                taskGroupName: $task->taskGroup?->name ?? 'タスクグループ',
-                taskGroupIcon: $task->taskGroup?->presenter()->iconLabel() ?? '📋',
-                taskTitle: $task->title,
-                taskType: (string) $task->task_type,
-                startHi: $this->minutesToHi($startMin),
-                endHi: $this->minutesToHi($endMin),
-                startMinutes: $startMin,
-                endMinutes: $endMin,
-                startPct: 0.0,
-                widthPct: 0.0,
-                isRoutine: $task->isRoutine(),
-                isSpot: $task->isSpot(),
-                roleLabel: '新規担当',
-            );
-        }
-
-        return $this->detectConflicts($intervals);
-    }
-
-    /**
-     * @param  array<int, EditionTaskGroupStaff>  $staffTgAssignments
-     * @param  Collection<int, Collection<int, Task>>  $tasksByGroupId
+     * @param  array<int, EditionSectionStaff>  $sectionAssignments
+     * @param  array<int, array<int, Task>>  $tasksBySectionId
      * @return array<int, StaffBusyIntervalDTO>
      */
     protected function buildBusyIntervals(
-        array $staffTgAssignments,
-        Collection $tasksByGroupId,
+        array $sectionAssignments,
+        array $tasksBySectionId,
         Carbon $date,
         int $windowStartMinutes,
         int $windowEndMinutes,
@@ -469,13 +404,16 @@ class StaffAvailabilityService
         $intervals = [];
         $seenTaskIds = [];
 
-        foreach ($staffTgAssignments as $assignment) {
-            $groupId = (int) $assignment->task_group_id;
-            $group = $assignment->taskGroup;
-            $groupTasks = $tasksByGroupId->get($groupId) ?? collect();
+        foreach ($sectionAssignments as $assignment) {
+            $editionSection = $assignment->editionSection;
+            if ($editionSection === null) {
+                continue;
+            }
+            $sectionId = (int) $editionSection->section_id;
+            $sectionTasks = $tasksBySectionId[$sectionId] ?? [];
+            $roleLabel = $assignment->isLeader() ? $editionSection->leadRoleLabel() : 'メンバー';
 
-            foreach ($groupTasks as $task) {
-                /** @var Task $task */
+            foreach ($sectionTasks as $task) {
                 if (isset($seenTaskIds[$task->id])) {
                     continue;
                 }
@@ -498,9 +436,9 @@ class StaffAvailabilityService
 
                 $intervals[] = new StaffBusyIntervalDTO(
                     taskId: (int) $task->id,
-                    taskGroupId: $groupId,
-                    taskGroupName: $group?->name ?? 'タスクグループ',
-                    taskGroupIcon: $group?->presenter()->iconLabel() ?? '📋',
+                    taskGroupId: (int) $task->task_group_id,
+                    taskGroupName: $task->taskGroup?->name ?? $editionSection->name,
+                    taskGroupIcon: $task->taskGroup?->presenter()->iconLabel() ?? $editionSection->presenter()->iconLabel(),
                     taskTitle: $task->title,
                     taskType: (string) $task->task_type,
                     startHi: $this->minutesToHi($rawStart),
@@ -511,7 +449,7 @@ class StaffAvailabilityService
                     widthPct: max(1.0, $widthPct),
                     isRoutine: $task->isRoutine(),
                     isSpot: $task->isSpot(),
-                    roleLabel: $assignment->role_enum->shortLabel(),
+                    roleLabel: $roleLabel,
                 );
             }
         }
@@ -674,6 +612,9 @@ class StaffAvailabilityService
     protected function hasFlexibleMembership(array $sectionAssignments): bool
     {
         foreach ($sectionAssignments as $la) {
+            if ($la->isLeader()) {
+                continue;
+            }
             if ($la->editionSection?->isHeadquarters() || $la->isFlexible()) {
                 return true;
             }
@@ -688,7 +629,7 @@ class StaffAvailabilityService
     protected function pickSourceAssignment(array $sectionAssignments, bool $preferHq): ?EditionSectionStaff
     {
         foreach ($sectionAssignments as $la) {
-            if ($la->editionSection === null) {
+            if ($la->editionSection === null || $la->isLeader()) {
                 continue;
             }
             if ($preferHq && $la->editionSection->isHeadquarters()) {
@@ -699,7 +640,13 @@ class StaffAvailabilityService
             }
         }
 
-        return $sectionAssignments[0] ?? null;
+        foreach ($sectionAssignments as $la) {
+            if ($la->editionSection !== null && ! $la->isLeader()) {
+                return $la;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -786,7 +733,6 @@ class StaffAvailabilityService
             return $now->hour * 60 + $now->minute;
         }
 
-        // 未来日/過去日は運行開始時刻から1時間後または開始時刻を参照基準に
         return min($windowEndMinutes - 1, $windowStartMinutes);
     }
 
@@ -801,29 +747,28 @@ class StaffAvailabilityService
 
     protected function normalizeOptionalHi(?string $value): ?string
     {
-        if ($value === null || trim($value) === '') {
+        if ($value === null) {
             return null;
         }
-        $clean = substr(trim($value), 0, 5);
+        $trimmed = trim($value);
+        if (preg_match('/^\d{1,2}:\d{2}/', $trimmed) !== 1) {
+            return null;
+        }
 
-        return preg_match('/^\d{2}:\d{2}$/', $clean) === 1 ? $clean : null;
+        return sprintf('%02d:%02d', (int) substr($trimmed, 0, strpos($trimmed, ':')), (int) substr($trimmed, strpos($trimmed, ':') + 1, 2));
     }
 
     protected function hiToMinutes(string $hi): int
     {
-        [$h, $m] = array_map('intval', explode(':', substr($hi, 0, 5)));
+        [$h, $m] = explode(':', $hi);
 
-        return $h * 60 + $m;
+        return ((int) $h) * 60 + ((int) $m);
     }
 
     protected function minutesToHi(int $minutes): string
     {
-        if ($minutes >= 24 * 60) {
-            return '24:00';
-        }
-        $h = intdiv(max(0, $minutes), 60);
-        $m = max(0, $minutes) % 60;
+        $clamped = max(0, min(24 * 60, $minutes));
 
-        return sprintf('%02d:%02d', $h, $m);
+        return sprintf('%02d:%02d', intdiv($clamped, 60), $clamped % 60);
     }
 }

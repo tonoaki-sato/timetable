@@ -6,6 +6,7 @@ use App\Models\EditionSection;
 use App\Models\SectionDispatch;
 use App\Models\SectionRequest;
 use App\Models\Staff;
+use App\Models\StaffDayCheckin;
 use App\Models\Task;
 use App\Models\Timetable;
 use Illuminate\Support\Collection;
@@ -20,12 +21,12 @@ readonly class MyShiftViewDataDTO
      * @param  Collection<string, Collection<int, Task>>  $groupedTasks
      * @param  Collection<int, MyShiftSectionFilterOptionDTO>  $sectionFilters
      * @param  Collection<int, EditionSection>  $ledSections
-     * @param  array<string, Collection<int, Task>>  $tasksByEditionSectionAndDate
      * @param  array<int, Collection<int, Task>>  $tasksBySectionId
      * @param  array<int, Collection<int, EditionSection>>  $childEditionSectionsByParentSectionId
      * @param  array<int, EditionSection>  $parentEditionSectionBySectionId
      * @param  array<int, Collection<int, SectionDispatch>>  $incomingDispatchesBySectionId
      * @param  array<int, Collection<int, SectionRequest>>  $requestsBySectionId
+     * @param  array<int, StaffDayCheckin>  $memberCheckinsByStaffId
      */
     public function __construct(
         public Staff $staff,
@@ -51,6 +52,8 @@ readonly class MyShiftViewDataDTO
         public array $parentEditionSectionBySectionId = [],
         public array $incomingDispatchesBySectionId = [],
         public array $requestsBySectionId = [],
+        public ?StaffDayCheckin $myCheckin = null,
+        public array $memberCheckinsByStaffId = [],
     ) {}
 
     /**
@@ -85,6 +88,8 @@ readonly class MyShiftViewDataDTO
             'parentEditionSectionBySectionId' => $this->parentEditionSectionBySectionId,
             'incomingDispatchesBySectionId' => $this->incomingDispatchesBySectionId,
             'requestsBySectionId' => $this->requestsBySectionId,
+            'myCheckin' => $this->myCheckin,
+            'memberCheckinsByStaffId' => $this->memberCheckinsByStaffId,
         ];
     }
 }

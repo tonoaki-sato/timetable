@@ -78,7 +78,7 @@
                                 <div>{{ $section->isTimeSlot() ? '時間割班' : '終日班' }}</div>
                             </td>
                             <td>
-                                <div>{{ $section->leadRoleLabel() }}: <strong>{{ $section->leadStaff?->name ?: '未設定' }}</strong></div>
+                                <div>{{ $section->leadRoleLabel() }}: <strong>{{ ($row['leader_names'] ?? '') !== '' ? $row['leader_names'] : '未設定' }}</strong></div>
                             </td>
                             <td>
                                 @forelse($memberAssignments as $assignment)
@@ -109,9 +109,6 @@
                                 @foreach($incomingDispatches as $dispatch)
                                     <span class="staff-chip">
                                         [応援受入] <strong>{{ $dispatch->staff?->name }}</strong>（{{ $dispatch->sourceSection?->name ?? '本部' }}）
-                                        @if($dispatch->targetTaskGroup)
-                                            / {{ $dispatch->targetTaskGroup->name }}
-                                        @endif
                                     </span>
                                 @endforeach
                                 @foreach($outgoingDispatches as $dispatch)

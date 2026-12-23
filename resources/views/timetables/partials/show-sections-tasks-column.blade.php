@@ -11,9 +11,9 @@
                 <span>🏷️</span>
                 <span>担当班体制（{{ $orderedSections->count() }}班・回次共通）</span>
             </h3>
-            <a href="{{ route('edition-sections.index', array_filter(['festival_edition_id' => $timetable->festival_edition_id])) }}"
+            <a href="{{ route('assignments.index', array_filter(['festival_edition_id' => $timetable->festival_edition_id, 'tab' => 'planning'])) }}"
                 class="px-2 py-0.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded text-[11px] font-bold transition flex items-center space-x-0.5">
-                <span>体制を開く</span>
+                <span>人員配置へ</span>
                 <span>→</span>
             </a>
         </div>
@@ -38,10 +38,11 @@
                     </span>
                 </div>
                 <div class="text-[10px] text-slate-600 truncate flex items-center justify-between gap-1">
+                    @php $leaderNames = $section->leaderNamesLabel($timetable->target_date); @endphp
                     <span class="truncate">
                         <span class="text-slate-400">{{ $section->leadRoleLabel() }}:</span>
-                        <strong class="font-medium {{ $section->leadStaff ? 'text-indigo-700' : 'text-slate-400' }}">
-                            {{ $section->leadStaff ? $section->leadStaff->name : '未設定' }}
+                        <strong class="font-medium {{ $leaderNames !== '' ? 'text-indigo-700' : 'text-slate-400' }}">
+                            {{ $leaderNames !== '' ? $leaderNames : '未設定' }}
                         </strong>
                     </span>
                     <span class="text-[9px] font-mono text-slate-400 shrink-0">{{ $section->staffAssignmentsForDate($timetable->target_date)->count() }}名</span>

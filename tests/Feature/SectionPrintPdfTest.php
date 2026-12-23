@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Actions\Section\DownloadSectionsPdfAction;
+use App\Enums\SectionStaffRole;
 use App\Enums\SectionType;
 use App\Models\EditionSection;
 use App\Models\FestivalEdition;
@@ -40,9 +41,6 @@ class SectionPrintPdfTest extends TestCase
         ]);
     }
 
-    /**
-     * オペレーターおよび閲覧専用ユーザーが担当班体制一覧をA4横PDFでダウンロードできること
-     */
     public function test_operator_and_viewer_can_download_sections_pdf(): void
     {
         $edition = FestivalEdition::factory()->create([
@@ -67,13 +65,19 @@ class SectionPrintPdfTest extends TestCase
         $section = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
             'section_id' => $masterSection->id,
-            'lead_staff_id' => $leadStaff->id,
         ]);
-        $section->members()->attach([$fixedStaff->id]);
+        $section->staffAssignments()->create([
+            'staff_id' => $leadStaff->id,
+            'role' => SectionStaffRole::Leader->value,
+        ]);
+        $section->staffAssignments()->create([
+            'staff_id' => $fixedStaff->id,
+            'role' => SectionStaffRole::Member->value,
+        ]);
 
         foreach ([$this->operator, $this->viewer] as $user) {
             $response = $this->actingAs($user)
-                ->get(route('edition-sections.print', ['festival_edition_id' => $edition->id]));
+                ->get(route('assignments.sections-pdf', ['festival_edition_id' => $edition->id]));
 
             $response->assertStatus(200);
             $response->assertHeader('Content-Type', 'application/pdf');
@@ -84,9 +88,6 @@ class SectionPrintPdfTest extends TestCase
         }
     }
 
-    /**
-     * 担当班体制一覧PDFデータ構築およびテンプレート描画に横向き（A4横）・6列階層構成・行高さ統一が反映されること
-     */
     public function test_print_data_and_pdf_template_render_margins_with_assigned_staff_and_uniform_row_height(): void
     {
         $edition = FestivalEdition::factory()->create([
@@ -112,9 +113,15 @@ class SectionPrintPdfTest extends TestCase
         $section1 = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
             'section_id' => $master1->id,
-            'lead_staff_id' => $leadStaff->id,
         ]);
-        $section1->members()->attach([$fixedStaff->id]);
+        $section1->staffAssignments()->create([
+            'staff_id' => $leadStaff->id,
+            'role' => SectionStaffRole::Leader->value,
+        ]);
+        $section1->staffAssignments()->create([
+            'staff_id' => $fixedStaff->id,
+            'role' => SectionStaffRole::Member->value,
+        ]);
 
         $master2 = Section::factory()->timeSlot()->create([
             'name' => 'ステカン',
@@ -126,7 +133,6 @@ class SectionPrintPdfTest extends TestCase
         EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
             'section_id' => $master2->id,
-            'lead_staff_id' => null,
         ]);
 
         /** @var DownloadSectionsPdfAction $action */
@@ -251,29 +257,23 @@ class SectionPrintPdfTest extends TestCase
         $this->assertEqualsWithDelta($rowHeights[0], $rowHeights[1], 0.05);
     }
 
-    /**
-     * 担当班が0件の開催回次でも正常にPDFダウンロードできること
-     */
     public function test_can_download_sections_pdf_when_no_sections_exist(): void
     {
         $edition = FestivalEdition::factory()->create(['name' => '空の開催回次']);
 
         $response = $this->actingAs($this->operator)
-            ->get(route('edition-sections.print', ['festival_edition_id' => $edition->id]));
+            ->get(route('assignments.sections-pdf', ['festival_edition_id' => $edition->id]));
 
         $response->assertStatus(200);
         $response->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $response->getContent());
     }
 
-    /**
-     * 未ログインユーザーおよび停止済みユーザーは担当班体制PDFをダウンロードできないこと
-     */
     public function test_guest_and_inactive_user_cannot_download_sections_pdf(): void
     {
         $edition = FestivalEdition::factory()->create();
 
-        $this->get(route('edition-sections.print', ['festival_edition_id' => $edition->id]))
+        $this->get(route('assignments.sections-pdf', ['festival_edition_id' => $edition->id]))
             ->assertRedirect(route('login'));
 
         $inactiveUser = User::factory()->create([
@@ -282,14 +282,11 @@ class SectionPrintPdfTest extends TestCase
         ]);
 
         $this->actingAs($inactiveUser)
-            ->get(route('edition-sections.print', ['festival_edition_id' => $edition->id]))
+            ->get(route('assignments.sections-pdf', ['festival_edition_id' => $edition->id]))
             ->assertStatus(403);
     }
 
-    /**
-     * 担当班体制一覧画面にPDFダウンロードボタンが表示され、データ登録済み状態でも厳格CSPに準拠していること
-     */
-    public function test_edition_sections_index_displays_pdf_download_button_and_complies_with_strict_csp(): void
+    public function test_assignments_index_displays_pdf_download_button_and_complies_with_strict_csp(): void
     {
         $edition = FestivalEdition::factory()->create(['name' => 'CSP検証用回次']);
         $leadStaff = Staff::factory()->create(['name' => '伊藤 班長']);
@@ -302,16 +299,22 @@ class SectionPrintPdfTest extends TestCase
         $section = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
             'section_id' => $master->id,
-            'lead_staff_id' => $leadStaff->id,
         ]);
-        $section->members()->attach([$fixedStaff->id]);
+        $section->staffAssignments()->create([
+            'staff_id' => $leadStaff->id,
+            'role' => SectionStaffRole::Leader->value,
+        ]);
+        $section->staffAssignments()->create([
+            'staff_id' => $fixedStaff->id,
+            'role' => SectionStaffRole::Member->value,
+        ]);
 
         $response = $this->actingAs($this->operator)
-            ->get(route('edition-sections.index', ['festival_edition_id' => $edition->id]));
+            ->get(route('assignments.index', ['festival_edition_id' => $edition->id]));
 
         $response->assertStatus(200);
-        $response->assertSee(route('edition-sections.print', ['festival_edition_id' => $edition->id]));
-        $response->assertSee('担当班体制PDF');
+        $response->assertSee(route('assignments.sections-pdf', ['festival_edition_id' => $edition->id]));
+        $response->assertSee('体制PDF');
         $response->assertSee('巡回');
         $response->assertSee('伊藤 班長');
 

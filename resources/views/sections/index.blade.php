@@ -3,7 +3,7 @@
     class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 space-y-3.5"
     data-store-url="{{ route('sections.store') }}"
     data-reorder-url="{{ route('sections.reorder') }}"
-    data-edition-sections-url-template="{{ route('edition-sections.index') }}?festival_edition_id=__EDITION_ID__">
+    data-edition-sections-url-template="{{ route('assignments.index') }}?festival_edition_id=__EDITION_ID__&amp;tab=planning">
 
     <!-- ページヘッダー -->
     <x-page-header
@@ -17,9 +17,9 @@
         </x-slot:breadcrumbs>
 
         <x-slot:actions>
-            <x-ui.button variant="header-action" :href="route('edition-sections.index')">
-                <span>🗓️</span>
-                <span>開催回次別の担当班体制へ</span>
+            <x-ui.button variant="header-action" :href="route('assignments.index', ['tab' => 'planning'])">
+                <span>👥</span>
+                <span>人員配置画面へ</span>
             </x-ui.button>
             @can('create', App\Models\Section::class)
                 <x-ui.button variant="header-action" id="btn-open-create-section">

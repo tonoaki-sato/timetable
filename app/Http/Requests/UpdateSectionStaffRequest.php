@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\StaffMobilityType;
+use App\Enums\SectionStaffRole;
 use App\Models\EditionSection;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -21,8 +21,9 @@ class UpdateSectionStaffRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'mobility_type' => ['required', 'string', Rule::in(StaffMobilityType::values())],
-            'notes' => ['nullable', 'string', 'max:500'],
+            'role' => ['sometimes', 'string', Rule::in(SectionStaffRole::values())],
+            'is_fixed' => ['sometimes', 'boolean'],
+            'notes' => ['nullable', 'string', 'max:255'],
         ];
     }
 
@@ -32,7 +33,8 @@ class UpdateSectionStaffRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'mobility_type' => '流動性区分',
+            'role' => '班内役割',
+            'is_fixed' => '専任固定',
             'notes' => '配置メモ',
         ];
     }

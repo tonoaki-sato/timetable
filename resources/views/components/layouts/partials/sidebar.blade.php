@@ -65,15 +65,10 @@
                         <span class="sidebar-label truncate">当日進行表・帳票</span>
                     </div>
                 @endif
-                <a href="{{ route('edition-sections.index', $editionQuery) }}" title="開催回次別 担当班体制"
-                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isSectionsGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                    <span class="text-base shrink-0">🏷️</span>
-                    <span class="sidebar-label truncate">担当班体制</span>
-                </a>
-                <a href="{{ route('assignments.index', $editionQuery) }}" title="班別固定配置・本部応援管理"
+                <a href="{{ route('assignments.index', $editionQuery) }}" title="人員配置（編成・計画配置／当日受付・飛び込み／空き時間・応援派遣）"
                     class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isAssignmentsGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                    <span class="text-base shrink-0">🧑‍🤝‍🧑</span>
-                    <span class="sidebar-label truncate">班別配置・応援</span>
+                    <span class="text-base shrink-0">👥</span>
+                    <span class="sidebar-label truncate">人員配置</span>
                 </a>
                 <a href="{{ route('logistics.index', $editionQuery) }}" title="搬入出管理（ボード／タイムライン／機材・拠点別逆引き）"
                     class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isLogisticsGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">

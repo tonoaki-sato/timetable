@@ -13,6 +13,7 @@ use App\Enums\ScheduleStatus;
 use App\Enums\SectionDispatchStatus;
 use App\Enums\SectionRequestStatus;
 use App\Enums\SectionRequestType;
+use App\Enums\SectionStaffRole;
 use App\Enums\SiteMapShape;
 use App\Enums\TimetableStatus;
 use App\Enums\UserRole;
@@ -141,8 +142,8 @@ class Phase2And3ArchitectureTest extends TestCase
         $unit->staff()->attach($staff->id, ['role' => '本部員', 'display_order' => 10]);
 
         $masterSection = Section::factory()->create();
-        $section = EditionSection::factory()->create(['festival_edition_id' => $edition->id, 'section_id' => $masterSection->id, 'lead_staff_id' => $staff->id]);
-        $section->members()->attach($staff->id);
+        $section = EditionSection::factory()->create(['festival_edition_id' => $edition->id, 'section_id' => $masterSection->id]);
+        $section->staffAssignments()->create(['staff_id' => $staff->id, 'role' => SectionStaffRole::Leader->value]);
         $group = TaskGroup::factory()->create(['section_id' => $masterSection->id]);
         $task = Task::factory()->create([
             'task_group_id' => $group->id,

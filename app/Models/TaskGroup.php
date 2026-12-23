@@ -75,18 +75,6 @@ class TaskGroup extends Model
     }
 
     /**
-     * 開催回次別の年次担当者割当一覧（担当班とは疎結合）
-     *
-     * @return HasMany<EditionTaskGroupStaff, $this>
-     */
-    public function editionStaffAssignments(): HasMany
-    {
-        return $this->hasMany(EditionTaskGroupStaff::class, 'task_group_id')
-            ->orderByRaw("CASE WHEN role = 'lead' THEN 0 ELSE 1 END")
-            ->orderBy('id');
-    }
-
-    /**
      * 担当班が割り当てられているか判定
      */
     public function isAssignedToSection(): bool

@@ -9,11 +9,13 @@ use App\Models\EditionSection;
 use App\Models\FestivalEdition;
 use App\Models\SectionDispatch;
 use App\Models\Staff;
+use App\Models\StaffDayCheckin;
 use App\Models\Task;
 use App\Models\Timetable;
 use App\Repositories\Contracts\EditionSectionRepositoryInterface;
 use App\Repositories\Contracts\SectionDispatchRepositoryInterface;
 use App\Repositories\Contracts\SectionRequestRepositoryInterface;
+use App\Repositories\Contracts\StaffDayCheckinRepositoryInterface;
 use App\Repositories\Contracts\StaffRepositoryInterface;
 use App\Repositories\Contracts\TaskRepositoryInterface;
 use Carbon\Carbon;
@@ -27,33 +29,34 @@ class StaffShiftViewService
 
     protected SectionRequestRepositoryInterface $sectionRequestRepository;
 
+    protected StaffDayCheckinRepositoryInterface $checkinRepository;
+
     public function __construct(
         protected StaffRepositoryInterface $staffRepository,
         protected ?TaskRepositoryInterface $taskRepository = null,
         ?EditionSectionRepositoryInterface $editionSectionRepository = null,
         ?SectionDispatchRepositoryInterface $dispatchRepository = null,
         ?SectionRequestRepositoryInterface $sectionRequestRepository = null,
+        ?StaffDayCheckinRepositoryInterface $checkinRepository = null,
     ) {
         $this->taskRepository ??= app(TaskRepositoryInterface::class);
         $this->editionSectionRepository = $editionSectionRepository ?? app(EditionSectionRepositoryInterface::class);
         $this->dispatchRepository = $dispatchRepository ?? app(SectionDispatchRepositoryInterface::class);
         $this->sectionRequestRepository = $sectionRequestRepository ?? app(SectionRequestRepositoryInterface::class);
+        $this->checkinRepository = $checkinRepository ?? app(StaffDayCheckinRepositoryInterface::class);
     }
 
     /**
-     * 現場マイタイムテーブル画面表示用データを構築（開催回次体制＋日付ベース応援派遣・要請）
+     * 現場マイタイムテーブル画面表示用データを構築（所属班＋応援派遣＋当日受付）
      */
     public function getMyShiftViewData(Staff $staff, ?string $timetableFilter = null): MyShiftViewDataDTO
     {
         $allLedEditionSections = $this->staffRepository->loadShiftRelationsAndGetLedEditionSections($staff);
         $allSectionAssignments = $staff->editionSectionAssignments;
-        $allTgAssignments = $staff->editionTaskGroupAssignments;
         $allActiveDispatches = $staff->sectionDispatches->filter(fn (SectionDispatch $d): bool => $d->isDispatched())->values();
 
-        // 所属する開催回次ID群（班長・班メンバー・タスクグループ担当）および応援派遣対象日から、未完了の運行日（Timetable）を収集
-        $editionIds = $allLedEditionSections->pluck('festival_edition_id')
-            ->concat($allSectionAssignments->map(static fn ($a): ?int => $a->editionSection?->festival_edition_id))
-            ->concat($allTgAssignments->pluck('festival_edition_id'))
+        $editionIds = $allSectionAssignments
+            ->map(static fn ($a): ?int => $a->editionSection?->festival_edition_id)
             ->filter()
             ->map(static fn ($id): int => (int) $id)
             ->unique()
@@ -87,10 +90,11 @@ class StaffShiftViewService
 
         // 所属班（回次別）のユニーク集合
         $allAffiliatedByKey = collect();
-        $allMemberEditionSections = $allSectionAssignments
-            ->map(static fn ($a): ?EditionSection => $a->editionSection)
-            ->filter();
-        foreach ($allLedEditionSections->concat($allMemberEditionSections) as $el) {
+        foreach ($allSectionAssignments as $assignment) {
+            $el = $assignment->editionSection;
+            if ($el === null) {
+                continue;
+            }
             $key = "{$el->festival_edition_id}-{$el->section_id}";
             if (! $allAffiliatedByKey->has($key)) {
                 $allAffiliatedByKey->put($key, $el);
@@ -129,30 +133,15 @@ class StaffShiftViewService
                 $taskSectionIds[(int) $childEl->section_id] = (int) $childEl->section_id;
             }
         }
-        // タスクグループ年次担当として紐づく task_group_id 群（班未所属・班未割当タスクグループにも対応）
-        $assignedTaskGroupIds = $allTgAssignments->pluck('task_group_id')->map(static fn ($id): int => (int) $id)->unique()->values()->all();
 
         $allCandidates = collect();
-        if ($timetables->isNotEmpty() && ($taskSectionIds !== [] || $assignedTaskGroupIds !== [])) {
+        if ($timetables->isNotEmpty() && $taskSectionIds !== []) {
             $minDate = $timetables->min(static fn (Timetable $t): string => $t->target_date->toDateString());
             $maxDate = $timetables->max(static fn (Timetable $t): string => $t->target_date->toDateString());
             $rangeFrom = Carbon::parse((string) $minDate)->startOfDay();
             $rangeTo = Carbon::parse((string) $maxDate)->addDay()->startOfDay();
 
-            $sectionCandidates = $taskSectionIds !== []
-                ? $this->taskRepository->getOverlappingDateRange($rangeFrom, $rangeTo, array_values($taskSectionIds))
-                : collect();
-
-            $tgCandidates = $assignedTaskGroupIds !== []
-                ? Task::query()
-                    ->with(['taskGroup.section'])
-                    ->whereIn('task_group_id', $assignedTaskGroupIds)
-                    ->overlappingRange($rangeFrom, $rangeTo)
-                    ->orderedBySchedule()
-                    ->get()
-                : collect();
-
-            $allCandidates = $sectionCandidates->concat($tgCandidates)->unique('id')->values();
+            $allCandidates = $this->taskRepository->getOverlappingDateRange($rangeFrom, $rangeTo, array_values($taskSectionIds));
         }
 
         // 運行日ごとのタスク・所属班展開
@@ -172,9 +161,6 @@ class StaffShiftViewService
             );
 
             $dayAffiliatedByKey = collect();
-            foreach ($allLedEditionSections->filter(static fn (EditionSection $el): bool => (int) $el->festival_edition_id === $edId) as $ledEl) {
-                $dayAffiliatedByKey->put((int) $ledEl->section_id, $ledEl);
-            }
             foreach ($allSectionAssignments as $la) {
                 $el = $la->editionSection;
                 if ($el === null || (int) $el->festival_edition_id !== $edId) {
@@ -187,16 +173,6 @@ class StaffShiftViewService
             }
             $dayAffiliated = $dayAffiliatedByKey->values();
 
-            // 当日に有効なタスクグループ担当マップ
-            $dayTgRoleByGroupId = [];
-            foreach ($allTgAssignments as $tga) {
-                if ((int) $tga->festival_edition_id !== $edId || ! $tga->appliesToDate($dStr)) {
-                    continue;
-                }
-                $dayTgRoleByGroupId[(int) $tga->task_group_id] = $tga->role_enum->shortLabel();
-            }
-
-            // 応援先班が所属班リストに無ければ EditionSection を追加
             foreach ($dayDispatches as $dispatch) {
                 $targetSectionId = (int) $dispatch->target_section_id;
                 if (! $dayAffiliated->contains('section_id', $targetSectionId)) {
@@ -210,7 +186,7 @@ class StaffShiftViewService
             $affiliatedSectionsByTimetableId[$timetable->id] = $dayAffiliated;
 
             $dayLed = $allLedEditionSections
-                ->filter(static fn (EditionSection $el): bool => (int) $el->festival_edition_id === $edId)
+                ->filter(static fn (EditionSection $el): bool => (int) $el->festival_edition_id === $edId && $el->isLedBy((int) $staff->id, $dStr))
                 ->values();
             $ledSectionsByTimetableId[$timetable->id] = $dayLed;
 
@@ -223,11 +199,7 @@ class StaffShiftViewService
 
             foreach ($allCandidates as $task) {
                 $sectionId = $task->taskGroup?->section_id;
-                $groupId = (int) $task->task_group_id;
-                $isAssignedGroup = isset($dayTgRoleByGroupId[$groupId]);
-                $inDaySection = $sectionId !== null && $daySectionLookup->has((int) $sectionId);
-
-                if (! $inDaySection && ! $isAssignedGroup) {
+                if ($sectionId === null || ! $daySectionLookup->has((int) $sectionId)) {
                     continue;
                 }
                 if (! $task->start_at || ! $task->end_at) {
@@ -241,22 +213,17 @@ class StaffShiftViewService
                     continue;
                 }
 
-                if ($inDaySection) {
-                    $tasksByTimetableAndSection[$timetable->id][(int) $sectionId] ??= collect();
-                    $tasksByTimetableAndSection[$timetable->id][(int) $sectionId]->push($task);
-                }
+                $tasksByTimetableAndSection[$timetable->id][(int) $sectionId] ??= collect();
+                $tasksByTimetableAndSection[$timetable->id][(int) $sectionId]->push($task);
 
-                // マイシフトタイムラインには所属・応援先班のタスク、および自分の年次担当タスクグループのタスクを追加
-                if (($sectionId !== null && $dayAffiliated->contains('section_id', (int) $sectionId)) || $isAssignedGroup) {
+                if ($dayAffiliated->contains('section_id', (int) $sectionId)) {
                     $key = "{$timetable->id}-{$task->id}";
                     if (! $allTasksEntries->has($key)) {
                         $cloned = clone $task;
                         $cloned->setAttribute('context_timetable_id', (int) $timetable->id);
                         $cloned->setAttribute('context_timetable', $timetable);
-                        $cloned->setAttribute('context_section_id', $sectionId !== null ? (int) $sectionId : 0);
-                        $cloned->setAttribute('context_edition_section', $sectionId !== null ? $dayAffiliated->firstWhere('section_id', (int) $sectionId) : null);
-                        $cloned->setAttribute('is_assigned_task_group', $isAssignedGroup);
-                        $cloned->setAttribute('assigned_task_group_role_label', $dayTgRoleByGroupId[$groupId] ?? null);
+                        $cloned->setAttribute('context_section_id', (int) $sectionId);
+                        $cloned->setAttribute('context_edition_section', $dayAffiliated->firstWhere('section_id', (int) $sectionId));
                         $allTasksEntries->put($key, $cloned);
                     }
                 }
@@ -316,6 +283,25 @@ class StaffShiftViewService
                 ? $allTasks->filter(static fn (Task $t): bool => (int) ($t->getAttribute('context_timetable_id') ?? 0) === $activeTimetable->id)->values()
                 : collect());
 
+        // 本人の当日受付状況 & 班長コンソール用メンバー受付状況
+        $consoleDate = $activeTimetable?->target_date ?? $timetables->first()?->target_date;
+        $consoleEditionId = $activeTimetable?->festival_edition_id ?? $timetables->first()?->festival_edition_id;
+        $myCheckin = null;
+        /** @var array<int, StaffDayCheckin> $memberCheckinsByStaffId */
+        $memberCheckinsByStaffId = [];
+
+        if ($consoleDate !== null && $consoleEditionId !== null) {
+            $consoleDateStr = $consoleDate->toDateString();
+            $consoleEdition = FestivalEdition::find((int) $consoleEditionId);
+            if ($consoleEdition !== null) {
+                $checkins = $this->checkinRepository->getForEditionAndDate($consoleEdition, $consoleDateStr);
+                foreach ($checkins as $checkin) {
+                    $memberCheckinsByStaffId[(int) $checkin->staff_id] = $checkin;
+                }
+                $myCheckin = $memberCheckinsByStaffId[(int) $staff->id] ?? null;
+            }
+        }
+
         // 班長コンソール用データ（選択運行日ベース）
         $tasksBySectionId = [];
         $childEditionSectionsByParentSectionId = [];
@@ -323,7 +309,6 @@ class StaffShiftViewService
         $incomingDispatchesBySectionId = [];
         $requestsBySectionId = [];
 
-        $consoleDate = $activeTimetable?->target_date ?? $timetables->first()?->target_date;
         if ($activeTimetable !== null) {
             foreach ($tasksByTimetableAndSection[$activeTimetable->id] ?? [] as $sectionId => $sectionTasks) {
                 $tasksBySectionId[(int) $sectionId] = $sectionTasks->sortBy([
@@ -417,6 +402,8 @@ class StaffShiftViewService
             parentEditionSectionBySectionId: $parentEditionSectionBySectionId,
             incomingDispatchesBySectionId: $incomingDispatchesBySectionId,
             requestsBySectionId: $requestsBySectionId,
+            myCheckin: $myCheckin,
+            memberCheckinsByStaffId: $memberCheckinsByStaffId,
         );
     }
 

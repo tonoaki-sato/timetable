@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\SectionStaffRole;
 use App\Models\EditionSection;
 use App\Models\FestivalEdition;
 use App\Models\Section;
@@ -56,15 +57,21 @@ class StaffPrintAndCsvTest extends TestCase
         ]);
         $master1 = Section::factory()->create(['name' => '誘導警備班']);
         $master2 = Section::factory()->create(['name' => '巡回班']);
-        EditionSection::factory()->create([
+        $es1 = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
             'section_id' => $master1->id,
-            'lead_staff_id' => $leaderStaff->id,
         ]);
-        EditionSection::factory()->create([
+        $es1->staffAssignments()->create([
+            'staff_id' => $leaderStaff->id,
+            'role' => SectionStaffRole::Leader->value,
+        ]);
+        $es2 = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
             'section_id' => $master2->id,
-            'lead_staff_id' => $leaderStaff->id,
+        ]);
+        $es2->staffAssignments()->create([
+            'staff_id' => $leaderStaff->id,
+            'role' => SectionStaffRole::Leader->value,
         ]);
 
         // 1. デフォルト: PDFダウンロード
@@ -135,8 +142,10 @@ class StaffPrintAndCsvTest extends TestCase
         $leadStaff = Staff::first();
         $mascotMaster = Section::factory()->create(['name' => '宿場くん/宿場ちゃん']);
         $signMaster = Section::factory()->create(['name' => 'ステカン']);
-        EditionSection::factory()->create(['festival_edition_id' => $edition->id, 'section_id' => $mascotMaster->id, 'lead_staff_id' => $leadStaff->id]);
-        EditionSection::factory()->create(['festival_edition_id' => $edition->id, 'section_id' => $signMaster->id, 'lead_staff_id' => $leadStaff->id]);
+        $mascotEl = EditionSection::factory()->create(['festival_edition_id' => $edition->id, 'section_id' => $mascotMaster->id]);
+        $mascotEl->staffAssignments()->create(['staff_id' => $leadStaff->id, 'role' => SectionStaffRole::Leader->value]);
+        $signEl = EditionSection::factory()->create(['festival_edition_id' => $edition->id, 'section_id' => $signMaster->id]);
+        $signEl->staffAssignments()->create(['staff_id' => $leadStaff->id, 'role' => SectionStaffRole::Leader->value]);
 
         $response34 = $this->get(route('staff.print-cards'));
         $response34->assertStatus(200);

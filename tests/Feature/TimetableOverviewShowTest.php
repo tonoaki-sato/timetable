@@ -74,7 +74,10 @@ class TimetableOverviewShowTest extends TestCase
         $section = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
             'section_id' => $masterSection->id,
-            'lead_staff_id' => $leader->id,
+        ]);
+        $section->staffAssignments()->create([
+            'staff_id' => $leader->id,
+            'role' => 'leader',
         ]);
 
         $group = TaskGroup::factory()->create(['section_id' => $masterSection->id]);
@@ -86,7 +89,10 @@ class TimetableOverviewShowTest extends TestCase
             'is_critical' => true,
         ]);
 
-        $section->members()->attach([$leader->id, $member->id]);
+        $section->staffAssignments()->create([
+            'staff_id' => $member->id,
+            'role' => 'member',
+        ]);
 
         $equipment = Equipment::factory()->create(['name' => 'カラーコーンセット']);
         $operation = LogisticsOperation::factory()->create([

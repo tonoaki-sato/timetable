@@ -83,7 +83,7 @@ class TimetableManagementTest extends TestCase
             $response->assertSee(route('timetables.show', $timetableA));
             $response->assertSee(route('timetables.update', $timetableA));
             $response->assertSee(route('timetable.index', ['timetable_id' => $timetableA->id]));
-            $response->assertSee(route('edition-sections.index', ['festival_edition_id' => $timetableA->festival_edition_id]));
+            $response->assertSee(route('assignments.index', ['festival_edition_id' => $timetableA->festival_edition_id, 'tab' => 'planning']));
             $response->assertSee(route('tasks.index', ['date' => $timetableA->target_date->toDateString()]));
             $response->assertSee(route('assignments.index', ['festival_edition_id' => $timetableA->festival_edition_id, 'date' => $timetableA->target_date->toDateString()]));
             $response->assertSee(route('booth-facility-masters.index', ['festival_edition_id' => $timetableA->festival_edition_id]));

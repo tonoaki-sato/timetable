@@ -2,12 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Enums\AssignmentPhase;
 use App\Enums\SectionDispatchStatus;
 use App\Enums\SectionRequestStatus;
 use App\Enums\SectionRequestType;
+use App\Enums\SectionStaffRole;
 use App\Enums\SectionType;
-use App\Enums\StaffMobilityType;
+use App\Enums\StaffAttendanceStatus;
 use App\Models\EditionSection;
 use App\Models\EditionSectionStaff;
 use App\Models\FestivalEdition;
@@ -15,6 +15,7 @@ use App\Models\Section;
 use App\Models\SectionDispatch;
 use App\Models\SectionRequest;
 use App\Models\Staff;
+use App\Models\StaffDayCheckin;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
@@ -125,7 +126,7 @@ class SectionDispatchTest extends TestCase
         ]);
     }
 
-    public function test_admin_can_attach_update_mobility_and_detach_section_staff(): void
+    public function test_admin_can_attach_update_fixed_flag_and_detach_section_staff(): void
     {
         $staff = Staff::factory()->create(['name' => '当日 飛び込み', 'is_active' => true]);
 
@@ -135,8 +136,9 @@ class SectionDispatchTest extends TestCase
                 'festival_edition_id' => $this->edition->id,
                 'edition_section_id' => $this->targetSection->id,
                 'staff_id' => $staff->id,
-                'assignment_phase' => AssignmentPhase::DayOf->value,
-                'mobility_type' => StaffMobilityType::Flexible->value,
+                'role' => SectionStaffRole::Member->value,
+                'is_day_of' => true,
+                'is_fixed' => false,
                 'target_date' => $this->targetDate,
             ]
         );
@@ -145,8 +147,9 @@ class SectionDispatchTest extends TestCase
         $this->assertDatabaseHas('edition_section_staff', [
             'edition_section_id' => $this->targetSection->id,
             'staff_id' => $staff->id,
-            'assignment_phase' => AssignmentPhase::DayOf->value,
-            'mobility_type' => StaffMobilityType::Flexible->value,
+            'role' => SectionStaffRole::Member->value,
+            'is_day_of' => true,
+            'is_fixed' => false,
         ]);
 
         $assignment = EditionSectionStaff::where('edition_section_id', $this->targetSection->id)
@@ -155,12 +158,12 @@ class SectionDispatchTest extends TestCase
 
         $this->actingAs($this->admin)->patch(
             route('assignments.section-staff.update', $assignment),
-            ['mobility_type' => StaffMobilityType::Fixed->value]
+            ['is_fixed' => true]
         )->assertRedirect();
 
         $this->assertDatabaseHas('edition_section_staff', [
             'id' => $assignment->id,
-            'mobility_type' => StaffMobilityType::Fixed->value,
+            'is_fixed' => true,
         ]);
 
         $this->actingAs($this->admin)->delete(
@@ -182,15 +185,16 @@ class SectionDispatchTest extends TestCase
                 'festival_edition_id' => $this->edition->id,
                 'edition_section_id' => $this->hqSection->id,
                 'staff_id' => $staff->id,
-                'assignment_phase' => AssignmentPhase::Planned->value,
-                'mobility_type' => StaffMobilityType::Fixed->value,
+                'role' => SectionStaffRole::Member->value,
+                'is_day_of' => false,
+                'is_fixed' => true,
             ]
         )->assertRedirect();
 
         $this->assertDatabaseHas('edition_section_staff', [
             'edition_section_id' => $this->hqSection->id,
             'staff_id' => $staff->id,
-            'mobility_type' => StaffMobilityType::Flexible->value,
+            'is_fixed' => false,
         ]);
     }
 
@@ -199,8 +203,9 @@ class SectionDispatchTest extends TestCase
         $staff = Staff::factory()->create(['is_active' => true]);
         $this->hqSection->staffAssignments()->create([
             'staff_id' => $staff->id,
-            'assignment_phase' => AssignmentPhase::Planned->value,
-            'mobility_type' => StaffMobilityType::Flexible->value,
+            'role' => SectionStaffRole::Member->value,
+            'is_day_of' => false,
+            'is_fixed' => false,
         ]);
 
         $this->actingAs($this->viewer)->post(
@@ -209,8 +214,7 @@ class SectionDispatchTest extends TestCase
                 'festival_edition_id' => $this->edition->id,
                 'edition_section_id' => $this->targetSection->id,
                 'staff_id' => $staff->id,
-                'assignment_phase' => AssignmentPhase::Planned->value,
-                'mobility_type' => StaffMobilityType::Flexible->value,
+                'role' => SectionStaffRole::Member->value,
             ]
         )->assertForbidden();
 
@@ -231,17 +235,18 @@ class SectionDispatchTest extends TestCase
         $hqMemberA = Staff::factory()->create(['name' => '本部 要員A', 'is_active' => true]);
         $hqMemberB = Staff::factory()->create(['name' => '本部 要員B', 'is_active' => true]);
         $requester = Staff::factory()->create(['name' => '警備班長', 'is_active' => true]);
-        $targetGroup = TaskGroup::factory()->create(['section_id' => $this->targetMaster->id, 'name' => '北ゲート誘導']);
 
         $assignmentA = $this->hqSection->staffAssignments()->create([
             'staff_id' => $hqMemberA->id,
-            'assignment_phase' => AssignmentPhase::Planned->value,
-            'mobility_type' => StaffMobilityType::Flexible->value,
+            'role' => SectionStaffRole::Member->value,
+            'is_day_of' => false,
+            'is_fixed' => false,
         ]);
         $this->hqSection->staffAssignments()->create([
             'staff_id' => $hqMemberB->id,
-            'assignment_phase' => AssignmentPhase::Planned->value,
-            'mobility_type' => StaffMobilityType::Flexible->value,
+            'role' => SectionStaffRole::Member->value,
+            'is_day_of' => false,
+            'is_fixed' => false,
         ]);
 
         $sectionRequest = SectionRequest::create([
@@ -262,7 +267,6 @@ class SectionDispatchTest extends TestCase
                 'target_date' => $this->targetDate,
                 'source_section_id' => $this->hqMaster->id,
                 'target_section_id' => $this->targetMaster->id,
-                'target_task_group_id' => $targetGroup->id,
                 'staff_ids' => [$hqMemberA->id, $hqMemberB->id],
                 'section_request_id' => $sectionRequest->id,
                 'notes' => '北ゲートへ応援',
@@ -280,7 +284,6 @@ class SectionDispatchTest extends TestCase
             'target_date' => $this->targetDate,
             'source_section_id' => $this->hqMaster->id,
             'target_section_id' => $this->targetMaster->id,
-            'target_task_group_id' => $targetGroup->id,
             'staff_id' => $hqMemberA->id,
             'section_request_id' => $sectionRequest->id,
             'status' => SectionDispatchStatus::Dispatched->value,
@@ -326,20 +329,38 @@ class SectionDispatchTest extends TestCase
         $this->assertSame(2, SectionDispatch::where('staff_id', $hqMemberA->id)->count());
     }
 
-    public function test_flexible_other_section_member_can_be_dispatched_while_fixed_member_and_wrong_section_are_rejected(): void
+    public function test_flexible_other_section_member_can_be_dispatched_while_fixed_leader_absent_and_wrong_section_are_rejected(): void
     {
         $flexMember = Staff::factory()->create(['name' => '流動メンバー', 'is_active' => true]);
         $fixedMember = Staff::factory()->create(['name' => '専任固定メンバー', 'is_active' => true]);
+        $leader = Staff::factory()->create(['name' => '班長さん', 'is_active' => true]);
+        $absentMember = Staff::factory()->create(['name' => '欠席メンバー', 'is_active' => true]);
 
         $this->timeSlotSection->staffAssignments()->create([
             'staff_id' => $flexMember->id,
-            'assignment_phase' => AssignmentPhase::Planned->value,
-            'mobility_type' => StaffMobilityType::Flexible->value,
+            'role' => SectionStaffRole::Member->value,
+            'is_fixed' => false,
         ]);
         $this->targetSection->staffAssignments()->create([
             'staff_id' => $fixedMember->id,
-            'assignment_phase' => AssignmentPhase::Planned->value,
-            'mobility_type' => StaffMobilityType::Fixed->value,
+            'role' => SectionStaffRole::Member->value,
+            'is_fixed' => true,
+        ]);
+        $this->targetSection->staffAssignments()->create([
+            'staff_id' => $leader->id,
+            'role' => SectionStaffRole::Leader->value,
+            'is_fixed' => false,
+        ]);
+        $this->hqSection->staffAssignments()->create([
+            'staff_id' => $absentMember->id,
+            'role' => SectionStaffRole::Member->value,
+            'is_fixed' => false,
+        ]);
+        StaffDayCheckin::factory()->absent()->create([
+            'festival_edition_id' => $this->edition->id,
+            'target_date' => $this->targetDate,
+            'staff_id' => $absentMember->id,
+            'attendance_status' => StaffAttendanceStatus::Absent->value,
         ]);
 
         // 他班の流動可メンバーは一時応援派遣可能
@@ -363,6 +384,30 @@ class SectionDispatchTest extends TestCase
                 'source_section_id' => $this->targetMaster->id,
                 'target_section_id' => $this->timeSlotMaster->id,
                 'staff_ids' => [$fixedMember->id],
+            ]
+        )->assertStatus(422);
+
+        // 班長の派遣は不可
+        $this->actingAs($this->admin)->postJson(
+            route('assignments.dispatches.store'),
+            [
+                'festival_edition_id' => $this->edition->id,
+                'target_date' => $this->targetDate,
+                'source_section_id' => $this->targetMaster->id,
+                'target_section_id' => $this->timeSlotMaster->id,
+                'staff_ids' => [$leader->id],
+            ]
+        )->assertStatus(422);
+
+        // 当日欠席メンバーの派遣は不可
+        $this->actingAs($this->admin)->postJson(
+            route('assignments.dispatches.store'),
+            [
+                'festival_edition_id' => $this->edition->id,
+                'target_date' => $this->targetDate,
+                'source_section_id' => $this->hqMaster->id,
+                'target_section_id' => $this->targetMaster->id,
+                'staff_ids' => [$absentMember->id],
             ]
         )->assertStatus(422);
 
@@ -391,21 +436,16 @@ class SectionDispatchTest extends TestCase
         )->assertStatus(422);
     }
 
-    public function test_dispatch_rejects_member_currently_busy_on_assigned_task_group(): void
+    public function test_dispatch_rejects_member_currently_busy_on_section_task(): void
     {
         $busyMember = Staff::factory()->create(['name' => '稼働中メンバー', 'is_active' => true]);
         $this->timeSlotSection->staffAssignments()->create([
             'staff_id' => $busyMember->id,
-            'assignment_phase' => AssignmentPhase::Planned->value,
-            'mobility_type' => StaffMobilityType::Flexible->value,
+            'role' => SectionStaffRole::Member->value,
+            'is_fixed' => false,
         ]);
 
         $group = TaskGroup::factory()->create(['section_id' => $this->timeSlotMaster->id]);
-        $group->editionStaffAssignments()->create([
-            'festival_edition_id' => $this->edition->id,
-            'staff_id' => $busyMember->id,
-            'role' => 'member',
-        ]);
         Task::factory()->create([
             'task_group_id' => $group->id,
             'title' => '終日受付対応',

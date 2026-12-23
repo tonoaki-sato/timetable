@@ -17,7 +17,6 @@ class SectionDispatchRepository implements SectionDispatchRepositoryInterface
         return SectionDispatch::with([
             'sourceSection',
             'targetSection',
-            'targetTaskGroup',
             'staff',
             'sectionRequest',
             'dispatchedByUser',
@@ -34,7 +33,6 @@ class SectionDispatchRepository implements SectionDispatchRepositoryInterface
         return SectionDispatch::with([
             'sourceSection',
             'targetSection',
-            'targetTaskGroup',
             'staff',
             'sectionRequest',
         ])

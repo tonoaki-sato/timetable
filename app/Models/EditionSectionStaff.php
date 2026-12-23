@@ -2,8 +2,7 @@
 
 namespace App\Models;
 
-use App\Enums\AssignmentPhase;
-use App\Enums\StaffMobilityType;
+use App\Enums\SectionStaffRole;
 use Carbon\Carbon;
 use Database\Factories\EditionSectionStaffFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -15,9 +14,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable([
     'edition_section_id',
     'staff_id',
-    'assignment_phase',
-    'mobility_type',
+    'role',
     'target_date',
+    'is_day_of',
+    'is_fixed',
     'notes',
 ])]
 class EditionSectionStaff extends Model
@@ -38,6 +38,8 @@ class EditionSectionStaff extends Model
             'edition_section_id' => 'integer',
             'staff_id' => 'integer',
             'target_date' => 'date',
+            'is_day_of' => 'boolean',
+            'is_fixed' => 'boolean',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ];
@@ -71,19 +73,27 @@ class EditionSectionStaff extends Model
     }
 
     /**
-     * 配置段階 Enum アクセサ
+     * 班内役割 Enum アクセサ
      */
-    public function getAssignmentPhaseEnumAttribute(): AssignmentPhase
+    public function getRoleEnumAttribute(): SectionStaffRole
     {
-        return AssignmentPhase::tryFrom((string) $this->assignment_phase) ?? AssignmentPhase::Planned;
+        return SectionStaffRole::tryFrom((string) $this->role) ?? SectionStaffRole::Member;
     }
 
     /**
-     * 流動性区分 Enum アクセサ
+     * 班長/主担当かどうか
      */
-    public function getMobilityTypeEnumAttribute(): StaffMobilityType
+    public function isLeader(): bool
     {
-        return StaffMobilityType::tryFrom((string) $this->mobility_type) ?? StaffMobilityType::Flexible;
+        return $this->role_enum === SectionStaffRole::Leader;
+    }
+
+    /**
+     * メンバーかどうか
+     */
+    public function isMember(): bool
+    {
+        return $this->role_enum === SectionStaffRole::Member;
     }
 
     /**
@@ -91,31 +101,31 @@ class EditionSectionStaff extends Model
      */
     public function isPlanned(): bool
     {
-        return $this->assignment_phase_enum === AssignmentPhase::Planned;
+        return ! $this->is_day_of;
     }
 
     /**
-     * 当日配置かどうか
+     * 当日追加配置かどうか
      */
     public function isDayOf(): bool
     {
-        return $this->assignment_phase_enum === AssignmentPhase::DayOf;
+        return (bool) $this->is_day_of;
     }
 
     /**
-     * 流動可かどうか
+     * 流動可（応援可能）かどうか
      */
     public function isFlexible(): bool
     {
-        return $this->mobility_type_enum === StaffMobilityType::Flexible;
+        return ! $this->is_fixed;
     }
 
     /**
-     * 専任固定かどうか
+     * 専任固定（応援不可）かどうか
      */
     public function isFixed(): bool
     {
-        return $this->mobility_type_enum === StaffMobilityType::Fixed;
+        return (bool) $this->is_fixed;
     }
 
     /**
@@ -153,19 +163,35 @@ class EditionSectionStaff extends Model
     }
 
     /**
+     * 班長/主担当のみ抽出するスコープ
+     */
+    public function scopeLeaders(Builder $query): Builder
+    {
+        return $query->where('role', SectionStaffRole::Leader->value);
+    }
+
+    /**
+     * メンバーのみ抽出するスコープ
+     */
+    public function scopeMembers(Builder $query): Builder
+    {
+        return $query->where('role', SectionStaffRole::Member->value);
+    }
+
+    /**
      * 計画配置のみ抽出するスコープ
      */
     public function scopePlanned(Builder $query): Builder
     {
-        return $query->where('assignment_phase', AssignmentPhase::Planned->value);
+        return $query->where('is_day_of', false);
     }
 
     /**
-     * 当日配置のみ抽出するスコープ
+     * 当日追加配置のみ抽出するスコープ
      */
     public function scopeDayOf(Builder $query): Builder
     {
-        return $query->where('assignment_phase', AssignmentPhase::DayOf->value);
+        return $query->where('is_day_of', true);
     }
 
     /**
@@ -186,7 +212,7 @@ class EditionSectionStaff extends Model
      */
     public function scopeFlexible(Builder $query): Builder
     {
-        return $query->where('mobility_type', StaffMobilityType::Flexible->value);
+        return $query->where('is_fixed', false);
     }
 
     /**
@@ -194,6 +220,6 @@ class EditionSectionStaff extends Model
      */
     public function scopeFixed(Builder $query): Builder
     {
-        return $query->where('mobility_type', StaffMobilityType::Fixed->value);
+        return $query->where('is_fixed', true);
     }
 }

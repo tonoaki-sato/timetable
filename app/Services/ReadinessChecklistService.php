@@ -77,11 +77,11 @@ class ReadinessChecklistService
 
         $sections = EditionSection::query()
             ->where('festival_edition_id', $edition->id)
-            ->with('section:id,section_type')
-            ->get(['id', 'festival_edition_id', 'section_id', 'lead_staff_id']);
+            ->with(['section:id,section_type', 'staffAssignments'])
+            ->get(['id', 'festival_edition_id', 'section_id']);
 
         $sectionCount = $sections->count();
-        $actionUrl = route('edition-sections.index', ['festival_edition_id' => $edition->id]);
+        $actionUrl = route('assignments.index', ['festival_edition_id' => $edition->id, 'tab' => 'planning']);
 
         if ($sectionCount === 0) {
             return new ReadinessItemDTO(
@@ -99,7 +99,7 @@ class ReadinessChecklistService
 
         $requiredLeadSections = $sections->filter(fn (EditionSection $el): bool => $el->section_type_enum->requiresLeadForReadiness());
         $totalRequiredLeadCount = $requiredLeadSections->count();
-        $totalMissingLeadCount = $requiredLeadSections->whereNull('lead_staff_id')->count();
+        $totalMissingLeadCount = $requiredLeadSections->filter(static fn (EditionSection $el): bool => ! $el->hasLead())->count();
 
         if ($totalMissingLeadCount > 0) {
             return new ReadinessItemDTO(

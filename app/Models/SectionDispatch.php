@@ -16,7 +16,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'target_date',
     'source_section_id',
     'target_section_id',
-    'target_task_group_id',
     'staff_id',
     'section_request_id',
     'status',
@@ -42,7 +41,6 @@ class SectionDispatch extends Model
             'target_date' => 'date',
             'source_section_id' => 'integer',
             'target_section_id' => 'integer',
-            'target_task_group_id' => 'integer',
             'staff_id' => 'integer',
             'section_request_id' => 'integer',
             'dispatched_at' => 'datetime',
@@ -125,16 +123,6 @@ class SectionDispatch extends Model
     public function targetSection(): BelongsTo
     {
         return $this->belongsTo(Section::class, 'target_section_id');
-    }
-
-    /**
-     * 応援先の対象タスクグループとのリレーション（任意）
-     *
-     * @return BelongsTo<TaskGroup, $this>
-     */
-    public function targetTaskGroup(): BelongsTo
-    {
-        return $this->belongsTo(TaskGroup::class, 'target_task_group_id');
     }
 
     /**

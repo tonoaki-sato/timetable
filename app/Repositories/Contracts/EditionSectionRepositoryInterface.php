@@ -60,12 +60,14 @@ interface EditionSectionRepositoryInterface
     public function delete(EditionSection $editionSection): bool;
 
     /**
-     * 回次共通の計画配置メンバー（assignment_phase = planned, target_date = NULL）を同期
-     * 既存の mobility_type / notes を保持し、当日配置や特定日配置は変更しない
+     * 回次共通の計画配置（is_day_of = false, target_date = NULL）の班長・メンバーを同期
+     * 班長とメンバーの両方に含まれたIDは班長を優先し、既存の is_fixed / notes を保持する
+     * 当日追加配置や特定日配置は変更しない
      *
-     * @param  array<int, int>  $staffIds
+     * @param  array<int, int>  $leaderStaffIds
+     * @param  array<int, int>  $memberStaffIds
      */
-    public function syncPlannedCommonMembers(EditionSection $editionSection, array $staffIds): void;
+    public function syncPlannedCommonAssignments(EditionSection $editionSection, array $leaderStaffIds, array $memberStaffIds): void;
 
     /**
      * 同一班・同一スタッフ・同一対象日の配置レコードを検索

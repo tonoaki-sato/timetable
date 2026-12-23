@@ -63,7 +63,9 @@ class DownloadSectionsPdfAction
         $timeSlotCount = 0;
 
         foreach ($sections as $index => $editionSection) {
-            $hasLead = $editionSection->leadStaff !== null;
+            $leaders = $editionSection->leaders();
+            $hasLead = $leaders->isNotEmpty();
+            $primaryLeader = $leaders->first();
             $parentMasterId = $editionSection->section?->parent_section_id;
             $isChild = $parentMasterId !== null && in_array((int) $parentMasterId, $sectionIdsInList, true);
             $sectionType = $editionSection->section_type_enum;
@@ -89,18 +91,15 @@ class DownloadSectionsPdfAction
                 ? (string) $editionSection->color
                 : 'slate';
 
-            $assignedStaff = $editionSection->staffAssignments
-                ->map(static fn ($assignment) => $assignment->staff)
+            $assignedStaffNames = $editionSection->memberAssignments()
+                ->map(static fn ($assignment) => $assignment->staff?->name)
                 ->filter()
-                ->unique('id');
+                ->unique()
+                ->values()
+                ->all();
 
-            if ($editionSection->lead_staff_id !== null) {
-                $assignedStaff = $assignedStaff->reject(fn ($staff) => $staff->id === $editionSection->lead_staff_id);
-            }
-
-            $assignedStaffNames = $assignedStaff->pluck('name')->values()->all();
             $leadName = $hasLead
-                ? (string) $editionSection->leadStaff->name
+                ? $editionSection->leaderNamesLabel()
                 : ($editionSection->isTimeSlot() ? '未設定（任意）' : '未設定');
 
             $rows[] = new SectionPrintRowDTO(
@@ -108,7 +107,7 @@ class DownloadSectionsPdfAction
                 name: $editionSection->name,
                 colorKey: $colorKey,
                 leadName: $leadName,
-                leadAffiliation: (string) ($editionSection->leadStaff?->affiliation ?? ''),
+                leadAffiliation: (string) ($primaryLeader?->affiliation ?? ''),
                 hasLead: $hasLead,
                 description: (string) ($editionSection->description ?? ''),
                 assignedStaffNames: $assignedStaffNames,

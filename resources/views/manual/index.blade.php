@@ -197,9 +197,9 @@
                                         </tr>
                                         <tr class="hover:bg-slate-50/70">
                                             <td class="py-2.5 px-3.5 font-bold">
-                                                <a href="{{ route('edition-sections.index') }}" class="text-indigo-600 hover:underline">🏷️ 担当班体制</a>
+                                                <a href="{{ route('assignments.index', ['tab' => 'planning']) }}" class="text-indigo-600 hover:underline">👥 人員配置</a>
                                             </td>
-                                            <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/edition-sections</td>
+                                            <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/assignments</td>
                                             <td class="py-2.5 px-3.5"><span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 font-bold text-[10px]">管理者 (編成)</span></td>
                                             <td class="py-2.5 px-3.5 text-slate-600"><a href="{{ route('sections.index') }}" class="text-indigo-600 font-bold hover:underline">担当班マスター（/sections）</a>からの開催回次別編成、👑班長の任命、📌固定スタッフの紐付け。</td>
                                         </tr>
@@ -630,7 +630,7 @@
                                 <div class="p-3 bg-white rounded-xl border border-slate-200 space-y-1">
                                     <div class="font-bold text-indigo-700">Step 2. 担当班・班長・固定人員</div>
                                     <p class="text-[11px] text-slate-600 leading-relaxed">
-                                        <a href="{{ route('edition-sections.index') }}" class="text-indigo-600 font-bold hover:underline">担当班体制</a>で<a href="{{ route('sections.index') }}" class="text-indigo-600 font-bold hover:underline">担当班マスター</a>から班を編成し、👑班長と📌固定スタッフを指定すると、開催回次全体でその体制が共有されます。
+                                        <a href="{{ route('assignments.index', ['tab' => 'planning']) }}" class="text-indigo-600 font-bold hover:underline">人員配置</a>で<a href="{{ route('sections.index') }}" class="text-indigo-600 font-bold hover:underline">担当班マスター</a>から班を編成し、👑班長と固定スタッフを指定すると、開催回次全体でその体制が共有されます。
                                     </p>
                                 </div>
                                 <div class="p-3 bg-white rounded-xl border border-slate-200 space-y-1">
@@ -1307,7 +1307,7 @@
                                 <span class="w-2.5 h-2.5 rounded-full bg-red-500 inline-block"></span>
                                 <span class="w-2.5 h-2.5 rounded-full bg-yellow-500 inline-block"></span>
                                 <span class="w-2.5 h-2.5 rounded-full bg-green-500 inline-block"></span>
-                                <span class="ml-2">【実画面】担当班体制 (/edition-sections)</span>
+                                <span class="ml-2">【実画面】人員配置 (/assignments)</span>
                             </span>
                             <span class="text-[10px] text-slate-400">クリックで拡大</span>
                         </div>
@@ -1375,7 +1375,7 @@
                         <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
                             <h4 class="font-bold text-slate-900">班編成と班長・固定スタッフ設定の手順</h4>
                             <ol class="list-decimal list-inside space-y-1.5 text-slate-600 leading-relaxed">
-                                <li><a href="{{ route('sections.index') }}" class="text-indigo-600 font-bold hover:underline">担当班マスター</a>（<code class="px-1 py-0.2 bg-white rounded text-indigo-600 font-mono">/sections</code>）で班名・表示色・標準役割・親子階層を登録しておき、「担当班体制」画面（<code class="px-1 py-0.2 bg-white rounded text-indigo-600 font-mono">/edition-sections</code>）で開催回次を選択します。</li>
+                                <li><a href="{{ route('sections.index') }}" class="text-indigo-600 font-bold hover:underline">担当班マスター</a>（<code class="px-1 py-0.2 bg-white rounded text-indigo-600 font-mono">/sections</code>）で班名・表示色・標準役割・親子階層を登録しておき、「人員配置」画面（<code class="px-1 py-0.2 bg-white rounded text-indigo-600 font-mono">/assignments</code>）で開催回次を選択します。</li>
                                 <li>「担当班を追加」からマスター上の担当班を選択し（複数一括追加も可）、当該開催回次の体制に組み込みます。</li>
                                 <li>各レーンに「👑 班長（主担当）」および「📌 固定スタッフ」を設定して班体制を編成します。</li>
                                 <li>前年の開催回次から一括コピーしたり、「担当班体制表PDF」の出力も行えます。</li>
@@ -2090,7 +2090,7 @@
                                             <span class="font-bold text-slate-900">🏷️ 担当班編成表 (A4縦)</span>
                                             <p class="text-[10px] text-slate-500">班長・メンバー・無線機一覧PDF</p>
                                         </div>
-                                        <span class="font-mono text-[10px] text-slate-400">/edition-sections/print</span>
+                                        <span class="font-mono text-[10px] text-slate-400">/assignments/sections-pdf</span>
                                     </div>
                                     <div class="p-2.5 flex items-center justify-between gap-2">
                                         <div>

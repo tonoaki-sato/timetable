@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\SectionStaffRole;
 use App\Enums\StaffAttribute;
 use App\Presenters\StaffPresenter;
 use Database\Factories\StaffFactory;
@@ -110,13 +111,16 @@ class Staff extends Model
     }
 
     /**
-     * 班長（主担当）を務める開催回次別担当班体制一覧とのリレーション
+     * 班長（主担当）を務める開催回次別担当班体制一覧との多対多リレーション
      *
-     * @return HasMany<EditionSection, $this>
+     * @return BelongsToMany<EditionSection, $this>
      */
-    public function ledEditionSections(): HasMany
+    public function ledEditionSections(): BelongsToMany
     {
-        return $this->hasMany(EditionSection::class, 'lead_staff_id');
+        return $this->belongsToMany(EditionSection::class, 'edition_section_staff')
+            ->wherePivot('role', SectionStaffRole::Leader->value)
+            ->withPivot(['id', 'role', 'target_date', 'is_day_of', 'is_fixed', 'notes'])
+            ->withTimestamps();
     }
 
     /**
@@ -166,19 +170,20 @@ class Staff extends Model
     public function editionSections(): BelongsToMany
     {
         return $this->belongsToMany(EditionSection::class, 'edition_section_staff')
-            ->withPivot(['id', 'assignment_phase', 'mobility_type', 'target_date', 'notes'])
+            ->withPivot(['id', 'role', 'target_date', 'is_day_of', 'is_fixed', 'notes'])
             ->withTimestamps();
     }
 
     /**
-     * 開催回次別のタスクグループ担当割当一覧とのリレーション
+     * 当日受付・出欠・配布物記録一覧とのリレーション
      *
-     * @return HasMany<EditionTaskGroupStaff, $this>
+     * @return HasMany<StaffDayCheckin, $this>
      */
-    public function editionTaskGroupAssignments(): HasMany
+    public function dayCheckins(): HasMany
     {
-        return $this->hasMany(EditionTaskGroupStaff::class, 'staff_id')
-            ->orderBy('id');
+        return $this->hasMany(StaffDayCheckin::class, 'staff_id')
+            ->orderByDesc('target_date')
+            ->orderByDesc('id');
     }
 
     /**

@@ -165,10 +165,13 @@ class TimetableMatrixPdfDownloadTest extends TestCase
 
         $leadStaff = Staff::factory()->create(['name' => '有江 喜一郎']);
         $master = Section::factory()->create(['name' => '衛生', 'display_order' => 10]);
-        EditionSection::factory()->create([
+        $section = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
             'section_id' => $master->id,
-            'lead_staff_id' => $leadStaff->id,
+        ]);
+        $section->staffAssignments()->create([
+            'staff_id' => $leadStaff->id,
+            'role' => 'leader',
         ]);
 
         $group = TaskGroup::factory()->create(['section_id' => $master->id, 'name' => '衛生']);
@@ -218,10 +221,13 @@ class TimetableMatrixPdfDownloadTest extends TestCase
             'icon' => '▲',
             'display_order' => 10,
         ]);
-        EditionSection::factory()->create([
+        $section = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
             'section_id' => $master->id,
-            'lead_staff_id' => $leadStaff->id,
+        ]);
+        $section->staffAssignments()->create([
+            'staff_id' => $leadStaff->id,
+            'role' => 'leader',
         ]);
 
         $group = TaskGroup::factory()->create(['section_id' => $master->id, 'name' => 'カラーコーン']);
@@ -538,10 +544,13 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         $chochinMaster = Section::factory()->timeSlot()->create(['name' => 'ちょうちん', 'icon' => '🏮', 'display_order' => 30, 'parent_section_id' => $hqMaster->id]);
 
         $hqLead = Staff::factory()->create(['name' => '山田 太郎']);
-        EditionSection::factory()->create([
+        $hqSection = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
             'section_id' => $hqMaster->id,
-            'lead_staff_id' => $hqLead->id,
+        ]);
+        $hqSection->staffAssignments()->create([
+            'staff_id' => $hqLead->id,
+            'role' => 'leader',
         ]);
 
         $honjinGroup = TaskGroup::factory()->create(['section_id' => $honjinMaster->id]);

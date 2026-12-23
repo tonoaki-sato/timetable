@@ -178,18 +178,18 @@ class SectionMasterTest extends TestCase
         $inactiveMaster = Section::factory()->inactive()->create(['name' => '廃止予定班']);
         $edition = FestivalEdition::factory()->create();
 
-        $indexResponse = $this->actingAs($this->operator)->get(route('edition-sections.index', ['festival_edition_id' => $edition->id]));
+        $indexResponse = $this->actingAs($this->operator)->get(route('assignments.index', ['festival_edition_id' => $edition->id, 'tab' => 'planning']));
         $indexResponse->assertStatus(200);
         $indexResponse->assertSee('有効警備班');
         $indexResponse->assertDontSee('廃止予定班');
 
-        $storeSingle = $this->actingAs($this->operator)->postJson(route('edition-sections.store'), [
+        $storeSingle = $this->actingAs($this->operator)->postJson(route('assignments.sections.store'), [
             'festival_edition_id' => $edition->id,
             'section_id' => $inactiveMaster->id,
         ]);
         $storeSingle->assertStatus(422)->assertJsonValidationErrors(['section_id']);
 
-        $storeBulk = $this->actingAs($this->operator)->postJson(route('edition-sections.bulk-store'), [
+        $storeBulk = $this->actingAs($this->operator)->postJson(route('assignments.sections.bulk-store'), [
             'festival_edition_id' => $edition->id,
             'section_ids' => [$activeMaster->id, $inactiveMaster->id],
         ]);

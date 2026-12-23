@@ -99,24 +99,17 @@ class OperationsDashboardService
             ? EditionSection::query()
                 ->where('festival_edition_id', $timetable->festival_edition_id)
                 ->with(['staffAssignments', 'section:id,is_headquarters'])
-                ->get(['id', 'section_id', 'lead_staff_id'])
+                ->get(['id', 'section_id'])
             : new Collection;
 
         $assignedStaffIds = collect();
         $hqMemberIds = collect();
         foreach ($sections as $el) {
-            $sectionStaffIds = [];
-            if ($el->lead_staff_id !== null) {
-                $sectionStaffIds[] = (int) $el->lead_staff_id;
-            }
             foreach ($el->staffAssignmentsForDate($timetable->target_date) as $assignment) {
-                $sectionStaffIds[] = (int) $assignment->staff_id;
-                if ($el->isHeadquarters()) {
+                $assignedStaffIds->push((int) $assignment->staff_id);
+                if ($el->isHeadquarters() && $assignment->isMember()) {
                     $hqMemberIds->push((int) $assignment->staff_id);
                 }
-            }
-            foreach ($sectionStaffIds as $staffId) {
-                $assignedStaffIds->push($staffId);
             }
         }
         $assignedStaffIds = $assignedStaffIds->unique()->values();

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Actions\Section\DownloadSectionRollCallPdfAction;
 use App\Enums\SectionDispatchStatus;
+use App\Enums\SectionStaffRole;
 use App\Models\EditionSection;
 use App\Models\FestivalEdition;
 use App\Models\Section;
@@ -94,7 +95,10 @@ class StaffShiftTest extends TestCase
         ]);
 
         $dateStr = $this->timetable->target_date->format('Y-m-d');
-        $hqSection->members()->attach($this->staff->id);
+        $hqSection->staffAssignments()->create([
+            'staff_id' => $this->staff->id,
+            'role' => SectionStaffRole::Member->value,
+        ]);
         SectionDispatch::create([
             'festival_edition_id' => $this->edition->id,
             'target_date' => $dateStr,
@@ -158,17 +162,26 @@ class StaffShiftTest extends TestCase
         $parentEl = EditionSection::factory()->create([
             'festival_edition_id' => $this->edition->id,
             'section_id' => $parentMaster->id,
-            'lead_staff_id' => $leader->id,
+            'meeting_point' => '本陣前',
         ]);
-        $parentEl->members()->attach($member->id);
+        $parentEl->staffAssignments()->create([
+            'staff_id' => $leader->id,
+            'role' => SectionStaffRole::Leader->value,
+        ]);
+        $parentEl->staffAssignments()->create([
+            'staff_id' => $member->id,
+            'role' => SectionStaffRole::Member->value,
+        ]);
 
         $childEl = EditionSection::factory()->create([
             'festival_edition_id' => $this->edition->id,
             'section_id' => $childMaster->id,
-            'lead_staff_id' => $this->staff->id,
+        ]);
+        $childEl->staffAssignments()->create([
+            'staff_id' => $this->staff->id,
+            'role' => SectionStaffRole::Leader->value,
         ]);
 
-        // 班長コンソールに点呼表PDFリンクが表示されること
         $leaderMyShiftRes = $this->get(route('staff.myshift', ['token' => $leader->access_token]));
         $leaderMyShiftRes->assertOk()
             ->assertSee(route('staff.myshift.roll-call-pdf', [
@@ -176,7 +189,6 @@ class StaffShiftTest extends TestCase
                 'editionSection' => $parentEl->id,
             ], false), false);
 
-        // 本人班長はPDFをダウンロードできること（子班含む）
         $pdfRes = $this->get(route('staff.myshift.roll-call-pdf', [
             'token' => $leader->access_token,
             'editionSection' => $parentEl->id,
@@ -185,7 +197,6 @@ class StaffShiftTest extends TestCase
         $pdfRes->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', (string) $pdfRes->getContent());
 
-        // HTMLに自班・子班両方のメンバーが含まれ、DomPDF余白が保持されること
         /** @var DownloadSectionRollCallPdfAction $action */
         $action = app(DownloadSectionRollCallPdfAction::class);
         $dompdf = $action->renderDompdfForEditionSection($parentEl, includeChildren: true);
@@ -195,14 +206,14 @@ class StaffShiftTest extends TestCase
         $this->assertGreaterThan(0, $basePageStyle->margin_top);
         $this->assertGreaterThan(0, $basePageStyle->margin_left);
 
-        $viewData = $action->buildViewData($this->edition, collect([$parentEl->load(['section', 'leadStaff', 'staffAssignments.staff']), $childEl->load(['section', 'leadStaff', 'staffAssignments.staff'])]));
+        $viewData = $action->buildViewData($this->edition, collect([$parentEl->load(['section', 'staffAssignments.staff']), $childEl->load(['section', 'staffAssignments.staff'])]));
         $html = view('pdf.section_roll_call', [...$viewData, 'japaneseFontPath' => ''])->render();
         $this->assertStringContainsString('総務統括班', $html);
         $this->assertStringContainsString('高橋 班長', $html);
         $this->assertStringContainsString('井上 固定', $html);
         $this->assertStringContainsString('案内子班', $html);
+        $this->assertStringContainsString('本陣前', $html);
 
-        // 権限外スタッフからのダウンロードは403で拒否されること
         $this->get(route('staff.myshift.roll-call-pdf', [
             'token' => $outsider->access_token,
             'editionSection' => $parentEl->id,
@@ -233,9 +244,19 @@ class StaffShiftTest extends TestCase
             $eSection = EditionSection::factory()->create([
                 'festival_edition_id' => $this->edition->id,
                 'section_id' => $master->id,
-                'lead_staff_id' => $leadStaff->id,
             ]);
-            $eSection->members()->attach([$this->staff->id, $coMember->id]);
+            $eSection->staffAssignments()->create([
+                'staff_id' => $leadStaff->id,
+                'role' => SectionStaffRole::Leader->value,
+            ]);
+            $eSection->staffAssignments()->create([
+                'staff_id' => $this->staff->id,
+                'role' => SectionStaffRole::Member->value,
+            ]);
+            $eSection->staffAssignments()->create([
+                'staff_id' => $coMember->id,
+                'role' => SectionStaffRole::Member->value,
+            ]);
 
             $group = TaskGroup::factory()->create(['section_id' => $master->id]);
             Task::factory()->create([
@@ -287,7 +308,10 @@ class StaffShiftTest extends TestCase
         $completedSection = EditionSection::factory()->create([
             'festival_edition_id' => $completedEdition->id,
         ]);
-        $completedSection->members()->attach($this->staff->id);
+        $completedSection->staffAssignments()->create([
+            'staff_id' => $this->staff->id,
+            'role' => SectionStaffRole::Member->value,
+        ]);
         $completedGroup = TaskGroup::factory()->create(['section_id' => $completedSection->section_id]);
         $completedDate = $completedTimetable->target_date->format('Y-m-d');
         Task::factory()->create([
@@ -316,10 +340,12 @@ class StaffShiftTest extends TestCase
             $staff = Staff::factory()->create(['is_active' => true]);
             $section = EditionSection::factory()->create([
                 'festival_edition_id' => $this->edition->id,
-                'lead_staff_id' => $staff->id,
+            ]);
+            $section->staffAssignments()->create([
+                'staff_id' => $staff->id,
+                'role' => SectionStaffRole::Leader->value,
             ]);
 
-            // 運行日前は閲覧専用で要請送信は422
             $this->get(route('staff.myshift', ['token' => $staff->access_token, 'timetable_id' => $tomorrow->id]))
                 ->assertOk()
                 ->assertSee('id="myshiftReadOnlyBanner"', false);
@@ -333,7 +359,6 @@ class StaffShiftTest extends TestCase
                 'requested_count' => 1,
             ])->assertStatus(422);
 
-            // 当日になったら操作可能になる
             Carbon::setTestNow(Carbon::create(2026, 10, 11, 8, 30, 0));
 
             $this->postJson(route('staff.myshift.section-requests.store', [
@@ -368,15 +393,22 @@ class StaffShiftTest extends TestCase
             $hqMaster = Section::factory()->fullDay()->create(['name' => '統括本部']);
             $chochinMaster = Section::factory()->timeSlot()->create(['name' => 'ちょうちん担当', 'parent_section_id' => $hqMaster->id]);
 
-            EditionSection::factory()->create([
+            $parentEl = EditionSection::factory()->create([
                 'festival_edition_id' => $this->edition->id,
                 'section_id' => $hqMaster->id,
-                'lead_staff_id' => $this->staff->id,
             ]);
-            EditionSection::factory()->create([
+            $parentEl->staffAssignments()->create([
+                'staff_id' => $this->staff->id,
+                'role' => SectionStaffRole::Leader->value,
+            ]);
+
+            $childEl = EditionSection::factory()->create([
                 'festival_edition_id' => $this->edition->id,
                 'section_id' => $chochinMaster->id,
-                'lead_staff_id' => $childLead->id,
+            ]);
+            $childEl->staffAssignments()->create([
+                'staff_id' => $childLead->id,
+                'role' => SectionStaffRole::Leader->value,
             ]);
 
             $chochinGroup = TaskGroup::factory()->create(['section_id' => $chochinMaster->id]);
@@ -423,7 +455,7 @@ class StaffShiftTest extends TestCase
         }
     }
 
-    public function test_my_shift_displays_assigned_task_group_without_section_and_scopes_day_of_assignment(): void
+    public function test_my_shift_scopes_day_of_assignment_to_target_date(): void
     {
         $day1Date = $this->timetable->target_date->format('Y-m-d');
         $day2Date = $this->timetable->target_date->copy()->addDay()->format('Y-m-d');
@@ -433,33 +465,6 @@ class StaffShiftTest extends TestCase
             'name' => '2日目運行テスト',
         ]);
 
-        // 1. 班未所属でも年次担当タスクグループのタスクと担当バッジが表示されること
-        $standaloneGroup = TaskGroup::factory()->create([
-            'name' => '独立企画グループ',
-            'section_id' => null,
-        ]);
-        Task::factory()->create([
-            'task_group_id' => $standaloneGroup->id,
-            'title' => '年次担当タスク表示テスト',
-            'start_at' => "{$day1Date} 10:00:00",
-            'end_at' => "{$day1Date} 11:00:00",
-        ]);
-        $standaloneGroup->editionStaffAssignments()->create([
-            'festival_edition_id' => $this->edition->id,
-            'staff_id' => $this->staff->id,
-            'role' => 'lead',
-            'target_date' => null,
-        ]);
-
-        $resAssigned = $this->get(route('staff.myshift', [
-            'token' => $this->staff->access_token,
-            'timetable_id' => $this->timetable->id,
-        ]));
-        $resAssigned->assertOk()
-            ->assertSee('年次担当タスク表示テスト')
-            ->assertSee('🎯 主担当');
-
-        // 2. 当日配置（day_of, target_date = day1Date）は1日目のみに反映され、2日目には出ないこと
         $dayOfStaff = Staff::factory()->create(['name' => '当日参加 太郎', 'is_active' => true]);
         $daySectionMaster = Section::factory()->create(['name' => '当日応援先班']);
         $daySection = EditionSection::factory()->create([
@@ -468,8 +473,9 @@ class StaffShiftTest extends TestCase
         ]);
         $daySection->staffAssignments()->create([
             'staff_id' => $dayOfStaff->id,
-            'assignment_phase' => 'day_of',
-            'mobility_type' => 'flexible',
+            'role' => SectionStaffRole::Member->value,
+            'is_day_of' => true,
+            'is_fixed' => false,
             'target_date' => $day1Date,
         ]);
         $sectionGroup = TaskGroup::factory()->create(['section_id' => $daySectionMaster->id]);

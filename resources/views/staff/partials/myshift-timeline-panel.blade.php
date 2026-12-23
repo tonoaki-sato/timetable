@@ -43,7 +43,7 @@
         </div>
     @endif
 
-    <!-- 運行日サマリー & 所属班バッジ -->
+    <!-- 運行日サマリー & 配置案内カード（集合場所・班長・受付状況） -->
     <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2.5 shadow-sm">
         <div class="flex items-center justify-between gap-2">
             <div class="min-w-0">
@@ -79,16 +79,37 @@
             </div>
         </div>
 
+        @if(isset($myCheckin) && $myCheckin)
+            <div class="flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-[11px] font-bold {{ $myCheckin->isCheckedIn() ? 'border-emerald-500/40 bg-emerald-950/60 text-emerald-200' : ($myCheckin->isAbsent() ? 'border-rose-500/40 bg-rose-950/60 text-rose-200' : 'border-slate-700 bg-slate-950/60 text-slate-300') }}">
+                <span>
+                    {{ $myCheckin->attendance_status_enum->icon() }} 本日の受付: {{ $myCheckin->attendance_status_enum->label() }}
+                </span>
+                @if($myCheckin->checked_in_at)
+                    <span class="font-mono">{{ $myCheckin->checked_in_at->format('H:i') }}</span>
+                @endif
+            </div>
+        @else
+            <div class="flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-950/40 px-3 py-1.5 text-[11px] font-bold text-amber-200">
+                <span>⏳</span>
+                <span>当日は必ず本部受付をお済ませください</span>
+            </div>
+        @endif
+
         @if($affiliatedSections->isNotEmpty())
-            <div class="flex flex-wrap gap-1.5 pt-0.5">
+            <div class="space-y-1.5 pt-0.5">
                 @foreach($affiliatedSections as $section)
-                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold bg-indigo-950/70 text-indigo-200 border border-indigo-700/50">
-                        <span>{{ $section->icon ?: '📋' }}</span>
-                        <span>{{ $section->name }}</span>
-                        @if($section->leadStaff)
-                            <span class="text-[10px] text-amber-300/90">（{{ $section->leadRoleLabel() }}: {{ $section->leadStaff->name }}）</span>
+                    @php $leaderLabel = $section->leaderNamesLabel(); @endphp
+                    <div class="flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-xl bg-indigo-950/60 text-indigo-100 border border-indigo-700/40 text-[11px]">
+                        <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                            <span class="font-bold">{{ $section->icon ?: '📋' }} {{ $section->name }}</span>
+                            @if($leaderLabel !== '')
+                                <span class="text-[10px] text-amber-300/90">（{{ $section->leadRoleLabel() }}: {{ $leaderLabel }}）</span>
+                            @endif
+                        </div>
+                        @if($section->meeting_point)
+                            <span class="text-[10px] text-emerald-300 font-bold">📍 {{ $section->meeting_point }}</span>
                         @endif
-                    </span>
+                    </div>
                 @endforeach
             </div>
         @endif
@@ -157,11 +178,9 @@
                         @php
                             $editionSection = $task->getAttribute('context_edition_section');
                             $contextTimetable = $task->getAttribute('context_timetable');
-                            $sectionLead = $editionSection?->leadStaff;
+                            $sectionLeadName = $editionSection?->leaderNamesLabel() ?? '';
                             $isCurrent = $currentTask !== null && $currentTask->id === $task->id;
                             $isNext = $nextTask !== null && $nextTask->id === $task->id;
-                            $isAssignedTaskGroup = (bool) ($task->getAttribute('is_assigned_task_group') ?? false);
-                            $assignedTgRoleLabel = $task->getAttribute('assigned_task_group_role_label');
                             $coMemberAssignments = $editionSection?->staffAssignmentsForDate($contextTimetable?->target_date) ?? collect();
                             $hasDetails = filled($task->content) || $coMemberAssignments->isNotEmpty();
                         @endphp
@@ -179,11 +198,6 @@
                                         <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border {{ $task->isRoutine() ? 'bg-teal-500/20 text-teal-200 border-teal-500/40' : 'bg-amber-500/20 text-amber-200 border-amber-500/40' }}">
                                             {{ $task->presenter()->taskTypeIcon() }} {{ $task->presenter()->taskTypeShortLabel() }}
                                         </span>
-                                        @if($isAssignedTaskGroup)
-                                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-500/25 text-indigo-200 border border-indigo-400/50">
-                                                🎯 {{ $assignedTgRoleLabel ?: '担当' }}
-                                            </span>
-                                        @endif
                                         @if($task->is_critical)
                                             <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-500/20 text-red-300 border border-red-500/40">
                                                 🚨 最優先
@@ -230,9 +244,9 @@
                                             <span>{{ $editionSection->name }}</span>
                                         </span>
                                     @endif
-                                    @if($sectionLead)
+                                    @if($sectionLeadName !== '')
                                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold bg-amber-950/70 text-amber-300 border border-amber-800/80">
-                                            <span>👑</span><span>{{ $sectionLead->name }}</span>
+                                            <span>👑</span><span>{{ $sectionLeadName }}</span>
                                         </span>
                                     @endif
                                     @if($task->location)

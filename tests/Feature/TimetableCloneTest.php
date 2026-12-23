@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
+use App\Enums\SectionStaffRole;
 use App\Enums\SiteMapShape;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
@@ -92,9 +93,15 @@ class TimetableCloneTest extends TestCase
         $section = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
             'section_id' => $masterSection->id,
-            'lead_staff_id' => $leadStaff->id,
         ]);
-        $section->members()->sync([$fixedStaff->id]);
+        $section->staffAssignments()->create([
+            'staff_id' => $leadStaff->id,
+            'role' => SectionStaffRole::Leader->value,
+        ]);
+        $section->staffAssignments()->create([
+            'staff_id' => $fixedStaff->id,
+            'role' => SectionStaffRole::Member->value,
+        ]);
 
         $group = TaskGroup::factory()->create([
             'name' => 'コーン設置グループ',

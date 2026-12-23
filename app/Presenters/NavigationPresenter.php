@@ -88,7 +88,6 @@ class NavigationPresenter
     {
         return $this->isMatrixGroupActive()
             || $this->isTasksGroupActive()
-            || $this->isSectionsGroupActive()
             || $this->isAssignmentsGroupActive()
             || $this->isLogisticsGroupActive()
             || request()->routeIs('section-requests.*');
@@ -104,11 +103,6 @@ class NavigationPresenter
     {
         return request()->routeIs('tasks.*')
             || request()->routeIs('task-groups.*');
-    }
-
-    public function isSectionsGroupActive(): bool
-    {
-        return request()->routeIs('edition-sections.*');
     }
 
     public function isAssignmentsGroupActive(): bool

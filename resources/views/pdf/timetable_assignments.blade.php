@@ -267,7 +267,7 @@
                         </td>
                         <td class="col-lead">
                             <div style="font-size: 7.5px; color: #64748b;">{{ $section->leadRoleLabel() }}</div>
-                            <strong>{{ $section->leadStaff?->name ?: '未設定' }}</strong>
+                            <strong>{{ ($row['leader_names'] ?? '') !== '' ? $row['leader_names'] : '未設定' }}</strong>
                         </td>
                         <td class="col-fixed">
                             @if($memberAssignments->isEmpty())
@@ -301,9 +301,6 @@
                                 @foreach($incomingDispatches as $dispatch)
                                     <span class="dispatch-tag">
                                         [ ] {{ $dispatch->staff?->name }}（{{ $dispatch->sourceSection?->name ?? '本部' }}）
-                                        @if($dispatch->targetTaskGroup)
-                                            /{{ $dispatch->targetTaskGroup->name }}
-                                        @endif
                                     </span>
                                 @endforeach
                             @endif

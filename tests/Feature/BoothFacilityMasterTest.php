@@ -33,7 +33,7 @@ class BoothFacilityMasterTest extends TestCase
 
         $this->admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
         $this->viewer = User::factory()->create(['role' => 'viewer', 'is_active' => true]);
-        $this->edition = FestivalEdition::factory()->create();
+        $this->edition = FestivalEdition::factory()->create(['year' => 2024]);
         $this->area = Area::factory()->create(['name' => 'メイン通りA列']);
     }
 

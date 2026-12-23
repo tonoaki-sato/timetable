@@ -16,12 +16,12 @@ class StoreEditionSectionRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $leadId = $this->input('lead_staff_id');
+        $meetingPoint = $this->input('meeting_point');
         $notes = $this->input('notes');
 
         $this->merge([
             'festival_edition_id' => (int) $this->input('festival_edition_id'),
-            'lead_staff_id' => ($leadId === '' || $leadId === null) ? null : (int) $leadId,
+            'meeting_point' => (is_string($meetingPoint) && trim($meetingPoint) === '') ? null : (is_string($meetingPoint) ? trim($meetingPoint) : $meetingPoint),
             'notes' => (is_string($notes) && trim($notes) === '') ? null : $notes,
         ]);
     }
@@ -41,7 +41,9 @@ class StoreEditionSectionRequest extends FormRequest
                 Rule::exists('sections', 'id')->where('is_active', true),
                 Rule::unique('edition_sections', 'section_id')->where('festival_edition_id', $editionId),
             ],
-            'lead_staff_id' => ['nullable', 'integer', 'exists:staff,id'],
+            'meeting_point' => ['nullable', 'string', 'max:120'],
+            'leader_staff_ids' => ['nullable', 'array'],
+            'leader_staff_ids.*' => ['integer', 'exists:staff,id'],
             'member_staff_ids' => ['nullable', 'array'],
             'member_staff_ids.*' => ['integer', 'exists:staff,id'],
             'notes' => ['nullable', 'string', 'max:2000'],
@@ -56,7 +58,8 @@ class StoreEditionSectionRequest extends FormRequest
         return [
             'festival_edition_id' => '開催回次',
             'section_id' => '担当班マスター',
-            'lead_staff_id' => '班長・主担当',
+            'meeting_point' => '集合場所',
+            'leader_staff_ids' => '班長・主担当',
             'member_staff_ids' => 'メンバー',
             'notes' => '体制メモ',
         ];

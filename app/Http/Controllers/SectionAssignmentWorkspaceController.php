@@ -2,26 +2,30 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Section\CopyEditionSectionsAction;
 use App\Actions\Section\DownloadSectionRollCallPdfAction;
-use App\Actions\Task\CopyEditionTaskGroupStaffAction;
+use App\Actions\Section\DownloadSectionsPdfAction;
+use App\Actions\Staff\RegisterWalkInStaffAction;
 use App\Actions\Timetable\DownloadTimetableAssignmentsPdfAction;
-use App\Enums\AssignmentPhase;
-use App\Enums\StaffMobilityType;
-use App\Enums\TaskGroupStaffRole;
+use App\Enums\SectionStaffRole;
 use App\Http\Requests\AttachSectionStaffRequest;
-use App\Http\Requests\CopyEditionTaskGroupStaffRequest;
-use App\Http\Requests\StoreEditionTaskGroupStaffRequest;
+use App\Http\Requests\BulkStoreEditionSectionsRequest;
+use App\Http\Requests\CopyEditionSectionsRequest;
+use App\Http\Requests\StoreEditionSectionRequest;
 use App\Http\Requests\StoreSectionDispatchRequest;
+use App\Http\Requests\StoreWalkInStaffRequest;
+use App\Http\Requests\UpdateEditionSectionRequest;
 use App\Http\Requests\UpdateSectionStaffRequest;
+use App\Http\Requests\UpsertStaffDayCheckinRequest;
 use App\Models\EditionSection;
 use App\Models\EditionSectionStaff;
-use App\Models\EditionTaskGroupStaff;
 use App\Models\FestivalEdition;
 use App\Models\SectionDispatch;
-use App\Models\TaskGroup;
 use App\Repositories\Contracts\FestivalEditionRepositoryInterface;
-use App\Services\EditionTaskGroupStaffService;
+use App\Services\EditionSectionService;
+use App\Services\QRCodeService;
 use App\Services\SectionDispatchService;
+use App\Services\StaffDayCheckinService;
 use App\Services\WorkspaceContextService;
 use Carbon\Carbon;
 use DomainException;
@@ -35,14 +39,16 @@ use Illuminate\View\View;
 class SectionAssignmentWorkspaceController extends Controller
 {
     public function __construct(
+        protected EditionSectionService $editionSectionService,
         protected SectionDispatchService $dispatchService,
-        protected EditionTaskGroupStaffService $taskGroupStaffService,
+        protected StaffDayCheckinService $checkinService,
+        protected QRCodeService $qrCodeService,
         protected FestivalEditionRepositoryInterface $editionRepository,
         protected WorkspaceContextService $workspaceContextService,
     ) {}
 
     /**
-     * 人員割り当て統合ワークスペース（4タブ）画面の表示
+     * 人員配置 統合ワークスペース（3タブ: 編成・計画配置 / 当日受付・飛び込み / 空き時間・応援派遣）
      */
     public function index(Request $request): View
     {
@@ -58,10 +64,13 @@ class SectionAssignmentWorkspaceController extends Controller
             ]);
         }
 
+        $context = $this->workspaceContextService->resolve($request);
         $initialTab = is_string($request->input('tab')) ? $request->input('tab') : null;
-        $targetDate = is_string($request->input('date')) && trim($request->input('date')) !== ''
-            ? $request->input('date')
-            : $this->workspaceContextService->getSelectedTimetable($request)?->target_date?->toDateString();
+        $dateParam = $request->input('date');
+        $allDatesScope = $dateParam === 'all';
+        $targetDate = is_string($dateParam) && trim($dateParam) !== '' && $dateParam !== 'all'
+            ? $dateParam
+            : $context->timetable?->target_date?->toDateString();
         $filterFrom = is_string($request->input('free_from')) ? $request->input('free_from') : null;
         $filterTo = is_string($request->input('free_to')) ? $request->input('free_to') : null;
 
@@ -71,6 +80,8 @@ class SectionAssignmentWorkspaceController extends Controller
             initialTab: $initialTab,
             filterFrom: $filterFrom,
             filterTo: $filterTo,
+            workspaceMode: $context->mode,
+            allDatesScope: $allDatesScope,
         );
         $viewData['editions'] = $editions;
         $viewData['copySourceEditions'] = $editions
@@ -81,23 +92,168 @@ class SectionAssignmentWorkspaceController extends Controller
     }
 
     /**
-     * 担当班へのメンバー追加（計画配置 / 当日配置・流動可 / 専任固定）
+     * 単一の担当班を開催回次体制へ追加
+     */
+    public function storeSection(StoreEditionSectionRequest $request): RedirectResponse|JsonResponse
+    {
+        $validated = $request->validated();
+        $edition = FestivalEdition::findOrFail((int) $validated['festival_edition_id']);
+        unset($validated['festival_edition_id']);
+
+        $editionSection = $this->editionSectionService->createEditionSection($edition, $validated);
+        $message = "担当班「{$editionSection->name}」を編成に追加しました。";
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'edition_section' => $editionSection->presenter()->toModalPayload(),
+            ], 201);
+        }
+
+        return redirect()->route('assignments.index', [
+            'festival_edition_id' => $edition->id,
+            'tab' => 'planning',
+        ])->with('success', $message);
+    }
+
+    /**
+     * 担当班マスターから複数の担当班を開催回次体制へ一括追加
+     */
+    public function bulkStoreSections(BulkStoreEditionSectionsRequest $request): RedirectResponse|JsonResponse
+    {
+        $validated = $request->validated();
+        $edition = FestivalEdition::findOrFail((int) $validated['festival_edition_id']);
+
+        $created = $this->editionSectionService->bulkCreateFromMasters($edition, $validated['section_ids']);
+        $count = $created->count();
+        $message = $count > 0
+            ? "担当班マスターから {$count} 件の担当班を編成に追加しました。"
+            : '選択された担当班はすでにこの開催回次に編成されています。';
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'added_count' => $count,
+            ]);
+        }
+
+        return redirect()->route('assignments.index', [
+            'festival_edition_id' => $edition->id,
+            'tab' => 'planning',
+        ])->with('success', $message);
+    }
+
+    /**
+     * 過去の開催回次から担当班体制をコピー
+     */
+    public function copySectionsFrom(
+        CopyEditionSectionsRequest $request,
+        CopyEditionSectionsAction $copyAction
+    ): RedirectResponse|JsonResponse {
+        $validated = $request->validated();
+        $source = FestivalEdition::findOrFail((int) $validated['source_edition_id']);
+        $target = FestivalEdition::findOrFail((int) $validated['target_edition_id']);
+        $copyStaff = (bool) ($validated['copy_staff'] ?? true);
+
+        try {
+            $result = $copyAction->execute($source, $target, $copyStaff);
+        } catch (DomainException $e) {
+            return $this->domainErrorResponse($request, $e);
+        }
+
+        $message = "「{$source->name}」から {$result['copied_count']} 件の担当班体制をコピーしました。"
+            .($result['skipped_count'] > 0 ? "（既存 {$result['skipped_count']} 件はスキップ）" : '');
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'copied_count' => $result['copied_count'],
+                'skipped_count' => $result['skipped_count'],
+            ]);
+        }
+
+        return redirect()->route('assignments.index', [
+            'festival_edition_id' => $target->id,
+            'tab' => 'planning',
+        ])->with('success', $message);
+    }
+
+    /**
+     * 開催回次別担当班の更新（集合場所・体制メモ・班長・計画メンバー）
+     */
+    public function updateSection(
+        UpdateEditionSectionRequest $request,
+        EditionSection $editionSection
+    ): RedirectResponse|JsonResponse {
+        $validated = $request->validated();
+        $syncAssignments = array_key_exists('leader_staff_ids', $validated)
+            || array_key_exists('member_staff_ids', $validated)
+            || $request->boolean('sync_assignments');
+
+        $updated = $this->editionSectionService->updateEditionSection($editionSection, $validated, $syncAssignments);
+        $message = "担当班「{$updated->name}」の設定を更新しました。";
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'edition_section' => $updated->presenter()->toModalPayload(),
+            ]);
+        }
+
+        return redirect()->route('assignments.index', array_filter([
+            'festival_edition_id' => $updated->festival_edition_id,
+            'date' => $request->input('redirect_date'),
+            'tab' => 'planning',
+        ]))->with('success', $message);
+    }
+
+    /**
+     * 開催回次別担当班の解除・削除
+     */
+    public function destroySection(Request $request, EditionSection $editionSection): RedirectResponse|JsonResponse
+    {
+        $this->authorize('delete', $editionSection);
+
+        $editionId = (int) $editionSection->festival_edition_id;
+        $result = $this->editionSectionService->deleteEditionSection($editionSection);
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $result['message'],
+            ]);
+        }
+
+        return redirect()->route('assignments.index', [
+            'festival_edition_id' => $editionId,
+            'tab' => 'planning',
+        ])->with('success', $result['message']);
+    }
+
+    /**
+     * 担当班への班長・メンバー配置
      */
     public function attachSectionStaff(AttachSectionStaffRequest $request): RedirectResponse|JsonResponse
     {
         $validated = $request->validated();
         $edition = FestivalEdition::findOrFail((int) $validated['festival_edition_id']);
         $editionSection = EditionSection::with('section')->findOrFail((int) $validated['edition_section_id']);
-        $phase = AssignmentPhase::from((string) $validated['assignment_phase']);
-        $mobility = StaffMobilityType::from((string) $validated['mobility_type']);
+        $role = SectionStaffRole::from((string) $validated['role']);
+        $isDayOf = (bool) ($validated['is_day_of'] ?? false);
+        $isFixed = (bool) ($validated['is_fixed'] ?? false);
 
         try {
             $assignment = $this->dispatchService->attachSectionStaff(
                 edition: $edition,
                 editionSection: $editionSection,
                 staffId: (int) $validated['staff_id'],
-                phase: $phase,
-                mobility: $mobility,
+                role: $role,
+                isDayOf: $isDayOf,
+                isFixed: $isFixed,
                 targetDate: $validated['target_date'] ?? null,
                 notes: $validated['notes'] ?? null,
             );
@@ -105,7 +261,8 @@ class SectionAssignmentWorkspaceController extends Controller
             return $this->domainErrorResponse($request, $e);
         }
 
-        $message = "「{$editionSection->name}」に{$phase->label()}としてメンバーを追加しました。";
+        $phaseLabel = $isDayOf ? '当日追加' : '計画配置';
+        $message = "「{$editionSection->name}」に{$phaseLabel}（{$role->shortLabel()}）として配置しました。";
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -115,27 +272,33 @@ class SectionAssignmentWorkspaceController extends Controller
             ], 201);
         }
 
+        $redirectTab = in_array($request->input('redirect_tab'), ['planning', 'checkin', 'dispatch'], true)
+            ? (string) $request->input('redirect_tab')
+            : ($isDayOf ? 'checkin' : 'planning');
+
         return redirect()->route('assignments.index', array_filter([
             'festival_edition_id' => $edition->id,
-            'date' => $validated['target_date'] ?? $request->input('redirect_date'),
-            'tab' => 'sections',
+            'date' => $request->input('redirect_date') ?? ($validated['target_date'] ?? null),
+            'tab' => $redirectTab,
         ]))->with('success', $message);
     }
 
     /**
-     * 班所属メンバーの流動性区分・メモを更新
+     * 班所属メンバーの役割・専任固定・メモを更新
      */
     public function updateSectionStaff(
         UpdateSectionStaffRequest $request,
         EditionSectionStaff $editionSectionStaff
     ): RedirectResponse|JsonResponse {
         $validated = $request->validated();
-        $mobility = StaffMobilityType::from((string) $validated['mobility_type']);
+        $role = array_key_exists('role', $validated) ? SectionStaffRole::from((string) $validated['role']) : null;
+        $isFixed = array_key_exists('is_fixed', $validated) ? (bool) $validated['is_fixed'] : null;
 
         try {
             $updated = $this->dispatchService->updateSectionStaff(
                 assignment: $editionSectionStaff,
-                mobility: $mobility,
+                role: $role,
+                isFixed: $isFixed,
                 notes: array_key_exists('notes', $validated) ? $validated['notes'] : null,
             );
         } catch (DomainException $e) {
@@ -143,7 +306,7 @@ class SectionAssignmentWorkspaceController extends Controller
         }
 
         $staffName = $updated->staff?->name ?? 'スタッフ';
-        $message = "{$staffName} さんの区分を「{$mobility->label()}」に更新しました。";
+        $message = "{$staffName} さんの配置区分を更新しました。";
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -155,12 +318,12 @@ class SectionAssignmentWorkspaceController extends Controller
         return redirect()->route('assignments.index', array_filter([
             'festival_edition_id' => $updated->editionSection?->festival_edition_id,
             'date' => $request->input('date'),
-            'tab' => 'sections',
+            'tab' => 'planning',
         ]))->with('success', $message);
     }
 
     /**
-     * 担当班からのメンバー解除
+     * 担当班からのメンバー・班長解除
      */
     public function detachSectionStaff(
         Request $request,
@@ -191,122 +354,98 @@ class SectionAssignmentWorkspaceController extends Controller
         return redirect()->route('assignments.index', array_filter([
             'festival_edition_id' => $editionId,
             'date' => $request->input('date'),
-            'tab' => 'sections',
+            'tab' => 'planning',
         ]))->with('success', $message);
     }
 
     /**
-     * タスクグループへの年次担当者割当（担当班とは疎結合）
+     * 当日受付ステータス・配布物チェックの即時更新（非同期 fetch / フォーム両対応）
      */
-    public function storeTaskGroupStaff(StoreEditionTaskGroupStaffRequest $request): RedirectResponse|JsonResponse
+    public function upsertCheckin(UpsertStaffDayCheckinRequest $request): RedirectResponse|JsonResponse
     {
         $validated = $request->validated();
         $edition = FestivalEdition::findOrFail((int) $validated['festival_edition_id']);
-        $taskGroup = TaskGroup::findOrFail((int) $validated['task_group_id']);
-        $role = TaskGroupStaffRole::from((string) $validated['role']);
+        $targetDate = (string) $validated['target_date'];
 
-        try {
-            $result = $this->taskGroupStaffService->assignStaff(
-                edition: $edition,
-                taskGroup: $taskGroup,
-                staffId: (int) $validated['staff_id'],
-                role: $role,
-                targetDate: $validated['target_date'] ?? null,
-                notes: $validated['notes'] ?? null,
-            );
-        } catch (DomainException $e) {
-            return $this->domainErrorResponse($request, $e);
-        }
+        $checkin = $this->checkinService->upsertCheckin(
+            edition: $edition,
+            targetDate: $targetDate,
+            staffId: (int) $validated['staff_id'],
+            attributes: $validated,
+            userId: $request->user()?->id,
+        );
 
-        $staffName = $result['assignment']->staff?->name ?? 'スタッフ';
-        $message = "「{$taskGroup->name}」に {$staffName} さんを{$role->label()}として割り当てました。";
-        if ($result['conflicts'] !== []) {
-            $conflictCount = count($result['conflicts']);
-            $message .= "（※時間帯重複が {$conflictCount} 件あります。「空き時間」タブで確認してください）";
-        }
+        $statusEnum = $checkin->attendance_status_enum;
+        $staffName = $checkin->staff?->name ?? 'スタッフ';
+        $message = "{$staffName} さんの受付状況を更新しました（{$statusEnum->label()}）。";
 
         if ($request->wantsJson()) {
             return response()->json([
                 'success' => true,
                 'message' => $message,
-                'assignment_id' => $result['assignment']->id,
-                'conflict_count' => count($result['conflicts']),
+                'checkin' => [
+                    'id' => (int) $checkin->id,
+                    'staff_id' => (int) $checkin->staff_id,
+                    'attendance_status' => $statusEnum->value,
+                    'attendance_label' => $statusEnum->shortLabel(),
+                    'checked_in_at_hi' => $checkin->checked_in_at?->format('H:i'),
+                    'badge_distributed' => (bool) $checkin->badge_distributed,
+                    'happi_distributed' => (bool) $checkin->happi_distributed,
+                    'materials_distributed' => (bool) $checkin->materials_distributed,
+                    'notes' => $checkin->notes,
+                ],
+            ]);
+        }
+
+        return redirect()->route('assignments.index', [
+            'festival_edition_id' => $edition->id,
+            'date' => $targetDate,
+            'tab' => 'checkin',
+        ])->with('success', $message);
+    }
+
+    /**
+     * 当日飛び込み参加者の即時スタッフ作成・班配置・受付済登録
+     */
+    public function storeWalkIn(
+        StoreWalkInStaffRequest $request,
+        RegisterWalkInStaffAction $walkInAction
+    ): RedirectResponse|JsonResponse {
+        $validated = $request->validated();
+        $edition = FestivalEdition::findOrFail((int) $validated['festival_edition_id']);
+
+        try {
+            $result = $walkInAction->execute($edition, $validated, $request->user()?->id);
+        } catch (DomainException $e) {
+            return $this->domainErrorResponse($request, $e);
+        }
+
+        $staff = $result['staff'];
+        $sectionName = $result['assignment']->editionSection?->name ?? '担当班';
+        $myShiftUrl = $staff->presenter()->myShiftUrl();
+        $message = "飛び込み参加者「{$staff->name}」さんを「{$sectionName}」へ即時配置・受付済にしました。";
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'staff' => [
+                    'id' => (int) $staff->id,
+                    'name' => $staff->name,
+                    'kana' => $staff->kana,
+                    'affiliation' => $staff->affiliation,
+                    'section_name' => $sectionName,
+                    'myshift_url' => $myShiftUrl,
+                    'qr_svg' => $this->qrCodeService->generateSvg($myShiftUrl, 200),
+                ],
             ], 201);
         }
 
-        return redirect()->route('assignments.index', array_filter([
+        return redirect()->route('assignments.index', [
             'festival_edition_id' => $edition->id,
-            'date' => $request->input('redirect_date') ?? ($validated['target_date'] ?? null),
-            'tab' => 'task_groups',
-        ]))->with('success', $message);
-    }
-
-    /**
-     * タスクグループ年次担当者割当の解除
-     */
-    public function destroyTaskGroupStaff(
-        Request $request,
-        EditionTaskGroupStaff $editionTaskGroupStaff
-    ): RedirectResponse|JsonResponse {
-        $this->authorize('update', EditionSection::class);
-
-        $editionTaskGroupStaff->loadMissing(['taskGroup', 'staff']);
-        $editionId = (int) $editionTaskGroupStaff->festival_edition_id;
-        $groupName = $editionTaskGroupStaff->taskGroup?->name ?? 'タスクグループ';
-        $staffName = $editionTaskGroupStaff->staff?->name ?? 'スタッフ';
-
-        $this->taskGroupStaffService->removeAssignment($editionTaskGroupStaff);
-
-        $message = "「{$groupName}」から {$staffName} さんの担当割当を解除しました。";
-
-        if ($request->wantsJson()) {
-            return response()->json([
-                'success' => true,
-                'message' => $message,
-            ]);
-        }
-
-        return redirect()->route('assignments.index', array_filter([
-            'festival_edition_id' => $editionId,
-            'date' => $request->input('date'),
-            'tab' => 'task_groups',
-        ]))->with('success', $message);
-    }
-
-    /**
-     * 過去の開催回次からタスクグループ年次担当を一括コピー
-     */
-    public function copyTaskGroupStaff(
-        CopyEditionTaskGroupStaffRequest $request,
-        CopyEditionTaskGroupStaffAction $copyAction
-    ): RedirectResponse|JsonResponse {
-        $validated = $request->validated();
-        $source = FestivalEdition::findOrFail((int) $validated['source_edition_id']);
-        $target = FestivalEdition::findOrFail((int) $validated['target_edition_id']);
-
-        try {
-            $result = $copyAction->execute($source, $target);
-        } catch (DomainException $e) {
-            return $this->domainErrorResponse($request, $e);
-        }
-
-        $message = "「{$source->name}」からタスクグループ担当 {$result['copied_count']} 件をコピーしました。"
-            .($result['skipped_count'] > 0 ? "（既存 {$result['skipped_count']} 件はスキップ）" : '');
-
-        if ($request->wantsJson()) {
-            return response()->json([
-                'success' => true,
-                'message' => $message,
-                'copied_count' => $result['copied_count'],
-                'skipped_count' => $result['skipped_count'],
-            ]);
-        }
-
-        return redirect()->route('assignments.index', array_filter([
-            'festival_edition_id' => $target->id,
-            'date' => $request->input('date'),
-            'tab' => 'task_groups',
-        ]))->with('success', $message);
+            'date' => $validated['target_date'],
+            'tab' => 'checkin',
+        ])->with('success', $message);
     }
 
     /**
@@ -325,7 +464,6 @@ class SectionAssignmentWorkspaceController extends Controller
                 sourceSectionId: (int) $validated['source_section_id'],
                 targetSectionId: (int) $validated['target_section_id'],
                 staffIds: $validated['staff_ids'],
-                targetTaskGroupId: isset($validated['target_task_group_id']) ? (int) $validated['target_task_group_id'] : null,
                 sectionRequestId: isset($validated['section_request_id']) ? (int) $validated['section_request_id'] : null,
                 notes: isset($validated['notes']) && trim((string) $validated['notes']) !== '' ? trim((string) $validated['notes']) : null,
                 userId: $request->user()?->id,
@@ -385,6 +523,24 @@ class SectionAssignmentWorkspaceController extends Controller
     }
 
     /**
+     * 指定開催回次の担当班体制一覧PDFダウンロード
+     */
+    public function printSections(
+        Request $request,
+        DownloadSectionsPdfAction $downloadSectionsPdfAction
+    ): Response {
+        $this->authorize('viewAny', EditionSection::class);
+
+        $editions = $this->editionRepository->getAllWithCounts();
+        $edition = $this->resolveEdition($request, $editions);
+        if ($edition === null) {
+            abort(404, '対象の開催回次が見つかりません。');
+        }
+
+        return $downloadSectionsPdfAction->execute($edition);
+    }
+
+    /**
      * 開催回次別 班別人員配置・応援一覧表PDF（またはHTMLプレビュー）
      */
     public function printAssignments(
@@ -399,7 +555,7 @@ class SectionAssignmentWorkspaceController extends Controller
             abort(404, '対象の開催回次が見つかりません。');
         }
 
-        $targetDate = is_string($request->input('date')) && trim($request->input('date')) !== ''
+        $targetDate = is_string($request->input('date')) && trim($request->input('date')) !== '' && $request->input('date') !== 'all'
             ? Carbon::parse($request->input('date'))->startOfDay()
             : $this->workspaceContextService->getSelectedTimetable($request)?->target_date?->copy()->startOfDay();
 
@@ -425,7 +581,7 @@ class SectionAssignmentWorkspaceController extends Controller
             abort(404, '対象の開催回次が見つかりません。');
         }
 
-        $targetDate = is_string($request->input('date')) && trim($request->input('date')) !== ''
+        $targetDate = is_string($request->input('date')) && trim($request->input('date')) !== '' && $request->input('date') !== 'all'
             ? Carbon::parse($request->input('date'))->startOfDay()
             : $this->workspaceContextService->getSelectedTimetable($request)?->target_date?->copy()->startOfDay();
 
@@ -442,7 +598,7 @@ class SectionAssignmentWorkspaceController extends Controller
     ): Response {
         $this->authorize('view', $editionSection);
 
-        $targetDate = is_string($request->input('date')) && trim($request->input('date')) !== ''
+        $targetDate = is_string($request->input('date')) && trim($request->input('date')) !== '' && $request->input('date') !== 'all'
             ? Carbon::parse($request->input('date'))->startOfDay()
             : $this->workspaceContextService->getSelectedTimetable($request)?->target_date?->copy()->startOfDay();
 
@@ -452,7 +608,7 @@ class SectionAssignmentWorkspaceController extends Controller
     /**
      * @param  Collection<int, FestivalEdition>  $editions
      */
-    protected function resolveEdition(Request $request, $editions): ?FestivalEdition
+    protected function resolveEdition(Request $request, Collection $editions): ?FestivalEdition
     {
         if ($request->filled('festival_edition_id') && is_numeric($request->input('festival_edition_id'))) {
             $found = $editions->firstWhere('id', (int) $request->input('festival_edition_id'));

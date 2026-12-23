@@ -142,6 +142,16 @@ class FestivalEdition extends Model
     }
 
     /**
+     * 開催回次に関連するスタッフ当日受付記録一覧とのリレーション
+     *
+     * @return HasMany<StaffDayCheckin, $this>
+     */
+    public function staffDayCheckins(): HasMany
+    {
+        return $this->hasMany(StaffDayCheckin::class, 'festival_edition_id');
+    }
+
+    /**
      * 開催回次に関連する班長応援・機材申請一覧とのリレーション
      *
      * @return HasMany<SectionRequest, $this>
