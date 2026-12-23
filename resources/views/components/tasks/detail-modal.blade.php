@@ -1,6 +1,6 @@
 @props([])
 
-{{-- タスク詳細閲覧モーダル（読み取り専用・必要人員非表示） --}}
+{{-- タスク詳細閲覧モーダル（読み取り専用） --}}
 <div id="task-detail-modal"
      class="fixed inset-0 z-50 overflow-y-auto hidden"
      role="dialog"
@@ -43,7 +43,7 @@
             </div>
 
             <div class="px-6 py-5 space-y-4">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div class="rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5">
                         <div class="text-[11px] font-semibold text-slate-500">日時</div>
                         <div id="detail-modal-datetime" class="mt-0.5 font-mono text-sm font-bold text-slate-900">
@@ -55,6 +55,13 @@
                         <div class="text-[11px] font-semibold text-slate-500">実施場所</div>
                         <div id="detail-modal-location" class="mt-0.5 text-sm font-semibold text-slate-800">
                             指定なし
+                        </div>
+                    </div>
+
+                    <div class="rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5">
+                        <div class="text-[11px] font-semibold text-slate-500">目安人数</div>
+                        <div id="detail-modal-required-people" class="mt-0.5 text-sm font-bold text-indigo-700">
+                            未設定
                         </div>
                     </div>
                 </div>

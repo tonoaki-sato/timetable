@@ -23,9 +23,14 @@ class StoreCommonTaskRequest extends FormRequest
         $startDate = (string) $this->input('start_date', '');
         $endDate = (string) ($this->input('end_date') ?: $startDate);
 
+        $rawPeople = $this->input('required_people_count');
+        $normalizedPeople = ($rawPeople === '' || $rawPeople === null) ? null : $rawPeople;
+
         $this->merge([
             'end_date' => $endDate,
             'task_type' => $this->input('task_type') ?: TaskType::Spot->value,
+            'required_people_count' => $normalizedPeople,
+            'is_at_least' => $normalizedPeople === null ? false : $this->boolean('is_at_least'),
             'is_critical' => $this->boolean('is_critical'),
         ]);
     }
@@ -50,6 +55,8 @@ class StoreCommonTaskRequest extends FormRequest
             'start_time' => ['required', 'date_format:H:i'],
             'end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date'],
             'end_time' => ['required', 'date_format:H:i'],
+            'required_people_count' => ['nullable', 'integer', 'min:1', 'max:999'],
+            'is_at_least' => ['required', 'boolean'],
             'is_critical' => ['required', 'boolean'],
             'location' => ['nullable', 'string', 'max:255'],
             'content' => ['nullable', 'string', 'max:5000'],
@@ -88,6 +95,8 @@ class StoreCommonTaskRequest extends FormRequest
             'start_time' => '開始時刻',
             'end_date' => '終了日',
             'end_time' => '終了時刻',
+            'required_people_count' => '目安人数',
+            'is_at_least' => '目安人数（以上）',
             'is_critical' => '最優先フラグ',
             'location' => '実施場所・持ち場',
             'content' => '作業内容・手順指示',
@@ -115,6 +124,10 @@ class StoreCommonTaskRequest extends FormRequest
         $startAt = Carbon::createFromFormat('Y-m-d H:i', $validated['start_date'].' '.$validated['start_time'])->seconds(0);
         $endAt = Carbon::createFromFormat('Y-m-d H:i', $validated['end_date'].' '.$validated['end_time'])->seconds(0);
 
+        $requiredPeopleCount = isset($validated['required_people_count']) && $validated['required_people_count'] !== null
+            ? (int) $validated['required_people_count']
+            : null;
+
         return new CreateCommonTaskDTO(
             taskGroupIds: $groupIds,
             taskType: (string) $validated['task_type'],
@@ -124,6 +137,8 @@ class StoreCommonTaskRequest extends FormRequest
             isCritical: (bool) $validated['is_critical'],
             location: isset($validated['location']) && $validated['location'] !== '' ? (string) $validated['location'] : null,
             content: isset($validated['content']) && $validated['content'] !== '' ? (string) $validated['content'] : null,
+            requiredPeopleCount: $requiredPeopleCount,
+            isAtLeast: $requiredPeopleCount !== null && (bool) $validated['is_at_least'],
         );
     }
 }

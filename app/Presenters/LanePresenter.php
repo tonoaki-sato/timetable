@@ -364,4 +364,24 @@ class LanePresenter
             ],
         };
     }
+
+    /**
+     * 班別セクションカード左端アクセントボーダー用のCSSクラスを取得
+     */
+    public static function sectionAccentBorderFor(string $color): string
+    {
+        return match ($color) {
+            'amber' => 'border-l-amber-500',
+            'sky' => 'border-l-sky-500',
+            'emerald' => 'border-l-emerald-500',
+            'purple' => 'border-l-purple-500',
+            'pink' => 'border-l-pink-500',
+            'red' => 'border-l-rose-500',
+            'orange' => 'border-l-orange-500',
+            'indigo' => 'border-l-indigo-500',
+            'teal' => 'border-l-teal-500',
+            'yellow' => 'border-l-yellow-500',
+            default => 'border-l-slate-400',
+        };
+    }
 }

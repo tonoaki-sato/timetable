@@ -114,6 +114,8 @@ class TimetableLaneTaskCloner
                 'location' => $sourceTask->location,
                 'start_at' => $sourceTask->start_at->copy()->addDays($dayOffset),
                 'end_at' => $sourceTask->end_at->copy()->addDays($dayOffset),
+                'required_people_count' => $sourceTask->required_people_count,
+                'is_at_least' => (bool) $sourceTask->is_at_least,
                 'is_critical' => $sourceTask->is_critical,
             ]);
             $tasksCount++;

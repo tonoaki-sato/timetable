@@ -233,6 +233,11 @@
                                             <span>📍</span><span>{{ $task->location }}</span>
                                         </span>
                                     @endif
+                                    @if($peopleLabel = $task->presenter()->requiredPeopleLabel())
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold bg-indigo-950/70 text-indigo-200 border border-indigo-700/60">
+                                            <span>👥</span><span>目安 {{ $peopleLabel }}</span>
+                                        </span>
+                                    @endif
                                 </div>
 
                                 <!-- 詳細情報アコーディオン -->

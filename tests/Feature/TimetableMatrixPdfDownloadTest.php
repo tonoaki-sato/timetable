@@ -639,9 +639,11 @@ class TimetableMatrixPdfDownloadTest extends TestCase
             'title' => '提灯掲揚',
             'start_at' => '2026-10-17 09:00:00',
             'end_at' => '2026-10-17 10:00:00',
+            'required_people_count' => 3,
+            'is_at_least' => true,
         ]);
 
-        // 1. groupedプレビュー: 2段ヘッダー＋集約列＋元役割バッジ【ちょうちん】が出力されること
+        // 1. groupedプレビュー: 2段ヘッダー＋集約列＋元役割バッジ【ちょうちん】＋目安人数(3名以上)が出力されること
         $groupedPreview = $this->get(route('timetables.print-matrix', [
             'timetable' => $timetable,
             'time_slot_mode' => 'grouped',
@@ -651,6 +653,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         $groupedPreview->assertSee('colspan="2"', false);
         $groupedPreview->assertSee('本部（個別時間帯）');
         $groupedPreview->assertSee('【ちょうちん】');
+        $groupedPreview->assertSee('(3名以上)');
 
         // 2. expandedプレビュー: 個別列へ展開されること
         $expandedPreview = $this->get(route('timetables.print-matrix', [

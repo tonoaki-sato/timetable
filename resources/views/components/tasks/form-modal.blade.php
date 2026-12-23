@@ -176,17 +176,49 @@
                         </label>
                     </div>
 
-                    <div>
-                        <label for="task-form-location" class="block text-xs font-bold text-slate-700 mb-1">
-                            実施場所
-                        </label>
-                        <input id="task-form-location"
-                               type="text"
-                               name="location"
-                               maxlength="255"
-                               value="{{ $isTaskFormError ? old('location') : '' }}"
-                               placeholder="例: 本部テント前・Aエリアステージ"
-                               class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200">
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                        <div class="sm:col-span-7">
+                            <label for="task-form-location" class="block text-xs font-bold text-slate-700 mb-1">
+                                実施場所
+                            </label>
+                            <input id="task-form-location"
+                                   type="text"
+                                   name="location"
+                                   maxlength="255"
+                                   value="{{ $isTaskFormError ? old('location') : '' }}"
+                                   placeholder="例: 本部テント前・Aエリアステージ"
+                                   class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200">
+                        </div>
+
+                        <div class="sm:col-span-5">
+                            <label for="task-form-required-people-count" class="block text-xs font-bold text-slate-700 mb-1">
+                                目安人数（任意）
+                            </label>
+                            <div class="flex items-center gap-2">
+                                <div class="relative flex-1">
+                                    <input id="task-form-required-people-count"
+                                           type="number"
+                                           name="required_people_count"
+                                           min="1"
+                                           max="999"
+                                           step="1"
+                                           value="{{ $isTaskFormError ? old('required_people_count') : '' }}"
+                                           placeholder="未設定"
+                                           class="w-full rounded-lg border border-slate-300 px-3 py-2 pr-8 text-sm font-mono text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200">
+                                    <span class="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-slate-500">名</span>
+                                </div>
+                                <label id="task-form-is-at-least-wrap"
+                                       class="inline-flex shrink-0 items-center gap-1.5 cursor-pointer select-none rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                                    <input id="task-form-is-at-least"
+                                           type="checkbox"
+                                           name="is_at_least"
+                                           value="1"
+                                           @checked($isTaskFormError && old('required_people_count') && old('is_at_least'))
+                                           class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                    <span>以上</span>
+                                </label>
+                            </div>
+                        </div>
                     </div>
 
                     <div>

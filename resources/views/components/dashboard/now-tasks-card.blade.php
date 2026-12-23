@@ -49,6 +49,9 @@
                             @if ($task->is_critical)
                                 <span class="px-2 py-0.5 bg-red-600 text-white font-bold text-[10px] rounded">🚨 最優先設置</span>
                             @endif
+                            @if ($peopleLabel = $task->presenter()->requiredPeopleLabel())
+                                <span class="px-1.5 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-[10px] rounded whitespace-nowrap">👥 {{ $peopleLabel }}</span>
+                            @endif
                             @if ($laneDisplay = $formatLaneDisplay($task))
                                 <span class="text-xs font-semibold text-slate-600">{{ $laneDisplay }}</span>
                             @endif

@@ -32,9 +32,14 @@ class StoreTaskRequest extends FormRequest
         $startDate = (string) $this->input('start_date', '');
         $endDate = (string) ($this->input('end_date') ?: $startDate);
 
+        $rawPeople = $this->input('required_people_count');
+        $normalizedPeople = ($rawPeople === '' || $rawPeople === null) ? null : $rawPeople;
+
         $this->merge([
             'end_date' => $endDate,
             'task_type' => $taskType,
+            'required_people_count' => $normalizedPeople,
+            'is_at_least' => $normalizedPeople === null ? false : $this->boolean('is_at_least'),
             'is_critical' => $this->boolean('is_critical'),
         ]);
     }
@@ -55,6 +60,8 @@ class StoreTaskRequest extends FormRequest
             'start_time' => ['required', 'date_format:H:i'],
             'end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date'],
             'end_time' => ['required', 'date_format:H:i'],
+            'required_people_count' => ['nullable', 'integer', 'min:1', 'max:999'],
+            'is_at_least' => ['required', 'boolean'],
             'is_critical' => ['required', 'boolean'],
         ];
     }
@@ -86,6 +93,10 @@ class StoreTaskRequest extends FormRequest
     {
         $validated = $this->validated();
 
+        $requiredPeopleCount = isset($validated['required_people_count']) && $validated['required_people_count'] !== null
+            ? (int) $validated['required_people_count']
+            : null;
+
         return [
             'task_group_id' => (int) $validated['task_group_id'],
             'task_type' => (string) $validated['task_type'],
@@ -94,6 +105,8 @@ class StoreTaskRequest extends FormRequest
             'location' => isset($validated['location']) && $validated['location'] !== '' ? (string) $validated['location'] : null,
             'start_at' => Carbon::createFromFormat('Y-m-d H:i', $validated['start_date'].' '.$validated['start_time'])?->seconds(0),
             'end_at' => Carbon::createFromFormat('Y-m-d H:i', $validated['end_date'].' '.$validated['end_time'])?->seconds(0),
+            'required_people_count' => $requiredPeopleCount,
+            'is_at_least' => $requiredPeopleCount !== null && (bool) $validated['is_at_least'],
             'is_critical' => (bool) $validated['is_critical'],
         ];
     }
@@ -113,6 +126,8 @@ class StoreTaskRequest extends FormRequest
             'start_time' => '開始時刻',
             'end_date' => '終了日',
             'end_time' => '終了時刻',
+            'required_people_count' => '目安人数',
+            'is_at_least' => '目安人数（以上）',
             'is_critical' => '最優先フラグ',
         ];
     }

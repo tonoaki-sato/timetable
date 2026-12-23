@@ -165,6 +165,26 @@ class TaskPresenter
     }
 
     /**
+     * 目安人数（必要人員数）の短縮表示ラベルを取得（例: "3名以上" / "2名" / 未設定は null）
+     */
+    public function requiredPeopleLabel(): ?string
+    {
+        if (! $this->task->hasRequiredPeopleCount()) {
+            return null;
+        }
+
+        return $this->task->required_people_count.'名'.($this->task->is_at_least ? '以上' : '');
+    }
+
+    /**
+     * 目安人数（必要人員数）の詳細表示用ラベルを取得（未設定時は "未設定"）
+     */
+    public function requiredPeopleDisplayLabel(): string
+    {
+        return $this->requiredPeopleLabel() ?? '未設定';
+    }
+
+    /**
      * 担当班バッジのCSSクラスを取得
      */
     public function laneBadgeClass(): string
@@ -210,6 +230,9 @@ class TaskPresenter
             'end_at_iso' => $this->task->end_at?->format('Y-m-d\TH:i') ?? '',
             'date_time_range' => $this->dateTimeRange(),
             'is_multi_day' => $this->task->isMultiDay(),
+            'required_people_count' => $this->task->hasRequiredPeopleCount() ? (int) $this->task->required_people_count : null,
+            'is_at_least' => $this->task->hasRequiredPeopleCount() && (bool) $this->task->is_at_least,
+            'required_people_label' => $this->requiredPeopleLabel(),
             'is_critical' => (bool) $this->task->is_critical,
             'location' => (string) ($this->task->location ?? ''),
             'content' => (string) ($this->task->content ?? ''),

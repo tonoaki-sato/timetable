@@ -18,6 +18,8 @@ readonly class CreateCommonTaskDTO
         public bool $isCritical,
         public ?string $location,
         public ?string $content,
+        public ?int $requiredPeopleCount = null,
+        public bool $isAtLeast = false,
     ) {}
 
     /**
@@ -28,6 +30,8 @@ readonly class CreateCommonTaskDTO
      *     title: string,
      *     start_at: Carbon,
      *     end_at: Carbon,
+     *     required_people_count: ?int,
+     *     is_at_least: bool,
      *     is_critical: bool,
      *     location: ?string,
      *     content: ?string
@@ -40,6 +44,8 @@ readonly class CreateCommonTaskDTO
             'title' => $this->title,
             'start_at' => $this->startAt,
             'end_at' => $this->endAt,
+            'required_people_count' => $this->requiredPeopleCount,
+            'is_at_least' => $this->requiredPeopleCount !== null && $this->isAtLeast,
             'is_critical' => $this->isCritical,
             'location' => $this->location,
             'content' => $this->content,

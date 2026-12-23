@@ -40,6 +40,8 @@ class TaskFactory extends Factory
             'location' => $this->faker->optional()->randomElement(['本部前', '税務署前駐車場', '本陣', '北川駐車場', 'Aエリア']),
             'start_at' => "{$today} 09:00:00",
             'end_at' => "{$today} 10:00:00",
+            'required_people_count' => null,
+            'is_at_least' => false,
             'is_critical' => false,
         ];
     }
@@ -86,6 +88,17 @@ class TaskFactory extends Factory
     {
         return $this->state(fn (): array => [
             'is_critical' => true,
+        ]);
+    }
+
+    /**
+     * 目安人数（必要人員数）を指定した状態
+     */
+    public function withRequiredPeople(?int $count, bool $isAtLeast = false): static
+    {
+        return $this->state(fn (): array => [
+            'required_people_count' => $count,
+            'is_at_least' => $count !== null && $count > 0 ? $isAtLeast : false,
         ]);
     }
 }

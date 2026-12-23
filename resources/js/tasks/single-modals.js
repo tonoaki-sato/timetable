@@ -34,6 +34,31 @@ function syncRoutineAvailability(formModal) {
 }
 
 /**
+ * 目安人数入力値に応じて「以上」チェックボックスの有効・無効とチェック状態を同期する
+ *
+ * @param {HTMLInputElement|null} countInput
+ * @param {HTMLInputElement|null} atLeastCheckbox
+ * @param {HTMLElement|null} wrapEl
+ */
+function syncRequiredPeopleControls(countInput, atLeastCheckbox, wrapEl) {
+    if (!countInput || !atLeastCheckbox) {
+        return;
+    }
+
+    const num = Number(countInput.value);
+    const hasPositive = countInput.value.trim() !== '' && Number.isFinite(num) && num >= 1;
+
+    if (hasPositive) {
+        atLeastCheckbox.disabled = false;
+        wrapEl?.classList.remove('opacity-50', 'cursor-not-allowed');
+    } else {
+        atLeastCheckbox.checked = false;
+        atLeastCheckbox.disabled = true;
+        wrapEl?.classList.add('opacity-50', 'cursor-not-allowed');
+    }
+}
+
+/**
  * 統合タスクフォームモーダル（新規作成・編集）と閲覧専用詳細モーダルを初期化する
  *
  * @param {{ openModal: (id: string) => void, closeModal: (id: string) => void }} ctx
@@ -64,6 +89,9 @@ export function initSingleTaskModals(ctx) {
         const taskTypeHidden = formModal.querySelector('#task-form-task-type-hidden');
         const criticalCheckbox = formModal.querySelector('#task-form-is-critical');
         const locationInput = formModal.querySelector('#task-form-location');
+        const requiredPeopleInput = formModal.querySelector('#task-form-required-people-count');
+        const isAtLeastCheckbox = formModal.querySelector('#task-form-is-at-least');
+        const isAtLeastWrap = formModal.querySelector('#task-form-is-at-least-wrap');
         const contentInput = formModal.querySelector('#task-form-content');
 
         const defaultDate = formModal.dataset.defaultDate || '';
@@ -110,6 +138,13 @@ export function initSingleTaskModals(ctx) {
             taskTypeHidden.value = 'spot';
             criticalCheckbox.checked = false;
             locationInput.value = '';
+            if (requiredPeopleInput) {
+                requiredPeopleInput.value = '';
+            }
+            if (isAtLeastCheckbox) {
+                isAtLeastCheckbox.checked = false;
+            }
+            syncRequiredPeopleControls(requiredPeopleInput, isAtLeastCheckbox, isAtLeastWrap);
             contentInput.value = '';
 
             if (presetGroupId && groupSelect.querySelector(`option[value="${presetGroupId}"]`)) {
@@ -148,6 +183,13 @@ export function initSingleTaskModals(ctx) {
             taskTypeHidden.value = payload.task_type === 'routine' ? 'routine' : 'spot';
             criticalCheckbox.checked = Boolean(payload.is_critical);
             locationInput.value = payload.location || '';
+            if (requiredPeopleInput) {
+                requiredPeopleInput.value = payload.required_people_count ? String(payload.required_people_count) : '';
+            }
+            if (isAtLeastCheckbox) {
+                isAtLeastCheckbox.checked = Boolean(payload.required_people_count) && Boolean(payload.is_at_least);
+            }
+            syncRequiredPeopleControls(requiredPeopleInput, isAtLeastCheckbox, isAtLeastWrap);
             contentInput.value = payload.content || '';
 
             syncRoutineAvailability(formModal);
@@ -173,6 +215,13 @@ export function initSingleTaskModals(ctx) {
 
         routineCheckbox?.addEventListener('change', () => {
             taskTypeHidden.value = routineCheckbox.checked ? 'routine' : 'spot';
+        });
+
+        requiredPeopleInput?.addEventListener('input', () => {
+            syncRequiredPeopleControls(requiredPeopleInput, isAtLeastCheckbox, isAtLeastWrap);
+        });
+        requiredPeopleInput?.addEventListener('change', () => {
+            syncRequiredPeopleControls(requiredPeopleInput, isAtLeastCheckbox, isAtLeastWrap);
         });
 
         const handleStartChange = () => {
@@ -201,6 +250,7 @@ export function initSingleTaskModals(ctx) {
 
         if (formModal.dataset.reopenOnError === '1') {
             syncRoutineAvailability(formModal);
+            syncRequiredPeopleControls(requiredPeopleInput, isAtLeastCheckbox, isAtLeastWrap);
             ctx.openModal('task-form-modal');
         }
     }
@@ -214,6 +264,7 @@ export function initSingleTaskModals(ctx) {
             const titleEl = detailModal.querySelector('#detail-modal-title');
             const dtEl = detailModal.querySelector('#detail-modal-datetime');
             const locationEl = detailModal.querySelector('#detail-modal-location');
+            const requiredPeopleEl = detailModal.querySelector('#detail-modal-required-people');
             const contentEl = detailModal.querySelector('#detail-modal-content');
 
             if (groupBadge) {
@@ -236,6 +287,9 @@ export function initSingleTaskModals(ctx) {
             }
             if (locationEl) {
                 locationEl.textContent = payload.location || '指定なし';
+            }
+            if (requiredPeopleEl) {
+                requiredPeopleEl.textContent = payload.required_people_label || '未設定';
             }
             if (contentEl) {
                 contentEl.textContent = payload.content || '（作業内容の登録はありません）';

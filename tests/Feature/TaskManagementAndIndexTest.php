@@ -6,6 +6,7 @@ use App\Enums\LaneType;
 use App\Models\Lane;
 use App\Models\Task;
 use App\Models\TaskGroup;
+use App\Models\Timetable;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -22,84 +23,178 @@ class TaskManagementAndIndexTest extends TestCase
         $this->admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
     }
 
-    public function test_can_view_and_manage_tasks_without_any_timetable_records(): void
+    public function test_can_view_and_manage_tasks_with_required_people_and_lane_auto_filters(): void
     {
-        $group = TaskGroup::factory()->unassigned()->create(['name' => 'ちょうちん']);
-        $task = Task::factory()->forGroup($group)->forDate('2026-10-10', '22:00', '23:30')->create([
+        Timetable::factory()->create(['target_date' => '2026-10-11', 'name' => '本祭1日目']);
+        Timetable::factory()->create(['target_date' => '2026-10-12', 'name' => '本祭2日目']);
+
+        $laneA = Lane::factory()->create(['name' => '本部', 'display_order' => 10]);
+        $laneB = Lane::factory()->create(['name' => '衛生', 'display_order' => 20]);
+
+        $groupUnassigned = TaskGroup::factory()->unassigned()->create(['name' => 'ちょうちん']);
+        $groupA1 = TaskGroup::factory()->forLane($laneA)->create(['name' => '本部']);
+        $groupB1 = TaskGroup::factory()->forLane($laneB)->create(['name' => 'ゴミ箱管理']);
+        $groupB2 = TaskGroup::factory()->forLane($laneB)->create(['name' => 'トイレ確認']);
+
+        $task = Task::factory()->forGroup($groupUnassigned)->forDate('2026-10-10', '22:00', '23:30')->withRequiredPeople(3, true)->create([
             'title' => '前日ちょうちん準備',
         ]);
+        Task::factory()->forGroup($groupA1)->forDate('2026-10-11', '09:00', '10:00')->withRequiredPeople(2, false)->create([
+            'title' => '本部朝礼対応',
+        ]);
+        Task::factory()->forGroup($groupB1)->forDate('2026-10-12', '11:00', '12:00')->create([
+            'title' => 'ごみ箱巡回',
+        ]);
+        Task::factory()->forGroup($groupB2)->forDate('2026-10-13', '14:00', '15:00')->create([
+            'title' => '翌日トイレ撤収',
+        ]);
 
-        // 運行日ゼロ件でも /tasks が正常表示され、専用JS・モーダルDOMが含まれること
-        $res = $this->actingAs($this->admin)->get(route('tasks.index', ['scope' => 'all']));
+        // 1. 初期表示（パラメータなし）で全期間タスクが班別セクションとして描画されること
+        $res = $this->actingAs($this->admin)->get(route('tasks.index'));
         $res->assertOk();
         $res->assertSee('タスク管理');
-        $res->assertSee('ちょうちん');
         $res->assertSee('前日ちょうちん準備');
+        $res->assertSee('本部朝礼対応');
+        $res->assertSee('ごみ箱巡回');
+        $res->assertSee('翌日トイレ撤収');
+        $res->assertSee('目安人数');
+        $res->assertSee('3名以上');
+        $res->assertSee('2名');
         $res->assertSee('tasks-');
+        $res->assertSee('id="lane-filter-bar"', false);
+        $res->assertSee('id="task-lane-sections-container"', false);
+        $res->assertSee('id="lane-section-unassigned"', false);
+        $res->assertSee('id="lane-section-'.$laneA->id.'"', false);
+        $res->assertSee('id="lane-section-'.$laneB->id.'"', false);
         $res->assertSee('id="group-form-modal"', false);
         $res->assertSee('id="assign-lane-modal"', false);
         $res->assertSee('id="task-form-modal"', false);
         $res->assertSee('id="common-create-modal"', false);
-        $res->assertDontSee('必要人員');
+        $res->assertSee('id="detail-modal-required-people"', false);
+        $res->assertSee('id="task-form-required-people-count"', false);
+        $res->assertSee('id="common-task-required-people-count"', false);
 
-        // 時系列一覧モード
-        $timelineRes = $this->actingAs($this->admin)->get(route('tasks.index', ['scope' => 'all', 'view' => 'timeline']));
-        $timelineRes->assertOk();
-        $timelineRes->assertSee('id="tasks-timeline-table"', false);
-        $timelineRes->assertSee('担当班未設定');
+        // 削除済みUIが存在しないこと（絞り込みボタン・クイック日付チップ・表示モード切替・時系列テーブル）
+        $html = $res->getContent();
+        $this->assertSame(1, preg_match('/<form id="task-filter-form"[^>]*>(.*?)<\/form>/s', (string) $html, $filterFormMatch));
+        $this->assertStringNotContainsString('type="submit"', $filterFormMatch[1]);
+        $this->assertStringNotContainsString('絞り込み', strip_tags($filterFormMatch[1]));
+        $res->assertDontSee('前日 10/10');
+        $res->assertDontSee('回次期間');
+        $res->assertDontSee('グループ別');
+        $res->assertDontSee('時系列一覧');
+        $res->assertDontSee('id="tasks-timeline-table"', false);
 
-        // 日跨ぎタスク作成
+        // 2. 複数班トグルフィルター（lanes=ID1,unassigned）
+        $filteredRes = $this->actingAs($this->admin)->get(route('tasks.index', [
+            'lanes' => $laneA->id.',unassigned',
+        ]));
+        $filteredRes->assertOk();
+        $filteredRes->assertSee('前日ちょうちん準備');
+        $filteredRes->assertSee('本部朝礼対応');
+        $filteredRes->assertDontSee('ごみ箱巡回');
+        $filteredRes->assertDontSee('翌日トイレ撤収');
+        // トグルOFFの班チップ上にも件数が保持されること
+        $filteredRes->assertSee('(2)');
+
+        // 3. 班全解除（lanes=none）
+        $noneRes = $this->actingAs($this->admin)->get(route('tasks.index', ['lanes' => 'none']));
+        $noneRes->assertOk();
+        $noneRes->assertSee('表示する担当班が選択されていません');
+        $noneRes->assertDontSee('本部朝礼対応');
+
+        // 4. 日跨ぎタスク作成（目安人数＋以上フラグ付き）
         $this->actingAs($this->admin)->post(route('tasks.store'), [
-            'task_group_id' => $group->id,
+            'task_group_id' => $groupUnassigned->id,
             'task_type' => 'spot',
             'title' => '夜間警備シフト',
             'start_date' => '2026-10-10',
             'start_time' => '22:00',
             'end_date' => '2026-10-11',
             'end_time' => '02:00',
+            'required_people_count' => '4',
+            'is_at_least' => '1',
             'is_critical' => '1',
         ])->assertRedirect();
 
         $this->assertDatabaseHas('tasks', [
-            'task_group_id' => $group->id,
+            'task_group_id' => $groupUnassigned->id,
             'title' => '夜間警備シフト',
             'start_at' => '2026-10-10 22:00:00',
             'end_at' => '2026-10-11 02:00:00',
+            'required_people_count' => 4,
+            'is_at_least' => true,
             'is_critical' => true,
         ]);
 
-        // 終了日時 <= 開始日時 はバリデーションエラー
+        // 5. 目安人数未入力時は is_at_least=1 を送っても false へ正規化されること
         $this->actingAs($this->admin)->post(route('tasks.store'), [
-            'task_group_id' => $group->id,
+            'task_group_id' => $groupUnassigned->id,
+            'task_type' => 'spot',
+            'title' => '人数未設定タスク',
+            'start_date' => '2026-10-10',
+            'start_time' => '10:00',
+            'end_date' => '2026-10-10',
+            'end_time' => '11:00',
+            'required_people_count' => '',
+            'is_at_least' => '1',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('tasks', [
+            'task_group_id' => $groupUnassigned->id,
+            'title' => '人数未設定タスク',
+            'required_people_count' => null,
+            'is_at_least' => false,
+        ]);
+
+        // 6. バリデーション（0以下・1000以上・終了日時 <= 開始日時）
+        $this->actingAs($this->admin)->post(route('tasks.store'), [
+            'task_group_id' => $groupUnassigned->id,
             'task_type' => 'spot',
             'title' => '不正日時タスク',
             'start_date' => '2026-10-11',
             'start_time' => '10:00',
             'end_date' => '2026-10-11',
             'end_time' => '09:00',
-        ])->assertSessionHasErrors('end_time');
+            'required_people_count' => '0',
+        ])->assertSessionHasErrors(['end_time', 'required_people_count']);
 
-        // 更新・削除
+        $this->actingAs($this->admin)->post(route('tasks.store'), [
+            'task_group_id' => $groupUnassigned->id,
+            'task_type' => 'spot',
+            'title' => '人数上限超過タスク',
+            'start_date' => '2026-10-11',
+            'start_time' => '10:00',
+            'end_date' => '2026-10-11',
+            'end_time' => '11:00',
+            'required_people_count' => '1000',
+        ])->assertSessionHasErrors(['required_people_count']);
+
+        // 7. 更新・削除
         $this->actingAs($this->admin)->put(route('tasks.update', $task), [
-            'task_group_id' => $group->id,
+            'task_group_id' => $groupUnassigned->id,
             'task_type' => 'routine',
             'title' => '前日ちょうちん準備（更新）',
             'start_date' => '2026-10-10',
             'start_time' => '20:00',
             'end_date' => '2026-10-10',
             'end_time' => '22:00',
+            'required_people_count' => '5',
+            'is_at_least' => '0',
         ])->assertRedirect();
 
         $this->assertDatabaseHas('tasks', [
             'id' => $task->id,
             'title' => '前日ちょうちん準備（更新）',
+            'required_people_count' => 5,
+            'is_at_least' => false,
         ]);
 
         $this->actingAs($this->admin)->delete(route('tasks.destroy', $task))->assertRedirect();
         $this->assertDatabaseMissing('tasks', ['id' => $task->id]);
     }
 
-    public function test_can_create_common_tasks_across_multiple_groups_with_lane_type_normalization(): void
+    public function test_can_create_common_tasks_across_multiple_groups_with_lane_type_normalization_and_headcount(): void
     {
         $fullDayLane = Lane::factory()->create(['lane_type' => LaneType::FullDay->value]);
         $timeSlotLane = Lane::factory()->create(['lane_type' => LaneType::TimeSlot->value]);
@@ -117,22 +212,30 @@ class TaskManagementAndIndexTest extends TestCase
             'end_date' => '2026-10-11',
             'end_time' => '07:30',
             'location' => '本陣',
+            'required_people_count' => '2',
+            'is_at_least' => '1',
         ])->assertRedirect();
 
         $this->assertDatabaseHas('tasks', [
             'task_group_id' => $groupFullDay->id,
             'title' => '全体ミーティング',
             'task_type' => 'routine',
+            'required_people_count' => 2,
+            'is_at_least' => true,
         ]);
         $this->assertDatabaseHas('tasks', [
             'task_group_id' => $groupTimeSlot->id,
             'title' => '全体ミーティング',
             'task_type' => 'spot',
+            'required_people_count' => 2,
+            'is_at_least' => true,
         ]);
         $this->assertDatabaseHas('tasks', [
             'task_group_id' => $groupUnassigned->id,
             'title' => '全体ミーティング',
             'task_type' => 'routine',
+            'required_people_count' => 2,
+            'is_at_least' => true,
         ]);
     }
 }

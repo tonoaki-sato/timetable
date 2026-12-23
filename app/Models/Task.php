@@ -20,6 +20,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'location',
     'start_at',
     'end_at',
+    'required_people_count',
+    'is_at_least',
     'is_critical',
 ])]
 class Task extends Model
@@ -48,6 +50,8 @@ class Task extends Model
             'task_group_id' => 'integer',
             'start_at' => 'datetime',
             'end_at' => 'datetime',
+            'required_people_count' => 'integer',
+            'is_at_least' => 'boolean',
             'is_critical' => 'boolean',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
@@ -94,6 +98,14 @@ class Task extends Model
     public function isSpot(): bool
     {
         return $this->task_type_enum === TaskType::Spot;
+    }
+
+    /**
+     * 目安人数（必要人員数）が設定されているか判定
+     */
+    public function hasRequiredPeopleCount(): bool
+    {
+        return $this->required_people_count !== null && $this->required_people_count > 0;
     }
 
     /**

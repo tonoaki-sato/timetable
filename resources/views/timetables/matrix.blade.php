@@ -61,7 +61,7 @@
                 @if($unassignedCount > 0)
                     <span>
                         担当班未割当グループのタスク: <strong class="font-mono">{{ $unassignedCount }}件</strong>
-                        （<a href="{{ route('tasks.index', ['date' => $selectedTimetable->target_date?->toDateString(), 'lane' => 'unassigned']) }}" class="font-bold text-indigo-700 hover:underline">タスク管理で担当班を割当 →</a>）
+                        （<a href="{{ route('tasks.index', ['date' => $selectedTimetable->target_date?->toDateString(), 'lanes' => 'unassigned']) }}" class="font-bold text-indigo-700 hover:underline">タスク管理で担当班を割当 →</a>）
                     </span>
                 @endif
                 @if($unscheduledCount > 0)
@@ -459,6 +459,9 @@
                                                 class="hover:text-indigo-600 transition hover:underline">
                                                 {{ $task->title }}
                                             </a>
+                                            @if($peopleLabel = $task->presenter()->requiredPeopleLabel())
+                                                <span class="inline-flex items-center px-1 py-0.2 rounded text-[9px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 ml-0.5 whitespace-nowrap">👥 {{ $peopleLabel }}</span>
+                                            @endif
                                         </div>
 
                                         <!-- 作業指示概要・サブ作業箇条書き -->
@@ -499,7 +502,7 @@
                                     -
                                 </span>
                                 @can('create', App\Models\Task::class)
-                                <a href="{{ route('tasks.index', ['date' => $selectedTimetable->target_date?->toDateString(), 'lane' => $column->primaryLane->lane_id]) }}"
+                                <a href="{{ route('tasks.index', ['date' => $selectedTimetable->target_date?->toDateString(), 'lanes' => $column->primaryLane->lane_id]) }}"
                                     title="{{ $column->title }}のタスク管理"
                                     class="print:hidden absolute inset-0 opacity-0 group-hover:opacity-100 flex items-center justify-center text-xs font-bold text-indigo-600 bg-indigo-50/80 rounded transition">
                                     ➕

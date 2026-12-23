@@ -25,6 +25,10 @@ class TaskRepository implements TaskRepositoryInterface
     #[Override]
     public function getFiltered(TaskFilterDTO $filter): Collection
     {
+        if ($filter->isNoLanesSelected()) {
+            return new Collection;
+        }
+
         $query = Task::query()->with(['taskGroup.lane']);
 
         if ($filter->dateFrom !== null && $filter->dateTo !== null) {
@@ -39,10 +43,24 @@ class TaskRepository implements TaskRepositoryInterface
             $query->where('task_group_id', $filter->taskGroupId);
         }
 
-        if ($filter->isUnassignedLaneFilter()) {
-            $query->unassignedLane();
-        } elseif (($laneId = $filter->laneIdFilter()) !== null) {
-            $query->forLaneIds([$laneId]);
+        if (! $filter->isAllLanesSelected()) {
+            $laneIds = $filter->selectedLaneIds();
+            $includeUnassigned = $filter->includesUnassignedLane();
+
+            $query->whereHas('taskGroup', function (Builder $gq) use ($laneIds, $includeUnassigned): void {
+                $gq->where(function (Builder $inner) use ($laneIds, $includeUnassigned): void {
+                    if ($laneIds !== []) {
+                        $inner->whereIn('lane_id', $laneIds);
+                    }
+                    if ($includeUnassigned) {
+                        if ($laneIds !== []) {
+                            $inner->orWhereNull('lane_id');
+                        } else {
+                            $inner->whereNull('lane_id');
+                        }
+                    }
+                });
+            });
         }
 
         if ($filter->keyword !== null && trim($filter->keyword) !== '') {

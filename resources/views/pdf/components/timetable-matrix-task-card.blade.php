@@ -9,9 +9,12 @@
         <div class="task-time-badge">{{ isset($timetable) && $timetable->target_date ? $task->presenter()->timeRangeForDate($timetable->target_date) : $task->presenter()->timeRange() }}</div>
     @endif
 
-    <!-- タイトル ＋ 種別 -->
+    <!-- タイトル ＋ 種別 ＋ 目安人数 -->
     <div class="task-header">
         <span class="task-title">[{{ $task->presenter()->taskTypeShortLabel() }}] {{ $task->title }}</span>
+        @if($peopleLabel = $task->presenter()->requiredPeopleLabel())
+            <span class="task-people">({{ $peopleLabel }})</span>
+        @endif
     </div>
 
     <!-- 作業内容（箇条書き等） -->

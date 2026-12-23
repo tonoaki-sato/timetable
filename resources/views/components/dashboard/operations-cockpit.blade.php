@@ -193,11 +193,16 @@
                                     </span>
                                 </div>
                                 <div class="font-bold text-slate-900 truncate">{{ $task->title }}</div>
-                                <div class="flex items-center justify-between text-[10px] text-slate-500">
-                                    <span>📍 {{ $task->location ?: '場所未設定' }}</span>
-                                    <span class="font-medium text-slate-600">
-                                        {{ $task->presenter()->groupIconLabel() }} {{ $task->presenter()->groupNameLabel() }}
-                                    </span>
+                                <div class="flex items-center justify-between gap-2 text-[10px] text-slate-500">
+                                    <span class="truncate">📍 {{ $task->location ?: '場所未設定' }}</span>
+                                    <div class="flex items-center gap-1 shrink-0">
+                                        @if($peopleLabel = $task->presenter()->requiredPeopleLabel())
+                                            <span class="px-1.5 py-0.2 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold">👥 {{ $peopleLabel }}</span>
+                                        @endif
+                                        <span class="font-medium text-slate-600">
+                                            {{ $task->presenter()->groupIconLabel() }} {{ $task->presenter()->groupNameLabel() }}
+                                        </span>
+                                    </div>
                                 </div>
                             </a>
                         @empty
@@ -225,6 +230,9 @@
                                 </div>
                                 <div class="text-right shrink-0 font-mono">
                                     <div class="text-[11px] font-bold text-indigo-700">{{ $task->start_at?->format('H:i') }}〜</div>
+                                    @if($peopleLabel = $task->presenter()->requiredPeopleLabel())
+                                        <div class="text-[10px] font-sans font-bold text-slate-600">👥 {{ $peopleLabel }}</div>
+                                    @endif
                                 </div>
                             </a>
                         @empty

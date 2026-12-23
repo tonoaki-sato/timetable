@@ -38,6 +38,8 @@ return new class extends Migration
             $table->string('location')->nullable()->comment('実施場所');
             $table->dateTime('start_at')->comment('開始日時');
             $table->dateTime('end_at')->comment('終了日時');
+            $table->unsignedSmallInteger('required_people_count')->nullable()->comment('目安人数（必要人員数・未設定可）');
+            $table->boolean('is_at_least')->default(false)->comment('目安人数「以上」フラグ（true: ○名以上）');
             $table->boolean('is_critical')->default(false)->comment('最優先フラグ');
 
             // 2038年問題対策として DATETIME 型を採用

@@ -8,7 +8,6 @@ use App\Http\Requests\StoreCommonTaskRequest;
 use App\Http\Requests\StoreTaskRequest;
 use App\Http\Requests\UpdateTaskRequest;
 use App\Models\Task;
-use App\Models\Timetable;
 use App\Services\TaskService;
 use App\Services\WorkspaceContextService;
 use Carbon\Carbon;
@@ -32,7 +31,7 @@ class TaskController extends Controller
         $this->authorize('viewAny', Task::class);
 
         $workspaceContext = $this->workspaceContextService->resolve($request);
-        $filter = $this->buildFilterFromRequest($request, $workspaceContext->editionTimetables);
+        $filter = $this->buildFilterFromRequest($request);
 
         return view('tasks.index', $this->taskService->getTasksIndexViewData($filter, $workspaceContext));
     }
@@ -119,64 +118,68 @@ class TaskController extends Controller
 
     /**
      * クエリパラメータから TaskFilterDTO を構築
-     *
-     * @param  iterable<Timetable>  $editionTimetables
      */
-    private function buildFilterFromRequest(Request $request, iterable $editionTimetables): TaskFilterDTO
+    private function buildFilterFromRequest(Request $request): TaskFilterDTO
     {
-        $scope = (string) $request->query('scope', '');
         $dateFrom = null;
         $dateTo = null;
-        $activePreset = 'edition';
 
-        if ($scope === 'all') {
-            $activePreset = 'all';
-        } elseif ($request->filled('date')) {
+        if ($request->filled('date')) {
             $parsed = $this->safeParseDate((string) $request->query('date'));
             $dateFrom = $parsed;
             $dateTo = $parsed?->copy();
-            $activePreset = 'single';
         } elseif ($request->filled('date_from') || $request->filled('date_to')) {
             $dateFrom = $request->filled('date_from') ? $this->safeParseDate((string) $request->query('date_from')) : null;
             $dateTo = $request->filled('date_to') ? $this->safeParseDate((string) $request->query('date_to')) : null;
-            $activePreset = 'custom';
-        } else {
-            // 初期表示時は全期間（前日〜翌日・単発タスクも含めて見落としを防ぐため、回次期間があれば絞り込み or 全期間）
-            $dates = collect($editionTimetables)
-                ->filter(fn (Timetable $t): bool => $t->target_date !== null)
-                ->sortBy(fn (Timetable $t): string => $t->target_date->toDateString())
-                ->values();
-
-            if ($dates->isNotEmpty()) {
-                $dateFrom = $dates->first()->target_date->copy();
-                $dateTo = $dates->last()->target_date->copy();
-                $activePreset = 'edition';
-            } else {
-                $activePreset = 'all';
-            }
         }
 
         $taskGroupId = $request->filled('task_group_id') && ctype_digit((string) $request->query('task_group_id'))
             ? (int) $request->query('task_group_id')
             : null;
 
-        $laneFilterRaw = (string) $request->query('lane', 'all');
-        $laneFilter = ($laneFilterRaw === 'unassigned' || ctype_digit($laneFilterRaw)) ? $laneFilterRaw : 'all';
-
-        $viewMode = $request->query('view') === 'timeline' ? 'timeline' : 'grouped';
-        $sort = $request->query('sort') === 'group' ? 'group' : 'datetime';
+        $selectedLaneTokens = $this->parseLaneTokens($request);
         $keyword = $request->filled('search') ? (string) $request->query('search') : null;
 
         return new TaskFilterDTO(
             dateFrom: $dateFrom,
             dateTo: $dateTo,
             taskGroupId: $taskGroupId,
-            laneFilter: $laneFilter,
-            viewMode: $viewMode,
+            selectedLaneTokens: $selectedLaneTokens,
             keyword: $keyword,
-            sort: $sort,
-            activePreset: $activePreset,
         );
+    }
+
+    /**
+     * `lanes` クエリパラメータを解析（未指定=null:全選択 / "none"=[]:全解除 / カンマ区切り=選択トークン配列）
+     *
+     * @return list<string>|null
+     */
+    private function parseLaneTokens(Request $request): ?array
+    {
+        if (! $request->filled('lanes')) {
+            return null;
+        }
+
+        $raw = trim((string) $request->query('lanes'));
+        if ($raw === '') {
+            return null;
+        }
+
+        if ($raw === 'none') {
+            return [];
+        }
+
+        $tokens = [];
+        foreach (explode(',', $raw) as $part) {
+            $token = trim($part);
+            if ($token === 'unassigned' || (ctype_digit($token) && (int) $token > 0)) {
+                $tokens[] = $token;
+            }
+        }
+
+        $unique = array_values(array_unique($tokens));
+
+        return $unique === [] ? null : $unique;
     }
 
     private function safeParseDate(string $value): ?Carbon

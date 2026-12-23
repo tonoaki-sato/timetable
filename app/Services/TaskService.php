@@ -4,11 +4,13 @@ namespace App\Services;
 
 use App\DTOs\Task\CreateCommonTaskDTO;
 use App\DTOs\Task\TaskFilterDTO;
+use App\DTOs\Task\TaskLaneFilterOptionDTO;
+use App\DTOs\Task\TaskLaneSectionDTO;
 use App\DTOs\WorkspaceContextDTO;
 use App\Enums\TaskType;
+use App\Models\Lane;
 use App\Models\Task;
 use App\Models\TaskGroup;
-use App\Models\Timetable;
 use App\Presenters\LanePresenter;
 use App\Repositories\Contracts\LaneRepositoryInterface;
 use App\Repositories\Contracts\TaskGroupRepositoryInterface;
@@ -26,7 +28,7 @@ class TaskService
     ) {}
 
     /**
-     * 日時・グループベース作業タスク管理画面用データを取得
+     * 日時・担当班別 作業タスク管理画面用データを取得
      *
      * @return array<string, mixed>
      */
@@ -34,30 +36,64 @@ class TaskService
     {
         $allGroups = $this->taskGroupRepository->getAllOrderedWithLaneAndCounts();
         $activeLanes = $this->laneRepository->getActiveOrdered();
-        $tasks = $this->taskRepository->getFiltered($filter);
+
+        // 担当班フィルター適用前のタスクを取得して、トグルOFF時でも各班の件数が表示できるようにする
+        $filterWithoutLanes = new TaskFilterDTO(
+            dateFrom: $filter->dateFrom,
+            dateTo: $filter->dateTo,
+            taskGroupId: $filter->taskGroupId,
+            selectedLaneTokens: null,
+            keyword: $filter->keyword,
+        );
+        $tasksWithoutLaneFilter = $this->taskRepository->getFiltered($filterWithoutLanes);
+
+        // 実際に表示するタスク集合（全選択時はクエリを再実行せず再利用）
+        $tasks = $filter->isAllLanesSelected()
+            ? $tasksWithoutLaneFilter
+            : $this->taskRepository->getFiltered($filter);
+
+        // 担当班トークン別のタスク件数・グループ一覧を集計
+        $laneTokenTaskCounts = [];
+        foreach ($tasksWithoutLaneFilter as $taskItem) {
+            $token = $this->resolveLaneTokenForLaneId($taskItem->taskGroup?->lane_id);
+            $laneTokenTaskCounts[$token] = ($laneTokenTaskCounts[$token] ?? 0) + 1;
+        }
+
+        $allGroupsByLaneToken = $allGroups->groupBy(
+            fn (TaskGroup $group): string => $this->resolveLaneTokenForLaneId($group->lane_id)
+        );
+
+        // 担当班トグルチップ一覧（未割当あり時は先頭、以降は表示順）
+        $laneFilterOptions = $this->buildLaneFilterOptions(
+            $filter,
+            $activeLanes,
+            $allGroupsByLaneToken,
+            $laneTokenTaskCounts,
+        );
+
+        // グループ別タスクマップ（空グループも保持してカード表示できるようにする）
+        $tasksByGroup = $tasks->groupBy(fn (Task $t): int => (int) $t->task_group_id);
 
         // 表示対象のタスクグループをフィルタ条件に整合させて構築
         $visibleGroups = $allGroups->filter(function (TaskGroup $group) use ($filter): bool {
             if ($filter->taskGroupId !== null && (int) $group->id !== $filter->taskGroupId) {
                 return false;
             }
-            if ($filter->isUnassignedLaneFilter() && ! $group->isUnassigned()) {
+            if ($filter->isNoLanesSelected()) {
                 return false;
             }
-            if (($laneId = $filter->laneIdFilter()) !== null && (int) $group->lane_id !== $laneId) {
+            $groupToken = $this->resolveLaneTokenForLaneId($group->lane_id);
+            if (! $filter->isLaneTokenSelected($groupToken)) {
                 return false;
             }
 
             return true;
         })->values();
 
-        // グループ別タスクマップ（空グループも保持してカード表示できるようにする）
-        $tasksByGroup = $tasks->groupBy(fn (Task $t): int => (int) $t->task_group_id);
-
-        // キーワードまたは日付絞り込み時でも、新規作成直後の空グループが閲覧できるよう管理ルールを設定
+        // キーワード絞り込み時でも、グループ名・担当班名に一致すれば表示できるよう残す
         if ($filter->keyword !== null && trim($filter->keyword) !== '') {
-            $visibleGroups = $visibleGroups->filter(function (TaskGroup $group) use ($tasksByGroup, $filter): bool {
-                $kw = mb_strtolower(trim((string) $filter->keyword));
+            $kw = mb_strtolower(trim((string) $filter->keyword));
+            $visibleGroups = $visibleGroups->filter(function (TaskGroup $group) use ($tasksByGroup, $kw): bool {
                 $hasMatchingTasks = ($tasksByGroup->get($group->id)?->isNotEmpty() ?? false);
                 $matchesGroupName = str_contains(mb_strtolower($group->name), $kw);
                 $matchesLaneName = $group->lane !== null && str_contains(mb_strtolower($group->lane->name), $kw);
@@ -66,9 +102,14 @@ class TaskService
             })->values();
         }
 
+        // 担当班別セクションを構築
+        $laneSections = $this->buildLaneSections($visibleGroups, $activeLanes, $tasksByGroup);
+
+        // グループ選択セレクト用（担当班別 <optgroup>）
+        $groupsByLaneForSelect = $this->buildGroupsByLaneForSelect($allGroups, $activeLanes);
+
         $groupOrderMap = [];
         $suggestedStartByGroup = [];
-        $routineCountByGroup = [];
         foreach ($allGroups as $index => $group) {
             $groupOrderMap[(int) $group->id] = $index;
             $gTasks = $tasksByGroup->get($group->id, collect());
@@ -82,7 +123,6 @@ class TaskService
                     'date' => $filter->dateFrom?->toDateString() ?? $workspaceContext->timetable?->target_date?->toDateString() ?? Carbon::today()->toDateString(),
                     'time' => '08:00',
                 ];
-            $routineCountByGroup[(int) $group->id] = $gTasks->filter(fn (Task $t): bool => $t->isRoutine())->count();
         }
 
         // 全DB基準での各グループの定常タスク数（担当班変更モーダル警告用）
@@ -96,9 +136,16 @@ class TaskService
         $totalGroupsCount = $allGroups->count();
         $unassignedGroupsCount = $allGroups->filter(fn (TaskGroup $g): bool => $g->isUnassigned())->count();
         $totalTasksCount = $tasks->count();
+        $totalLaneOptionsCount = count($laneFilterOptions);
+        $selectedLaneOptionsCount = count(array_filter(
+            $laneFilterOptions,
+            fn (TaskLaneFilterOptionDTO $opt): bool => $opt->isSelected
+        ));
+        $totalLanesWithGroupsCount = count(array_filter(
+            $laneFilterOptions,
+            fn (TaskLaneFilterOptionDTO $opt): bool => ! $opt->isUnassigned && $opt->groupCount > 0
+        ));
 
-        // 選択中開催回次の運行日一覧からクイック日付チップを構築
-        $quickDates = $this->buildQuickDateChips($workspaceContext, $filter);
         $defaultTaskDate = $filter->dateFrom?->toDateString()
             ?? $workspaceContext->timetable?->target_date?->toDateString()
             ?? Carbon::today()->toDateString();
@@ -108,16 +155,21 @@ class TaskService
             'workspaceContext' => $workspaceContext,
             'allGroups' => $allGroups,
             'visibleGroups' => $visibleGroups,
+            'laneFilterOptions' => $laneFilterOptions,
+            'laneSections' => $laneSections,
+            'groupsByLaneForSelect' => $groupsByLaneForSelect,
             'tasks' => $tasks,
             'tasksByGroup' => $tasksByGroup,
             'activeLanes' => $activeLanes,
             'groupOrderMap' => $groupOrderMap,
             'suggestedStartByGroup' => $suggestedStartByGroup,
             'dbRoutineCounts' => $dbRoutineCounts,
+            'totalLanesWithGroupsCount' => $totalLanesWithGroupsCount,
+            'totalLaneOptionsCount' => $totalLaneOptionsCount,
+            'selectedLaneOptionsCount' => $selectedLaneOptionsCount,
             'totalGroupsCount' => $totalGroupsCount,
             'unassignedGroupsCount' => $unassignedGroupsCount,
             'totalTasksCount' => $totalTasksCount,
-            'quickDates' => $quickDates,
             'defaultTaskDate' => $defaultTaskDate,
             'colorOptions' => LanePresenter::COLOR_OPTIONS,
             'colorPaletteMap' => LanePresenter::COLOR_PALETTE_MAP,
@@ -221,87 +273,245 @@ class TaskService
     }
 
     /**
-     * 選択中開催回次の運行日・前後日・期間・全期間のクイック日付フィルタ配列を生成
-     *
-     * @return array<int, array{key: string, label: string, date_from: ?string, date_to: ?string, scope: ?string, is_active: bool}>
+     * 担当班IDをトグルフィルター用トークン文字列へ変換
      */
-    protected function buildQuickDateChips(WorkspaceContextDTO $context, TaskFilterDTO $filter): array
+    protected function resolveLaneTokenForLaneId(?int $laneId): string
     {
-        $chips = [];
-        $timetables = $context->editionTimetables
-            ->filter(fn (Timetable $t): bool => $t->target_date !== null)
-            ->sortBy(fn (Timetable $t): string => $t->target_date->toDateString())
-            ->values();
+        return $laneId !== null ? (string) $laneId : 'unassigned';
+    }
 
-        if ($timetables->isNotEmpty()) {
-            /** @var Timetable $first */
-            $first = $timetables->first();
-            /** @var Timetable $last */
-            $last = $timetables->last();
+    /**
+     * 担当班複数選択トグルチップ一覧を構築
+     *
+     * @param  Collection<int, Lane>  $activeLanes
+     * @param  \Illuminate\Support\Collection<string, \Illuminate\Support\Collection<int, TaskGroup>>  $allGroupsByLaneToken
+     * @param  array<string, int>  $laneTokenTaskCounts
+     * @return list<TaskLaneFilterOptionDTO>
+     */
+    protected function buildLaneFilterOptions(
+        TaskFilterDTO $filter,
+        Collection $activeLanes,
+        \Illuminate\Support\Collection $allGroupsByLaneToken,
+        array $laneTokenTaskCounts,
+    ): array {
+        $options = [];
+        $explicitTokens = $filter->selectedLaneTokens ?? [];
 
-            $prevDay = $first->target_date->copy()->subDay();
-            $nextDay = $last->target_date->copy()->addDay();
-
-            $chips[] = [
-                'key' => 'prev_day',
-                'label' => '前日 '.$prevDay->format('n/j'),
-                'date_from' => $prevDay->toDateString(),
-                'date_to' => $prevDay->toDateString(),
-                'scope' => null,
-                'is_active' => $filter->dateFrom?->toDateString() === $prevDay->toDateString()
-                    && $filter->dateTo?->toDateString() === $prevDay->toDateString(),
-            ];
-
-            foreach ($timetables as $index => $timetable) {
-                $dStr = $timetable->target_date->toDateString();
-                $weekday = $timetable->presenter()->weekdayLabel();
-                $dayLabel = ($index + 1).'日目 '.$timetable->target_date->format('n/j').($weekday !== '' ? "({$weekday})" : '');
-
-                $chips[] = [
-                    'key' => 'tt_'.$timetable->id,
-                    'label' => $dayLabel,
-                    'date_from' => $dStr,
-                    'date_to' => $dStr,
-                    'scope' => null,
-                    'is_active' => $filter->dateFrom?->toDateString() === $dStr
-                        && $filter->dateTo?->toDateString() === $dStr,
-                ];
-            }
-
-            $chips[] = [
-                'key' => 'next_day',
-                'label' => '翌日 '.$nextDay->format('n/j'),
-                'date_from' => $nextDay->toDateString(),
-                'date_to' => $nextDay->toDateString(),
-                'scope' => null,
-                'is_active' => $filter->dateFrom?->toDateString() === $nextDay->toDateString()
-                    && $filter->dateTo?->toDateString() === $nextDay->toDateString(),
-            ];
-
-            if ($timetables->count() >= 2) {
-                $rangeFrom = $first->target_date->toDateString();
-                $rangeTo = $last->target_date->toDateString();
-                $chips[] = [
-                    'key' => 'edition',
-                    'label' => '回次期間',
-                    'date_from' => $rangeFrom,
-                    'date_to' => $rangeTo,
-                    'scope' => null,
-                    'is_active' => $filter->dateFrom?->toDateString() === $rangeFrom
-                        && $filter->dateTo?->toDateString() === $rangeTo,
-                ];
-            }
+        $unassignedGroups = $allGroupsByLaneToken->get('unassigned', collect());
+        if ($unassignedGroups->isNotEmpty() || in_array('unassigned', $explicitTokens, true)) {
+            $options[] = new TaskLaneFilterOptionDTO(
+                token: 'unassigned',
+                laneId: null,
+                name: '担当班未設定',
+                icon: '⚠️',
+                color: 'amber',
+                isUnassigned: true,
+                isSelected: $filter->isLaneTokenSelected('unassigned'),
+                groupCount: $unassignedGroups->count(),
+                taskCount: (int) ($laneTokenTaskCounts['unassigned'] ?? 0),
+            );
         }
 
-        $chips[] = [
-            'key' => 'all',
-            'label' => '全期間',
-            'date_from' => null,
-            'date_to' => null,
-            'scope' => 'all',
-            'is_active' => ! $filter->hasDateRange(),
-        ];
+        $handledTokens = ['unassigned' => true];
+        foreach ($activeLanes as $lane) {
+            $token = (string) $lane->id;
+            $handledTokens[$token] = true;
+            $laneGroups = $allGroupsByLaneToken->get($token, collect());
 
-        return $chips;
+            if ($laneGroups->isEmpty() && ! in_array($token, $explicitTokens, true)) {
+                continue;
+            }
+
+            $options[] = new TaskLaneFilterOptionDTO(
+                token: $token,
+                laneId: (int) $lane->id,
+                name: (string) $lane->name,
+                icon: $lane->presenter()->iconLabel(),
+                color: (string) $lane->color,
+                isUnassigned: false,
+                isSelected: $filter->isLaneTokenSelected($token),
+                groupCount: $laneGroups->count(),
+                taskCount: (int) ($laneTokenTaskCounts[$token] ?? 0),
+            );
+        }
+
+        // 無効化された担当班に属するタスクグループがある場合もチップに表示して取りこぼしを防止
+        foreach ($allGroupsByLaneToken as $token => $laneGroups) {
+            $tokenStr = (string) $token;
+            if (isset($handledTokens[$tokenStr]) || $laneGroups->isEmpty()) {
+                continue;
+            }
+            $lane = $laneGroups->first()?->lane;
+            if ($lane === null) {
+                continue;
+            }
+
+            $options[] = new TaskLaneFilterOptionDTO(
+                token: $tokenStr,
+                laneId: (int) $lane->id,
+                name: (string) $lane->name,
+                icon: $lane->presenter()->iconLabel(),
+                color: (string) $lane->color,
+                isUnassigned: false,
+                isSelected: $filter->isLaneTokenSelected($tokenStr),
+                groupCount: $laneGroups->count(),
+                taskCount: (int) ($laneTokenTaskCounts[$tokenStr] ?? 0),
+            );
+        }
+
+        return $options;
+    }
+
+    /**
+     * 担当班別のメイン一覧セクション DTO 配列を構築
+     *
+     * @param  \Illuminate\Support\Collection<int, TaskGroup>  $visibleGroups
+     * @param  Collection<int, Lane>  $activeLanes
+     * @param  \Illuminate\Support\Collection<int, \Illuminate\Support\Collection<int, Task>>  $tasksByGroup
+     * @return list<TaskLaneSectionDTO>
+     */
+    protected function buildLaneSections(
+        \Illuminate\Support\Collection $visibleGroups,
+        Collection $activeLanes,
+        \Illuminate\Support\Collection $tasksByGroup,
+    ): array {
+        $sections = [];
+        $groupsByToken = $visibleGroups->groupBy(
+            fn (TaskGroup $group): string => $this->resolveLaneTokenForLaneId($group->lane_id)
+        );
+
+        $countSectionTasks = static fn (\Illuminate\Support\Collection $groups): int => (int) $groups->sum(
+            fn (TaskGroup $group): int => ($tasksByGroup->get($group->id)?->count() ?? 0)
+        );
+
+        $unassignedGroups = $groupsByToken->get('unassigned', collect())->values();
+        if ($unassignedGroups->isNotEmpty()) {
+            $sections[] = new TaskLaneSectionDTO(
+                token: 'unassigned',
+                lane: null,
+                title: '担当班未設定',
+                icon: '⚠️',
+                color: 'amber',
+                laneTypeShortLabel: '未割当',
+                laneTypeIcon: '⚠️',
+                laneTypeBadgeClasses: 'bg-amber-50 text-amber-800 border-amber-300 border-dashed',
+                description: '各グループの「担当班未設定（割当）」ボタンから担当班を割り当てられます。',
+                isUnassigned: true,
+                groups: $unassignedGroups,
+                taskCount: $countSectionTasks($unassignedGroups),
+                isSingleSameNameGroup: false,
+            );
+        }
+
+        $handledTokens = ['unassigned' => true];
+        foreach ($activeLanes as $lane) {
+            $token = (string) $lane->id;
+            $handledTokens[$token] = true;
+            $laneGroups = $groupsByToken->get($token, collect())->values();
+            if ($laneGroups->isEmpty()) {
+                continue;
+            }
+
+            $sections[] = $this->makeAssignedLaneSection($lane, $laneGroups, $countSectionTasks($laneGroups));
+        }
+
+        foreach ($groupsByToken as $token => $laneGroups) {
+            $tokenStr = (string) $token;
+            if (isset($handledTokens[$tokenStr]) || $laneGroups->isEmpty()) {
+                continue;
+            }
+            $lane = $laneGroups->first()?->lane;
+            if ($lane === null) {
+                continue;
+            }
+
+            $sections[] = $this->makeAssignedLaneSection($lane, $laneGroups->values(), $countSectionTasks($laneGroups));
+        }
+
+        return $sections;
+    }
+
+    /**
+     * 担当班割当済みセクション DTO を生成
+     *
+     * @param  \Illuminate\Support\Collection<int, TaskGroup>  $laneGroups
+     */
+    protected function makeAssignedLaneSection(
+        Lane $lane,
+        \Illuminate\Support\Collection $laneGroups,
+        int $taskCount,
+    ): TaskLaneSectionDTO {
+        $presenter = $lane->presenter();
+        $isSingleSameName = $laneGroups->count() === 1 && $laneGroups->first()?->name === $lane->name;
+
+        return new TaskLaneSectionDTO(
+            token: (string) $lane->id,
+            lane: $lane,
+            title: (string) $lane->name,
+            icon: $presenter->iconLabel(),
+            color: (string) $lane->color,
+            laneTypeShortLabel: $presenter->laneTypeShortLabel(),
+            laneTypeIcon: $presenter->laneTypeIcon(),
+            laneTypeBadgeClasses: $presenter->laneTypeBadgeClasses(),
+            description: $lane->description,
+            isUnassigned: false,
+            groups: $laneGroups,
+            taskCount: $taskCount,
+            isSingleSameNameGroup: $isSingleSameName,
+        );
+    }
+
+    /**
+     * グループ絞り込みセレクト用に担当班別でグルーピングした選択肢配列を生成
+     *
+     * @param  Collection<int, TaskGroup>  $allGroups
+     * @param  Collection<int, Lane>  $activeLanes
+     * @return list<array{label: string, groups: \Illuminate\Support\Collection<int, TaskGroup>}>
+     */
+    protected function buildGroupsByLaneForSelect(Collection $allGroups, Collection $activeLanes): array
+    {
+        $result = [];
+        $grouped = $allGroups->groupBy(
+            fn (TaskGroup $group): string => $this->resolveLaneTokenForLaneId($group->lane_id)
+        );
+
+        $unassigned = $grouped->get('unassigned', collect());
+        if ($unassigned->isNotEmpty()) {
+            $result[] = [
+                'label' => '⚠️ 担当班未設定',
+                'groups' => $unassigned->values(),
+            ];
+        }
+
+        $handled = ['unassigned' => true];
+        foreach ($activeLanes as $lane) {
+            $token = (string) $lane->id;
+            $handled[$token] = true;
+            $laneGroups = $grouped->get($token, collect());
+            if ($laneGroups->isEmpty()) {
+                continue;
+            }
+            $result[] = [
+                'label' => $lane->presenter()->iconLabel().' '.$lane->name,
+                'groups' => $laneGroups->values(),
+            ];
+        }
+
+        foreach ($grouped as $token => $laneGroups) {
+            $tokenStr = (string) $token;
+            if (isset($handled[$tokenStr]) || $laneGroups->isEmpty()) {
+                continue;
+            }
+            $lane = $laneGroups->first()?->lane;
+            if ($lane === null) {
+                continue;
+            }
+            $result[] = [
+                'label' => $lane->presenter()->iconLabel().' '.$lane->name,
+                'groups' => $laneGroups->values(),
+            ];
+        }
+
+        return $result;
     }
 }
