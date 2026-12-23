@@ -27,8 +27,6 @@ export function initTimetableFormModal() {
     const cloneSourceName = document.getElementById('clone-source-name');
     const cloneSourceDate = document.getElementById('clone-source-date');
 
-    const copyLanes = document.getElementById('modal_copy_lanes');
-    const copyLaneStaff = document.getElementById('modal_copy_lane_staff');
     const copyTasks = document.getElementById('modal_copy_tasks');
 
     const { setRoadPeriods, setFestivalPeriods } = createPeriodRowsController(modal);
@@ -52,23 +50,6 @@ export function initTimetableFormModal() {
             closeModal();
         }
     });
-
-    function syncCloneOptionDependencies() {
-        if (!copyLanes || !copyLaneStaff || !copyTasks) return;
-
-        const setChildState = (checkbox, enabled) => {
-            checkbox.disabled = !enabled;
-            if (!enabled) checkbox.checked = false;
-            const wrapper = checkbox.closest('[data-clone-option-item]');
-            if (wrapper) wrapper.classList.toggle('opacity-50', !enabled);
-        };
-
-        const lanesEnabled = copyLanes.checked;
-        setChildState(copyLaneStaff, lanesEnabled);
-        setChildState(copyTasks, lanesEnabled);
-    }
-
-    if (copyLanes) copyLanes.addEventListener('change', syncCloneOptionDependencies);
 
     const btnCreate = document.getElementById('btn-open-create-timetable');
     if (btnCreate) {
@@ -129,7 +110,7 @@ export function initTimetableFormModal() {
             if (btnSaveLabel) btnSaveLabel.textContent = '複製して登録する';
             if (btnSaveIcon) btnSaveIcon.textContent = '📋';
 
-            syncCloneOptionDependencies();
+            if (copyTasks) copyTasks.checked = true;
 
             openModal();
             inputTargetDate?.focus();

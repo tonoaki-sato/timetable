@@ -59,30 +59,22 @@
                             <span class="sidebar-label w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
                         @endif
                     </a>
-                    <a href="{{ route('timetables.lanes.index', $selectedTimetable) }}" title="運行日別 担当班編成"
-                        class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isLanesGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                        <span class="text-base shrink-0">🏷️</span>
-                        <span class="sidebar-label truncate">担当班編成</span>
-                    </a>
-                    <a href="{{ route('timetables.assignments', $selectedTimetable) }}" title="班別固定配置・本部応援管理"
-                        class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isAssignmentsGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                        <span class="text-base shrink-0">🧑‍🤝‍🧑</span>
-                        <span class="sidebar-label truncate">班別配置・応援</span>
-                    </a>
                 @else
                     <div class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-slate-500 opacity-50 cursor-not-allowed" title="選択中の開催回次に運行日程の登録が必要です">
                         <span class="text-base shrink-0 grayscale">⏱️</span>
                         <span class="sidebar-label truncate">当日進行表・帳票</span>
                     </div>
-                    <div class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-slate-500 opacity-50 cursor-not-allowed" title="選択中の開催回次に運行日程の登録が必要です">
-                        <span class="text-base shrink-0 grayscale">🏷️</span>
-                        <span class="sidebar-label truncate">担当班編成</span>
-                    </div>
-                    <div class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-slate-500 opacity-50 cursor-not-allowed" title="選択中の開催回次に運行日程の登録が必要です">
-                        <span class="text-base shrink-0 grayscale">🧑‍🤝‍🧑</span>
-                        <span class="sidebar-label truncate">班別配置・応援</span>
-                    </div>
                 @endif
+                <a href="{{ route('edition-lanes.index', $editionQuery) }}" title="開催回次別 担当班体制"
+                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isLanesGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                    <span class="text-base shrink-0">🏷️</span>
+                    <span class="sidebar-label truncate">担当班体制</span>
+                </a>
+                <a href="{{ route('assignments.index', $editionQuery) }}" title="班別固定配置・本部応援管理"
+                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isAssignmentsGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                    <span class="text-base shrink-0">🧑‍🤝‍🧑</span>
+                    <span class="sidebar-label truncate">班別配置・応援</span>
+                </a>
                 <a href="{{ route('logistics.index', $editionQuery) }}" title="搬入出管理（ボード／タイムライン／機材・拠点別逆引き）"
                     class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isLogisticsGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                     <span class="text-base shrink-0">🚚</span>

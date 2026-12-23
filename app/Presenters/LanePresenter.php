@@ -3,8 +3,8 @@
 namespace App\Presenters;
 
 use App\Enums\LaneType;
+use App\Models\FestivalEdition;
 use App\Models\Lane;
-use App\Models\Timetable;
 
 class LanePresenter
 {
@@ -192,59 +192,65 @@ class LanePresenter
     }
 
     /**
+     * リーダー呼称（親班=班長、子班または個別時間帯担当=主担当）を取得
+     */
+    public function leadRoleLabel(): string
+    {
+        return $this->lane->leadRoleLabel();
+    }
+
+    /**
+     * リーダーアイコン（親班=👑、子班・個別時間帯=👤）を取得
+     */
+    public function leadRoleIcon(): string
+    {
+        return $this->lane->isTopLevelFullDay() ? '👑' : '👤';
+    }
+
+    /**
      * 詳細・編集モーダル用ペイロード配列を生成
      *
-     * @return array{
-     *     id: int,
-     *     name: string,
-     *     color: string,
-     *     color_label: string,
-     *     color_classes: array{badge: string, border: string, bg: string, text: string},
-     *     icon: ?string,
-     *     icon_label: string,
-     *     description: ?string,
-     *     display_order: int,
-     *     is_active: bool,
-     *     timetable_lanes_count: int,
-     *     tasks_count: int,
-     *     timetables: list<array{id: int, name: string, target_date: ?string, target_date_label: string}>,
-     *     update_url: string,
-     *     destroy_url: string
-     * }
+     * @return array<string, mixed>
      */
     public function toModalPayload(): array
     {
-        $timetablesCollection = $this->lane->relationLoaded('timetableLanes')
-            ? $this->lane->timetableLanes->pluck('timetable')->filter()->unique('id')->sortBy('target_date')
-            : $this->lane->timetables()->orderBy('target_date')->get();
+        $editionsCollection = $this->lane->relationLoaded('editionLanes')
+            ? $this->lane->editionLanes
+                ->pluck('festivalEdition')
+                ->filter()
+                ->unique('id')
+                ->sortByDesc(static fn (FestivalEdition $e): array => [(int) $e->year, (int) $e->id])
+            : $this->lane->festivalEditions()->orderByDesc('year')->get();
 
-        $timetablesPayload = $timetablesCollection
-            ->map(function (Timetable $timetable): array {
-                $targetDate = $timetable->target_date?->format('Y-m-d');
-                $weekday = $timetable->presenter()->weekdayLabel();
-                $targetDateLabel = $timetable->target_date
-                    ? $timetable->target_date->format('Y/m/d')."（{$weekday}）"
-                    : '';
-
+        $editionsPayload = $editionsCollection
+            ->map(static function (FestivalEdition $edition): array {
                 return [
-                    'id' => (int) $timetable->id,
-                    'name' => (string) $timetable->name,
-                    'target_date' => $targetDate,
-                    'target_date_label' => $targetDateLabel,
+                    'id' => (int) $edition->id,
+                    'name' => (string) $edition->name,
+                    'year' => (int) $edition->year,
+                    'edition_number' => $edition->edition_number,
                 ];
             })
             ->values()
             ->all();
 
-        $hasChildTimetableLanes = $this->lane->relationLoaded('timetableLanes')
-            ? $this->lane->timetableLanes->contains(function ($tl): bool {
-                if (array_key_exists('child_timetable_lanes_count', $tl->getAttributes())) {
-                    return (int) $tl->getAttribute('child_timetable_lanes_count') > 0;
-                }
+        $childrenCount = array_key_exists('child_lanes_count', $this->lane->getAttributes())
+            ? (int) $this->lane->getAttribute('child_lanes_count')
+            : ($this->lane->relationLoaded('childLanes')
+                ? $this->lane->childLanes->count()
+                : $this->lane->childLanes()->count());
 
-                return $tl->childTimetableLanes()->exists();
-            })
-            : $this->lane->timetableLanes()->whereHas('childTimetableLanes')->exists();
+        $childrenPayload = $this->lane->relationLoaded('childLanes')
+            ? $this->lane->childLanes
+                ->map(static fn (Lane $child): array => [
+                    'id' => (int) $child->id,
+                    'name' => (string) $child->name,
+                    'icon' => $child->presenter()->iconLabel(),
+                    'lane_type_short_label' => $child->presenter()->laneTypeShortLabel(),
+                ])
+                ->values()
+                ->all()
+            : [];
 
         $taskGroupsPayload = $this->lane->relationLoaded('taskGroups')
             ? $this->lane->taskGroups
@@ -260,8 +266,18 @@ class LanePresenter
                 ->all()
             : [];
 
+        $parentLane = $this->lane->relationLoaded('parentLane') ? $this->lane->parentLane : $this->lane->parentLane()->first();
+
         return [
             'id' => (int) $this->lane->id,
+            'parent_lane_id' => $this->lane->parent_lane_id !== null ? (int) $this->lane->parent_lane_id : null,
+            'parent_lane_name' => $parentLane?->name,
+            'parent_lane_icon' => $parentLane?->presenter()->iconLabel(),
+            'is_child' => $this->lane->hasParent(),
+            'children_count' => $childrenCount,
+            'children' => $childrenPayload,
+            'lead_role_label' => $this->leadRoleLabel(),
+            'lead_role_icon' => $this->leadRoleIcon(),
             'name' => (string) $this->lane->name,
             'lane_type' => $this->laneTypeEnum()->value,
             'lane_type_label' => $this->laneTypeLabel(),
@@ -269,7 +285,6 @@ class LanePresenter
             'lane_type_icon' => $this->laneTypeIcon(),
             'lane_type_badge_classes' => $this->laneTypeBadgeClasses(),
             'is_headquarters' => (bool) $this->lane->is_headquarters,
-            'has_child_timetable_lanes' => $hasChildTimetableLanes,
             'color' => (string) $this->lane->color,
             'color_label' => self::COLOR_OPTIONS[$this->lane->color] ?? (string) $this->lane->color,
             'color_classes' => $this->colorClasses(),
@@ -278,11 +293,11 @@ class LanePresenter
             'description' => $this->lane->description,
             'display_order' => (int) $this->lane->display_order,
             'is_active' => (bool) $this->lane->is_active,
-            'timetable_lanes_count' => (int) ($this->lane->timetable_lanes_count ?? $this->lane->timetableLanes()->count()),
+            'edition_lanes_count' => (int) ($this->lane->edition_lanes_count ?? $this->lane->editionLanes()->count()),
             'task_groups_count' => (int) ($this->lane->task_groups_count ?? $this->lane->taskGroups()->count()),
             'tasks_count' => (int) ($this->lane->tasks_count ?? $this->lane->tasks()->count()),
             'task_groups' => $taskGroupsPayload,
-            'timetables' => $timetablesPayload,
+            'editions' => $editionsPayload,
             'update_url' => route('lanes.update', $this->lane),
             'destroy_url' => route('lanes.destroy', $this->lane),
         ];

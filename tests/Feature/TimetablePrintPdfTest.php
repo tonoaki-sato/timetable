@@ -5,13 +5,15 @@ namespace Tests\Feature;
 use App\Actions\Lane\DownloadLaneRollCallPdfAction;
 use App\Actions\Timetable\DownloadTimetableAssignmentsPdfAction;
 use App\Enums\LaneDispatchStatus;
+use App\Models\EditionLane;
+use App\Models\FestivalEdition;
 use App\Models\Lane;
+use App\Models\LaneDispatch;
 use App\Models\Staff;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
-use App\Models\TimetableLaneDispatch;
 use App\Models\User;
 use App\Services\PdfService;
+use Carbon\Carbon;
 use Dompdf\Dompdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -33,24 +35,28 @@ class TimetablePrintPdfTest extends TestCase
     }
 
     /**
-     * オペレーターが運行日別 班別人員配置・応援一覧表をPDFダウンロードでき、余白が保持されること
+     * オペレーターが開催回次別 班別人員配置・応援一覧表をPDFダウンロードでき、余白が保持されること
      */
-    public function test_can_download_timetable_assignments_pdf_preserving_page_margins(): void
+    public function test_can_download_assignments_pdf_preserving_page_margins(): void
     {
         $this->actingAs($this->operator);
 
-        $timetable = Timetable::factory()->create(['name' => '本祭 運行']);
-        $hqMaster = Lane::factory()->headquarters()->create(['name' => '本部']);
-        $hqLane = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
-            'lane_id' => $hqMaster->id,
-            'display_order' => 1,
+        $edition = FestivalEdition::factory()->create(['name' => '2026年本祭']);
+        $targetDate = Carbon::parse('2026-10-18');
+        Timetable::factory()->create([
+            'festival_edition_id' => $edition->id,
+            'target_date' => $targetDate->toDateString(),
         ]);
-        $guardMaster = Lane::factory()->create(['name' => '神輿誘導班']);
-        $guardLane = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+
+        $hqMaster = Lane::factory()->headquarters()->create(['name' => '本部', 'display_order' => 1]);
+        $hqLane = EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
+            'lane_id' => $hqMaster->id,
+        ]);
+        $guardMaster = Lane::factory()->create(['name' => '神輿誘導班', 'display_order' => 2]);
+        $guardLane = EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $guardMaster->id,
-            'display_order' => 2,
         ]);
 
         $hqStaff = Staff::factory()->create(['name' => '本部 応援者']);
@@ -59,16 +65,20 @@ class TimetablePrintPdfTest extends TestCase
         $hqLane->fixedStaff()->attach($hqStaff->id);
         $guardLane->fixedStaff()->attach($guardStaff->id);
 
-        TimetableLaneDispatch::create([
-            'timetable_id' => $timetable->id,
-            'source_timetable_lane_id' => $hqLane->id,
-            'target_timetable_lane_id' => $guardLane->id,
+        LaneDispatch::create([
+            'festival_edition_id' => $edition->id,
+            'target_date' => $targetDate->toDateString(),
+            'source_lane_id' => $hqMaster->id,
+            'target_lane_id' => $guardMaster->id,
             'staff_id' => $hqStaff->id,
             'status' => LaneDispatchStatus::Dispatched->value,
             'dispatched_at' => now(),
         ]);
 
-        $response = $this->get(route('timetables.print-assignments', $timetable));
+        $response = $this->get(route('assignments.print', [
+            'festival_edition_id' => $edition->id,
+            'date' => $targetDate->toDateString(),
+        ]));
 
         $response->assertStatus(200);
         $response->assertHeader('Content-Type', 'application/pdf');
@@ -76,10 +86,9 @@ class TimetablePrintPdfTest extends TestCase
         $this->assertStringContainsString('.pdf', (string) $response->headers->get('Content-Disposition'));
         $this->assertStringStartsWith('%PDF-', $response->getContent());
 
-        // DomPDF の @page 余白がゼロ化されていないことを検証
         /** @var DownloadTimetableAssignmentsPdfAction $action */
         $action = app(DownloadTimetableAssignmentsPdfAction::class);
-        $data = $action->buildViewData($timetable);
+        $data = $action->buildViewData($edition, $targetDate);
         $data['japaneseFontPath'] = app(PdfService::class)->getJapaneseFontPath();
         $html = view('pdf.timetable_assignments', $data)->render();
 
@@ -95,22 +104,25 @@ class TimetablePrintPdfTest extends TestCase
     }
 
     /**
-     * プレビュー指定時はHTML画面が表示され、2階層の固定配置・本部応援が含まれること
+     * プレビュー指定時はHTML画面が表示され、固定配置・本部応援が含まれること
      */
     public function test_can_view_html_preview(): void
     {
         $this->actingAs($this->operator);
 
-        $timetable = Timetable::factory()->create(['name' => 'プレビュー対象運行']);
+        $edition = FestivalEdition::factory()->create(['name' => 'プレビュー対象回次']);
         $hqMaster = Lane::factory()->headquarters()->create(['name' => '本部']);
-        $hqLane = TimetableLane::factory()->create(['timetable_id' => $timetable->id, 'lane_id' => $hqMaster->id]);
+        $hqLane = EditionLane::factory()->create(['festival_edition_id' => $edition->id, 'lane_id' => $hqMaster->id]);
         $staff = Staff::factory()->create(['name' => '待機 メンバー']);
         $hqLane->fixedStaff()->attach($staff->id);
 
-        $response = $this->get(route('timetables.print-assignments', ['timetable' => $timetable, 'preview' => 1]));
+        $response = $this->get(route('assignments.print', [
+            'festival_edition_id' => $edition->id,
+            'preview' => 1,
+        ]));
 
         $response->assertStatus(200);
-        $response->assertSee('プレビュー対象運行');
+        $response->assertSee('プレビュー対象回次');
         $response->assertSee('まつり運行 班別人員配置・応援一覧表');
         $response->assertSee('待機 メンバー');
     }
@@ -120,11 +132,11 @@ class TimetablePrintPdfTest extends TestCase
      */
     public function test_guest_is_redirected_to_login_on_download_pdf(): void
     {
-        $timetable = Timetable::factory()->create();
+        $edition = FestivalEdition::factory()->create();
 
-        $this->get(route('timetables.print-assignments', $timetable))
+        $this->get(route('assignments.print', ['festival_edition_id' => $edition->id]))
             ->assertRedirect(route('login'));
-        $this->get(route('timetables.print-roll-call', $timetable))
+        $this->get(route('assignments.roll-call-pdf', ['festival_edition_id' => $edition->id]))
             ->assertRedirect(route('login'));
     }
 
@@ -135,47 +147,35 @@ class TimetablePrintPdfTest extends TestCase
     {
         $this->actingAs($this->operator);
 
-        $timetable = Timetable::factory()->create(['name' => '点呼PDFテスト運行']);
-        $otherTimetable = Timetable::factory()->create(['name' => '別日運行']);
-
-        $laneMaster = Lane::factory()->create(['name' => '警備巡回班']);
+        $edition = FestivalEdition::factory()->create(['name' => '点呼PDFテスト回次']);
+        $laneMaster = Lane::factory()->create(['name' => '警備巡回班', 'display_order' => 1]);
         $lead = Staff::factory()->create(['name' => '班長 太郎', 'kana' => 'ハンチョウ タロウ']);
         $fixed = Staff::factory()->create(['name' => '固定 次郎', 'kana' => 'コテイ ジロウ']);
 
-        $tl = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        $el = EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $laneMaster->id,
             'lead_staff_id' => $lead->id,
-            'display_order' => 1,
         ]);
-        $tl->fixedStaff()->attach([$lead->id, $fixed->id]);
-
-        $otherTl = TimetableLane::factory()->create([
-            'timetable_id' => $otherTimetable->id,
-            'lane_id' => $laneMaster->id,
-        ]);
+        $el->fixedStaff()->attach([$lead->id, $fixed->id]);
 
         // 全班一括ダウンロード
-        $allRes = $this->get(route('timetables.print-roll-call', $timetable));
+        $allRes = $this->get(route('assignments.roll-call-pdf', ['festival_edition_id' => $edition->id]));
         $allRes->assertOk();
         $allRes->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringContainsString('roll_call_', (string) $allRes->headers->get('Content-Disposition'));
         $this->assertStringStartsWith('%PDF-', (string) $allRes->getContent());
 
         // 単班ダウンロード
-        $singleRes = $this->get(route('timetables.lanes.print-roll-call', [$timetable, $tl]));
+        $singleRes = $this->get(route('assignments.lane-roll-call-pdf', $el));
         $singleRes->assertOk();
         $singleRes->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', (string) $singleRes->getContent());
 
-        // 別運行日の班を指定した場合は404
-        $this->get(route('timetables.lanes.print-roll-call', [$timetable, $otherTl]))
-            ->assertStatus(404);
-
         // DomPDF @page 余白がゼロ化されず維持されることを検証
         /** @var DownloadLaneRollCallPdfAction $action */
         $action = app(DownloadLaneRollCallPdfAction::class);
-        $dompdf = $action->renderDompdfForTimetable($timetable);
+        $dompdf = $action->renderDompdfForEdition($edition);
 
         $basePageStyle = $dompdf->getCss()->get_page_styles()['base'] ?? null;
         $this->assertNotNull($basePageStyle);

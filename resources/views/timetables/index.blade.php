@@ -186,17 +186,17 @@
                                                             <span>ℹ️</span>
                                                             <span class="font-bold truncate">運行基本情報・帳票</span>
                                                         </a>
-                                                        <a href="{{ route('timetables.lanes.index', $timetable) }}"
+                                                        <a href="{{ route('edition-lanes.index', array_filter(['festival_edition_id' => $timetable->festival_edition_id])) }}"
                                                             class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
                                                             <span>🏷️</span>
-                                                            <span class="font-medium truncate">担当班</span>
+                                                            <span class="font-medium truncate">担当班体制</span>
                                                         </a>
                                                         <a href="{{ route('tasks.index', array_filter(['date' => $timetable->target_date?->toDateString()])) }}"
                                                             class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
                                                             <span>📝</span>
                                                             <span class="font-medium truncate">タスク管理</span>
                                                         </a>
-                                                        <a href="{{ route('timetables.assignments', $timetable) }}"
+                                                        <a href="{{ route('assignments.index', array_filter(['festival_edition_id' => $timetable->festival_edition_id, 'date' => $timetable->target_date?->toDateString()])) }}"
                                                             class="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">
                                                             <span>👥</span>
                                                             <span class="font-medium truncate">班別配置・応援</span>

@@ -4,34 +4,34 @@ namespace App\Actions\Lane;
 
 use App\DTOs\Lane\LaneListPrintDataDTO;
 use App\DTOs\Lane\LanePrintRowDTO;
-use App\Models\Timetable;
+use App\Models\FestivalEdition;
 use App\Presenters\LanePresenter;
-use App\Repositories\Contracts\TimetableLaneRepositoryInterface;
+use App\Repositories\Contracts\EditionLaneRepositoryInterface;
+use App\Services\EditionLaneService;
 use App\Services\PdfService;
-use App\Services\TimetableLaneService;
 use Dompdf\Frame;
 use Dompdf\Frame\FrameTreeIterator;
 use Dompdf\FrameDecorator\TableCell;
 use Illuminate\Http\Response;
 
 /**
- * 担当班一覧 A4横PDFダウンロードを実行するアクション
+ * 開催回次別 担当班体制一覧 A4横PDFダウンロードを実行するアクション
  */
 class DownloadLanesPdfAction
 {
     public function __construct(
         protected PdfService $pdfService,
-        protected TimetableLaneRepositoryInterface $timetableLaneRepository
+        protected EditionLaneRepositoryInterface $editionLaneRepository,
     ) {}
 
     /**
-     * 担当班一覧PDFダウンロードを実行
+     * 担当班体制一覧PDFダウンロードを実行
      */
-    public function execute(Timetable $timetable): Response
+    public function execute(FestivalEdition $edition): Response
     {
-        $printData = $this->buildPrintData($timetable);
+        $printData = $this->buildPrintData($edition);
 
-        $sanitizedName = preg_replace('/[^\p{L}\p{N}_-]+/u', '_', $timetable->name) ?? 'timetable';
+        $sanitizedName = preg_replace('/[^\p{L}\p{N}_-]+/u', '_', $edition->name) ?? 'edition';
         $filename = "lanes_{$sanitizedName}_".now()->format('Ymd_His').'.pdf';
 
         return $this->pdfService->download(
@@ -46,13 +46,13 @@ class DownloadLanesPdfAction
     }
 
     /**
-     * 担当班一覧PDF用の表示データDTOを構築
+     * 担当班体制一覧PDF用の表示データDTOを構築
      */
-    public function buildPrintData(Timetable $timetable): LaneListPrintDataDTO
+    public function buildPrintData(FestivalEdition $edition): LaneListPrintDataDTO
     {
-        $rawLanes = $this->timetableLaneRepository->getForTimetablePrint($timetable);
-        $lanes = TimetableLaneService::orderIntoTree($rawLanes);
-        $laneIdsInList = $lanes->pluck('id')->all();
+        $rawLanes = $this->editionLaneRepository->getForEditionPrint($edition);
+        $lanes = EditionLaneService::orderIntoTree($rawLanes);
+        $laneIdsInList = $lanes->pluck('lane_id')->map(static fn ($id): int => (int) $id)->all();
 
         $rows = [];
         $parentSeq = 0;
@@ -62,15 +62,15 @@ class DownloadLanesPdfAction
         $fullDayCount = 0;
         $timeSlotCount = 0;
 
-        foreach ($lanes as $index => $lane) {
-            $hasLead = $lane->leadStaff !== null;
-            $isChild = $lane->parent_timetable_lane_id !== null
-                && in_array($lane->parent_timetable_lane_id, $laneIdsInList, true);
-            $laneType = $lane->lane_type_enum;
+        foreach ($lanes as $index => $editionLane) {
+            $hasLead = $editionLane->leadStaff !== null;
+            $parentMasterId = $editionLane->lane?->parent_lane_id;
+            $isChild = $parentMasterId !== null && in_array((int) $parentMasterId, $laneIdsInList, true);
+            $laneType = $editionLane->lane_type_enum;
 
             if ($isChild) {
                 $childCount++;
-                $pId = $lane->parent_timetable_lane_id;
+                $pId = (int) $parentMasterId;
                 $childSeqByParent[$pId] = ($childSeqByParent[$pId] ?? 0) + 1;
                 $orderLabel = "{$parentSeq}-{$childSeqByParent[$pId]}";
             } else {
@@ -79,51 +79,50 @@ class DownloadLanesPdfAction
                 $orderLabel = (string) $parentSeq;
             }
 
-            if ($lane->isFullDay()) {
+            if ($editionLane->isFullDay()) {
                 $fullDayCount++;
             } else {
                 $timeSlotCount++;
             }
 
-            $colorKey = array_key_exists((string) $lane->color, LanePresenter::COLOR_PALETTE_MAP)
-                ? (string) $lane->color
+            $colorKey = array_key_exists((string) $editionLane->color, LanePresenter::COLOR_PALETTE_MAP)
+                ? (string) $editionLane->color
                 : 'slate';
 
-            $assignedStaff = $lane->fixedStaff
+            $assignedStaff = $editionLane->fixedStaff
                 ->filter()
                 ->unique('id');
 
-            if ($lane->lead_staff_id !== null) {
-                $assignedStaff = $assignedStaff->reject(fn ($staff) => $staff->id === $lane->lead_staff_id);
+            if ($editionLane->lead_staff_id !== null) {
+                $assignedStaff = $assignedStaff->reject(fn ($staff) => $staff->id === $editionLane->lead_staff_id);
             }
 
             $assignedStaffNames = $assignedStaff->pluck('name')->values()->all();
             $leadName = $hasLead
-                ? (string) $lane->leadStaff->name
-                : ($lane->isTimeSlot() ? '未設定（任意）' : '未設定');
+                ? (string) $editionLane->leadStaff->name
+                : ($editionLane->isTimeSlot() ? '未設定（任意）' : '未設定');
 
             $rows[] = new LanePrintRowDTO(
                 orderNumber: $index + 1,
-                name: $lane->name,
+                name: $editionLane->name,
                 colorKey: $colorKey,
                 leadName: $leadName,
-                leadAffiliation: (string) ($lane->leadStaff?->affiliation ?? ''),
+                leadAffiliation: (string) ($editionLane->leadStaff?->affiliation ?? ''),
                 hasLead: $hasLead,
-                description: (string) ($lane->description ?? ''),
+                description: (string) ($editionLane->description ?? ''),
                 assignedStaffNames: $assignedStaffNames,
                 orderLabel: $orderLabel,
                 isChild: $isChild,
                 laneType: $laneType,
-                leadRoleLabel: $lane->leadRoleLabel(),
+                leadRoleLabel: $editionLane->leadRoleLabel(),
             );
         }
 
-        $dateSuffix = $timetable->target_date ? ' ('.$timetable->target_date->format('Y/m/d').')' : '';
-        $title = "【担当班一覧】{$timetable->name}{$dateSuffix}";
+        $title = "【担当班体制一覧】{$edition->name}";
         $generatedAt = now()->format('Y/m/d H:i');
 
         $initialPrintData = new LaneListPrintDataDTO(
-            timetable: $timetable,
+            edition: $edition,
             title: $title,
             generatedAt: $generatedAt,
             totalLanes: $lanes->count(),
@@ -141,7 +140,7 @@ class DownloadLanesPdfAction
         }
 
         return new LaneListPrintDataDTO(
-            timetable: $timetable,
+            edition: $edition,
             title: $title,
             generatedAt: $generatedAt,
             totalLanes: $lanes->count(),

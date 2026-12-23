@@ -2,13 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\EditionLane;
+use App\Models\FestivalEdition;
 use App\Models\Lane;
+use App\Models\LaneDispatch;
 use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
-use App\Models\TimetableLaneDispatch;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -19,11 +20,13 @@ class TimetableAssignmentWorkspaceTest extends TestCase
 
     protected User $user;
 
-    protected Timetable $timetable;
+    protected FestivalEdition $edition;
 
-    protected TimetableLane $hqLane;
+    protected string $targetDate = '2026-10-25';
 
-    protected TimetableLane $guardLane;
+    protected EditionLane $hqLane;
+
+    protected EditionLane $guardLane;
 
     protected function setUp(): void
     {
@@ -33,23 +36,28 @@ class TimetableAssignmentWorkspaceTest extends TestCase
             'role' => 'admin',
             'is_active' => true,
         ]);
-        $this->timetable = Timetable::factory()->create([
-            'target_date' => '2026-10-25',
+        $this->edition = FestivalEdition::factory()->create([
+            'name' => '2026年本祭',
+            'year' => 2026,
+        ]);
+        Timetable::factory()->create([
+            'festival_edition_id' => $this->edition->id,
+            'target_date' => $this->targetDate,
         ]);
 
         $hqMaster = Lane::factory()->headquarters()->create([
             'name' => '本部',
         ]);
-        $this->hqLane = TimetableLane::factory()->create([
-            'timetable_id' => $this->timetable->id,
+        $this->hqLane = EditionLane::factory()->create([
+            'festival_edition_id' => $this->edition->id,
             'lane_id' => $hqMaster->id,
         ]);
 
         $guardMaster = Lane::factory()->create([
             'name' => '警備誘導班',
         ]);
-        $this->guardLane = TimetableLane::factory()->create([
-            'timetable_id' => $this->timetable->id,
+        $this->guardLane = EditionLane::factory()->create([
+            'festival_edition_id' => $this->edition->id,
             'lane_id' => $guardMaster->id,
         ]);
     }
@@ -59,7 +67,7 @@ class TimetableAssignmentWorkspaceTest extends TestCase
      */
     public function test_guest_is_redirected_to_login(): void
     {
-        $response = $this->get(route('timetables.assignments', $this->timetable));
+        $response = $this->get(route('assignments.index'));
         $response->assertRedirect(route('login'));
     }
 
@@ -83,20 +91,24 @@ class TimetableAssignmentWorkspaceTest extends TestCase
             'end_at' => '2026-10-25 10:00:00',
         ]);
 
-        TimetableLaneDispatch::create([
-            'timetable_id' => $this->timetable->id,
-            'source_timetable_lane_id' => $this->hqLane->id,
-            'target_timetable_lane_id' => $this->guardLane->id,
+        LaneDispatch::create([
+            'festival_edition_id' => $this->edition->id,
+            'target_date' => $this->targetDate,
+            'source_lane_id' => $this->hqLane->lane_id,
+            'target_lane_id' => $this->guardLane->lane_id,
             'staff_id' => $hqMember->id,
             'status' => 'dispatched',
             'dispatched_at' => now(),
             'notes' => '午前ピーク応援',
         ]);
 
-        $response = $this->actingAs($this->user)->get(route('timetables.assignments', $this->timetable));
+        $response = $this->actingAs($this->user)->get(route('assignments.index', [
+            'festival_edition_id' => $this->edition->id,
+            'date' => $this->targetDate,
+        ]));
 
         $response->assertOk();
-        $response->assertViewIs('timetables.assignments.index');
+        $response->assertViewIs('assignments.index');
         $response->assertSee('班別固定配置・本部応援');
         $response->assertSee('本部');
         $response->assertSee('警備誘導班');
@@ -126,15 +138,15 @@ class TimetableAssignmentWorkspaceTest extends TestCase
      */
     public function test_initial_tab_can_be_specified_via_query_param(): void
     {
-        $responseFixed = $this->actingAs($this->user)->get(route('timetables.assignments', [
-            $this->timetable,
+        $responseFixed = $this->actingAs($this->user)->get(route('assignments.index', [
+            'festival_edition_id' => $this->edition->id,
             'tab' => 'fixed',
         ]));
         $responseFixed->assertOk();
         $responseFixed->assertViewHas('initialTab', 'fixed');
 
-        $responseDispatch = $this->actingAs($this->user)->get(route('timetables.assignments', [
-            $this->timetable,
+        $responseDispatch = $this->actingAs($this->user)->get(route('assignments.index', [
+            'festival_edition_id' => $this->edition->id,
             'tab' => 'dispatch',
         ]));
         $responseDispatch->assertOk();
@@ -151,26 +163,7 @@ class TimetableAssignmentWorkspaceTest extends TestCase
             'is_active' => false,
         ]);
 
-        $response = $this->actingAs($inactiveUser)->get(route('timetables.assignments', $this->timetable));
+        $response = $this->actingAs($inactiveUser)->get(route('assignments.index'));
         $response->assertForbidden();
-    }
-
-    /**
-     * /assignments（assignments.index）がアクティブな運行日または指定運行日の班別配置ワークスペースへリダイレクトされること
-     */
-    public function test_assignments_index_redirects_appropriately(): void
-    {
-        $this->actingAs($this->user)
-            ->get(route('assignments.index', ['timetable_id' => $this->timetable->id]))
-            ->assertRedirect(route('timetables.assignments', $this->timetable));
-
-        $this->actingAs($this->user)
-            ->get(route('assignments.index'))
-            ->assertRedirect(route('timetables.assignments', $this->timetable));
-
-        Timetable::query()->delete();
-        $this->actingAs($this->user)
-            ->get(route('assignments.index'))
-            ->assertRedirect(route('timetables.index'));
     }
 }

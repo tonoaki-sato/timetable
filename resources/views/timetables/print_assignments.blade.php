@@ -10,11 +10,11 @@
 <body>
     <div class="no-print">
         <div>
-            <a href="{{ route('timetables.assignments', $timetable) }}" class="btn-back">← 班別配置・応援一覧に戻る</a>
+            <a href="{{ route('assignments.index', array_filter(['festival_edition_id' => $edition->id, 'date' => $targetDate?->toDateString()])) }}" class="btn-back">← 班別配置・応援一覧に戻る</a>
             <h2 class="page-title">{{ $title }}</h2>
         </div>
         <div class="action-buttons">
-            <a href="{{ route('timetables.print-assignments', $timetable) }}" class="btn-print btn-download">
+            <a href="{{ route('assignments.print', array_filter(['festival_edition_id' => $edition->id, 'date' => $targetDate?->toDateString()])) }}" class="btn-print btn-download">
                 📄 PDFをダウンロード (A4横)
             </a>
             <button type="button" data-action="print" class="btn-print btn-browser-print">
@@ -28,8 +28,10 @@
             <div class="header-title-area">
                 <h1>まつり運行 班別人員配置・応援一覧表</h1>
                 <div class="header-meta">
-                    運行枠: <strong>{{ $timetable->name }}</strong> ｜
-                    運行日: <strong>{{ $timetable->target_date?->format('Y年m月d日') ?? '-' }}</strong> ｜
+                    開催回次: <strong>{{ $edition->name }}</strong> ｜
+                    @if($targetDate)
+                        対象日: <strong>{{ $targetDate->format('Y年m月d日') }}</strong> ｜
+                    @endif
                     出力日時: {{ now()->format('Y/m/d H:i') }}
                 </div>
             </div>
@@ -59,7 +61,7 @@
                 <tbody>
                     @foreach($rows as $row)
                         @php
-                            /** @var \App\Models\TimetableLane $lane */
+                            /** @var \App\Models\EditionLane $lane */
                             $lane = $row['lane'];
                             $isChild = $row['is_child'];
                             $fixedMembers = $row['fixed_members'];
@@ -103,7 +105,7 @@
                                 @endforeach
                                 @foreach($outgoingDispatches as $dispatch)
                                     <div>
-                                        [応援派遣] {{ $dispatch->staff?->name }} → {{ $dispatch->targetTimetableLane?->lane?->name }}
+                                        [応援派遣] {{ $dispatch->staff?->name }} → {{ $dispatch->targetLane?->name }}
                                     </div>
                                 @endforeach
                                 @if($incomingDispatches->isEmpty() && $outgoingDispatches->isEmpty())

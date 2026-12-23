@@ -6,21 +6,19 @@ use App\Enums\LaneRequestStatus;
 use App\Enums\LaneRequestType;
 use App\Models\LaneRequest;
 use App\Repositories\Contracts\LaneRequestRepositoryInterface;
-use App\Support\NavigationCache;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Override;
 
 class LaneRequestRepository implements LaneRequestRepositoryInterface
 {
     #[Override]
-    public function getPendingForLanes(array $timetableLaneIds, int $limit = 6): Collection
+    public function getPendingForDate(Carbon|string $date, int $limit = 6): Collection
     {
-        if (empty($timetableLaneIds)) {
-            return new Collection;
-        }
+        $dateStr = $date instanceof Carbon ? $date->toDateString() : substr($date, 0, 10);
 
-        return LaneRequest::with(['timetableLane.lane', 'requestedByStaff'])
-            ->whereIn('timetable_lane_id', $timetableLaneIds)
+        return LaneRequest::with(['lane', 'requestedByStaff', 'festivalEdition'])
+            ->whereDate('target_date', $dateStr)
             ->whereIn('status', [LaneRequestStatus::Pending->value, LaneRequestStatus::Approved->value])
             ->orderByDesc('id')
             ->limit($limit)
@@ -28,13 +26,32 @@ class LaneRequestRepository implements LaneRequestRepositoryInterface
     }
 
     #[Override]
-    public function getPendingStaffingForTimetable(int $timetableId): Collection
+    public function getPendingStaffingForDate(Carbon|string $date): Collection
     {
-        return LaneRequest::with(['timetableLane.lane', 'requestedByStaff'])
-            ->where('timetable_id', $timetableId)
+        $dateStr = $date instanceof Carbon ? $date->toDateString() : substr($date, 0, 10);
+
+        return LaneRequest::with(['lane', 'requestedByStaff', 'festivalEdition'])
+            ->whereDate('target_date', $dateStr)
             ->where('request_type', LaneRequestType::Staffing->value)
             ->whereIn('status', [LaneRequestStatus::Pending->value, LaneRequestStatus::Approved->value])
             ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
+            ->orderByDesc('id')
+            ->get();
+    }
+
+    #[Override]
+    public function getForDateAndLaneIds(Carbon|string $date, array $laneIds): Collection
+    {
+        $cleanIds = array_values(array_unique(array_filter(array_map('intval', $laneIds))));
+        if ($cleanIds === []) {
+            return new Collection;
+        }
+
+        $dateStr = $date instanceof Carbon ? $date->toDateString() : substr($date, 0, 10);
+
+        return LaneRequest::with(['lane', 'requestedByStaff'])
+            ->whereDate('target_date', $dateStr)
+            ->whereIn('lane_id', $cleanIds)
             ->orderByDesc('id')
             ->get();
     }
@@ -52,28 +69,18 @@ class LaneRequestRepository implements LaneRequestRepositoryInterface
     }
 
     #[Override]
-    public function deleteByTimetableId(int $timetableId): int
-    {
-        $deleted = LaneRequest::where('timetable_id', $timetableId)->delete();
-        app(NavigationCache::class)->forgetPendingLaneRequests();
-
-        return $deleted;
-    }
-
-    #[Override]
     public function countPendingGlobal(): int
     {
         return LaneRequest::whereIn('status', [LaneRequestStatus::Pending->value, LaneRequestStatus::Approved->value])->count();
     }
 
     #[Override]
-    public function countPendingForTimetable(int $timetableId): int
+    public function countPendingForDate(Carbon|string $date): int
     {
+        $dateStr = $date instanceof Carbon ? $date->toDateString() : substr($date, 0, 10);
+
         return LaneRequest::query()
-            ->where(function ($query) use ($timetableId): void {
-                $query->where('timetable_id', $timetableId)
-                    ->orWhereHas('timetableLane', fn ($lq) => $lq->where('timetable_id', $timetableId));
-            })
+            ->whereDate('target_date', $dateStr)
             ->whereIn('status', [LaneRequestStatus::Pending->value, LaneRequestStatus::Approved->value])
             ->count();
     }
@@ -81,7 +88,7 @@ class LaneRequestRepository implements LaneRequestRepositoryInterface
     #[Override]
     public function getRecentPendingGlobal(int $limit = 8): Collection
     {
-        return LaneRequest::with(['timetable', 'timetableLane.lane', 'requestedByStaff'])
+        return LaneRequest::with(['festivalEdition', 'lane', 'requestedByStaff'])
             ->whereIn('status', [LaneRequestStatus::Pending->value, LaneRequestStatus::Approved->value])
             ->orderByDesc('id')
             ->limit($limit)

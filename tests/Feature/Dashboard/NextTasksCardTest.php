@@ -2,12 +2,13 @@
 
 namespace Tests\Feature\Dashboard;
 
+use App\Models\EditionLane;
+use App\Models\FestivalEdition;
 use App\Models\Lane;
 use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
 use App\Services\NextTasksService;
 use App\View\Components\Dashboard\NextTasksCard;
 use Carbon\Carbon;
@@ -67,7 +68,9 @@ class NextTasksCardTest extends TestCase
     {
         Carbon::setTestNow(Carbon::create(2026, 10, 11, 10, 25, 0, 'Asia/Tokyo'));
 
+        $edition = FestivalEdition::factory()->create(['year' => 2026]);
         $timetable = Timetable::factory()->create([
+            'festival_edition_id' => $edition->id,
             'target_date' => '2026-10-11',
         ]);
 
@@ -76,8 +79,8 @@ class NextTasksCardTest extends TestCase
             'name' => '衛生',
             'icon' => '🚻',
         ]);
-        TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $masterLane->id,
             'lead_staff_id' => $leader->id,
         ]);

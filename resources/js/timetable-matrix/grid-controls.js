@@ -100,25 +100,6 @@ function initCurrentTimeIndicator() {
     window.addEventListener('resize', updatePosition);
 }
 
-function initLaneModal() {
-    const modal = document.getElementById('laneModal');
-    if (!modal) return;
-
-    document.addEventListener('click', (e) => {
-        if (e.target.closest('[data-action="open-lane-modal"]')) {
-            modal.classList.remove('hidden');
-        } else if (e.target.closest('[data-action="close-lane-modal"]') || e.target === modal) {
-            modal.classList.add('hidden');
-        }
-    });
-
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
-            modal.classList.add('hidden');
-        }
-    });
-}
-
 function initGridScroll() {
     const container = document.getElementById('timetable-grid-container');
     if (!container) return;
@@ -252,8 +233,9 @@ function initMatrixPdfDownload() {
         const laneIds = Array.from(laneIdSet).join(',');
         const gridContainer = document.getElementById('timetable-grid-container');
         const timeSlotMode = gridContainer?.dataset.timeSlotMode || 'grouped';
+        const showAllLanes = gridContainer?.dataset.showAllLanes || '0';
 
-        const targetUrl = `/timetables/${timetableId}/print-matrix?time_slot_mode=${encodeURIComponent(timeSlotMode)}&lane_ids=${encodeURIComponent(laneIds)}`;
+        const targetUrl = `/timetables/${timetableId}/print-matrix?time_slot_mode=${encodeURIComponent(timeSlotMode)}&show_all_lanes=${encodeURIComponent(showAllLanes)}&lane_ids=${encodeURIComponent(laneIds)}`;
         window.location.href = targetUrl;
     });
 }
@@ -262,7 +244,6 @@ function initMatrixPdfDownload() {
  * 進行表グリッド周りのコントロールを一括初期化する
  */
 export function initMatrixGridControls() {
-    initLaneModal();
     initGridScroll();
     initLaneFilters();
     initLiveClock();

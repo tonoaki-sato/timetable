@@ -11,11 +11,12 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('timetable_lane_dispatches', function (Blueprint $table) {
+        Schema::create('lane_dispatches', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('timetable_id')->constrained('timetables')->cascadeOnDelete();
-            $table->foreignId('source_timetable_lane_id')->constrained('timetable_lanes')->cascadeOnDelete();
-            $table->foreignId('target_timetable_lane_id')->constrained('timetable_lanes')->cascadeOnDelete();
+            $table->foreignId('festival_edition_id')->nullable()->constrained('festival_editions')->nullOnDelete();
+            $table->date('target_date');
+            $table->foreignId('source_lane_id')->constrained('lanes')->cascadeOnDelete();
+            $table->foreignId('target_lane_id')->constrained('lanes')->cascadeOnDelete();
             $table->foreignId('staff_id')->constrained('staff')->cascadeOnDelete();
             $table->foreignId('lane_request_id')->nullable()->constrained('lane_requests')->nullOnDelete();
             $table->string('status', 20)->default('dispatched');
@@ -28,9 +29,10 @@ return new class extends Migration
             $table->dateTime('created_at')->nullable();
             $table->dateTime('updated_at')->nullable();
 
-            $table->index(['timetable_id', 'status']);
-            $table->index(['timetable_id', 'target_timetable_lane_id', 'status'], 'tld_tt_target_status_idx');
-            $table->index(['timetable_id', 'staff_id', 'status'], 'tld_tt_staff_status_idx');
+            $table->index(['target_date', 'status'], 'ld_date_status_idx');
+            $table->index(['target_date', 'target_lane_id', 'status'], 'ld_date_target_status_idx');
+            $table->index(['target_date', 'staff_id', 'status'], 'ld_date_staff_status_idx');
+            $table->index(['festival_edition_id', 'target_date', 'status'], 'ld_edition_date_status_idx');
         });
     }
 
@@ -39,6 +41,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('timetable_lane_dispatches');
+        Schema::dropIfExists('lane_dispatches');
     }
 };

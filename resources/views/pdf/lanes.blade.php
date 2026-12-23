@@ -233,11 +233,9 @@
     <table class="header-table">
         <tr>
             <td>
-                <div class="header-title">まつり運行 担当班一覧表</div>
+                <div class="header-title">まつり運行 担当班体制一覧表</div>
                 <div class="header-meta">
-                    運行枠: <strong>{{ $printData->timetable->name }}</strong> ｜
-                    運行日: <strong>{{ $printData->timetable->target_date?->format('Y年m月d日') ?? '未設定' }}</strong> ｜
-                    運行時間: {{ substr((string) $printData->timetable->start_time, 0, 5) }}〜{{ substr((string) $printData->timetable->end_time, 0, 5) }} ｜
+                    開催回次: <strong>{{ $printData->edition->name }}</strong>（{{ $printData->edition->year }}年） ｜
                     出力日時: {{ $printData->generatedAt }}
                 </div>
             </td>

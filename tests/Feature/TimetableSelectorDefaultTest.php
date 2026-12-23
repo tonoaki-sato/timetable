@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Enums\Goza\FestivalEditionStatus;
 use App\Models\FestivalEdition;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
 use App\Models\User;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
 use Carbon\Carbon;
@@ -96,7 +95,7 @@ class TimetableSelectorDefaultTest extends TestCase
             'end_time' => '18:00:00',
         ]);
 
-        $response = $this->get(route('timetables.lanes.index', $d2));
+        $response = $this->get(route('timetables.show', $d2));
         $response->assertOk();
 
         $content = $response->getContent();
@@ -142,7 +141,7 @@ class TimetableSelectorDefaultTest extends TestCase
             'name' => '事後撤収日',
             'target_date' => '2026-10-13',
         ]);
-        $fiveDaysRes = $this->get(route('timetables.lanes.index', $d2));
+        $fiveDaysRes = $this->get(route('timetables.show', $d2));
         $fiveDaysRes->assertOk()->assertSee('id="timetable-day-switcher-select"', false);
 
         // 厳格なCSP検証
@@ -180,24 +179,19 @@ class TimetableSelectorDefaultTest extends TestCase
             'end_time' => '20:00:00',
         ]);
 
-        TimetableLane::factory()->create(['timetable_id' => $d2->id]);
-
         // 1. /timetable （マトリクス）: 指定なしでアクセスすると本祭1日目がデフォルト表示される
         $matrixResponse = $this->get(route('timetable.index'));
         $matrixResponse->assertOk();
         $matrixResponse->assertSee('本祭1日目 進行表');
 
-        // 2. /timetable-lanes
-        $lanesResponse = $this->get(route('timetable-lanes.index'));
-        $lanesResponse->assertRedirect(route('timetables.lanes.index', $d2));
+        // 2. /edition-lanes (回次スコープで 200 OK)
+        $this->get(route('edition-lanes.index'))->assertOk();
 
         // 3. /tasks (独立画面のため 200 OK)
-        $tasksResponse = $this->get(route('tasks.index'));
-        $tasksResponse->assertOk();
+        $this->get(route('tasks.index'))->assertOk();
 
-        // 4. /assignments
-        $assignmentsResponse = $this->get(route('assignments.index'));
-        $assignmentsResponse->assertRedirect(route('timetables.assignments', $d2));
+        // 4. /assignments (回次スコープで 200 OK)
+        $this->get(route('assignments.index'))->assertOk();
 
         // 5. /logistics & /logistics/timeline (開催回次スコープで 200 OK)
         $this->get(route('logistics.index'))->assertOk();

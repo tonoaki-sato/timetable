@@ -197,7 +197,7 @@ class NavigationCache
             /** @var Collection<int, LaneRequest> $recent */
             $recent = LaneRequest::hydrate($cached['recent']);
             if ($recent->isNotEmpty()) {
-                $recent->load(['timetable', 'timetableLane.lane', 'task', 'requestedByStaff']);
+                $recent->load(['festivalEdition', 'lane', 'requestedByStaff']);
             }
             $summary = [
                 'count' => (int) $cached['count'],

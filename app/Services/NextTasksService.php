@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\DTOs\NextTasksContext;
+use App\Models\EditionLane;
 use App\Models\Task;
 use App\Models\Timetable;
 use App\Repositories\Contracts\TaskRepositoryInterface;
@@ -28,7 +29,6 @@ class NextTasksService
         $endOfDay = $now->copy()->endOfDay();
 
         $timetable = Timetable::query()
-            ->with(['timetableLanes.lane', 'timetableLanes.leadStaff'])
             ->whereDate('target_date', $todayStr)
             ->orderBy('id')
             ->first();
@@ -48,9 +48,13 @@ class NextTasksService
         }
 
         $laneLeadMap = [];
-        if ($timetable !== null) {
-            foreach ($timetable->timetableLanes as $tl) {
-                $laneLeadMap[(int) $tl->lane_id] = $tl;
+        if ($timetable?->festival_edition_id !== null) {
+            $editionLanes = EditionLane::query()
+                ->where('festival_edition_id', $timetable->festival_edition_id)
+                ->with(['lane', 'leadStaff'])
+                ->get();
+            foreach ($editionLanes as $el) {
+                $laneLeadMap[(int) $el->lane_id] = $el;
             }
         }
 
@@ -79,7 +83,7 @@ class NextTasksService
             ->each(function (Task $task) use ($laneLeadMap): void {
                 $laneId = $task->taskGroup?->lane_id;
                 if ($laneId !== null && isset($laneLeadMap[(int) $laneId])) {
-                    $task->setAttribute('context_timetable_lane', $laneLeadMap[(int) $laneId]);
+                    $task->setAttribute('context_edition_lane', $laneLeadMap[(int) $laneId]);
                 }
             })
             ->values();

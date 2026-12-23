@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Actions\Auth\AuthenticateUserAction;
 use App\Actions\SiteMap\DownloadSiteMapPdfAction;
-use App\Actions\Timetable\ResolveActiveTimetableRedirectAction;
 use App\DTOs\BoothFacilityFilterDTO;
 use App\DTOs\ScheduleFilterDTO;
 use App\DTOs\VendorFilterDTO;
@@ -20,6 +19,7 @@ use App\Enums\UserRole;
 use App\Http\Requests\PrintTimetableMatrixRequest;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
+use App\Models\EditionLane;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\Lane;
@@ -38,7 +38,6 @@ use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
 use App\Models\User;
 use App\Presenters\LanePresenter;
 use App\Presenters\LogisticsOperationPresenter;
@@ -51,7 +50,6 @@ use App\Services\ScheduleService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
@@ -77,7 +75,12 @@ class Phase2And3ArchitectureTest extends TestCase
             ],
             'lane_requests' => [
                 ['status', 'id'],
-                ['timetable_lane_id', 'status'],
+                ['target_date', 'lane_id', 'status'],
+                ['festival_edition_id', 'target_date', 'status'],
+                ['lane_id', 'status'],
+            ],
+            'lanes' => [
+                ['parent_lane_id', 'display_order'],
             ],
             'locations' => [
                 ['is_active', 'display_order'],
@@ -130,23 +133,26 @@ class Phase2And3ArchitectureTest extends TestCase
         $this->assertNotEmpty((new SiteMapPlacement)->getFillable());
         $this->assertInstanceOf(SiteMapPlacementRepository::class, app(SiteMapPlacementRepositoryInterface::class));
 
+        $edition = FestivalEdition::factory()->create();
         $user = User::factory()->create(['role' => 'admin', 'is_active' => true]);
-        $timetable = Timetable::factory()->create(['created_by' => $user->id]);
+        $timetable = Timetable::factory()->create(['festival_edition_id' => $edition->id, 'created_by' => $user->id]);
         $staff = Staff::factory()->create(['is_active' => true]);
         $unit = OrganizationUnit::factory()->create(['name' => '実行本部']);
         $unit->staff()->attach($staff->id, ['role' => '本部員', 'display_order' => 10]);
 
-        $lane = TimetableLane::factory()->create(['timetable_id' => $timetable->id, 'lead_staff_id' => $staff->id]);
+        $masterLane = Lane::factory()->create();
+        $lane = EditionLane::factory()->create(['festival_edition_id' => $edition->id, 'lane_id' => $masterLane->id, 'lead_staff_id' => $staff->id]);
         $lane->fixedStaff()->attach($staff->id);
-        $group = TaskGroup::factory()->create(['lane_id' => $lane->lane_id]);
+        $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
         $task = Task::factory()->create([
             'task_group_id' => $group->id,
             'start_at' => '2026-10-18 09:00:00',
             'end_at' => '2026-10-18 10:00:00',
         ]);
         $laneRequest = LaneRequest::create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+            'festival_edition_id' => $edition->id,
+            'lane_id' => $masterLane->id,
+            'target_date' => $timetable->target_date->toDateString(),
             'requested_by_staff_id' => $staff->id,
             'request_type' => 'staffing',
             'requested_count' => 2,
@@ -172,7 +178,6 @@ class Phase2And3ArchitectureTest extends TestCase
             'end_at' => '2026-10-18 17:00:00',
             'availability_status' => 'available',
         ]);
-        $edition = FestivalEdition::factory()->create();
         $equipment = Equipment::factory()->committee($location)->create(['created_by' => $user->id]);
         $operation = LogisticsOperation::factory()->create([
             'festival_edition_id' => $edition->id,
@@ -233,7 +238,8 @@ class Phase2And3ArchitectureTest extends TestCase
         $this->assertCount(1, $staff->witnessedLogisticsOperations);
         $this->assertCount(1, $edition->boothFacilityMasters);
         $this->assertSame($master->id, $edition->boothFacilityMasters->first()?->id);
-        $this->assertCount(1, $timetable->laneRequests);
+        $this->assertCount(1, $edition->laneRequests);
+        $this->assertCount(1, $edition->editionLanes);
         $this->assertCount(1, $master->siteMapPlacements);
         $this->assertSame($placement->id, $master->siteMapPlacements->first()?->id);
         $this->assertCount(1, $location->areas);
@@ -241,16 +247,16 @@ class Phase2And3ArchitectureTest extends TestCase
         $this->assertCount(1, $user->schedules);
         $this->assertCount(1, $user->resolvedLaneRequests);
 
-        // TimetableRepository::delete() 実行後、運行関連の子テーブルに孤立レコードが残らないこと（独立スケジュールは維持）
+        // TimetableRepository::delete() 実行後、班体制・要請・タスクは運行日に依存しないため維持されること
         app(TimetableRepositoryInterface::class)->delete($timetable);
 
         $this->assertDatabaseCount('timetables', 0);
-        $this->assertDatabaseCount('timetable_lanes', 0);
+        $this->assertDatabaseCount('edition_lanes', 1);
         $this->assertDatabaseCount('lanes', 1);
         $this->assertDatabaseCount('task_groups', 1);
         $this->assertDatabaseCount('tasks', 1);
-        $this->assertDatabaseCount('timetable_lane_dispatches', 0);
-        $this->assertDatabaseCount('lane_requests', 0);
+        $this->assertDatabaseCount('lane_dispatches', 0);
+        $this->assertDatabaseCount('lane_requests', 1);
         $this->assertDatabaseCount('locations', 1);
         $this->assertDatabaseCount('location_schedules', 1);
         $this->assertDatabaseCount('logistics_operations', 1);
@@ -261,10 +267,11 @@ class Phase2And3ArchitectureTest extends TestCase
         $this->assertDatabaseCount('schedules', 1);
         $this->assertDatabaseHas('schedules', ['id' => $independentSchedule->id]);
 
-        // 開催回次削除時はブース・設備マスターと配置もカスケード削除されること
+        // 開催回次削除時はブース・設備マスター・配置・回次班体制もカスケード削除されること
         $edition->delete();
         $this->assertDatabaseCount('booth_facility_masters', 0);
         $this->assertDatabaseCount('site_map_placements', 0);
+        $this->assertDatabaseCount('edition_lanes', 0);
     }
 
     public function test_phase3_enums_dtos_and_presenters_work_consistently(): void
@@ -377,16 +384,8 @@ class Phase2And3ArchitectureTest extends TestCase
         $this->assertSame($admin->id, $loggedInUser->id);
         $this->assertNotNull($admin->fresh()->last_login_at);
 
-        // 2. ResolveActiveTimetableRedirectAction のフォールバックと解決動作
-        $redirectAction = app(ResolveActiveTimetableRedirectAction::class);
-        $this->assertSame(route('timetables.index'), $redirectAction->execute(Request::create('/timetable-lanes'), 'timetables.lanes.index')->getTargetUrl());
+        // 2. SiteMapPlacement + DownloadSiteMapPdfAction
         $activeTimetable = Timetable::factory()->active()->create();
-        $this->assertSame(
-            route('timetables.lanes.index', $activeTimetable),
-            $redirectAction->execute(Request::create('/timetable-lanes'), 'timetables.lanes.index')->getTargetUrl()
-        );
-
-        // 3. SiteMapPlacement + DownloadSiteMapPdfAction
         $baseMap = SiteBaseMap::create([
             'name' => '平面図',
             'cad_version' => '260927',
@@ -439,10 +438,11 @@ class Phase2And3ArchitectureTest extends TestCase
         // 5. PrintTimetableMatrixRequest の lane_ids パースと DestroySiteMapPlacementRequest の認可・検証
         $matrixRequest = PrintTimetableMatrixRequest::create('/print-matrix', 'GET', ['lane_ids' => '12,0,-1,34']);
         $this->assertSame([12, 34], $matrixRequest->laneIds());
-        $lane = TimetableLane::factory()->create(['timetable_id' => $activeTimetable->id]);
+        $lane = Lane::factory()->create();
         $this->get(route('timetables.print-matrix', [
             'timetable' => $activeTimetable,
             'lane_ids' => (string) $lane->id,
+            'show_all_lanes' => '1',
             'preview' => 1,
         ]))->assertOk();
 

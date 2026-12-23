@@ -14,7 +14,7 @@ export default defineConfig({
                 'resources/js/calendar.js',
                 'resources/js/schedules.js',
                 'resources/js/lanes.js',
-                'resources/js/timetable-lanes.js',
+                'resources/js/edition-lanes.js',
                 'resources/js/timetable-assignments.js',
                 'resources/js/tasks.js',
                 'resources/js/presentation.js',

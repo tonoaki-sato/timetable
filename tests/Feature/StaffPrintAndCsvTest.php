@@ -2,12 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\EditionLane;
+use App\Models\FestivalEdition;
 use App\Models\Lane;
 use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -35,7 +36,8 @@ class StaffPrintAndCsvTest extends TestCase
     {
         $this->actingAs($this->operator);
 
-        $timetable = Timetable::factory()->create(['name' => '本祭']);
+        $edition = FestivalEdition::factory()->create();
+        Timetable::factory()->create(['festival_edition_id' => $edition->id, 'name' => '本祭']);
 
         // 一般スタッフ（所属あり）
         $staffA = Staff::factory()->create([
@@ -54,13 +56,13 @@ class StaffPrintAndCsvTest extends TestCase
         ]);
         $master1 = Lane::factory()->create(['name' => '誘導警備班']);
         $master2 = Lane::factory()->create(['name' => '巡回班']);
-        TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $master1->id,
             'lead_staff_id' => $leaderStaff->id,
         ]);
-        TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $master2->id,
             'lead_staff_id' => $leaderStaff->id,
         ]);
@@ -129,12 +131,12 @@ class StaffPrintAndCsvTest extends TestCase
 
         // 34名のスタッフ（複数班長・長名を含む）で5ページに綺麗に収まること
         Staff::factory()->count(18)->create(['is_active' => true]);
-        $timetable = Timetable::first() ?? Timetable::factory()->create();
+        $edition = FestivalEdition::first() ?? FestivalEdition::factory()->create();
         $leadStaff = Staff::first();
         $mascotMaster = Lane::factory()->create(['name' => '宿場くん/宿場ちゃん']);
         $signMaster = Lane::factory()->create(['name' => 'ステカン']);
-        TimetableLane::factory()->create(['timetable_id' => $timetable->id, 'lane_id' => $mascotMaster->id, 'lead_staff_id' => $leadStaff->id]);
-        TimetableLane::factory()->create(['timetable_id' => $timetable->id, 'lane_id' => $signMaster->id, 'lead_staff_id' => $leadStaff->id]);
+        EditionLane::factory()->create(['festival_edition_id' => $edition->id, 'lane_id' => $mascotMaster->id, 'lead_staff_id' => $leadStaff->id]);
+        EditionLane::factory()->create(['festival_edition_id' => $edition->id, 'lane_id' => $signMaster->id, 'lead_staff_id' => $leadStaff->id]);
 
         $response34 = $this->get(route('staff.print-cards'));
         $response34->assertStatus(200);
@@ -179,10 +181,11 @@ class StaffPrintAndCsvTest extends TestCase
     {
         $this->actingAs($this->operator);
 
-        $timetable = Timetable::factory()->create(['name' => '本祭 昼運行']);
+        $edition = FestivalEdition::factory()->create(['name' => '本祭 昼運行回次']);
+        $timetable = Timetable::factory()->create(['festival_edition_id' => $edition->id, 'name' => '本祭 昼運行']);
         $masterLane = Lane::factory()->create(['name' => '誘導警備班']);
-        $lane = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        $lane = EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $masterLane->id,
         ]);
         $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
@@ -197,15 +200,15 @@ class StaffPrintAndCsvTest extends TestCase
         $lane->fixedStaff()->attach($staff->id);
 
         // 1. デフォルト: PDFダウンロード
-        $response = $this->get(route('timetables.print-assignments', $timetable));
+        $response = $this->get(route('assignments.print', ['festival_edition_id' => $edition->id, 'date' => $dateStr]));
         $response->assertStatus(200);
         $response->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringContainsString('assignments_', (string) $response->headers->get('Content-Disposition'));
 
         // 2. プレビュー指定時: HTML表示
-        $previewResponse = $this->get(route('timetables.print-assignments', ['timetable' => $timetable, 'preview' => 1]));
+        $previewResponse = $this->get(route('assignments.print', ['festival_edition_id' => $edition->id, 'date' => $dateStr, 'preview' => 1]));
         $previewResponse->assertStatus(200);
-        $previewResponse->assertSee('本祭 昼運行');
+        $previewResponse->assertSee('本祭 昼運行回次');
         $previewResponse->assertSee('誘導警備班');
         $previewResponse->assertSee('警備 隊長');
         $previewResponse->assertSee('固定配置');
@@ -285,11 +288,11 @@ class StaffPrintAndCsvTest extends TestCase
     public function test_guest_cannot_access_print_or_csv_routes(): void
     {
         $staff = Staff::factory()->create();
-        $timetable = Timetable::factory()->create();
+        $edition = FestivalEdition::factory()->create();
 
         $this->get(route('staff.print-cards'))->assertRedirect(route('login'));
         $this->get(route('staff.print-card', $staff))->assertRedirect(route('login'));
-        $this->get(route('timetables.print-assignments', $timetable))->assertRedirect(route('login'));
+        $this->get(route('assignments.print', ['festival_edition_id' => $edition->id]))->assertRedirect(route('login'));
         $this->get(route('staff.export-csv'))->assertRedirect(route('login'));
     }
 }

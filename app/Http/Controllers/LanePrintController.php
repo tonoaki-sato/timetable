@@ -3,27 +3,43 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Lane\DownloadLanesPdfAction;
-use App\Models\Timetable;
-use App\Models\TimetableLane;
+use App\Models\EditionLane;
+use App\Models\FestivalEdition;
+use App\Repositories\Contracts\FestivalEditionRepositoryInterface;
+use App\Services\WorkspaceContextService;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 /**
- * 担当班一覧のPDF帳票ダウンロードコントローラー
+ * 開催回次別 担当班体制一覧のPDF帳票ダウンロードコントローラー
  */
 class LanePrintController extends Controller
 {
     public function __construct(
-        protected DownloadLanesPdfAction $downloadLanesPdfAction
+        protected DownloadLanesPdfAction $downloadLanesPdfAction,
+        protected FestivalEditionRepositoryInterface $editionRepository,
+        protected WorkspaceContextService $workspaceContextService,
     ) {}
 
     /**
-     * 指定運行日の担当班一覧PDFダウンロード
+     * 指定開催回次の担当班体制一覧PDFダウンロード
      */
-    public function print(Timetable $timetable): Response
+    public function print(Request $request): Response
     {
-        $this->authorize('viewAny', TimetableLane::class);
-        $this->authorize('view', $timetable);
+        $this->authorize('viewAny', EditionLane::class);
 
-        return $this->downloadLanesPdfAction->execute($timetable);
+        $edition = null;
+        if ($request->filled('festival_edition_id') && is_numeric($request->input('festival_edition_id'))) {
+            $edition = FestivalEdition::find((int) $request->input('festival_edition_id'));
+        }
+
+        $edition ??= $this->workspaceContextService->getSelectedEdition($request)
+            ?? $this->editionRepository->getAllWithCounts()->first();
+
+        if ($edition === null) {
+            abort(404, '対象の開催回次が見つかりません。');
+        }
+
+        return $this->downloadLanesPdfAction->execute($edition);
     }
 }

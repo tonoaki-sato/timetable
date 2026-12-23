@@ -2,12 +2,13 @@
 
 namespace Tests\Feature\Dashboard;
 
+use App\Models\EditionLane;
+use App\Models\FestivalEdition;
 use App\Models\Lane;
 use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
 use App\Services\NowTasksService;
 use App\View\Components\Dashboard\NowTasksCard;
 use Carbon\Carbon;
@@ -52,10 +53,6 @@ class NowTasksCardTest extends TestCase
         $masterLane = Lane::factory()->create([
             'name' => 'カラーコーン',
         ]);
-        TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
-            'lane_id' => $masterLane->id,
-        ]);
         $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
 
         Task::factory()->create([
@@ -78,7 +75,9 @@ class NowTasksCardTest extends TestCase
     {
         Carbon::setTestNow(Carbon::create(2026, 10, 11, 10, 15, 0, 'Asia/Tokyo'));
 
+        $edition = FestivalEdition::factory()->create(['year' => 2026]);
         $timetable = Timetable::factory()->create([
+            'festival_edition_id' => $edition->id,
             'target_date' => '2026-10-11',
         ]);
 
@@ -87,8 +86,8 @@ class NowTasksCardTest extends TestCase
             'name' => 'カラーコーン',
             'icon' => '🔺',
         ]);
-        TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $masterLane->id,
             'lead_staff_id' => $leader->id,
         ]);

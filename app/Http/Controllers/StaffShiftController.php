@@ -6,8 +6,8 @@ use App\Actions\Lane\DownloadLaneRollCallPdfAction;
 use App\Actions\Staff\ExportStaffShiftIcsAction;
 use App\Http\Requests\ShowStaffShiftRequest;
 use App\Http\Requests\StoreLaneRequestFromShiftRequest;
+use App\Models\EditionLane;
 use App\Models\Staff;
-use App\Models\TimetableLane;
 use App\Services\StaffService;
 use App\Services\StaffShiftService;
 use App\Services\StaffShiftViewService;
@@ -69,31 +69,34 @@ class StaffShiftController extends Controller
      */
     public function downloadRollCallPdf(
         string $token,
-        TimetableLane $timetableLane,
+        EditionLane $editionLane,
         DownloadLaneRollCallPdfAction $downloadRollCallPdfAction
     ): Response {
         $staff = $this->resolveActiveStaffOrAbort($token);
 
-        if ((int) $timetableLane->lead_staff_id !== (int) $staff->id) {
+        if ((int) $editionLane->lead_staff_id !== (int) $staff->id) {
             abort(403, '担当する班の班長のみ点呼表PDFをダウンロードできます。');
         }
 
-        return $downloadRollCallPdfAction->executeForLane($timetableLane, includeChildren: true);
+        return $downloadRollCallPdfAction->executeForEditionLane($editionLane, includeChildren: true);
     }
 
     /**
      * 班長による管理者（本部）への人員不足要請・必要機材申請の送信
      */
-    public function storeLaneRequest(StoreLaneRequestFromShiftRequest $request, string $token, TimetableLane $timetableLane): JsonResponse|RedirectResponse
-    {
+    public function storeLaneRequest(
+        StoreLaneRequestFromShiftRequest $request,
+        string $token,
+        EditionLane $editionLane
+    ): JsonResponse|RedirectResponse {
         $staff = $this->resolveActiveStaffOrAbort($token);
 
-        if ((int) $timetableLane->lead_staff_id !== (int) $staff->id) {
+        if ((int) $editionLane->lead_staff_id !== (int) $staff->id) {
             abort(403, '担当する班の班長のみ管理者への要請・申請を行えます。');
         }
 
         try {
-            $laneRequest = $this->shiftService->createLaneRequestFromLeader($timetableLane, $staff, $request->validated());
+            $laneRequest = $this->shiftService->createLaneRequestFromLeader($editionLane, $staff, $request->validated());
         } catch (DomainException $e) {
             return $this->domainErrorResponse($request, $e);
         }

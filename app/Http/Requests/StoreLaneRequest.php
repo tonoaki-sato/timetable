@@ -28,8 +28,10 @@ class StoreLaneRequest extends FormRequest
         $laneType = $this->input('lane_type');
         $icon = $this->input('icon');
         $description = $this->input('description');
+        $parentLaneId = $this->input('parent_lane_id');
 
         $this->merge([
+            'parent_lane_id' => ($parentLaneId === '' || $parentLaneId === null) ? null : (int) $parentLaneId,
             'name' => is_string($name) ? trim($name) : $name,
             'lane_type' => (is_string($laneType) && trim($laneType) !== '') ? trim($laneType) : LaneType::FullDay->value,
             'is_headquarters' => $this->boolean('is_headquarters'),
@@ -47,6 +49,7 @@ class StoreLaneRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'parent_lane_id' => ['nullable', 'integer', 'exists:lanes,id'],
             'name' => ['required', 'string', 'max:100', 'unique:lanes,name'],
             'lane_type' => ['required', 'string', Rule::in(LaneType::values())],
             'is_headquarters' => ['sometimes', 'boolean'],
@@ -65,6 +68,7 @@ class StoreLaneRequest extends FormRequest
     public function attributes(): array
     {
         return [
+            'parent_lane_id' => '統括親班',
             'name' => '班名',
             'lane_type' => '稼働区分',
             'is_headquarters' => '本部（応援派遣元）設定',

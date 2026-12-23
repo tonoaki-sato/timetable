@@ -4,12 +4,13 @@ namespace Tests\Feature;
 
 use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
-use App\Enums\LaneType;
 use App\Enums\SiteMapShape;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
+use App\Models\EditionLane;
 use App\Models\FestivalEdition;
 use App\Models\Lane;
+use App\Models\LaneDispatch;
 use App\Models\LaneRequest;
 use App\Models\Location;
 use App\Models\LocationSchedule;
@@ -22,8 +23,6 @@ use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
-use App\Models\TimetableLaneDispatch;
 use App\Models\User;
 use App\Models\Vendor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -80,10 +79,9 @@ class TimetableCloneTest extends TestCase
         $fixedStaff = Staff::factory()->create(['name' => '佐藤 固定', 'is_active' => true]);
 
         $hqMaster = Lane::factory()->headquarters()->create(['name' => '本部班']);
-        $hqLane = TimetableLane::factory()->create([
-            'timetable_id' => $sourceTimetable->id,
+        EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $hqMaster->id,
-            'display_order' => 5,
         ]);
 
         $masterLane = Lane::factory()->create([
@@ -91,11 +89,10 @@ class TimetableCloneTest extends TestCase
             'icon' => '🔺',
             'color' => 'amber',
         ]);
-        $lane = TimetableLane::factory()->create([
-            'timetable_id' => $sourceTimetable->id,
+        $lane = EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $masterLane->id,
             'lead_staff_id' => $leadStaff->id,
-            'display_order' => 10,
         ]);
         $lane->fixedStaff()->sync([$fixedStaff->id]);
 
@@ -111,10 +108,11 @@ class TimetableCloneTest extends TestCase
             'end_at' => '2025-10-18 09:30:00',
         ]);
 
-        TimetableLaneDispatch::create([
-            'timetable_id' => $sourceTimetable->id,
-            'source_timetable_lane_id' => $hqLane->id,
-            'target_timetable_lane_id' => $lane->id,
+        LaneDispatch::create([
+            'festival_edition_id' => $edition->id,
+            'target_date' => '2025-10-18',
+            'source_lane_id' => $hqMaster->id,
+            'target_lane_id' => $masterLane->id,
             'staff_id' => $fixedStaff->id,
             'status' => 'dispatched',
             'dispatched_at' => now(),
@@ -184,10 +182,10 @@ class TimetableCloneTest extends TestCase
             'rotation' => 0,
         ]);
 
-        // 当日運用ログ（複製対象外）
         LaneRequest::create([
-            'timetable_id' => $sourceTimetable->id,
-            'timetable_lane_id' => $lane->id,
+            'festival_edition_id' => $edition->id,
+            'lane_id' => $masterLane->id,
+            'target_date' => '2025-10-18',
             'requested_by_staff_id' => $leadStaff->id,
             'request_type' => 'staffing',
             'requested_count' => 2,
@@ -199,21 +197,22 @@ class TimetableCloneTest extends TestCase
     }
 
     /**
-     * 一覧画面および詳細画面に複製導線が表示され、新規登録画面で複製元プリセットとVite JSがレンダリングされること
+     * 一覧画面に複製導線と複製モーダルが表示され、copy_lanes / copy_lane_staff が撤去されていること
      */
     public function test_clone_entry_links_and_preset_create_form_render_cleanly(): void
     {
         $dataset = $this->createSourceTimetableDataset();
         $source = $dataset['sourceTimetable'];
 
-        // 一覧画面に複製ボタンおよびモーダルが表示される
         $indexResponse = $this->actingAs($this->operator)->get(route('timetables.index'));
         $indexResponse->assertOk()
             ->assertSee('btn-clone-timetable')
             ->assertSee('data-source-id="'.$source->id.'"', false)
             ->assertSee('modal-timetable-form')
             ->assertSee('id="modal_source_timetable_id"', false)
-            ->assertSee('id="modal_copy_lanes"', false)
+            ->assertSee('id="modal_copy_tasks"', false)
+            ->assertDontSee('id="modal_copy_lanes"', false)
+            ->assertDontSee('id="modal_copy_lane_staff"', false)
             ->assertDontSee('id="modal_copy_booth_facility_masters"', false)
             ->assertDontSee('btn-reset-to-blank')
             ->assertDontSee('白紙作成に戻す');
@@ -223,12 +222,10 @@ class TimetableCloneTest extends TestCase
             'timetables script asset is loaded'
         );
 
-        // 詳細画面には「この運行から新規作成」が表示されないこと（不要化）
         $showResponse = $this->actingAs($this->operator)->get(route('timetables.show', $source));
         $showResponse->assertOk()
             ->assertDontSee('この運行から新規作成');
 
-        // CSP準拠検証（インラインスクリプト・インラインイベント・インラインスタイルなし）
         $content = $indexResponse->getContent();
         $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*(?:\bsrc=|\bnonce=))[^>]*>/i', $content);
         $this->assertDoesNotMatchRegularExpression('/\son[a-z]+=/i', $content);
@@ -236,14 +233,13 @@ class TimetableCloneTest extends TestCase
     }
 
     /**
-     * 過去の運行情報をもとに全データをディープコピーし、IDリマップ・日付シフト・ステータス初期化が行われること
+     * 過去の運行情報をもとにタスクのみを日数シフト複製し、担当班体制・マスター・当日ログは複製されないこと
      */
-    public function test_can_clone_timetable_with_all_related_data_remapped_and_reset(): void
+    public function test_can_clone_timetable_tasks_only_with_date_shift(): void
     {
         $dataset = $this->createSourceTimetableDataset();
         $source = $dataset['sourceTimetable'];
 
-        // 2025-10-18 から 2027-10-18（同一開催年次の別日）へ複製
         $response = $this->actingAs($this->operator)->post(route('timetables.store'), [
             'festival_edition_id' => $dataset['edition']->id,
             'source_timetable_id' => $source->id,
@@ -258,8 +254,6 @@ class TimetableCloneTest extends TestCase
             'festival_periods' => [
                 ['start_time' => '11:00', 'end_time' => '16:30', 'label' => '本祭開催', 'status' => 'active'],
             ],
-            'copy_lanes' => '1',
-            'copy_lane_staff' => '1',
             'copy_tasks' => '1',
         ]);
 
@@ -268,45 +262,37 @@ class TimetableCloneTest extends TestCase
         $response->assertRedirect(route('timetables.show', $newTimetable));
         $response->assertSessionHas('success');
 
-        // 1. Timetable本体（Scheduleとは独立し自動同期されないこと）
         $this->assertSame('2026年本祭 1日目', $newTimetable->name);
         $this->assertSame('draft', $newTimetable->status);
         $this->assertFalse(Schedule::where('title', '2026年本祭 1日目')->exists());
 
-        // 2. TimetableLane & 固定スタッフ（マスター担当班は重複作成されないこと）
+        // マスターおよび開催回次体制は重複作成されない
         $this->assertSame(2, Lane::count());
-        $newLane = TimetableLane::where('timetable_id', $newTimetable->id)
-            ->whereHas('lane', fn ($q) => $q->where('name', 'カラーコーン班'))
-            ->first();
-        $this->assertNotNull($newLane);
-        $this->assertSame($dataset['leadStaff']->id, $newLane->lead_staff_id);
-        $this->assertTrue($newLane->fixedStaff()->where('staff_id', $dataset['fixedStaff']->id)->exists());
+        $this->assertSame(2, EditionLane::count());
 
-        // 3. Task (同一 TaskGroup 配下に日数差オフセット加算で複製され、TaskGroup は重複作成されないこと)
+        // Task が日数シフト複製され、TaskGroup は重複作成されない
         $this->assertSame(1, TaskGroup::count());
         $newTask = Task::where('start_at', '2027-10-18 08:30:00')->first();
         $this->assertNotNull($newTask);
         $this->assertSame('コーン設置', $newTask->title);
         $this->assertSame('2027-10-18 09:30:00', $newTask->end_at?->format('Y-m-d H:i:s'));
 
-        // 4. Location はマスター管理のため、運行情報複製時に重複作成されないこと
+        // Location / BoothFacilityMaster / SiteMapPlacement は運行複製で増えない
         $this->assertSame(2, Location::count());
-
-        // 5. 開催年次スコープの BoothFacilityMaster / SiteMapPlacement は運行情報複製では増えないこと
         $this->assertSame(1, Area::count());
         $this->assertSame(1, BoothFacilityMaster::where('festival_edition_id', $dataset['edition']->id)->count());
         $this->assertSame(1, SiteBaseMap::count());
         $this->assertSame(1, SiteMapPlacement::where('site_map_id', $dataset['siteMap']->id)->count());
 
-        // 7. 当日運用ログ (LaneRequest / TimetableLaneDispatch) は複製されないこと
-        $this->assertSame(0, LaneRequest::where('timetable_id', $newTimetable->id)->count());
-        $this->assertSame(0, TimetableLaneDispatch::where('timetable_id', $newTimetable->id)->count());
+        // 当日運用ログ (LaneRequest / LaneDispatch) は複製されない
+        $this->assertSame(0, LaneRequest::whereDate('target_date', '2027-10-18')->count());
+        $this->assertSame(0, LaneDispatch::whereDate('target_date', '2027-10-18')->count());
     }
 
     /**
-     * 個別引き継ぎオプションをOFFにした場合は対象データが複製されないこと
+     * copy_tasks=0 にした場合はタスクが複製されないこと
      */
-    public function test_clone_respects_disabled_options(): void
+    public function test_clone_respects_disabled_copy_tasks_option(): void
     {
         $dataset = $this->createSourceTimetableDataset();
         $source = $dataset['sourceTimetable'];
@@ -314,32 +300,14 @@ class TimetableCloneTest extends TestCase
         $this->actingAs($this->operator)->post(route('timetables.store'), [
             'source_timetable_id' => $source->id,
             'target_date' => '2026-10-19',
-            'name' => '2026年 最小複製',
+            'name' => '2026年 タスクなし複製',
             'start_time' => '09:00',
             'end_time' => '17:00',
-            'copy_lanes' => '1',
-            'copy_lane_staff' => '0',
-            'copy_tasks' => '1',
+            'copy_tasks' => '0',
         ])->assertRedirect();
 
-        $newTimetable = Timetable::where('target_date', '2026-10-19')->firstOrFail();
-
-        // 担当班とタスクはコピーされるが、班長・固定スタッフはコピーされない（マスターは重複作成されない）
-        $this->assertSame(2, Lane::count());
-        $newLane = TimetableLane::where('timetable_id', $newTimetable->id)
-            ->whereHas('lane', fn ($q) => $q->where('name', 'カラーコーン班'))
-            ->first();
-        $this->assertNotNull($newLane);
-        $this->assertNull($newLane->lead_staff_id);
-        $this->assertSame(0, $newLane->fixedStaff()->count());
-
-        $newTask = Task::where('start_at', '2026-10-19 08:30:00')->first();
-        $this->assertNotNull($newTask);
-
-        // ブース・設備マスター・白地図配置は運行複製では増えず、既存の白地図マスターも維持されること
+        $this->assertSame(0, Task::whereDate('start_at', '2026-10-19')->count());
         $this->assertSame(1, BoothFacilityMaster::where('festival_edition_id', $dataset['edition']->id)->count());
-        $this->assertSame(1, SiteBaseMap::count());
-        $this->assertSame(1, SiteMapPlacement::count());
     }
 
     /**
@@ -350,7 +318,6 @@ class TimetableCloneTest extends TestCase
         $dataset = $this->createSourceTimetableDataset();
         $source = $dataset['sourceTimetable'];
 
-        // 閲覧専用ユーザーは403
         $this->actingAs($this->viewer)
             ->post(route('timetables.store'), [
                 'source_timetable_id' => $source->id,
@@ -361,7 +328,6 @@ class TimetableCloneTest extends TestCase
             ])
             ->assertForbidden();
 
-        // 存在しない複製元ID・同一開催日でバリデーションエラー
         $this->actingAs($this->operator)
             ->post(route('timetables.store'), [
                 'source_timetable_id' => 999999,
@@ -371,160 +337,5 @@ class TimetableCloneTest extends TestCase
                 'end_time' => '18:00',
             ])
             ->assertSessionHasErrors(['source_timetable_id', 'target_date']);
-    }
-
-    /**
-     * 2階層指揮系統（子班が親班より先に並ぶケース含む）・稼働区分・copy_lane_staff=0/copy_lanes=0・タスク/アサイン引き継ぎと複製モーダル文言を検証
-     */
-    public function test_clone_preserves_two_level_hierarchy_in_two_passes_and_respects_options(): void
-    {
-        $source = Timetable::factory()->create([
-            'target_date' => '2026-10-17',
-            'name' => '複製元2階層運行日',
-            'start_time' => '08:00:00',
-            'end_time' => '18:00:00',
-        ]);
-
-        $hqLead = Staff::factory()->create(['name' => '山田 太郎']);
-        $honjinLead = Staff::factory()->create(['name' => '鈴木 花子']);
-        $chochinLead = Staff::factory()->create(['name' => '中村 亮']);
-        $absentStaff = Staff::factory()->create(['name' => '欠席 太郎']);
-
-        $honjinMaster = Lane::factory()->fullDay()->create(['name' => '本陣複製']);
-        $hqMaster = Lane::factory()->fullDay()->create(['name' => '本部複製']);
-        $chochinMaster = Lane::factory()->timeSlot()->create(['name' => 'ちょうちん複製']);
-        $gozaMaster = Lane::factory()->fullDay()->create(['name' => 'ござ市複製']);
-
-        // 親班（本部）を後から作成し、先に作成した子班（本陣, display_order=1, id小）が親班（display_order=20, id大）より先に走査されるケースを再現
-        $honjinTl = TimetableLane::factory()->create([
-            'timetable_id' => $source->id,
-            'lane_id' => $honjinMaster->id,
-            'lead_staff_id' => $honjinLead->id,
-            'display_order' => 1,
-        ]);
-        $hqTl = TimetableLane::factory()->create([
-            'timetable_id' => $source->id,
-            'lane_id' => $hqMaster->id,
-            'lead_staff_id' => $hqLead->id,
-            'display_order' => 20,
-        ]);
-        $honjinTl->update(['parent_timetable_lane_id' => $hqTl->id]);
-        $honjinTl->fixedStaff()->sync([$honjinLead->id]);
-
-        $chochinTl = TimetableLane::factory()->create([
-            'timetable_id' => $source->id,
-            'lane_id' => $chochinMaster->id,
-            'parent_timetable_lane_id' => $hqTl->id,
-            'lead_staff_id' => $chochinLead->id,
-            'display_order' => 30,
-        ]);
-        TimetableLane::factory()->create([
-            'timetable_id' => $source->id,
-            'lane_id' => $gozaMaster->id,
-            'display_order' => 40,
-        ]);
-
-        $chochinGroup = TaskGroup::factory()->create([
-            'name' => 'ちょうちんグループ',
-            'lane_id' => $chochinMaster->id,
-        ]);
-        Task::factory()->create([
-            'task_group_id' => $chochinGroup->id,
-            'title' => '提灯掲揚複製',
-            'start_at' => '2026-10-17 09:00:00',
-            'end_at' => '2026-10-17 10:00:00',
-        ]);
-
-        LaneRequest::create([
-            'timetable_id' => $source->id,
-            'timetable_lane_id' => $chochinTl->id,
-            'requested_by_staff_id' => $chochinLead->id,
-            'request_type' => 'staffing',
-            'requested_count' => 1,
-            'status' => 'pending',
-        ]);
-
-        // 1. フル複製（copy_lane_staff=1, copy_tasks=1）
-        $this->actingAs($this->operator)->post(route('timetables.store'), [
-            'source_timetable_id' => $source->id,
-            'target_date' => '2026-11-01',
-            'name' => '複製先フル運行日',
-            'start_time' => '08:00',
-            'end_time' => '18:00',
-            'copy_lanes' => '1',
-            'copy_lane_staff' => '1',
-            'copy_tasks' => '1',
-        ])->assertRedirect();
-
-        $cloned = Timetable::where('target_date', '2026-11-01')->firstOrFail();
-
-        // マスターは重複作成されず、lane_typeが維持されること
-        $this->assertSame(4, Lane::count());
-        $this->assertSame(LaneType::TimeSlot->value, $chochinMaster->fresh()->lane_type);
-
-        $clonedHq = TimetableLane::where('timetable_id', $cloned->id)->where('lane_id', $hqMaster->id)->firstOrFail();
-        $clonedHonjin = TimetableLane::where('timetable_id', $cloned->id)->where('lane_id', $honjinMaster->id)->firstOrFail();
-        $clonedChochin = TimetableLane::where('timetable_id', $cloned->id)->where('lane_id', $chochinMaster->id)->firstOrFail();
-        $clonedGoza = TimetableLane::where('timetable_id', $cloned->id)->where('lane_id', $gozaMaster->id)->firstOrFail();
-
-        // 新IDへリマップされ、旧親IDを参照していないこと
-        $this->assertNull($clonedHq->parent_timetable_lane_id);
-        $this->assertSame($clonedHq->id, $clonedHonjin->parent_timetable_lane_id);
-        $this->assertNotSame($hqTl->id, $clonedHonjin->parent_timetable_lane_id);
-        $this->assertSame($clonedHq->id, $clonedChochin->parent_timetable_lane_id);
-        $this->assertNull($clonedGoza->parent_timetable_lane_id);
-
-        // 班長・主担当が引き継がれ、子班タスクが同一グループで日数シフト複製・ログ非複製
-        $this->assertSame($hqLead->id, $clonedHq->lead_staff_id);
-        $this->assertSame($chochinLead->id, $clonedChochin->lead_staff_id);
-        $clonedTask = Task::where('task_group_id', $chochinGroup->id)
-            ->where('start_at', '2026-11-01 09:00:00')
-            ->firstOrFail();
-        $this->assertSame('提灯掲揚複製', $clonedTask->title);
-        $this->assertSame('2026-11-01 10:00:00', $clonedTask->end_at?->format('Y-m-d H:i:s'));
-        $this->assertSame(0, LaneRequest::where('timetable_id', $cloned->id)->count());
-
-        // 2. copy_lane_staff=0 でも指揮系統（親子関係）は維持され、班長・主担当・固定スタッフのみクリアされること
-        $this->actingAs($this->operator)->post(route('timetables.store'), [
-            'source_timetable_id' => $source->id,
-            'target_date' => '2026-11-02',
-            'name' => '複製先スタッフなし運行日',
-            'start_time' => '08:00',
-            'end_time' => '18:00',
-            'copy_lanes' => '1',
-            'copy_lane_staff' => '0',
-            'copy_tasks' => '1',
-        ])->assertRedirect();
-
-        $clonedNoStaff = Timetable::where('target_date', '2026-11-02')->firstOrFail();
-        $nsHq = TimetableLane::where('timetable_id', $clonedNoStaff->id)->where('lane_id', $hqMaster->id)->firstOrFail();
-        $nsHonjin = TimetableLane::where('timetable_id', $clonedNoStaff->id)->where('lane_id', $honjinMaster->id)->firstOrFail();
-        $this->assertSame($nsHq->id, $nsHonjin->parent_timetable_lane_id);
-        $this->assertNull($nsHq->lead_staff_id);
-        $this->assertNull($nsHonjin->lead_staff_id);
-        $this->assertSame(0, $nsHonjin->fixedStaff()->count());
-
-        // 3. copy_lanes=0 なら担当班・親子関係・スタッフ・タスクが一切複製されないこと
-        $this->actingAs($this->operator)->post(route('timetables.store'), [
-            'source_timetable_id' => $source->id,
-            'target_date' => '2026-11-03',
-            'name' => '複製先レーンなし運行日',
-            'start_time' => '08:00',
-            'end_time' => '18:00',
-            'copy_lanes' => '0',
-            'copy_lane_staff' => '1',
-            'copy_tasks' => '1',
-        ])->assertRedirect();
-
-        $clonedNoLanes = Timetable::where('target_date', '2026-11-03')->firstOrFail();
-        $this->assertSame(0, TimetableLane::where('timetable_id', $clonedNoLanes->id)->count());
-        $this->assertSame(0, Task::whereDate('start_at', '2026-11-03')->count());
-
-        // 4. 複製モーダルの更新文言表示と厳格CSP検証
-        $indexRes = $this->actingAs($this->operator)->get(route('timetables.index'));
-        $indexRes->assertStatus(200);
-        $indexRes->assertSee('班編成・指揮系統（親子関係）・表示順・メモ');
-        $indexRes->assertSee('班長・主担当・固定スタッフ');
-        $indexRes->assertSee('親班の班長・子班の主担当・固定スタッフを引き継ぐ');
     }
 }

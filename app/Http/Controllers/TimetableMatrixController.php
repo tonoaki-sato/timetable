@@ -29,10 +29,11 @@ class TimetableMatrixController extends Controller
             : $context->timetable?->id;
         $fallbackToClosest = ! $hasExplicitTimetable && $context->edition === null;
         $timeSlotMode = $request->query('time_slot_mode') === 'expanded' ? 'expanded' : 'grouped';
+        $showAllLanes = $request->boolean('show_all_lanes');
 
         return view(
             'timetables.matrix',
-            $this->gridService->getMatrixViewData($selectedTimetableId, $timeSlotMode, $fallbackToClosest)
+            $this->gridService->getMatrixViewData($selectedTimetableId, $timeSlotMode, $fallbackToClosest, $showAllLanes)
         );
     }
 }

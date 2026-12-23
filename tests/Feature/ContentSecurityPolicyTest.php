@@ -11,6 +11,7 @@ use App\Models\BoothFacilityMasterEquipment;
 use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
 use App\Models\ConeMapCone;
+use App\Models\EditionLane;
 use App\Models\Equipment;
 use App\Models\EquipmentRentalPrice;
 use App\Models\FestivalEdition;
@@ -21,6 +22,7 @@ use App\Models\GozaFeeMaster;
 use App\Models\GozaIncident;
 use App\Models\GozaRentalItem;
 use App\Models\Lane;
+use App\Models\LaneDispatch;
 use App\Models\LaneRequest;
 use App\Models\Location;
 use App\Models\LocationSchedule;
@@ -35,7 +37,6 @@ use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorEvaluation;
@@ -100,13 +101,20 @@ class ContentSecurityPolicyTest extends TestCase
         $orgLeaf->staff()->attach($boardStaff->id, ['display_order' => 10]);
         $orgLeaf->staff()->attach($externalStaff->id, ['display_order' => 20]);
 
-        $timetable = Timetable::factory()->create();
+        $edition = FestivalEdition::factory()->create(['year' => 2026]);
+        $timetable = Timetable::factory()->create(['festival_edition_id' => $edition->id]);
+        $hqMaster = Lane::factory()->headquarters()->create(['name' => 'CSP本部班']);
+        $hqLane = EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
+            'lane_id' => $hqMaster->id,
+        ]);
+        $hqLane->fixedStaff()->attach([$boardStaff->id]);
         $masterLane = Lane::factory()->create([
             'name' => 'CSP検証用担当班',
             'description' => 'CSP検証用標準役割',
         ]);
-        $lane = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        $lane = EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $masterLane->id,
             'lead_staff_id' => $staff->id,
             'notes' => 'CSP検証用当日メモ',
@@ -137,13 +145,24 @@ class ContentSecurityPolicyTest extends TestCase
             'end_at' => $timetable->target_date->format('Y-m-d').' 14:00:00',
         ]);
         LaneRequest::create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+            'festival_edition_id' => $edition->id,
+            'lane_id' => $masterLane->id,
+            'target_date' => $timetable->target_date->toDateString(),
             'requested_by_staff_id' => $staff->id,
             'request_type' => 'staffing',
             'requested_count' => 1,
             'status' => 'pending',
             'reason' => 'CSP検証要請',
+        ]);
+        LaneDispatch::create([
+            'festival_edition_id' => $edition->id,
+            'target_date' => $timetable->target_date->toDateString(),
+            'source_lane_id' => $hqMaster->id,
+            'target_lane_id' => $masterLane->id,
+            'staff_id' => $boardStaff->id,
+            'status' => 'dispatched',
+            'dispatched_at' => now(),
+            'notes' => 'CSP検証応援',
         ]);
         $lane->fixedStaff()->syncWithoutDetaching([$staff->id]);
         $location = Location::factory()->create();
@@ -180,8 +199,6 @@ class ContentSecurityPolicyTest extends TestCase
             'note' => 'CSP検証用改定メモ',
             'created_by' => $user->id,
         ]);
-        $edition = FestivalEdition::factory()->create(['year' => 2026]);
-        $timetable->update(['festival_edition_id' => $edition->id]);
         $baseMap = SiteBaseMap::factory()->asDefault()->create([
             'name' => 'CSP検証用白地図',
         ]);
@@ -409,12 +426,12 @@ class ContentSecurityPolicyTest extends TestCase
             route('calendar.index'),
             route('schedules.index'),
             route('timetables.index'),
-            route('timetables.assignments', $timetable),
+            route('assignments.index', ['festival_edition_id' => $edition->id, 'date' => $timetable->target_date->toDateString()]),
             route('timetable.index', ['timetable_id' => $timetable->id]),
             route('tasks.index'),
             route('tasks.index', ['date' => $timetable->target_date->toDateString()]),
             route('lanes.index'),
-            route('timetables.lanes.index', $timetable),
+            route('edition-lanes.index', ['festival_edition_id' => $edition->id]),
             route('locations.index'),
             route('site-base-maps.index'),
             route('areas.index'),
@@ -427,7 +444,6 @@ class ContentSecurityPolicyTest extends TestCase
             route('site-maps.editor', $boothSiteMap),
             route('site-maps.editor', $coneSiteMap),
             route('site-maps.editor', $logisticsSiteMap),
-            route('timetables.assignments', $timetable),
             route('staff.index'),
             route('staff.myshift', ['token' => $staff->access_token]),
             route('staff.join'),
@@ -479,7 +495,9 @@ class ContentSecurityPolicyTest extends TestCase
      */
     public function test_myshift_page_strictly_complies_with_csp_under_all_states(): void
     {
+        $edition = FestivalEdition::factory()->create(['year' => now()->year]);
         $timetable = Timetable::factory()->create([
+            'festival_edition_id' => $edition->id,
             'target_date' => now()->format('Y-m-d'),
         ]);
 
@@ -491,8 +509,8 @@ class ContentSecurityPolicyTest extends TestCase
         $leadMaster = Lane::factory()->create([
             'name' => '設営第一班',
         ]);
-        $lane = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        $lane = EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $leadMaster->id,
             'lead_staff_id' => $leadStaff->id,
         ]);
@@ -509,8 +527,9 @@ class ContentSecurityPolicyTest extends TestCase
         $lane->fixedStaff()->attach($leadStaff->id);
 
         LaneRequest::create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+            'festival_edition_id' => $edition->id,
+            'lane_id' => $leadMaster->id,
+            'target_date' => now()->toDateString(),
             'requested_by_staff_id' => $leadStaff->id,
             'request_type' => 'staffing',
             'requested_count' => 2,
@@ -544,7 +563,9 @@ class ContentSecurityPolicyTest extends TestCase
      */
     public function test_myshift_read_only_before_operation_day_complies_with_csp(): void
     {
+        $edition = FestivalEdition::factory()->create(['year' => now()->addDays(5)->year]);
         $futureTimetable = Timetable::factory()->create([
+            'festival_edition_id' => $edition->id,
             'target_date' => now()->addDays(5)->format('Y-m-d'),
         ]);
 
@@ -553,8 +574,8 @@ class ContentSecurityPolicyTest extends TestCase
         ]);
 
         $futureMaster = Lane::factory()->create();
-        $lane = TimetableLane::factory()->create([
-            'timetable_id' => $futureTimetable->id,
+        $lane = EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $futureMaster->id,
             'lead_staff_id' => $leadStaff->id,
         ]);

@@ -30,7 +30,7 @@
             @foreach($activeDispatches as $dispatch)
                 <div class="p-2.5 rounded-xl bg-slate-950/60 border border-amber-500/30 space-y-0.5">
                     <div class="font-bold text-white">
-                        {{ $dispatch->sourceTimetableLane?->lane?->name ?? '本部' }} → {{ $dispatch->targetTimetableLane?->lane?->icon }} {{ $dispatch->targetTimetableLane?->lane?->name ?? '応援先' }}
+                        {{ $dispatch->sourceLane?->name ?? '本部' }} → {{ $dispatch->targetLane?->icon }} {{ $dispatch->targetLane?->name ?? '応援先' }}
                     </div>
                     <div class="text-[11px] text-amber-200/80">
                         派遣時刻: {{ $dispatch->dispatched_at?->format('H:i') }}
@@ -155,17 +155,17 @@
 
                     @foreach($dateTasks as $task)
                         @php
-                            $timetableLane = $task->getAttribute('context_timetable_lane');
+                            $editionLane = $task->getAttribute('context_edition_lane');
                             $contextTimetable = $task->getAttribute('context_timetable');
-                            $laneLead = $timetableLane?->leadStaff;
+                            $laneLead = $editionLane?->leadStaff;
                             $isCurrent = $currentTask !== null && $currentTask->id === $task->id;
                             $isNext = $nextTask !== null && $nextTask->id === $task->id;
-                            $fixedMembers = $timetableLane?->fixedStaff ?? collect();
+                            $fixedMembers = $editionLane?->fixedStaff ?? collect();
                             $hasDetails = filled($task->content) || $fixedMembers->isNotEmpty();
                         @endphp
                         <div data-task-card
                              data-task-id="{{ $task->id }}"
-                             data-lane-id="{{ $timetableLane?->id ?? 'none' }}"
+                             data-lane-id="{{ $editionLane?->lane_id ?? 'none' }}"
                              class="myshift-task-card rounded-xl border transition overflow-hidden {{ $isCurrent ? 'bg-gradient-to-r from-indigo-950/95 via-slate-900 to-indigo-950/85 border-2 border-indigo-400 shadow-lg shadow-indigo-950/60 ring-1 ring-indigo-400/40' : ($isNext ? 'bg-slate-900/95 border-sky-500/60 shadow-sm' : 'bg-slate-900 border-slate-800/90 hover:border-slate-700') }}">
                             <div class="p-3.5 space-y-2">
                                 <!-- 上段: 時間帯・状態バッジ・詳細ボタン -->
@@ -215,12 +215,12 @@
 
                                 <!-- 下段: 担当班・班長・場所 -->
                                 <div class="flex items-center flex-wrap gap-1.5 text-[11px]">
-                                    @if($timetableLane)
+                                    @if($editionLane)
                                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold bg-slate-800 text-indigo-300 border border-slate-700">
-                                            @if($timetableLane->icon)
-                                                <span>{{ $timetableLane->icon }}</span>
+                                            @if($editionLane->icon)
+                                                <span>{{ $editionLane->icon }}</span>
                                             @endif
-                                            <span>{{ $timetableLane->name }}</span>
+                                            <span>{{ $editionLane->name }}</span>
                                         </span>
                                     @endif
                                     @if($laneLead)

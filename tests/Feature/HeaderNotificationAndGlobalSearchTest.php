@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Equipment;
+use App\Models\FestivalEdition;
 use App\Models\Lane;
 use App\Models\LaneRequest;
 use App\Models\Schedule;
@@ -10,7 +11,6 @@ use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
 use App\Models\User;
 use App\Models\Vendor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -45,17 +45,14 @@ class HeaderNotificationAndGlobalSearchTest extends TestCase
     public function test_header_notification_bell_displays_pending_and_approved_lane_requests_only(): void
     {
         $staff = Staff::factory()->create(['name' => '申請班長テスト']);
-        $timetable = Timetable::factory()->create(['created_by' => $this->admin->id]);
+        $edition = FestivalEdition::factory()->create();
+        Timetable::factory()->create(['festival_edition_id' => $edition->id, 'created_by' => $this->admin->id]);
         $masterLane = Lane::factory()->create(['name' => '交通誘導A班']);
-        $lane = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
-            'lane_id' => $masterLane->id,
-            'lead_staff_id' => $staff->id,
-        ]);
 
         LaneRequest::create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+            'festival_edition_id' => $edition->id,
+            'lane_id' => $masterLane->id,
+            'target_date' => now()->toDateString(),
             'requested_by_staff_id' => $staff->id,
             'request_type' => 'equipment',
             'requested_count' => 3,
@@ -65,8 +62,9 @@ class HeaderNotificationAndGlobalSearchTest extends TestCase
         ]);
 
         LaneRequest::create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+            'festival_edition_id' => $edition->id,
+            'lane_id' => $masterLane->id,
+            'target_date' => now()->toDateString(),
             'requested_by_staff_id' => $staff->id,
             'request_type' => 'staffing',
             'requested_count' => 2,
@@ -75,8 +73,9 @@ class HeaderNotificationAndGlobalSearchTest extends TestCase
         ]);
 
         LaneRequest::create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+            'festival_edition_id' => $edition->id,
+            'lane_id' => $masterLane->id,
+            'target_date' => now()->toDateString(),
             'requested_by_staff_id' => $staff->id,
             'request_type' => 'equipment',
             'requested_count' => 1,
@@ -134,9 +133,6 @@ class HeaderNotificationAndGlobalSearchTest extends TestCase
     {
         // 未認証時はログイン画面へリダイレクト
         $this->get(route('search.quick', ['q' => '横断ターゲット']))->assertRedirect(route('login'));
-
-        $timetable = Timetable::factory()->create(['created_by' => $this->admin->id]);
-        $lane = TimetableLane::factory()->create(['timetable_id' => $timetable->id]);
 
         $group = TaskGroup::factory()->create(['name' => '横断グループ']);
 

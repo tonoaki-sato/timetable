@@ -6,10 +6,10 @@ use App\DTOs\ReadinessItemDTO;
 use App\DTOs\WorkspaceContextDTO;
 use App\Enums\SiteMapType;
 use App\Models\BoothFacilityMaster;
+use App\Models\EditionLane;
 use App\Models\FestivalEdition;
 use App\Models\SiteMap;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
 use App\Repositories\Contracts\GozaApplicationRepositoryInterface;
 use App\Repositories\Contracts\TaskRepositoryInterface;
 use Carbon\Carbon;
@@ -61,102 +61,69 @@ class ReadinessChecklistService
      */
     protected function evaluateLanes(Collection $timetables, ?FestivalEdition $edition, ?Timetable $preferredTimetable): ReadinessItemDTO
     {
-        if ($timetables->isEmpty()) {
-            $prefix = $edition !== null ? "{$edition->name} に" : '';
-
+        if ($edition === null) {
             return new ReadinessItemDTO(
                 key: 'lanes',
                 category: '運行編成',
                 icon: '🏷️',
-                title: '運行日程・担当班編成',
+                title: '担当班体制・班長任命',
                 status: 'action',
-                summary: "{$prefix}運行日程が未登録です。まず開催日を登録してください。",
-                actionLabel: '運行日程を登録',
-                actionUrl: route('timetables.index'),
+                summary: '開催回次が未登録です。まず開催回次を登録してください。',
+                actionLabel: '開催回次を登録',
+                actionUrl: route('festival-editions.index'),
                 issueCount: 1,
             );
         }
 
-        $timetableIds = $timetables->pluck('id')->map(static fn ($id): int => (int) $id)->all();
-        $lanesByTimetable = TimetableLane::query()
-            ->whereIn('timetable_id', $timetableIds)
+        $lanes = EditionLane::query()
+            ->where('festival_edition_id', $edition->id)
             ->with('lane:id,lane_type')
-            ->get(['id', 'timetable_id', 'lane_id', 'lead_staff_id'])
-            ->groupBy('timetable_id');
+            ->get(['id', 'festival_edition_id', 'lane_id', 'lead_staff_id']);
 
-        $totalLaneCount = 0;
-        $totalRequiredLeadCount = 0;
-        $totalMissingLeadCount = 0;
-        $firstEmptyTimetable = null;
-        $emptyTimetableCount = 0;
-        $firstMissingLeadTimetable = null;
+        $laneCount = $lanes->count();
+        $actionUrl = route('edition-lanes.index', ['festival_edition_id' => $edition->id]);
 
-        foreach ($timetables as $timetable) {
-            $lanes = $lanesByTimetable->get($timetable->id, collect());
-            $laneCount = $lanes->count();
-            $totalLaneCount += $laneCount;
-
-            if ($laneCount === 0) {
-                $emptyTimetableCount++;
-                $firstEmptyTimetable ??= $timetable;
-
-                continue;
-            }
-
-            $requiredLeadLanes = $lanes->filter(fn (TimetableLane $tl): bool => $tl->lane_type_enum->requiresLeadForReadiness());
-            $missingLeadCount = $requiredLeadLanes->whereNull('lead_staff_id')->count();
-            $totalRequiredLeadCount += $requiredLeadLanes->count();
-            $totalMissingLeadCount += $missingLeadCount;
-
-            if ($missingLeadCount > 0) {
-                $firstMissingLeadTimetable ??= $timetable;
-            }
-        }
-
-        if ($firstEmptyTimetable !== null) {
+        if ($laneCount === 0) {
             return new ReadinessItemDTO(
                 key: 'lanes',
                 category: '運行編成',
                 icon: '🏷️',
-                title: '担当班編成・班長任命',
+                title: '担当班体制・班長任命',
                 status: 'action',
-                summary: $emptyTimetableCount > 1
-                    ? "{$firstEmptyTimetable->name} など {$emptyTimetableCount}日程に担当班がまだ編成されていません。"
-                    : "{$firstEmptyTimetable->name} に担当班がまだ編成されていません。",
+                summary: "{$edition->name} の担当班体制がまだ編成されていません。",
                 actionLabel: '担当班を編成',
-                actionUrl: route('timetables.lanes.index', $firstEmptyTimetable),
-                issueCount: $emptyTimetableCount,
+                actionUrl: $actionUrl,
+                issueCount: 1,
             );
         }
 
-        if ($firstMissingLeadTimetable !== null && $totalMissingLeadCount > 0) {
+        $requiredLeadLanes = $lanes->filter(fn (EditionLane $el): bool => $el->lane_type_enum->requiresLeadForReadiness());
+        $totalRequiredLeadCount = $requiredLeadLanes->count();
+        $totalMissingLeadCount = $requiredLeadLanes->whereNull('lead_staff_id')->count();
+
+        if ($totalMissingLeadCount > 0) {
             return new ReadinessItemDTO(
                 key: 'lanes',
                 category: '運行編成',
                 icon: '🏷️',
-                title: '担当班編成・班長任命',
+                title: '担当班体制・班長任命',
                 status: 'warning',
-                summary: "終日担当 {$totalRequiredLeadCount}班中、{$totalMissingLeadCount}班で班長が未指名です（{$firstMissingLeadTimetable->name} ほか）。",
+                summary: "終日担当 {$totalRequiredLeadCount}班中、{$totalMissingLeadCount}班で班長が未指名です。",
                 actionLabel: '班長を設定',
-                actionUrl: route('timetables.lanes.index', $firstMissingLeadTimetable),
+                actionUrl: $actionUrl,
                 issueCount: $totalMissingLeadCount,
             );
         }
-
-        $targetTimetable = $preferredTimetable ?? $timetables->first();
-        $daysCount = $timetables->count();
 
         return new ReadinessItemDTO(
             key: 'lanes',
             category: '運行編成',
             icon: '🏷️',
-            title: '担当班編成・班長任命',
+            title: '担当班体制・班長任命',
             status: 'ok',
-            summary: $daysCount > 1
-                ? "全{$daysCount}日程（延べ{$totalLaneCount}班）・班長指名が完了しています。"
-                : "全{$totalLaneCount}班・班長指名が完了しています。",
-            actionLabel: '編成を見る',
-            actionUrl: route('timetables.lanes.index', $targetTimetable),
+            summary: "全{$laneCount}班・班長指名が完了しています。",
+            actionLabel: '体制を見る',
+            actionUrl: $actionUrl,
             issueCount: 0,
         );
     }

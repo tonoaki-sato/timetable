@@ -27,16 +27,16 @@
             </div>
         </a>
 
-        <!-- 2. 担当班編成表 (実装済み) -->
-        <a href="{{ route('timetables.lanes.print', $timetable) }}" target="_blank"
+        <!-- 2. 担当班体制表（開催回次） -->
+        <a href="{{ route('edition-lanes.print', array_filter(['festival_edition_id' => $timetable->festival_edition_id])) }}" target="_blank"
             class="flex items-start space-x-2 p-2.5 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group">
             <span class="text-base shrink-0">🏷️</span>
             <div class="min-w-0 flex-1">
                 <div class="text-xs font-bold text-slate-900 group-hover:text-indigo-600 flex items-center justify-between">
-                    <span class="truncate">担当班編成表</span>
+                    <span class="truncate">担当班体制表（開催回次）</span>
                     <span class="text-[10px] text-slate-400">↗</span>
                 </div>
-                <p class="text-[10px] text-slate-500 mt-0.5 truncate">班長・メンバー・無線機 (A4縦)</p>
+                <p class="text-[10px] text-slate-500 mt-0.5 truncate">班長・メンバー一覧 (A4横)</p>
             </div>
         </a>
 
@@ -53,16 +53,16 @@
             </div>
         </a>
 
-        <!-- 4. 担当班別タスク一覧 (実装済み: timetables.print-assignments) -->
-        <a href="{{ route('timetables.print-assignments', $timetable) }}" target="_blank"
+        <!-- 4. 班別人員配置・応援一覧表 -->
+        <a href="{{ route('assignments.print', array_filter(['festival_edition_id' => $timetable->festival_edition_id, 'date' => $timetable->target_date?->toDateString()])) }}" target="_blank"
             class="flex items-start space-x-2 p-2.5 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group">
             <span class="text-base shrink-0">📋</span>
             <div class="min-w-0 flex-1">
                 <div class="text-xs font-bold text-slate-900 group-hover:text-indigo-600 flex items-center justify-between">
-                    <span class="truncate">担当班別タスク一覧</span>
+                    <span class="truncate">班別人員配置・応援表</span>
                     <span class="text-[10px] text-slate-400">↗</span>
                 </div>
-                <p class="text-[10px] text-slate-500 mt-0.5 truncate">班ごとのタスク割当一覧 (A4横)</p>
+                <p class="text-[10px] text-slate-500 mt-0.5 truncate">固定配置・当日応援一覧 (A4横)</p>
             </div>
         </a>
     </div>

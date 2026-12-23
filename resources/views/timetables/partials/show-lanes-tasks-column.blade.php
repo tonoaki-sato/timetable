@@ -1,19 +1,19 @@
-<!-- 左カラム (lg:col-span-4): 担当班編成 ＆ タスク進捗 -->
+<!-- 左カラム (lg:col-span-4): 担当班体制（回次共通） ＆ タスク進捗 -->
 <div class="lg:col-span-4 space-y-3">
     @php
-        $orderedLanes = \App\Services\TimetableLaneService::orderIntoTree($timetable->timetableLanes);
-        $orderedLaneIds = $orderedLanes->pluck('id')->all();
+        $orderedLanes = $editionLanes ?? collect();
+        $orderedLaneIds = $orderedLanes->pluck('lane_id')->map(static fn ($id): int => (int) $id)->all();
     @endphp
-    <!-- 担当班編成状況 -->
+    <!-- 担当班体制状況 -->
     <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3 space-y-2.5">
         <div class="flex items-center justify-between pb-2 border-b border-slate-100">
             <h3 class="font-bold text-xs text-slate-900 flex items-center space-x-1.5">
                 <span>🏷️</span>
-                <span>担当班編成状況（{{ $orderedLanes->count() }}班）</span>
+                <span>担当班体制（{{ $orderedLanes->count() }}班・回次共通）</span>
             </h3>
-            <a href="{{ route('timetables.lanes.index', $timetable) }}"
+            <a href="{{ route('edition-lanes.index', array_filter(['festival_edition_id' => $timetable->festival_edition_id])) }}"
                 class="px-2 py-0.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded text-[11px] font-bold transition flex items-center space-x-0.5">
-                <span>編成を開く</span>
+                <span>体制を開く</span>
                 <span>→</span>
             </a>
         </div>
@@ -21,7 +21,8 @@
         <div class="grid grid-cols-2 gap-1.5 max-h-56 overflow-y-auto pr-0.5">
             @forelse($orderedLanes as $lane)
             @php
-                $isChildItem = $lane->parent_timetable_lane_id !== null && in_array($lane->parent_timetable_lane_id, $orderedLaneIds, true);
+                $parentMasterId = $lane->lane?->parent_lane_id;
+                $isChildItem = $parentMasterId !== null && in_array((int) $parentMasterId, $orderedLaneIds, true);
             @endphp
             <div class="p-2 rounded-lg border border-slate-100 {{ $isChildItem ? 'bg-slate-50/40 pl-3' : 'bg-slate-50/80' }} space-y-0.5">
                 <div class="flex items-center justify-between gap-1">
@@ -48,7 +49,7 @@
             </div>
             @empty
             <div class="col-span-2 py-4 text-center text-slate-400 text-xs">
-                担当班が登録されていません。
+                担当班体制が登録されていません。
             </div>
             @endforelse
         </div>
@@ -105,7 +106,7 @@
         </div>
 
         <div class="flex items-center justify-end">
-            <a href="{{ route('timetables.assignments', $timetable) }}" class="text-indigo-700 font-bold hover:underline text-[11px]">
+            <a href="{{ route('assignments.index', array_filter(['festival_edition_id' => $timetable->festival_edition_id, 'date' => $timetable->target_date?->toDateString()])) }}" class="text-indigo-700 font-bold hover:underline text-[11px]">
                 班別固定配置・本部応援へ →
             </a>
         </div>

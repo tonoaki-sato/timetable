@@ -4,7 +4,6 @@ namespace App\Presenters;
 
 use App\Enums\LaneType;
 use App\Models\Task;
-use App\Models\TimetableLane;
 use Carbon\Carbon;
 
 class TaskPresenter
@@ -198,10 +197,10 @@ class TaskPresenter
      *
      * @return array<string, mixed>
      */
-    public function toModalPayload(?TimetableLane $contextTimetableLane = null): array
+    public function toModalPayload(): array
     {
         $group = $this->task->taskGroup;
-        $lane = $contextTimetableLane?->lane ?? $group?->lane;
+        $lane = $group?->lane;
         $laneType = $lane?->lane_type_enum;
 
         return [

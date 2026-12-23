@@ -141,8 +141,8 @@ class StaffRepository implements StaffRepositoryInterface
     {
         return Staff::where('is_active', true)
             ->where(function ($q): void {
-                $q->whereHas('fixedTimetableLanes')
-                    ->orWhereHas('ledTimetableLanes');
+                $q->whereHas('fixedEditionLanes')
+                    ->orWhereHas('ledEditionLanes');
             })
             ->distinct()
             ->count('id');
@@ -218,13 +218,12 @@ class StaffRepository implements StaffRepositoryInterface
     }
 
     #[Override]
-    public function loadShiftRelationsAndGetLedTimetableLanes(Staff $staff): Collection
+    public function loadShiftRelationsAndGetLedEditionLanes(Staff $staff): Collection
     {
         $laneRelations = [
-            'lane',
-            'timetable',
-            'parentTimetableLane.lane',
-            'parentTimetableLane.leadStaff',
+            'festivalEdition',
+            'lane.parentLane',
+            'lane.childLanes',
             'leadStaff',
             'fixedStaff',
         ];
@@ -232,48 +231,31 @@ class StaffRepository implements StaffRepositoryInterface
         $today = Carbon::now()->toDateString();
 
         $staff->load([
-            'fixedTimetableLanes' => function ($query) use ($laneRelations, $today): void {
-                $query->whereHas('timetable', function ($tq) use ($today): void {
+            'fixedEditionLanes' => function ($query) use ($laneRelations, $today): void {
+                $query->whereHas('festivalEdition.timetables', function ($tq) use ($today): void {
                     $tq->whereDate('target_date', '>=', $today);
                 })
-                    ->ordered()
                     ->with($laneRelations);
             },
-            'laneDispatches' => function ($query) use ($laneRelations, $today): void {
-                $query->whereHas('timetable', function ($tq) use ($today): void {
-                    $tq->whereDate('target_date', '>=', $today);
-                })->with([
-                    'sourceTimetableLane.lane',
-                    'targetTimetableLane' => function ($tq) use ($laneRelations): void {
-                        $tq->with($laneRelations);
-                    },
-                ]);
+            'laneDispatches' => function ($query) use ($today): void {
+                $query->whereDate('target_date', '>=', $today)
+                    ->active()
+                    ->with([
+                        'festivalEdition',
+                        'sourceLane',
+                        'targetLane.parentLane',
+                    ]);
             },
         ]);
 
-        return $staff->ledTimetableLanes()
-            ->whereHas('timetable', function ($query) use ($today): void {
+        return $staff->ledEditionLanes()
+            ->whereHas('festivalEdition.timetables', function ($query) use ($today): void {
                 $query->whereDate('target_date', '>=', $today);
             })
-            ->ordered()
-            ->with([
-                'lane',
-                'timetable',
-                'parentTimetableLane.lane',
-                'parentTimetableLane.leadStaff',
-                'childTimetableLanes.lane',
-                'childTimetableLanes.leadStaff',
-                'childTimetableLanes.fixedStaff',
-                'childTimetableLanes.activeIncomingDispatches.staff',
-                'childTimetableLanes.laneRequests.requestedByStaff',
-                'fixedStaff',
-                'activeIncomingDispatches.staff',
-                'activeIncomingDispatches.sourceTimetableLane.lane',
-                'activeOutgoingDispatches.staff',
-                'activeOutgoingDispatches.targetTimetableLane.lane',
-                'laneRequests.requestedByStaff',
-            ])
-            ->get();
+            ->with($laneRelations)
+            ->get()
+            ->sortBy(static fn ($el): array => [$el->display_order, (int) $el->lane_id])
+            ->values();
     }
 
     #[Override]

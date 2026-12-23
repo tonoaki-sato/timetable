@@ -53,8 +53,9 @@ return new class extends Migration
 
         Schema::create('lane_requests', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('timetable_id')->constrained('timetables')->cascadeOnDelete();
-            $table->foreignId('timetable_lane_id')->constrained('timetable_lanes')->cascadeOnDelete();
+            $table->foreignId('festival_edition_id')->nullable()->constrained('festival_editions')->nullOnDelete();
+            $table->foreignId('lane_id')->constrained('lanes')->cascadeOnDelete();
+            $table->date('target_date');
             $table->foreignId('requested_by_staff_id')->nullable()->constrained('staff')->nullOnDelete();
             $table->string('request_type', 30)->comment('staffing:人員応援要請, equipment:必要機材申請');
             $table->unsignedSmallInteger('requested_count')->default(1)->comment('要請人数または必要機材数量');
@@ -66,9 +67,10 @@ return new class extends Migration
             $table->dateTime('created_at')->nullable();
             $table->dateTime('updated_at')->nullable();
 
-            $table->index(['timetable_id', 'timetable_lane_id', 'status']);
+            $table->index(['target_date', 'lane_id', 'status']);
+            $table->index(['festival_edition_id', 'target_date', 'status'], 'lr_edition_date_status_idx');
             $table->index(['status', 'id']);
-            $table->index(['timetable_lane_id', 'status']);
+            $table->index(['lane_id', 'status']);
         });
     }
 

@@ -2,8 +2,8 @@
 
 namespace App\DTOs\Timetable;
 
+use App\Models\Lane;
 use App\Models\Task;
-use App\Models\TimetableLane;
 
 /**
  * 進行表マトリックス（Web / PDF共通）の1列分の構造・表示定義を保持するDTO
@@ -12,7 +12,7 @@ readonly class MatrixColumnDTO
 {
     /**
      * @param  list<int>  $sourceLaneIds
-     * @param  list<TimetableLane>  $mergedLanes
+     * @param  list<Lane>  $mergedLanes
      */
     public function __construct(
         public string $key,
@@ -29,7 +29,7 @@ readonly class MatrixColumnDTO
         public string $matrixIcon,
         public string $leadShortName,
         public string $pdfLeadSuffix,
-        public TimetableLane $primaryLane,
+        public Lane $primaryLane,
         public array $sourceLaneIds,
         public array $mergedLanes,
         public ?int $groupParentLaneId = null,

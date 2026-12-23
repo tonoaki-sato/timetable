@@ -4,14 +4,15 @@ namespace Tests\Feature;
 
 use App\Actions\Lane\DownloadLaneRollCallPdfAction;
 use App\Enums\LaneDispatchStatus;
+use App\Models\EditionLane;
+use App\Models\FestivalEdition;
 use App\Models\Lane;
+use App\Models\LaneDispatch;
 use App\Models\LaneRequest;
 use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
-use App\Models\TimetableLaneDispatch;
 use Carbon\Carbon;
 use Dompdf\Dompdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -24,9 +25,13 @@ class StaffShiftTest extends TestCase
 
     private Staff $staff;
 
+    private FestivalEdition $edition;
+
     private Timetable $timetable;
 
-    private TimetableLane $lane;
+    private Lane $laneMaster;
+
+    private EditionLane $lane;
 
     protected function setUp(): void
     {
@@ -39,17 +44,19 @@ class StaffShiftTest extends TestCase
             'is_active' => true,
         ]);
 
+        $this->edition = FestivalEdition::factory()->create(['year' => now()->year]);
         $this->timetable = Timetable::factory()->create([
+            'festival_edition_id' => $this->edition->id,
             'target_date' => now()->format('Y-m-d'),
             'name' => 'まつり本番 1日目',
         ]);
 
-        $master = Lane::factory()->create([
+        $this->laneMaster = Lane::factory()->create([
             'name' => '給水設備班',
         ]);
-        $this->lane = TimetableLane::factory()->create([
-            'timetable_id' => $this->timetable->id,
-            'lane_id' => $master->id,
+        $this->lane = EditionLane::factory()->create([
+            'festival_edition_id' => $this->edition->id,
+            'lane_id' => $this->laneMaster->id,
         ]);
     }
 
@@ -76,30 +83,30 @@ class StaffShiftTest extends TestCase
     public function test_my_shift_shows_affiliated_lane_tasks_and_hq_dispatch_banner(): void
     {
         $hqMaster = Lane::factory()->headquarters()->create(['name' => '本部班']);
-        $hqLane = TimetableLane::factory()->create([
-            'timetable_id' => $this->timetable->id,
+        $hqLane = EditionLane::factory()->create([
+            'festival_edition_id' => $this->edition->id,
             'lane_id' => $hqMaster->id,
         ]);
         $unrelatedMaster = Lane::factory()->create(['name' => '他班']);
-        $unrelatedLane = TimetableLane::factory()->create([
-            'timetable_id' => $this->timetable->id,
+        EditionLane::factory()->create([
+            'festival_edition_id' => $this->edition->id,
             'lane_id' => $unrelatedMaster->id,
         ]);
 
-        // 本部の固定メンバーとして所属しつつ、給水設備班へ応援派遣
+        $dateStr = $this->timetable->target_date->format('Y-m-d');
         $hqLane->fixedStaff()->attach($this->staff->id);
-        TimetableLaneDispatch::create([
-            'timetable_id' => $this->timetable->id,
-            'source_timetable_lane_id' => $hqLane->id,
-            'target_timetable_lane_id' => $this->lane->id,
+        LaneDispatch::create([
+            'festival_edition_id' => $this->edition->id,
+            'target_date' => $dateStr,
+            'source_lane_id' => $hqMaster->id,
+            'target_lane_id' => $this->laneMaster->id,
             'staff_id' => $this->staff->id,
             'status' => LaneDispatchStatus::Dispatched->value,
             'dispatched_at' => now(),
             'notes' => '給水補助応援',
         ]);
 
-        $dateStr = $this->timetable->target_date->format('Y-m-d');
-        $laneGroup = TaskGroup::factory()->create(['lane_id' => $this->lane->lane_id]);
+        $laneGroup = TaskGroup::factory()->create(['lane_id' => $this->laneMaster->id]);
         $unrelatedGroup = TaskGroup::factory()->create(['lane_id' => $unrelatedMaster->id]);
         Task::factory()->create([
             'task_group_id' => $laneGroup->id,
@@ -146,19 +153,18 @@ class StaffShiftTest extends TestCase
         $outsider = Staff::factory()->create(['name' => '外部 スタッフ', 'is_active' => true]);
 
         $parentMaster = Lane::factory()->fullDay()->create(['name' => '総務統括班']);
-        $childMaster = Lane::factory()->timeSlot()->create(['name' => '案内子班']);
+        $childMaster = Lane::factory()->timeSlot()->create(['name' => '案内子班', 'parent_lane_id' => $parentMaster->id]);
 
-        $parentTl = TimetableLane::factory()->create([
-            'timetable_id' => $this->timetable->id,
+        $parentEl = EditionLane::factory()->create([
+            'festival_edition_id' => $this->edition->id,
             'lane_id' => $parentMaster->id,
             'lead_staff_id' => $leader->id,
         ]);
-        $parentTl->fixedStaff()->attach($member->id);
+        $parentEl->fixedStaff()->attach($member->id);
 
-        $childTl = TimetableLane::factory()->create([
-            'timetable_id' => $this->timetable->id,
+        $childEl = EditionLane::factory()->create([
+            'festival_edition_id' => $this->edition->id,
             'lane_id' => $childMaster->id,
-            'parent_timetable_lane_id' => $parentTl->id,
             'lead_staff_id' => $this->staff->id,
         ]);
 
@@ -167,13 +173,13 @@ class StaffShiftTest extends TestCase
         $leaderMyShiftRes->assertOk()
             ->assertSee(route('staff.myshift.roll-call-pdf', [
                 'token' => $leader->access_token,
-                'timetableLane' => $parentTl->id,
+                'editionLane' => $parentEl->id,
             ], false), false);
 
         // 本人班長はPDFをダウンロードできること（子班含む）
         $pdfRes = $this->get(route('staff.myshift.roll-call-pdf', [
             'token' => $leader->access_token,
-            'timetableLane' => $parentTl->id,
+            'editionLane' => $parentEl->id,
         ]));
         $pdfRes->assertOk();
         $pdfRes->assertHeader('Content-Type', 'application/pdf');
@@ -182,14 +188,14 @@ class StaffShiftTest extends TestCase
         // HTMLに自班・子班両方のメンバーが含まれ、DomPDF余白が保持されること
         /** @var DownloadLaneRollCallPdfAction $action */
         $action = app(DownloadLaneRollCallPdfAction::class);
-        $dompdf = $action->renderDompdfForLane($parentTl, includeChildren: true);
+        $dompdf = $action->renderDompdfForEditionLane($parentEl, includeChildren: true);
         $this->assertInstanceOf(Dompdf::class, $dompdf);
         $basePageStyle = $dompdf->getCss()->get_page_styles()['base'] ?? null;
         $this->assertNotNull($basePageStyle);
         $this->assertGreaterThan(0, $basePageStyle->margin_top);
         $this->assertGreaterThan(0, $basePageStyle->margin_left);
 
-        $viewData = $action->buildViewData($this->timetable, collect([$parentTl->load(['lane', 'leadStaff', 'fixedStaff']), $childTl->load(['lane', 'leadStaff', 'fixedStaff'])]));
+        $viewData = $action->buildViewData($this->edition, collect([$parentEl->load(['lane', 'leadStaff', 'fixedStaff']), $childEl->load(['lane', 'leadStaff', 'fixedStaff'])]));
         $html = view('pdf.lane_roll_call', [...$viewData, 'japaneseFontPath' => ''])->render();
         $this->assertStringContainsString('総務統括班', $html);
         $this->assertStringContainsString('高橋 班長', $html);
@@ -199,7 +205,7 @@ class StaffShiftTest extends TestCase
         // 権限外スタッフからのダウンロードは403で拒否されること
         $this->get(route('staff.myshift.roll-call-pdf', [
             'token' => $outsider->access_token,
-            'timetableLane' => $parentTl->id,
+            'editionLane' => $parentEl->id,
         ]))->assertStatus(403);
     }
 
@@ -216,6 +222,7 @@ class StaffShiftTest extends TestCase
 
         try {
             $todayTimetable = Timetable::factory()->create([
+                'festival_edition_id' => $this->edition->id,
                 'target_date' => '2026-10-17',
                 'name' => '本祭運行',
             ]);
@@ -223,12 +230,12 @@ class StaffShiftTest extends TestCase
             $coMember = Staff::factory()->create(['name' => '鈴木 同班', 'is_active' => true]);
 
             $master = Lane::factory()->create(['name' => '巡回班', 'icon' => '🚶']);
-            $tLane = TimetableLane::factory()->create([
-                'timetable_id' => $todayTimetable->id,
+            $eLane = EditionLane::factory()->create([
+                'festival_edition_id' => $this->edition->id,
                 'lane_id' => $master->id,
                 'lead_staff_id' => $leadStaff->id,
             ]);
-            $tLane->fixedStaff()->attach([$this->staff->id, $coMember->id]);
+            $eLane->fixedStaff()->attach([$this->staff->id, $coMember->id]);
 
             $group = TaskGroup::factory()->create(['lane_id' => $master->id]);
             Task::factory()->create([
@@ -271,12 +278,14 @@ class StaffShiftTest extends TestCase
 
     public function test_completed_timetables_are_hidden_on_my_shift(): void
     {
+        $completedEdition = FestivalEdition::factory()->create(['year' => now()->subYear()->year]);
         $completedTimetable = Timetable::factory()->create([
+            'festival_edition_id' => $completedEdition->id,
             'target_date' => now()->subYear()->format('Y-m-d'),
             'name' => '完了済み運行テスト',
         ]);
-        $completedLane = TimetableLane::factory()->create([
-            'timetable_id' => $completedTimetable->id,
+        $completedLane = EditionLane::factory()->create([
+            'festival_edition_id' => $completedEdition->id,
         ]);
         $completedLane->fixedStaff()->attach($this->staff->id);
         $completedGroup = TaskGroup::factory()->create(['lane_id' => $completedLane->lane_id]);
@@ -300,12 +309,13 @@ class StaffShiftTest extends TestCase
 
         try {
             $tomorrow = Timetable::factory()->create([
+                'festival_edition_id' => $this->edition->id,
                 'target_date' => '2026-10-11',
                 'name' => '明日運行テスト',
             ]);
             $staff = Staff::factory()->create(['is_active' => true]);
-            $lane = TimetableLane::factory()->create([
-                'timetable_id' => $tomorrow->id,
+            $lane = EditionLane::factory()->create([
+                'festival_edition_id' => $this->edition->id,
                 'lead_staff_id' => $staff->id,
             ]);
 
@@ -316,8 +326,9 @@ class StaffShiftTest extends TestCase
 
             $this->postJson(route('staff.myshift.lane-requests.store', [
                 'token' => $staff->access_token,
-                'timetableLane' => $lane->id,
+                'editionLane' => $lane->id,
             ]), [
+                'target_date' => '2026-10-11',
                 'request_type' => 'staffing',
                 'requested_count' => 1,
             ])->assertStatus(422);
@@ -327,15 +338,18 @@ class StaffShiftTest extends TestCase
 
             $this->postJson(route('staff.myshift.lane-requests.store', [
                 'token' => $staff->access_token,
-                'timetableLane' => $lane->id,
+                'editionLane' => $lane->id,
             ]), [
+                'target_date' => '2026-10-11',
                 'request_type' => 'staffing',
                 'requested_count' => 2,
                 'reason' => '当日応援要請',
             ])->assertStatus(200);
 
             $this->assertDatabaseHas('lane_requests', [
-                'timetable_lane_id' => $lane->id,
+                'festival_edition_id' => $this->edition->id,
+                'lane_id' => $lane->lane_id,
+                'target_date' => '2026-10-11',
                 'requested_by_staff_id' => $staff->id,
                 'requested_count' => 2,
             ]);
@@ -352,17 +366,16 @@ class StaffShiftTest extends TestCase
             $childLead = Staff::factory()->create(['name' => '中村 主担当', 'is_active' => true]);
 
             $hqMaster = Lane::factory()->fullDay()->create(['name' => '統括本部']);
-            $chochinMaster = Lane::factory()->timeSlot()->create(['name' => 'ちょうちん担当']);
+            $chochinMaster = Lane::factory()->timeSlot()->create(['name' => 'ちょうちん担当', 'parent_lane_id' => $hqMaster->id]);
 
-            $hqTl = TimetableLane::factory()->create([
-                'timetable_id' => $this->timetable->id,
+            EditionLane::factory()->create([
+                'festival_edition_id' => $this->edition->id,
                 'lane_id' => $hqMaster->id,
                 'lead_staff_id' => $this->staff->id,
             ]);
-            $chochinTl = TimetableLane::factory()->create([
-                'timetable_id' => $this->timetable->id,
+            EditionLane::factory()->create([
+                'festival_edition_id' => $this->edition->id,
                 'lane_id' => $chochinMaster->id,
-                'parent_timetable_lane_id' => $hqTl->id,
                 'lead_staff_id' => $childLead->id,
             ]);
 
@@ -376,8 +389,9 @@ class StaffShiftTest extends TestCase
             ]);
 
             LaneRequest::create([
-                'timetable_id' => $this->timetable->id,
-                'timetable_lane_id' => $chochinTl->id,
+                'festival_edition_id' => $this->edition->id,
+                'lane_id' => $chochinMaster->id,
+                'target_date' => $dateStr,
                 'requested_by_staff_id' => $childLead->id,
                 'request_type' => 'staffing',
                 'requested_count' => 1,

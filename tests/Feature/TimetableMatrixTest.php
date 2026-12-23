@@ -2,12 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\EditionLane;
+use App\Models\FestivalEdition;
 use App\Models\Lane;
 use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -45,7 +46,9 @@ class TimetableMatrixTest extends TestCase
     {
         $this->actingAs($this->operator);
 
+        $edition = FestivalEdition::factory()->create();
         $timetable = Timetable::factory()->create([
+            'festival_edition_id' => $edition->id,
             'name' => '1日目 本祭運行',
             'target_date' => '2026-10-17',
             'start_time' => '07:00:00',
@@ -56,10 +59,9 @@ class TimetableMatrixTest extends TestCase
             'name' => 'カラーコーン',
         ]);
 
-        $lane = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $masterLane->id,
-            'display_order' => 10,
         ]);
 
         $group = TaskGroup::factory()->create([
@@ -93,12 +95,16 @@ class TimetableMatrixTest extends TestCase
         $response->assertSee('A4横 人員配置表PDF');
         $response->assertDontSee('<span>担当班管理</span>', false);
 
-        // クイックアサインモーダルは撤去済み、担当班追加モーダルおよびViteスクリプトのみ出力されること
+        // クイックアサインモーダル・クイック班追加モーダルは撤去済み、Viteスクリプトのみ出力されること
         $response->assertSee('timetable-matrix', false);
-        $response->assertSee('id="laneModal"', false);
+        $response->assertDontSee('id="laneModal"', false);
         $response->assertDontSee('id="quickAssignModal"', false);
         $response->assertDontSee('quickAssignHeaderStatus');
         $response->assertDontSee('quickAssignHeaderPoolBtn');
+
+        // タスクあり班のみ／全班表示トグルが存在すること
+        $response->assertSee('タスクあり班のみ');
+        $response->assertSee('全班表示');
 
         // ステップガイド、人員配置状況サマリー、表示班プリセットボタンが削除されていること
         $response->assertDontSee('まつり運行準備ステップガイド');
@@ -137,33 +143,47 @@ class TimetableMatrixTest extends TestCase
     }
 
     /**
-     * 随時追加された新しい担当班がグリッドに動的に反映されること
+     * デフォルトは当日タスクあり班（＋その親班）のみ表示され、show_all_lanes=1 で全有効班が表示されること
      */
-    public function test_matrix_supports_dynamically_added_lanes(): void
+    public function test_matrix_filters_to_lanes_with_tasks_by_default_and_shows_all_when_toggled(): void
     {
         $this->actingAs($this->operator);
 
+        $edition = FestivalEdition::factory()->create();
         $timetable = Timetable::factory()->create([
-            'name' => '随時追加テスト運行日',
+            'festival_edition_id' => $edition->id,
+            'name' => '班表示切替テスト運行日',
+            'target_date' => '2026-10-21',
             'start_time' => '09:00:00',
             'end_time' => '15:00:00',
         ]);
 
-        // 新規レーンを随時追加
-        $newMaster = Lane::factory()->create([
-            'name' => 'ドローン空撮班',
-        ]);
-        $newLane = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
-            'lane_id' => $newMaster->id,
-            'display_order' => 999,
+        $activeTaskLane = Lane::factory()->create(['name' => 'タスクあり班', 'display_order' => 10]);
+        $emptyLane = Lane::factory()->create(['name' => 'タスクなし待機班', 'display_order' => 20]);
+
+        $group = TaskGroup::factory()->create(['lane_id' => $activeTaskLane->id]);
+        Task::factory()->create([
+            'task_group_id' => $group->id,
+            'title' => '実施作業A',
+            'start_at' => '2026-10-21 10:00:00',
+            'end_at' => '2026-10-21 11:00:00',
         ]);
 
-        $response = $this->get(route('timetable.index', ['timetable_id' => $timetable->id]));
-        $response->assertStatus(200);
-        $response->assertSee('ドローン空撮班');
-        $response->assertSee('グループ切替:');
-        $response->assertDontSee('全表示');
+        // デフォルト（show_all_lanes=0）
+        $defaultRes = $this->get(route('timetable.index', ['timetable_id' => $timetable->id]));
+        $defaultRes->assertOk();
+        $defaultRes->assertSee('タスクあり班');
+        $defaultRes->assertDontSee($emptyLane->name);
+
+        // show_all_lanes=1
+        $allRes = $this->get(route('timetable.index', [
+            'timetable_id' => $timetable->id,
+            'show_all_lanes' => '1',
+        ]));
+        $allRes->assertOk();
+        $allRes->assertSee('タスクあり班');
+        $allRes->assertSee($emptyLane->name);
+        $allRes->assertSee('グループ切替:');
     }
 
     /**
@@ -173,19 +193,20 @@ class TimetableMatrixTest extends TestCase
     {
         $this->actingAs($this->operator);
 
+        $edition = FestivalEdition::factory()->create();
         $timetable1 = Timetable::factory()->create([
+            'festival_edition_id' => $edition->id,
             'name' => '1日目 本祭',
             'target_date' => '2026-10-17',
         ]);
         $timetable2 = Timetable::factory()->create([
+            'festival_edition_id' => $edition->id,
             'name' => '2日目 撤収',
             'target_date' => '2026-10-18',
         ]);
 
         $master1 = Lane::factory()->create(['name' => 'パレード班']);
         $master2 = Lane::factory()->create(['name' => '撤収班']);
-        TimetableLane::factory()->create(['timetable_id' => $timetable1->id, 'lane_id' => $master1->id]);
-        TimetableLane::factory()->create(['timetable_id' => $timetable2->id, 'lane_id' => $master2->id]);
         $group1 = TaskGroup::factory()->create(['lane_id' => $master1->id]);
         $group2 = TaskGroup::factory()->create(['lane_id' => $master2->id]);
 
@@ -226,7 +247,6 @@ class TimetableMatrixTest extends TestCase
         ]);
 
         $master = Lane::factory()->create(['name' => 'ゲート警備']);
-        TimetableLane::factory()->create(['timetable_id' => $timetable->id, 'lane_id' => $master->id]);
         $group = TaskGroup::factory()->create(['lane_id' => $master->id]);
         Task::factory()->create([
             'task_group_id' => $group->id,
@@ -261,11 +281,11 @@ class TimetableMatrixTest extends TestCase
                 'name' => '本祭1日目',
                 'target_date' => '2026-10-17',
             ]);
-            $draftTimetable = Timetable::factory()->create([
+            Timetable::factory()->create([
                 'name' => '本祭2日目',
                 'target_date' => '2026-10-18',
             ]);
-            $completedTimetable = Timetable::factory()->create([
+            Timetable::factory()->create([
                 'name' => '前日準備完了分',
                 'target_date' => '2026-10-16',
             ]);
@@ -282,12 +302,12 @@ class TimetableMatrixTest extends TestCase
             $response->assertSee(route('timetable.index', ['timetable_id' => $activeTimetable->id]));
             $response->assertSee('本祭2日目');
 
-            // タスク管理 & 担当班編成 & 班別配置・応援 & 搬入出管理
+            // タスク管理 & 担当班体制 & 班別配置・応援 & 搬入出管理
             $response->assertSee('タスク管理');
-            $response->assertSee('担当班編成');
+            $response->assertSee('担当班体制');
             $response->assertSee('班別配置・応援');
             $response->assertSee('搬入出管理');
-            $response->assertSee(route('timetables.assignments', $activeTimetable));
+            $response->assertSee(route('assignments.index', ['festival_edition_id' => $activeTimetable->festival_edition_id]));
             $response->assertSee(route('logistics.index', ['festival_edition_id' => $activeTimetable->festival_edition_id]));
 
             // 全体日程・会議
@@ -360,7 +380,6 @@ class TimetableMatrixTest extends TestCase
         $response = $this->get(route('timetable.index', ['timetable_id' => $timetable->id]));
         $response->assertStatus(200);
 
-        // まつり列ヘッダーが表示され、道路列ヘッダーが表示されないこと
         $response->assertSee('まつり');
         $response->assertSee('開催中');
         $response->assertDontSee('<th scope="col" class="sticky left-[130px] z-40 bg-slate-200', false);
@@ -385,7 +404,6 @@ class TimetableMatrixTest extends TestCase
         $response = $this->get(route('timetable.index', ['timetable_id' => $timetable->id]));
         $response->assertStatus(200);
 
-        // 道路列ヘッダーが表示され、まつり列ヘッダーが表示されないこと
         $response->assertSee('道路');
         $response->assertSee('通行止め');
         $response->assertDontSee('<th scope="col" class="sticky left-[205px]', false);
@@ -409,10 +427,8 @@ class TimetableMatrixTest extends TestCase
         $response = $this->get(route('timetable.index', ['timetable_id' => $timetable->id]));
         $response->assertStatus(200);
 
-        // 道路列・まつり列ヘッダーが共に描画されないこと
         $response->assertDontSee('sticky left-[130px]', false);
         $response->assertDontSee('sticky left-[205px]', false);
-        // 時間列の右境界線が太線（border-r-2）になっていること
         $response->assertSee('sticky left-[65px] z-40 bg-slate-200 border-r-2 border-b-2 border-slate-800 shadow-xs', false);
     }
 
@@ -436,7 +452,6 @@ class TimetableMatrixTest extends TestCase
         $response = $this->get(route('timetable.index', ['timetable_id' => $timetable->id]));
         $response->assertStatus(200);
 
-        // 道路列（left-[130px]）とまつり列（left-[205px]）が共に描画されること
         $response->assertSee('sticky left-[130px] z-40 bg-slate-200 border-r border-b-2 border-slate-800', false);
         $response->assertSee('sticky left-[205px] z-40 bg-slate-200 border-r-2 border-b-2 border-slate-800', false);
         $response->assertSee('通行止め');
@@ -461,15 +476,8 @@ class TimetableMatrixTest extends TestCase
             'name' => 'カラーコーン',
         ]);
 
-        $lane = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
-            'lane_id' => $masterLane->id,
-            'display_order' => 10,
-        ]);
-
         $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
 
-        // 09:00〜10:00 と 09:30〜10:30（時間帯の一部が重なる）および 11:00〜12:00 の2タスク（完全重複）
         Task::factory()->create([
             'task_group_id' => $group->id,
             'title' => '東口コーン設置',
@@ -499,69 +507,43 @@ class TimetableMatrixTest extends TestCase
         $response = $this->get(route('timetable.index', ['timetable_id' => $timetable->id]));
         $response->assertStatus(200);
 
-        // すべての並行タスクが欠落せず描画されること
         $response->assertSee('東口コーン設置');
         $response->assertSee('西口コーン設置');
         $response->assertSee('南側バリケード確認');
         $response->assertSee('北側バリケード確認');
-
-        // 個別の時間帯ラベル・横並びflexコンテナが出力されていること
         $response->assertSee('09:00〜10:00');
         $response->assertSee('09:30〜10:30');
         $response->assertSee('11:00〜12:00');
         $response->assertSee('flex flex-row gap-2 divide-x divide-dashed divide-slate-300 h-full', false);
-        // 09:00〜10:30 クラスタは3スロット分（rowspan="3"）結合されていること
         $response->assertSee('rowspan="3"', false);
     }
 
     /**
-     * 2階層指揮系統と個別時間帯集約（grouped）および個別列展開（expanded）モードが正常に描画されること
+     * 2階層指揮系統（lanes.parent_lane_id）と個別時間帯集約（grouped）および個別列展開（expanded）モードが正常に描画されること
      */
     public function test_matrix_renders_two_tier_group_headers_and_time_slot_aggregation_modes(): void
     {
         $this->actingAs($this->operator);
 
+        $edition = FestivalEdition::factory()->create();
         $timetable = Timetable::factory()->create([
+            'festival_edition_id' => $edition->id,
             'name' => '集約展開テスト運行日',
             'start_time' => '08:00:00',
             'end_time' => '12:00:00',
         ]);
 
         $hqMaster = Lane::factory()->fullDay()->create(['name' => '本部', 'icon' => '🏛️', 'display_order' => 10]);
-        $honjinMaster = Lane::factory()->fullDay()->create(['name' => '本陣', 'icon' => '🏛️', 'display_order' => 20]);
-        $chochinMaster = Lane::factory()->timeSlot()->create(['name' => 'ちょうちん', 'icon' => '🏮', 'display_order' => 30]);
-        $coneMaster = Lane::factory()->timeSlot()->create(['name' => 'カラーコーン', 'icon' => '🔺', 'display_order' => 40]);
+        $honjinMaster = Lane::factory()->fullDay()->create(['name' => '本陣', 'icon' => '🏛️', 'display_order' => 20, 'parent_lane_id' => $hqMaster->id]);
+        $chochinMaster = Lane::factory()->timeSlot()->create(['name' => 'ちょうちん', 'icon' => '🏮', 'display_order' => 30, 'parent_lane_id' => $hqMaster->id]);
+        $coneMaster = Lane::factory()->timeSlot()->create(['name' => 'カラーコーン', 'icon' => '🔺', 'display_order' => 40, 'parent_lane_id' => $hqMaster->id]);
         $soloTsMaster = Lane::factory()->timeSlot()->create(['name' => '独立清掃', 'icon' => '🧹', 'display_order' => 50]);
 
         $hqLead = Staff::factory()->create(['name' => '山田 太郎']);
-        $hqTl = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $hqMaster->id,
             'lead_staff_id' => $hqLead->id,
-            'display_order' => 10,
-        ]);
-        $honjinTl = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
-            'lane_id' => $honjinMaster->id,
-            'parent_timetable_lane_id' => $hqTl->id,
-            'display_order' => 20,
-        ]);
-        $chochinTl = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
-            'lane_id' => $chochinMaster->id,
-            'parent_timetable_lane_id' => $hqTl->id,
-            'display_order' => 30,
-        ]);
-        $coneTl = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
-            'lane_id' => $coneMaster->id,
-            'parent_timetable_lane_id' => $hqTl->id,
-            'display_order' => 40,
-        ]);
-        $soloTsTl = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
-            'lane_id' => $soloTsMaster->id,
-            'display_order' => 50,
         ]);
 
         $honjinGroup = TaskGroup::factory()->create(['lane_id' => $honjinMaster->id]);
@@ -595,7 +577,7 @@ class TimetableMatrixTest extends TestCase
             'end_at' => "{$dateStr} 11:30:00",
         ]);
 
-        // 1. デフォルト（grouped）モード: 2段ヘッダー（本部 colspan=2: 本陣 + 本部（個別時間帯））+ 右端「個別時間帯作業」集約列
+        // 1. デフォルト（grouped）モード
         $groupedRes = $this->get(route('timetable.index', ['timetable_id' => $timetable->id]));
         $groupedRes->assertStatus(200);
         $groupedRes->assertSee('data-time-slot-mode="grouped"', false);
@@ -608,7 +590,7 @@ class TimetableMatrixTest extends TestCase
         $groupedRes->assertSee('コーン設置');
         $groupedRes->assertSee('路面清掃作業');
 
-        // 2. expandedモード: 親班（本部）にタスク0件なので 本陣 + ちょうちん + カラーコーン の3列が親グループ配下に展開される
+        // 2. expandedモード
         $expandedRes = $this->get(route('timetable.index', [
             'timetable_id' => $timetable->id,
             'time_slot_mode' => 'expanded',
@@ -624,9 +606,9 @@ class TimetableMatrixTest extends TestCase
     }
 
     /**
-     * 当日のタスクに担当班未割当グループや当日編成外の班に属するタスクがある場合、警告バナーが表示されること
+     * 当日のタスクに担当班未割当グループのタスクがある場合、警告バナーが表示されること
      */
-    public function test_matrix_displays_warning_banner_for_unassigned_or_unscheduled_tasks(): void
+    public function test_matrix_displays_warning_banner_for_unassigned_lane_tasks(): void
     {
         $this->actingAs($this->operator);
 
@@ -637,7 +619,6 @@ class TimetableMatrixTest extends TestCase
             'end_time' => '12:00:00',
         ]);
 
-        // 1. 担当班未割当グループのタスク
         $unassignedGroup = TaskGroup::factory()->unassigned()->create(['name' => '未割当グループ']);
         Task::factory()->create([
             'task_group_id' => $unassignedGroup->id,
@@ -646,21 +627,10 @@ class TimetableMatrixTest extends TestCase
             'end_at' => '2026-10-17 10:00:00',
         ]);
 
-        // 2. 当日編成に未追加の担当班に紐づくタスク
-        $unscheduledLane = Lane::factory()->create(['name' => '編成外班']);
-        $unscheduledGroup = TaskGroup::factory()->create(['lane_id' => $unscheduledLane->id, 'name' => '編成外グループ']);
-        Task::factory()->create([
-            'task_group_id' => $unscheduledGroup->id,
-            'title' => '編成外作業B',
-            'start_at' => '2026-10-17 10:00:00',
-            'end_at' => '2026-10-17 11:00:00',
-        ]);
-
         $response = $this->get(route('timetable.index', ['timetable_id' => $timetable->id]));
         $response->assertOk();
         $response->assertSee('id="matrix-unmapped-tasks-warning"', false);
         $response->assertSee('進行表に未反映のタスクがあります');
         $response->assertSee('担当班未割当グループのタスク:');
-        $response->assertSee('当日編成に未追加の担当班のタスク:');
     }
 }

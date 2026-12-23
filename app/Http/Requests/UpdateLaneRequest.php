@@ -30,6 +30,11 @@ class UpdateLaneRequest extends FormRequest
     {
         $merge = [];
 
+        if ($this->has('parent_lane_id')) {
+            $parentLaneId = $this->input('parent_lane_id');
+            $merge['parent_lane_id'] = ($parentLaneId === '' || $parentLaneId === null) ? null : (int) $parentLaneId;
+        }
+
         if ($this->has('name') && is_string($this->input('name'))) {
             $merge['name'] = trim($this->input('name'));
         }
@@ -72,6 +77,7 @@ class UpdateLaneRequest extends FormRequest
         $laneId = $lane instanceof Lane ? $lane->id : $lane;
 
         return [
+            'parent_lane_id' => ['nullable', 'integer', 'exists:lanes,id'],
             'name' => ['required', 'string', 'max:100', Rule::unique('lanes', 'name')->ignore($laneId)],
             'lane_type' => ['sometimes', 'required', 'string', Rule::in(LaneType::values())],
             'is_headquarters' => ['sometimes', 'boolean'],
@@ -90,6 +96,7 @@ class UpdateLaneRequest extends FormRequest
     public function attributes(): array
     {
         return [
+            'parent_lane_id' => '統括親班',
             'name' => '班名',
             'lane_type' => '稼働区分',
             'is_headquarters' => '本部（応援派遣元）設定',

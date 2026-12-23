@@ -15,6 +15,7 @@ use App\Enums\TimetableStatus;
 use App\Enums\UserRole;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
+use App\Models\EditionLane;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\Lane;
@@ -32,7 +33,6 @@ use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Presenters\LanePresenter;
@@ -320,16 +320,17 @@ class ModelPresentersTest extends TestCase
             Carbon::setTestNow();
         }
 
+        $edition = FestivalEdition::factory()->create(['year' => 2026]);
         $leadStaff = Staff::factory()->create(['name' => '宮永 健一']);
         $fixedStaff = Staff::factory()->create(['name' => '佐藤 花子']);
 
         $lane = Lane::factory()->create(['name' => '誘導班', 'color' => 'sky', 'icon' => '🚩']);
-        $tLane = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        $eLane = EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $lane->id,
             'lead_staff_id' => $leadStaff->id,
         ]);
-        $tLane->fixedStaff()->attach($fixedStaff->id);
+        $eLane->fixedStaff()->attach($fixedStaff->id);
 
         $taskGroup = TaskGroup::factory()->create([
             'name' => '誘導グループ',
@@ -349,8 +350,9 @@ class ModelPresentersTest extends TestCase
         $requestType = LaneRequestType::cases()[0];
         $requestStatus = LaneRequestStatus::cases()[0];
         $laneRequest = LaneRequest::create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $tLane->id,
+            'festival_edition_id' => $edition->id,
+            'lane_id' => $lane->id,
+            'target_date' => '2026-10-17',
             'requested_by_staff_id' => $leadStaff->id,
             'request_type' => $requestType->value,
             'requested_count' => 2,
@@ -358,7 +360,7 @@ class ModelPresentersTest extends TestCase
             'status' => $requestStatus->value,
         ]);
 
-        $lane->load(['timetableLanes.timetable', 'taskGroups']);
+        $lane->load(['editionLanes.festivalEdition', 'taskGroups']);
         $this->assertSame('🚩', $lane->presenter()->iconLabel());
         $this->assertSame('🚩', $lane->presenter()->matrixIconLabel());
         $lanePayload = $lane->presenter()->toModalPayload();
@@ -368,27 +370,18 @@ class ModelPresentersTest extends TestCase
         $this->assertSame('誘導グループ', $lanePayload['task_groups'][0]['name']);
         $this->assertStringContainsString('sky', LanePresenter::timelineBadgeClassFor('sky'));
 
-        $tLane->load(['timetable', 'lane', 'leadStaff', 'fixedStaff', 'laneRequests.requestedByStaff']);
+        $eLane->load(['festivalEdition', 'lane.taskGroups', 'leadStaff', 'fixedStaff']);
         $task->load(['taskGroup.lane']);
-        $this->assertSame('宮永', $tLane->presenter()->leadShortName());
-        $this->assertSame('（宮永さん）', $tLane->presenter()->pdfLeadSuffix());
-        $tLanePayload = $tLane->presenter()->toModalPayload(collect([$task]));
-        $this->assertSame('誘導班', $tLanePayload['name']);
-        $this->assertArrayHasKey('description', $tLanePayload);
-        $this->assertCount(1, $tLanePayload['tasks']);
-        $this->assertSame('誘導グループ', $tLanePayload['tasks'][0]['group_name']);
-        $this->assertCount(1, $tLanePayload['lane_requests']);
-        $this->assertArrayNotHasKey('tasks_url', $tLanePayload);
-        $this->assertArrayNotHasKey('color_classes', $tLanePayload);
-        $this->assertArrayNotHasKey('icon_label', $tLanePayload);
-        $this->assertArrayNotHasKey('color', $tLanePayload);
-        $this->assertSame('🚩', $tLanePayload['icon']);
-        $this->assertArrayHasKey('lane_type', $tLanePayload);
-        $this->assertArrayHasKey('lead_role_label', $tLanePayload);
-
-        $tLaneEmptyPayload = $tLane->presenter()->toModalPayload();
-        $this->assertSame(0, $tLaneEmptyPayload['tasks_count']);
-        $this->assertSame([], $tLaneEmptyPayload['tasks']);
+        $this->assertSame('宮永', $eLane->presenter()->leadShortName());
+        $this->assertSame('（宮永さん）', $eLane->presenter()->pdfLeadSuffix());
+        $eLanePayload = $eLane->presenter()->toModalPayload();
+        $this->assertSame('誘導班', $eLanePayload['name']);
+        $this->assertArrayHasKey('description', $eLanePayload);
+        $this->assertSame('🚩', $eLanePayload['icon']);
+        $this->assertArrayHasKey('lane_type', $eLanePayload);
+        $this->assertArrayHasKey('lead_role_label', $eLanePayload);
+        $this->assertSame([$fixedStaff->id], $eLanePayload['fixed_staff_ids']);
+        $this->assertCount(1, $eLanePayload['task_groups']);
 
         $taskGroup->load(['lane', 'tasks']);
         $groupPayload = $taskGroup->presenter()->toModalPayload();

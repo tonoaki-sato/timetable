@@ -13,6 +13,7 @@ return new class extends Migration
     {
         Schema::create('lanes', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('parent_lane_id')->nullable()->constrained('lanes')->nullOnDelete();
             $table->string('name', 100)->unique();
             $table->string('lane_type', 20)->default('full_day');
             $table->boolean('is_headquarters')->default(false);
@@ -28,34 +29,32 @@ return new class extends Migration
 
             $table->index('display_order');
             $table->index(['lane_type', 'display_order']);
+            $table->index(['parent_lane_id', 'display_order']);
         });
 
-        Schema::create('timetable_lanes', function (Blueprint $table) {
+        Schema::create('edition_lanes', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('timetable_id')->constrained('timetables')->cascadeOnDelete();
+            $table->foreignId('festival_edition_id')->constrained('festival_editions')->cascadeOnDelete();
             $table->foreignId('lane_id')->constrained('lanes')->restrictOnDelete();
-            $table->foreignId('parent_timetable_lane_id')->nullable()->constrained('timetable_lanes')->nullOnDelete();
             $table->foreignId('lead_staff_id')->nullable()->constrained('staff')->nullOnDelete();
-            $table->unsignedInteger('display_order')->default(0);
             $table->text('notes')->nullable();
 
             // 2038年問題対策として DATETIME 型を採用
             $table->dateTime('created_at')->nullable();
             $table->dateTime('updated_at')->nullable();
 
-            $table->index(['timetable_id', 'display_order']);
-            $table->index(['timetable_id', 'parent_timetable_lane_id']);
-            $table->unique(['timetable_id', 'lane_id']);
+            $table->unique(['festival_edition_id', 'lane_id']);
+            $table->index(['festival_edition_id', 'lead_staff_id']);
         });
 
-        Schema::create('timetable_lane_fixed_staff', function (Blueprint $table) {
+        Schema::create('edition_lane_fixed_staff', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('timetable_lane_id')->constrained('timetable_lanes')->cascadeOnDelete();
+            $table->foreignId('edition_lane_id')->constrained('edition_lanes')->cascadeOnDelete();
             $table->foreignId('staff_id')->constrained('staff')->cascadeOnDelete();
             $table->dateTime('created_at')->nullable();
             $table->dateTime('updated_at')->nullable();
 
-            $table->unique(['timetable_lane_id', 'staff_id']);
+            $table->unique(['edition_lane_id', 'staff_id']);
         });
     }
 
@@ -64,8 +63,8 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('timetable_lane_fixed_staff');
-        Schema::dropIfExists('timetable_lanes');
+        Schema::dropIfExists('edition_lane_fixed_staff');
+        Schema::dropIfExists('edition_lanes');
         Schema::dropIfExists('lanes');
     }
 };

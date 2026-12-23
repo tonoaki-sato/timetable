@@ -3,7 +3,7 @@
     class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 space-y-3.5"
     data-store-url="{{ route('lanes.store') }}"
     data-reorder-url="{{ route('lanes.reorder') }}"
-    data-timetable-lanes-url-template="{{ route('timetables.lanes.index', '__TIMETABLE_ID__') }}">
+    data-edition-lanes-url-template="{{ route('edition-lanes.index') }}?festival_edition_id=__EDITION_ID__">
 
     <!-- ページヘッダー -->
     <x-page-header
@@ -17,9 +17,9 @@
         </x-slot:breadcrumbs>
 
         <x-slot:actions>
-            <x-ui.button variant="header-action" :href="route('timetable-lanes.index')">
+            <x-ui.button variant="header-action" :href="route('edition-lanes.index')">
                 <span>🗓️</span>
-                <span>運行日別の担当班編成へ</span>
+                <span>開催回次別の担当班体制へ</span>
             </x-ui.button>
             @can('create', App\Models\Lane::class)
                 <x-ui.button variant="header-action" id="btn-open-create-lane">
@@ -97,29 +97,59 @@
                     </tr>
                 </thead>
                 <tbody id="lanes-sortable-body" class="divide-y divide-slate-100 bg-white">
+                    @php
+                        $laneIdsInMaster = $lanes->pluck('id')->all();
+                        $childMasterLanes = $lanes->filter(fn ($item): bool => $item->parent_lane_id !== null && in_array($item->parent_lane_id, $laneIdsInMaster, true));
+                        $childrenByMasterParent = [];
+                        foreach ($childMasterLanes as $cItem) {
+                            $childrenByMasterParent[$cItem->parent_lane_id][] = $cItem;
+                        }
+                        $masterParentSeq = 0;
+                        $masterChildSeq = [];
+                    @endphp
                     @forelse($lanes as $lane)
                         @php
                             $payload = $lane->presenter()->toModalPayload();
                             $payloadJson = json_encode($payload, JSON_UNESCAPED_UNICODE);
-                            $inUse = $lane->timetable_lanes_count > 0 || ($lane->task_groups_count ?? 0) > 0;
+                            $isChildRow = $lane->parent_lane_id !== null && in_array($lane->parent_lane_id, $laneIdsInMaster, true);
+                            if (! $isChildRow) {
+                                $masterParentSeq++;
+                                $orderBadge = (string) $masterParentSeq;
+                                $isLastChild = false;
+                            } else {
+                                $pId = $lane->parent_lane_id;
+                                $masterChildSeq[$pId] = ($masterChildSeq[$pId] ?? 0) + 1;
+                                $childIdx = $masterChildSeq[$pId];
+                                $isLastChild = $childIdx >= count($childrenByMasterParent[$pId] ?? []);
+                                $orderBadge = (string) $childIdx;
+                            }
+                            $hasChildren = ($payload['children_count'] ?? 0) > 0;
+                            $inUse = $hasChildren || ($lane->edition_lanes_count ?? 0) > 0 || ($lane->task_groups_count ?? 0) > 0;
                         @endphp
                         <tr data-lane-id="{{ $lane->id }}"
                             data-lane-type="{{ $lane->lane_type_enum->value }}"
                             @can('update', App\Models\Lane::class) draggable="true" @endcan
-                            class="lane-master-row hover:bg-slate-50/70 transition {{ !$lane->is_active ? 'bg-slate-50/60 opacity-75' : '' }}">
+                            class="lane-master-row transition {{ $isChildRow ? 'bg-slate-50/40 hover:bg-slate-50' : 'hover:bg-slate-50/70' }} {{ !$lane->is_active ? 'opacity-75' : '' }}">
                             <!-- 1. 表示順 -->
                             <td class="px-4 py-2.5 whitespace-nowrap">
                                 <div class="flex items-center space-x-1.5">
                                     @can('update', App\Models\Lane::class)
                                         <span class="drag-handle cursor-grab active:cursor-grabbing text-slate-400 hover:text-indigo-600 select-none text-sm" title="ドラッグして並び替え">⋮⋮</span>
                                     @endcan
-                                    <span class="order-number font-mono font-bold text-slate-600">{{ $loop->iteration }}</span>
+                                    @if($isChildRow)
+                                        <span class="order-number font-mono text-slate-400 pl-1">↳ {{ $orderBadge }}</span>
+                                    @else
+                                        <span class="order-number font-mono font-bold text-slate-700">{{ $orderBadge }}</span>
+                                    @endif
                                 </div>
                             </td>
 
                             <!-- 2. 班名・役割名（閲覧専用詳細モーダル起動） -->
                             <td class="px-4 py-2.5 whitespace-nowrap">
-                                <div class="flex items-center space-x-1.5">
+                                <div class="flex items-center space-x-1.5 {{ $isChildRow ? 'pl-4' : '' }}">
+                                    @if($isChildRow)
+                                        <span class="text-slate-400 font-mono select-none">{{ $isLastChild ? '└' : '├' }}</span>
+                                    @endif
                                     <span class="shrink-0" aria-hidden="true">{{ $lane->presenter()->iconLabel() }}</span>
                                     <button type="button"
                                         class="btn-view-lane font-bold text-slate-800 hover:text-indigo-600 hover:underline transition cursor-pointer text-left"
@@ -170,7 +200,7 @@
                                     @can('delete', $lane)
                                         @if($inUse)
                                             <span class="inline-flex items-center space-x-1 px-2.5 py-1 bg-slate-100 text-slate-400 border border-slate-200 rounded-lg text-xs font-bold cursor-not-allowed select-none"
-                                                title="運行計画（{{ $lane->timetable_lanes_count }}件）で使用中のため削除不可。不要な場合は編集から無効化してください。">
+                                                title="開催回次体制（{{ $lane->edition_lanes_count ?? 0 }}件）・子班（{{ $payload['children_count'] ?? 0 }}件）・タスクグループ（{{ $lane->task_groups_count ?? 0 }}件）で使用中のため削除不可。不要な場合は編集から無効化してください。">
                                                 <span>🔒</span>
                                                 <span>使用中</span>
                                             </span>
@@ -225,13 +255,22 @@
                     <div id="detail-lane-color" class="font-bold text-slate-800">-</div>
                 </div>
                 <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
-                    <div class="text-[11px] font-bold text-slate-500">運行計画での利用状況</div>
+                    <div class="text-[11px] font-bold text-slate-500">開催回次体制での利用状況</div>
                     <div class="font-bold text-slate-800">
-                        <span id="detail-lane-timetables-count" class="text-indigo-700">0</span> 運行日
+                        <span id="detail-lane-editions-count" class="text-indigo-700">0</span> 開催回次
                         ／
                         <span id="detail-lane-tasks-count" class="text-slate-700">0</span> タスク
                     </div>
                 </div>
+            </div>
+
+            <div id="detail-lane-parent-wrap" class="hidden p-3 bg-slate-50 rounded-xl border border-slate-200 text-[11px] text-slate-600">
+                🏛️ 統括親班: <span id="detail-lane-parent" class="font-bold text-slate-800"></span>
+            </div>
+
+            <div id="detail-lane-children-wrap" class="hidden p-3 bg-indigo-50/50 rounded-xl border border-indigo-200 space-y-1.5">
+                <div class="text-[11px] font-bold text-indigo-800">🗂️ 配下の子班一覧</div>
+                <div id="detail-lane-children-list" class="flex flex-wrap gap-1.5"></div>
             </div>
 
             <div class="space-y-1">
@@ -245,8 +284,8 @@
             </div>
 
             <div class="space-y-1.5">
-                <div class="text-[11px] font-bold text-slate-500">参照している運行計画</div>
-                <div id="detail-lane-timetables-list" class="space-y-1.5"></div>
+                <div class="text-[11px] font-bold text-slate-500">編成されている開催回次</div>
+                <div id="detail-lane-editions-list" class="space-y-1.5"></div>
             </div>
         </div>
 
@@ -260,10 +299,10 @@
         <div id="lane-form-usage-warning" class="hidden mb-4 p-3 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-xl space-y-1">
             <div class="font-bold flex items-center space-x-1.5">
                 <span>⚠️</span>
-                <span>この担当班は <span id="lane-form-usage-count" class="font-mono">0</span> 件の運行計画で使用されています</span>
+                <span>この担当班は <span id="lane-form-usage-count" class="font-mono">0</span> 件の開催回次体制で使用されています</span>
             </div>
             <p class="text-[11px] text-amber-700 leading-relaxed">
-                班名・テーマカラー・アイコン・標準役割を変更すると、この担当班を編成しているすべての運行日の進行表・印刷帳票に即座に反映されます。
+                班名・親子関係・テーマカラー・アイコン・標準役割を変更すると、すべての開催回次の進行表・印刷帳票に即座に反映されます。
             </p>
         </div>
 
@@ -315,7 +354,31 @@
                     @endforeach
                 </div>
                 <div id="lane-form-type-lock-notice" class="hidden mt-2 p-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold">
-                    🔒 いずれかの運行日で配下に子班を持つ親班として使用中のため、「個別時間帯担当」へ変更できません。
+                    🔒 配下に子班を持つ親班として使用中のため、「個別時間帯担当」へ変更できません。
+                </div>
+            </div>
+
+            <!-- 統括親班選択（2階層指揮系統） -->
+            <div>
+                <label for="lane-form-parent-id" class="block font-bold text-slate-700 mb-1">
+                    🏛️ 統括親班（指揮系統・任意）
+                </label>
+                <div id="lane-form-parent-select-wrap">
+                    <select id="lane-form-parent-id" name="parent_lane_id"
+                        class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="">なし（独立した親班として扱う）</option>
+                        @foreach(($parentCandidates ?? collect()) as $candidate)
+                            <option value="{{ $candidate->id }}">
+                                {{ $candidate->presenter()->iconLabel() }} {{ $candidate->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <p class="text-[11px] text-slate-500 mt-1">
+                        終日担当のトップレベル班のみ親班として指定できます（最大2階層）。
+                    </p>
+                </div>
+                <div id="lane-form-parent-locked-wrap" class="hidden p-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold">
+                    🔒 配下に子班があるため、他の親班配下へ変更できません。
                 </div>
             </div>
 
@@ -386,7 +449,7 @@
                         <input type="hidden" name="is_active" value="0">
                         <input type="checkbox" id="lane-form-is-active" name="is_active" value="1" checked
                             class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 h-4 w-4">
-                        <span class="font-bold text-slate-700">有効な担当班として新規運行日の候補に表示する</span>
+                        <span class="font-bold text-slate-700">有効な担当班として新規開催回次の候補に表示する</span>
                     </label>
                 </div>
             </div>

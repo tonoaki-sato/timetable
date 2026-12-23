@@ -2,18 +2,18 @@
 
 namespace App\Repositories\Contracts;
 
+use App\Models\FestivalEdition;
 use App\Models\Lane;
-use App\Models\Timetable;
 use Illuminate\Database\Eloquent\Collection;
 
 interface LaneRepositoryInterface
 {
     /**
-     * 全担当班マスターを利用数・参照運行計画一覧付きで表示順に取得
+     * 全担当班マスターを親子階層・利用数・参照開催回次・タスクグループ一覧付きで表示順に取得
      *
      * @return Collection<int, Lane>
      */
-    public function getAllWithCountsAndTimetables(): Collection;
+    public function getAllWithDetails(): Collection;
 
     /**
      * 有効な担当班マスター一覧を表示順に取得
@@ -23,11 +23,33 @@ interface LaneRepositoryInterface
     public function getActiveOrdered(): Collection;
 
     /**
-     * 指定タイムテーブルで未追加の有効な担当班マスター一覧を表示順に取得
+     * 有効な担当班マスター一覧を親班情報付きで表示順に取得
      *
      * @return Collection<int, Lane>
      */
-    public function getAvailableForTimetable(Timetable $timetable): Collection;
+    public function getActiveOrderedWithParent(): Collection;
+
+    /**
+     * 指定ID群の担当班マスターを親班情報付きで表示順に取得
+     *
+     * @param  array<int, int>  $ids
+     * @return Collection<int, Lane>
+     */
+    public function findByIdsWithParent(array $ids): Collection;
+
+    /**
+     * 親班候補（トップレベル・終日担当）を取得
+     *
+     * @return Collection<int, Lane>
+     */
+    public function getParentCandidates(?int $excludeLaneId = null): Collection;
+
+    /**
+     * 指定開催回次で未編成の有効な担当班マスター一覧を表示順に取得
+     *
+     * @return Collection<int, Lane>
+     */
+    public function getAvailableForEdition(FestivalEdition $edition): Collection;
 
     /**
      * IDによる担当班マスター取得
@@ -64,14 +86,14 @@ interface LaneRepositoryInterface
     public function delete(Lane $lane): bool;
 
     /**
-     * 担当班マスターを参照している運行日別編成件数を取得
+     * 担当班マスターを参照している開催回次別編成件数を取得
      */
-    public function countTimetableLanes(Lane $lane): int;
+    public function countEditionLanes(Lane $lane): int;
 
     /**
-     * いずれかの運行日で子班を持つ親班として使用中か判定
+     * 担当班マスター配下の子班件数を取得
      */
-    public function hasChildTimetableLanes(Lane $lane): bool;
+    public function countChildLanes(Lane $lane): int;
 
     /**
      * 担当班マスターの表示順を一括更新

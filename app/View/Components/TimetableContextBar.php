@@ -46,26 +46,9 @@ class TimetableContextBar extends Component
             'matrix' => route('timetable.index', array_filter([
                 'timetable_id' => $target->id,
                 'time_slot_mode' => request()->query('time_slot_mode') === 'expanded' ? 'expanded' : null,
-            ])),
-            'lanes' => route('timetables.lanes.index', $target),
-            'assignments' => route('timetables.assignments', array_filter([
-                'timetable' => $target,
-                'tab' => is_string(request()->query('tab')) ? request()->query('tab') : null,
+                'show_all_lanes' => request()->boolean('show_all_lanes') ? '1' : null,
             ])),
             default => route('timetables.show', $target),
-        };
-    }
-
-    /**
-     * 現在表示中の画面が属する業務グループを解決
-     */
-    public function activeGroup(): string
-    {
-        return match (true) {
-            in_array($this->active, ['matrix', 'show'], true) => 'matrix',
-            $this->active === 'lanes' => 'lanes',
-            $this->active === 'assignments' => 'assignments',
-            default => 'matrix',
         };
     }
 
@@ -80,20 +63,10 @@ class TimetableContextBar extends Component
             return [];
         }
 
-        return match ($this->activeGroup()) {
-            'matrix' => [
-                ['key' => 'matrix', 'label' => '当日進行表', 'icon' => '⏱️', 'url' => route('timetable.index', ['timetable_id' => $this->timetable->id])],
-                ['key' => 'show', 'label' => '運行概要・帳票ハブ', 'icon' => '🎛️', 'url' => route('timetables.show', $this->timetable)],
-            ],
-            'lanes' => [
-                ['key' => 'lanes', 'label' => '担当班編成', 'icon' => '🏷️', 'url' => route('timetables.lanes.index', $this->timetable)],
-                ['key' => 'tasks', 'label' => 'この日のタスクを見る', 'icon' => '📋', 'url' => route('tasks.index', array_filter(['date' => $this->timetable->target_date?->toDateString()]))],
-            ],
-            'assignments' => [
-                ['key' => 'assignments', 'label' => '班別配置・応援派遣', 'icon' => '🧑‍🤝‍🧑', 'url' => route('timetables.assignments', $this->timetable)],
-            ],
-            default => [],
-        };
+        return [
+            ['key' => 'matrix', 'label' => '当日進行表', 'icon' => '⏱️', 'url' => route('timetable.index', ['timetable_id' => $this->timetable->id])],
+            ['key' => 'show', 'label' => '運行概要・帳票ハブ', 'icon' => '🎛️', 'url' => route('timetables.show', $this->timetable)],
+        ];
     }
 
     public function render(): View

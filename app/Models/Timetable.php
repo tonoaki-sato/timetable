@@ -13,7 +13,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'festival_edition_id',
@@ -199,14 +198,6 @@ class Timetable extends Model
     }
 
     /**
-     * 紐づく運行日別担当班編成一覧とのリレーション
-     */
-    public function timetableLanes(): HasMany
-    {
-        return $this->hasMany(TimetableLane::class)->orderBy('display_order', 'asc')->orderBy('id', 'asc');
-    }
-
-    /**
      * 運行完了状態かどうか
      */
     public function isCompleted(?Carbon $now = null): bool
@@ -318,23 +309,5 @@ class Timetable extends Model
         $index = array_search((int) $this->id, array_map('intval', $orderedIds), true);
 
         return $index === false ? null : ($index + 1);
-    }
-
-    /**
-     * 運行情報に紐づく班長応援・機材申請一覧とのリレーション
-     */
-    public function laneRequests(): HasMany
-    {
-        return $this->hasMany(LaneRequest::class);
-    }
-
-    /**
-     * 運行情報に紐づく本部一時応援派遣一覧とのリレーション
-     *
-     * @return HasMany<TimetableLaneDispatch, $this>
-     */
-    public function laneDispatches(): HasMany
-    {
-        return $this->hasMany(TimetableLaneDispatch::class);
     }
 }

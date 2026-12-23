@@ -64,7 +64,7 @@ interface TimetableRepositoryInterface
     public function findForDatePrioritizingActive(string $dateStr): ?Timetable;
 
     /**
-     * IDによる取得（担当班付き）
+     * IDによる取得（作成者・開催回次付き）
      */
     public function findWithDetails(int $id): ?Timetable;
 
@@ -93,17 +93,7 @@ interface TimetableRepositoryInterface
     public function delete(Timetable $timetable): bool;
 
     /**
-     * 人員配置一覧表（印刷・プレビュー）用のリレーションをロード
-     */
-    public function loadForAssignmentsPrint(Timetable $timetable): Timetable;
-
-    /**
-     * 人員アサイン専用ワークスペース用のリレーションをロード
-     */
-    public function loadForAssignmentWorkspace(Timetable $timetable): Timetable;
-
-    /**
-     * 複製元タイムテーブルを関連件数付きで取得
+     * 複製元タイムテーブルを取得
      */
     public function findForClone(int $id): ?Timetable;
 }

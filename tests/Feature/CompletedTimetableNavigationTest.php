@@ -11,6 +11,7 @@ use App\Models\BoothFacilityMaster;
 use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
 use App\Models\ConeMapCone;
+use App\Models\EditionLane;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
@@ -28,7 +29,6 @@ use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
@@ -108,8 +108,8 @@ class CompletedTimetableNavigationTest extends TestCase
         // 完了済み運行日に紐づく全カテゴリのデータを作成
         $staff = Staff::factory()->create(['is_active' => true]);
         $masterLane = Lane::factory()->create(['name' => '会場運営班']);
-        $lane = TimetableLane::factory()->create([
-            'timetable_id' => $this->completedTimetable->id,
+        $lane = EditionLane::factory()->create([
+            'festival_edition_id' => $this->edition->id,
             'lane_id' => $masterLane->id,
             'lead_staff_id' => $staff->id,
         ]);
@@ -231,9 +231,9 @@ class CompletedTimetableNavigationTest extends TestCase
         // 全帳票PDF/CSVリンク（運行4種 + 白地図一覧 + ござ市4種）
         $expectedReportLinks = [
             route('timetables.print-matrix', $this->completedTimetable),
-            route('timetables.lanes.print', $this->completedTimetable),
+            route('edition-lanes.print', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
             route('logistics.print', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
-            route('timetables.print-assignments', $this->completedTimetable),
+            route('assignments.print', ['festival_edition_id' => $this->completedTimetable->festival_edition_id, 'date' => $this->completedTimetable->target_date->toDateString()]),
             route('site-maps.index', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
             route('goza.reports.permits-pdf', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
             route('goza.reports.reception-ledger-pdf', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
@@ -264,12 +264,8 @@ class CompletedTimetableNavigationTest extends TestCase
                 'active_switch_target' => route('timetable.index', ['timetable_id' => $this->activeTimetable->id]),
             ],
             [
-                'url' => route('timetables.lanes.index', $this->completedTimetable),
-                'active_switch_target' => route('timetables.lanes.index', $this->activeTimetable),
-            ],
-            [
-                'url' => route('timetables.assignments', $this->completedTimetable),
-                'active_switch_target' => route('timetables.assignments', $this->activeTimetable),
+                'url' => route('timetables.show', $this->completedTimetable),
+                'active_switch_target' => route('timetables.show', $this->activeTimetable),
             ],
         ];
 

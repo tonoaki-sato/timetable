@@ -237,14 +237,11 @@
                         @if($page['parent_lane_name'])
                             統括班: {{ $page['parent_lane_name'] }}@if($page['parent_lead_name'])（班長: {{ $page['parent_lead_name'] }}）@endif ／
                         @endif
-                        {{ $timetable?->name ?? '担当班点呼表' }}
-                        @if($edition)
-                            （{{ $edition->name }}）
-                        @endif
+                        {{ $edition?->name ?? '担当班点呼表' }}
                     </div>
                 </td>
                 <td class="header-right">
-                    <div>対象日: {{ $timetable?->target_date?->format('Y年n月j日') ?? '　　年　月　日' }}</div>
+                    <div>対象日: {{ $targetDate?->format('Y年n月j日') ?? '　　年　月　日' }}</div>
                     <div>出力日時: {{ $generatedAt }}</div>
                 </td>
             </tr>

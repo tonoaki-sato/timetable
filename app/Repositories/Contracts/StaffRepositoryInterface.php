@@ -2,8 +2,8 @@
 
 namespace App\Repositories\Contracts;
 
+use App\Models\EditionLane;
 use App\Models\Staff;
-use App\Models\TimetableLane;
 use Illuminate\Database\Eloquent\Collection;
 
 interface StaffRepositoryInterface
@@ -120,11 +120,11 @@ interface StaffRepositoryInterface
     public function chunkAllOrderedById(int $chunkSize, callable $callback): bool;
 
     /**
-     * マイタイムテーブル画面用に所属班・一時応援派遣・チェックイン関連をロードし、班長を務める日別担当班編成一覧を取得
+     * マイタイムテーブル画面用に所属班・一時応援派遣関連をロードし、班長を務める開催回次別担当班体制一覧を取得
      *
-     * @return Collection<int, TimetableLane>
+     * @return Collection<int, EditionLane>
      */
-    public function loadShiftRelationsAndGetLedTimetableLanes(Staff $staff): Collection;
+    public function loadShiftRelationsAndGetLedEditionLanes(Staff $staff): Collection;
 
     /**
      * 稼働可能なスタッフを最小列（id, name, kana, staff_attribute）でフリガナ順取得

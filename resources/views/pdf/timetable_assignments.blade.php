@@ -208,8 +208,10 @@
             <td>
                 <div class="header-title">まつり運行 班別人員配置・応援一覧表</div>
                 <div class="header-meta">
-                    運行枠: <strong>{{ $timetable->name }}</strong> ｜
-                    運行日: <strong>{{ $timetable->target_date?->format('Y年m月d日') ?? '-' }}</strong> ｜
+                    開催回次: <strong>{{ $edition->name }}</strong> ｜
+                    @if($targetDate)
+                        対象日: <strong>{{ $targetDate->format('Y年m月d日') }}</strong> ｜
+                    @endif
                     出力日時: {{ now()->format('Y/m/d H:i') }}
                 </div>
             </td>
@@ -240,7 +242,7 @@
             <tbody>
                 @foreach($rows as $row)
                     @php
-                        /** @var \App\Models\TimetableLane $lane */
+                        /** @var \App\Models\EditionLane $lane */
                         $lane = $row['lane'];
                         $isChild = $row['is_child'];
                         $fixedMembers = $row['fixed_members'];
@@ -296,7 +298,7 @@
                                 <div style="font-size: 7.5px; color: #92400e; font-weight: bold; margin-top: 2px;">派遣中:</div>
                                 @foreach($outgoingDispatches as $dispatch)
                                     <div style="font-size: 7.5px; color: #92400e;">
-                                        ・{{ $dispatch->staff?->name }} → {{ $dispatch->targetTimetableLane?->lane?->name }}
+                                        ・{{ $dispatch->staff?->name }} → {{ $dispatch->targetLane?->name }}
                                     </div>
                                 @endforeach
                             @endif

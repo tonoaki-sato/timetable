@@ -2,13 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\EditionLane;
 use App\Models\FestivalEdition;
 use App\Models\Lane;
 use App\Models\Schedule;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -83,9 +83,9 @@ class TimetableManagementTest extends TestCase
             $response->assertSee(route('timetables.show', $timetableA));
             $response->assertSee(route('timetables.update', $timetableA));
             $response->assertSee(route('timetable.index', ['timetable_id' => $timetableA->id]));
-            $response->assertSee(route('timetables.lanes.index', $timetableA));
+            $response->assertSee(route('edition-lanes.index', ['festival_edition_id' => $timetableA->festival_edition_id]));
             $response->assertSee(route('tasks.index', ['date' => $timetableA->target_date->toDateString()]));
-            $response->assertSee(route('timetables.assignments', $timetableA));
+            $response->assertSee(route('assignments.index', ['festival_edition_id' => $timetableA->festival_edition_id, 'date' => $timetableA->target_date->toDateString()]));
             $response->assertSee(route('booth-facility-masters.index', ['festival_edition_id' => $timetableA->festival_edition_id]));
             $response->assertSee(route('site-maps.index'));
             $response->assertSee(route('goza.checkin.index', ['festival_edition_id' => $timetableA->festival_edition_id]));
@@ -197,7 +197,6 @@ class TimetableManagementTest extends TestCase
                 'created_by' => $this->operator->id,
             ]);
             $this->assertSame('active', $timetable->status);
-            $this->assertCount(0, $timetable->timetableLanes);
         } finally {
             Carbon::setTestNow();
         }
@@ -346,10 +345,14 @@ class TimetableManagementTest extends TestCase
     {
         $this->actingAs($this->operator);
 
-        $timetable = Timetable::factory()->create(['name' => 'タスク付き運行']);
+        $edition = FestivalEdition::factory()->create();
+        $timetable = Timetable::factory()->create([
+            'festival_edition_id' => $edition->id,
+            'name' => 'タスク付き運行',
+        ]);
         $masterLane = Lane::factory()->create();
-        TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        $editionLane = EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $masterLane->id,
         ]);
         $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
@@ -365,10 +368,10 @@ class TimetableManagementTest extends TestCase
         $response->assertRedirect(route('timetables.index'));
 
         $this->assertDatabaseMissing('timetables', ['id' => $timetable->id]);
-        // タスクとタスクグループは運行日に依存しない独立エンティティのため維持されること
+        // タスク・タスクグループ・担当班体制・マスターは運行日に依存しないため維持されること
         $this->assertDatabaseHas('tasks', ['id' => $task->id]);
         $this->assertDatabaseHas('task_groups', ['id' => $group->id]);
-        $this->assertDatabaseMissing('timetable_lanes', ['timetable_id' => $timetable->id]);
+        $this->assertDatabaseHas('edition_lanes', ['id' => $editionLane->id]);
         $this->assertDatabaseHas('lanes', ['id' => $masterLane->id]);
     }
 

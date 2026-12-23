@@ -9,6 +9,7 @@ use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\WorkspaceMode;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
+use App\Models\EditionLane;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
@@ -20,7 +21,6 @@ use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Services\ReadinessChecklistService;
@@ -54,8 +54,8 @@ class OperationsDashboardTest extends TestCase
             'target_date' => '2026-10-10',
         ]);
         $masterLane = Lane::factory()->create(['name' => '本部班']);
-        $lane = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $masterLane->id,
             'lead_staff_id' => null,
         ]);
@@ -81,7 +81,7 @@ class OperationsDashboardTest extends TestCase
         $response->assertSee('hidden md:flex items-center gap-1.5 min-w-0', false);
         $response->assertSee('id="dashboard-readiness-checklist"', false);
         $response->assertSee('開催準備チェックリスト');
-        $response->assertSee('担当班編成・班長任命');
+        $response->assertSee('担当班体制・班長任命');
         $response->assertSee('タスク管理');
         $response->assertSee('ござ市 申込審査・通知');
 
@@ -115,8 +115,8 @@ class OperationsDashboardTest extends TestCase
         ]);
         $masterLane = Lane::factory()->create(['name' => '交通誘導班']);
         $staff = Staff::factory()->create(['name' => '到着 太郎', 'is_active' => true]);
-        $lane = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        $lane = EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $masterLane->id,
             'lead_staff_id' => $staff->id,
         ]);
@@ -138,15 +138,16 @@ class OperationsDashboardTest extends TestCase
 
         $hqMaster = Lane::factory()->headquarters()->create(['name' => '本部']);
         $hqStaff = Staff::factory()->create(['name' => '本部待機スタッフ', 'is_active' => true]);
-        $hqLane = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        $hqLane = EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $hqMaster->id,
         ]);
         $hqLane->fixedStaff()->attach($hqStaff->id);
 
         LaneRequest::create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+            'festival_edition_id' => $edition->id,
+            'lane_id' => $masterLane->id,
+            'target_date' => '2026-10-10',
             'requested_by_staff_id' => $staff->id,
             'request_type' => 'staffing',
             'requested_count' => 2,
@@ -294,13 +295,13 @@ class OperationsDashboardTest extends TestCase
         $fullDayMaster = Lane::factory()->fullDay()->create(['name' => '終日レディネス班']);
         $timeSlotMaster = Lane::factory()->timeSlot()->create(['name' => '個別時間帯レディネス班']);
 
-        $fullDayTl = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        $fullDayEl = EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $fullDayMaster->id,
             'lead_staff_id' => $lead->id,
         ]);
-        TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $timeSlotMaster->id,
             'lead_staff_id' => null,
         ]);
@@ -322,7 +323,7 @@ class OperationsDashboardTest extends TestCase
         $this->assertSame('ok', $lanesItemOk->status);
 
         // 終日担当の班長を外すと warning 判定になること
-        $fullDayTl->update(['lead_staff_id' => null]);
+        $fullDayEl->update(['lead_staff_id' => null]);
         $resultWarn = $service->evaluate($context);
         $lanesItemWarn = collect($resultWarn['items'])->firstWhere('key', 'lanes');
         $this->assertSame('warning', $lanesItemWarn->status);
@@ -362,8 +363,8 @@ class OperationsDashboardTest extends TestCase
         ]);
         $lead = Staff::factory()->create();
         $masterLane = Lane::factory()->fullDay()->create(['name' => '運営班']);
-        $tl1 = TimetableLane::factory()->create([
-            'timetable_id' => $day1->id,
+        EditionLane::factory()->create([
+            'festival_edition_id' => $edition2026->id,
             'lane_id' => $masterLane->id,
             'lead_staff_id' => $lead->id,
         ]);
@@ -373,7 +374,7 @@ class OperationsDashboardTest extends TestCase
             'start_at' => '2026-10-10 09:00:00',
             'end_at' => '2026-10-10 10:00:00',
         ]);
-        // 2日目は担当班・タスク未設定
+        // 2日目はタスク未設定
 
         GozaApplication::factory()->create([
             'festival_edition_id' => $edition2026->id,
@@ -384,12 +385,11 @@ class OperationsDashboardTest extends TestCase
             'status' => GozaApplicationStatus::Received->value,
         ]);
 
-        // 2026回次を表示: 1日目がOKでも2日目が未編成のため action 判定、ござカードは2026年の1件を表示
+        // 2026回次を表示: 担当班体制は回次共通でOK、ござカードは2026年の1件を表示
         $res2026 = $this->actingAs($admin)
             ->withSession(['workspace.festival_edition_id' => $edition2026->id])
             ->get(route('dashboard'));
         $res2026->assertOk();
-        $res2026->assertSee('2日目 に担当班がまだ編成されていません');
         $res2026->assertSee('2026年');
 
         // 2027回次へ切替: 2027年の審査待ち2件がござカードに表示され、運行日程未登録案内になる

@@ -4,13 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\UpdateLaneRequestStatusRequest;
 use App\Models\LaneRequest;
-use App\Services\TimetableLaneService;
+use App\Services\EditionLaneService;
 use Illuminate\Http\JsonResponse;
 
 class LaneRequestController extends Controller
 {
     public function __construct(
-        protected TimetableLaneService $timetableLaneService
+        protected EditionLaneService $editionLaneService
     ) {}
 
     /**
@@ -22,15 +22,13 @@ class LaneRequestController extends Controller
 
         $validated = $request->validated();
 
-        $laneRequest = $this->timetableLaneService->updateLaneRequestStatus(
+        $laneRequest = $this->editionLaneService->updateLaneRequestStatus(
             $laneRequest,
             $validated['status'],
             $request->user()?->id
         );
 
-        $laneRequest->loadMissing('timetableLane');
-        $timetableId = $laneRequest->timetable_id ? (int) $laneRequest->timetable_id : ($laneRequest->timetableLane?->timetable_id ? (int) $laneRequest->timetableLane->timetable_id : null);
-        $counts = $this->timetableLaneService->getPendingLaneRequestCounts($timetableId);
+        $counts = $this->editionLaneService->getPendingLaneRequestCounts($laneRequest->target_date);
         $presenter = $laneRequest->presenter();
 
         return response()->json([
@@ -39,7 +37,7 @@ class LaneRequestController extends Controller
             'status' => $laneRequest->status,
             'status_label' => $presenter->statusLabel(),
             'pending_count' => $counts['global'],
-            'timetable_pending_count' => $counts['timetable'],
+            'timetable_pending_count' => $counts['date'],
             'message' => "班長からの「{$presenter->typeLabel()}」を「{$presenter->statusLabel()}」に更新しました。",
         ]);
     }

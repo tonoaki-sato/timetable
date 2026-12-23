@@ -110,23 +110,23 @@ class Staff extends Model
     }
 
     /**
-     * 班長（主担当）を務める日別担当班編成一覧とのリレーション
+     * 班長（主担当）を務める開催回次別担当班体制一覧とのリレーション
      *
-     * @return HasMany<TimetableLane, $this>
+     * @return HasMany<EditionLane, $this>
      */
-    public function ledTimetableLanes(): HasMany
+    public function ledEditionLanes(): HasMany
     {
-        return $this->hasMany(TimetableLane::class, 'lead_staff_id');
+        return $this->hasMany(EditionLane::class, 'lead_staff_id');
     }
 
     /**
      * 一時応援派遣履歴一覧とのリレーション
      *
-     * @return HasMany<TimetableLaneDispatch, $this>
+     * @return HasMany<LaneDispatch, $this>
      */
     public function laneDispatches(): HasMany
     {
-        return $this->hasMany(TimetableLaneDispatch::class, 'staff_id')
+        return $this->hasMany(LaneDispatch::class, 'staff_id')
             ->orderByDesc('dispatched_at')
             ->orderByDesc('id');
     }
@@ -136,25 +136,25 @@ class Staff extends Model
      */
     public function getIsLeaderAttribute(): bool
     {
-        if (isset($this->attributes['led_timetable_lanes_exists'])) {
-            return (bool) $this->attributes['led_timetable_lanes_exists'];
+        if (isset($this->attributes['led_edition_lanes_exists'])) {
+            return (bool) $this->attributes['led_edition_lanes_exists'];
         }
 
-        if ($this->relationLoaded('ledTimetableLanes')) {
-            return $this->ledTimetableLanes->isNotEmpty();
+        if ($this->relationLoaded('ledEditionLanes')) {
+            return $this->ledEditionLanes->isNotEmpty();
         }
 
-        return $this->ledTimetableLanes()->exists();
+        return $this->ledEditionLanes()->exists();
     }
 
     /**
-     * 固定スタッフとして所属する日別担当班編成一覧との多対多リレーション
+     * 固定スタッフとして所属する開催回次別担当班体制一覧との多対多リレーション
      *
-     * @return BelongsToMany<TimetableLane, $this>
+     * @return BelongsToMany<EditionLane, $this>
      */
-    public function fixedTimetableLanes(): BelongsToMany
+    public function fixedEditionLanes(): BelongsToMany
     {
-        return $this->belongsToMany(TimetableLane::class, 'timetable_lane_fixed_staff')
+        return $this->belongsToMany(EditionLane::class, 'edition_lane_fixed_staff')
             ->withTimestamps();
     }
 

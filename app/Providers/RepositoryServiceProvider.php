@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Repositories\Contracts\AreaRepositoryInterface;
 use App\Repositories\Contracts\BoothFacilityMasterRepositoryInterface;
 use App\Repositories\Contracts\ConeMapRepositoryInterface;
+use App\Repositories\Contracts\EditionLaneRepositoryInterface;
 use App\Repositories\Contracts\EquipmentRepositoryInterface;
 use App\Repositories\Contracts\FeatureSettingRepositoryInterface;
 use App\Repositories\Contracts\FestivalEditionEquipmentRepositoryInterface;
@@ -12,6 +13,7 @@ use App\Repositories\Contracts\FestivalEditionRepositoryInterface;
 use App\Repositories\Contracts\GozaApplicationRepositoryInterface;
 use App\Repositories\Contracts\GozaDayCheckinRepositoryInterface;
 use App\Repositories\Contracts\GozaMasterRepositoryInterface;
+use App\Repositories\Contracts\LaneDispatchRepositoryInterface;
 use App\Repositories\Contracts\LaneRepositoryInterface;
 use App\Repositories\Contracts\LaneRequestRepositoryInterface;
 use App\Repositories\Contracts\LocationRepositoryInterface;
@@ -30,8 +32,6 @@ use App\Repositories\Contracts\StaffRepositoryInterface;
 use App\Repositories\Contracts\TaskGroupRepositoryInterface;
 use App\Repositories\Contracts\TaskRepositoryInterface;
 use App\Repositories\Contracts\TimetableCloneRepositoryInterface;
-use App\Repositories\Contracts\TimetableLaneDispatchRepositoryInterface;
-use App\Repositories\Contracts\TimetableLaneRepositoryInterface;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
 use App\Repositories\Contracts\UserRepositoryInterface;
 use App\Repositories\Contracts\VendorEvaluationRepositoryInterface;
@@ -41,6 +41,7 @@ use App\Repositories\Contracts\VisitorMapRepositoryInterface;
 use App\Repositories\Eloquent\AreaRepository;
 use App\Repositories\Eloquent\BoothFacilityMasterRepository;
 use App\Repositories\Eloquent\ConeMapRepository;
+use App\Repositories\Eloquent\EditionLaneRepository;
 use App\Repositories\Eloquent\EquipmentRepository;
 use App\Repositories\Eloquent\FeatureSettingRepository;
 use App\Repositories\Eloquent\FestivalEditionEquipmentRepository;
@@ -48,6 +49,7 @@ use App\Repositories\Eloquent\FestivalEditionRepository;
 use App\Repositories\Eloquent\GozaApplicationRepository;
 use App\Repositories\Eloquent\GozaDayCheckinRepository;
 use App\Repositories\Eloquent\GozaMasterRepository;
+use App\Repositories\Eloquent\LaneDispatchRepository;
 use App\Repositories\Eloquent\LaneRepository;
 use App\Repositories\Eloquent\LaneRequestRepository;
 use App\Repositories\Eloquent\LocationRepository;
@@ -66,8 +68,6 @@ use App\Repositories\Eloquent\StaffRepository;
 use App\Repositories\Eloquent\TaskGroupRepository;
 use App\Repositories\Eloquent\TaskRepository;
 use App\Repositories\Eloquent\TimetableCloneRepository;
-use App\Repositories\Eloquent\TimetableLaneDispatchRepository;
-use App\Repositories\Eloquent\TimetableLaneRepository;
 use App\Repositories\Eloquent\TimetableRepository;
 use App\Repositories\Eloquent\UserRepository;
 use App\Repositories\Eloquent\VendorEvaluationRepository;
@@ -93,7 +93,7 @@ class RepositoryServiceProvider extends ServiceProvider
         SiteMapLogisticsRepositoryInterface::class => SiteMapLogisticsRepository::class,
         StaffRepositoryInterface::class => StaffRepository::class,
         TimetableRepositoryInterface::class => TimetableRepository::class,
-        TimetableLaneRepositoryInterface::class => TimetableLaneRepository::class,
+        EditionLaneRepositoryInterface::class => EditionLaneRepository::class,
         TaskGroupRepositoryInterface::class => TaskGroupRepository::class,
         TaskRepositoryInterface::class => TaskRepository::class,
         FeatureSettingRepositoryInterface::class => FeatureSettingRepository::class,
@@ -107,7 +107,7 @@ class RepositoryServiceProvider extends ServiceProvider
         LaneRequestRepositoryInterface::class => LaneRequestRepository::class,
         LocationTypeRepositoryInterface::class => LocationTypeRepository::class,
         LocationScheduleRepositoryInterface::class => LocationScheduleRepository::class,
-        TimetableLaneDispatchRepositoryInterface::class => TimetableLaneDispatchRepository::class,
+        LaneDispatchRepositoryInterface::class => LaneDispatchRepository::class,
         OrganizationUnitRepositoryInterface::class => OrganizationUnitRepository::class,
         TimetableCloneRepositoryInterface::class => TimetableCloneRepository::class,
         AreaRepositoryInterface::class => AreaRepository::class,

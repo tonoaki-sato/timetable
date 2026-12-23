@@ -2,11 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\EditionLane;
 use App\Models\LaneRequest;
 use App\Models\Staff;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
 use App\Repositories\Contracts\LaneRequestRepositoryInterface;
+use Carbon\Carbon;
 use DomainException;
 
 class StaffShiftService
@@ -16,18 +17,24 @@ class StaffShiftService
     ) {}
 
     /**
-     * 班長による管理者（本部）への班単位人員応援要請・必要機材申請の作成
+     * 班長による管理者（本部）への班単位人員応援要請・必要機材申請の作成（日付ベース）
      *
      * @param  array<string, mixed>  $validated
      */
-    public function createLaneRequestFromLeader(TimetableLane $timetableLane, Staff $staff, array $validated): LaneRequest
+    public function createLaneRequestFromLeader(EditionLane $editionLane, Staff $staff, array $validated): LaneRequest
     {
-        $timetableLane->loadMissing('timetable');
-        $this->ensureTimetableOperableOnMyShift($timetableLane->timetable, '管理者への要請・申請');
+        $targetDate = Carbon::parse((string) $validated['target_date'])->startOfDay();
+        $timetable = Timetable::query()
+            ->whereDate('target_date', $targetDate->toDateString())
+            ->orderBy('id')
+            ->first();
+
+        $this->ensureTimetableOperableOnMyShift($timetable, '管理者への要請・申請');
 
         return $this->laneRequestRepository->create([
-            'timetable_id' => $timetableLane->timetable_id,
-            'timetable_lane_id' => $timetableLane->id,
+            'festival_edition_id' => $editionLane->festival_edition_id,
+            'lane_id' => $editionLane->lane_id,
+            'target_date' => $targetDate->toDateString(),
             'requested_by_staff_id' => $staff->id,
             'request_type' => $validated['request_type'],
             'requested_count' => (int) $validated['requested_count'],

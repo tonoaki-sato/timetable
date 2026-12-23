@@ -8,11 +8,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     const storeUrl = app.dataset.storeUrl || '';
     const reorderUrl = app.dataset.reorderUrl || '';
-    const timetableLanesUrlTemplate = app.dataset.timetableLanesUrlTemplate || '/timetables/__TIMETABLE_ID__/lanes';
+    const editionLanesUrlTemplate = app.dataset.editionLanesUrlTemplate || '/edition-lanes?festival_edition_id=__EDITION_ID__';
 
     initModalCloseHandlers();
     initLaneTypeFilters();
-    initDetailModal(timetableLanesUrlTemplate);
+    initDetailModal(editionLanesUrlTemplate);
     initFormModal(storeUrl, csrfToken);
     initDeleteModal();
     initSortableRows(reorderUrl, csrfToken);
@@ -105,7 +105,7 @@ function initModalCloseHandlers() {
     });
 }
 
-function initDetailModal(timetableLanesUrlTemplate) {
+function initDetailModal(editionLanesUrlTemplate) {
     const modal = document.getElementById('modal-lane-detail');
     if (!modal) return;
 
@@ -117,11 +117,15 @@ function initDetailModal(timetableLanesUrlTemplate) {
     const statusEl = document.getElementById('detail-lane-status');
     const orderEl = document.getElementById('detail-lane-order');
     const colorEl = document.getElementById('detail-lane-color');
-    const timetablesCountEl = document.getElementById('detail-lane-timetables-count');
+    const editionsCountEl = document.getElementById('detail-lane-editions-count');
     const tasksCountEl = document.getElementById('detail-lane-tasks-count');
+    const parentWrapEl = document.getElementById('detail-lane-parent-wrap');
+    const parentEl = document.getElementById('detail-lane-parent');
+    const childrenWrapEl = document.getElementById('detail-lane-children-wrap');
+    const childrenListEl = document.getElementById('detail-lane-children-list');
     const descriptionEl = document.getElementById('detail-lane-description');
     const taskGroupsListEl = document.getElementById('detail-lane-task-groups-list');
-    const timetablesListEl = document.getElementById('detail-lane-timetables-list');
+    const editionsListEl = document.getElementById('detail-lane-editions-list');
 
     document.addEventListener('click', (e) => {
         const btn = e.target.closest('.btn-view-lane');
@@ -155,8 +159,27 @@ function initDetailModal(timetableLanesUrlTemplate) {
 
         if (orderEl) orderEl.textContent = String(lane.display_order ?? '-');
         if (colorEl) colorEl.textContent = lane.color_label || lane.color || '-';
-        if (timetablesCountEl) timetablesCountEl.textContent = String(lane.timetable_lanes_count ?? 0);
+        if (editionsCountEl) editionsCountEl.textContent = String(lane.edition_lanes_count ?? 0);
         if (tasksCountEl) tasksCountEl.textContent = String(lane.tasks_count ?? 0);
+
+        if (parentWrapEl && parentEl) {
+            const hasParent = Boolean(lane.parent_lane_id && lane.parent_lane_name);
+            parentWrapEl.classList.toggle('hidden', !hasParent);
+            parentEl.textContent = hasParent ? `${lane.parent_lane_icon || '🏛️'} ${lane.parent_lane_name}` : '';
+        }
+
+        if (childrenWrapEl && childrenListEl) {
+            const children = Array.isArray(lane.children) ? lane.children : [];
+            childrenWrapEl.classList.toggle('hidden', children.length === 0);
+            childrenListEl.innerHTML = children.map((c) => `
+                <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded-lg bg-white border border-indigo-200 text-[11px] font-bold text-slate-700">
+                    <span>${escapeHtml(c.icon || '📋')}</span>
+                    <span>${escapeHtml(c.name)}</span>
+                    <span class="text-[10px] text-slate-400">(${escapeHtml(c.lane_type_short_label || '')})</span>
+                </span>
+            `).join('');
+        }
+
         if (descriptionEl) descriptionEl.textContent = lane.description || '登録されていません。';
 
         if (taskGroupsListEl) {
@@ -174,23 +197,20 @@ function initDetailModal(timetableLanesUrlTemplate) {
             }
         }
 
-        if (timetablesListEl) {
-            const timetables = Array.isArray(lane.timetables) ? lane.timetables : [];
-            if (timetables.length === 0) {
-                timetablesListEl.innerHTML = '<div class="p-3 bg-slate-50 rounded-xl border border-slate-200 text-slate-400 text-center">どの運行計画にもまだ編成されていません。</div>';
+        if (editionsListEl) {
+            const editions = Array.isArray(lane.editions) ? lane.editions : [];
+            if (editions.length === 0) {
+                editionsListEl.innerHTML = '<div class="p-3 bg-slate-50 rounded-xl border border-slate-200 text-slate-400 text-center">どの開催回次にもまだ編成されていません。</div>';
             } else {
-                timetablesListEl.innerHTML = timetables.map((tt) => {
-                    const href = timetableLanesUrlTemplate.replace('__TIMETABLE_ID__', String(tt.id));
-                    const datePart = tt.target_date_label
-                        ? `<span class="text-[11px] text-slate-500 font-mono">${escapeHtml(tt.target_date_label)}</span>`
-                        : '';
+                editionsListEl.innerHTML = editions.map((ed) => {
+                    const href = editionLanesUrlTemplate.replace('__EDITION_ID__', String(ed.id));
                     return `
                         <a href="${escapeHtml(href)}"
                             class="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50/50 hover:border-indigo-300 transition">
-                            <span class="font-bold text-slate-800">${escapeHtml(tt.name)}</span>
+                            <span class="font-bold text-slate-800">${escapeHtml(ed.name)}</span>
                             <span class="flex items-center space-x-2">
-                                ${datePart}
-                                <span class="text-indigo-600 font-bold text-[11px]">編成画面 →</span>
+                                <span class="text-[11px] text-slate-500 font-mono">${escapeHtml(String(ed.year))}年</span>
+                                <span class="text-indigo-600 font-bold text-[11px]">体制画面 →</span>
                             </span>
                         </a>
                     `;
@@ -214,6 +234,9 @@ function initFormModal(storeUrl, csrfToken) {
     const descInput = document.getElementById('lane-form-description');
     const isHqInput = document.getElementById('lane-form-is-headquarters');
     const isActiveInput = document.getElementById('lane-form-is-active');
+    const parentSelectWrap = document.getElementById('lane-form-parent-select-wrap');
+    const parentSelect = document.getElementById('lane-form-parent-id');
+    const parentLockedWrap = document.getElementById('lane-form-parent-locked-wrap');
     const usageWarning = document.getElementById('lane-form-usage-warning');
     const usageCountEl = document.getElementById('lane-form-usage-count');
     const typeLockNotice = document.getElementById('lane-form-type-lock-notice');
@@ -310,6 +333,16 @@ function initFormModal(storeUrl, csrfToken) {
         if (isHqInput) isHqInput.checked = false;
         if (isActiveInput) isActiveInput.checked = true;
         if (usageWarning) usageWarning.classList.add('hidden');
+        if (parentSelectWrap && parentSelect && parentLockedWrap) {
+            parentSelectWrap.classList.remove('hidden');
+            parentLockedWrap.classList.add('hidden');
+            parentSelect.disabled = false;
+            Array.from(parentSelect.options).forEach((opt) => {
+                opt.disabled = false;
+                opt.hidden = false;
+            });
+            parentSelect.value = '';
+        }
         selectLaneType('full_day', false);
         selectColor('slate');
         openModal(modal);
@@ -329,13 +362,30 @@ function initFormModal(storeUrl, csrfToken) {
         if (isHqInput) isHqInput.checked = Boolean(lane.is_headquarters);
         if (isActiveInput) isActiveInput.checked = Boolean(lane.is_active);
 
+        const hasChildren = Number(lane.children_count ?? 0) > 0;
         if (usageWarning && usageCountEl) {
-            const count = Number(lane.timetable_lanes_count ?? 0);
+            const count = Number(lane.edition_lanes_count ?? 0);
             usageCountEl.textContent = String(count);
             usageWarning.classList.toggle('hidden', count <= 0);
         }
 
-        selectLaneType(lane.lane_type || 'full_day', Boolean(lane.has_child_timetable_lanes));
+        if (parentSelectWrap && parentSelect && parentLockedWrap) {
+            parentSelectWrap.classList.toggle('hidden', hasChildren);
+            parentLockedWrap.classList.toggle('hidden', !hasChildren);
+            parentSelect.disabled = hasChildren;
+            if (hasChildren) {
+                parentSelect.value = '';
+            } else {
+                Array.from(parentSelect.options).forEach((opt) => {
+                    const isSelf = opt.value !== '' && String(opt.value) === String(lane.id);
+                    opt.disabled = isSelf;
+                    opt.hidden = isSelf;
+                });
+                parentSelect.value = lane.parent_lane_id ? String(lane.parent_lane_id) : '';
+            }
+        }
+
+        selectLaneType(lane.lane_type || 'full_day', hasChildren);
         selectColor(lane.color || 'slate');
         openModal(modal);
         nameInput?.focus();

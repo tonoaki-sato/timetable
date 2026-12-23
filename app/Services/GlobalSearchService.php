@@ -7,6 +7,7 @@ use App\DTOs\WorkspaceContextDTO;
 use App\Enums\WorkspaceMode;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
+use App\Models\EditionLane;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
@@ -497,34 +498,34 @@ class GlobalSearchService
                     'ops_priority' => 2,
                     'plan_priority' => 9,
                 ],
-                [
-                    'key' => 'assignments',
-                    'icon' => '🧑‍🤝‍🧑',
-                    'title' => '班別人員配置・本部応援派遣',
-                    'subtitle' => "{$tt->name} 固定メンバー配置・本部一時応援派遣",
-                    'url' => route('timetables.assignments', $tt),
-                    'badge' => '運行',
-                    'keywords' => '人員配置 固定メンバー 本部 応援派遣 応援要請 事前配置',
-                    'allowed' => $user->can('view', $tt),
-                    'ops_priority' => 5,
-                    'plan_priority' => 2,
-                ],
-                [
-                    'key' => 'lanes',
-                    'icon' => '🏷️',
-                    'title' => '担当班編成',
-                    'subtitle' => "{$tt->name} 班長指名・固定メンバー",
-                    'url' => route('timetables.lanes.index', $tt),
-                    'badge' => '運行',
-                    'keywords' => '担当班 班編成 班長 レーン',
-                    'allowed' => $user->can('view', $tt),
-                    'ops_priority' => 30,
-                    'plan_priority' => 11,
-                ],
             ]);
         }
 
         $catalog = array_merge($catalog, [
+            [
+                'key' => 'assignments',
+                'icon' => '🧑‍🤝‍🧑',
+                'title' => '班別人員配置・本部応援派遣',
+                'subtitle' => ($ed ? "{$ed->name} " : '').'固定メンバー配置・本部一時応援派遣',
+                'url' => route('assignments.index', $edQuery),
+                'badge' => '運行',
+                'keywords' => '人員配置 固定メンバー 本部 応援派遣 応援要請 事前配置',
+                'allowed' => $user->can('viewAny', EditionLane::class),
+                'ops_priority' => 5,
+                'plan_priority' => 2,
+            ],
+            [
+                'key' => 'lanes',
+                'icon' => '🏷️',
+                'title' => '担当班体制（回次別）',
+                'subtitle' => ($ed ? "{$ed->name} " : '').'班長指名・固定メンバー・年次コピー',
+                'url' => route('edition-lanes.index', $edQuery),
+                'badge' => '運行',
+                'keywords' => '担当班 班編成 班体制 班長 レーン',
+                'allowed' => $user->can('viewAny', EditionLane::class),
+                'ops_priority' => 30,
+                'plan_priority' => 11,
+            ],
             [
                 'key' => 'goza_checkin',
                 'icon' => '🧾',

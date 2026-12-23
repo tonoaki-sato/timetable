@@ -2,24 +2,30 @@
 
 namespace App\DTOs\Staff;
 
+use App\Models\EditionLane;
+use App\Models\LaneDispatch;
+use App\Models\LaneRequest;
 use App\Models\Staff;
 use App\Models\Task;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
-use App\Models\TimetableLaneDispatch;
 use Illuminate\Support\Collection;
 
 readonly class MyShiftViewDataDTO
 {
     /**
      * @param  Collection<int, MyShiftTimetableOptionDTO>  $timetableOptions
-     * @param  Collection<int, TimetableLane>  $affiliatedLanes
-     * @param  Collection<int, TimetableLaneDispatch>  $activeDispatches
+     * @param  Collection<int, EditionLane>  $affiliatedLanes
+     * @param  Collection<int, LaneDispatch>  $activeDispatches
      * @param  Collection<int, Task>  $tasks
      * @param  Collection<string, Collection<int, Task>>  $groupedTasks
      * @param  Collection<int, MyShiftLaneFilterOptionDTO>  $laneFilters
-     * @param  Collection<int, TimetableLane>  $ledLanes
-     * @param  array<int, Collection<int, Task>>  $tasksByTimetableLaneId
+     * @param  Collection<int, EditionLane>  $ledLanes
+     * @param  array<string, Collection<int, Task>>  $tasksByEditionLaneAndDate
+     * @param  array<int, Collection<int, Task>>  $tasksByLaneId
+     * @param  array<int, Collection<int, EditionLane>>  $childEditionLanesByParentLaneId
+     * @param  array<int, EditionLane>  $parentEditionLaneByLaneId
+     * @param  array<int, Collection<int, LaneDispatch>>  $incomingDispatchesByLaneId
+     * @param  array<int, Collection<int, LaneRequest>>  $requestsByLaneId
      */
     public function __construct(
         public Staff $staff,
@@ -40,7 +46,11 @@ readonly class MyShiftViewDataDTO
         public Collection $ledLanes,
         public int $totalTaskCount,
         public int $pendingLeaderRequestCount,
-        public array $tasksByTimetableLaneId = [],
+        public array $tasksByLaneId = [],
+        public array $childEditionLanesByParentLaneId = [],
+        public array $parentEditionLaneByLaneId = [],
+        public array $incomingDispatchesByLaneId = [],
+        public array $requestsByLaneId = [],
     ) {}
 
     /**
@@ -70,7 +80,11 @@ readonly class MyShiftViewDataDTO
             'ledLanes' => $this->ledLanes,
             'totalTaskCount' => $this->totalTaskCount,
             'pendingLeaderRequestCount' => $this->pendingLeaderRequestCount,
-            'tasksByTimetableLaneId' => $this->tasksByTimetableLaneId,
+            'tasksByLaneId' => $this->tasksByLaneId,
+            'childEditionLanesByParentLaneId' => $this->childEditionLanesByParentLaneId,
+            'parentEditionLaneByLaneId' => $this->parentEditionLaneByLaneId,
+            'incomingDispatchesByLaneId' => $this->incomingDispatchesByLaneId,
+            'requestsByLaneId' => $this->requestsByLaneId,
         ];
     }
 }

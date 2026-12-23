@@ -2,40 +2,31 @@
 
 namespace App\Http\Requests;
 
-use App\Models\Timetable;
+use App\Models\EditionLane;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class AttachFixedStaffRequest extends FormRequest
 {
-    /**
-     * 認可判定
-     */
     public function authorize(): bool
     {
-        $timetable = $this->route('timetable');
-
-        return $timetable instanceof Timetable
-            ? ($this->user()?->can('update', $timetable) ?? false)
-            : false;
+        return $this->user()?->can('update', EditionLane::class) ?? false;
     }
 
     /**
-     * バリデーションルール
-     *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
-        $timetable = $this->route('timetable');
-        $timetableId = $timetable instanceof Timetable ? (int) $timetable->id : 0;
+        $editionId = (int) $this->input('festival_edition_id');
 
         return [
-            'timetable_lane_id' => [
+            'festival_edition_id' => ['required', 'integer', 'exists:festival_editions,id'],
+            'edition_lane_id' => [
                 'required',
                 'integer',
-                Rule::exists('timetable_lanes', 'id')->where('timetable_id', $timetableId),
+                Rule::exists('edition_lanes', 'id')->where('festival_edition_id', $editionId),
             ],
             'staff_id' => ['required', 'integer', 'exists:staff,id'],
         ];
@@ -47,7 +38,8 @@ class AttachFixedStaffRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'timetable_lane_id' => '担当班',
+            'festival_edition_id' => '開催回次',
+            'edition_lane_id' => '担当班',
             'staff_id' => 'スタッフ',
         ];
     }

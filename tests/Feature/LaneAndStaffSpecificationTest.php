@@ -3,13 +3,14 @@
 namespace Tests\Feature;
 
 use App\Enums\LaneDispatchStatus;
+use App\Models\EditionLane;
+use App\Models\FestivalEdition;
 use App\Models\Lane;
 use App\Models\LaneRequest;
 use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -21,7 +22,11 @@ class LaneAndStaffSpecificationTest extends TestCase
     public function test_lane_leader_and_fixed_staff_persist_without_task_level_assignments(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
-        $timetable = Timetable::factory()->active()->create(['created_by' => $admin->id]);
+        $edition = FestivalEdition::factory()->create();
+        $timetable = Timetable::factory()->active()->create([
+            'festival_edition_id' => $edition->id,
+            'created_by' => $admin->id,
+        ]);
 
         $leader = Staff::factory()->create(['name' => '班長 太郎']);
         $fixedStaff1 = Staff::factory()->create(['name' => '固定 一郎']);
@@ -32,8 +37,8 @@ class LaneAndStaffSpecificationTest extends TestCase
             'color' => 'amber',
             'icon' => '🔺',
         ]);
-        $lane = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        $lane = EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $masterLane->id,
             'lead_staff_id' => null,
         ]);
@@ -47,13 +52,13 @@ class LaneAndStaffSpecificationTest extends TestCase
             'end_at' => "{$dateStr} 09:00:00",
         ]);
 
-        $response = $this->actingAs($admin)->put(route('timetables.lanes.update', [$timetable, $lane]), [
+        $response = $this->actingAs($admin)->put(route('edition-lanes.update', $lane), [
             'lead_staff_id' => $leader->id,
             'fixed_staff_ids' => [$fixedStaff1->id, $fixedStaff2->id],
             'sync_fixed_staff' => '1',
         ]);
 
-        $response->assertRedirect(route('timetables.lanes.index', $timetable));
+        $response->assertRedirect(route('edition-lanes.index', ['festival_edition_id' => $edition->id]));
 
         $lane->refresh();
         $this->assertSame($leader->id, $lane->lead_staff_id);
@@ -66,29 +71,36 @@ class LaneAndStaffSpecificationTest extends TestCase
     public function test_hq_temporary_dispatch_supports_other_lane_without_removing_fixed_membership(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
-        $timetable = Timetable::factory()->active()->create(['created_by' => $admin->id]);
+        $edition = FestivalEdition::factory()->create();
+        $timetable = Timetable::factory()->active()->create([
+            'festival_edition_id' => $edition->id,
+            'created_by' => $admin->id,
+        ]);
+        $dateStr = $timetable->target_date->format('Y-m-d');
 
         $hqLeader = Staff::factory()->create(['name' => '本部班長']);
         $hqMember = Staff::factory()->create(['name' => '本部待機員']);
         $hqMaster = Lane::factory()->headquarters()->create(['name' => '本部']);
-        $hqLane = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        $hqLane = EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $hqMaster->id,
             'lead_staff_id' => $hqLeader->id,
         ]);
         $hqLane->fixedStaff()->attach($hqMember->id);
 
         $targetMaster = Lane::factory()->create(['name' => '巡回']);
-        $targetLane = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $targetMaster->id,
         ]);
 
         $response = $this->actingAs($admin)->postJson(
-            route('timetables.assignments.dispatches.store', $timetable),
+            route('assignments.dispatches.store'),
             [
-                'source_timetable_lane_id' => $hqLane->id,
-                'target_timetable_lane_id' => $targetLane->id,
+                'festival_edition_id' => $edition->id,
+                'target_date' => $dateStr,
+                'source_lane_id' => $hqMaster->id,
+                'target_lane_id' => $targetMaster->id,
                 'staff_ids' => [$hqMember->id],
                 'notes' => '巡回応援',
             ]
@@ -96,10 +108,11 @@ class LaneAndStaffSpecificationTest extends TestCase
 
         $response->assertCreated()->assertJson(['success' => true]);
 
-        $this->assertDatabaseHas('timetable_lane_dispatches', [
-            'timetable_id' => $timetable->id,
-            'source_timetable_lane_id' => $hqLane->id,
-            'target_timetable_lane_id' => $targetLane->id,
+        $this->assertDatabaseHas('lane_dispatches', [
+            'festival_edition_id' => $edition->id,
+            'target_date' => $dateStr,
+            'source_lane_id' => $hqMaster->id,
+            'target_lane_id' => $targetMaster->id,
             'staff_id' => $hqMember->id,
             'status' => LaneDispatchStatus::Dispatched->value,
         ]);
@@ -110,12 +123,17 @@ class LaneAndStaffSpecificationTest extends TestCase
     public function test_lane_leader_can_submit_lane_staffing_and_equipment_requests_and_admin_resolves(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
-        $timetable = Timetable::factory()->active()->create(['created_by' => $admin->id]);
+        $edition = FestivalEdition::factory()->create();
+        $timetable = Timetable::factory()->active()->create([
+            'festival_edition_id' => $edition->id,
+            'created_by' => $admin->id,
+        ]);
+        $dateStr = $timetable->target_date->format('Y-m-d');
         $leader = Staff::factory()->create(['name' => '班長 佐藤', 'is_active' => true]);
 
         $master = Lane::factory()->create(['name' => '給水設備']);
-        $lane = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        $lane = EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $master->id,
             'lead_staff_id' => $leader->id,
         ]);
@@ -123,8 +141,9 @@ class LaneAndStaffSpecificationTest extends TestCase
         // 1. 班長が人員不足のため管理者へ班単位の応援要請を送信
         $staffingResponse = $this->postJson(route('staff.myshift.lane-requests.store', [
             'token' => $leader->access_token,
-            'timetableLane' => $lane->id,
+            'editionLane' => $lane->id,
         ]), [
+            'target_date' => $dateStr,
             'request_type' => 'staffing',
             'requested_count' => 2,
             'reason' => '重機搬入のため2名増員をお願いします',
@@ -132,7 +151,9 @@ class LaneAndStaffSpecificationTest extends TestCase
 
         $staffingResponse->assertOk()->assertJson(['success' => true]);
         $this->assertDatabaseHas('lane_requests', [
-            'timetable_lane_id' => $lane->id,
+            'festival_edition_id' => $edition->id,
+            'lane_id' => $master->id,
+            'target_date' => $dateStr,
             'requested_by_staff_id' => $leader->id,
             'request_type' => 'staffing',
             'requested_count' => 2,
@@ -142,8 +163,9 @@ class LaneAndStaffSpecificationTest extends TestCase
         // 2. 班長が必要機材を申請
         $equipmentResponse = $this->postJson(route('staff.myshift.lane-requests.store', [
             'token' => $leader->access_token,
-            'timetableLane' => $lane->id,
+            'editionLane' => $lane->id,
         ]), [
+            'target_date' => $dateStr,
             'request_type' => 'equipment',
             'requested_count' => 4,
             'equipment_name' => '大型台車',

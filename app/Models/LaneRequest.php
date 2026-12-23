@@ -12,8 +12,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable([
-    'timetable_id',
-    'timetable_lane_id',
+    'festival_edition_id',
+    'lane_id',
+    'target_date',
     'requested_by_staff_id',
     'request_type',
     'requested_count',
@@ -44,31 +45,48 @@ class LaneRequest extends Model
     protected function casts(): array
     {
         return [
+            'festival_edition_id' => 'integer',
+            'lane_id' => 'integer',
+            'target_date' => 'date',
             'requested_count' => 'integer',
             'resolved_at' => 'datetime',
         ];
     }
 
     /**
-     * 親タイムテーブルとのリレーション
+     * target_date のミューテタ（DB保存時に Y-m-d 形式を担保）
      */
-    public function timetable(): BelongsTo
+    public function setTargetDateAttribute(mixed $value): void
     {
-        return $this->belongsTo(Timetable::class);
+        $this->attributes['target_date'] = $value instanceof \DateTimeInterface
+            ? $value->format('Y-m-d')
+            : (is_string($value) ? substr($value, 0, 10) : $value);
     }
 
     /**
-     * 対象日別担当班編成とのリレーション
+     * 対象開催回次とのリレーション
      *
-     * @return BelongsTo<TimetableLane, $this>
+     * @return BelongsTo<FestivalEdition, $this>
      */
-    public function timetableLane(): BelongsTo
+    public function festivalEdition(): BelongsTo
     {
-        return $this->belongsTo(TimetableLane::class, 'timetable_lane_id');
+        return $this->belongsTo(FestivalEdition::class, 'festival_edition_id');
+    }
+
+    /**
+     * 要請元の担当班マスターとのリレーション
+     *
+     * @return BelongsTo<Lane, $this>
+     */
+    public function lane(): BelongsTo
+    {
+        return $this->belongsTo(Lane::class, 'lane_id');
     }
 
     /**
      * 申請した班長スタッフとのリレーション
+     *
+     * @return BelongsTo<Staff, $this>
      */
     public function requestedByStaff(): BelongsTo
     {
@@ -77,6 +95,8 @@ class LaneRequest extends Model
 
     /**
      * 要請・申請を処理した管理者ユーザーとのリレーション
+     *
+     * @return BelongsTo<User, $this>
      */
     public function resolvedByUser(): BelongsTo
     {

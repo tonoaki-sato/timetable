@@ -3,12 +3,13 @@
 namespace Tests\Feature;
 
 use App\Actions\Timetable\DownloadTimetableMatrixPdfAction;
+use App\Models\EditionLane;
+use App\Models\FestivalEdition;
 use App\Models\Lane;
 use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
 use App\Models\User;
 use App\Services\PdfService;
 use Dompdf\Adapter\CPDF;
@@ -58,12 +59,6 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         ]);
 
         $master = Lane::factory()->create(['name' => '衛生']);
-        $lane = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
-            'lane_id' => $master->id,
-            'display_order' => 10,
-        ]);
-
         $group = TaskGroup::factory()->create(['lane_id' => $master->id]);
         Task::factory()->create([
             'task_group_id' => $group->id,
@@ -82,7 +77,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
     }
 
     /**
-     * 画面で選択された表示班（lane_ids）のみがPDF内に出力され、除外された班は出力されないこと
+     * 画面で選択された表示班（lane_ids）および show_all_lanes がPDF内に出力反映されること
      */
     public function test_matrix_pdf_respects_lane_ids_filter(): void
     {
@@ -93,31 +88,14 @@ class TimetableMatrixPdfDownloadTest extends TestCase
             'target_date' => '2026-10-11',
         ]);
 
-        $masterA = Lane::factory()->create(['name' => '衛生']);
-        $laneA = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
-            'lane_id' => $masterA->id,
-            'display_order' => 10,
-        ]);
+        $masterA = Lane::factory()->create(['name' => '衛生', 'display_order' => 10]);
+        $masterB = Lane::factory()->create(['name' => 'カラーコーン', 'display_order' => 20]);
+        Lane::factory()->create(['name' => '除外班テスト', 'display_order' => 30]);
 
-        $masterB = Lane::factory()->create(['name' => 'カラーコーン']);
-        $laneB = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
-            'lane_id' => $masterB->id,
-            'display_order' => 20,
-        ]);
-
-        $masterC = Lane::factory()->create(['name' => '除外班テスト']);
-        $laneC = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
-            'lane_id' => $masterC->id,
-            'display_order' => 30,
-        ]);
-
-        // laneA, laneB のみを指定してプレビュー確認
         $response = $this->get(route('timetables.print-matrix', [
             'timetable' => $timetable,
-            'lane_ids' => "{$laneA->id},{$laneB->id}",
+            'lane_ids' => "{$masterA->id},{$masterB->id}",
+            'show_all_lanes' => '1',
             'preview' => 1,
         ]));
 
@@ -176,7 +154,9 @@ class TimetableMatrixPdfDownloadTest extends TestCase
     {
         $this->actingAs($this->operator);
 
+        $edition = FestivalEdition::factory()->create();
         $timetable = Timetable::factory()->create([
+            'festival_edition_id' => $edition->id,
             'name' => '宿場まつり 1日目',
             'target_date' => '2026-10-11',
             'start_time' => '07:00:00',
@@ -184,15 +164,13 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         ]);
 
         $leadStaff = Staff::factory()->create(['name' => '有江 喜一郎']);
-        $master = Lane::factory()->create(['name' => '衛生']);
-        $lane = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        $master = Lane::factory()->create(['name' => '衛生', 'display_order' => 10]);
+        EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $master->id,
             'lead_staff_id' => $leadStaff->id,
-            'display_order' => 10,
         ]);
 
-        // 7:30〜9:00 のタスク (3スロット分: 07:30開始, 08:00継続, 08:30継続)
         $group = TaskGroup::factory()->create(['lane_id' => $master->id, 'name' => '衛生']);
         Task::factory()->create([
             'task_group_id' => $group->id,
@@ -219,13 +197,15 @@ class TimetableMatrixPdfDownloadTest extends TestCase
     }
 
     /**
-     * Web画面準拠の新PDFデザイン要素（充足バッジ、スタッフ名バッジ、場所ピン、ヘッダー班長名）が正しく描画されること
+     * Web画面準拠の新PDFデザイン要素（場所ピン、ヘッダー班長名等）が正しく描画されること
      */
     public function test_matrix_pdf_renders_web_design_elements_correctly(): void
     {
         $this->actingAs($this->operator);
 
+        $edition = FestivalEdition::factory()->create();
         $timetable = Timetable::factory()->create([
+            'festival_edition_id' => $edition->id,
             'name' => '宿場まつり 1日目',
             'target_date' => '2026-10-11',
             'start_time' => '07:00:00',
@@ -236,12 +216,12 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         $master = Lane::factory()->create([
             'name' => 'カラーコーン',
             'icon' => '▲',
+            'display_order' => 10,
         ]);
-        $lane = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $master->id,
             'lead_staff_id' => $leadStaff->id,
-            'display_order' => 10,
         ]);
 
         $group = TaskGroup::factory()->create(['lane_id' => $master->id, 'name' => 'カラーコーン']);
@@ -259,20 +239,14 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         ]));
 
         $response->assertStatus(200);
-
-        // ヘッダー要素
         $response->assertSee('カラーコーン');
         $response->assertSee('Joukoさん');
         $response->assertSee('▲');
-
-        // タスク情報
         $response->assertSee('全体ミーティング');
         $response->assertDontSee('【1名以上】');
         $response->assertSee('本陣');
         $response->assertDontSee('status-badge-satisfied', false);
         $response->assertDontSee('staff-pill', false);
-
-        // デザイン用クラス
         $response->assertSee('matrix-wrapper', false);
         $response->assertSee('th-control', false);
         $response->assertSee('th-lane', false);
@@ -290,7 +264,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
             'name' => '保土ケ谷宿場まつり 1日目',
             'target_date' => '2026-10-11',
             'start_time' => '07:00:00',
-            'end_time' => '09:00:00', // 5スロット (07:00, 07:30, 08:00, 08:30, 09:00)
+            'end_time' => '09:00:00',
         ]);
 
         $response = $this->get(route('timetables.print-matrix', [
@@ -299,15 +273,11 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         ]));
 
         $response->assertStatus(200);
-
-        // 余白・改ページ・固定ヘッダーCSS設定
         $response->assertSee('margin: 18mm 12mm 10mm 12mm;', false);
         $response->assertSee('position: fixed;', false);
         $response->assertSee('top: -13mm;', false);
         $response->assertSee('page-break-inside: avoid;', false);
         $response->assertSee('display: table-header-group;', false);
-
-        // 日付列が削除されていること
         $response->assertDontSee('.col-date', false);
         $response->assertDontSee('.cell-date', false);
         $response->assertDontSee('<th class="col-date th-control">日付</th>', false);
@@ -315,8 +285,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
     }
 
     /**
-     * 進行表PDFの管理系列列（時間・道路・まつり）の幅がギリギリまで狭小化され、
-     * white-space: nowrap が適用されていること（DomPDFのtable-layout: fixedで均等割付されないパーセント指定）
+     * 進行表PDFの管理系列列（時間・道路・まつり）の幅が狭小化され、white-space: nowrap が適用されていること
      */
     public function test_matrix_pdf_narrows_control_column_widths(): void
     {
@@ -335,27 +304,18 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         ]));
 
         $response->assertStatus(200);
-
-        // 日付列は存在しない
         $response->assertDontSee('.col-date', false);
-
-        // 狭小化された各列幅の検証（パーセント指定: 5.0%, 5.5%, 5.0%）
         $response->assertSee('.col-time {', false);
         $response->assertSee('width: 5.0%;', false);
-
         $response->assertSee('.col-road {', false);
         $response->assertSee('width: 5.5%;', false);
-
         $response->assertSee('.col-festival {', false);
         $response->assertSee('width: 5.0%;', false);
-
-        // 折り返し防止の検証
         $response->assertSee('white-space: nowrap;', false);
     }
 
     /**
-     * 進行表画面（/timetable）のヘッダーが共通 x-page-header であり、タイトルが「{タイムテーブル名} 進行表」、
-     * バッジが運行日のみ、説明文が「進行表」、パンくずが「運行情報一覧」となっていること
+     * 進行表画面（/timetable）のヘッダーが共通 x-page-header であること
      */
     public function test_matrix_page_has_unified_page_header_and_breadcrumb(): void
     {
@@ -371,32 +331,19 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         $response = $this->get(route('timetable.index', ['timetable_id' => $timetable->id]));
 
         $response->assertStatus(200);
-
-        // タイトル
         $response->assertSee('宿場まつり 1日目 進行表');
-
-        // パンくずリスト
         $response->assertSee('運行情報一覧');
         $response->assertDontSee('運行情報管理');
-
-        // バッジ: 運行日のみ
         $response->assertSee('2026年10月11日');
-
-        // 説明文: 「当日タイムテーブル」を含まず「進行表」と表記
         $response->assertSee('「宿場まつり 1日目」の進行表および担当班タスク配置です。');
         $response->assertDontSee('当日タイムテーブル（進行表）のリアルタイム進行状況');
-
-        // ボタン
         $response->assertSee('進行表PDF');
         $response->assertSee('btn-download-matrix-pdf', false);
-
-        // 既存の黒背景ヘッダー（旧ヘッダー枠）が存在しないこと
         $response->assertDontSee('border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5', false);
     }
 
     /**
-     * 実際のDomPDFレンダリングにおいて、ルートフレームのページ余白（18mm 12mm 10mm 12mm）が保持され、
-     * 管理系列列が全列均等割付けにならず狭小化されること
+     * 実際のDomPDFレンダリングにおいてルートフレームのページ余白が保持されること
      */
     public function test_matrix_pdf_dompdf_renders_with_page_margins_and_narrow_control_columns(): void
     {
@@ -425,7 +372,6 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         $dompdf->loadHtml($html);
         $dompdf->render();
 
-        // ルート要素のマージンが 0 0 0 0 に上書きされず、18mm 12mm 10mm 12mm (約51.0pt 34.0pt 28.3pt 34.0pt) が保持されていること
         $rootMargin = $dompdf->getTree()->get_root()->get_style()->margin;
         $this->assertNotSame('0 0 0 0', $rootMargin);
         $this->assertStringContainsString('34.01', $rootMargin);
@@ -434,7 +380,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
 
     /**
      * 複数ページに渡る進行表PDF出力において、全ページに同一ヘッダーが表示され、
-     * 2ページ目の最右端列（キッズ村等）の枠線が欠落せず描画されること
+     * 2ページ目の最右端列の枠線が欠落せず描画されること
      */
     public function test_matrix_pdf_renders_fixed_header_on_all_pages_and_prevents_rightmost_border_disappearance(): void
     {
@@ -450,16 +396,13 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         $lanes = [];
         $names = ['カラーコーン', '給水設備', '衛生', '巡回', 'キッズ村'];
         foreach ($names as $idx => $name) {
-            $master = Lane::factory()->create(['name' => $name]);
-            $lanes[] = TimetableLane::factory()->create([
-                'timetable_id' => $timetable->id,
-                'lane_id' => $master->id,
+            $lanes[] = Lane::factory()->create([
+                'name' => $name,
                 'display_order' => ($idx + 1) * 10,
             ]);
         }
 
-        // 11:00〜17:00（複数ページをまたぐ長時間タスク）
-        $waterGroup = TaskGroup::factory()->create(['lane_id' => $lanes[1]->lane_id]);
+        $waterGroup = TaskGroup::factory()->create(['lane_id' => $lanes[1]->id]);
         Task::factory()->create([
             'task_group_id' => $waterGroup->id,
             'title' => '定期巡回',
@@ -469,7 +412,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
 
         $action = app(DownloadTimetableMatrixPdfAction::class);
         $laneIds = collect($lanes)->pluck('id')->all();
-        $viewData = $action->buildViewData($timetable, $laneIds);
+        $viewData = $action->buildViewData($timetable, $laneIds, 'grouped', true);
         $viewData['japaneseFontPath'] = app(PdfService::class)->getJapaneseFontPath();
 
         $html = view('pdf.timetable_matrix', $viewData)->render();
@@ -490,7 +433,6 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         $pageCount = $canvas->get_page_count();
         $this->assertGreaterThanOrEqual(2, $pageCount);
 
-        // CPDFオブジェクトを解析し、全ページにタイトルヘッダーが出現し、2ページ目の最右端列の枠線が存在することを検証
         $cpdf = $canvas->get_cpdf();
         $needle = mb_convert_encoding('進行表', 'UTF-16BE', 'UTF-8');
 
@@ -498,10 +440,8 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         foreach ($cpdf->objects as $obj) {
             if (isset($obj['t']) && $obj['t'] === 'contents') {
                 $c = $obj['c'];
-                // 各ページにヘッダー（進行表）が存在すること
                 $this->assertStringContainsString($needle, $c, "Page {$pageIndex} must contain the header title");
 
-                // 各ページの行（時間スロット）数と最右端列（キッズ村）の垂直線が欠落せず描画されていること
                 preg_match_all('/\((\d{2}:\d{2})\)/', $c, $timeMatches);
                 preg_match_all('/([0-9\.]+)\s+([0-9\.]+)\s+m\s+([0-9\.]+)\s+([0-9\.]+)\s+l\s+S/', $c, $matches, PREG_SET_ORDER);
                 $rightmostLines = 0;
@@ -515,7 +455,6 @@ class TimetableMatrixPdfDownloadTest extends TestCase
                 $this->assertGreaterThan(0, $timeCount, "Page {$pageIndex} must contain time slots");
                 $this->assertGreaterThanOrEqual($timeCount, $rightmostLines, "Page {$pageIndex} rightmost border lines must be fully drawn for all rows");
 
-                // 各ページのテーブルヘッダー上部罫線（水平線）が描画されていること
                 $topHlines = 0;
                 foreach ($matches as $m) {
                     if (abs(floatval($m[2]) - floatval($m[4])) < 0.1 && floatval($m[2]) > 530) {
@@ -530,8 +469,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
     }
 
     /**
-     * 同一班で時間帯の全部または一部が重なる並行タスクがある場合、進行表PDFで内部横並びテーブルとして両方描画され、
-     * PDF生成自体もエラーなく完了すること
+     * 同一班で時間帯の全部または一部が重なる並行タスクがある場合、進行表PDFで内部横並びテーブルとして両方描画されること
      */
     public function test_matrix_pdf_renders_overlapping_parallel_tasks_side_by_side(): void
     {
@@ -544,14 +482,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
             'end_time' => '11:00:00',
         ]);
 
-        $master = Lane::factory()->create(['name' => 'カラーコーン']);
-        $lane = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
-            'lane_id' => $master->id,
-            'display_order' => 10,
-        ]);
-
-        // 一部重複する並行タスク（09:00〜10:00 と 09:30〜10:30）
+        $master = Lane::factory()->create(['name' => 'カラーコーン', 'display_order' => 10]);
         $group = TaskGroup::factory()->create(['lane_id' => $master->id]);
         Task::factory()->create([
             'task_group_id' => $group->id,
@@ -566,7 +497,6 @@ class TimetableMatrixPdfDownloadTest extends TestCase
             'end_at' => '2026-10-17 10:30:00',
         ]);
 
-        // プレビューHTML上で横並びテーブルおよび各タスク情報が出力されていること
         $previewResponse = $this->get(route('timetables.print-matrix', [
             'timetable' => $timetable,
             'preview' => 1,
@@ -581,7 +511,6 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         $previewResponse->assertSee('09:30〜10:30');
         $previewResponse->assertSee('cell-task-continue', false);
 
-        // 実際のPDFダウンロードも正常に出力されること
         $pdfResponse = $this->get(route('timetables.print-matrix', $timetable));
         $pdfResponse->assertStatus(200);
         $pdfResponse->assertHeader('Content-Type', 'application/pdf');
@@ -595,7 +524,9 @@ class TimetableMatrixPdfDownloadTest extends TestCase
     {
         $this->actingAs($this->operator);
 
+        $edition = FestivalEdition::factory()->create();
         $timetable = Timetable::factory()->create([
+            'festival_edition_id' => $edition->id,
             'name' => '2段ヘッダーPDFテスト',
             'target_date' => '2026-10-17',
             'start_time' => '08:00:00',
@@ -603,27 +534,14 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         ]);
 
         $hqMaster = Lane::factory()->fullDay()->create(['name' => '本部', 'icon' => '🏛️', 'display_order' => 10]);
-        $honjinMaster = Lane::factory()->fullDay()->create(['name' => '本陣', 'icon' => '🏛️', 'display_order' => 20]);
-        $chochinMaster = Lane::factory()->timeSlot()->create(['name' => 'ちょうちん', 'icon' => '🏮', 'display_order' => 30]);
+        $honjinMaster = Lane::factory()->fullDay()->create(['name' => '本陣', 'icon' => '🏛️', 'display_order' => 20, 'parent_lane_id' => $hqMaster->id]);
+        $chochinMaster = Lane::factory()->timeSlot()->create(['name' => 'ちょうちん', 'icon' => '🏮', 'display_order' => 30, 'parent_lane_id' => $hqMaster->id]);
 
         $hqLead = Staff::factory()->create(['name' => '山田 太郎']);
-        $hqTl = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $hqMaster->id,
             'lead_staff_id' => $hqLead->id,
-            'display_order' => 10,
-        ]);
-        $honjinTl = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
-            'lane_id' => $honjinMaster->id,
-            'parent_timetable_lane_id' => $hqTl->id,
-            'display_order' => 20,
-        ]);
-        $chochinTl = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
-            'lane_id' => $chochinMaster->id,
-            'parent_timetable_lane_id' => $hqTl->id,
-            'display_order' => 30,
         ]);
 
         $honjinGroup = TaskGroup::factory()->create(['lane_id' => $honjinMaster->id]);
@@ -643,7 +561,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
             'is_at_least' => true,
         ]);
 
-        // 1. groupedプレビュー: 2段ヘッダー＋集約列＋元役割バッジ【ちょうちん】＋目安人数(3名以上)が出力されること
+        // 1. groupedプレビュー
         $groupedPreview = $this->get(route('timetables.print-matrix', [
             'timetable' => $timetable,
             'time_slot_mode' => 'grouped',
@@ -655,7 +573,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         $groupedPreview->assertSee('【ちょうちん】');
         $groupedPreview->assertSee('(3名以上)');
 
-        // 2. expandedプレビュー: 個別列へ展開されること
+        // 2. expandedプレビュー
         $expandedPreview = $this->get(route('timetables.print-matrix', [
             'timetable' => $timetable,
             'time_slot_mode' => 'expanded',

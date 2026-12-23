@@ -8,6 +8,7 @@ use App\Http\Requests\StoreTimetableRequest;
 use App\Http\Requests\UpdateTimetableRequest;
 use App\Models\Timetable;
 use App\Repositories\Contracts\FestivalEditionRepositoryInterface;
+use App\Services\EditionLaneService;
 use App\Services\TimetableOverviewService;
 use App\Services\TimetableService;
 use App\Services\WorkspaceContextService;
@@ -23,6 +24,7 @@ class TimetableController extends Controller
         protected CloneTimetableAction $cloneTimetableAction,
         protected FestivalEditionRepositoryInterface $editionRepository,
         protected WorkspaceContextService $workspaceContextService,
+        protected EditionLaneService $editionLaneService,
     ) {}
 
     /**
@@ -59,7 +61,7 @@ class TimetableController extends Controller
             return redirect()->route('timetables.show', $timetable)
                 ->with(
                     'success',
-                    "過去の運行情報をもとに「{$timetable->name}」を作成しました（担当班 {$counts['lanes']}件 / タスク {$counts['tasks']}件を引き継ぎ）。"
+                    "過去の運行情報をもとに「{$timetable->name}」を作成しました（タスク {$counts['tasks']}件を引き継ぎ）。"
                 );
         }
 
@@ -68,11 +70,9 @@ class TimetableController extends Controller
             $request->user()
         );
 
-        $redirectUrl = $request->input('redirect_to') === 'lanes'
-            ? route('timetables.lanes.index', $timetable)
-            : ($request->input('redirect_to') === 'show'
-                ? route('timetables.show', $timetable)
-                : route('timetables.index'));
+        $redirectUrl = $request->input('redirect_to') === 'show'
+            ? route('timetables.show', $timetable)
+            : route('timetables.index');
 
         return redirect($redirectUrl)
             ->with('success', "タイムテーブル「{$timetable->name}」を登録しました。");
@@ -87,10 +87,14 @@ class TimetableController extends Controller
 
         $detailedTimetable = $this->timetableService->getTimetableDetails($timetable->id) ?? $timetable;
         $overview = $this->timetableOverviewService->getOverview($detailedTimetable);
+        $editionLanes = $detailedTimetable->festivalEdition !== null
+            ? $this->editionLaneService->getEditionLanesForEdition($detailedTimetable->festivalEdition)
+            : collect();
 
         return view('timetables.show', [
             'timetable' => $detailedTimetable,
             'overview' => $overview,
+            'editionLanes' => $editionLanes,
             'editions' => $this->editionRepository->getAllWithCounts(),
             'defaultEditionId' => $this->workspaceContextService->getSelectedEdition($request)?->id,
         ]);

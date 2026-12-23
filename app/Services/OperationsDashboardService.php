@@ -3,26 +3,27 @@
 namespace App\Services;
 
 use App\DTOs\OperationsDashboardDTO;
+use App\Models\EditionLane;
 use App\Models\GozaIncident;
 use App\Models\Task;
 use App\Models\Timetable;
+use App\Repositories\Contracts\LaneDispatchRepositoryInterface;
 use App\Repositories\Contracts\LaneRequestRepositoryInterface;
 use App\Repositories\Contracts\TaskRepositoryInterface;
-use App\Repositories\Contracts\TimetableLaneDispatchRepositoryInterface;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 
 class OperationsDashboardService
 {
-    protected TimetableLaneDispatchRepositoryInterface $dispatchRepository;
+    protected LaneDispatchRepositoryInterface $dispatchRepository;
 
     public function __construct(
         protected TaskRepositoryInterface $taskRepository,
         protected LaneRequestRepositoryInterface $laneRequestRepository,
         protected GozaCheckinService $gozaCheckinService,
-        ?TimetableLaneDispatchRepositoryInterface $dispatchRepository = null,
+        ?LaneDispatchRepositoryInterface $dispatchRepository = null,
     ) {
-        $this->dispatchRepository = $dispatchRepository ?? app(TimetableLaneDispatchRepositoryInterface::class);
+        $this->dispatchRepository = $dispatchRepository ?? app(LaneDispatchRepositoryInterface::class);
     }
 
     /**
@@ -93,24 +94,27 @@ class OperationsDashboardService
             return $task->start_at->gt($refNow) && $task->start_at->lte($plus60);
         })->take(6)->values();
 
-        // 班単位の配置ユニーク人数（班長・主担当 ＋ 固定メンバー）および本部待機・応援状況を算出
-        $lanes = $timetable->timetableLanes()
-            ->with(['fixedStaff:id', 'lane:id,is_headquarters'])
-            ->get(['id', 'lane_id', 'lead_staff_id']);
+        // 開催回次単位の配置ユニーク人数（班長・主担当 ＋ 固定メンバー）および当日応援状況を算出
+        $lanes = $timetable->festival_edition_id !== null
+            ? EditionLane::query()
+                ->where('festival_edition_id', $timetable->festival_edition_id)
+                ->with(['fixedStaff:id', 'lane:id,is_headquarters'])
+                ->get(['id', 'lane_id', 'lead_staff_id'])
+            : new Collection;
 
         $assignedStaffIds = collect();
         $hqMemberIds = collect();
-        foreach ($lanes as $tl) {
+        foreach ($lanes as $el) {
             $laneStaffIds = [];
-            if ($tl->lead_staff_id !== null) {
-                $laneStaffIds[] = (int) $tl->lead_staff_id;
+            if ($el->lead_staff_id !== null) {
+                $laneStaffIds[] = (int) $el->lead_staff_id;
             }
-            foreach ($tl->fixedStaff as $fs) {
+            foreach ($el->fixedStaff as $fs) {
                 $laneStaffIds[] = (int) $fs->id;
             }
             foreach ($laneStaffIds as $staffId) {
                 $assignedStaffIds->push($staffId);
-                if ($tl->isHeadquarters()) {
+                if ($el->isHeadquarters()) {
                     $hqMemberIds->push($staffId);
                 }
             }
@@ -119,15 +123,20 @@ class OperationsDashboardService
         $hqMemberIds = $hqMemberIds->unique()->values();
 
         $assignedStaffCount = $assignedStaffIds->count();
-        $activeDispatchedStaffIds = $this->dispatchRepository->getActiveDispatchedStaffIds($timetable->id);
-        $activeDispatchesCount = $this->dispatchRepository->countActiveForTimetable($timetable->id);
+        $activeDispatchedStaffIds = $timetable->target_date !== null
+            ? $this->dispatchRepository->getActiveDispatchedStaffIdsForDate($timetable->target_date)
+            : [];
+        $activeDispatchesCount = $timetable->target_date !== null
+            ? $this->dispatchRepository->countActiveForDate($timetable->target_date)
+            : 0;
         $hqStandbyCount = $hqMemberIds
             ->reject(fn (int $staffId): bool => in_array($staffId, $activeDispatchedStaffIds, true))
             ->count();
 
-        // 当該運行日に紐づく未完了現場要請
-        $laneIds = $lanes->pluck('id')->map(fn ($id): int => (int) $id)->all();
-        $pendingLaneRequests = $this->laneRequestRepository->getPendingForLanes($laneIds, 8);
+        // 当該実施日に紐づく未完了現場要請
+        $pendingLaneRequests = $timetable->target_date !== null
+            ? $this->laneRequestRepository->getPendingForDate($timetable->target_date, 8)
+            : new Collection;
 
         // ござ市 当日受付・インシデント速報（開催回次データから当該開催日分を抽出）
         $gozaReceptionSummary = [

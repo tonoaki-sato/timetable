@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\BoothFacilityMasterController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EditionLaneController;
 use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\EquipmentCsvController;
 use App\Http\Controllers\EquipmentRequirementController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\GozaReportController;
 use App\Http\Controllers\GozaRosterController;
 use App\Http\Controllers\GozaSettlementController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LaneAssignmentWorkspaceController;
 use App\Http\Controllers\LaneController;
 use App\Http\Controllers\LanePrintController;
 use App\Http\Controllers\LaneRequestController;
@@ -46,9 +48,7 @@ use App\Http\Controllers\StaffPrintController;
 use App\Http\Controllers\StaffShiftController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TaskGroupController;
-use App\Http\Controllers\TimetableAssignmentWorkspaceController;
 use App\Http\Controllers\TimetableController;
-use App\Http\Controllers\TimetableLaneController;
 use App\Http\Controllers\TimetableMatrixController;
 use App\Http\Controllers\TimetablePrintController;
 use App\Http\Controllers\UserController;
@@ -76,8 +76,8 @@ Route::get('/join/completed', [StaffJoinController::class, 'completed'])->name('
 Route::middleware('throttle:60,1')->group(function () {
     Route::get('/my/shift/{token}', [StaffShiftController::class, 'show'])->name('staff.myshift');
     Route::get('/my/shift/{token}/ics', [StaffShiftController::class, 'exportIcs'])->name('staff.myshift.ics');
-    Route::get('/my/shift/{token}/timetable-lanes/{timetableLane}/roll-call-pdf', [StaffShiftController::class, 'downloadRollCallPdf'])->name('staff.myshift.roll-call-pdf');
-    Route::post('/my/shift/{token}/timetable-lanes/{timetableLane}/requests', [StaffShiftController::class, 'storeLaneRequest'])->name('staff.myshift.lane-requests.store');
+    Route::get('/my/shift/{token}/edition-lanes/{editionLane}/roll-call-pdf', [StaffShiftController::class, 'downloadRollCallPdf'])->name('staff.myshift.roll-call-pdf');
+    Route::post('/my/shift/{token}/edition-lanes/{editionLane}/requests', [StaffShiftController::class, 'storeLaneRequest'])->name('staff.myshift.lane-requests.store');
 });
 
 // 5. 認証ルート (未ログイン時のみアクセス可)
@@ -132,16 +132,7 @@ Route::middleware('auth')->group(function () {
     Route::put('features/{featureKey}', [FeatureSettingController::class, 'update'])->name('feature-settings.update');
     Route::patch('features/{featureKey}/toggle', [FeatureSettingController::class, 'toggle'])->name('feature-settings.toggle');
 
-    // タイムテーブル基本運行日リソースルート & 帳票印刷 & 班別配置・応援派遣
-    Route::get('/assignments', [TimetableAssignmentWorkspaceController::class, 'redirect'])->name('assignments.index');
-    Route::get('timetables/{timetable}/assignments', [TimetableAssignmentWorkspaceController::class, 'index'])->name('timetables.assignments');
-    Route::post('timetables/{timetable}/assignments/fixed-staff', [TimetableAssignmentWorkspaceController::class, 'attachFixedStaff'])->name('timetables.assignments.fixed-staff.store');
-    Route::delete('timetables/{timetable}/assignments/fixed-staff/{timetableLane}/{staff}', [TimetableAssignmentWorkspaceController::class, 'detachFixedStaff'])->name('timetables.assignments.fixed-staff.destroy');
-    Route::post('timetables/{timetable}/assignments/dispatches', [TimetableAssignmentWorkspaceController::class, 'storeDispatch'])->name('timetables.assignments.dispatches.store');
-    Route::patch('timetables/{timetable}/assignments/dispatches/{dispatch}/return', [TimetableAssignmentWorkspaceController::class, 'returnDispatch'])->name('timetables.assignments.dispatches.return');
-    Route::get('timetables/{timetable}/print-assignments', [TimetablePrintController::class, 'printAssignments'])->name('timetables.print-assignments');
-    Route::get('timetables/{timetable}/print-roll-call', [TimetablePrintController::class, 'printRollCall'])->name('timetables.print-roll-call');
-    Route::get('timetables/{timetable}/lanes/{timetableLane}/print-roll-call', [TimetablePrintController::class, 'printLaneRollCall'])->name('timetables.lanes.print-roll-call');
+    // タイムテーブル基本運行日リソースルート & 進行表PDF
     Route::get('timetables/{timetable}/print-matrix', [TimetablePrintController::class, 'printMatrix'])->name('timetables.print-matrix');
     Route::resource('timetables', TimetableController::class)->except(['create', 'edit']);
 
@@ -149,17 +140,29 @@ Route::middleware('auth')->group(function () {
     Route::post('lanes/reorder', [LaneController::class, 'reorder'])->name('lanes.reorder');
     Route::resource('lanes', LaneController::class)->except(['create', 'show', 'edit']);
 
-    // 運行日別担当班編成管理 (Timetable Lanes)
-    Route::get('/timetable-lanes', [TimetableLaneController::class, 'redirect'])->name('timetable-lanes.index');
-    Route::scopeBindings()->group(function () {
-        Route::get('timetables/{timetable}/lanes', [TimetableLaneController::class, 'index'])->name('timetables.lanes.index');
-        Route::get('timetables/{timetable}/lanes/print', [LanePrintController::class, 'print'])->name('timetables.lanes.print');
-        Route::post('timetables/{timetable}/lanes', [TimetableLaneController::class, 'store'])->name('timetables.lanes.store');
-        Route::post('timetables/{timetable}/lanes/bulk-store', [TimetableLaneController::class, 'bulkStore'])->name('timetables.lanes.bulk-store');
-        Route::post('timetables/{timetable}/lanes/reorder', [TimetableLaneController::class, 'reorder'])->name('timetables.lanes.reorder');
-        Route::put('timetables/{timetable}/lanes/{timetableLane}', [TimetableLaneController::class, 'update'])->name('timetables.lanes.update');
-        Route::delete('timetables/{timetable}/lanes/{timetableLane}', [TimetableLaneController::class, 'destroy'])->name('timetables.lanes.destroy');
+    // 開催回次別 担当班体制管理 (Edition Lanes)
+    Route::prefix('edition-lanes')->name('edition-lanes.')->group(function () {
+        Route::get('/', [EditionLaneController::class, 'index'])->name('index');
+        Route::get('/print', [LanePrintController::class, 'print'])->name('print');
+        Route::post('/', [EditionLaneController::class, 'store'])->name('store');
+        Route::post('/bulk-store', [EditionLaneController::class, 'bulkStore'])->name('bulk-store');
+        Route::post('/copy-from', [EditionLaneController::class, 'copyFrom'])->name('copy-from');
+        Route::put('/{editionLane}', [EditionLaneController::class, 'update'])->name('update');
+        Route::delete('/{editionLane}', [EditionLaneController::class, 'destroy'])->name('destroy');
     });
+
+    // 班別固定配置（開催回次単位）・本部一時応援派遣（実施日単位）
+    Route::prefix('assignments')->name('assignments.')->group(function () {
+        Route::get('/', [LaneAssignmentWorkspaceController::class, 'index'])->name('index');
+        Route::post('/fixed-staff', [LaneAssignmentWorkspaceController::class, 'attachFixedStaff'])->name('fixed-staff.store');
+        Route::delete('/fixed-staff/{editionLane}/{staff}', [LaneAssignmentWorkspaceController::class, 'detachFixedStaff'])->name('fixed-staff.destroy');
+        Route::post('/dispatches', [LaneAssignmentWorkspaceController::class, 'storeDispatch'])->name('dispatches.store');
+        Route::patch('/dispatches/{dispatch}/return', [LaneAssignmentWorkspaceController::class, 'returnDispatch'])->name('dispatches.return');
+        Route::get('/print', [LaneAssignmentWorkspaceController::class, 'printAssignments'])->name('print');
+        Route::get('/roll-call-pdf', [LaneAssignmentWorkspaceController::class, 'printRollCall'])->name('roll-call-pdf');
+        Route::get('/edition-lanes/{editionLane}/roll-call-pdf', [LaneAssignmentWorkspaceController::class, 'printLaneRollCall'])->name('lane-roll-call-pdf');
+    });
+
     Route::patch('lane-requests/{laneRequest}/status', [LaneRequestController::class, 'updateStatus'])->name('lane-requests.update-status');
 
     // タスクグループ＆作業タスクリソースルート（運行日非依存・日時ベース管理）

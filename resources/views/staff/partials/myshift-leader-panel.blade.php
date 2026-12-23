@@ -9,12 +9,13 @@
             <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5" role="tablist" aria-label="担当班切り替え">
                 @foreach($ledLanes as $ledLane)
                     @php
+                        $lId = (int) $ledLane->lane_id;
                         $pendingIdMap = [];
-                        foreach ($ledLane->laneRequests->where('status', 'pending') as $r) {
+                        foreach (($requestsByLaneId[$lId] ?? collect())->where('status', 'pending') as $r) {
                             $pendingIdMap[(int) $r->id] = true;
                         }
-                        foreach ($ledLane->childTimetableLanes as $childLane) {
-                            foreach ($childLane->laneRequests->where('status', 'pending') as $cr) {
+                        foreach ($childEditionLanesByParentLaneId[$lId] ?? [] as $childLane) {
+                            foreach (($requestsByLaneId[(int) $childLane->lane_id] ?? collect())->where('status', 'pending') as $cr) {
                                 $pendingIdMap[(int) $cr->id] = true;
                             }
                         }
@@ -27,9 +28,6 @@
                             class="leaderLaneTabBtn shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer {{ $loop->first ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-sm' : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-amber-500/40' }}">
                         <span>{{ $ledLane->icon ?: '📋' }}</span>
                         <span>{{ $ledLane->name }}</span>
-                        @if($showAllTimetables && $ledLane->timetable)
-                            <span class="text-[10px] opacity-80">({{ $ledLane->timetable->target_date?->format('n/j') }})</span>
-                        @endif
                         @if($lanePendingCount > 0)
                             <span class="px-1.5 py-0.2 rounded-full text-[10px] font-black {{ $loop->first ? 'bg-slate-950 text-amber-300' : 'bg-red-500 text-white' }}">
                                 {{ $lanePendingCount }}
@@ -42,12 +40,15 @@
 
         @foreach($ledLanes as $ledLane)
             @php
-                $canOperateLedLane = (bool) $ledLane->timetable?->canOperateOnMyShift();
-                $parentLane = $ledLane->parentTimetableLane;
-                $childLanes = $ledLane->childTimetableLanes;
-                $pendingChildRequests = $childLanes->flatMap(fn ($c) => $c->laneRequests->where('status', 'pending'))->values();
-                $incomingDispatches = $ledLane->activeIncomingDispatches ?? collect();
-                $ledLaneTasks = $tasksByTimetableLaneId[$ledLane->id] ?? collect();
+                $lId = (int) $ledLane->lane_id;
+                $canOperateLedLane = (bool) $activeTimetable?->canOperateOnMyShift();
+                $targetDateStr = $activeTimetable?->target_date?->toDateString() ?? now()->toDateString();
+                $parentLane = $parentEditionLaneByLaneId[$lId] ?? null;
+                $childLanes = $childEditionLanesByParentLaneId[$lId] ?? collect();
+                $ownRequests = $requestsByLaneId[$lId] ?? collect();
+                $pendingChildRequests = $childLanes->flatMap(fn ($c) => ($requestsByLaneId[(int) $c->lane_id] ?? collect())->where('status', 'pending'))->values();
+                $incomingDispatches = $incomingDispatchesByLaneId[$lId] ?? collect();
+                $ledLaneTasks = $tasksByLaneId[$lId] ?? collect();
             @endphp
             <div data-leader-lane-panel="{{ $ledLane->id }}"
                  class="{{ $loop->first ? '' : 'hidden ' }}p-4 rounded-2xl bg-gradient-to-br from-amber-950/80 via-slate-900 to-slate-900 border border-amber-500/50 shadow-xl space-y-4">
@@ -65,8 +66,8 @@
                         </div>
                         <h2 class="text-sm font-bold text-amber-100 break-words">
                             {{ $ledLane->icon ?: '📋' }} {{ $ledLane->name }}
-                            @if($ledLane->timetable)
-                                <span class="text-xs font-normal text-amber-200/80">（{{ $ledLane->timetable->name }}）</span>
+                            @if($activeTimetable)
+                                <span class="text-xs font-normal text-amber-200/80">（{{ $activeTimetable->name }}）</span>
                             @endif
                         </h2>
                         @if($ledLane->hasParent() && $parentLane)
@@ -91,7 +92,7 @@
                 <div class="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2 text-xs">
                     <div class="flex items-center justify-between gap-2">
                         <div class="font-bold text-amber-200">👥 自班の担当メンバー</div>
-                        <a href="{{ route('staff.myshift.roll-call-pdf', ['token' => $staff->access_token, 'timetableLane' => $ledLane->id], false) }}"
+                        <a href="{{ route('staff.myshift.roll-call-pdf', ['token' => $staff->access_token, 'editionLane' => $ledLane->id], false) }}"
                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 transition shrink-0">
                             <span>📄</span>
                             <span>点呼表PDF</span>
@@ -125,7 +126,7 @@
                         <div class="space-y-2">
                             @foreach($childLanes as $childLane)
                                 @php
-                                    $childTasks = $tasksByTimetableLaneId[$childLane->id] ?? collect();
+                                    $childTasks = $tasksByLaneId[(int) $childLane->lane_id] ?? collect();
                                 @endphp
                                 <div class="p-3 rounded-xl bg-slate-900/95 border border-slate-800 text-xs space-y-1.5">
                                     <div class="flex items-center justify-between gap-2">
@@ -154,7 +155,7 @@
                             @foreach($pendingChildRequests as $childReq)
                                 <div class="flex items-center justify-between gap-2 text-[11px] bg-rose-950/40 px-2.5 py-1.5 rounded-lg border border-rose-800/60">
                                     <span class="text-rose-100">
-                                        [{{ $childReq->timetableLane?->name }}] {{ $childReq->presenter()->typeLabel() }}:
+                                        [{{ $childReq->lane?->name }}] {{ $childReq->presenter()->typeLabel() }}:
                                         {{ $childReq->request_type === 'equipment' ? $childReq->equipment_name . ' × ' . $childReq->requested_count : '応援 +' . $childReq->requested_count . '名' }}
                                         @if($childReq->reason)
                                             <span class="text-rose-200/80">（{{ $childReq->reason }}）</span>
@@ -173,8 +174,8 @@
                     <div class="p-3 rounded-xl bg-slate-950/70 border border-amber-500/30 text-[11px] text-amber-200/90 flex items-start gap-2 leading-relaxed">
                         <span class="shrink-0">👀</span>
                         <span>
-                            @if($ledLane->timetable?->target_date)
-                                {{ $ledLane->timetable->target_date->format('n月j日') }}の運行日当日までは閲覧専用です。本部への人員応援・機材申請は当日から行えます。
+                            @if($activeTimetable?->target_date)
+                                {{ $activeTimetable->target_date->format('n月j日') }}の運行日当日までは閲覧専用です。本部への人員応援・機材申請は当日から行えます。
                             @else
                                 運行日当日までは閲覧専用です。本部への人員応援・機材申請は当日から行えます。
                             @endif
@@ -199,7 +200,7 @@
                                     <div class="flex items-start justify-between gap-2">
                                         <div class="min-w-0">
                                             <div class="font-mono text-amber-300 font-bold text-[11px]">
-                                                {{ $ledLane->timetable?->target_date ? $laneTask->presenter()->timeRangeForDate($ledLane->timetable->target_date) : $laneTask->presenter()->timeRange() }}
+                                                {{ $activeTimetable?->target_date ? $laneTask->presenter()->timeRangeForDate($activeTimetable->target_date) : $laneTask->presenter()->timeRange() }}
                                             </div>
                                             <div class="font-bold text-white break-words mt-0.5">{{ $laneTask->title }}</div>
                                         </div>
@@ -244,13 +245,14 @@
                         </div>
 
                         <!-- 人員応援要請フォーム（班単位） -->
-                        <form action="{{ route('staff.myshift.lane-requests.store', ['token' => $staff->access_token, 'timetableLane' => $ledLane->id], false) }}"
+                        <form action="{{ route('staff.myshift.lane-requests.store', ['token' => $staff->access_token, 'editionLane' => $ledLane->id], false) }}"
                               method="POST"
                               data-async-lane-request
                               data-leader-req-panel="staffing"
                               data-lane-id="{{ $ledLane->id }}"
                               class="p-3.5 rounded-xl bg-slate-900/95 border border-slate-800 space-y-2.5">
                             @csrf
+                            <input type="hidden" name="target_date" value="{{ $targetDateStr }}">
                             <input type="hidden" name="request_type" value="staffing">
                             <div class="text-xs font-bold text-amber-300">🙋 人員不足時の本部への応援要請（班全体）</div>
                             <div class="flex items-center gap-2">
@@ -266,13 +268,14 @@
                         </form>
 
                         <!-- 必要機材の申請フォーム -->
-                        <form action="{{ route('staff.myshift.lane-requests.store', ['token' => $staff->access_token, 'timetableLane' => $ledLane->id], false) }}"
+                        <form action="{{ route('staff.myshift.lane-requests.store', ['token' => $staff->access_token, 'editionLane' => $ledLane->id], false) }}"
                               method="POST"
                               data-async-lane-request
                               data-leader-req-panel="equipment"
                               data-lane-id="{{ $ledLane->id }}"
                               class="hidden p-3.5 rounded-xl bg-slate-900/95 border border-slate-800 space-y-2.5">
                             @csrf
+                            <input type="hidden" name="target_date" value="{{ $targetDateStr }}">
                             <input type="hidden" name="request_type" value="equipment">
                             <div class="text-xs font-bold text-sky-300">🧰 必要機材の申請</div>
                             <input type="text" name="equipment_name" required placeholder="機材名（例: カラーコーン、台車、給水タンク）"
@@ -292,10 +295,10 @@
                 @endif
 
                 <!-- 送信済み要請・申請ステータス -->
-                @if($ledLane->laneRequests->isNotEmpty())
+                @if($ownRequests->isNotEmpty())
                     <div class="pt-2 border-t border-amber-500/30 space-y-1.5">
                         <div class="text-[11px] font-bold text-slate-300">📨 管理者への要請・申請状況</div>
-                        @foreach($ledLane->laneRequests->take(8) as $req)
+                        @foreach($ownRequests->take(8) as $req)
                             <div class="flex items-center justify-between gap-2 text-[11px] bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-800">
                                 <div class="min-w-0">
                                     <span class="font-bold text-amber-300">[{{ $req->presenter()->typeLabel() }}]</span>

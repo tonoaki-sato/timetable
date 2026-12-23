@@ -2,11 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\EditionLane;
+use App\Models\FestivalEdition;
 use App\Models\Lane;
+use App\Models\LaneDispatch;
 use App\Models\Staff;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
-use App\Models\TimetableLaneDispatch;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
@@ -91,9 +92,9 @@ class SecurityRemediationTest extends TestCase
     }
 
     /**
-     * 別運行日に属する応援派遣レコードの帰任操作は拒否されること (IDOR防御)
+     * 既に帰任済みの応援派遣レコードに対する二重帰任操作は拒否されること
      */
-    public function test_cannot_return_dispatch_belonging_to_different_timetable(): void
+    public function test_cannot_return_already_returned_dispatch(): void
     {
         $operator = User::factory()->create([
             'role' => 'operator',
@@ -101,39 +102,35 @@ class SecurityRemediationTest extends TestCase
         ]);
         $this->actingAs($operator);
 
-        $timetableA = Timetable::factory()->create();
-        $timetableB = Timetable::factory()->create();
-
+        $edition = FestivalEdition::factory()->create();
         $hqMaster = Lane::factory()->headquarters()->create();
         $targetMaster = Lane::factory()->create();
 
-        $hqLaneB = TimetableLane::factory()->create([
-            'timetable_id' => $timetableB->id,
+        EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $hqMaster->id,
         ]);
-        $targetLaneB = TimetableLane::factory()->create([
-            'timetable_id' => $timetableB->id,
+        EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $targetMaster->id,
         ]);
 
         $staff = Staff::factory()->create();
-        $dispatchOfB = TimetableLaneDispatch::create([
-            'timetable_id' => $timetableB->id,
-            'source_timetable_lane_id' => $hqLaneB->id,
-            'target_timetable_lane_id' => $targetLaneB->id,
+        $returnedDispatch = LaneDispatch::create([
+            'festival_edition_id' => $edition->id,
+            'target_date' => '2026-10-18',
+            'source_lane_id' => $hqMaster->id,
+            'target_lane_id' => $targetMaster->id,
             'staff_id' => $staff->id,
-            'status' => 'dispatched',
-            'dispatched_at' => now(),
+            'status' => 'returned',
+            'dispatched_at' => now()->subHour(),
+            'returned_at' => now(),
         ]);
 
-        $response = $this->patchJson(route('timetables.assignments.dispatches.return', [
-            'timetable' => $timetableA->id,
-            'dispatch' => $dispatchOfB->id,
-        ]));
+        $response = $this->patchJson(route('assignments.dispatches.return', $returnedDispatch));
 
         $response->assertStatus(422);
-        $dispatchOfB->refresh();
-        $this->assertSame('dispatched', $dispatchOfB->status);
+        $this->assertSame('returned', $returnedDispatch->fresh()->status);
     }
 
     /**

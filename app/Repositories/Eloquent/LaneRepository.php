@@ -2,8 +2,8 @@
 
 namespace App\Repositories\Eloquent;
 
+use App\Models\FestivalEdition;
 use App\Models\Lane;
-use App\Models\Timetable;
 use App\Repositories\Contracts\LaneRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -11,19 +11,30 @@ use Override;
 
 class LaneRepository implements LaneRepositoryInterface
 {
+    /**
+     * 一覧・モーダル表示用の標準リレーション
+     *
+     * @var array<int|string, mixed>
+     */
+    private const array DETAIL_RELATIONS = [
+        'parentLane',
+        'childLanes',
+        'editionLanes.festivalEdition',
+    ];
+
     #[Override]
-    public function getAllWithCountsAndTimetables(): Collection
+    public function getAllWithDetails(): Collection
     {
         return Lane::query()
             ->with([
-                'timetableLanes' => function ($query): void {
-                    $query->with('timetable')->withCount('childTimetableLanes');
-                },
+                'parentLane',
+                'childLanes',
+                'editionLanes.festivalEdition',
                 'taskGroups' => function ($query): void {
                     $query->withCount('tasks')->ordered();
                 },
             ])
-            ->withCount(['timetableLanes', 'taskGroups', 'tasks'])
+            ->withCount(['childLanes', 'editionLanes', 'taskGroups', 'tasks'])
             ->ordered()
             ->get();
     }
@@ -35,11 +46,39 @@ class LaneRepository implements LaneRepositoryInterface
     }
 
     #[Override]
-    public function getAvailableForTimetable(Timetable $timetable): Collection
+    public function getActiveOrderedWithParent(): Collection
+    {
+        return Lane::active()->with('parentLane')->ordered()->get();
+    }
+
+    #[Override]
+    public function findByIdsWithParent(array $ids): Collection
+    {
+        $cleanIds = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        if ($cleanIds === []) {
+            return new Collection;
+        }
+
+        return Lane::query()
+            ->with('parentLane')
+            ->whereIn('id', $cleanIds)
+            ->ordered()
+            ->get();
+    }
+
+    #[Override]
+    public function getParentCandidates(?int $excludeLaneId = null): Collection
+    {
+        return Lane::parentCandidates($excludeLaneId)->get();
+    }
+
+    #[Override]
+    public function getAvailableForEdition(FestivalEdition $edition): Collection
     {
         return Lane::active()
-            ->whereDoesntHave('timetableLanes', function ($query) use ($timetable): void {
-                $query->where('timetable_id', $timetable->id);
+            ->with('parentLane')
+            ->whereDoesntHave('editionLanes', function ($query) use ($edition): void {
+                $query->where('festival_edition_id', $edition->id);
             })
             ->ordered()
             ->get();
@@ -72,14 +111,7 @@ class LaneRepository implements LaneRepositoryInterface
     {
         $lane = Lane::create($attributes);
 
-        return $lane->fresh([
-            'timetableLanes' => function ($query): void {
-                $query->with('timetable')->withCount('childTimetableLanes');
-            },
-            'taskGroups' => function ($query): void {
-                $query->withCount('tasks')->ordered();
-            },
-        ])?->loadCount(['timetableLanes', 'taskGroups', 'tasks']) ?? $lane;
+        return $this->refreshWithDetails($lane);
     }
 
     #[Override]
@@ -87,14 +119,7 @@ class LaneRepository implements LaneRepositoryInterface
     {
         $lane->update($attributes);
 
-        return $lane->fresh([
-            'timetableLanes' => function ($query): void {
-                $query->with('timetable')->withCount('childTimetableLanes');
-            },
-            'taskGroups' => function ($query): void {
-                $query->withCount('tasks')->ordered();
-            },
-        ])?->loadCount(['timetableLanes', 'taskGroups', 'tasks']) ?? $lane;
+        return $this->refreshWithDetails($lane);
     }
 
     #[Override]
@@ -104,15 +129,15 @@ class LaneRepository implements LaneRepositoryInterface
     }
 
     #[Override]
-    public function countTimetableLanes(Lane $lane): int
+    public function countEditionLanes(Lane $lane): int
     {
-        return $lane->timetableLanes()->count();
+        return $lane->editionLanes()->count();
     }
 
     #[Override]
-    public function hasChildTimetableLanes(Lane $lane): bool
+    public function countChildLanes(Lane $lane): int
     {
-        return $lane->timetableLanes()->whereHas('childTimetableLanes')->exists();
+        return $lane->childLanes()->count();
     }
 
     #[Override]
@@ -136,5 +161,14 @@ class LaneRepository implements LaneRepositoryInterface
                 'display_order' => DB::raw($caseSql),
             ]);
         });
+    }
+
+    private function refreshWithDetails(Lane $lane): Lane
+    {
+        return $lane->fresh(array_merge(self::DETAIL_RELATIONS, [
+            'taskGroups' => function ($query): void {
+                $query->withCount('tasks')->ordered();
+            },
+        ]))?->loadCount(['childLanes', 'editionLanes', 'taskGroups', 'tasks']) ?? $lane;
     }
 }

@@ -3,8 +3,8 @@
 namespace App\View\Components\Dashboard;
 
 use App\DTOs\NextTasksContext;
+use App\Models\EditionLane;
 use App\Models\Task;
-use App\Models\TimetableLane;
 use App\Services\NextTasksService;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
@@ -60,8 +60,8 @@ class NextTasksCard extends Component
     {
         $group = $task->taskGroup;
         $lane = $group?->lane;
-        /** @var TimetableLane|null $tl */
-        $tl = $task->getAttribute('context_timetable_lane');
+        /** @var EditionLane|null $el */
+        $el = $task->getAttribute('context_edition_lane');
 
         if ($lane === null) {
             $gIcon = $group?->presenter()->iconLabel() ?? '📂';
@@ -72,7 +72,7 @@ class NextTasksCard extends Component
 
         $icon = $lane->icon ? "{$lane->icon} " : '';
         $name = $lane->name;
-        $leadName = $tl?->leadStaff?->name;
+        $leadName = $el?->leadStaff?->name;
 
         if ($leadName !== null && $leadName !== '') {
             return "{$icon}{$name} ({$leadName})";

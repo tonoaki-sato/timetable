@@ -70,9 +70,9 @@ class NavigationMenuStructureTest extends TestCase
         $this->assertStringContainsString('当日進行表・帳票', $sidebarHtml);
         $this->assertStringContainsString(route('tasks.index'), $sidebarHtml);
         $this->assertStringContainsString('タスク管理', $sidebarHtml);
-        $this->assertStringContainsString(route('timetables.lanes.index', $this->timetable), $sidebarHtml);
-        $this->assertStringContainsString('担当班編成', $sidebarHtml);
-        $this->assertStringContainsString(route('timetables.assignments', $this->timetable), $sidebarHtml);
+        $this->assertStringContainsString(route('edition-lanes.index'), $sidebarHtml);
+        $this->assertStringContainsString('担当班体制', $sidebarHtml);
+        $this->assertStringContainsString(route('assignments.index'), $sidebarHtml);
         $this->assertStringContainsString('班別配置・応援', $sidebarHtml);
         $this->assertStringContainsString(route('logistics.index'), $sidebarHtml);
         $this->assertStringContainsString('搬入出管理', $sidebarHtml);
@@ -81,7 +81,7 @@ class NavigationMenuStructureTest extends TestCase
         $this->assertStringNotContainsString('/staff/create', $sidebarHtml);
 
         // 班別配置・応援画面へ遷移でき、搬入出管理からタイムライン・逆引きへ遷移できること
-        $assignRes = $this->actingAs($this->admin)->get(route('timetables.assignments', $this->timetable));
+        $assignRes = $this->actingAs($this->admin)->get(route('assignments.index', ['festival_edition_id' => $this->timetable->festival_edition_id]));
         $assignRes->assertOk()->assertSee('班別固定配置・本部応援');
 
         $edition = FestivalEdition::factory()->create();
@@ -169,10 +169,10 @@ class NavigationMenuStructureTest extends TestCase
         $response->assertSee(route('tasks.index'));
         $response->assertSee('タスク管理');
 
-        $response->assertSee(route('timetables.lanes.index', $this->timetable));
-        $response->assertSee('担当班編成');
+        $response->assertSee(route('edition-lanes.index'));
+        $response->assertSee('担当班体制');
 
-        $response->assertSee(route('timetables.assignments', $this->timetable));
+        $response->assertSee(route('assignments.index'));
         $response->assertSee('班別配置・応援');
 
         $response->assertSee(route('logistics.index'));
@@ -241,9 +241,9 @@ class NavigationMenuStructureTest extends TestCase
         $timetableResponse->assertStatus(200);
         $timetableResponse->assertSee('運行日別・現場帳票（PDF印刷）');
         $timetableResponse->assertSee(route('timetables.print-matrix', $this->timetable));
-        $timetableResponse->assertSee(route('timetables.lanes.print', $this->timetable));
+        $timetableResponse->assertSee(route('edition-lanes.print', ['festival_edition_id' => $this->timetable->festival_edition_id]));
         $timetableResponse->assertSee(route('logistics.print'));
-        $timetableResponse->assertSee(route('timetables.print-assignments', $this->timetable));
+        $timetableResponse->assertSee(route('assignments.print', ['festival_edition_id' => $this->timetable->festival_edition_id, 'date' => $this->timetable->target_date->toDateString()]));
         $timetableResponse->assertDontSee('スタッフ別タスク一覧');
     }
 
@@ -276,17 +276,16 @@ class NavigationMenuStructureTest extends TestCase
     {
         $this->actingAs($this->admin);
 
+        $edition = FestivalEdition::factory()->create(['year' => now()->year]);
+        $this->timetable->update(['festival_edition_id' => $edition->id]);
+
         Timetable::factory()->create([
+            'festival_edition_id' => $edition->id,
             'name' => '前夜祭2026',
             'target_date' => now()->addDay()->toDateString(),
             'start_time' => '17:00:00',
             'end_time' => '21:00:00',
         ]);
-
-        $this->get(route('timetable-lanes.index'))
-            ->assertRedirect(route('timetables.lanes.index', $this->timetable));
-        $this->get(route('assignments.index'))
-            ->assertRedirect(route('timetables.assignments', $this->timetable));
 
         $routesToTest = [
             route('dashboard'),
@@ -298,8 +297,8 @@ class NavigationMenuStructureTest extends TestCase
             route('logistics.rentals.index'),
             route('timetables.index'),
             route('lanes.index'),
-            route('timetables.lanes.index', $this->timetable),
-            route('timetables.assignments', $this->timetable),
+            route('edition-lanes.index', ['festival_edition_id' => $this->timetable->festival_edition_id]),
+            route('assignments.index', ['festival_edition_id' => $this->timetable->festival_edition_id]),
             route('calendar.index'),
             route('schedules.index'),
             route('staff.index'),
@@ -307,7 +306,7 @@ class NavigationMenuStructureTest extends TestCase
             route('locations.index'),
             route('site-base-maps.index'),
             route('areas.index'),
-            route('timetables.print-assignments', $this->timetable),
+            route('assignments.print', ['festival_edition_id' => $this->timetable->festival_edition_id]),
             route('site-maps.index'),
             route('goza.roster.index'),
             route('goza.checkin.index', ['festival_edition_id' => $this->timetable->festival_edition_id]),
@@ -337,13 +336,13 @@ class NavigationMenuStructureTest extends TestCase
 
         $response->assertSee(route('staff.index'));
         $response->assertSee(route('tasks.index'));
-        $response->assertDontSee(route('timetable-lanes.index'));
-        $response->assertDontSee(route('assignments.index'));
+        $response->assertSee(route('edition-lanes.index'));
+        $response->assertSee(route('assignments.index'));
         $response->assertSee(route('logistics.index'));
 
         $response->assertSee('当日進行表・帳票');
         $response->assertSee('タスク管理');
-        $response->assertSee('担当班編成');
+        $response->assertSee('担当班体制');
         $response->assertSee('班別配置・応援');
         $response->assertSee('搬入出管理');
 
@@ -360,10 +359,10 @@ class NavigationMenuStructureTest extends TestCase
         $response->assertSee('cursor-not-allowed');
         $response->assertSee('運行日程の登録が必要です');
 
-        $this->get(route('timetable-lanes.index'))->assertRedirect(route('timetables.index'));
+        $this->get(route('edition-lanes.index'))->assertStatus(200);
         $this->get(route('lanes.index'))->assertStatus(200);
         $this->get(route('tasks.index'))->assertStatus(200);
-        $this->get(route('assignments.index'))->assertRedirect(route('timetables.index'));
+        $this->get(route('assignments.index'))->assertStatus(200);
         $this->get(route('logistics.index'))->assertStatus(200);
         $this->get(route('logistics.timeline'))->assertStatus(200);
     }
@@ -388,8 +387,8 @@ class NavigationMenuStructureTest extends TestCase
         $sidebarHtml = $sidebarMatches[0];
 
         $this->assertStringNotContainsString(route('timetable.index', ['timetable_id' => $this->timetable->id]), $sidebarHtml);
-        $this->assertStringNotContainsString(route('timetables.lanes.index', $this->timetable), $sidebarHtml);
-        $this->assertStringNotContainsString(route('timetables.assignments', $this->timetable), $sidebarHtml);
+        $this->assertStringContainsString(route('edition-lanes.index'), $sidebarHtml);
+        $this->assertStringContainsString(route('assignments.index'), $sidebarHtml);
         $this->assertStringContainsString(route('tasks.index'), $sidebarHtml);
         $this->assertStringContainsString('選択中の開催回次に運行日程の登録が必要です', $sidebarHtml);
     }

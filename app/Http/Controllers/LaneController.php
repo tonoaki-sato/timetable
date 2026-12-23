@@ -45,7 +45,18 @@ class LaneController extends Controller
     {
         $this->authorize('create', Lane::class);
 
-        $lane = $this->laneService->createLane($request->validated());
+        try {
+            $lane = $this->laneService->createLane($request->validated());
+        } catch (DomainException $e) {
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage(),
+                ], 422);
+            }
+
+            return back()->withErrors(['parent_lane_id' => $e->getMessage()])->withInput();
+        }
 
         if ($request->wantsJson()) {
             return response()->json([

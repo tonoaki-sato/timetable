@@ -2,9 +2,7 @@
 
 namespace App\Repositories\Eloquent;
 
-use App\Models\LaneRequest;
 use App\Models\Timetable;
-use App\Models\TimetableLaneDispatch;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
 use App\Support\NavigationCache;
 use Carbon\Carbon;
@@ -127,16 +125,7 @@ class TimetableRepository implements TimetableRepositoryInterface
     {
         return Timetable::with([
             'creator',
-            'timetableLanes' => function ($q): void {
-                $q->ordered()->with([
-                    'lane',
-                    'leadStaff',
-                    'fixedStaff',
-                    'parentTimetableLane.lane',
-                    'childTimetableLanes.lane',
-                    'activeIncomingDispatches.staff',
-                ]);
-            },
+            'festivalEdition',
         ])->find($id);
     }
 
@@ -162,19 +151,6 @@ class TimetableRepository implements TimetableRepositoryInterface
     public function delete(Timetable $timetable): bool
     {
         return DB::transaction(function () use ($timetable): bool {
-            // 一時応援派遣履歴を削除
-            TimetableLaneDispatch::where('timetable_id', $timetable->id)->delete();
-
-            // レーンリクエストを削除
-            LaneRequest::where('timetable_id', $timetable->id)->delete();
-
-            // 日別担当班編成の固定スタッフ紐付けおよび編成本体を削除
-            foreach ($timetable->timetableLanes as $timetableLane) {
-                $timetableLane->fixedStaff()->detach();
-                $timetableLane->delete();
-            }
-
-            // タイムテーブル本体を削除
             $deleted = (bool) $timetable->delete();
 
             $cache = app(NavigationCache::class);
@@ -186,52 +162,8 @@ class TimetableRepository implements TimetableRepositoryInterface
     }
 
     #[Override]
-    public function loadForAssignmentsPrint(Timetable $timetable): Timetable
-    {
-        return $timetable->load([
-            'timetableLanes' => function ($query): void {
-                $query->ordered()->with([
-                    'lane',
-                    'leadStaff',
-                    'fixedStaff',
-                    'parentTimetableLane.lane',
-                    'childTimetableLanes.lane',
-                    'activeIncomingDispatches.staff',
-                    'activeIncomingDispatches.sourceTimetableLane.lane',
-                    'activeOutgoingDispatches.staff',
-                    'activeOutgoingDispatches.targetTimetableLane.lane',
-                ]);
-            },
-        ]);
-    }
-
-    #[Override]
-    public function loadForAssignmentWorkspace(Timetable $timetable): Timetable
-    {
-        return $timetable->load([
-            'timetableLanes' => function ($q): void {
-                $q->ordered()->with([
-                    'lane',
-                    'leadStaff',
-                    'fixedStaff',
-                    'parentTimetableLane.lane',
-                    'childTimetableLanes.lane',
-                    'activeIncomingDispatches.staff',
-                    'activeIncomingDispatches.sourceTimetableLane.lane',
-                    'activeIncomingDispatches.laneRequest',
-                    'activeOutgoingDispatches.staff',
-                    'activeOutgoingDispatches.targetTimetableLane.lane',
-                    'activeOutgoingDispatches.laneRequest',
-                ]);
-            },
-        ]);
-    }
-
-    #[Override]
     public function findForClone(int $id): ?Timetable
     {
-        return Timetable::withCount([
-            'timetableLanes',
-        ])->find($id);
+        return Timetable::find($id);
     }
 }

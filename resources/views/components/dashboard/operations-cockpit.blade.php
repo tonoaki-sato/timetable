@@ -65,7 +65,7 @@
         <!-- 1. 当日リアルタイム4大KPIストリップ -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
             <!-- 班別配置・本部応援状況 -->
-            <a href="{{ route('timetables.assignments', $tt) }}" class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3 hover:border-emerald-400 transition flex flex-col justify-between">
+            <a href="{{ route('assignments.index', array_filter(['festival_edition_id' => $tt->festival_edition_id, 'date' => $tt->target_date?->toDateString()])) }}" class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3 hover:border-emerald-400 transition flex flex-col justify-between">
                 <div class="flex items-center justify-between text-[11px] font-bold text-slate-500">
                     <span>👥 班別配置・本部応援</span>
                     <span class="font-mono text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.2 rounded text-[10px]">
@@ -262,7 +262,7 @@
                                 <div class="flex items-start justify-between gap-2">
                                     <div class="min-w-0">
                                         <div class="font-bold text-slate-900 truncate">
-                                            [{{ $req->timetableLane?->name ?? '班' }}] {{ $req->presenter()->typeLabel() }}
+                                            [{{ $req->lane?->name ?? '班' }}] {{ $req->presenter()->typeLabel() }}
                                         </div>
                                         <div class="text-[11px] text-slate-700">
                                             @if($req->request_type === 'equipment')
@@ -281,7 +281,7 @@
                                 @if($req->reason)
                                     <p class="text-[11px] text-slate-600 line-clamp-2">{{ $req->reason }}</p>
                                 @endif
-                                @can('update', $req->timetableLane ?? App\Models\TimetableLane::class)
+                                @can('update', $req)
                                     <div class="flex items-center justify-end space-x-1.5 pt-1 border-t border-slate-200/70">
                                         @if($req->status === 'pending')
                                             <button type="button"
@@ -380,7 +380,7 @@
                             <span>⏱️ 当日進行表マトリクス</span>
                             <span>→</span>
                         </a>
-                        <a href="{{ route('timetables.assignments', ['timetable' => $tt, 'tab' => 'dispatch']) }}"
+                        <a href="{{ route('assignments.index', array_filter(['festival_edition_id' => $tt->festival_edition_id, 'date' => $tt->target_date?->toDateString(), 'tab' => 'dispatch'])) }}"
                             class="flex items-center justify-between p-2 rounded-lg bg-slate-50 hover:bg-indigo-50 border border-slate-200 font-bold text-slate-800 transition">
                             <span>🚐 班別配置・本部応援</span>
                             <span>→</span>

@@ -10,10 +10,11 @@ use App\Models\LogisticsOperation;
 use App\Models\SiteMapPlacement;
 use App\Models\Task;
 use App\Models\Timetable;
+use App\Repositories\Contracts\EditionLaneRepositoryInterface;
+use App\Repositories\Contracts\LaneDispatchRepositoryInterface;
 use App\Repositories\Contracts\LaneRequestRepositoryInterface;
 use App\Repositories\Contracts\LogisticsOperationRepositoryInterface;
 use App\Repositories\Contracts\TaskRepositoryInterface;
-use App\Repositories\Contracts\TimetableLaneDispatchRepositoryInterface;
 use Carbon\Carbon;
 
 class TimetableOverviewService
@@ -22,20 +23,24 @@ class TimetableOverviewService
 
     protected LogisticsOperationRepositoryInterface $logisticsOperationRepository;
 
-    protected TimetableLaneDispatchRepositoryInterface $dispatchRepository;
+    protected LaneDispatchRepositoryInterface $dispatchRepository;
+
+    protected EditionLaneRepositoryInterface $editionLaneRepository;
 
     protected TaskRepositoryInterface $taskRepository;
 
     public function __construct(
         ?LaneRequestRepositoryInterface $laneRequestRepository = null,
         ?LogisticsOperationRepositoryInterface $logisticsOperationRepository = null,
-        ?TimetableLaneDispatchRepositoryInterface $dispatchRepository = null,
+        ?LaneDispatchRepositoryInterface $dispatchRepository = null,
         ?TaskRepositoryInterface $taskRepository = null,
+        ?EditionLaneRepositoryInterface $editionLaneRepository = null,
     ) {
         $this->laneRequestRepository = $laneRequestRepository ?? app(LaneRequestRepositoryInterface::class);
         $this->logisticsOperationRepository = $logisticsOperationRepository ?? app(LogisticsOperationRepositoryInterface::class);
-        $this->dispatchRepository = $dispatchRepository ?? app(TimetableLaneDispatchRepositoryInterface::class);
+        $this->dispatchRepository = $dispatchRepository ?? app(LaneDispatchRepositoryInterface::class);
         $this->taskRepository = $taskRepository ?? app(TaskRepositoryInterface::class);
+        $this->editionLaneRepository = $editionLaneRepository ?? app(EditionLaneRepositoryInterface::class);
     }
 
     /**
@@ -81,12 +86,16 @@ class TimetableOverviewService
         $criticalTasksCollection = $tasks->filter(fn (Task $t): bool => (bool) $t->is_critical)->values();
         $criticalTasksCount = $criticalTasksCollection->count();
 
-        // 3. 担当班編成・一時応援派遣集計
-        $lanes = $timetable->timetableLanes;
+        // 3. 担当班体制（開催回次単位）・当日一時応援派遣集計
+        $lanes = $timetable->festivalEdition !== null
+            ? EditionLaneService::orderIntoTree($this->editionLaneRepository->getForEdition($timetable->festivalEdition))
+            : collect();
         $lanesCount = $lanes->count();
         $leadConfiguredCount = $lanes->filter(fn ($l): bool => $l->lead_staff_id !== null)->count();
         $fixedStaffCount = (int) $lanes->sum(fn ($l): int => $l->relationLoaded('fixedStaff') ? $l->fixedStaff->count() : 0);
-        $activeDispatchesCount = $this->dispatchRepository->countActiveForTimetable($timetable->id);
+        $activeDispatchesCount = $timetable->target_date !== null
+            ? $this->dispatchRepository->countActiveForDate($timetable->target_date)
+            : 0;
 
         // 4. 資材搬入出・物流配備集計（当該開催回次 × 当該運行日の便）
         $logisticsOperations = ($timetable->festival_edition_id !== null && $timetable->target_date !== null)
@@ -127,8 +136,9 @@ class TimetableOverviewService
             }
         }
 
-        $laneIds = $lanes->pluck('id')->filter()->map(fn ($id): int => (int) $id)->all();
-        $pendingLaneRequests = $this->laneRequestRepository->getPendingForLanes($laneIds, 6)->all();
+        $pendingLaneRequests = $timetable->target_date !== null
+            ? $this->laneRequestRepository->getPendingForDate($timetable->target_date, 6)->all()
+            : [];
 
         // 6. 会場配置・図面・ござ市当日実績件数
         $boothFacilityMastersCount = 0;

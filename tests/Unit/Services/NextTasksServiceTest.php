@@ -2,11 +2,12 @@
 
 namespace Tests\Unit\Services;
 
+use App\Models\EditionLane;
+use App\Models\FestivalEdition;
 use App\Models\Lane;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
 use App\Services\NextTasksService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -65,13 +66,15 @@ class NextTasksServiceTest extends TestCase
 
     public function test_extracts_only_future_tasks_sorted_and_calculates_countdown(): void
     {
+        $edition = FestivalEdition::factory()->create(['year' => 2026]);
         $timetable = Timetable::factory()->create([
+            'festival_edition_id' => $edition->id,
             'target_date' => '2026-10-11',
         ]);
 
         $master = Lane::factory()->create();
-        $tLane = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        $eLane = EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $master->id,
         ]);
         $group = TaskGroup::factory()->create(['lane_id' => $master->id]);
@@ -123,7 +126,7 @@ class NextTasksServiceTest extends TestCase
             $task11Normal->id,
             $task12Critical->id,
         ], $context->tasks->pluck('id')->all());
-        $this->assertSame($tLane->id, $context->tasks->first()?->getAttribute('context_timetable_lane')?->id);
+        $this->assertSame($eLane->id, $context->tasks->first()?->getAttribute('context_edition_lane')?->id);
     }
 
     public function test_limits_tasks_to_default_six_and_formats_multi_hour_countdown(): void

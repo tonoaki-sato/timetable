@@ -2,10 +2,10 @@
 
 namespace App\DTOs\Lane;
 
-use App\Models\Timetable;
+use App\Models\FestivalEdition;
 
 /**
- * 担当班一覧PDFの帳票全体データ・ヘッダーサマリーを保持するDTO
+ * 担当班体制一覧PDFの帳票全体データ・ヘッダーサマリーを保持するDTO
  */
 readonly class LaneListPrintDataDTO
 {
@@ -13,7 +13,7 @@ readonly class LaneListPrintDataDTO
      * @param  array<int, LanePrintRowDTO>  $rows
      */
     public function __construct(
-        public Timetable $timetable,
+        public FestivalEdition $edition,
         public string $title,
         public string $generatedAt,
         public int $totalLanes,

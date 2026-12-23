@@ -11,7 +11,9 @@ use App\Enums\LocationDailyAvailabilityStatus;
 use App\Enums\SiteMapShape;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
+use App\Models\EditionLane;
 use App\Models\FestivalEdition;
+use App\Models\Lane;
 use App\Models\LaneRequest;
 use App\Models\Location;
 use App\Models\LocationSchedule;
@@ -23,7 +25,6 @@ use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
 use App\Models\Staff;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
 use App\Models\User;
 use App\Models\Vendor;
 use Carbon\Carbon;
@@ -204,11 +205,13 @@ class Phase0SecurityAndBugFixesTest extends TestCase
             'width' => 13.86,
             'height' => 13.86,
         ]);
-        $lane = TimetableLane::factory()->create(['timetable_id' => $timetable->id]);
+        $masterLane = Lane::factory()->create();
+        EditionLane::factory()->create(['festival_edition_id' => $edition->id, 'lane_id' => $masterLane->id]);
         $staff = Staff::factory()->create();
         $laneRequest = LaneRequest::create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+            'festival_edition_id' => $edition->id,
+            'lane_id' => $masterLane->id,
+            'target_date' => $timetable->target_date->toDateString(),
             'requested_by_staff_id' => $staff->id,
             'request_type' => 'staffing',
             'requested_count' => 1,

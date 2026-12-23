@@ -26,7 +26,7 @@
             @if($selectedTimetable)
             <x-slot:actions>
                 <!-- A4横 人員配置表PDFダウンロードボタン -->
-                <x-ui.button variant="header-action" :href="route('timetables.print-assignments', $selectedTimetable)" title="選択中運行日の人員配置一覧表をA4横PDFでダウンロード">
+                <x-ui.button variant="header-action" :href="route('assignments.print', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id, 'date' => $selectedTimetable->target_date?->toDateString()]))" title="選択中開催回次の人員配置一覧表をA4横PDFでダウンロード">
                     <span>📄</span>
                     <span>A4横 人員配置表PDF</span>
                 </x-ui.button>
@@ -49,27 +49,18 @@
 
         @php
             $unassignedCount = ($unassignedLaneTasks ?? collect())->count();
-            $unscheduledCount = ($unscheduledLaneTasks ?? collect())->count();
         @endphp
-        @if($unassignedCount > 0 || $unscheduledCount > 0)
+        @if($unassignedCount > 0)
         <div id="matrix-unmapped-tasks-warning" class="print:hidden rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 space-y-1">
             <div class="font-bold flex items-center gap-1.5">
                 <span>⚠️</span>
                 <span>進行表に未反映のタスクがあります（{{ $selectedTimetable->target_date?->format('Y/m/d') }}）</span>
             </div>
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
-                @if($unassignedCount > 0)
-                    <span>
-                        担当班未割当グループのタスク: <strong class="font-mono">{{ $unassignedCount }}件</strong>
-                        （<a href="{{ route('tasks.index', ['date' => $selectedTimetable->target_date?->toDateString(), 'lanes' => 'unassigned']) }}" class="font-bold text-indigo-700 hover:underline">タスク管理で担当班を割当 →</a>）
-                    </span>
-                @endif
-                @if($unscheduledCount > 0)
-                    <span>
-                        当日編成に未追加の担当班のタスク: <strong class="font-mono">{{ $unscheduledCount }}件</strong>
-                        （<a href="{{ route('timetables.lanes.index', $selectedTimetable) }}" class="font-bold text-indigo-700 hover:underline">担当班編成を開く →</a>）
-                    </span>
-                @endif
+                <span>
+                    担当班未割当グループのタスク: <strong class="font-mono">{{ $unassignedCount }}件</strong>
+                    （<a href="{{ route('tasks.index', ['date' => $selectedTimetable->target_date?->toDateString(), 'lanes' => 'unassigned']) }}" class="font-bold text-indigo-700 hover:underline">タスク管理で担当班を割当 →</a>）
+                </span>
             </div>
         </div>
         @endif
@@ -108,13 +99,24 @@
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="text-xs font-bold text-slate-700">🔍 表示モード:</span>
                     <div class="inline-flex rounded-lg border border-slate-300 bg-white p-0.5">
-                        <a href="{{ route('timetable.index', ['timetable_id' => $selectedTimetable->id, 'time_slot_mode' => 'grouped']) }}"
+                        <a href="{{ route('timetable.index', array_filter(['timetable_id' => $selectedTimetable->id, 'time_slot_mode' => 'grouped', 'show_all_lanes' => ($showAllLanes ?? false) ? '1' : null])) }}"
                             class="px-2.5 py-1 rounded-md text-xs font-bold transition {{ $timeSlotMode === 'grouped' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:text-indigo-600 hover:bg-slate-50' }}">
                             📦 個別時間帯集約
                         </a>
-                        <a href="{{ route('timetable.index', ['timetable_id' => $selectedTimetable->id, 'time_slot_mode' => 'expanded']) }}"
+                        <a href="{{ route('timetable.index', array_filter(['timetable_id' => $selectedTimetable->id, 'time_slot_mode' => 'expanded', 'show_all_lanes' => ($showAllLanes ?? false) ? '1' : null])) }}"
                             class="px-2.5 py-1 rounded-md text-xs font-bold transition {{ $timeSlotMode === 'expanded' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:text-indigo-600 hover:bg-slate-50' }}">
                             ↔️ 個別列展開
+                        </a>
+                    </div>
+
+                    <div class="inline-flex rounded-lg border border-slate-300 bg-white p-0.5">
+                        <a href="{{ route('timetable.index', ['timetable_id' => $selectedTimetable->id, 'time_slot_mode' => $timeSlotMode]) }}"
+                            class="px-2.5 py-1 rounded-md text-xs font-bold transition {{ !($showAllLanes ?? false) ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-600 hover:text-emerald-700 hover:bg-slate-50' }}">
+                            🎯 タスクあり班のみ
+                        </a>
+                        <a href="{{ route('timetable.index', ['timetable_id' => $selectedTimetable->id, 'time_slot_mode' => $timeSlotMode, 'show_all_lanes' => '1']) }}"
+                            class="px-2.5 py-1 rounded-md text-xs font-bold transition {{ ($showAllLanes ?? false) ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-600 hover:text-emerald-700 hover:bg-slate-50' }}">
+                            📋 全班表示
                         </a>
                     </div>
                 </div>
@@ -185,6 +187,7 @@
         <div id="timetable-grid-container"
             data-target-date="{{ $selectedTimetable?->target_date?->format('Y-m-d') }}"
             data-time-slot-mode="{{ $timeSlotMode }}"
+            data-show-all-lanes="{{ ($showAllLanes ?? false) ? '1' : '0' }}"
             class="relative bg-white rounded-xl border-2 border-slate-800 shadow-sm overflow-x-auto print:overflow-visible print:border print:border-black">
 
             <!-- リアルタイム現在時刻 赤ボーダーライン -->
@@ -255,13 +258,11 @@
                                         </span>
                                     </div>
                                     @if(! $singleCol->isAggregateColumn())
-                                        @can('update', $singleCol->primaryLane)
-                                        <a href="{{ route('timetables.lanes.index', $selectedTimetable) }}"
-                                            title="レーン設定"
+                                        <a href="{{ route('edition-lanes.index', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id])) }}"
+                                            title="担当班体制設定"
                                             class="print:hidden text-[11px] text-slate-400 hover:text-indigo-600 transition">
                                             ⚙️
                                         </a>
-                                        @endcan
                                     @endif
                                 </div>
                             </th>
@@ -269,13 +270,11 @@
                         @endforeach
 
                         <th scope="col" rowspan="2" class="print:hidden border-b-2 border-slate-800 bg-slate-50 p-2 text-center w-[60px] min-w-[60px]">
-                            @can('create', App\Models\TimetableLane::class)
-                            <button type="button" data-action="open-lane-modal"
-                                title="編成する担当班を追加"
-                                class="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-xs font-bold transition cursor-pointer">
-                                ➕
-                            </button>
-                            @endcan
+                            <a href="{{ route('edition-lanes.index', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id])) }}"
+                                title="担当班体制を管理"
+                                class="inline-flex px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-xs font-bold transition">
+                                ⚙️
+                            </a>
                         </th>
                     </tr>
 
@@ -298,13 +297,11 @@
                                         </span>
                                     </div>
                                     @if(! $column->isAggregateColumn())
-                                        @can('update', $column->primaryLane)
-                                        <a href="{{ route('timetables.lanes.index', $selectedTimetable) }}"
-                                            title="レーン設定"
+                                        <a href="{{ route('edition-lanes.index', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id])) }}"
+                                            title="担当班体制設定"
                                             class="print:hidden text-[11px] text-slate-400 hover:text-indigo-600 transition">
                                             ⚙️
                                         </a>
-                                        @endcan
                                     @endif
                                 </div>
                             </th>
@@ -351,26 +348,22 @@
                                     </span>
                                 </div>
                                 @if(! $column->isAggregateColumn())
-                                    @can('update', $column->primaryLane)
-                                    <a href="{{ route('timetables.lanes.index', $selectedTimetable) }}"
-                                        title="レーン設定"
+                                    <a href="{{ route('edition-lanes.index', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id])) }}"
+                                        title="担当班体制設定"
                                         class="print:hidden text-[11px] text-slate-400 hover:text-indigo-600 transition">
                                         ⚙️
                                     </a>
-                                    @endcan
                                 @endif
                             </div>
                         </th>
                         @endforeach
 
                         <th scope="col" class="print:hidden border-b-2 border-slate-800 bg-slate-50 p-2 text-center w-[60px] min-w-[60px]">
-                            @can('create', App\Models\TimetableLane::class)
-                            <button type="button" data-action="open-lane-modal"
-                                title="編成する担当班を追加"
-                                class="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-xs font-bold transition cursor-pointer">
-                                ➕
-                            </button>
-                            @endcan
+                            <a href="{{ route('edition-lanes.index', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id])) }}"
+                                title="担当班体制を管理"
+                                class="inline-flex px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-xs font-bold transition">
+                                ⚙️
+                            </a>
                         </th>
                     </tr>
                     @endif
@@ -502,7 +495,7 @@
                                     -
                                 </span>
                                 @can('create', App\Models\Task::class)
-                                <a href="{{ route('tasks.index', ['date' => $selectedTimetable->target_date?->toDateString(), 'lanes' => $column->primaryLane->lane_id]) }}"
+                                <a href="{{ route('tasks.index', ['date' => $selectedTimetable->target_date?->toDateString(), 'lanes' => $column->primaryLane->id]) }}"
                                     title="{{ $column->title }}のタスク管理"
                                     class="print:hidden absolute inset-0 opacity-0 group-hover:opacity-100 flex items-center justify-center text-xs font-bold text-indigo-600 bg-indigo-50/80 rounded transition">
                                     ➕
@@ -526,13 +519,6 @@
                 </tbody>
             </table>
         </div>
-
-        @include('timetables.partials.matrix-quick-lane-modal', [
-        'selectedTimetable' => $selectedTimetable,
-        'availableMasterLanes' => $availableMasterLanes,
-        'parentCandidates' => $parentCandidates,
-        'activeStaff' => $activeStaff,
-        ])
 
         @endif
 

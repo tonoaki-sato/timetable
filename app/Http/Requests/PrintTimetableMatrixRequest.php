@@ -31,6 +31,7 @@ class PrintTimetableMatrixRequest extends FormRequest
             'preview' => ['nullable', 'boolean'],
             'lane_ids' => ['nullable'],
             'time_slot_mode' => ['nullable', 'string', Rule::in(['grouped', 'expanded'])],
+            'show_all_lanes' => ['nullable', 'boolean'],
         ];
     }
 
@@ -43,7 +44,15 @@ class PrintTimetableMatrixRequest extends FormRequest
     }
 
     /**
-     * 絞り込み対象の担当班ID配列を取得（未指定時は null）
+     * 全有効班を表示するかどうか
+     */
+    public function showAllLanes(): bool
+    {
+        return $this->boolean('show_all_lanes');
+    }
+
+    /**
+     * 絞り込み対象の担当班マスターID配列を取得（未指定時は null）
      *
      * @return array<int, int>|null
      */

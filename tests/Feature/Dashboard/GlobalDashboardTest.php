@@ -10,7 +10,6 @@ use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -65,7 +64,6 @@ class GlobalDashboardTest extends TestCase
         ]);
 
         $masterLane = Lane::factory()->create(['name' => 'カラーコーン']);
-        TimetableLane::factory()->create(['timetable_id' => $timetable->id, 'lane_id' => $masterLane->id]);
         $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
         Task::factory()->create([
             'task_group_id' => $group->id,

@@ -2,7 +2,7 @@
 
 namespace App\Actions\Timetable;
 
-use App\Actions\Timetable\Cloners\TimetableLaneTaskCloner;
+use App\Actions\Timetable\Cloners\TimetableTaskCloner;
 use App\DTOs\Timetable\CloneTimetableOptionsDTO;
 use App\Models\Timetable;
 use App\Models\User;
@@ -13,17 +13,16 @@ class CloneTimetableAction
 {
     public function __construct(
         protected TimetableRepositoryInterface $timetableRepository,
-        protected TimetableLaneTaskCloner $laneTaskCloner,
+        protected TimetableTaskCloner $taskCloner,
     ) {}
 
     /**
-     * 過去の運行情報をもとに新しい運行情報をディープコピーで作成する
+     * 過去の運行情報をもとに新しい運行情報を複製作成する（担当班体制は開催回次で管理）
      *
      * @param  array<string, mixed>  $attributes
      * @return array{
      *     timetable: Timetable,
      *     counts: array{
-     *         lanes: int,
      *         tasks: int
      *     }
      * }
@@ -47,26 +46,13 @@ class CloneTimetableAction
 
             $newTimetable = $this->timetableRepository->create($timetableData);
 
-            $lanesCount = 0;
-            $tasksCount = 0;
-
-            if ($options->copyLanes) {
-                $laneIdMap = $this->laneTaskCloner->cloneLanes($source, $newTimetable, $options->copyLaneStaff);
-                $lanesCount = count($laneIdMap);
-
-                if ($options->copyTasks) {
-                    $tasksCount = $this->laneTaskCloner->cloneTasks(
-                        $source,
-                        $newTimetable,
-                        $laneIdMap
-                    );
-                }
-            }
+            $tasksCount = $options->copyTasks
+                ? $this->taskCloner->cloneTasks($source, $newTimetable)
+                : 0;
 
             return [
                 'timetable' => $newTimetable,
                 'counts' => [
-                    'lanes' => $lanesCount,
                     'tasks' => $tasksCount,
                 ],
             ];

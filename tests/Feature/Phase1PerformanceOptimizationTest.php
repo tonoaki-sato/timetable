@@ -9,6 +9,7 @@ use App\Enums\BoothFacilityCategory;
 use App\Enums\SiteMapShape;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
+use App\Models\EditionLane;
 use App\Models\Equipment;
 use App\Models\FeatureSetting;
 use App\Models\FestivalEdition;
@@ -25,16 +26,15 @@ use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
 use App\Models\User;
 use App\Repositories\Contracts\AreaRepositoryInterface;
+use App\Repositories\Contracts\LaneRepositoryInterface;
 use App\Repositories\Contracts\LocationRepositoryInterface;
-use App\Repositories\Contracts\TimetableLaneRepositoryInterface;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
 use App\Services\FeatureSettingService;
 use App\Services\GlobalDashboardService;
+use App\Services\LaneDispatchService;
 use App\Services\SiteMapPdfExporterService;
-use App\Services\TimetableLaneDispatchService;
 use App\Support\NavigationCache;
 use App\View\Components\TimetableContextBar;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -49,22 +49,23 @@ class Phase1PerformanceOptimizationTest extends TestCase
 
     public function test_assignment_workspace_view_data_does_not_trigger_n_plus_one(): void
     {
-        $timetable = Timetable::factory()->active()->create();
+        $edition = FestivalEdition::factory()->create(['year' => 2026]);
+        $timetable = Timetable::factory()->active()->create(['festival_edition_id' => $edition->id]);
         $hqMaster = Lane::factory()->headquarters()->create(['name' => '本部']);
         $otherMaster = Lane::factory()->create(['name' => '他班']);
-        $hqLane = TimetableLane::factory()->create(['timetable_id' => $timetable->id, 'lane_id' => $hqMaster->id]);
-        $otherLane = TimetableLane::factory()->create(['timetable_id' => $timetable->id, 'lane_id' => $otherMaster->id]);
+        $hqLane = EditionLane::factory()->create(['festival_edition_id' => $edition->id, 'lane_id' => $hqMaster->id]);
+        $otherLane = EditionLane::factory()->create(['festival_edition_id' => $edition->id, 'lane_id' => $otherMaster->id]);
 
         $staffList = Staff::factory()->count(10)->create(['is_active' => true]);
         $hqLane->fixedStaff()->attach($staffList->take(5)->pluck('id')->all());
         $otherLane->fixedStaff()->attach($staffList->skip(5)->pluck('id')->all());
 
-        /** @var TimetableLaneDispatchService $dispatchService */
-        $dispatchService = app(TimetableLaneDispatchService::class);
+        /** @var LaneDispatchService $dispatchService */
+        $dispatchService = app(LaneDispatchService::class);
 
         DB::flushQueryLog();
         DB::enableQueryLog();
-        $viewData = $dispatchService->getAssignmentWorkspaceViewData($timetable);
+        $viewData = $dispatchService->getAssignmentWorkspaceViewData($edition, $timetable->target_date->toDateString());
         $queries = DB::getQueryLog();
         DB::disableQueryLog();
 
@@ -75,8 +76,8 @@ class Phase1PerformanceOptimizationTest extends TestCase
     public function test_timetable_context_bar_uses_counts_without_lazy_loading_full_collections(): void
     {
         $timetable = Timetable::factory()->active()->create();
-        $lane = TimetableLane::factory()->create(['timetable_id' => $timetable->id]);
-        $group = TaskGroup::factory()->create(['lane_id' => $lane->lane_id]);
+        $master = Lane::factory()->create();
+        $group = TaskGroup::factory()->create(['lane_id' => $master->id]);
         $dateStr = $timetable->target_date->format('Y-m-d');
         Task::factory()->create([
             'task_group_id' => $group->id,
@@ -105,8 +106,6 @@ class Phase1PerformanceOptimizationTest extends TestCase
 
         $this->assertStringNotContainsString('(1)', $html);
         $this->assertStringNotContainsString('配置表PDF', $html);
-        $this->assertFalse($freshTimetable->relationLoaded('timetableLanes'));
-        $this->assertArrayNotHasKey('timetable_lanes_count', $freshTimetable->getAttributes());
     }
 
     public function test_dashboard_realtime_runs_lightweight_queries_and_matches_overview(): void
@@ -138,8 +137,10 @@ class Phase1PerformanceOptimizationTest extends TestCase
     {
         Cache::flush();
         $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
-        $timetable = Timetable::factory()->active()->create(['name' => '第1運行日']);
-        $lane = TimetableLane::factory()->create(['timetable_id' => $timetable->id]);
+        $edition = FestivalEdition::factory()->create();
+        $timetable = Timetable::factory()->active()->create(['festival_edition_id' => $edition->id, 'name' => '第1運行日']);
+        $laneMaster = Lane::factory()->create();
+        EditionLane::factory()->create(['festival_edition_id' => $edition->id, 'lane_id' => $laneMaster->id]);
         $staff = Staff::factory()->create();
 
         // 1. ナビゲーション・機能設定のキャッシュヒット＆自動無効化確認
@@ -174,10 +175,11 @@ class Phase1PerformanceOptimizationTest extends TestCase
             ->update(['is_enabled' => true]);
         $this->assertTrue($featureService->isFeatureOpen(FeatureSetting::FEATURE_STAFF_SELF_REGISTRATION));
 
-        // 2. ヘッダー通知ベル要請キャッシュ＆TimetableRepository::delete() での一括削除無効化
-        LaneRequest::create([
-            'timetable_id' => $timetable->id,
-            'timetable_lane_id' => $lane->id,
+        // 2. ヘッダー通知ベル要請キャッシュ＆削除時の自動無効化
+        $laneRequest = LaneRequest::create([
+            'festival_edition_id' => $edition->id,
+            'lane_id' => $laneMaster->id,
+            'target_date' => $timetable->target_date->toDateString(),
             'requested_by_staff_id' => $staff->id,
             'request_type' => 'staffing',
             'requested_count' => 1,
@@ -187,11 +189,14 @@ class Phase1PerformanceOptimizationTest extends TestCase
 
         $this->actingAs($admin)->get(route('dashboard'))->assertSee('通知テスト');
 
-        $timetableRepo->delete($timetable);
+        $laneRequest->delete();
+        app(NavigationCache::class)->forgetPendingLaneRequests();
 
         $this->actingAs($admin)->get(route('dashboard'))->assertDontSee('通知テスト');
 
-        // クエリビルダー経由の運行日程全削除でも nav.timetables が即座に無効化されること
+        // TimetableRepository::delete() 経由の削除でも nav.timetables が無効化されること
+        $this->assertCount(2, $timetableRepo->getForNavigation());
+        $timetableRepo->delete($timetable);
         $this->assertCount(1, $timetableRepo->getForNavigation());
         Timetable::query()->delete();
         $this->assertCount(0, $timetableRepo->getForNavigation());
@@ -226,15 +231,16 @@ class Phase1PerformanceOptimizationTest extends TestCase
         $this->assertSame(20, $loc1->fresh()->display_order);
         $this->assertSame(30, $loc2->fresh()->display_order);
 
-        // TimetableLaneRepository::reorder も単一UPDATEで動作すること
-        $timetable = Timetable::factory()->create(['target_date' => '2026-10-17']);
-        $lane1 = TimetableLane::factory()->create(['timetable_id' => $timetable->id, 'display_order' => 10]);
-        $lane2 = TimetableLane::factory()->create(['timetable_id' => $timetable->id, 'display_order' => 20]);
-        $laneRepo = app(TimetableLaneRepositoryInterface::class);
+        // LaneRepository::reorder も単一UPDATEで動作すること
+        $edition = FestivalEdition::factory()->create();
+        $timetable = Timetable::factory()->create(['festival_edition_id' => $edition->id, 'target_date' => '2026-10-17']);
+        $lane1 = Lane::factory()->create(['display_order' => 10]);
+        $lane2 = Lane::factory()->create(['display_order' => 20]);
+        $laneRepo = app(LaneRepositoryInterface::class);
 
         DB::flushQueryLog();
         DB::enableQueryLog();
-        $laneRepo->reorder($timetable, [$lane2->id, $lane1->id]);
+        $laneRepo->reorder([$lane2->id, $lane1->id]);
         $laneQueries = DB::getQueryLog();
         DB::disableQueryLog();
         $laneUpdateCount = collect($laneQueries)
@@ -259,16 +265,14 @@ class Phase1PerformanceOptimizationTest extends TestCase
         $this->assertSame(1, $laUpdateCount);
         $this->assertSame(10, $la2->fresh()->display_order);
 
-        // CloneTimetableAction のバルクインサートがJSONメタデータ含め正確に複製すること
+        // CloneTimetableAction のバルクインサートが正確に複製すること
         $user = User::factory()->create(['role' => 'admin', 'is_active' => true]);
-        $staff = Staff::factory()->create();
-        $group = TaskGroup::factory()->create(['lane_id' => $lane1->lane_id]);
+        $group = TaskGroup::factory()->create(['lane_id' => $lane1->id]);
         Task::factory()->create([
             'task_group_id' => $group->id,
             'start_at' => '2026-10-17 09:00:00',
             'end_at' => '2026-10-17 10:00:00',
         ]);
-        $lane1->fixedStaff()->attach($staff->id);
         $locType = LocationType::create([
             'name' => 'clone_loc',
             'label' => '複製拠点',
@@ -289,8 +293,6 @@ class Phase1PerformanceOptimizationTest extends TestCase
             'display_order' => 1,
             'is_active' => true,
         ]);
-        $edition = FestivalEdition::factory()->create();
-        $timetable->update(['festival_edition_id' => $edition->id]);
         $master = BoothFacilityMaster::create([
             'festival_edition_id' => $edition->id,
             'area_id' => $area->id,
@@ -332,8 +334,6 @@ class Phase1PerformanceOptimizationTest extends TestCase
             ],
             new CloneTimetableOptionsDTO(
                 sourceTimetableId: $timetable->id,
-                copyLanes: true,
-                copyLaneStaff: true,
                 copyTasks: true,
             ),
             $user

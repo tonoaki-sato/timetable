@@ -24,6 +24,7 @@ class StoreLaneRequestFromShiftRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'target_date' => ['required', 'date'],
             'request_type' => ['required', 'string', Rule::in(['staffing', 'equipment'])],
             'requested_count' => ['required', 'integer', 'min:1', 'max:100'],
             'equipment_name' => ['required_if:request_type,equipment', 'nullable', 'string', 'max:255'],

@@ -3,9 +3,9 @@
 namespace Tests\Feature;
 
 use App\Enums\LaneType;
+use App\Models\EditionLane;
+use App\Models\FestivalEdition;
 use App\Models\Lane;
-use App\Models\Timetable;
-use App\Models\TimetableLane;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -50,9 +50,9 @@ class LaneMasterTest extends TestCase
             'is_active' => false,
         ]);
 
-        $timetable = Timetable::factory()->create(['name' => '1日目 本祭']);
-        TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        $edition = FestivalEdition::factory()->create(['name' => '2027年本祭']);
+        EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $usedMaster->id,
         ]);
 
@@ -136,20 +136,20 @@ class LaneMasterTest extends TestCase
     }
 
     /**
-     * 担当班マスターの更新内容が、それを参照する全運行日の日別編成へ自動反映されること
+     * 担当班マスターの更新内容が、それを参照する全開催回次体制へ自動反映されること
      */
-    public function test_update_master_propagates_to_referencing_timetable_lanes(): void
+    public function test_update_master_propagates_to_referencing_edition_lanes(): void
     {
         $master = Lane::factory()->create([
             'name' => '仮設衛生班',
             'color' => 'slate',
             'icon' => '🚻',
         ]);
-        $timetableA = Timetable::factory()->create(['name' => 'Day1']);
-        $timetableB = Timetable::factory()->create(['name' => 'Day2']);
+        $editionA = FestivalEdition::factory()->create(['name' => '2026年']);
+        $editionB = FestivalEdition::factory()->create(['name' => '2027年']);
 
-        $tlA = TimetableLane::factory()->create(['timetable_id' => $timetableA->id, 'lane_id' => $master->id]);
-        $tlB = TimetableLane::factory()->create(['timetable_id' => $timetableB->id, 'lane_id' => $master->id]);
+        $elA = EditionLane::factory()->create(['festival_edition_id' => $editionA->id, 'lane_id' => $master->id]);
+        $elB = EditionLane::factory()->create(['festival_edition_id' => $editionB->id, 'lane_id' => $master->id]);
 
         $response = $this->actingAs($this->operator)->putJson(route('lanes.update', $master), [
             'name' => '衛生・トイレ管理班',
@@ -161,34 +161,36 @@ class LaneMasterTest extends TestCase
 
         $response->assertStatus(200)->assertJsonPath('success', true);
 
-        $tlA->refresh();
-        $tlB->refresh();
-        $this->assertSame('衛生・トイレ管理班', $tlA->name);
-        $this->assertSame('teal', $tlA->color);
-        $this->assertSame('🧼', $tlA->icon);
-        $this->assertSame('衛生・トイレ管理班', $tlB->name);
+        $elA->refresh();
+        $elB->refresh();
+        $this->assertSame('衛生・トイレ管理班', $elA->name);
+        $this->assertSame('teal', $elA->color);
+        $this->assertSame('🧼', $elA->icon);
+        $this->assertSame('衛生・トイレ管理班', $elB->name);
     }
 
     /**
-     * 無効化したマスターは運行日側の追加候補に表示されず、追加リクエストも拒否されること
+     * 無効化したマスターは開催回次側の追加候補に表示されず、追加リクエストも拒否されること
      */
-    public function test_inactive_master_is_excluded_from_timetable_candidates_and_rejected_on_assign(): void
+    public function test_inactive_master_is_excluded_from_edition_candidates_and_rejected_on_assign(): void
     {
         $activeMaster = Lane::factory()->create(['name' => '有効警備班', 'is_active' => true]);
         $inactiveMaster = Lane::factory()->inactive()->create(['name' => '廃止予定班']);
-        $timetable = Timetable::factory()->create();
+        $edition = FestivalEdition::factory()->create();
 
-        $indexResponse = $this->actingAs($this->operator)->get(route('timetables.lanes.index', $timetable));
+        $indexResponse = $this->actingAs($this->operator)->get(route('edition-lanes.index', ['festival_edition_id' => $edition->id]));
         $indexResponse->assertStatus(200);
         $indexResponse->assertSee('有効警備班');
         $indexResponse->assertDontSee('廃止予定班');
 
-        $storeSingle = $this->actingAs($this->operator)->postJson(route('timetables.lanes.store', $timetable), [
+        $storeSingle = $this->actingAs($this->operator)->postJson(route('edition-lanes.store'), [
+            'festival_edition_id' => $edition->id,
             'lane_id' => $inactiveMaster->id,
         ]);
         $storeSingle->assertStatus(422)->assertJsonValidationErrors(['lane_id']);
 
-        $storeBulk = $this->actingAs($this->operator)->postJson(route('timetables.lanes.bulk-store', $timetable), [
+        $storeBulk = $this->actingAs($this->operator)->postJson(route('edition-lanes.bulk-store'), [
+            'festival_edition_id' => $edition->id,
             'lane_ids' => [$activeMaster->id, $inactiveMaster->id],
         ]);
         $storeBulk->assertStatus(422)->assertJsonValidationErrors(['lane_ids.1']);
@@ -201,9 +203,9 @@ class LaneMasterTest extends TestCase
     {
         $usedMaster = Lane::factory()->create(['name' => '使用中班']);
         $unusedMaster = Lane::factory()->create(['name' => '未使用班']);
-        $timetable = Timetable::factory()->create();
-        TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        $edition = FestivalEdition::factory()->create();
+        EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $usedMaster->id,
         ]);
 
@@ -249,53 +251,75 @@ class LaneMasterTest extends TestCase
     }
 
     /**
-     * 個別時間帯担当の作成および子班を持つ親班マスターの区分変更ブロックを検証
+     * マスター上の2階層親子関係ルール（自己参照・非終日親・3階層孫・子班あり削除/区分変更ブロック）を検証
      */
-    public function test_lane_type_creation_and_blocks_switching_to_time_slot_when_parent_has_children(): void
+    public function test_master_parent_child_hierarchy_rules_and_guards(): void
     {
-        $createRes = $this->actingAs($this->operator)->postJson(route('lanes.store'), [
-            'name' => '提灯班テスト',
-            'lane_type' => LaneType::TimeSlot->value,
-            'color' => 'red',
-            'icon' => '🏮',
-        ]);
-        $createRes->assertStatus(200)->assertJsonPath('lane.lane_type', LaneType::TimeSlot->value);
-        $this->assertDatabaseHas('lanes', [
-            'name' => '提灯班テスト',
-            'lane_type' => LaneType::TimeSlot->value,
-        ]);
-
-        // 子班を持つ親班として使用中のマスターは full_day -> time_slot へ変更不可（422）
         $parentMaster = Lane::factory()->fullDay()->create(['name' => '本部親テスト', 'color' => 'slate']);
-        $childMaster = Lane::factory()->timeSlot()->create(['name' => 'ステカン子テスト', 'color' => 'yellow']);
-        $timetable = Timetable::factory()->create();
+        $timeSlotMaster = Lane::factory()->timeSlot()->create(['name' => '個別時間帯テスト', 'color' => 'red']);
 
-        $parentTl = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
-            'lane_id' => $parentMaster->id,
+        // 1. 終日親配下に子班を作成できること
+        $childRes = $this->actingAs($this->operator)->postJson(route('lanes.store'), [
+            'name' => 'ステカン子テスト',
+            'lane_type' => LaneType::TimeSlot->value,
+            'parent_lane_id' => $parentMaster->id,
+            'color' => 'yellow',
+            'icon' => '🪧',
         ]);
-        TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
-            'lane_id' => $childMaster->id,
-            'parent_timetable_lane_id' => $parentTl->id,
-        ]);
+        $childRes->assertStatus(200)
+            ->assertJsonPath('lane.parent_lane_id', $parentMaster->id)
+            ->assertJsonPath('lane.lane_type', LaneType::TimeSlot->value);
 
-        $blockedRes = $this->actingAs($this->operator)->putJson(route('lanes.update', $parentMaster), [
+        $childMaster = Lane::where('name', 'ステカン子テスト')->firstOrFail();
+
+        // 2. 自己参照は422エラー
+        $this->actingAs($this->operator)->putJson(route('lanes.update', $parentMaster), [
+            'name' => '本部親テスト',
+            'lane_type' => LaneType::FullDay->value,
+            'parent_lane_id' => $parentMaster->id,
+            'color' => 'slate',
+        ])->assertStatus(422)->assertJsonPath('success', false);
+
+        // 3. 個別時間帯担当を親班に指定すると422エラー
+        $this->actingAs($this->operator)->postJson(route('lanes.store'), [
+            'name' => '不正子班1',
+            'lane_type' => LaneType::TimeSlot->value,
+            'parent_lane_id' => $timeSlotMaster->id,
+            'color' => 'sky',
+        ])->assertStatus(422)->assertJsonPath('success', false);
+
+        // 4. 子班を親班に指定（3階層目＝孫）すると422エラー
+        $this->actingAs($this->operator)->postJson(route('lanes.store'), [
+            'name' => '不正孫班',
+            'lane_type' => LaneType::TimeSlot->value,
+            'parent_lane_id' => $childMaster->id,
+            'color' => 'sky',
+        ])->assertStatus(422)->assertJsonPath('success', false);
+
+        // 5. 子班を持つ親班は full_day -> time_slot へ変更不可、削除も不可、自身の親指定も不可
+        $this->actingAs($this->operator)->putJson(route('lanes.update', $parentMaster), [
             'name' => '本部親テスト',
             'lane_type' => LaneType::TimeSlot->value,
             'color' => 'slate',
-        ]);
-        $blockedRes->assertStatus(422)->assertJsonPath('success', false);
+        ])->assertStatus(422)->assertJsonPath('success', false);
         $this->assertSame(LaneType::FullDay->value, $parentMaster->fresh()->lane_type);
 
-        // 子班を持たない状態にすれば time_slot へ変更可能
-        TimetableLane::where('parent_timetable_lane_id', $parentTl->id)->delete();
-        $allowedRes = $this->actingAs($this->operator)->putJson(route('lanes.update', $parentMaster), [
+        $this->actingAs($this->operator)->deleteJson(route('lanes.destroy', $parentMaster))
+            ->assertStatus(422)->assertJsonPath('success', false);
+        $this->assertDatabaseHas('lanes', ['id' => $parentMaster->id]);
+
+        // 一覧画面で2階層ツリーと使用中保護バッジが描画されること
+        $indexRes = $this->actingAs($this->operator)->get(route('lanes.index'));
+        $indexRes->assertOk()->assertSee('使用中')->assertSee('└');
+
+        // 6. 子班を解除（削除）すれば time_slot へ変更可能
+        $this->actingAs($this->operator)->deleteJson(route('lanes.destroy', $childMaster))
+            ->assertStatus(200)->assertJsonPath('success', true);
+
+        $this->actingAs($this->operator)->putJson(route('lanes.update', $parentMaster), [
             'name' => '本部親テスト',
             'lane_type' => LaneType::TimeSlot->value,
             'color' => 'slate',
-        ]);
-        $allowedRes->assertStatus(200)->assertJsonPath('lane.lane_type', LaneType::TimeSlot->value);
-        $this->assertSame(LaneType::TimeSlot->value, $parentMaster->fresh()->lane_type);
+        ])->assertStatus(200)->assertJsonPath('lane.lane_type', LaneType::TimeSlot->value);
     }
 }

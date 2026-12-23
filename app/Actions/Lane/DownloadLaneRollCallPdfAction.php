@@ -2,12 +2,13 @@
 
 namespace App\Actions\Lane;
 
+use App\Models\EditionLane;
+use App\Models\FestivalEdition;
 use App\Models\Staff;
-use App\Models\Timetable;
-use App\Models\TimetableLane;
-use App\Repositories\Contracts\TimetableRepositoryInterface;
+use App\Repositories\Contracts\EditionLaneRepositoryInterface;
+use App\Services\EditionLaneService;
 use App\Services\PdfService;
-use App\Services\TimetableLaneService;
+use Carbon\Carbon;
 use Dompdf\Dompdf;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
@@ -16,18 +17,18 @@ class DownloadLaneRollCallPdfAction
 {
     public function __construct(
         protected PdfService $pdfService,
-        protected TimetableRepositoryInterface $timetableRepository,
+        protected EditionLaneRepositoryInterface $editionLaneRepository,
     ) {}
 
     /**
-     * 運行日内の全担当班分 現場点呼表PDFを一括ダウンロード（1班1ページ）
+     * 開催回次内の全担当班分 現場点呼表PDFを一括ダウンロード（1班1ページ）
      */
-    public function executeForTimetable(Timetable $timetable): Response
+    public function executeForEdition(FestivalEdition $edition, ?Carbon $targetDate = null): Response
     {
-        $lanes = $this->resolveLanesForTimetable($timetable);
-        $viewData = $this->buildViewData($timetable, $lanes);
+        $lanes = $this->resolveLanesForEdition($edition);
+        $viewData = $this->buildViewData($edition, $lanes, $targetDate);
 
-        $sanitizedName = $this->sanitizeFilename($timetable->name);
+        $sanitizedName = $this->sanitizeFilename($edition->name);
         $filename = "roll_call_{$sanitizedName}_".now()->format('Ymd_His').'.pdf';
 
         return $this->pdfService->download(
@@ -41,14 +42,14 @@ class DownloadLaneRollCallPdfAction
     /**
      * 指定担当班の現場点呼表PDFをダウンロード（親班長の場合は管轄子班も一括出力可能）
      */
-    public function executeForLane(TimetableLane $lane, bool $includeChildren = false): Response
+    public function executeForEditionLane(EditionLane $editionLane, bool $includeChildren = false, ?Carbon $targetDate = null): Response
     {
-        $lane->loadMissing('timetable');
-        $timetable = $lane->timetable;
-        $lanes = $this->resolveLanesForSingleLane($lane, $includeChildren);
-        $viewData = $this->buildViewData($timetable, $lanes);
+        $editionLane->loadMissing('festivalEdition');
+        $edition = $editionLane->festivalEdition;
+        $lanes = $this->resolveLanesForSingleLane($editionLane, $includeChildren);
+        $viewData = $this->buildViewData($edition, $lanes, $targetDate);
 
-        $sanitizedLaneName = $this->sanitizeFilename($lane->name !== '' ? $lane->name : "lane_{$lane->id}");
+        $sanitizedLaneName = $this->sanitizeFilename($editionLane->name !== '' ? $editionLane->name : "lane_{$editionLane->id}");
         $filename = "roll_call_{$sanitizedLaneName}_".now()->format('Ymd_His').'.pdf';
 
         return $this->pdfService->download(
@@ -60,15 +61,15 @@ class DownloadLaneRollCallPdfAction
     }
 
     /**
-     * 運行日全班分の点呼表Dompdfインスタンスを取得（テスト・レイアウト検証用）
+     * 開催回次全班分の点呼表Dompdfインスタンスを取得（テスト・レイアウト検証用）
      */
-    public function renderDompdfForTimetable(Timetable $timetable): Dompdf
+    public function renderDompdfForEdition(FestivalEdition $edition, ?Carbon $targetDate = null): Dompdf
     {
-        $lanes = $this->resolveLanesForTimetable($timetable);
+        $lanes = $this->resolveLanesForEdition($edition);
 
         return $this->pdfService->renderDompdf(
             'pdf.lane_roll_call',
-            $this->buildViewData($timetable, $lanes),
+            $this->buildViewData($edition, $lanes, $targetDate),
             'portrait'
         );
     }
@@ -76,14 +77,14 @@ class DownloadLaneRollCallPdfAction
     /**
      * 指定班分の点呼表Dompdfインスタンスを取得（テスト・レイアウト検証用）
      */
-    public function renderDompdfForLane(TimetableLane $lane, bool $includeChildren = false): Dompdf
+    public function renderDompdfForEditionLane(EditionLane $editionLane, bool $includeChildren = false, ?Carbon $targetDate = null): Dompdf
     {
-        $lane->loadMissing('timetable');
-        $lanes = $this->resolveLanesForSingleLane($lane, $includeChildren);
+        $editionLane->loadMissing('festivalEdition');
+        $lanes = $this->resolveLanesForSingleLane($editionLane, $includeChildren);
 
         return $this->pdfService->renderDompdf(
             'pdf.lane_roll_call',
-            $this->buildViewData($lane->timetable, $lanes),
+            $this->buildViewData($editionLane->festivalEdition, $lanes, $targetDate),
             'portrait'
         );
     }
@@ -91,36 +92,36 @@ class DownloadLaneRollCallPdfAction
     /**
      * 班別固定メンバー点呼表PDFのビューデータを構築
      *
-     * @param  Collection<int, TimetableLane>  $lanes
+     * @param  Collection<int, EditionLane>  $lanes
      * @return array<string, mixed>
      */
-    public function buildViewData(?Timetable $timetable, Collection $lanes): array
+    public function buildViewData(?FestivalEdition $edition, Collection $lanes, ?Carbon $targetDate = null): array
     {
-        if ($timetable !== null) {
-            $timetable->loadMissing('festivalEdition');
+        $editionMapByLaneId = [];
+        if ($edition !== null) {
+            foreach ($this->editionLaneRepository->getForEdition($edition) as $el) {
+                $editionMapByLaneId[(int) $el->lane_id] = $el;
+            }
         }
 
         $pages = [];
-        foreach ($lanes as $lane) {
-            $lane->loadMissing([
-                'lane',
-                'leadStaff',
-                'fixedStaff',
-                'parentTimetableLane.lane',
-                'parentTimetableLane.leadStaff',
-            ]);
+        foreach ($lanes as $editionLane) {
+            $editionLane->loadMissing(['lane.parentLane', 'leadStaff', 'fixedStaff']);
+
+            $parentLaneId = $editionLane->lane?->parent_lane_id;
+            $parentEditionLane = $parentLaneId !== null ? ($editionMapByLaneId[(int) $parentLaneId] ?? null) : null;
 
             $members = [];
-            if ($lane->leadStaff !== null) {
+            if ($editionLane->leadStaff !== null) {
                 $members[] = [
-                    'role_label' => $lane->leadRoleLabel(),
+                    'role_label' => $editionLane->leadRoleLabel(),
                     'is_lead' => true,
-                    'staff' => $lane->leadStaff,
+                    'staff' => $editionLane->leadStaff,
                 ];
             }
 
-            $fixedMembers = $lane->fixedStaff
-                ->reject(fn (Staff $staff): bool => $lane->lead_staff_id !== null && (int) $staff->id === (int) $lane->lead_staff_id)
+            $fixedMembers = $editionLane->fixedStaff
+                ->reject(fn (Staff $staff): bool => $editionLane->lead_staff_id !== null && (int) $staff->id === (int) $editionLane->lead_staff_id)
                 ->sortBy(fn (Staff $staff): array => [
                     (string) ($staff->kana ?? ''),
                     (string) $staff->name,
@@ -137,13 +138,13 @@ class DownloadLaneRollCallPdfAction
             }
 
             $pages[] = [
-                'lane' => $lane,
-                'lane_name' => $lane->name !== '' ? $lane->name : '担当班',
-                'parent_lane_name' => $lane->parentTimetableLane?->name,
-                'parent_lead_name' => $lane->parentTimetableLane?->leadStaff?->name,
-                'lead_role_label' => $lane->leadRoleLabel(),
-                'lead_name' => $lane->leadStaff?->name,
-                'is_time_slot' => $lane->isTimeSlot(),
+                'lane' => $editionLane,
+                'lane_name' => $editionLane->name !== '' ? $editionLane->name : '担当班',
+                'parent_lane_name' => $parentEditionLane?->name ?? $editionLane->lane?->parentLane?->name,
+                'parent_lead_name' => $parentEditionLane?->leadStaff?->name,
+                'lead_role_label' => $editionLane->leadRoleLabel(),
+                'lead_name' => $editionLane->leadStaff?->name,
+                'is_time_slot' => $editionLane->isTimeSlot(),
                 'members' => $members,
                 'member_count' => count($members),
                 'blank_rows' => 4,
@@ -151,54 +152,49 @@ class DownloadLaneRollCallPdfAction
         }
 
         return [
-            'timetable' => $timetable,
-            'edition' => $timetable?->festivalEdition,
+            'edition' => $edition,
+            'targetDate' => $targetDate,
             'pages' => $pages,
-            'title' => $timetable
-                ? "【現場点呼表】{$timetable->name}"
+            'title' => $edition
+                ? "【現場点呼表】{$edition->name}"
                 : '【現場点呼表】',
             'generatedAt' => now()->format('Y/m/d H:i'),
         ];
     }
 
     /**
-     * 運行日の全担当班を階層順で取得
+     * 開催回次の全担当班を階層順で取得
      *
-     * @return Collection<int, TimetableLane>
+     * @return Collection<int, EditionLane>
      */
-    protected function resolveLanesForTimetable(Timetable $timetable): Collection
+    protected function resolveLanesForEdition(FestivalEdition $edition): Collection
     {
-        $this->timetableRepository->loadForAssignmentsPrint($timetable);
-
-        return TimetableLaneService::orderIntoTree($timetable->timetableLanes);
+        return EditionLaneService::orderIntoTree(
+            $this->editionLaneRepository->getForEditionPrint($edition)
+        );
     }
 
     /**
      * 指定班（および必要に応じて管轄子班）を取得
      *
-     * @return Collection<int, TimetableLane>
+     * @return Collection<int, EditionLane>
      */
-    protected function resolveLanesForSingleLane(TimetableLane $lane, bool $includeChildren): Collection
+    protected function resolveLanesForSingleLane(EditionLane $editionLane, bool $includeChildren): Collection
     {
-        $relations = [
-            'lane',
-            'leadStaff',
-            'fixedStaff',
-            'parentTimetableLane.lane',
-            'parentTimetableLane.leadStaff',
-        ];
+        $editionLane->loadMissing(['festivalEdition', 'lane.parentLane', 'lane.childLanes', 'leadStaff', 'fixedStaff']);
+        $collection = new Collection([$editionLane]);
 
-        $lane->loadMissing($relations);
-        $collection = new Collection([$lane]);
-
-        if ($includeChildren) {
-            $lane->loadMissing([
-                'childTimetableLanes' => function ($query) use ($relations): void {
-                    $query->ordered()->with($relations);
-                },
-            ]);
-            foreach ($lane->childTimetableLanes as $childLane) {
-                $collection->push($childLane);
+        if ($includeChildren && $editionLane->festivalEdition !== null) {
+            $childLaneIds = $editionLane->lane?->childLanes?->pluck('id')->map(static fn ($id): int => (int) $id)->all() ?? [];
+            if ($childLaneIds !== []) {
+                $editionLanes = EditionLaneService::orderIntoTree(
+                    $this->editionLaneRepository->getForEdition($editionLane->festivalEdition)
+                );
+                foreach ($editionLanes as $candidate) {
+                    if (in_array((int) $candidate->lane_id, $childLaneIds, true)) {
+                        $collection->push($candidate);
+                    }
+                }
             }
         }
 

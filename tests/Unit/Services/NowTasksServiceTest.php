@@ -2,11 +2,12 @@
 
 namespace Tests\Unit\Services;
 
+use App\Models\EditionLane;
+use App\Models\FestivalEdition;
 use App\Models\Lane;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
 use App\Services\NowTasksService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -59,17 +60,19 @@ class NowTasksServiceTest extends TestCase
         $this->assertSame(route('tasks.index', ['date' => '2026-10-28']), $context->actionUrl);
     }
 
-    public function test_extracts_in_progress_tasks_and_attaches_context_timetable_lane(): void
+    public function test_extracts_in_progress_tasks_and_attaches_context_edition_lane(): void
     {
+        $edition = FestivalEdition::factory()->create(['year' => 2026]);
         $timetable = Timetable::factory()->create([
+            'festival_edition_id' => $edition->id,
             'target_date' => '2026-10-11',
         ]);
 
         $master = Lane::factory()->create([
             'name' => 'カラーコーン',
         ]);
-        $tLane = TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
+        $eLane = EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $master->id,
         ]);
         $group = TaskGroup::factory()->create(['lane_id' => $master->id]);
@@ -114,7 +117,7 @@ class NowTasksServiceTest extends TestCase
         $this->assertCount(1, $context->tasks);
 
         $this->assertSame([$taskInWindow->id], $context->tasks->pluck('id')->all());
-        $this->assertSame($tLane->id, $context->tasks->first()?->getAttribute('context_timetable_lane')?->id);
+        $this->assertSame($eLane->id, $context->tasks->first()?->getAttribute('context_edition_lane')?->id);
         $this->assertSame(route('timetable.index', ['timetable_id' => $timetable->id]), $context->actionUrl);
     }
 
@@ -125,10 +128,6 @@ class NowTasksServiceTest extends TestCase
         ]);
 
         $master = Lane::factory()->create();
-        TimetableLane::factory()->create([
-            'timetable_id' => $timetable->id,
-            'lane_id' => $master->id,
-        ]);
         $group = TaskGroup::factory()->create(['lane_id' => $master->id]);
 
         $normalLate = Task::factory()->create([

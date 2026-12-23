@@ -108,14 +108,12 @@ class NavigationPresenter
 
     public function isLanesGroupActive(): bool
     {
-        return request()->routeIs('timetables.lanes.*')
-            || request()->routeIs('timetable-lanes.*');
+        return request()->routeIs('edition-lanes.*');
     }
 
     public function isAssignmentsGroupActive(): bool
     {
-        return request()->routeIs('timetables.assignments*')
-            || request()->routeIs('assignments.*');
+        return request()->routeIs('assignments.*');
     }
 
     public function isLogisticsGroupActive(): bool

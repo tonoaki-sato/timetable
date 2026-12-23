@@ -4,8 +4,9 @@ namespace App\Actions\Timetable;
 
 use App\Models\Task;
 use App\Models\Timetable;
+use App\Repositories\Contracts\EditionLaneRepositoryInterface;
+use App\Repositories\Contracts\LaneRepositoryInterface;
 use App\Repositories\Contracts\TaskRepositoryInterface;
-use App\Repositories\Contracts\TimetableLaneRepositoryInterface;
 use App\Services\PdfService;
 use App\Services\TimetableGridService;
 use App\Support\TimeSlotHelper;
@@ -17,8 +18,9 @@ class DownloadTimetableMatrixPdfAction
     public function __construct(
         protected PdfService $pdfService,
         protected TimetableGridService $gridService,
-        protected TimetableLaneRepositoryInterface $timetableLaneRepository,
-        protected TaskRepositoryInterface $taskRepository
+        protected LaneRepositoryInterface $laneRepository,
+        protected EditionLaneRepositoryInterface $editionLaneRepository,
+        protected TaskRepositoryInterface $taskRepository,
     ) {}
 
     /**
@@ -26,9 +28,13 @@ class DownloadTimetableMatrixPdfAction
      *
      * @param  array<int, int>|null  $laneIds
      */
-    public function execute(Timetable $timetable, ?array $laneIds = null, string $timeSlotMode = 'grouped'): Response
-    {
-        $viewData = $this->buildViewData($timetable, $laneIds, $timeSlotMode);
+    public function execute(
+        Timetable $timetable,
+        ?array $laneIds = null,
+        string $timeSlotMode = 'grouped',
+        bool $showAllLanes = false,
+    ): Response {
+        $viewData = $this->buildViewData($timetable, $laneIds, $timeSlotMode, $showAllLanes);
 
         $sanitizedName = preg_replace('/[^\p{L}\p{N}_-]+/u', '_', $timetable->name);
         $filename = "timetable_matrix_{$sanitizedName}_".now()->format('Ymd_His').'.pdf';
@@ -46,9 +52,13 @@ class DownloadTimetableMatrixPdfAction
      *
      * @param  array<int, int>|null  $laneIds
      */
-    public function preview(Timetable $timetable, ?array $laneIds = null, string $timeSlotMode = 'grouped'): View
-    {
-        $viewData = $this->buildViewData($timetable, $laneIds, $timeSlotMode);
+    public function preview(
+        Timetable $timetable,
+        ?array $laneIds = null,
+        string $timeSlotMode = 'grouped',
+        bool $showAllLanes = false,
+    ): View {
+        $viewData = $this->buildViewData($timetable, $laneIds, $timeSlotMode, $showAllLanes);
         $viewData['japaneseFontPath'] = $this->pdfService->getJapaneseFontPath();
 
         return view('pdf.timetable_matrix', $viewData);
@@ -60,27 +70,50 @@ class DownloadTimetableMatrixPdfAction
      * @param  array<int, int>|null  $laneIds
      * @return array<string, mixed>
      */
-    public function buildViewData(Timetable $timetable, ?array $laneIds = null, string $timeSlotMode = 'grouped'): array
-    {
+    public function buildViewData(
+        Timetable $timetable,
+        ?array $laneIds = null,
+        string $timeSlotMode = 'grouped',
+        bool $showAllLanes = false,
+    ): array {
         $timeSlotMode = $timeSlotMode === 'expanded' ? 'expanded' : 'grouped';
-        $lanes = $this->timetableLaneRepository->getOrderedWithLeadForTimetable($timetable, $laneIds);
         $tasks = $timetable->target_date !== null
             ? $this->taskRepository->getOverlappingDate($timetable->target_date)
             : collect();
 
-        $tasksByLane = [];
+        $editionLanesByLaneId = [];
+        if ($timetable->festivalEdition !== null) {
+            foreach ($this->editionLaneRepository->getForEdition($timetable->festivalEdition) as $el) {
+                $editionLanesByLaneId[(int) $el->lane_id] = $el;
+            }
+        }
+
+        if ($laneIds !== null && $laneIds !== []) {
+            $lanes = $this->laneRepository->findByIdsWithParent($laneIds);
+        } else {
+            $allActiveLanes = $this->laneRepository->getActiveOrderedWithParent();
+            $taskLaneIds = $tasks
+                ->map(static fn (Task $t): ?int => $t->taskGroup?->lane_id !== null ? (int) $t->taskGroup->lane_id : null)
+                ->filter(static fn (?int $id): bool => $id !== null)
+                ->unique()
+                ->values()
+                ->all();
+            $lanes = $this->gridService->resolveDisplayLanes($allActiveLanes, $taskLaneIds, $showAllLanes)['lanes'];
+        }
+
+        $tasksByLaneId = [];
         foreach ($lanes as $lane) {
-            $tasksByLane[$lane->id] = $tasks->filter(function (Task $t) use ($lane): bool {
-                return $t->taskGroup?->lane_id !== null
-                    && (int) $t->taskGroup->lane_id === (int) $lane->lane_id;
-            })->values();
+            $tasksByLaneId[(int) $lane->id] = $tasks->filter(
+                static fn (Task $t): bool => $t->taskGroup?->lane_id !== null
+                    && (int) $t->taskGroup->lane_id === (int) $lane->id
+            )->values();
         }
 
         $timeSlots = TimeSlotHelper::generateForTimetable($timetable);
-        $columns = $this->gridService->buildMatrixColumns($lanes, $tasksByLane, $timeSlotMode);
+        $columns = $this->gridService->buildMatrixColumns($lanes, $tasksByLaneId, $editionLanesByLaneId, $timeSlotMode);
         $groupHeaders = $this->gridService->buildGroupHeaders($columns);
         $hasTwoTierHeader = collect($columns)->contains(fn ($col): bool => $col->hasGroupSpan);
-        $grid = $this->gridService->buildPdfMatrixGrid($timeSlots, $columns, $tasksByLane, $timetable->target_date);
+        $grid = $this->gridService->buildPdfMatrixGrid($timeSlots, $columns, $tasksByLaneId, $timetable->target_date);
 
         $dateLabel = '1日目';
         $dateTheme = 'day1';

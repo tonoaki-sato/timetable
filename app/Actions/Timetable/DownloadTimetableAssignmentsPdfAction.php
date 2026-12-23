@@ -2,29 +2,31 @@
 
 namespace App\Actions\Timetable;
 
-use App\Models\Timetable;
-use App\Repositories\Contracts\TimetableLaneDispatchRepositoryInterface;
-use App\Repositories\Contracts\TimetableRepositoryInterface;
+use App\Models\EditionLane;
+use App\Models\FestivalEdition;
+use App\Repositories\Contracts\EditionLaneRepositoryInterface;
+use App\Repositories\Contracts\LaneDispatchRepositoryInterface;
+use App\Services\EditionLaneService;
 use App\Services\PdfService;
-use App\Services\TimetableLaneService;
+use Carbon\Carbon;
 use Illuminate\Http\Response;
 
 class DownloadTimetableAssignmentsPdfAction
 {
     public function __construct(
         protected PdfService $pdfService,
-        protected TimetableRepositoryInterface $timetableRepository,
-        protected TimetableLaneDispatchRepositoryInterface $dispatchRepository,
+        protected EditionLaneRepositoryInterface $editionLaneRepository,
+        protected LaneDispatchRepositoryInterface $dispatchRepository,
     ) {}
 
     /**
-     * 運行日別 班別人員配置表PDFダウンロードを実行
+     * 開催回次別 班別人員配置表PDFダウンロードを実行
      */
-    public function execute(Timetable $timetable): Response
+    public function execute(FestivalEdition $edition, ?Carbon $targetDate = null): Response
     {
-        $viewData = $this->buildViewData($timetable);
+        $viewData = $this->buildViewData($edition, $targetDate);
 
-        $sanitizedName = preg_replace('/[^\p{L}\p{N}_-]+/u', '_', $timetable->name);
+        $sanitizedName = preg_replace('/[^\p{L}\p{N}_-]+/u', '_', $edition->name);
         $filename = "assignments_{$sanitizedName}_".now()->format('Ymd_His').'.pdf';
 
         return $this->pdfService->download(
@@ -40,26 +42,33 @@ class DownloadTimetableAssignmentsPdfAction
      *
      * @return array<string, mixed>
      */
-    public function buildViewData(Timetable $timetable): array
+    public function buildViewData(FestivalEdition $edition, ?Carbon $targetDate = null): array
     {
-        $this->timetableRepository->loadForAssignmentsPrint($timetable);
-        $orderedLanes = TimetableLaneService::orderIntoTree($timetable->timetableLanes);
-        $laneIdsInList = $orderedLanes->pluck('id')->all();
+        $orderedLanes = EditionLaneService::orderIntoTree(
+            $this->editionLaneRepository->getForEditionPrint($edition)
+        );
+        $laneIdsInList = $orderedLanes->pluck('lane_id')->map(static fn ($id): int => (int) $id)->all();
 
-        $activeDispatches = $this->dispatchRepository->getActiveForTimetable($timetable->id);
+        $activeDispatches = $targetDate !== null
+            ? $this->dispatchRepository->getActiveForDate($targetDate)
+            : collect();
         $activeDispatchedStaffIds = $activeDispatches->pluck('staff_id')->map(fn ($id): int => (int) $id)->unique()->all();
+
+        $incomingByTarget = $activeDispatches->groupBy('target_lane_id');
+        $outgoingBySource = $activeDispatches->groupBy('source_lane_id');
 
         $rows = [];
         $parentSeq = 0;
         $childSeqByParent = [];
         $uniqueStaffIds = [];
 
-        foreach ($orderedLanes as $lane) {
-            $isChild = $lane->parent_timetable_lane_id !== null
-                && in_array($lane->parent_timetable_lane_id, $laneIdsInList, true);
+        /** @var EditionLane $editionLane */
+        foreach ($orderedLanes as $editionLane) {
+            $parentMasterId = $editionLane->lane?->parent_lane_id;
+            $isChild = $parentMasterId !== null && in_array((int) $parentMasterId, $laneIdsInList, true);
 
             if ($isChild) {
-                $pId = $lane->parent_timetable_lane_id;
+                $pId = (int) $parentMasterId;
                 $childSeqByParent[$pId] = ($childSeqByParent[$pId] ?? 0) + 1;
                 $orderLabel = "{$parentSeq}-{$childSeqByParent[$pId]}";
             } else {
@@ -67,31 +76,34 @@ class DownloadTimetableAssignmentsPdfAction
                 $orderLabel = (string) $parentSeq;
             }
 
-            if ($lane->lead_staff_id !== null) {
-                $uniqueStaffIds[(int) $lane->lead_staff_id] = true;
+            if ($editionLane->lead_staff_id !== null) {
+                $uniqueStaffIds[(int) $editionLane->lead_staff_id] = true;
             }
-            foreach ($lane->fixedStaff as $fs) {
+            foreach ($editionLane->fixedStaff as $fs) {
                 $uniqueStaffIds[(int) $fs->id] = true;
             }
 
             $rows[] = [
                 'order_label' => $orderLabel,
                 'is_child' => $isChild,
-                'lane' => $lane,
-                'fixed_members' => $lane->fixedStaff->reject(fn ($s): bool => $lane->lead_staff_id !== null && (int) $s->id === (int) $lane->lead_staff_id)->values(),
-                'incoming_dispatches' => $lane->activeIncomingDispatches,
-                'outgoing_dispatches' => $lane->activeOutgoingDispatches,
+                'lane' => $editionLane,
+                'fixed_members' => $editionLane->fixedStaff->reject(fn ($s): bool => $editionLane->lead_staff_id !== null && (int) $s->id === (int) $editionLane->lead_staff_id)->values(),
+                'incoming_dispatches' => $incomingByTarget->get($editionLane->lane_id, collect()),
+                'outgoing_dispatches' => $outgoingBySource->get($editionLane->lane_id, collect()),
             ];
         }
 
+        $dateSuffix = $targetDate ? ' ('.$targetDate->format('Y/m/d').')' : '';
+
         return [
-            'timetable' => $timetable,
+            'edition' => $edition,
+            'targetDate' => $targetDate,
             'rows' => $rows,
             'totalLanesCount' => $orderedLanes->count(),
             'totalUniqueStaffCount' => count($uniqueStaffIds),
             'activeDispatchesCount' => $activeDispatches->count(),
             'activeDispatchedStaffIds' => $activeDispatchedStaffIds,
-            'title' => "【班別人員配置表】{$timetable->name} (".$timetable->target_date?->format('Y/m/d').')',
+            'title' => "【班別人員配置表】{$edition->name}{$dateSuffix}",
         ];
     }
 }

@@ -35,16 +35,10 @@ class StoreTimetableRequest extends FormRequest
             $this->merge(['festival_periods' => empty($filtered) ? null : $filtered]);
         }
 
-        foreach ([
-            'copy_lanes',
-            'copy_lane_staff',
-            'copy_tasks',
-        ] as $copyFlag) {
-            if ($this->has($copyFlag)) {
-                $this->merge([
-                    $copyFlag => $this->boolean($copyFlag),
-                ]);
-            }
+        if ($this->has('copy_tasks')) {
+            $this->merge([
+                'copy_tasks' => $this->boolean('copy_tasks'),
+            ]);
         }
     }
 
@@ -73,8 +67,6 @@ class StoreTimetableRequest extends FormRequest
             'festival_periods.*.label' => ['required_with:festival_periods', 'string', 'max:50'],
             'festival_periods.*.status' => ['nullable', 'string', 'max:30'],
             'source_timetable_id' => ['nullable', 'integer', 'exists:timetables,id'],
-            'copy_lanes' => ['nullable', 'boolean'],
-            'copy_lane_staff' => ['nullable', 'boolean'],
             'copy_tasks' => ['nullable', 'boolean'],
         ];
     }

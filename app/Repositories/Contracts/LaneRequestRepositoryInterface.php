@@ -3,24 +3,32 @@
 namespace App\Repositories\Contracts;
 
 use App\Models\LaneRequest;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 
 interface LaneRequestRepositoryInterface
 {
     /**
-     * 指定日別担当班群に紐づく未完了の現場要請を取得
+     * 指定実施日における未完了の現場要請一覧を取得
      *
-     * @param  array<int, int>  $timetableLaneIds
      * @return Collection<int, LaneRequest>
      */
-    public function getPendingForLanes(array $timetableLaneIds, int $limit = 6): Collection;
+    public function getPendingForDate(Carbon|string $date, int $limit = 6): Collection;
 
     /**
-     * 指定運行日の人員応援要請（pending / approved）一覧を取得
+     * 指定実施日の人員応援要請（pending / approved）一覧を取得
      *
      * @return Collection<int, LaneRequest>
      */
-    public function getPendingStaffingForTimetable(int $timetableId): Collection;
+    public function getPendingStaffingForDate(Carbon|string $date): Collection;
+
+    /**
+     * 指定実施日・担当班ID群の要請一覧を取得
+     *
+     * @param  array<int, int>  $laneIds
+     * @return Collection<int, LaneRequest>
+     */
+    public function getForDateAndLaneIds(Carbon|string $date, array $laneIds): Collection;
 
     /**
      * 新規要請を作成
@@ -37,22 +45,17 @@ interface LaneRequestRepositoryInterface
     public function update(LaneRequest $laneRequest, array $attributes): bool;
 
     /**
-     * 指定タイムテーブルに紐づく要請を一括削除
-     */
-    public function deleteByTimetableId(int $timetableId): int;
-
-    /**
-     * 全運行日における未完了の現場要請総数を取得
+     * 全日程における未完了の現場要請総数を取得
      */
     public function countPendingGlobal(): int;
 
     /**
-     * 指定運行日における未完了の現場要請総数を取得
+     * 指定実施日における未完了の現場要請総数を取得
      */
-    public function countPendingForTimetable(int $timetableId): int;
+    public function countPendingForDate(Carbon|string $date): int;
 
     /**
-     * 全運行日における直近の未完了現場要請一覧を取得
+     * 全日程における直近の未完了現場要請一覧を取得
      *
      * @return Collection<int, LaneRequest>
      */

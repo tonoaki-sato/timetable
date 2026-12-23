@@ -2,11 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\EditionLane;
+use App\Models\FestivalEdition;
 use App\Models\Lane;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -35,7 +36,9 @@ class TimetableShowViewTest extends TestCase
             'is_active' => true,
         ]);
 
+        $edition = FestivalEdition::factory()->create();
         $this->timetable = Timetable::factory()->create([
+            'festival_edition_id' => $edition->id,
             'name' => '1日目 本祭運行',
             'target_date' => '2026-10-17',
             'start_time' => '08:00:00',
@@ -62,8 +65,8 @@ class TimetableShowViewTest extends TestCase
         $masterLane = Lane::factory()->create([
             'name' => '警備班',
         ]);
-        $lane = TimetableLane::factory()->create([
-            'timetable_id' => $this->timetable->id,
+        EditionLane::factory()->create([
+            'festival_edition_id' => $edition->id,
             'lane_id' => $masterLane->id,
         ]);
 
@@ -86,44 +89,28 @@ class TimetableShowViewTest extends TestCase
         $response = $this->get(route('timetables.show', $this->timetable));
 
         $response->assertStatus(200);
-
-        // パンくずリスト & 戻るリンク
         $response->assertSee('運行情報一覧');
         $response->assertSee('運行情報一覧に戻る');
         $response->assertSee(route('timetables.index'));
-
-        // タイトル & 説明
         $response->assertSee('1日目 本祭運行');
         $response->assertSee('パレード及びメインステージ周辺の運行計画');
-
-        // 運行基本枠カード
         $response->assertSee('運行基本情報');
         $response->assertSee('2026年10月17日');
         $response->assertSee('08:00 〜 18:00');
         $response->assertSee('運行中');
-
-        // カード内編集ボタン
         $response->assertSee('btn-open-edit-timetable');
         $response->assertSee(route('timetables.update', $this->timetable));
         $response->assertSee('基本情報を編集');
-
-        // ヘッダーから削除されたリンクが表示されていないこと
         $response->assertDontSee('この運行から新規作成');
         $response->assertDontSee('マトリクス進行表');
-
-        // 道路規制・まつり状況カード
         $response->assertSee('道路の状況（交通規制・通行止め）');
         $response->assertSee('車両通行止め');
         $response->assertSee('まつりの状況（イベント進行状況）');
         $response->assertSee('本祭開催中');
-
-        // 担当班編成・タスクサマリーカード
-        $response->assertSee('担当班編成状況');
+        $response->assertSee('担当班体制（回次共通）');
         $response->assertSee('警備班');
         $response->assertSee('作業タスク・班別配置サマリー');
         $response->assertSee('登録タスク総数');
-
-        // 削除ボタン
         $response->assertSee('このタイムテーブルを削除する');
     }
 

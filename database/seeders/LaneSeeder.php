@@ -179,12 +179,36 @@ class LaneSeeder extends Seeder
             ],
         ];
 
+        $parentMap = [
+            'カラーコーン' => '本部',
+            '給水設備' => '本部',
+            '衛生' => '本部',
+            '巡回' => '本部',
+            'ちょうちん' => '本部',
+            '本陣' => '本部',
+            '道路清掃' => '本部',
+            'ステカン' => '本部',
+        ];
+
+        $lanesByName = [];
         foreach ($masters as $master) {
             $master['is_headquarters'] ??= false;
-            Lane::updateOrCreate(
+            $lanesByName[$master['name']] = Lane::updateOrCreate(
                 ['name' => $master['name']],
                 $master
             );
+        }
+
+        // 2パス目: 担当班マスターの指揮系統（parent_lane_id）を解決・更新
+        foreach ($lanesByName as $name => $lane) {
+            $parentName = $parentMap[$name] ?? null;
+            $parentId = ($parentName !== null && isset($lanesByName[$parentName]))
+                ? $lanesByName[$parentName]->id
+                : null;
+
+            if ($lane->parent_lane_id !== $parentId) {
+                $lane->update(['parent_lane_id' => $parentId]);
+            }
         }
     }
 }

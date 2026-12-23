@@ -79,7 +79,7 @@
             <div data-lane-request-card="{{ $req->id }}" class="p-2 bg-slate-50 rounded-lg border border-slate-200 space-y-1">
                 <div class="flex items-center justify-between gap-1">
                     <span class="font-bold text-slate-900 text-[11px] truncate">
-                        [{{ $req->timetableLane?->name ?? '班' }}] {{ $req->presenter()->typeLabel() }}
+                        [{{ $req->lane?->name ?? '班' }}] {{ $req->presenter()->typeLabel() }}
                     </span>
                     <span data-lane-request-status-badge
                         data-approved-classes="text-[9px] px-1 py-0.2 rounded font-bold shrink-0 bg-sky-100 text-sky-800"
@@ -92,9 +92,6 @@
                         機材: <strong>{{ $req->equipment_name }}</strong> × {{ $req->requested_count }}
                     @else
                         応援要請: <strong>+{{ $req->requested_count }}名</strong>
-                        @if($req->task)
-                            （{{ $req->task->title }}）
-                        @endif
                     @endif
                 </div>
                 @if($req->reason)
@@ -104,7 +101,7 @@
                     <span class="text-[9px] text-slate-400">
                         申請者: {{ $req->requestedByStaff?->name ?? '-' }}
                     </span>
-                    @can('update', $req->timetableLane ?? App\Models\TimetableLane::class)
+                    @can('update', $req)
                     <div class="flex items-center gap-1">
                         @if($req->status === 'pending')
                         <button type="button"
@@ -133,7 +130,7 @@
     @can('delete', $timetable)
     <div class="pt-2 border-t border-slate-200/80 flex items-center justify-end">
         <form action="{{ route('timetables.destroy', $timetable) }}" method="POST"
-            data-confirm="タイムテーブル「{{ $timetable->name }}」を削除しますか？&#10;（関連するすべての作業タスク、固定配置、応援履歴、レーンも削除されます）">
+            data-confirm="タイムテーブル「{{ $timetable->name }}」を削除しますか？&#10;（担当班体制・タスク・応援履歴は独立管理のため削除されません）">
             @csrf
             @method('DELETE')
             <button type="submit"

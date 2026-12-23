@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\EditionLane;
 use App\Models\Equipment;
+use App\Models\FestivalEdition;
 use App\Models\Lane;
 use App\Models\Location;
 use App\Models\Schedule;
@@ -10,7 +12,6 @@ use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
-use App\Models\TimetableLane;
 use App\Models\User;
 use App\Models\Vendor;
 use Carbon\Carbon;
@@ -75,9 +76,10 @@ class IcsAndCsvExchangeTest extends TestCase
         Carbon::setTestNow('2026-10-18 08:00:00');
         try {
             $staff = Staff::factory()->create(['name' => 'シフトICS担当', 'is_active' => true]);
-            $timetable = Timetable::factory()->create(['target_date' => '2026-10-18', 'created_by' => $this->admin->id]);
+            $edition = FestivalEdition::factory()->create(['year' => 2026]);
+            Timetable::factory()->create(['festival_edition_id' => $edition->id, 'target_date' => '2026-10-18', 'created_by' => $this->admin->id]);
             $masterLane = Lane::factory()->create(['name' => '受付班']);
-            $lane = TimetableLane::factory()->create(['timetable_id' => $timetable->id, 'lane_id' => $masterLane->id]);
+            $lane = EditionLane::factory()->create(['festival_edition_id' => $edition->id, 'lane_id' => $masterLane->id]);
             $lane->fixedStaff()->attach($staff->id);
             $group = TaskGroup::factory()->create(['name' => '受付運営', 'lane_id' => $masterLane->id]);
             Task::factory()->create([

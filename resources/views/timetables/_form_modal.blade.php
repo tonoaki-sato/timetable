@@ -54,29 +54,7 @@
                                 </span>
                             </div>
 
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                                <!-- 担当班 -->
-                                <label data-clone-option-item class="flex items-start space-x-2 p-2 bg-white rounded-lg border border-indigo-200/80 cursor-pointer select-none">
-                                    <input type="hidden" name="copy_lanes" value="0">
-                                    <input type="checkbox" id="modal_copy_lanes" name="copy_lanes" value="1" checked
-                                        class="w-4 h-4 mt-0.5 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
-                                    <div class="min-w-0 flex-1">
-                                        <div class="font-bold text-slate-900">🏷️ 担当班（レーン）</div>
-                                        <p class="text-[10px] text-slate-500 mt-0.5">班編成・指揮系統（親子関係）・表示順・メモ</p>
-                                    </div>
-                                </label>
-
-                                <!-- 班長・主担当・固定スタッフ -->
-                                <label data-clone-option-item class="flex items-start space-x-2 p-2 bg-white rounded-lg border border-indigo-200/80 cursor-pointer select-none">
-                                    <input type="hidden" name="copy_lane_staff" value="0">
-                                    <input type="checkbox" id="modal_copy_lane_staff" name="copy_lane_staff" value="1" checked
-                                        class="w-4 h-4 mt-0.5 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
-                                    <div class="min-w-0 flex-1">
-                                        <div class="font-bold text-slate-900">👑 班長・主担当・固定スタッフ</div>
-                                        <p class="text-[10px] text-slate-500 mt-0.5">親班の班長・子班の主担当・固定スタッフを引き継ぐ</p>
-                                    </div>
-                                </label>
-
+                            <div class="grid grid-cols-1 gap-2 text-xs">
                                 <!-- 作業タスク -->
                                 <label data-clone-option-item class="flex items-start space-x-2 p-2 bg-white rounded-lg border border-indigo-200/80 cursor-pointer select-none">
                                     <input type="hidden" name="copy_tasks" value="0">
@@ -84,7 +62,7 @@
                                         class="w-4 h-4 mt-0.5 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
                                     <div class="min-w-0 flex-1">
                                         <div class="font-bold text-slate-900">📝 作業タスク</div>
-                                        <p class="text-[10px] text-slate-500 mt-0.5">時間枠・作業内容・必要人数を引き継ぐ</p>
+                                        <p class="text-[10px] text-slate-500 mt-0.5">対象日に重なるタスクを新開催日へ自動シフトして複製します（担当班体制は開催回次で管理）</p>
                                     </div>
                                 </label>
                             </div>

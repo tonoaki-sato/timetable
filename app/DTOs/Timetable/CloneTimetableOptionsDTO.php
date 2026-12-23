@@ -6,8 +6,6 @@ readonly class CloneTimetableOptionsDTO
 {
     public function __construct(
         public int $sourceTimetableId,
-        public bool $copyLanes = true,
-        public bool $copyLaneStaff = true,
         public bool $copyTasks = true,
     ) {}
 
@@ -18,15 +16,9 @@ readonly class CloneTimetableOptionsDTO
      */
     public static function fromValidated(array $validated): self
     {
-        $copyLanes = (bool) ($validated['copy_lanes'] ?? true);
-        $copyLaneStaff = $copyLanes && (bool) ($validated['copy_lane_staff'] ?? true);
-        $copyTasks = $copyLanes && (bool) ($validated['copy_tasks'] ?? true);
-
         return new self(
             sourceTimetableId: (int) $validated['source_timetable_id'],
-            copyLanes: $copyLanes,
-            copyLaneStaff: $copyLaneStaff,
-            copyTasks: $copyTasks,
+            copyTasks: (bool) ($validated['copy_tasks'] ?? true),
         );
     }
 }

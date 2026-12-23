@@ -29,16 +29,13 @@
                 <div class="flex items-start justify-between gap-2">
                     <div class="min-w-0">
                         <div class="font-bold text-slate-100 truncate">
-                            [{{ $req->timetableLane?->name ?? '班' }}] {{ $req->presenter()->typeLabel() }}
+                            [{{ $req->lane?->name ?? '班' }}] {{ $req->presenter()->typeLabel() }}
                         </div>
                         <div class="text-[11px] text-slate-300 mt-0.5">
                             @if($req->request_type === 'equipment')
                             機材: <strong class="text-white">{{ $req->equipment_name }}</strong> × {{ $req->requested_count }}
                             @else
                             応援要請: <strong class="text-white">+{{ $req->requested_count }}名</strong>
-                            @if($req->task)
-                            （{{ $req->task->title }}）
-                            @endif
                             @endif
                         </div>
                     </div>
@@ -56,12 +53,13 @@
                 <div class="flex items-center justify-between gap-2 pt-1">
                     <div class="text-[10px] text-slate-400 truncate">
                         申請: {{ $req->requestedByStaff?->name ?? '班長' }}
-                        @if($req->timetable_id)
-                        · <a href="{{ route('timetables.show', $req->timetable_id) }}" class="text-indigo-300 hover:underline">運行計画を開く</a>
+                        @if($req->target_date)
+                        · <span class="font-mono">{{ $req->target_date->format('m/d') }}</span>
                         @endif
+                        · <a href="{{ route('assignments.index', array_filter(['festival_edition_id' => $req->festival_edition_id, 'date' => $req->target_date?->toDateString(), 'tab' => 'dispatch'])) }}" class="text-indigo-300 hover:underline">配置・応援を開く</a>
                     </div>
 
-                    @can('update', $req->timetableLane ?? App\Models\TimetableLane::class)
+                    @can('update', $req)
                     <div class="flex items-center space-x-1 shrink-0">
                         @if($req->status === 'pending')
                         <button type="button"

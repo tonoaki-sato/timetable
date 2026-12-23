@@ -61,10 +61,10 @@ class WorkspaceContextTest extends TestCase
             $this->assertSame($day2->id, session('workspace.timetable_id'));
             $this->assertSame($edition2026->id, session('workspace.festival_edition_id'));
 
-            // ショートカットルート (/assignments) がセッションで選択中の2日目へリダイレクトすること
+            // /assignments は回次単位の直接画面（リダイレクトしない）
             $this->actingAs($this->admin)
                 ->get(route('assignments.index'))
-                ->assertRedirect(route('timetables.assignments', $day2));
+                ->assertOk();
         } finally {
             Carbon::setTestNow();
         }
@@ -189,14 +189,13 @@ class WorkspaceContextTest extends TestCase
             $this->assertSame($day2027->id, session('workspace.timetable_id'));
 
             // 2. 運行日0件の回次へ切り替えた場合、SESSION_TIMETABLE_ID はクリアされ別回次へフォールバックしない
-            //    運行日依存画面からは運行日程一覧へ案内メッセージ付きでリダイレクトされる
+            //    回次スコープ画面（/edition-lanes）へ切り替えた場合は新回次のパラメータへ追従する
             $emptyRes = $this->actingAs($this->admin)->post(route('workspace-context.update'), [
                 'festival_edition_id' => $editionEmpty->id,
                 'changed_field' => 'edition',
-                'current_url' => route('timetables.lanes.index', $day2027),
+                'current_url' => route('edition-lanes.index', ['festival_edition_id' => $edition2027->id], false),
             ]);
-            $emptyRes->assertRedirect(route('timetables.index'));
-            $emptyRes->assertSessionHas('info');
+            $emptyRes->assertRedirect(route('edition-lanes.index', ['festival_edition_id' => $editionEmpty->id]));
             $this->assertSame($editionEmpty->id, session('workspace.festival_edition_id'));
             $this->assertNull(session('workspace.timetable_id'));
 
