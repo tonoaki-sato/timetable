@@ -59,7 +59,7 @@
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
                 <span>
                     担当班未割当グループのタスク: <strong class="font-mono">{{ $unassignedCount }}件</strong>
-                    （<a href="{{ route('tasks.index', ['date' => $selectedTimetable->target_date?->toDateString(), 'sections' => 'unassigned']) }}" class="font-bold text-indigo-700 hover:underline">タスク管理で担当班を割当 →</a>）
+                    （<a href="{{ route('tasks.index', ['date' => $selectedTimetable->target_date?->toDateString(), 'section' => 'unassigned']) }}" class="font-bold text-indigo-700 hover:underline">タスク管理で担当班を割当 →</a>）
                 </span>
             </div>
         </div>
@@ -448,7 +448,7 @@
                                         <!-- 作業タイトル ＋ 種別 -->
                                         <div class="font-bold text-xs text-slate-900 leading-snug">
                                             <span class="inline-block px-1 py-0.2 rounded text-[9px] font-bold border mr-0.5 {{ $task->presenter()->taskTypeBadgeClass() }}">{{ $task->presenter()->taskTypeIcon() }}{{ $task->presenter()->taskTypeShortLabel() }}</span>
-                                            <a href="{{ route('tasks.index', ['date' => $selectedTimetable->target_date?->toDateString(), 'task_group_id' => $task->task_group_id]) . '#task-' . $task->id }}"
+                                            <a href="{{ route('tasks.index', ['date' => $selectedTimetable->target_date?->toDateString(), 'section' => $task->taskGroup?->section_id !== null ? (string) $task->taskGroup->section_id : 'unassigned']) . '#task-' . $task->id }}"
                                                 class="hover:text-indigo-600 transition hover:underline">
                                                 {{ $task->title }}
                                             </a>
@@ -475,7 +475,7 @@
 
                                     <!-- 下部: タスク管理詳細リンク（画面表示用） -->
                                     <div class="pt-1 border-t border-slate-100 flex items-center justify-end print:hidden">
-                                        <a href="{{ route('tasks.index', ['date' => $selectedTimetable->target_date?->toDateString(), 'task_group_id' => $task->task_group_id]) . '#task-' . $task->id }}"
+                                        <a href="{{ route('tasks.index', ['date' => $selectedTimetable->target_date?->toDateString(), 'section' => $task->taskGroup?->section_id !== null ? (string) $task->taskGroup->section_id : 'unassigned']) . '#task-' . $task->id }}"
                                             class="text-[10px] text-slate-500 hover:text-indigo-600 font-bold hover:underline">
                                             詳細 →
                                         </a>
@@ -495,7 +495,7 @@
                                     -
                                 </span>
                                 @can('create', App\Models\Task::class)
-                                <a href="{{ route('tasks.index', ['date' => $selectedTimetable->target_date?->toDateString(), 'sections' => $column->primarySection->id]) }}"
+                                <a href="{{ route('tasks.index', ['date' => $selectedTimetable->target_date?->toDateString(), 'section' => $column->primarySection->id]) }}"
                                     title="{{ $column->title }}のタスク管理"
                                     class="print:hidden absolute inset-0 opacity-0 group-hover:opacity-100 flex items-center justify-center text-xs font-bold text-indigo-600 bg-indigo-50/80 rounded transition">
                                     ➕

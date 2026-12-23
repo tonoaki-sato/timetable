@@ -74,7 +74,7 @@
             <div class="flex items-center gap-1.5">
                 <span class="text-slate-400">担当班未割当</span>
                 @if($unassignedGroupsCount > 0)
-                    <a href="{{ route('tasks.index', ['sections' => 'unassigned']) }}"
+                    <a href="{{ route('tasks.index', ['section' => 'unassigned']) }}"
                        class="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800 hover:bg-amber-100 transition">
                         <span>⚠️</span>
                         <span class="font-mono">{{ $unassignedGroupsCount }}グループ</span>
@@ -108,65 +108,10 @@
             </div>
         </div>
 
-        {{-- 自動反映・班別トグルフィルターバー（ui-list-and-nav-standards 準拠） --}}
+        {{-- 自動反映フィルターバー（ui-list-and-nav-standards 準拠） --}}
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-2xs">
-            <form id="task-filter-form" method="GET" action="{{ route('tasks.index') }}" class="space-y-2.5">
-                <input type="hidden" name="sections" id="task-filter-sections" value="{{ $filter->sectionsQueryValue() }}">
-
-                {{-- 1段目: 担当班 複数選択トグルチップ --}}
-                @if($sectionFilterOptions !== [])
-                    <div id="section-filter-bar" class="space-y-2 border-b border-slate-200/80 pb-2.5">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <span class="text-xs font-bold text-slate-700 flex items-center gap-1">
-                                    <span>🏷️</span>
-                                    <span>担当班:</span>
-                                </span>
-                                <div class="inline-flex rounded border border-slate-300 bg-white p-0.5 shrink-0">
-                                    <button type="button"
-                                            data-action="select-all-sections"
-                                            title="すべての担当班を表示"
-                                            class="px-2 py-0.5 text-slate-600 hover:text-indigo-600 hover:bg-slate-100 rounded text-[11px] font-bold transition cursor-pointer">
-                                        全選択
-                                    </button>
-                                    <button type="button"
-                                            data-action="deselect-all-sections"
-                                            title="すべての担当班を非表示"
-                                            class="px-2 py-0.5 text-slate-600 hover:text-indigo-600 hover:bg-slate-100 rounded text-[11px] font-bold transition cursor-pointer">
-                                        全解除
-                                    </button>
-                                </div>
-                            </div>
-                            <span id="section-filter-count-indicator" class="text-[11px] font-mono text-slate-500 shrink-0">
-                                {{ $selectedSectionOptionsCount }} / {{ $totalSectionOptionsCount }} 区分表示中
-                            </span>
-                        </div>
-
-                        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="担当班で絞り込み">
-                            @foreach($sectionFilterOptions as $opt)
-                                @php
-                                    if ($opt->isSelected) {
-                                        $chipClasses = $opt->isUnassigned
-                                            ? 'bg-amber-50 text-amber-900 border-amber-400 shadow-2xs hover:bg-amber-100/70'
-                                            : 'bg-white text-slate-800 border-indigo-400 shadow-2xs hover:bg-indigo-50/50';
-                                    } else {
-                                        $chipClasses = 'opacity-45 bg-slate-100 text-slate-500 border-slate-300 hover:opacity-75';
-                                    }
-                                @endphp
-                                <button type="button"
-                                        data-section-token="{{ $opt->token }}"
-                                        aria-pressed="{{ $opt->isSelected ? 'true' : 'false' }}"
-                                        class="js-section-toggle-btn inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold border transition whitespace-nowrap shrink-0 cursor-pointer {{ $chipClasses }}">
-                                    <span class="text-[10px] font-bold {{ $opt->isSelected ? ($opt->isUnassigned ? 'text-amber-600' : 'text-emerald-600') : 'text-slate-400' }}" aria-hidden="true">{{ $opt->isSelected ? '✔' : '✕' }}</span>
-                                    <span>{{ $opt->icon }} {{ $opt->name }}</span>
-                                    <span class="font-mono text-[10px] {{ $opt->isSelected ? 'text-slate-500' : 'text-slate-400' }}">({{ $opt->taskCount }})</span>
-                                </button>
-                            @endforeach
-                        </div>
-                    </div>
-                @endif
-
-                {{-- 2段目: 日付範囲・タスクグループ・キーワード検索（変更・入力で自動反映） --}}
+            <form id="task-filter-form" method="GET" action="{{ route('tasks.index') }}">
+                {{-- 日付範囲・担当班・キーワード検索（変更・入力で自動反映） --}}
                 <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
                     <div class="md:col-span-4 flex items-center gap-1">
                         <input type="date"
@@ -185,16 +130,19 @@
                     </div>
 
                     <div class="md:col-span-3">
-                        <select id="task-filter-group-id"
-                                name="task_group_id"
-                                aria-label="タスクグループで絞り込み"
+                        <select id="task-filter-section"
+                                name="section"
+                                aria-label="担当班で絞り込み"
                                 class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-300">
-                            <option value="">すべてのグループ</option>
-                            @foreach($groupsBySectionForSelect as $optGroup)
+                            <option value="">すべての担当班</option>
+                            @if($hasUnassignedSectionOption)
+                                <option value="unassigned" @selected($filter->sectionToken === 'unassigned')>⚠️ 担当班未設定</option>
+                            @endif
+                            @foreach($sectionSelectGroups as $optGroup)
                                 <optgroup label="{{ $optGroup['label'] }}">
-                                    @foreach($optGroup['groups'] as $grp)
-                                        <option value="{{ $grp->id }}" @selected($filter->taskGroupId === $grp->id)>
-                                            {{ $grp->presenter()->iconLabel() }} {{ $grp->name }}
+                                    @foreach($optGroup['sections'] as $sec)
+                                        <option value="{{ $sec->id }}" @selected($filter->sectionToken === (string) $sec->id)>
+                                            {{ $sec->presenter()->iconLabel() }} {{ $sec->name }}
                                         </option>
                                     @endforeach
                                 </optgroup>
@@ -240,18 +188,6 @@
                     </button>
                 @endcan
             </div>
-        @elseif($filter->isNoSectionsSelected())
-            <div id="task-section-groups-container" class="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center space-y-3">
-                <div class="text-2xl">🏷️</div>
-                <p class="text-sm font-bold text-slate-700">表示する担当班が選択されていません</p>
-                <p class="text-xs text-slate-500">
-                    上の担当班チップから表示したい班を選択するか、「全選択」をクリックしてください。
-                </p>
-                <a href="{{ route('tasks.index') }}"
-                   class="inline-flex items-center gap-1 rounded-lg border border-indigo-300 bg-indigo-50 px-3.5 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100 transition">
-                    全担当班を表示
-                </a>
-            </div>
         @else
             <div id="task-section-groups-container" class="space-y-4">
                 @forelse($sectionGroups as $section)
@@ -271,7 +207,6 @@
                         {{-- 班名と同名の単一グループ: 二重見出しを省いた統合カード --}}
                         <section id="section-group-{{ $section->token }}"
                                  class="js-task-group-card rounded-xl border border-slate-200 border-l-4 {{ $accentBorder }} bg-white shadow-xs overflow-hidden"
-                                 data-section-token="{{ $section->token }}"
                                  data-group-id="{{ $group->id }}"
                                  data-group-payload='@json($groupPayload, JSON_UNESCAPED_UNICODE)'>
                             <div id="task-group-{{ $group->id }}"
@@ -336,8 +271,7 @@
                     @else
                         {{-- 複数グループ・別名グループ・担当班未設定: 班セクション配下にグループサブカードをネスト表示 --}}
                         <section id="section-group-{{ $section->token }}"
-                                 class="rounded-xl border {{ $section->isUnassigned ? 'border-amber-300' : 'border-slate-200' }} border-l-4 {{ $accentBorder }} bg-white shadow-xs overflow-hidden"
-                                 data-section-token="{{ $section->token }}">
+                                 class="rounded-xl border {{ $section->isUnassigned ? 'border-amber-300' : 'border-slate-200' }} border-l-4 {{ $accentBorder }} bg-white shadow-xs overflow-hidden">
                             <div class="border-b border-slate-200/80 {{ $section->isUnassigned ? 'bg-amber-50/70' : 'bg-slate-50/90' }} px-4 py-2.5">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div class="flex flex-wrap items-center gap-2 min-w-0">

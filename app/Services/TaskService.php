@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\DTOs\Task\CreateCommonTaskDTO;
 use App\DTOs\Task\TaskFilterDTO;
-use App\DTOs\Task\TaskSectionFilterOptionDTO;
 use App\DTOs\Task\TaskSectionGroupDTO;
 use App\DTOs\WorkspaceContextDTO;
 use App\Enums\TaskType;
@@ -36,58 +35,16 @@ class TaskService
     {
         $allGroups = $this->taskGroupRepository->getAllOrderedWithSectionAndCounts();
         $activeSections = $this->sectionRepository->getActiveOrdered();
-
-        // 担当班フィルター適用前のタスクを取得して、トグルOFF時でも各班の件数が表示できるようにする
-        $filterWithoutSections = new TaskFilterDTO(
-            dateFrom: $filter->dateFrom,
-            dateTo: $filter->dateTo,
-            taskGroupId: $filter->taskGroupId,
-            selectedSectionTokens: null,
-            keyword: $filter->keyword,
-        );
-        $tasksWithoutSectionFilter = $this->taskRepository->getFiltered($filterWithoutSections);
-
-        // 実際に表示するタスク集合（全選択時はクエリを再実行せず再利用）
-        $tasks = $filter->isAllSectionsSelected()
-            ? $tasksWithoutSectionFilter
-            : $this->taskRepository->getFiltered($filter);
-
-        // 担当班トークン別のタスク件数・グループ一覧を集計
-        $sectionTokenTaskCounts = [];
-        foreach ($tasksWithoutSectionFilter as $taskItem) {
-            $token = $this->resolveSectionTokenForSectionId($taskItem->taskGroup?->section_id);
-            $sectionTokenTaskCounts[$token] = ($sectionTokenTaskCounts[$token] ?? 0) + 1;
-        }
-
-        $allGroupsBySectionToken = $allGroups->groupBy(
-            fn (TaskGroup $group): string => $this->resolveSectionTokenForSectionId($group->section_id)
-        );
-
-        // 担当班トグルチップ一覧（未割当あり時は先頭、以降は表示順）
-        $sectionFilterOptions = $this->buildSectionFilterOptions(
-            $filter,
-            $activeSections,
-            $allGroupsBySectionToken,
-            $sectionTokenTaskCounts,
-        );
+        $tasks = $this->taskRepository->getFiltered($filter);
 
         // グループ別タスクマップ（空グループも保持してカード表示できるようにする）
         $tasksByGroup = $tasks->groupBy(fn (Task $t): int => (int) $t->task_group_id);
 
         // 表示対象のタスクグループをフィルタ条件に整合させて構築
         $visibleGroups = $allGroups->filter(function (TaskGroup $group) use ($filter): bool {
-            if ($filter->taskGroupId !== null && (int) $group->id !== $filter->taskGroupId) {
-                return false;
-            }
-            if ($filter->isNoSectionsSelected()) {
-                return false;
-            }
             $groupToken = $this->resolveSectionTokenForSectionId($group->section_id);
-            if (! $filter->isSectionTokenSelected($groupToken)) {
-                return false;
-            }
 
-            return true;
+            return $filter->matchesSectionToken($groupToken);
         })->values();
 
         // キーワード絞り込み時でも、グループ名・担当班名に一致すれば表示できるよう残す
@@ -105,13 +62,11 @@ class TaskService
         // 担当班別セクションを構築
         $sectionGroups = $this->buildSectionGroups($visibleGroups, $activeSections, $tasksByGroup);
 
-        // グループ選択セレクト用（担当班別 <optgroup>）
-        $groupsBySectionForSelect = $this->buildGroupsBySectionForSelect($allGroups, $activeSections);
+        // 担当班選択セレクト用（区分別 <optgroup>）
+        $sectionSelectGroups = $this->buildSectionsForSelect($allGroups, $activeSections);
 
-        $groupOrderMap = [];
         $suggestedStartByGroup = [];
-        foreach ($allGroups as $index => $group) {
-            $groupOrderMap[(int) $group->id] = $index;
+        foreach ($allGroups as $group) {
             $gTasks = $tasksByGroup->get($group->id, collect());
             $latestTask = $gTasks->sortByDesc(fn (Task $t): int => $t->end_at?->getTimestamp() ?? 0)->first();
             $suggestedStartByGroup[(int) $group->id] = $latestTask?->end_at
@@ -136,15 +91,11 @@ class TaskService
         $totalGroupsCount = $allGroups->count();
         $unassignedGroupsCount = $allGroups->filter(fn (TaskGroup $g): bool => $g->isUnassigned())->count();
         $totalTasksCount = $tasks->count();
-        $totalSectionOptionsCount = count($sectionFilterOptions);
-        $selectedSectionOptionsCount = count(array_filter(
-            $sectionFilterOptions,
-            fn (TaskSectionFilterOptionDTO $opt): bool => $opt->isSelected
-        ));
-        $totalSectionsWithGroupsCount = count(array_filter(
-            $sectionFilterOptions,
-            fn (TaskSectionFilterOptionDTO $opt): bool => ! $opt->isUnassigned && $opt->groupCount > 0
-        ));
+        $totalSectionsWithGroupsCount = $allGroups->pluck('section_id')
+            ->filter(fn (?int $id): bool => $id !== null)
+            ->unique()
+            ->count();
+        $hasUnassignedSectionOption = $unassignedGroupsCount > 0 || $filter->isUnassignedSectionSelected();
 
         $defaultTaskDate = $filter->dateFrom?->toDateString()
             ?? $workspaceContext->timetable?->target_date?->toDateString()
@@ -154,19 +105,15 @@ class TaskService
             'filter' => $filter,
             'workspaceContext' => $workspaceContext,
             'allGroups' => $allGroups,
-            'visibleGroups' => $visibleGroups,
-            'sectionFilterOptions' => $sectionFilterOptions,
             'sectionGroups' => $sectionGroups,
-            'groupsBySectionForSelect' => $groupsBySectionForSelect,
+            'sectionSelectGroups' => $sectionSelectGroups,
+            'hasUnassignedSectionOption' => $hasUnassignedSectionOption,
             'tasks' => $tasks,
             'tasksByGroup' => $tasksByGroup,
             'activeSections' => $activeSections,
-            'groupOrderMap' => $groupOrderMap,
             'suggestedStartByGroup' => $suggestedStartByGroup,
             'dbRoutineCounts' => $dbRoutineCounts,
             'totalSectionsWithGroupsCount' => $totalSectionsWithGroupsCount,
-            'totalSectionOptionsCount' => $totalSectionOptionsCount,
-            'selectedSectionOptionsCount' => $selectedSectionOptionsCount,
             'totalGroupsCount' => $totalGroupsCount,
             'unassignedGroupsCount' => $unassignedGroupsCount,
             'totalTasksCount' => $totalTasksCount,
@@ -273,93 +220,11 @@ class TaskService
     }
 
     /**
-     * 担当班IDをトグルフィルター用トークン文字列へ変換
+     * 担当班IDを絞り込み用トークン文字列へ変換
      */
     protected function resolveSectionTokenForSectionId(?int $sectionId): string
     {
         return $sectionId !== null ? (string) $sectionId : 'unassigned';
-    }
-
-    /**
-     * 担当班複数選択トグルチップ一覧を構築
-     *
-     * @param  Collection<int, Section>  $activeSections
-     * @param  \Illuminate\Support\Collection<string, \Illuminate\Support\Collection<int, TaskGroup>>  $allGroupsBySectionToken
-     * @param  array<string, int>  $sectionTokenTaskCounts
-     * @return list<TaskSectionFilterOptionDTO>
-     */
-    protected function buildSectionFilterOptions(
-        TaskFilterDTO $filter,
-        Collection $activeSections,
-        \Illuminate\Support\Collection $allGroupsBySectionToken,
-        array $sectionTokenTaskCounts,
-    ): array {
-        $options = [];
-        $explicitTokens = $filter->selectedSectionTokens ?? [];
-
-        $unassignedGroups = $allGroupsBySectionToken->get('unassigned', collect());
-        if ($unassignedGroups->isNotEmpty() || in_array('unassigned', $explicitTokens, true)) {
-            $options[] = new TaskSectionFilterOptionDTO(
-                token: 'unassigned',
-                sectionId: null,
-                name: '担当班未設定',
-                icon: '⚠️',
-                color: 'amber',
-                isUnassigned: true,
-                isSelected: $filter->isSectionTokenSelected('unassigned'),
-                groupCount: $unassignedGroups->count(),
-                taskCount: (int) ($sectionTokenTaskCounts['unassigned'] ?? 0),
-            );
-        }
-
-        $handledTokens = ['unassigned' => true];
-        foreach ($activeSections as $section) {
-            $token = (string) $section->id;
-            $handledTokens[$token] = true;
-            $sectionGroups = $allGroupsBySectionToken->get($token, collect());
-
-            if ($sectionGroups->isEmpty() && ! in_array($token, $explicitTokens, true)) {
-                continue;
-            }
-
-            $options[] = new TaskSectionFilterOptionDTO(
-                token: $token,
-                sectionId: (int) $section->id,
-                name: (string) $section->name,
-                icon: $section->presenter()->iconLabel(),
-                color: (string) $section->color,
-                isUnassigned: false,
-                isSelected: $filter->isSectionTokenSelected($token),
-                groupCount: $sectionGroups->count(),
-                taskCount: (int) ($sectionTokenTaskCounts[$token] ?? 0),
-            );
-        }
-
-        // 無効化された担当班に属するタスクグループがある場合もチップに表示して取りこぼしを防止
-        foreach ($allGroupsBySectionToken as $token => $sectionGroups) {
-            $tokenStr = (string) $token;
-            if (isset($handledTokens[$tokenStr]) || $sectionGroups->isEmpty()) {
-                continue;
-            }
-            $section = $sectionGroups->first()?->section;
-            if ($section === null) {
-                continue;
-            }
-
-            $options[] = new TaskSectionFilterOptionDTO(
-                token: $tokenStr,
-                sectionId: (int) $section->id,
-                name: (string) $section->name,
-                icon: $section->presenter()->iconLabel(),
-                color: (string) $section->color,
-                isUnassigned: false,
-                isSelected: $filter->isSectionTokenSelected($tokenStr),
-                groupCount: $sectionGroups->count(),
-                taskCount: (int) ($sectionTokenTaskCounts[$tokenStr] ?? 0),
-            );
-        }
-
-        return $options;
     }
 
     /**
@@ -462,53 +327,43 @@ class TaskService
     }
 
     /**
-     * グループ絞り込みセレクト用に担当班別でグルーピングした選択肢配列を生成
+     * 担当班絞り込みセレクト用に区分別（終日担当 / 個別時間帯担当 / 無効な担当班）でグルーピングした選択肢配列を生成
      *
      * @param  Collection<int, TaskGroup>  $allGroups
      * @param  Collection<int, Section>  $activeSections
-     * @return list<array{label: string, groups: \Illuminate\Support\Collection<int, TaskGroup>}>
+     * @return list<array{label: string, sections: \Illuminate\Support\Collection<int, Section>}>
      */
-    protected function buildGroupsBySectionForSelect(Collection $allGroups, Collection $activeSections): array
+    protected function buildSectionsForSelect(Collection $allGroups, Collection $activeSections): array
     {
         $result = [];
-        $grouped = $allGroups->groupBy(
-            fn (TaskGroup $group): string => $this->resolveSectionTokenForSectionId($group->section_id)
-        );
 
-        $unassigned = $grouped->get('unassigned', collect());
-        if ($unassigned->isNotEmpty()) {
+        $fullDaySections = $activeSections->filter(fn (Section $section): bool => $section->isFullDay())->values();
+        if ($fullDaySections->isNotEmpty()) {
             $result[] = [
-                'label' => '⚠️ 担当班未設定',
-                'groups' => $unassigned->values(),
+                'label' => '🗓️ 終日担当',
+                'sections' => $fullDaySections,
             ];
         }
 
-        $handled = ['unassigned' => true];
-        foreach ($activeSections as $section) {
-            $token = (string) $section->id;
-            $handled[$token] = true;
-            $sectionGroups = $grouped->get($token, collect());
-            if ($sectionGroups->isEmpty()) {
-                continue;
-            }
+        $timeSlotSections = $activeSections->filter(fn (Section $section): bool => $section->isTimeSlot())->values();
+        if ($timeSlotSections->isNotEmpty()) {
             $result[] = [
-                'label' => $section->presenter()->iconLabel().' '.$section->name,
-                'groups' => $sectionGroups->values(),
+                'label' => '⏱️ 個別時間帯担当',
+                'sections' => $timeSlotSections,
             ];
         }
 
-        foreach ($grouped as $token => $sectionGroups) {
-            $tokenStr = (string) $token;
-            if (isset($handled[$tokenStr]) || $sectionGroups->isEmpty()) {
-                continue;
-            }
-            $section = $sectionGroups->first()?->section;
-            if ($section === null) {
-                continue;
-            }
+        $activeIds = $activeSections->pluck('id')->all();
+        $inactiveLinkedSections = $allGroups
+            ->map(fn (TaskGroup $group): ?Section => $group->section)
+            ->filter(fn (?Section $section): bool => $section !== null && ! in_array($section->id, $activeIds, true))
+            ->unique('id')
+            ->values();
+
+        if ($inactiveLinkedSections->isNotEmpty()) {
             $result[] = [
-                'label' => $section->presenter()->iconLabel().' '.$section->name,
-                'groups' => $sectionGroups->values(),
+                'label' => '無効な担当班',
+                'sections' => $inactiveLinkedSections,
             ];
         }
 

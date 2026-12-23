@@ -7,13 +7,12 @@ use Carbon\Carbon;
 readonly class TaskFilterDTO
 {
     /**
-     * @param  list<string>|null  $selectedSectionTokens  null=全選択, []=全解除, ['1','2','unassigned']=指定班のみ
+     * @param  string|null  $sectionToken  null=すべての担当班, 'unassigned'=担当班未設定, '123'=指定担当班ID
      */
     public function __construct(
         public ?Carbon $dateFrom = null,
         public ?Carbon $dateTo = null,
-        public ?int $taskGroupId = null,
-        public ?array $selectedSectionTokens = null,
+        public ?string $sectionToken = null,
         public ?string $keyword = null,
     ) {}
 
@@ -22,63 +21,41 @@ readonly class TaskFilterDTO
         return $this->dateFrom !== null || $this->dateTo !== null;
     }
 
-    public function isAllSectionsSelected(): bool
+    public function isDefaultDatePreset(): bool
     {
-        return $this->selectedSectionTokens === null;
+        return $this->dateFrom !== null
+            && $this->dateFrom->isSameDay(Carbon::today())
+            && $this->dateTo === null;
     }
 
-    public function isNoSectionsSelected(): bool
+    public function hasSectionFilter(): bool
     {
-        return $this->selectedSectionTokens === [];
+        return $this->sectionToken !== null;
     }
 
-    public function isSectionTokenSelected(string $token): bool
+    public function isUnassignedSectionSelected(): bool
     {
-        return $this->selectedSectionTokens === null || in_array($token, $this->selectedSectionTokens, true);
+        return $this->sectionToken === 'unassigned';
     }
 
-    public function includesUnassignedSection(): bool
+    public function selectedSectionId(): ?int
     {
-        return $this->isSectionTokenSelected('unassigned');
-    }
-
-    /**
-     * @return list<int>
-     */
-    public function selectedSectionIds(): array
-    {
-        if ($this->selectedSectionTokens === null) {
-            return [];
+        if ($this->sectionToken !== null && ctype_digit($this->sectionToken) && (int) $this->sectionToken > 0) {
+            return (int) $this->sectionToken;
         }
 
-        $ids = [];
-        foreach ($this->selectedSectionTokens as $token) {
-            if (ctype_digit($token) && (int) $token > 0) {
-                $ids[] = (int) $token;
-            }
-        }
-
-        return $ids;
+        return null;
     }
 
-    public function sectionsQueryValue(): string
+    public function matchesSectionToken(string $token): bool
     {
-        if ($this->selectedSectionTokens === null) {
-            return '';
-        }
-
-        if ($this->selectedSectionTokens === []) {
-            return 'none';
-        }
-
-        return implode(',', $this->selectedSectionTokens);
+        return $this->sectionToken === null || $this->sectionToken === $token;
     }
 
     public function hasActiveFilters(): bool
     {
-        return $this->hasDateRange()
-            || $this->taskGroupId !== null
-            || $this->selectedSectionTokens !== null
+        return ! $this->isDefaultDatePreset()
+            || $this->hasSectionFilter()
             || ($this->keyword !== null && trim($this->keyword) !== '');
     }
 }

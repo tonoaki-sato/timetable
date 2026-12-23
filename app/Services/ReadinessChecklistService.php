@@ -212,7 +212,7 @@ class ReadinessChecklistService
                 status: 'warning',
                 summary: "全{$totalTasksCount}件のタスクが登録済みですが、{$unassignedGroupsCount}件のタスクグループで担当班が未割当です。",
                 actionLabel: '担当班を割当',
-                actionUrl: route('tasks.index', ['date' => $firstUnassignedDate, 'sections' => 'unassigned']),
+                actionUrl: route('tasks.index', ['date' => $firstUnassignedDate, 'section' => 'unassigned']),
                 issueCount: $unassignedGroupsCount,
             );
         }

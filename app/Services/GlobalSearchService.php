@@ -366,7 +366,7 @@ class GlobalSearchService
                     ]));
                     $url = route('tasks.index', array_filter([
                         'date' => $task->start_at?->toDateString(),
-                        'task_group_id' => $task->task_group_id,
+                        'section' => $task->taskGroup?->section_id !== null ? (string) $task->taskGroup->section_id : 'unassigned',
                     ]))."#task-{$task->id}";
 
                     return (new GlobalSearchResultDTO(

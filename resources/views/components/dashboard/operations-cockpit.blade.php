@@ -182,7 +182,7 @@
                     </div>
                     <div class="space-y-1.5 max-h-60 overflow-y-auto pr-0.5">
                         @forelse($operations->nowTasks as $task)
-                            <a href="{{ route('tasks.index', ['date' => $tt->target_date?->toDateString(), 'task_group_id' => $task->task_group_id]) . '#task-' . $task->id }}"
+                            <a href="{{ route('tasks.index', ['date' => $tt->target_date?->toDateString(), 'section' => $task->taskGroup?->section_id !== null ? (string) $task->taskGroup->section_id : 'unassigned']) . '#task-' . $task->id }}"
                                 class="block p-2 rounded-lg border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40 transition text-xs space-y-1">
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="font-mono font-bold text-[11px] text-indigo-700">
@@ -222,7 +222,7 @@
                     </div>
                     <div class="space-y-1.5 max-h-48 overflow-y-auto pr-0.5">
                         @forelse($operations->nextTasks as $task)
-                            <a href="{{ route('tasks.index', ['date' => $tt->target_date?->toDateString(), 'task_group_id' => $task->task_group_id]) . '#task-' . $task->id }}"
+                            <a href="{{ route('tasks.index', ['date' => $tt->target_date?->toDateString(), 'section' => $task->taskGroup?->section_id !== null ? (string) $task->taskGroup->section_id : 'unassigned']) . '#task-' . $task->id }}"
                                 class="flex items-center justify-between gap-2 p-2 rounded-lg border border-slate-200 hover:border-indigo-300 bg-slate-50/60 text-xs transition">
                                 <div class="min-w-0">
                                     <div class="font-bold text-slate-800 truncate">{{ $task->title }}</div>

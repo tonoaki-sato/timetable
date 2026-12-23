@@ -8,6 +8,7 @@ use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -23,8 +24,16 @@ class TaskManagementAndIndexTest extends TestCase
         $this->admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
     }
 
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
     public function test_can_view_and_manage_tasks_with_required_people_and_section_auto_filters(): void
     {
+        Carbon::setTestNow(Carbon::create(2026, 10, 11, 9, 0, 0, 'Asia/Tokyo'));
+
         Timetable::factory()->create(['target_date' => '2026-10-11', 'name' => '本祭1日目']);
         Timetable::factory()->create(['target_date' => '2026-10-12', 'name' => '本祭2日目']);
 
@@ -49,19 +58,22 @@ class TaskManagementAndIndexTest extends TestCase
             'title' => '翌日トイレ撤収',
         ]);
 
-        // 1. 初期表示（パラメータなし）で全期間タスクが班別セクションとして描画されること
+        // 1. 初期表示（パラメータなし）で開始年月日が現在年月日にプリセットされ、本日以降のタスクが表示されること
         $res = $this->actingAs($this->admin)->get(route('tasks.index'));
         $res->assertOk();
         $res->assertSee('タスク管理');
-        $res->assertSee('前日ちょうちん準備');
+        $res->assertSee('value="2026-10-11"', false);
+        $res->assertSee('2026/10/11 以降');
+        $res->assertDontSee('前日ちょうちん準備');
         $res->assertSee('本部朝礼対応');
         $res->assertSee('ごみ箱巡回');
         $res->assertSee('翌日トイレ撤収');
         $res->assertSee('目安人数');
-        $res->assertSee('3名以上');
         $res->assertSee('2名');
         $res->assertSee('tasks-');
-        $res->assertSee('id="section-filter-bar"', false);
+        $res->assertSee('id="task-filter-section"', false);
+        $res->assertSee('name="section"', false);
+        $res->assertSee('すべての担当班');
         $res->assertSee('id="task-section-groups-container"', false);
         $res->assertSee('id="section-group-unassigned"', false);
         $res->assertSee('id="section-group-'.$sectionA->id.'"', false);
@@ -74,34 +86,68 @@ class TaskManagementAndIndexTest extends TestCase
         $res->assertSee('id="task-form-required-people-count"', false);
         $res->assertSee('id="common-task-required-people-count"', false);
 
-        // 削除済みUIが存在しないこと（絞り込みボタン・クイック日付チップ・表示モード切替・時系列テーブル）
+        // 削除済みUIが存在しないこと（トグル絞り込み・グループセレクト・送信ボタン・クイック日付チップ・表示モード切替・時系列テーブル）
         $html = $res->getContent();
         $this->assertSame(1, preg_match('/<form id="task-filter-form"[^>]*>(.*?)<\/form>/s', (string) $html, $filterFormMatch));
         $this->assertStringNotContainsString('type="submit"', $filterFormMatch[1]);
         $this->assertStringNotContainsString('絞り込み', strip_tags($filterFormMatch[1]));
+        $this->assertStringNotContainsString('全選択', strip_tags($filterFormMatch[1]));
+        $this->assertStringNotContainsString('全解除', strip_tags($filterFormMatch[1]));
+        $res->assertDontSee('id="section-filter-bar"', false);
+        $res->assertDontSee('js-section-toggle-btn', false);
+        $res->assertDontSee('id="task-filter-sections"', false);
+        $res->assertDontSee('id="task-filter-group-id"', false);
+        $res->assertDontSee('すべてのグループ');
         $res->assertDontSee('前日 10/10');
         $res->assertDontSee('回次期間');
         $res->assertDontSee('グループ別');
         $res->assertDontSee('時系列一覧');
         $res->assertDontSee('id="tasks-timeline-table"', false);
 
-        // 2. 複数班トグルフィルター（sections=ID1,unassigned）
-        $filteredRes = $this->actingAs($this->admin)->get(route('tasks.index', [
-            'sections' => $sectionA->id.',unassigned',
+        // 2. 開始日を空にクリアした場合（date_from=&date_to=）は過去タスクも含む全期間が表示されること
+        $allRes = $this->actingAs($this->admin)->get(route('tasks.index', [
+            'date_from' => '',
+            'date_to' => '',
         ]));
-        $filteredRes->assertOk();
-        $filteredRes->assertSee('前日ちょうちん準備');
-        $filteredRes->assertSee('本部朝礼対応');
-        $filteredRes->assertDontSee('ごみ箱巡回');
-        $filteredRes->assertDontSee('翌日トイレ撤収');
-        // トグルOFFの班チップ上にも件数が保持されること
-        $filteredRes->assertSee('(2)');
+        $allRes->assertOk();
+        $allRes->assertSee('全期間');
+        $allRes->assertSee('前日ちょうちん準備');
+        $allRes->assertSee('3名以上');
+        $allRes->assertSee('本部朝礼対応');
+        $allRes->assertSee('ごみ箱巡回');
+        $allRes->assertSee('翌日トイレ撤収');
 
-        // 3. 班全解除（sections=none）
-        $noneRes = $this->actingAs($this->admin)->get(route('tasks.index', ['sections' => 'none']));
-        $noneRes->assertOk();
-        $noneRes->assertSee('表示する担当班が選択されていません');
-        $noneRes->assertDontSee('本部朝礼対応');
+        // 3. 担当班セレクト絞り込み（section={id}）
+        $sectionARes = $this->actingAs($this->admin)->get(route('tasks.index', [
+            'date_from' => '',
+            'section' => (string) $sectionA->id,
+        ]));
+        $sectionARes->assertOk();
+        $sectionARes->assertSee('本部朝礼対応');
+        $sectionARes->assertDontSee('前日ちょうちん準備');
+        $sectionARes->assertDontSee('ごみ箱巡回');
+        $sectionARes->assertDontSee('翌日トイレ撤収');
+
+        // 4. 担当班未設定セレクト絞り込み（section=unassigned）
+        $unassignedRes = $this->actingAs($this->admin)->get(route('tasks.index', [
+            'date_from' => '',
+            'section' => 'unassigned',
+        ]));
+        $unassignedRes->assertOk();
+        $unassignedRes->assertSee('前日ちょうちん準備');
+        $unassignedRes->assertDontSee('本部朝礼対応');
+        $unassignedRes->assertDontSee('ごみ箱巡回');
+        $unassignedRes->assertDontSee('翌日トイレ撤収');
+
+        // 5. 単日指定（date=YYYY-MM-DD）
+        $singleDateRes = $this->actingAs($this->admin)->get(route('tasks.index', [
+            'date' => '2026-10-12',
+        ]));
+        $singleDateRes->assertOk();
+        $singleDateRes->assertSee('ごみ箱巡回');
+        $singleDateRes->assertDontSee('前日ちょうちん準備');
+        $singleDateRes->assertDontSee('本部朝礼対応');
+        $singleDateRes->assertDontSee('翌日トイレ撤収');
 
         // 4. 日跨ぎタスク作成（目安人数＋以上フラグ付き）
         $this->actingAs($this->admin)->post(route('tasks.store'), [

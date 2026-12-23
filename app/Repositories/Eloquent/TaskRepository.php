@@ -25,10 +25,6 @@ class TaskRepository implements TaskRepositoryInterface
     #[Override]
     public function getFiltered(TaskFilterDTO $filter): Collection
     {
-        if ($filter->isNoSectionsSelected()) {
-            return new Collection;
-        }
-
         $query = Task::query()->with(['taskGroup.section']);
 
         if ($filter->dateFrom !== null && $filter->dateTo !== null) {
@@ -39,27 +35,11 @@ class TaskRepository implements TaskRepositoryInterface
             $query->where('start_at', '<', $filter->dateTo->copy()->addDay()->startOfDay());
         }
 
-        if ($filter->taskGroupId !== null && $filter->taskGroupId > 0) {
-            $query->where('task_group_id', $filter->taskGroupId);
-        }
-
-        if (! $filter->isAllSectionsSelected()) {
-            $sectionIds = $filter->selectedSectionIds();
-            $includeUnassigned = $filter->includesUnassignedSection();
-
-            $query->whereHas('taskGroup', function (Builder $gq) use ($sectionIds, $includeUnassigned): void {
-                $gq->where(function (Builder $inner) use ($sectionIds, $includeUnassigned): void {
-                    if ($sectionIds !== []) {
-                        $inner->whereIn('section_id', $sectionIds);
-                    }
-                    if ($includeUnassigned) {
-                        if ($sectionIds !== []) {
-                            $inner->orWhereNull('section_id');
-                        } else {
-                            $inner->whereNull('section_id');
-                        }
-                    }
-                });
+        if ($filter->isUnassignedSectionSelected()) {
+            $query->unassignedSection();
+        } elseif (($sectionId = $filter->selectedSectionId()) !== null) {
+            $query->whereHas('taskGroup', function (Builder $gq) use ($sectionId): void {
+                $gq->where('section_id', $sectionId);
             });
         }
 

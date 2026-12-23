@@ -128,58 +128,44 @@ class TaskController extends Controller
             $parsed = $this->safeParseDate((string) $request->query('date'));
             $dateFrom = $parsed;
             $dateTo = $parsed?->copy();
-        } elseif ($request->filled('date_from') || $request->filled('date_to')) {
+        } elseif ($request->has('date_from') || $request->has('date_to')) {
             $dateFrom = $request->filled('date_from') ? $this->safeParseDate((string) $request->query('date_from')) : null;
             $dateTo = $request->filled('date_to') ? $this->safeParseDate((string) $request->query('date_to')) : null;
+        } else {
+            $dateFrom = Carbon::today();
+            $dateTo = null;
         }
 
-        $taskGroupId = $request->filled('task_group_id') && ctype_digit((string) $request->query('task_group_id'))
-            ? (int) $request->query('task_group_id')
-            : null;
-
-        $selectedSectionTokens = $this->parseSectionTokens($request);
+        $sectionToken = $this->parseSectionToken($request);
         $keyword = $request->filled('search') ? (string) $request->query('search') : null;
 
         return new TaskFilterDTO(
             dateFrom: $dateFrom,
             dateTo: $dateTo,
-            taskGroupId: $taskGroupId,
-            selectedSectionTokens: $selectedSectionTokens,
+            sectionToken: $sectionToken,
             keyword: $keyword,
         );
     }
 
     /**
-     * `sections` クエリパラメータを解析（未指定=null:全選択 / "none"=[]:全解除 / カンマ区切り=選択トークン配列）
-     *
-     * @return list<string>|null
+     * `section` クエリパラメータを解析（未指定=null:すべて / "unassigned" / 正の担当班ID文字列）
      */
-    private function parseSectionTokens(Request $request): ?array
+    private function parseSectionToken(Request $request): ?string
     {
-        if (! $request->filled('sections')) {
+        if (! $request->filled('section')) {
             return null;
         }
 
-        $raw = trim((string) $request->query('sections'));
-        if ($raw === '') {
-            return null;
+        $token = trim((string) $request->query('section'));
+        if ($token === 'unassigned') {
+            return 'unassigned';
         }
 
-        if ($raw === 'none') {
-            return [];
+        if (ctype_digit($token) && (int) $token > 0) {
+            return (string) (int) $token;
         }
 
-        $tokens = [];
-        foreach (explode(',', $raw) as $part) {
-            $token = trim($part);
-            if ($token === 'unassigned' || (ctype_digit($token) && (int) $token > 0)) {
-                $tokens[] = $token;
-            }
-        }
-
-        $unique = array_values(array_unique($tokens));
-
-        return $unique === [] ? null : $unique;
+        return null;
     }
 
     private function safeParseDate(string $value): ?Carbon
