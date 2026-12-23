@@ -2,13 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Enums\LogisticsOperationStatus;
-use App\Enums\LogisticsOperationType;
 use App\Models\EditionSection;
-use App\Models\Equipment;
 use App\Models\FestivalEdition;
-use App\Models\LogisticsOperation;
-use App\Models\LogisticsOperationItem;
 use App\Models\Section;
 use App\Models\SectionRequest;
 use App\Models\Staff;
@@ -94,20 +89,6 @@ class TimetableOverviewShowTest extends TestCase
             'role' => 'member',
         ]);
 
-        $equipment = Equipment::factory()->create(['name' => 'カラーコーンセット']);
-        $operation = LogisticsOperation::factory()->create([
-            'festival_edition_id' => $edition->id,
-            'target_date' => '2026-10-11',
-            'operation_type' => LogisticsOperationType::Move->value,
-            'status' => LogisticsOperationStatus::Completed->value,
-            'witness_required' => true,
-        ]);
-        LogisticsOperationItem::factory()->create([
-            'logistics_operation_id' => $operation->id,
-            'equipment_id' => $equipment->id,
-            'item_name' => $equipment->name,
-        ]);
-
         SectionRequest::create([
             'festival_edition_id' => $edition->id,
             'section_id' => $masterSection->id,
@@ -124,7 +105,6 @@ class TimetableOverviewShowTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('予定タスク');
         $response->assertSee('班別人員体制');
-        $response->assertSee('資材物流配備');
         $response->assertSee('規制 ＆ 現場要請');
         $response->assertSee('重点管理タスク（最優先・通行止め連動）');
         $response->assertSee('通行止め直後の最優先コーン設置');

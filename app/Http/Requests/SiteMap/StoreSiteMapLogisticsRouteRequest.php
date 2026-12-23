@@ -28,6 +28,7 @@ class StoreSiteMapLogisticsRouteRequest extends AbstractSiteMapObjectRequest
             'start_time' => ['nullable', 'string', 'max:10'],
             'end_time' => ['nullable', 'string', 'max:10'],
             'timing_note' => ['nullable', 'string', 'max:120'],
+            'operator_label' => ['nullable', 'string', 'max:60'],
             'direction' => ['required', 'string', Rule::in(LogisticsRouteDirection::values())],
             'title' => ['required', 'string', 'max:100'],
             'from_point_id' => ['nullable', 'integer', 'exists:site_map_logistics_points,id'],
@@ -38,6 +39,8 @@ class StoreSiteMapLogisticsRouteRequest extends AbstractSiteMapObjectRequest
             'waypoints' => ['required', 'array', 'min:2'],
             'waypoints.*.x' => ['required', 'numeric'],
             'waypoints.*.y' => ['required', 'numeric'],
+            'label_pos_x' => ['nullable', 'numeric'],
+            'label_pos_y' => ['nullable', 'numeric'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ];
     }

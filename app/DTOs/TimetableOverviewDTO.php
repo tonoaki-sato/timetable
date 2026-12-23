@@ -29,14 +29,6 @@ readonly class TimetableOverviewDTO
         public int $memberStaffCount,
         public int $activeDispatchesCount,
 
-        // 資材搬入出・物流配備
-        public int $uniqueEquipmentCount,
-        public int $totalLogisticsOperations,
-        public int $completedLogisticsOperations,
-        public int $inProgressLogisticsOperations,
-        public int $logisticsProgressPercent,
-        public int $witnessRequiredOperations,
-
         // 道路規制・現場要請
         public int $roadPeriodsCount,
         public int $festivalPeriodsCount,

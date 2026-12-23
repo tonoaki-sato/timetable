@@ -10,6 +10,12 @@ function applyCssomSwatches() {
     });
 }
 
+const DIRECTION_STYLE_PRESETS = {
+    carry_in: { color_hex: '#2563eb', stroke_style: 'solid' },
+    carry_out: { color_hex: '#dc2626', stroke_style: 'dashed' },
+    transfer: { color_hex: '#d97706', stroke_style: 'dotted' },
+};
+
 export function createLogisticsInspector(ctx, deps) {
     applyCssomSwatches();
 
@@ -23,6 +29,25 @@ export function createLogisticsInspector(ctx, deps) {
 
     function findCallout(id) {
         return ctx.state.callouts.find((c) => c.id === id) || null;
+    }
+
+    function findLocation(id) {
+        return (ctx.state.locations || []).find((l) => l.id === id) || null;
+    }
+
+    function findPointTypeMeta(pointType) {
+        return (ctx.state.pointTypes || []).find((pt) => pt.value === pointType) || null;
+    }
+
+    function getTotalAssignedByEquipment() {
+        const totals = new Map();
+        ctx.state.routes.forEach((route) => {
+            (route.equipments || []).forEach((eq) => {
+                const eqId = Number(eq.equipment_id);
+                totals.set(eqId, (totals.get(eqId) || 0) + (Number(eq.quantity) || 0));
+            });
+        });
+        return totals;
     }
 
     function setSelection(kind, id) {
@@ -57,8 +82,100 @@ export function createLogisticsInspector(ctx, deps) {
         if (sumEqLinesEl) sumEqLinesEl.textContent = `${eqLines}件`;
     }
 
+    function syncLocationPalette() {
+        const { locationPaletteEl } = ctx.dom;
+        if (!locationPaletteEl) return;
+        locationPaletteEl.replaceChildren();
+
+        const placedByLocationId = new Map();
+        ctx.state.points.forEach((pt) => {
+            if (pt.location_id) {
+                placedByLocationId.set(Number(pt.location_id), pt);
+            }
+        });
+
+        (ctx.state.locations || []).forEach((loc) => {
+            const placedPoint = placedByLocationId.get(Number(loc.id));
+            const typeMeta = findPointTypeMeta(loc.suggested_point_type);
+            const colorHex = typeMeta?.default_color_hex || '#0f766e';
+            const icon = typeMeta?.icon || '📍';
+            const storedCount = Array.isArray(loc.stored_equipment_ids) ? loc.stored_equipment_ids.length : 0;
+
+            const item = document.createElement('div');
+            item.draggable = !placedPoint;
+            item.className = placedPoint
+                ? 'p-1.5 bg-emerald-50/70 border border-emerald-200 rounded-lg cursor-pointer flex items-center justify-between gap-1.5 transition hover:border-emerald-400'
+                : 'p-1.5 bg-white hover:bg-indigo-50/60 border border-slate-200 hover:border-indigo-300 rounded-lg cursor-grab active:cursor-grabbing flex items-center justify-between gap-1.5 transition select-none';
+
+            const left = document.createElement('div');
+            left.className = 'min-w-0 flex-1 space-y-0.5 pointer-events-none';
+
+            const titleRow = document.createElement('div');
+            titleRow.className = 'flex items-center space-x-1';
+            const dot = document.createElement('span');
+            dot.className = 'w-2 h-2 rounded-full shrink-0';
+            dot.style.backgroundColor = colorHex;
+            const labelEl = document.createElement('span');
+            labelEl.className = 'font-bold text-slate-800 truncate text-[11px]';
+            labelEl.textContent = `${icon} ${loc.name}`;
+            titleRow.appendChild(dot);
+            titleRow.appendChild(labelEl);
+            left.appendChild(titleRow);
+
+            const metaParts = [loc.type_label || '拠点'];
+            if (storedCount > 0) metaParts.push(`保管機材${storedCount}種`);
+            if (loc.schedules_summary) metaParts.push(loc.schedules_summary);
+            const metaEl = document.createElement('div');
+            metaEl.className = 'text-[9px] text-slate-500 truncate';
+            metaEl.textContent = metaParts.join(' / ');
+            left.appendChild(metaEl);
+
+            const badge = document.createElement('span');
+            badge.className = placedPoint
+                ? 'text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 shrink-0 pointer-events-none'
+                : 'text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0 pointer-events-none';
+            badge.textContent = placedPoint ? '配置済✓' : '配置';
+
+            item.appendChild(left);
+            item.appendChild(badge);
+
+            if (placedPoint) {
+                item.addEventListener('click', () => {
+                    setSelection('point', placedPoint.id);
+                    focusOnSvgPoint(ctx, parseFloat(placedPoint.pos_x), parseFloat(placedPoint.pos_y), 2.2);
+                });
+            } else {
+                item.addEventListener('dragstart', (e) => {
+                    e.dataTransfer.setData(
+                        'application/json',
+                        JSON.stringify({
+                            kind: 'logistics_location',
+                            location_id: loc.id,
+                            point_type: loc.suggested_point_type || 'staging',
+                            label: loc.name,
+                            color_hex: colorHex,
+                            notes: loc.notes || null,
+                        }),
+                    );
+                    e.dataTransfer.effectAllowed = 'copy';
+                });
+                item.addEventListener('click', () => {
+                    ctx.state.pendingPointType = loc.suggested_point_type || 'staging';
+                    ctx.state.pendingPointLabel = loc.name;
+                    ctx.state.pendingPointColor = colorHex;
+                    ctx.state.pendingLocationId = loc.id;
+                    ctx.state.pendingPointNotes = loc.notes || null;
+                    deps.interactions.setToolMode('place_point');
+                });
+            }
+
+            locationPaletteEl.appendChild(item);
+        });
+    }
+
     function syncLeftLists() {
         updateSummaryAndCounts();
+        syncLocationPalette();
         const { routesListEl, pointsListEl, calloutsListEl } = ctx.dom;
 
         // 1. 経路リスト（LogisticsDayPhase 絞り込み適用 + 工程順並べ替え）
@@ -127,11 +244,19 @@ export function createLogisticsInspector(ctx, deps) {
 
                     const meta = document.createElement('div');
                     meta.className = 'flex flex-wrap items-center gap-1 text-[10px] text-slate-500';
-                    const timeStr = [route.start_time, route.end_time].filter(Boolean).join('〜');
-                    meta.textContent = `${route.day_phase_short_label || ''} ${timeStr} | ${route.direction_short_label || ''}`.trim();
+                    const timeStr = [route.start_time, route.end_time].filter(Boolean).join('-');
+                    const opStr = route.operator_label ? ` [${route.operator_label}]` : '';
+                    meta.textContent = `${route.day_phase_short_label || ''} ${timeStr} | ${route.direction_short_label || ''}${opStr}`.trim();
 
                     card.appendChild(top);
                     card.appendChild(meta);
+
+                    if (route.from_point_label || route.to_point_label) {
+                        const ft = document.createElement('div');
+                        ft.className = 'text-[10px] text-slate-600 truncate';
+                        ft.textContent = `📍 ${route.from_point_label || '（始点）'} → ${route.to_point_label || '（終点）'}`;
+                        card.appendChild(ft);
+                    }
 
                     if (Array.isArray(route.equipments) && route.equipments.length > 0) {
                         const eqBadge = document.createElement('div');
@@ -151,13 +276,13 @@ export function createLogisticsInspector(ctx, deps) {
             }
         }
 
-        // 2. ポイントリスト
+        // 2. 配置済みポイントリスト
         if (pointsListEl) {
             pointsListEl.replaceChildren();
             if (ctx.state.points.length === 0) {
                 const empty = document.createElement('p');
-                empty.className = 'text-center text-slate-400 py-4 text-[11px]';
-                empty.textContent = 'ポイントはまだ登録されていません。';
+                empty.className = 'text-center text-slate-400 py-3 text-[11px]';
+                empty.textContent = '配置済みのポイントはまだありません。';
                 pointsListEl.appendChild(empty);
             } else {
                 ctx.state.points.forEach((pt) => {
@@ -249,6 +374,104 @@ export function createLogisticsInspector(ctx, deps) {
         });
     }
 
+    function rebuildEquipmentSelectOptions() {
+        const sel = ctx.dom.inspRouteEqAddSelect;
+        if (!sel) return;
+        const prevVal = sel.value;
+        const showAll = Boolean(ctx.dom.inspRouteEqShowAll?.checked);
+        const typeFilter = ctx.state.eqTypeFilter || 'all';
+        const keyword = (ctx.dom.inspRouteEqSearch?.value || '').trim().toLowerCase();
+
+        const sourceList = showAll || (ctx.state.editionEquipments || []).length === 0 && showAll
+            ? (ctx.state.allEquipments || [])
+            : (ctx.state.editionEquipments || []);
+
+        const totalAssigned = getTotalAssignedByEquipment();
+
+        sel.replaceChildren();
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = sourceList.length > 0 ? '-- 資機材を選択 --' : '-- 該当する資機材がありません --';
+        sel.appendChild(placeholder);
+
+        sourceList.forEach((eq) => {
+            if (typeFilter !== 'all' && eq.type !== typeFilter) return;
+            if (keyword !== '' && !String(eq.name || '').toLowerCase().includes(keyword)) return;
+
+            const assigned = totalAssigned.get(Number(eq.equipment_id)) || 0;
+            const req = Number(eq.required_quantity) || 0;
+            const unit = eq.unit || '個';
+            const opt = document.createElement('option');
+            opt.value = String(eq.equipment_id);
+            opt.dataset.name = eq.name || '';
+            opt.dataset.unit = unit;
+            opt.dataset.requiredQty = String(req);
+            opt.textContent = req > 0
+                ? `${eq.name} (割当${assigned}/必要${req}${unit})`
+                : `${eq.name} (${unit})`;
+            sel.appendChild(opt);
+        });
+
+        if (prevVal && [...sel.options].some((o) => o.value === prevVal)) {
+            sel.value = prevVal;
+        }
+    }
+
+    function renderStorageEquipmentQuickChips(route) {
+        const container = ctx.dom.inspRouteStorageEqQuick;
+        if (!container) return;
+        container.replaceChildren();
+
+        const fromPoint = route.from_point_id ? findPoint(Number(route.from_point_id)) : null;
+        const loc = fromPoint?.location_id ? findLocation(Number(fromPoint.location_id)) : null;
+        const storedIds = Array.isArray(loc?.stored_equipment_ids) ? loc.stored_equipment_ids : [];
+        if (!loc || storedIds.length === 0) {
+            container.classList.add('hidden');
+            return;
+        }
+
+        const eqMap = new Map((ctx.state.allEquipments || []).map((e) => [Number(e.equipment_id), e]));
+        const items = storedIds.map((id) => eqMap.get(Number(id))).filter(Boolean);
+        if (items.length === 0) {
+            container.classList.add('hidden');
+            return;
+        }
+
+        container.classList.remove('hidden');
+        const heading = document.createElement('div');
+        heading.className = 'text-[10px] font-bold text-teal-900';
+        heading.textContent = `🏭 ${loc.name} の保管機材からクイック追加`;
+        container.appendChild(heading);
+
+        const chipsWrap = document.createElement('div');
+        chipsWrap.className = 'flex flex-wrap gap-1';
+        items.slice(0, 12).forEach((eq) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'px-1.5 py-0.5 bg-white hover:bg-teal-100 text-teal-800 border border-teal-300 rounded text-[10px] font-bold cursor-pointer transition';
+            btn.textContent = `＋ ${eq.name}`;
+            btn.addEventListener('click', () => {
+                const currentList = Array.isArray(route.equipments) ? [...route.equipments] : [];
+                const idx = currentList.findIndex((item) => Number(item.equipment_id) === Number(eq.equipment_id));
+                if (idx >= 0) {
+                    currentList[idx] = { ...currentList[idx], quantity: Number(currentList[idx].quantity || 0) + 1 };
+                } else {
+                    currentList.push({ equipment_id: Number(eq.equipment_id), quantity: eq.required_quantity > 0 ? eq.required_quantity : 1, notes: null });
+                }
+                deps.api.syncRouteEquipments(
+                    route.id,
+                    currentList.map((item) => ({
+                        equipment_id: Number(item.equipment_id),
+                        quantity: Math.max(1, parseInt(item.quantity, 10) || 1),
+                        notes: item.notes || null,
+                    })),
+                );
+            });
+            chipsWrap.appendChild(btn);
+        });
+        container.appendChild(chipsWrap);
+    }
+
     function renderRouteEquipmentsRows(route) {
         const { inspRouteEquipmentsRows } = ctx.dom;
         if (!inspRouteEquipmentsRows) return;
@@ -262,6 +485,9 @@ export function createLogisticsInspector(ctx, deps) {
             inspRouteEquipmentsRows.appendChild(p);
             return;
         }
+
+        const totalAssigned = getTotalAssignedByEquipment();
+        const reqMap = new Map((ctx.state.allEquipments || []).map((e) => [Number(e.equipment_id), Number(e.required_quantity) || 0]));
 
         const commitList = (nextList) => {
             deps.api.syncRouteEquipments(
@@ -281,9 +507,22 @@ export function createLogisticsInspector(ctx, deps) {
             const top = document.createElement('div');
             top.className = 'flex items-center justify-between gap-1.5';
 
-            const nameEl = document.createElement('span');
+            const nameWrap = document.createElement('div');
+            nameWrap.className = 'min-w-0 flex-1';
+            const nameEl = document.createElement('div');
             nameEl.className = 'font-bold text-slate-800 text-[11px] truncate';
             nameEl.textContent = `${eq.equipment_name || '機材'} (${eq.equipment_unit || '個'})`;
+            nameWrap.appendChild(nameEl);
+
+            const eqId = Number(eq.equipment_id);
+            const reqQty = reqMap.get(eqId) || 0;
+            const assignedAll = totalAssigned.get(eqId) || 0;
+            if (reqQty > 0) {
+                const statusEl = document.createElement('div');
+                statusEl.className = assignedAll >= reqQty ? 'text-[9px] text-emerald-700 font-mono' : 'text-[9px] text-amber-700 font-mono';
+                statusEl.textContent = `全経路割当 ${assignedAll} / 必要 ${reqQty}${eq.equipment_unit || ''}`;
+                nameWrap.appendChild(statusEl);
+            }
 
             const controls = document.createElement('div');
             controls.className = 'flex items-center space-x-1 shrink-0';
@@ -312,12 +551,12 @@ export function createLogisticsInspector(ctx, deps) {
 
             controls.appendChild(qtyInput);
             controls.appendChild(removeBtn);
-            top.appendChild(nameEl);
+            top.appendChild(nameWrap);
             top.appendChild(controls);
 
             const notesInput = document.createElement('input');
             notesInput.type = 'text';
-            notesInput.placeholder = '積載・運搬メモ（任意）';
+            notesInput.placeholder = '積載・運搬メモ（例: 軽トラ1台、台車2台分）';
             notesInput.maxLength = 255;
             notesInput.value = eq.notes || '';
             notesInput.className = 'w-full px-1.5 py-0.5 text-[10px] bg-white border border-slate-200 rounded';
@@ -330,6 +569,42 @@ export function createLogisticsInspector(ctx, deps) {
             row.appendChild(notesInput);
             inspRouteEquipmentsRows.appendChild(row);
         });
+    }
+
+    function renderPointLocationInfo(pt) {
+        const box = ctx.dom.inspPointLocationInfo;
+        if (!box) return;
+        const loc = pt.location_id ? findLocation(Number(pt.location_id)) : null;
+        if (!loc) {
+            box.classList.add('hidden');
+            box.replaceChildren();
+            return;
+        }
+
+        box.classList.remove('hidden');
+        box.replaceChildren();
+        const heading = document.createElement('div');
+        heading.className = 'font-bold text-teal-900';
+        heading.textContent = `🗂️ 連携拠点: ${loc.name}（${loc.type_label || '拠点'}）`;
+        box.appendChild(heading);
+
+        if (loc.schedules_summary) {
+            const sched = document.createElement('div');
+            sched.className = 'text-[10px] text-teal-800';
+            sched.textContent = `利用時間: ${loc.schedules_summary}`;
+            box.appendChild(sched);
+        }
+
+        if (Array.isArray(loc.stored_equipment_ids) && loc.stored_equipment_ids.length > 0) {
+            const eqMap = new Map((ctx.state.allEquipments || []).map((e) => [Number(e.equipment_id), e.name]));
+            const names = loc.stored_equipment_ids.map((id) => eqMap.get(Number(id))).filter(Boolean);
+            if (names.length > 0) {
+                const eqLine = document.createElement('div');
+                eqLine.className = 'text-[10px] text-teal-800';
+                eqLine.textContent = `保管機材: ${names.slice(0, 6).join('、')}${names.length > 6 ? ` 他${names.length - 6}種` : ''}`;
+                box.appendChild(eqLine);
+            }
+        }
     }
 
     function updateInspector() {
@@ -371,17 +646,25 @@ export function createLogisticsInspector(ctx, deps) {
                 ctx.dom.inspRouteVertexCount.textContent = `頂点 ${(route.waypoints || []).length} 点`;
             }
             if (ctx.dom.inspRouteTitle) ctx.dom.inspRouteTitle.value = route.title || '';
-            if (ctx.dom.inspRouteDirection) ctx.dom.inspRouteDirection.value = route.direction || 'inbound';
-            if (ctx.dom.inspRouteDayPhase) ctx.dom.inspRouteDayPhase.value = route.day_phase || 'pre_day';
+            if (ctx.dom.inspRouteDirection) ctx.dom.inspRouteDirection.value = route.direction || 'carry_in';
+            if (ctx.dom.inspRouteDayPhase) ctx.dom.inspRouteDayPhase.value = route.day_phase || 'day1_morning';
             if (ctx.dom.inspRouteStartTime) ctx.dom.inspRouteStartTime.value = route.start_time || '';
             if (ctx.dom.inspRouteEndTime) ctx.dom.inspRouteEndTime.value = route.end_time || '';
+            if (ctx.dom.inspRouteOperatorLabel) ctx.dom.inspRouteOperatorLabel.value = route.operator_label || '';
             if (ctx.dom.inspRouteTimingNote) ctx.dom.inspRouteTimingNote.value = route.timing_note || '';
             if (ctx.dom.inspRouteColor) ctx.dom.inspRouteColor.value = route.color_hex || '#2563eb';
             if (ctx.dom.inspRouteStrokeStyle) ctx.dom.inspRouteStrokeStyle.value = route.stroke_style || 'solid';
             if (ctx.dom.inspRouteStrokeWidth) ctx.dom.inspRouteStrokeWidth.value = String(route.stroke_width || 2.5);
             if (ctx.dom.inspRouteNotes) ctx.dom.inspRouteNotes.value = route.notes || '';
+            if (ctx.dom.btnRouteResetLabel) {
+                const hasManual = route.label_pos_x !== null && route.label_pos_x !== undefined;
+                ctx.dom.btnRouteResetLabel.disabled = !hasManual;
+                ctx.dom.btnRouteResetLabel.classList.toggle('opacity-40', !hasManual);
+            }
             syncPointSelectOptions(route.from_point_id, route.to_point_id);
+            renderStorageEquipmentQuickChips(route);
             renderRouteEquipmentsRows(route);
+            rebuildEquipmentSelectOptions();
             return;
         }
 
@@ -389,11 +672,12 @@ export function createLogisticsInspector(ctx, deps) {
             const pt = findPoint(sel.id);
             if (!pt) return;
             if (inspBadge) inspBadge.textContent = '拠点ポイント';
-            if (ctx.dom.inspPointType) ctx.dom.inspPointType.value = pt.point_type || 'warehouse';
+            if (ctx.dom.inspPointType) ctx.dom.inspPointType.value = pt.point_type || 'storage';
             if (ctx.dom.inspPointLabel) ctx.dom.inspPointLabel.value = pt.label || '';
             if (ctx.dom.inspPointLocation) ctx.dom.inspPointLocation.value = pt.location_id ? String(pt.location_id) : '';
             if (ctx.dom.inspPointColor) ctx.dom.inspPointColor.value = pt.color_hex || '#d97706';
             if (ctx.dom.inspPointNotes) ctx.dom.inspPointNotes.value = pt.notes || '';
+            renderPointLocationInfo(pt);
             return;
         }
 
@@ -422,6 +706,18 @@ export function createLogisticsInspector(ctx, deps) {
         const currentCallout = () => (ctx.state.selected?.kind === 'callout' ? findCallout(ctx.state.selected.id) : null);
 
         // 経路インスペクタ
+        ctx.dom.btnRouteReverseClone?.addEventListener('click', () => {
+            const r = currentRoute();
+            if (r) deps.api.duplicateRoute(r, true);
+        });
+        ctx.dom.btnRouteDuplicate?.addEventListener('click', () => {
+            const r = currentRoute();
+            if (r) deps.api.duplicateRoute(r, false);
+        });
+        ctx.dom.btnRouteResetLabel?.addEventListener('click', () => {
+            const r = currentRoute();
+            if (r) deps.api.updateRoute(r, { label_pos_x: null, label_pos_y: null });
+        });
         ctx.dom.inspRouteTitle?.addEventListener('change', () => {
             const r = currentRoute();
             const val = ctx.dom.inspRouteTitle.value.trim();
@@ -429,7 +725,10 @@ export function createLogisticsInspector(ctx, deps) {
         });
         ctx.dom.inspRouteDirection?.addEventListener('change', () => {
             const r = currentRoute();
-            if (r) deps.api.updateRoute(r, { direction: ctx.dom.inspRouteDirection.value });
+            if (!r) return;
+            const nextDir = ctx.dom.inspRouteDirection.value;
+            const preset = DIRECTION_STYLE_PRESETS[nextDir] || {};
+            deps.api.updateRoute(r, { direction: nextDir, ...preset });
         });
         ctx.dom.inspRouteDayPhase?.addEventListener('change', () => {
             const r = currentRoute();
@@ -442,6 +741,10 @@ export function createLogisticsInspector(ctx, deps) {
         ctx.dom.inspRouteEndTime?.addEventListener('change', () => {
             const r = currentRoute();
             if (r) deps.api.updateRoute(r, { end_time: ctx.dom.inspRouteEndTime.value.trim() || null });
+        });
+        ctx.dom.inspRouteOperatorLabel?.addEventListener('change', () => {
+            const r = currentRoute();
+            if (r) deps.api.updateRoute(r, { operator_label: ctx.dom.inspRouteOperatorLabel.value.trim() || null });
         });
         ctx.dom.inspRouteTimingNote?.addEventListener('change', () => {
             const r = currentRoute();
@@ -478,6 +781,22 @@ export function createLogisticsInspector(ctx, deps) {
         ctx.dom.inspRouteNotes?.addEventListener('change', () => {
             const r = currentRoute();
             if (r) deps.api.updateRoute(r, { notes: ctx.dom.inspRouteNotes.value.trim() || null });
+        });
+
+        // 機材フィルタ・検索
+        ctx.dom.inspRouteEqShowAll?.addEventListener('change', rebuildEquipmentSelectOptions);
+        ctx.dom.inspRouteEqSearch?.addEventListener('input', rebuildEquipmentSelectOptions);
+        ctx.dom.inspEqTypeChips?.forEach((chip) => {
+            chip.addEventListener('click', () => {
+                ctx.state.eqTypeFilter = chip.dataset.eqType || 'all';
+                ctx.dom.inspEqTypeChips.forEach((c) => {
+                    const active = (c.dataset.eqType || 'all') === ctx.state.eqTypeFilter;
+                    c.className = active
+                        ? 'insp-eq-type-chip px-1.5 py-0.5 rounded bg-indigo-600 text-white cursor-pointer'
+                        : 'insp-eq-type-chip px-1.5 py-0.5 rounded bg-white text-slate-600 border border-slate-200 cursor-pointer';
+                });
+                rebuildEquipmentSelectOptions();
+            });
         });
 
         ctx.dom.btnRouteEqAdd?.addEventListener('click', () => {
@@ -529,7 +848,7 @@ export function createLogisticsInspector(ctx, deps) {
                 box_x: Math.round((ax + 14) * 100) / 100,
                 box_y: Math.round((ay - 30) * 100) / 100,
                 title: `経路#${r.step_number}`,
-                body: r.title || '注意事項を入力',
+                body: r.notes || r.title || '注意事項を入力',
                 color_theme: 'amber',
             });
         });
@@ -581,7 +900,7 @@ export function createLogisticsInspector(ctx, deps) {
                 box_x: Math.round((ax + 14) * 100) / 100,
                 box_y: Math.round((ay - 30) * 100) / 100,
                 title: pt.label || '拠点',
-                body: '搬入・搬出注記を入力',
+                body: pt.notes || '搬入・搬出注記を入力',
                 color_theme: 'amber',
             });
         });

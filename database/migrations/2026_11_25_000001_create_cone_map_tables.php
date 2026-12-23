@@ -98,6 +98,7 @@ return new class extends Migration
             $table->string('start_time', 10)->nullable()->comment('開始時刻目安 (HH:mm)');
             $table->string('end_time', 10)->nullable()->comment('終了時刻目安 (HH:mm)');
             $table->string('timing_note', 120)->nullable()->comment('タイミング補足');
+            $table->string('operator_label', 60)->nullable()->comment('作業主体・立会メモ');
             $table->string('direction', 20)->default('carry_in')->comment('移動種別 (LogisticsRouteDirection Enum)');
             $table->string('title', 100)->comment('移動タイトル');
             $table->foreignId('from_point_id')->nullable()->constrained('site_map_logistics_points')->nullOnDelete();
@@ -106,6 +107,8 @@ return new class extends Migration
             $table->string('stroke_style', 20)->default('solid')->comment('線種 (solid, dashed, dotted)');
             $table->decimal('stroke_width', 4, 2)->default(2.40)->comment('線幅 (PDF pt)');
             $table->json('waypoints')->comment('折れ線頂点座標配列 [{"x": float, "y": float}, ...]');
+            $table->decimal('label_pos_x', 8, 2)->nullable()->comment('ラベル手動配置X座標 (PDF pt)');
+            $table->decimal('label_pos_y', 8, 2)->nullable()->comment('ラベル手動配置Y座標 (PDF pt)');
             $table->text('notes')->nullable()->comment('車両条件・誘導・安全上の注意点');
             $table->dateTime('created_at')->nullable();
             $table->dateTime('updated_at')->nullable();

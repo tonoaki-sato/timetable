@@ -16,7 +16,6 @@ use App\Repositories\Contracts\GozaMasterRepositoryInterface;
 use App\Repositories\Contracts\LocationRepositoryInterface;
 use App\Repositories\Contracts\LocationScheduleRepositoryInterface;
 use App\Repositories\Contracts\LocationTypeRepositoryInterface;
-use App\Repositories\Contracts\LogisticsOperationRepositoryInterface;
 use App\Repositories\Contracts\OrganizationUnitRepositoryInterface;
 use App\Repositories\Contracts\RentalOrderRepositoryInterface;
 use App\Repositories\Contracts\ScheduleRepositoryInterface;
@@ -53,7 +52,6 @@ use App\Repositories\Eloquent\GozaMasterRepository;
 use App\Repositories\Eloquent\LocationRepository;
 use App\Repositories\Eloquent\LocationScheduleRepository;
 use App\Repositories\Eloquent\LocationTypeRepository;
-use App\Repositories\Eloquent\LogisticsOperationRepository;
 use App\Repositories\Eloquent\OrganizationUnitRepository;
 use App\Repositories\Eloquent\RentalOrderRepository;
 use App\Repositories\Eloquent\ScheduleRepository;
@@ -104,7 +102,6 @@ class RepositoryServiceProvider extends ServiceProvider
         LocationRepositoryInterface::class => LocationRepository::class,
         EquipmentRepositoryInterface::class => EquipmentRepository::class,
         FestivalEditionEquipmentRepositoryInterface::class => FestivalEditionEquipmentRepository::class,
-        LogisticsOperationRepositoryInterface::class => LogisticsOperationRepository::class,
         RentalOrderRepositoryInterface::class => RentalOrderRepository::class,
         UserRepositoryInterface::class => UserRepository::class,
         SectionRequestRepositoryInterface::class => SectionRequestRepository::class,

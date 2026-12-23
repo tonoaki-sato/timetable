@@ -29,7 +29,8 @@
         label="機材・拠点・会場セクション"
         active="site-base-maps"
         :tabs="[
-            ['key' => 'requirements', 'label' => '年次必要数一覧', 'icon' => '🧮', 'url' => route('equipments.requirements.index')],
+            ['key' => 'requirements', 'label' => '年次必要数・在庫', 'icon' => '🧮', 'url' => route('equipments.requirements.index')],
+            ['key' => 'rentals', 'label' => 'レンタル数量・料金', 'icon' => '💴', 'url' => route('equipments.rentals.index')],
             ['key' => 'equipments', 'label' => '機材・備品', 'icon' => '📦', 'url' => route('equipments.index')],
             ['key' => 'locations', 'label' => '拠点マスター', 'icon' => '📍', 'url' => route('locations.index')],
             ['key' => 'areas', 'label' => 'エリアマスター', 'icon' => '📐', 'url' => route('areas.index')],

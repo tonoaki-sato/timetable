@@ -47,7 +47,7 @@
     <!-- 2. 運行日コンテキストバー (日程切替・サブナビ) -->
     <x-timetable-context-bar :timetable="$timetable" active="show" />
 
-    <!-- 3. 当運行計画 4大統合オペレーションKPIストリップ (薄型) -->
+    <!-- 3. 当運行計画 3大統合オペレーションKPIストリップ (薄型) -->
     <x-timetable.show-kpi-strip :overview="$overview" />
 
     @include('timetables.partials.show-print-reports')
@@ -59,7 +59,7 @@
 
         @include('timetables.partials.show-overview-column')
 
-        @include('timetables.partials.show-logistics-requests-column')
+        @include('timetables.partials.show-requests-column')
 
     </div>
 

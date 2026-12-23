@@ -302,12 +302,12 @@ class TimetableMatrixTest extends TestCase
             $response->assertSee(route('timetable.index', ['timetable_id' => $activeTimetable->id]));
             $response->assertSee('本祭2日目');
 
-            // タスク管理 & 人員配置 & 搬入出管理
+            // タスク管理 & 人員配置 & 白地図
             $response->assertSee('タスク管理');
             $response->assertSee('人員配置');
-            $response->assertSee('搬入出管理');
+            $response->assertSee('白地図');
             $response->assertSee(route('assignments.index', ['festival_edition_id' => $activeTimetable->festival_edition_id]));
-            $response->assertSee(route('logistics.index', ['festival_edition_id' => $activeTimetable->festival_edition_id]));
+            $response->assertSee(route('site-maps.index', ['festival_edition_id' => $activeTimetable->festival_edition_id]));
 
             // 全体日程・会議
             $response->assertSee('総合カレンダー・予定');

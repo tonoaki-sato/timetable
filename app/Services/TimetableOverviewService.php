@@ -6,12 +6,10 @@ use App\DTOs\TimetableOverviewDTO;
 use App\Models\BoothFacilityMaster;
 use App\Models\GozaDayCheckin;
 use App\Models\GozaIncident;
-use App\Models\LogisticsOperation;
 use App\Models\SiteMapPlacement;
 use App\Models\Task;
 use App\Models\Timetable;
 use App\Repositories\Contracts\EditionSectionRepositoryInterface;
-use App\Repositories\Contracts\LogisticsOperationRepositoryInterface;
 use App\Repositories\Contracts\SectionDispatchRepositoryInterface;
 use App\Repositories\Contracts\SectionRequestRepositoryInterface;
 use App\Repositories\Contracts\TaskRepositoryInterface;
@@ -21,8 +19,6 @@ class TimetableOverviewService
 {
     protected SectionRequestRepositoryInterface $sectionRequestRepository;
 
-    protected LogisticsOperationRepositoryInterface $logisticsOperationRepository;
-
     protected SectionDispatchRepositoryInterface $dispatchRepository;
 
     protected EditionSectionRepositoryInterface $editionSectionRepository;
@@ -31,13 +27,11 @@ class TimetableOverviewService
 
     public function __construct(
         ?SectionRequestRepositoryInterface $sectionRequestRepository = null,
-        ?LogisticsOperationRepositoryInterface $logisticsOperationRepository = null,
         ?SectionDispatchRepositoryInterface $dispatchRepository = null,
         ?TaskRepositoryInterface $taskRepository = null,
         ?EditionSectionRepositoryInterface $editionSectionRepository = null,
     ) {
         $this->sectionRequestRepository = $sectionRequestRepository ?? app(SectionRequestRepositoryInterface::class);
-        $this->logisticsOperationRepository = $logisticsOperationRepository ?? app(LogisticsOperationRepositoryInterface::class);
         $this->dispatchRepository = $dispatchRepository ?? app(SectionDispatchRepositoryInterface::class);
         $this->taskRepository = $taskRepository ?? app(TaskRepositoryInterface::class);
         $this->editionSectionRepository = $editionSectionRepository ?? app(EditionSectionRepositoryInterface::class);
@@ -97,29 +91,7 @@ class TimetableOverviewService
             ? $this->dispatchRepository->countActiveForDate($timetable->target_date)
             : 0;
 
-        // 4. 資材搬入出・物流配備集計（当該開催回次 × 当該運行日の便）
-        $logisticsOperations = ($timetable->festival_edition_id !== null && $timetable->target_date !== null)
-            ? $this->logisticsOperationRepository->getForEditionAndDate(
-                (int) $timetable->festival_edition_id,
-                $timetable->target_date->format('Y-m-d')
-            )
-            : collect();
-
-        $activeLogisticsOps = $logisticsOperations->filter(fn (LogisticsOperation $op): bool => ! $op->isCancelled());
-        $uniqueEquipmentCount = $activeLogisticsOps
-            ->flatMap(fn (LogisticsOperation $op) => $op->items->pluck('item_name'))
-            ->unique()
-            ->filter()
-            ->count();
-        $totalLogisticsOperations = $activeLogisticsOps->count();
-        $completedLogisticsOperations = $activeLogisticsOps->where('status', 'completed')->count();
-        $inProgressLogisticsOperations = $activeLogisticsOps->where('status', 'in_progress')->count();
-        $logisticsProgressPercent = $totalLogisticsOperations > 0
-            ? (int) round(($completedLogisticsOperations / $totalLogisticsOperations) * 100)
-            : 0;
-        $witnessRequiredOperations = $activeLogisticsOps->where('witness_required', true)->count();
-
-        // 5. 道路規制 ＆ 現場要請（当計画に紐づくもの）
+        // 4. 道路規制 ＆ 現場要請（当計画に紐づくもの）
         $roadPeriods = $timetable->road_periods ?? [];
         $festivalPeriods = $timetable->festival_periods ?? [];
         $roadPeriodsCount = count($roadPeriods);
@@ -178,12 +150,6 @@ class TimetableOverviewService
             leadConfiguredCount: $leadConfiguredCount,
             memberStaffCount: $memberStaffCount,
             activeDispatchesCount: $activeDispatchesCount,
-            uniqueEquipmentCount: $uniqueEquipmentCount,
-            totalLogisticsOperations: $totalLogisticsOperations,
-            completedLogisticsOperations: $completedLogisticsOperations,
-            inProgressLogisticsOperations: $inProgressLogisticsOperations,
-            logisticsProgressPercent: $logisticsProgressPercent,
-            witnessRequiredOperations: $witnessRequiredOperations,
             roadPeriodsCount: $roadPeriodsCount,
             festivalPeriodsCount: $festivalPeriodsCount,
             pendingSectionRequestsCount: count($pendingSectionRequests),

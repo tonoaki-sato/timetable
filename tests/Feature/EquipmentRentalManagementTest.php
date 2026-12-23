@@ -13,7 +13,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-class LogisticsRentalManagementTest extends TestCase
+class EquipmentRentalManagementTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -80,7 +80,7 @@ class LogisticsRentalManagementTest extends TestCase
     public function test_index_renders_with_modals_vite_script_and_master_initialization(): void
     {
         $response = $this->actingAs($this->operator)
-            ->get(route('logistics.rentals.index', ['festival_edition_id' => $this->edition->id]));
+            ->get(route('equipments.rentals.index', ['festival_edition_id' => $this->edition->id]));
 
         $response->assertStatus(200);
         $response->assertSee('レンタル資機材 数量・レンタル料');
@@ -90,14 +90,14 @@ class LogisticsRentalManagementTest extends TestCase
         $response->assertSee('id="modal-rental-expense-form"', false);
 
         $html = (string) $response->getContent();
-        $this->assertMatchesRegularExpression('/logistics-rentals(?:-[a-zA-Z0-9_-]+)?\.js/', $html);
+        $this->assertMatchesRegularExpression('/equipment-rentals(?:-[a-zA-Z0-9_-]+)?\.js/', $html);
         $this->assertDoesNotMatchRegularExpression('/\sstyle\s*=/i', $html);
         $this->assertDoesNotMatchRegularExpression('/\son[a-z]+\s*=/i', $html);
 
         // マスター未登録一括追加
-        $this->post(route('logistics.rentals.initialize'), [
+        $this->post(route('equipments.rentals.initialize'), [
             'festival_edition_id' => $this->edition->id,
-        ])->assertRedirect(route('logistics.rentals.index', ['festival_edition_id' => $this->edition->id]));
+        ])->assertRedirect(route('equipments.rentals.index', ['festival_edition_id' => $this->edition->id]));
 
         $order = RentalOrder::where('festival_edition_id', $this->edition->id)->firstOrFail();
         $this->assertSame(3, $order->lines()->count());
@@ -117,7 +117,7 @@ class LogisticsRentalManagementTest extends TestCase
     {
         $this->actingAs($this->operator);
 
-        $this->post(route('logistics.rentals.initialize'), [
+        $this->post(route('equipments.rentals.initialize'), [
             'festival_edition_id' => $this->edition->id,
         ]);
 
@@ -126,16 +126,16 @@ class LogisticsRentalManagementTest extends TestCase
         $tableLine = $order->lines()->where('equipment_id', $this->table->id)->firstOrFail();
 
         // 数量・単価を一括保存 (テント 10張×8000=80000, テーブル 5台×1500=7500 → 計 87500)
-        $this->post(route('logistics.rentals.lines.bulk-save'), [
+        $this->post(route('equipments.rentals.lines.bulk-save'), [
             'festival_edition_id' => $this->edition->id,
             'lines' => [
                 ['id' => $tentLine->id, 'quantity' => 10, 'unit_price' => 8000, 'notes' => '本部・ステージ'],
                 ['id' => $tableLine->id, 'quantity' => 5, 'unit_price' => 1500, 'notes' => '受付用'],
             ],
-        ])->assertRedirect(route('logistics.rentals.index', ['festival_edition_id' => $this->edition->id]));
+        ])->assertRedirect(route('equipments.rentals.index', ['festival_edition_id' => $this->edition->id]));
 
         // 諸経費を追加 (+15,000円)
-        $this->post(route('logistics.rentals.lines.store'), [
+        $this->post(route('equipments.rentals.lines.store'), [
             'festival_edition_id' => $this->edition->id,
             'line_type' => RentalLineType::Expense->value,
             'name' => '運搬・搬入出費',
@@ -146,7 +146,7 @@ class LogisticsRentalManagementTest extends TestCase
         ])->assertRedirect();
 
         // 値引き行を追加 (正数 2450 を渡しても自動で -2450 に正規化されること)
-        $this->post(route('logistics.rentals.lines.store'), [
+        $this->post(route('equipments.rentals.lines.store'), [
             'festival_edition_id' => $this->edition->id,
             'line_type' => RentalLineType::Discount->value,
             'name' => '特別値引き',
@@ -160,7 +160,7 @@ class LogisticsRentalManagementTest extends TestCase
         // 税抜合計 = 87500 + 15000 - 2450 = 100050
         // 税8% = floor(100050 * 0.08) = floor(8004.0) = 8004, 税込 = 108054
         // 更に端数確認のため、税率を 8.5% に設定: floor(100050 * 0.085) = floor(8504.25) = 8504
-        $this->put(route('logistics.rentals.order.update'), [
+        $this->put(route('equipments.rentals.order.update'), [
             'festival_edition_id' => $this->edition->id,
             'vendor_name' => '株式会社オーバーカム',
             'status' => RentalOrderStatus::Quoted->value,
@@ -168,7 +168,7 @@ class LogisticsRentalManagementTest extends TestCase
             'notes' => '見積番号 Q-2026-01',
         ])->assertRedirect();
 
-        $res = $this->get(route('logistics.rentals.index', ['festival_edition_id' => $this->edition->id]));
+        $res = $this->get(route('equipments.rentals.index', ['festival_edition_id' => $this->edition->id]));
         $res->assertStatus(200);
         $res->assertSee('¥87,500');
         $res->assertSee('¥12,550');
@@ -182,7 +182,7 @@ class LogisticsRentalManagementTest extends TestCase
     {
         $this->actingAs($this->operator);
 
-        $this->post(route('logistics.rentals.initialize'), [
+        $this->post(route('equipments.rentals.initialize'), [
             'festival_edition_id' => $this->edition->id,
         ]);
 
@@ -206,11 +206,11 @@ class LogisticsRentalManagementTest extends TestCase
         $this->assertSame(8000, $tentLine->unit_price);
         $this->assertTrue($tentLine->hasMasterPriceDrift());
 
-        $viewRes = $this->get(route('logistics.rentals.index', ['festival_edition_id' => $this->edition->id]));
+        $viewRes = $this->get(route('equipments.rentals.index', ['festival_edition_id' => $this->edition->id]));
         $viewRes->assertSee('現行マスター: ¥9,200');
 
         // 明示的に「現行マスター単価を反映」を実行した場合のみ更新されること
-        $this->post(route('logistics.rentals.apply-master-prices'), [
+        $this->post(route('equipments.rentals.apply-master-prices'), [
             'festival_edition_id' => $this->edition->id,
         ])->assertRedirect();
 
@@ -255,7 +255,7 @@ class LogisticsRentalManagementTest extends TestCase
         ]);
 
         // 1. current_master モードでコピー
-        $this->post(route('logistics.rentals.clone-edition'), [
+        $this->post(route('equipments.rentals.clone-edition'), [
             'festival_edition_id' => $this->edition->id,
             'source_edition_id' => $pastEdition->id,
             'price_mode' => 'current_master',
@@ -271,7 +271,7 @@ class LogisticsRentalManagementTest extends TestCase
         $this->assertSame(1, $newOrder->lines()->where('line_type', RentalLineType::Expense->value)->count());
 
         // 2. 既存明細ありで overwrite=0 はバリデーションエラー
-        $this->post(route('logistics.rentals.clone-edition'), [
+        $this->post(route('equipments.rentals.clone-edition'), [
             'festival_edition_id' => $this->edition->id,
             'source_edition_id' => $pastEdition->id,
             'price_mode' => 'keep_source',
@@ -280,7 +280,7 @@ class LogisticsRentalManagementTest extends TestCase
         ])->assertSessionHasErrors('overwrite');
 
         // 3. keep_source + overwrite=1 + include_expenses=0
-        $this->post(route('logistics.rentals.clone-edition'), [
+        $this->post(route('equipments.rentals.clone-edition'), [
             'festival_edition_id' => $this->edition->id,
             'source_edition_id' => $pastEdition->id,
             'price_mode' => 'keep_source',
@@ -325,7 +325,7 @@ class LogisticsRentalManagementTest extends TestCase
         ]);
 
         // CSV 出力（viewer も閲覧・出力可）
-        $csvRes = $this->get(route('logistics.rentals.export-csv', ['festival_edition_id' => $this->edition->id]));
+        $csvRes = $this->get(route('equipments.rentals.export-csv', ['festival_edition_id' => $this->edition->id]));
         $csvRes->assertStatus(200);
         $csv = $csvRes->streamedContent();
         $this->assertStringStartsWith("\xEF\xBB\xBF", $csv);
@@ -335,7 +335,7 @@ class LogisticsRentalManagementTest extends TestCase
         $this->assertStringContainsString('40700', $csv);
 
         // PDF 出力
-        $pdfRes = $this->get(route('logistics.rentals.export-pdf', ['festival_edition_id' => $this->edition->id]));
+        $pdfRes = $this->get(route('equipments.rentals.export-pdf', ['festival_edition_id' => $this->edition->id]));
         $pdfRes->assertStatus(200);
         $this->assertStringContainsString('application/pdf', (string) $pdfRes->headers->get('Content-Type'));
         $this->assertStringStartsWith('%PDF-', (string) $pdfRes->getContent());
@@ -384,17 +384,17 @@ class LogisticsRentalManagementTest extends TestCase
         foreach ([$this->viewer, $staffUser] as $user) {
             $this->actingAs($user);
 
-            $this->get(route('logistics.rentals.index', ['festival_edition_id' => $this->edition->id]))
+            $this->get(route('equipments.rentals.index', ['festival_edition_id' => $this->edition->id]))
                 ->assertStatus(200);
 
-            $this->put(route('logistics.rentals.order.update'), [
+            $this->put(route('equipments.rentals.order.update'), [
                 'festival_edition_id' => $this->edition->id,
                 'vendor_name' => '不正更新',
                 'status' => 'draft',
                 'tax_rate' => 10.0,
             ])->assertForbidden();
 
-            $this->post(route('logistics.rentals.initialize'), [
+            $this->post(route('equipments.rentals.initialize'), [
                 'festival_edition_id' => $this->edition->id,
             ])->assertForbidden();
         }

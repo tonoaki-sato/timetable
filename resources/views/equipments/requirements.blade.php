@@ -56,6 +56,7 @@
             active="requirements"
             :tabs="[
                 ['key' => 'requirements', 'label' => '年次必要数・在庫', 'icon' => '🧮', 'url' => route('equipments.requirements.index', $selectedEdition ? ['festival_edition_id' => $selectedEdition->id] : [])],
+                ['key' => 'rentals', 'label' => 'レンタル数量・料金', 'icon' => '💴', 'url' => route('equipments.rentals.index', $selectedEdition ? ['festival_edition_id' => $selectedEdition->id] : [])],
                 ['key' => 'equipments', 'label' => '機材・備品', 'icon' => '📦', 'url' => route('equipments.index')],
                 ['key' => 'locations', 'label' => '拠点マスター', 'icon' => '📍', 'url' => route('locations.index')],
                 ['key' => 'areas', 'label' => 'エリアマスター', 'icon' => '📐', 'url' => route('areas.index')],
@@ -180,7 +181,7 @@
                     </div>
                     <div class="mt-1 text-[10px] text-slate-500 flex items-center justify-between">
                         <span>参考税抜: ¥{{ number_format($summary->rentalEstimatedSubtotalExclTax) }}</span>
-                        <a href="{{ route('logistics.rentals.index', ['festival_edition_id' => $selectedEdition->id]) }}" class="text-indigo-600 font-bold hover:underline">見積へ →</a>
+                        <a href="{{ route('equipments.rentals.index', ['festival_edition_id' => $selectedEdition->id]) }}" class="text-indigo-600 font-bold hover:underline">見積へ →</a>
                     </div>
                 </div>
 
@@ -353,7 +354,7 @@
                         <span>🏢</span>
                         <span>レンタル機材 — 年次必要数量・単価確認</span>
                     </span>
-                    <a href="{{ route('logistics.rentals.index', ['festival_edition_id' => $selectedEdition->id]) }}"
+                    <a href="{{ route('equipments.rentals.index', ['festival_edition_id' => $selectedEdition->id]) }}"
                         class="text-[11px] font-bold text-indigo-700 hover:text-indigo-900 hover:underline">
                         💴 レンタル数量・料金管理（発注書・諸経費）へ →
                     </a>

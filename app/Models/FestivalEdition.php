@@ -111,11 +111,6 @@ class FestivalEdition extends Model
         return $this->hasMany(VisitorMap::class, 'festival_edition_id');
     }
 
-    public function logisticsOperations(): HasMany
-    {
-        return $this->hasMany(LogisticsOperation::class, 'festival_edition_id')->ordered();
-    }
-
     public function rentalOrder(): HasOne
     {
         return $this->hasOne(RentalOrder::class, 'festival_edition_id');

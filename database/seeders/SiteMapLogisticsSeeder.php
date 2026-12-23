@@ -9,6 +9,7 @@ use App\Enums\SiteMapType;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\FestivalEditionEquipment;
+use App\Models\Location;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
 use App\Models\SiteMapCallout;
@@ -61,10 +62,15 @@ class SiteMapLogisticsSeeder extends Seeder
                     return;
                 }
 
+                $storageLoc = Location::where('name', '番所地下倉庫')->first();
+                $stagingLoc = Location::where('name', '番所前スペース')->first();
+                $parkingLoc = Location::where('name', '税務署前駐車場')->first();
+
                 $storage = SiteMapLogisticsPoint::create([
                     'site_map_id' => $siteMap->id,
+                    'location_id' => $storageLoc?->id,
                     'point_type' => LogisticsPointType::Storage->value,
-                    'label' => '委員会機材倉庫',
+                    'label' => $storageLoc?->name ?? '委員会機材倉庫',
                     'pos_x' => 310.0,
                     'pos_y' => 110.0,
                     'color_hex' => LogisticsPointType::Storage->defaultColorHex(),
@@ -74,23 +80,25 @@ class SiteMapLogisticsSeeder extends Seeder
 
                 $unloading = SiteMapLogisticsPoint::create([
                     'site_map_id' => $siteMap->id,
-                    'point_type' => LogisticsPointType::Unloading->value,
-                    'label' => '旧東海道北側 荷下ろし停車',
+                    'location_id' => $stagingLoc?->id,
+                    'point_type' => LogisticsPointType::Staging->value,
+                    'label' => $stagingLoc?->name ?? '番所前スペース',
                     'pos_x' => 375.0,
                     'pos_y' => 240.0,
-                    'color_hex' => LogisticsPointType::Unloading->defaultColorHex(),
-                    'notes' => '10:00通行止め開始前までに作業完了',
+                    'color_hex' => LogisticsPointType::Staging->defaultColorHex(),
+                    'notes' => '前日集積スペース・10:00通行止め前までに移動完了',
                     'display_order' => 20,
                 ]);
 
                 $destination = SiteMapLogisticsPoint::create([
                     'site_map_id' => $siteMap->id,
+                    'location_id' => $parkingLoc?->id,
                     'point_type' => LogisticsPointType::Destination->value,
-                    'label' => '本陣・メイン通り展開エリア',
+                    'label' => $parkingLoc?->name ?? '税務署前駐車場',
                     'pos_x' => 385.0,
                     'pos_y' => 470.0,
                     'color_hex' => LogisticsPointType::Destination->defaultColorHex(),
-                    'notes' => '本陣テントおよびA列・B列交差点',
+                    'notes' => '本陣テントおよびA列・B列展開エリア・夜間保管兼用',
                     'display_order' => 30,
                 ]);
 
@@ -105,6 +113,7 @@ class SiteMapLogisticsSeeder extends Seeder
                     'start_time' => '08:00',
                     'end_time' => '09:00',
                     'timing_note' => '通行止め開始前の車両搬入',
+                    'operator_label' => '実行委員会',
                     'direction' => LogisticsRouteDirection::CarryIn->value,
                     'title' => '安全規制資材（コーン・バー）一次搬入',
                     'from_point_id' => $storage->id,
@@ -127,6 +136,7 @@ class SiteMapLogisticsSeeder extends Seeder
                     'start_time' => '09:00',
                     'end_time' => '09:45',
                     'timing_note' => '歩行者優先で台車運搬',
+                    'operator_label' => '担当班',
                     'direction' => LogisticsRouteDirection::Transfer->value,
                     'title' => '通り沿い展開・本陣設営資材運搬',
                     'from_point_id' => $unloading->id,
@@ -149,6 +159,7 @@ class SiteMapLogisticsSeeder extends Seeder
                     'start_time' => '17:30',
                     'end_time' => '18:30',
                     'timing_note' => '通行止め解除後に回収車両進入',
+                    'operator_label' => '実行委員会',
                     'direction' => LogisticsRouteDirection::CarryOut->value,
                     'title' => '全資機材撤収・倉庫返却搬出',
                     'from_point_id' => $destination->id,

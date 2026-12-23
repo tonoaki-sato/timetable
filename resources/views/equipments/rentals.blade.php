@@ -7,12 +7,7 @@
         icon="💴"
         :description="$edition ? '「' . $edition->name . '」のレンタル手配数量（運営分＋ござ市分）および単価・諸経費・消費税を管理します。' : '開催回次ごとのレンタル数量・料金を管理します。'">
         <x-slot:breadcrumbs>
-            <span class="text-slate-500">⏱️ 運行・人員</span>
-            <span class="text-slate-300">/</span>
-            <a href="{{ route('logistics.index', $edition ? ['festival_edition_id' => $edition->id] : []) }}" class="hover:text-indigo-600 transition flex items-center space-x-1 shrink-0">
-                <span>🚚</span>
-                <span>搬入出計画</span>
-            </a>
+            <span class="text-slate-500">🗂️ マスター管理</span>
             <span class="text-slate-300">/</span>
             <span class="text-slate-700 font-bold truncate">💴 レンタル数量・料金</span>
         </x-slot:breadcrumbs>
@@ -39,11 +34,11 @@
                         </x-ui.button>
                     @endif
                 @endcan
-                <x-ui.button variant="header-action" :href="route('logistics.rentals.export-csv', ['festival_edition_id' => $edition->id])">
+                <x-ui.button variant="header-action" :href="route('equipments.rentals.export-csv', ['festival_edition_id' => $edition->id])">
                     <span>📥</span>
                     <span>CSV出力</span>
                 </x-ui.button>
-                <x-ui.button variant="header-action" :href="route('logistics.rentals.export-pdf', ['festival_edition_id' => $edition->id])" target="_blank">
+                <x-ui.button variant="header-action" :href="route('equipments.rentals.export-pdf', ['festival_edition_id' => $edition->id])" target="_blank">
                     <span>📄</span>
                     <span>内訳書PDF</span>
                 </x-ui.button>
@@ -59,13 +54,15 @@
 
     @if($edition)
         <x-section-tabs
-            label="搬入出ビュー切り替え"
+            label="機材・拠点・会場セクション"
             active="rentals"
             :tabs="[
-                ['key' => 'board', 'label' => '搬入出ボード', 'icon' => '📋', 'url' => route('logistics.index', ['festival_edition_id' => $edition->id])],
-                ['key' => 'timeline', 'label' => '班別タイムライン', 'icon' => '📊', 'url' => route('logistics.timeline', ['festival_edition_id' => $edition->id])],
-                ['key' => 'lookup', 'label' => '拠点・機材から逆引き', 'icon' => '🔍', 'url' => route('logistics.lookup', ['festival_edition_id' => $edition->id])],
-                ['key' => 'rentals', 'label' => 'レンタル数量・料金', 'icon' => '💴', 'url' => route('logistics.rentals.index', ['festival_edition_id' => $edition->id])],
+                ['key' => 'requirements', 'label' => '年次必要数・在庫', 'icon' => '🧮', 'url' => route('equipments.requirements.index', $edition ? ['festival_edition_id' => $edition->id] : [])],
+                ['key' => 'rentals', 'label' => 'レンタル数量・料金', 'icon' => '💴', 'url' => route('equipments.rentals.index', $edition ? ['festival_edition_id' => $edition->id] : [])],
+                ['key' => 'equipments', 'label' => '機材・備品', 'icon' => '📦', 'url' => route('equipments.index')],
+                ['key' => 'locations', 'label' => '拠点マスター', 'icon' => '📍', 'url' => route('locations.index')],
+                ['key' => 'areas', 'label' => 'エリアマスター', 'icon' => '📐', 'url' => route('areas.index')],
+                ['key' => 'site-base-maps', 'label' => '白地図マスター', 'icon' => '🗾', 'url' => route('site-base-maps.index')],
             ]" />
     @endif
 
@@ -149,7 +146,7 @@
             @can('update', \App\Models\RentalOrder::class)
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
                     @if($missingMasterCount > 0)
-                        <form method="POST" action="{{ route('logistics.rentals.initialize') }}" class="inline">
+                        <form method="POST" action="{{ route('equipments.rentals.initialize') }}" class="inline">
                             @csrf
                             <input type="hidden" name="festival_edition_id" value="{{ $edition->id }}">
                             <button type="submit" class="px-3 py-1.5 bg-white border border-slate-300 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 text-slate-700 rounded-lg font-bold transition cursor-pointer shadow-2xs">
@@ -159,7 +156,7 @@
                     @endif
 
                     @if($priceDriftCount > 0)
-                        <form method="POST" action="{{ route('logistics.rentals.apply-master-prices') }}" class="inline"
+                        <form method="POST" action="{{ route('equipments.rentals.apply-master-prices') }}" class="inline"
                             data-confirm="マスター単価と差異のある {{ $priceDriftCount }} 品目の適用単価を、最新のマスター参考単価で上書きしますか？">
                             @csrf
                             <input type="hidden" name="festival_edition_id" value="{{ $edition->id }}">
@@ -179,7 +176,7 @@
 
         <!-- 4. 資機材明細テーブル（一括保存フォーム） -->
         <section class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
-            <form method="POST" action="{{ route('logistics.rentals.lines.bulk-save') }}" id="form-rental-bulk-save"
+            <form method="POST" action="{{ route('equipments.rentals.lines.bulk-save') }}" id="form-rental-bulk-save"
                 data-tax-rate="{{ $totals->taxRate }}"
                 data-expense-subtotal="{{ $totals->expenseSubtotal }}">
                 @csrf
@@ -311,7 +308,7 @@
                                         @can('update', \App\Models\RentalOrder::class)
                                             <button type="button"
                                                 class="btn-delete-rental-line inline-flex items-center space-x-1 px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg text-xs font-bold transition cursor-pointer"
-                                                data-delete-url="{{ route('logistics.rentals.lines.destroy', $line) }}"
+                                                data-delete-url="{{ route('equipments.rentals.lines.destroy', $line) }}"
                                                 data-line-name="{{ $line->name }}">
                                                 <span>🗑️</span>
                                                 <span>削除</span>
@@ -377,7 +374,7 @@
                                     'quantity' => $exp->quantity,
                                     'unit_price' => abs((int) $exp->unit_price),
                                     'notes' => $exp->notes ?? '',
-                                    'update_url' => route('logistics.rentals.lines.update', $exp),
+                                    'update_url' => route('equipments.rentals.lines.update', $exp),
                                 ], JSON_UNESCAPED_UNICODE);
                             @endphp
                             <tr class="hover:bg-slate-50/50 transition">
@@ -406,7 +403,7 @@
                                             </button>
                                             <button type="button"
                                                 class="btn-delete-rental-line inline-flex items-center space-x-1 px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg text-xs font-bold transition cursor-pointer"
-                                                data-delete-url="{{ route('logistics.rentals.lines.destroy', $exp) }}"
+                                                data-delete-url="{{ route('equipments.rentals.lines.destroy', $exp) }}"
                                                 data-line-name="{{ $exp->name }}">
                                                 <span>🗑️</span>
                                                 <span>削除</span>
@@ -527,7 +524,7 @@
             <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity modal-backdrop"></div>
             <div class="flex min-h-full items-center justify-center p-4">
                 <div class="relative w-full sm:max-w-lg rounded-2xl bg-white text-left shadow-xl border border-slate-200 overflow-hidden">
-                    <form method="POST" action="{{ route('logistics.rentals.order.update') }}">
+                    <form method="POST" action="{{ route('equipments.rentals.order.update') }}">
                         @csrf
                         @method('PUT')
                         <input type="hidden" name="festival_edition_id" value="{{ $edition->id }}">
@@ -585,7 +582,7 @@
             <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity modal-backdrop"></div>
             <div class="flex min-h-full items-center justify-center p-4">
                 <div class="relative w-full sm:max-w-lg rounded-2xl bg-white text-left shadow-xl border border-slate-200 overflow-hidden">
-                    <form method="POST" action="{{ route('logistics.rentals.lines.store') }}">
+                    <form method="POST" action="{{ route('equipments.rentals.lines.store') }}">
                         @csrf
                         <input type="hidden" name="festival_edition_id" value="{{ $edition->id }}">
                         <input type="hidden" name="line_type" value="equipment">
@@ -658,8 +655,8 @@
             <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity modal-backdrop"></div>
             <div class="flex min-h-full items-center justify-center p-4">
                 <div class="relative w-full sm:max-w-lg rounded-2xl bg-white text-left shadow-xl border border-slate-200 overflow-hidden">
-                    <form id="form-rental-expense-mutation" method="POST" action="{{ route('logistics.rentals.lines.store') }}"
-                        data-store-url="{{ route('logistics.rentals.lines.store') }}">
+                    <form id="form-rental-expense-mutation" method="POST" action="{{ route('equipments.rentals.lines.store') }}"
+                        data-store-url="{{ route('equipments.rentals.lines.store') }}">
                         @csrf
                         <input type="hidden" id="expense-form-method" name="_method" value="POST">
                         <input type="hidden" name="festival_edition_id" value="{{ $edition->id }}">
@@ -726,7 +723,7 @@
                 <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity modal-backdrop"></div>
                 <div class="flex min-h-full items-center justify-center p-4">
                     <div class="relative w-full sm:max-w-lg rounded-2xl bg-white text-left shadow-xl border border-slate-200 overflow-hidden">
-                        <form method="POST" action="{{ route('logistics.rentals.clone-edition') }}">
+                        <form method="POST" action="{{ route('equipments.rentals.clone-edition') }}">
                             @csrf
                             <input type="hidden" name="festival_edition_id" value="{{ $edition->id }}">
 
@@ -780,5 +777,5 @@
     @endcan
 @endif
 
-@vite(['resources/js/logistics-rentals.js'])
+@vite(['resources/js/equipment-rentals.js'])
 </x-layouts.app>

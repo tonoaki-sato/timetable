@@ -125,10 +125,16 @@ class SiteMapLogisticsRouteEditorTest extends TestCase
         $res->assertOk()
             ->assertSee('パイプ椅子 (必要: 30脚)')
             ->assertDontSee('年次資機材必要数が未登録です')
-            ->assertDontSee('年次未設定機材')
             ->assertSee('id="btn-logistics-mode-select"', false)
             ->assertSee('id="btn-logistics-mode-place-callout"', false)
             ->assertSee('id="btn-logistics-mode-place-note"', false)
+            ->assertSee('id="btn-logistics-undo"', false)
+            ->assertSee('id="btn-logistics-redo"', false)
+            ->assertSee('id="btn-logistics-toggle-snap"', false)
+            ->assertSee('id="select-logistics-pdf-scope"', false)
+            ->assertSee('id="btn-logistics-route-reverse-clone"', false)
+            ->assertSee('id="insp-route-eq-show-all"', false)
+            ->assertSee('logistics-callout-template-btn', false)
             ->assertSee('id="btn-callout-type-leader"', false)
             ->assertSee('id="btn-callout-type-note"', false)
             ->assertSee('id="btn-callout-delete"', false)
@@ -180,12 +186,13 @@ class SiteMapLogisticsRouteEditorTest extends TestCase
             ->assertCreated();
         $point2Id = (int) $p2Res->json('point.id');
 
-        // 2. 経路を2本作成（移動順 1, 2）
+        // 2. 経路を2本作成（移動順 1, 2・作業主体・ラベル座標指定）
         $r1Res = $this->actingAs($this->operator)
             ->postJson(route('site-maps.logistics-routes.store', $this->siteMap), [
                 'day_phase' => LogisticsDayPhase::Day1Morning->value,
                 'start_time' => '08:00',
                 'end_time' => '08:40',
+                'operator_label' => '実行委員会',
                 'direction' => LogisticsRouteDirection::CarryIn->value,
                 'title' => '第1便 机搬入',
                 'from_point_id' => $point1Id,
@@ -193,23 +200,49 @@ class SiteMapLogisticsRouteEditorTest extends TestCase
                 'color_hex' => '#2563eb',
                 'stroke_style' => 'solid',
                 'waypoints' => [['x' => 300, 'y' => 100], ['x' => 380, 'y' => 450]],
+                'label_pos_x' => 355.0,
+                'label_pos_y' => 260.0,
             ])
             ->assertCreated()
-            ->assertJsonPath('route.step_number', 1);
+            ->assertJsonPath('route.step_number', 1)
+            ->assertJsonPath('route.operator_label', '実行委員会')
+            ->assertJsonPath('route.label_pos_x', 355);
         $route1Id = (int) $r1Res->json('route.id');
+
+        // ラベル位置のリセット（null送信）および拠点移動時の端点自動追従
+        $this->actingAs($this->operator)
+            ->putJson(route('site-maps.logistics-routes.update', [$this->siteMap, $route1Id]), [
+                'label_pos_x' => null,
+                'label_pos_y' => null,
+            ])
+            ->assertOk()
+            ->assertJsonPath('route.label_pos_x', null)
+            ->assertJsonPath('route.label_pos_y', null);
+
+        $movePtRes = $this->actingAs($this->operator)
+            ->putJson(route('site-maps.logistics-points.update', [$this->siteMap, $point1Id]), [
+                'pos_x' => 312.5,
+                'pos_y' => 115.0,
+            ])
+            ->assertOk();
+        $movePtRes->assertJsonCount(1, 'affected_routes');
+        $movedWaypoints = SiteMapLogisticsRoute::findOrFail($route1Id)->waypoints;
+        $this->assertEquals(312.5, $movedWaypoints[0]['x']);
+        $this->assertEquals(115.0, $movedWaypoints[0]['y']);
 
         $r2Res = $this->actingAs($this->operator)
             ->postJson(route('site-maps.logistics-routes.store', $this->siteMap), [
                 'day_phase' => LogisticsDayPhase::Day2Evening->value,
                 'start_time' => '17:30',
                 'end_time' => '18:30',
+                'operator_label' => 'イベント会社（スタッフ立会）',
                 'direction' => LogisticsRouteDirection::CarryOut->value,
                 'title' => '撤収便 全回収',
                 'from_point_id' => $point2Id,
                 'to_point_id' => $point1Id,
                 'color_hex' => '#dc2626',
                 'stroke_style' => 'dashed',
-                'waypoints' => [['x' => 380, 'y' => 450], ['x' => 300, 'y' => 100]],
+                'waypoints' => [['x' => 380, 'y' => 450], ['x' => 312.5, 'y' => 115.0]],
             ])
             ->assertCreated()
             ->assertJsonPath('route.step_number', 2);
@@ -225,29 +258,27 @@ class SiteMapLogisticsRouteEditorTest extends TestCase
         $this->assertSame(1, SiteMapLogisticsRoute::findOrFail($route2Id)->step_number);
         $this->assertSame(2, SiteMapLogisticsRoute::findOrFail($route1Id)->step_number);
 
-        // 4. 経路従属機材の同期（年次必要数登録済みのみ許可、未登録は422拒否）
-        $this->actingAs($this->operator)
-            ->putJson(route('site-maps.logistics-routes.equipments.sync', [$this->siteMap, $route1Id]), [
-                'equipments' => [
-                    ['equipment_id' => $this->unregisteredEq->id, 'quantity' => 5],
-                ],
-            ])
-            ->assertStatus(422);
-
+        // 4. 経路従属機材の同期（年次必要数登録済み・全機材マスター双方を許可）
         $this->actingAs($this->operator)
             ->putJson(route('site-maps.logistics-routes.equipments.sync', [$this->siteMap, $route1Id]), [
                 'equipments' => [
                     ['equipment_id' => $this->tableEq->id, 'quantity' => 8, 'notes' => '軽トラ積載'],
                     ['equipment_id' => $this->chairEq->id, 'quantity' => 15, 'notes' => '台車積載'],
+                    ['equipment_id' => $this->unregisteredEq->id, 'quantity' => 2, 'notes' => '予備小物'],
                 ],
             ])
             ->assertOk()
-            ->assertJsonCount(2, 'route.equipments');
+            ->assertJsonCount(3, 'route.equipments');
 
         $this->assertDatabaseHas('site_map_logistics_route_equipments', [
             'site_map_logistics_route_id' => $route1Id,
             'equipment_id' => $this->tableEq->id,
             'quantity' => 8,
+        ]);
+        $this->assertDatabaseHas('site_map_logistics_route_equipments', [
+            'site_map_logistics_route_id' => $route1Id,
+            'equipment_id' => $this->unregisteredEq->id,
+            'quantity' => 2,
         ]);
 
         // 5. 吹き出し・独立メモ追加、show_leader切替、図面種別不一致拒否
@@ -315,10 +346,20 @@ class SiteMapLogisticsRouteEditorTest extends TestCase
             ])
             ->assertStatus(422);
 
-        // 6. 動的 A3 ベクターPDFダウンロード
+        // 6. 動的 A3 ベクターPDFダウンロード（通常 & フェーズ絞り込み・機材バッジOFF）
         $pdfRes = $this->actingAs($this->operator)->get(route('site-maps.pdf', $this->siteMap));
         $pdfRes->assertOk();
         $pdfRes->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', (string) $pdfRes->getContent());
+
+        $filteredPdfRes = $this->actingAs($this->operator)->get(route('site-maps.pdf', [
+            'siteMap' => $this->siteMap,
+            'phase' => LogisticsDayPhase::Day1Morning->value,
+            'show_eq_badges' => '0',
+            'show_booths' => '1',
+        ]));
+        $filteredPdfRes->assertOk();
+        $filteredPdfRes->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', (string) $filteredPdfRes->getContent());
     }
 }

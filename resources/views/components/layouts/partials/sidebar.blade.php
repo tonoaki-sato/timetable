@@ -38,7 +38,7 @@
             </div>
         </div>
 
-        <!-- 2. 運行・人員 (4) -->
+        <!-- 2. 運行・人員 (3) -->
         <div class="space-y-1">
             <div class="sidebar-section-title px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
                 <span>⏱️ 運行・人員</span>
@@ -70,11 +70,6 @@
                     <span class="text-base shrink-0">👥</span>
                     <span class="sidebar-label truncate">人員配置</span>
                 </a>
-                <a href="{{ route('logistics.index', $editionQuery) }}" title="搬入出管理（ボード／タイムライン／機材・拠点別逆引き）"
-                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isLogisticsGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                    <span class="text-base shrink-0">🚚</span>
-                    <span class="sidebar-label truncate">搬入出管理</span>
-                </a>
             </div>
         </div>
 
@@ -103,7 +98,7 @@
                     <span class="sidebar-label truncate">ブース・設備マスター</span>
                 </a>
 
-                <a href="{{ route('site-maps.index', $editionQuery) }}" title="白地図（ブース配置・カラーコーン・搬入搬出経路）"
+                <a href="{{ route('site-maps.index', $editionQuery) }}" title="白地図（ブース配置・カラーコーン・搬入出経路図）"
                     class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isMapsGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                     <span class="text-base shrink-0">🗺️</span>
                     <span class="sidebar-label truncate">白地図</span>

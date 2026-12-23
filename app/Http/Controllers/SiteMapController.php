@@ -134,6 +134,8 @@ class SiteMapController extends Controller
         $options = [
             'enhanced' => $request->boolean('enhanced', true),
             'show_booths' => $request->boolean('show_booths', false),
+            'show_eq_badges' => $request->boolean('show_eq_badges', true),
+            'phase' => $request->filled('phase') ? (string) $request->input('phase') : null,
         ];
 
         return $this->downloadPdfAction->execute($siteMap, $options);

@@ -74,25 +74,22 @@ class NavigationMenuStructureTest extends TestCase
         $this->assertStringContainsString('人員配置', $sidebarHtml);
         $this->assertStringNotContainsString('担当班体制', $sidebarHtml);
         $this->assertStringNotContainsString('班別配置・応援', $sidebarHtml);
-        $this->assertStringContainsString(route('logistics.index'), $sidebarHtml);
-        $this->assertStringContainsString('搬入出管理', $sidebarHtml);
-
+        $this->assertStringNotContainsString('搬入出管理', $sidebarHtml);
         $this->assertStringNotContainsString('当日スタッフ登録', $sidebarHtml);
         $this->assertStringNotContainsString('/staff/create', $sidebarHtml);
 
-        // 人員配置画面へ遷移でき、搬入出管理からタイムライン・逆引きへ遷移できること
+        // 人員配置画面および移設後のレンタル数量・料金画面へ遷移でき、機材タブが統一6タブ構成であること
         $assignRes = $this->actingAs($this->admin)->get(route('assignments.index', ['festival_edition_id' => $this->timetable->festival_edition_id]));
         $assignRes->assertOk()->assertSee('人員配置');
 
         $edition = FestivalEdition::factory()->create();
-        $logisticsRes = $this->actingAs($this->admin)->get(route('logistics.index', ['festival_edition_id' => $edition->id]));
-        $logisticsRes->assertOk()
-            ->assertSee(route('logistics.timeline', ['festival_edition_id' => $edition->id]))
-            ->assertSee('班別タイムライン')
-            ->assertSee(route('logistics.lookup', ['festival_edition_id' => $edition->id]))
-            ->assertSee('拠点・機材から逆引き')
-            ->assertSee(route('logistics.rentals.index', ['festival_edition_id' => $edition->id]))
-            ->assertSee('レンタル数量・料金');
+        $rentalsRes = $this->actingAs($this->admin)->get(route('equipments.rentals.index', ['festival_edition_id' => $edition->id]));
+        $rentalsRes->assertOk()
+            ->assertSee(route('equipments.requirements.index', ['festival_edition_id' => $edition->id]))
+            ->assertSee('年次必要数・在庫')
+            ->assertSee(route('equipments.rentals.index', ['festival_edition_id' => $edition->id]))
+            ->assertSee('レンタル数量・料金')
+            ->assertSee(route('equipments.index'));
     }
 
     /**
@@ -172,8 +169,7 @@ class NavigationMenuStructureTest extends TestCase
         $response->assertSee(route('assignments.index'));
         $response->assertSee('人員配置');
 
-        $response->assertSee(route('logistics.index'));
-        $response->assertSee('搬入出管理');
+        $response->assertDontSee('搬入出管理');
 
         $response->assertSee(route('calendar.index'));
         $response->assertSee('総合カレンダー・予定');
@@ -232,14 +228,14 @@ class NavigationMenuStructureTest extends TestCase
         $response->assertDontSee('帳票・印刷');
         $response->assertDontSee('全体・マスター帳票 (区分A)');
         $response->assertDontSee('個別名札緊急印刷');
-        $response->assertDontSee(route('logistics.print'));
+        $response->assertDontSee('/logistics/print');
 
         $timetableResponse = $this->actingAs($this->admin)->get(route('timetables.show', $this->timetable));
         $timetableResponse->assertStatus(200);
         $timetableResponse->assertSee('運行日別・現場帳票（PDF印刷）');
         $timetableResponse->assertSee(route('timetables.print-matrix', $this->timetable));
         $timetableResponse->assertSee(route('assignments.sections-pdf', ['festival_edition_id' => $this->timetable->festival_edition_id]));
-        $timetableResponse->assertSee(route('logistics.print'));
+        $timetableResponse->assertSee(route('site-maps.index', ['festival_edition_id' => $this->timetable->festival_edition_id, 'map_type' => 'logistics_route']));
         $timetableResponse->assertSee(route('assignments.print', ['festival_edition_id' => $this->timetable->festival_edition_id, 'date' => $this->timetable->target_date->toDateString()]));
         $timetableResponse->assertDontSee('スタッフ別タスク一覧');
     }
@@ -288,10 +284,7 @@ class NavigationMenuStructureTest extends TestCase
             route('dashboard'),
             route('timetable.index', ['timetable_id' => $this->timetable->id]),
             route('tasks.index'),
-            route('logistics.index'),
-            route('logistics.timeline'),
-            route('logistics.lookup'),
-            route('logistics.rentals.index'),
+            route('equipments.rentals.index'),
             route('timetables.index'),
             route('sections.index'),
             route('assignments.index', ['festival_edition_id' => $this->timetable->festival_edition_id]),
@@ -333,12 +326,11 @@ class NavigationMenuStructureTest extends TestCase
         $response->assertSee(route('staff.index'));
         $response->assertSee(route('tasks.index'));
         $response->assertSee(route('assignments.index'));
-        $response->assertSee(route('logistics.index'));
 
         $response->assertSee('当日進行表・帳票');
         $response->assertSee('タスク管理');
         $response->assertSee('人員配置');
-        $response->assertSee('搬入出管理');
+        $response->assertDontSee('搬入出管理');
 
         preg_match('/<aside id="app-sidebar".*?<\/aside>/s', $response->getContent(), $sidebarMatches);
         $this->assertNotEmpty($sidebarMatches);
@@ -356,8 +348,8 @@ class NavigationMenuStructureTest extends TestCase
         $this->get(route('sections.index'))->assertStatus(200);
         $this->get(route('tasks.index'))->assertStatus(200);
         $this->get(route('assignments.index'))->assertStatus(200);
-        $this->get(route('logistics.index'))->assertStatus(200);
-        $this->get(route('logistics.timeline'))->assertStatus(200);
+        $this->get(route('equipments.rentals.index'))->assertStatus(200);
+        $this->get(route('site-maps.index'))->assertStatus(200);
     }
 
     /**

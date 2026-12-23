@@ -35,9 +35,8 @@ class DatabaseSeeder extends Seeder
         $this->call(LocationTypeSeeder::class);
         $this->call(LocationSeeder::class);
 
-        // 7. 機材および搬入出計画・ござ市現行料金マスター初期データ
+        // 7. 機材およびござ市現行料金マスター初期データ
         $this->call(EquipmentSeeder::class);
-        $this->call(LogisticsOperationSeeder::class);
         $this->call(GozaMasterSeeder::class);
 
         // 9. 機能設定初期データ

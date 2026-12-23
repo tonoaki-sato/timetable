@@ -7,6 +7,7 @@ use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\EquipmentCsvController;
+use App\Http\Controllers\EquipmentRentalController;
 use App\Http\Controllers\EquipmentRequirementController;
 use App\Http\Controllers\FeatureSettingController;
 use App\Http\Controllers\FestivalEditionController;
@@ -22,10 +23,6 @@ use App\Http\Controllers\GozaSettlementController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\LocationTypeController;
-use App\Http\Controllers\LogisticsLookupController;
-use App\Http\Controllers\LogisticsOperationController;
-use App\Http\Controllers\LogisticsRentalController;
-use App\Http\Controllers\LogisticsTimelineController;
 use App\Http\Controllers\ManualController;
 use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\PresentationController;
@@ -182,6 +179,21 @@ Route::middleware('auth')->group(function () {
     Route::get('/timetable', [TimetableMatrixController::class, 'index'])->name('timetable.index');
 
     // 1. 資機材・備品管理 (Equipment Management & Annual Requirement Summary)
+    // レンタル資機材 数量・レンタル料管理（resource equipments より前に定義）
+    Route::prefix('equipments/rentals')->name('equipments.rentals.')->group(function () {
+        Route::get('/', [EquipmentRentalController::class, 'index'])->name('index');
+        Route::put('/order', [EquipmentRentalController::class, 'updateOrder'])->name('order.update');
+        Route::post('/initialize', [EquipmentRentalController::class, 'initializeMaster'])->name('initialize');
+        Route::post('/lines', [EquipmentRentalController::class, 'storeLine'])->name('lines.store');
+        Route::put('/lines/{line}', [EquipmentRentalController::class, 'updateLine'])->name('lines.update');
+        Route::delete('/lines/{line}', [EquipmentRentalController::class, 'destroyLine'])->name('lines.destroy');
+        Route::post('/lines/bulk-save', [EquipmentRentalController::class, 'bulkSaveLines'])->name('lines.bulk-save');
+        Route::post('/apply-master-prices', [EquipmentRentalController::class, 'applyMasterPrices'])->name('apply-master-prices');
+        Route::post('/clone-edition', [EquipmentRentalController::class, 'cloneFromEdition'])->name('clone-edition');
+        Route::get('/export-csv', [EquipmentRentalController::class, 'exportCsv'])->name('export-csv');
+        Route::get('/export-pdf', [EquipmentRentalController::class, 'exportPdf'])->name('export-pdf');
+    });
+
     Route::get('equipments/requirements', [EquipmentRequirementController::class, 'index'])->name('equipments.requirements.index');
     Route::post('equipments/requirements/bulk-save', [EquipmentRequirementController::class, 'bulkSave'])->name('equipments.requirements.bulk-save');
     Route::post('equipments/requirements/sync-auto', [EquipmentRequirementController::class, 'syncAuto'])->name('equipments.requirements.sync-auto');
@@ -191,41 +203,6 @@ Route::middleware('auth')->group(function () {
     Route::get('equipments/export-csv', [EquipmentCsvController::class, 'export'])->name('equipments.export-csv');
     Route::post('equipments/import-csv', [EquipmentCsvController::class, 'import'])->name('equipments.import-csv');
     Route::resource('equipments', EquipmentController::class)->except(['create', 'show', 'edit']);
-
-    // 搬入出計画・タイムライン・逆引き・PDF (Logistics)
-    Route::prefix('logistics')->name('logistics.')->group(function () {
-        Route::get('/', [LogisticsOperationController::class, 'index'])->name('index');
-        Route::get('/timeline', [LogisticsTimelineController::class, 'index'])->name('timeline');
-        Route::get('/lookup', [LogisticsLookupController::class, 'index'])->name('lookup');
-        Route::get('/print', [LogisticsOperationController::class, 'print'])->name('print');
-        Route::post('/clone-edition', [LogisticsOperationController::class, 'cloneFromEdition'])->name('clone-edition');
-        Route::post('/generate-standard', [LogisticsOperationController::class, 'generateStandard'])->name('generate-standard');
-
-        Route::post('/operations', [LogisticsOperationController::class, 'store'])->name('operations.store');
-        Route::put('/operations/{operation}', [LogisticsOperationController::class, 'update'])->name('operations.update');
-        Route::patch('/operations/{operation}/status', [LogisticsOperationController::class, 'updateStatus'])->name('operations.update-status');
-        Route::post('/operations/{operation}/check-all', [LogisticsOperationController::class, 'checkAllItems'])->name('operations.check-all');
-        Route::delete('/operations/{operation}', [LogisticsOperationController::class, 'destroy'])->name('operations.destroy');
-
-        Route::patch('/operations/{operation}/items/{item}/toggle', [LogisticsOperationController::class, 'toggleItemCheck'])
-            ->scopeBindings()
-            ->name('operations.items.toggle');
-
-        // レンタル資機材 数量・レンタル料管理
-        Route::prefix('rentals')->name('rentals.')->group(function () {
-            Route::get('/', [LogisticsRentalController::class, 'index'])->name('index');
-            Route::put('/order', [LogisticsRentalController::class, 'updateOrder'])->name('order.update');
-            Route::post('/initialize', [LogisticsRentalController::class, 'initializeMaster'])->name('initialize');
-            Route::post('/lines', [LogisticsRentalController::class, 'storeLine'])->name('lines.store');
-            Route::put('/lines/{line}', [LogisticsRentalController::class, 'updateLine'])->name('lines.update');
-            Route::delete('/lines/{line}', [LogisticsRentalController::class, 'destroyLine'])->name('lines.destroy');
-            Route::post('/lines/bulk-save', [LogisticsRentalController::class, 'bulkSaveLines'])->name('lines.bulk-save');
-            Route::post('/apply-master-prices', [LogisticsRentalController::class, 'applyMasterPrices'])->name('apply-master-prices');
-            Route::post('/clone-edition', [LogisticsRentalController::class, 'cloneFromEdition'])->name('clone-edition');
-            Route::get('/export-csv', [LogisticsRentalController::class, 'exportCsv'])->name('export-csv');
-            Route::get('/export-pdf', [LogisticsRentalController::class, 'exportPdf'])->name('export-pdf');
-        });
-    });
 
     // 拠点マスター管理 (Locations)
     Route::post('locations/reorder', [LocationController::class, 'reorder'])->name('locations.reorder');

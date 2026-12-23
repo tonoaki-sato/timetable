@@ -266,7 +266,13 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
             ->getJson(route('search.quick', ['q' => '搬入出']));
         $logisticsRes->assertOk();
         $logisticsUrls = collect($logisticsRes->json('groups'))->flatMap(fn (array $g): array => $g['items'])->pluck('url');
-        $this->assertTrue($logisticsUrls->contains(route('logistics.index', ['festival_edition_id' => $this->edition->id])));
+        $this->assertTrue($logisticsUrls->contains(route('site-maps.index', ['festival_edition_id' => $this->edition->id, 'map_type' => 'logistics_route'])));
+
+        $rentalRes = $this->actingAs($this->admin)
+            ->getJson(route('search.quick', ['q' => 'レンタル']));
+        $rentalRes->assertOk();
+        $rentalUrls = collect($rentalRes->json('groups'))->flatMap(fn (array $g): array => $g['items'])->pluck('url');
+        $this->assertTrue($rentalUrls->contains(route('equipments.rentals.index', ['festival_edition_id' => $this->edition->id])));
 
         $typeRes = $this->actingAs($this->admin)
             ->getJson(route('search.quick', ['q' => '拠点タイプ']));

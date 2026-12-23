@@ -119,7 +119,7 @@ $currentUri = request()->getRequestUri();
                 </div>
             </div>
 
-            <!-- 2. 運行・人員 (4) -->
+            <!-- 2. 運行・人員 (3) -->
             <div>
                 <div class="text-[11px] font-bold text-slate-300 mb-1.5">⏱️ 運行・人員</div>
                 <div class="grid grid-cols-2 gap-1.5 text-xs">
@@ -137,13 +137,9 @@ $currentUri = request()->getRequestUri();
                         進行表（日程未登録）
                     </div>
                     @endif
-                    <a href="{{ route('assignments.index', $editionQuery) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
+                    <a href="{{ route('assignments.index', $editionQuery) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0 col-span-2">
                         <span class="text-base shrink-0">👥</span>
                         <span class="font-bold truncate">人員配置</span>
-                    </a>
-                    <a href="{{ route('logistics.index', $editionQuery) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
-                        <span class="text-base shrink-0">🚚</span>
-                        <span class="font-bold truncate">搬入出管理</span>
                     </a>
                 </div>
             </div>

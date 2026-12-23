@@ -26,8 +26,6 @@ use App\Models\FestivalEdition;
 use App\Models\Location;
 use App\Models\LocationSchedule;
 use App\Models\LocationType;
-use App\Models\LogisticsOperation;
-use App\Models\LogisticsOperationItem;
 use App\Models\OrganizationUnit;
 use App\Models\Schedule;
 use App\Models\Section;
@@ -40,7 +38,6 @@ use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\User;
-use App\Presenters\LogisticsOperationPresenter;
 use App\Presenters\SectionPresenter;
 use App\Presenters\TaskPresenter;
 use App\Presenters\TimetablePresenter;
@@ -180,17 +177,6 @@ class Phase2And3ArchitectureTest extends TestCase
             'availability_status' => 'available',
         ]);
         $equipment = Equipment::factory()->committee($location)->create(['created_by' => $user->id]);
-        $operation = LogisticsOperation::factory()->create([
-            'festival_edition_id' => $edition->id,
-            'from_location_id' => $location->id,
-            'to_location_id' => $location->id,
-            'witness_staff_id' => $staff->id,
-        ]);
-        LogisticsOperationItem::factory()->create([
-            'logistics_operation_id' => $operation->id,
-            'equipment_id' => $equipment->id,
-            'item_name' => $equipment->name,
-        ]);
 
         $area = Area::create([
             'location_id' => $location->id,
@@ -236,7 +222,6 @@ class Phase2And3ArchitectureTest extends TestCase
         $this->assertCount(1, $staff->organizationUnits);
         $this->assertCount(1, $staff->organizationUnitAssignments);
         $this->assertCount(1, $staff->sectionRequests);
-        $this->assertCount(1, $staff->witnessedLogisticsOperations);
         $this->assertCount(1, $edition->boothFacilityMasters);
         $this->assertSame($master->id, $edition->boothFacilityMasters->first()?->id);
         $this->assertCount(1, $edition->sectionRequests);
@@ -260,7 +245,6 @@ class Phase2And3ArchitectureTest extends TestCase
         $this->assertDatabaseCount('section_requests', 1);
         $this->assertDatabaseCount('locations', 1);
         $this->assertDatabaseCount('location_schedules', 1);
-        $this->assertDatabaseCount('logistics_operations', 1);
         $this->assertDatabaseCount('areas', 1);
         $this->assertDatabaseCount('booth_facility_masters', 1);
         $this->assertDatabaseCount('site_base_maps', 1);
@@ -313,15 +297,6 @@ class Phase2And3ArchitectureTest extends TestCase
         } finally {
             Carbon::setTestNow();
         }
-
-        $operation = LogisticsOperation::factory()->make([
-            'day_phase' => 'pre_day',
-            'status' => 'planned',
-            'target_date' => '2026-10-16',
-            'start_time' => '09:00',
-        ]);
-        $operationPresenter = new LogisticsOperationPresenter($operation);
-        $this->assertStringContainsString('amber', $operationPresenter->phaseBadgeClass());
 
         $section = new Section(['color' => 'sky']);
         $sectionPresenter = new SectionPresenter($section);

@@ -5,13 +5,13 @@
             <button type="button" id="btn-logistics-mode-select"
                 class="logistics-mode-btn px-2 py-1 rounded-md font-bold bg-indigo-600 text-white transition cursor-pointer"
                 data-mode="select"
-                title="選択・頂点移動モード (Vキー / 空白ドラッグで地図移動)">
+                title="選択・頂点移動・ラベル移動モード (Vキー / 空白ドラッグで地図移動)">
                 ↖ 選択
             </button>
             <button type="button" id="btn-logistics-mode-draw-route"
                 class="logistics-mode-btn px-2 py-1 rounded-md font-bold text-slate-700 hover:bg-slate-200 transition cursor-pointer"
                 data-mode="draw_route"
-                title="地図上を連続クリックして移動経路を描画 (Rキー)">
+                title="地図上を連続クリックして移動経路を描画 (Rキー / Shift押下で45°・90°拘束)">
                 〰️ 経路描画
             </button>
             <button type="button" id="btn-logistics-mode-place-point"
@@ -34,6 +34,11 @@
             </button>
         </div>
 
+        <button type="button" id="btn-logistics-undo-vertex"
+            class="hidden px-2 py-1 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg font-bold transition cursor-pointer"
+            title="描画中の直前1点を取り消します (Backspace)">
+            ↩ 1点戻す
+        </button>
         <button type="button" id="btn-logistics-finish-route"
             class="hidden px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold shadow-2xs transition cursor-pointer"
             title="現在のクリック点を繋いで経路を確定します (Enter / ダブルクリック)">
@@ -47,6 +52,17 @@
 
         <div class="h-4 w-px bg-slate-300"></div>
 
+        <button type="button" id="btn-logistics-undo" disabled
+            class="px-2 py-1 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg font-bold disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+            title="元に戻す (Ctrl+Z)">
+            ↩ 戻す
+        </button>
+        <button type="button" id="btn-logistics-redo" disabled
+            class="px-2 py-1 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg font-bold disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+            title="やり直す (Ctrl+Y / Ctrl+Shift+Z)">
+            ↪ やり直す
+        </button>
+
         <button type="button" id="btn-logistics-delete-selected" disabled
             class="px-2 py-1 bg-red-50 border border-red-200 hover:bg-red-600 hover:text-white text-red-700 rounded-lg font-bold disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
             title="選択中の経路・ポイント・吹き出しを削除 (Deleteキー)">
@@ -55,16 +71,29 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-1.5">
+        <button type="button" id="btn-logistics-toggle-snap"
+            class="px-2.5 py-1 bg-cyan-600 text-white border border-cyan-600 rounded-lg font-bold shadow-2xs transition cursor-pointer"
+            title="拠点ポイントへの自動吸着スナップを切替 (ON時は始点・終点を自動で拠点へ紐づけ)">
+            🧲 スナップ ON
+        </button>
         <button type="button" id="btn-logistics-toggle-booths"
             class="px-2.5 py-1 bg-white text-slate-600 border border-slate-300 rounded-lg font-bold shadow-2xs transition cursor-pointer"
-            title="同年次のブース配置図を半透明参考レイヤーとして重ね表示">
+            title="同年次のブース配置図を半透明参考レイヤーとして重ね表示 (PDF出力にも反映)">
             🎪 ブース参考 OFF
         </button>
         <button type="button" id="btn-logistics-toggle-eq-badges"
             class="px-2.5 py-1 bg-indigo-600 text-white border border-indigo-600 rounded-lg font-bold shadow-2xs transition cursor-pointer"
-            title="地図上の各経路に積載機材の簡易バッジを表示/非表示">
+            title="地図上の各経路に積載機材の簡易バッジを表示/非表示 (PDF出力にも反映)">
             📦 機材バッジ ON
         </button>
+
+        <label for="select-logistics-pdf-scope" class="sr-only">PDF出力範囲</label>
+        <select id="select-logistics-pdf-scope"
+            class="px-2 py-1 bg-white border border-slate-300 rounded-lg font-bold text-slate-700 text-[11px] cursor-pointer"
+            title="PDFダウンロードボタンの出力対象フェーズを切替">
+            <option value="all">📄 PDF: 全工程</option>
+            <option value="filtered">📄 PDF: 表示中フェーズ</option>
+        </select>
 
         <div class="h-4 w-px bg-slate-300"></div>
 

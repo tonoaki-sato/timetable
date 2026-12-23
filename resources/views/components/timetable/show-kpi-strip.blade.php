@@ -1,4 +1,4 @@
-<div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
     <!-- 1. 予定タスク KPI -->
     <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3 flex flex-col justify-between">
         <div class="flex items-center justify-between text-xs">
@@ -39,34 +39,7 @@
         </div>
     </div>
 
-    <!-- 3. 資材・物流配備 KPI -->
-    <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3 flex flex-col justify-between">
-        <div class="flex items-center justify-between text-xs">
-            <span class="font-bold text-slate-700 flex items-center space-x-1">
-                <span>🚚</span>
-                <span>資材物流配備</span>
-            </span>
-            <span class="font-mono font-bold text-xs text-sky-700">
-                {{ $overview->completedLogisticsOperations }}/{{ $overview->totalLogisticsOperations }} <span class="text-[10px]">完了</span> ({{ $overview->logisticsProgressPercent }}%)
-            </span>
-        </div>
-        <!-- プログレスバー -->
-        <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden my-1.5">
-            <div class="progress-bar-fill bg-sky-500 h-1.5 rounded-full transition-all duration-300"
-                 data-percent="{{ $overview->logisticsProgressPercent }}"></div>
-        </div>
-        <div class="flex items-center justify-between text-[11px] text-slate-500 font-mono">
-            <span>対象機材: <strong class="text-slate-800">{{ $overview->uniqueEquipmentCount }}種</strong></span>
-            @if($overview->inProgressLogisticsOperations > 0)
-                <span>作業中: <strong class="text-sky-600">{{ $overview->inProgressLogisticsOperations }}</strong></span>
-            @endif
-            @if($overview->witnessRequiredOperations > 0)
-                <span class="text-red-600 font-bold text-[10px] bg-red-50 px-1 rounded">立会必須: {{ $overview->witnessRequiredOperations }}</span>
-            @endif
-        </div>
-    </div>
-
-    <!-- 4. 道路規制 ＆ 現場要請 KPI -->
+    <!-- 3. 道路規制 ＆ 現場要請 KPI -->
     <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3 flex flex-col justify-between">
         <div class="flex items-center justify-between text-xs">
             <span class="font-bold text-slate-700 flex items-center space-x-1">

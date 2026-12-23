@@ -65,7 +65,6 @@ class NavigationPresenter
     public function shouldDefaultCollapseSidebar(): bool
     {
         return request()->routeIs('timetable.index')
-            || request()->routeIs('logistics.timeline')
             || request()->routeIs('site-maps.editor')
             || request()->routeIs('visitor-maps.editor')
             || request()->routeIs('visitor-maps.preview');
@@ -89,7 +88,6 @@ class NavigationPresenter
         return $this->isMatrixGroupActive()
             || $this->isTasksGroupActive()
             || $this->isAssignmentsGroupActive()
-            || $this->isLogisticsGroupActive()
             || request()->routeIs('section-requests.*');
     }
 
@@ -108,11 +106,6 @@ class NavigationPresenter
     public function isAssignmentsGroupActive(): bool
     {
         return request()->routeIs('assignments.*');
-    }
-
-    public function isLogisticsGroupActive(): bool
-    {
-        return request()->routeIs('logistics.*');
     }
 
     /**
@@ -248,22 +241,6 @@ class NavigationPresenter
                 (int) abs($now->diffInSeconds($endDateTime, false))
             );
         })->first();
-    }
-
-    /**
-     * 搬入出計画メニューがアクティブか判定
-     */
-    public function isLogisticsPlansActive(): bool
-    {
-        return request()->routeIs('logistics.index') || request()->routeIs('logistics.lookup');
-    }
-
-    /**
-     * 搬入出タイムラインメニューがアクティブか判定
-     */
-    public function isLogisticsTimelineActive(): bool
-    {
-        return request()->routeIs('logistics.timeline');
     }
 
     /**

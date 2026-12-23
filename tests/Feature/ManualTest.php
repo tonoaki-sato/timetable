@@ -69,8 +69,8 @@ class ManualTest extends TestCase
         $response->assertSee('Webセルフ登録（/join）と本部公開設定・締切管理');
         $response->assertSee('登録案内文ワンクリックコピー');
         $response->assertSee('名札紛失時の旧QR即時失効 & 再発行');
-        $response->assertSee('標準プラン一括作成 & 過去回次からの複製');
-        $response->assertSee('搬入出計画書・機材チェックリストのA4印刷');
+        $response->assertSee('レンタル数量・料金管理');
+        $response->assertSee('搬入・搬出経路図のA3 1枚完結PDF出力');
         $response->assertSee('拠点管理 & 利用時間帯・交通規制スケジュール');
 
         // 第8章・第9章・FAQの追加要素
@@ -102,9 +102,10 @@ class ManualTest extends TestCase
         $response->assertSee('出展・出店者マスター');
         $response->assertSee('ブース・設備マスター');
         $response->assertSee('白地図配置エディタ');
-        $response->assertSee('搬入出計画ボード');
-        $response->assertSee('搬入出タイムライン');
-        $response->assertSee('機材・拠点別逆引き');
+        $response->assertSee('搬入・搬出経路図（白地図）');
+        $response->assertSee('レンタル数量・料金');
+        $response->assertDontSee('搬入出計画ボード');
+        $response->assertDontSee('搬入出タイムライン');
         $response->assertSee('横断クイック検索');
         $response->assertSee('Ctrl+K');
         $response->assertSee('現場要請通知ベル');

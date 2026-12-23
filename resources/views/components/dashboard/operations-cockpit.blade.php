@@ -390,9 +390,9 @@
                             <span>🧾 当日受付・集金（帳票・転記）</span>
                             <span>→</span>
                         </a>
-                        <a href="{{ route('logistics.timeline', ['festival_edition_id' => $tt->festival_edition_id]) }}"
+                        <a href="{{ route('site-maps.index', ['festival_edition_id' => $tt->festival_edition_id, 'map_type' => 'logistics_route']) }}"
                             class="flex items-center justify-between p-2 rounded-lg bg-slate-50 hover:bg-amber-50 border border-slate-200 font-bold text-slate-800 transition">
-                            <span>🚚 搬入出タイムライン</span>
+                            <span>🚚 搬入・搬出経路図（白地図）</span>
                             <span>→</span>
                         </a>
                         <a href="{{ route('timetables.show', $tt) }}"

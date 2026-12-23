@@ -167,11 +167,15 @@ class SiteMapLogisticsObjectController extends Controller
         $this->authorize('update', $siteMap);
 
         try {
-            $point = $this->logisticsService->updatePoint($siteMap, $logisticsPoint, $request->validated(), $request->user()?->id);
+            $result = $this->logisticsService->updatePointWithRoutes($siteMap, $logisticsPoint, $request->validated(), $request->user()?->id);
 
             return response()->json([
                 'success' => true,
-                'point' => $this->handler->serializePoint($point),
+                'point' => $this->handler->serializePoint($result['point']),
+                'affected_routes' => array_map(
+                    fn (SiteMapLogisticsRoute $r): array => $this->handler->serializeRoute($r),
+                    $result['affected_routes']
+                ),
             ]);
         } catch (DomainException $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);

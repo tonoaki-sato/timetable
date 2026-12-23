@@ -485,12 +485,52 @@ function renderViewerOverlay(svg, mapType, data, scaleRatio) {
                 'stroke-linecap': 'round',
             };
             if (route.stroke_style === 'dashed') lineAttrs['stroke-dasharray'] = '6 4';
-            if (route.stroke_style === 'dotted') lineAttrs['stroke-dasharray'] = '1.5 3';
+            if (route.stroke_style === 'dotted') lineAttrs['stroke-dasharray'] = '1.8 3.2';
             overlay.appendChild(createSvgEl('polyline', lineAttrs));
 
+            // 終端矢印ヘッド
+            const prev = wps[wps.length - 2];
+            const end = wps[wps.length - 1];
+            const dx = end.x - prev.x;
+            const dy = end.y - prev.y;
+            const len = Math.hypot(dx, dy);
+            if (len > 0.5) {
+                const ux = dx / len;
+                const uy = dy / len;
+                const size = Math.max(6, sw * 2.4);
+                const wing = size * 0.55;
+                const bx = end.x - ux * size;
+                const by = end.y - uy * size;
+                overlay.appendChild(
+                    createSvgEl('polygon', {
+                        points: `${end.x},${end.y} ${bx - uy * wing},${by + ux * wing} ${bx + uy * wing},${by - ux * wing}`,
+                        fill: col,
+                        stroke: '#ffffff',
+                        'stroke-width': '0.9',
+                    }),
+                );
+            }
+
             const mid = wps[Math.floor(wps.length / 2)];
-            const badgeX = parseFloat(mid.x) || 0;
-            const badgeY = parseFloat(mid.y) || 0;
+            const hasManual = route.label_pos_x !== null && route.label_pos_x !== undefined && route.label_pos_y !== null && route.label_pos_y !== undefined;
+            const badgeX = hasManual ? parseFloat(route.label_pos_x) : parseFloat(mid.x) || 0;
+            const badgeY = hasManual ? parseFloat(route.label_pos_y) : parseFloat(mid.y) || 0;
+
+            if (hasManual) {
+                overlay.appendChild(
+                    createSvgEl('line', {
+                        x1: mid.x,
+                        y1: mid.y,
+                        x2: badgeX,
+                        y2: badgeY,
+                        stroke: col,
+                        'stroke-width': '0.7',
+                        'stroke-dasharray': '2 2',
+                        opacity: '0.65',
+                    }),
+                );
+            }
+
             overlay.appendChild(createSvgEl('circle', { cx: badgeX, cy: badgeY, r: '6', fill: col, stroke: '#ffffff', 'stroke-width': '1.2' }));
             const num = createSvgEl('text', {
                 x: badgeX,
@@ -503,6 +543,46 @@ function renderViewerOverlay(svg, mapType, data, scaleRatio) {
             });
             num.textContent = String(route.step_number || '');
             overlay.appendChild(num);
+
+            const timeStr = [route.start_time, route.end_time].filter(Boolean).join('-');
+            const opTag = route.operator_label ? ` [${route.operator_label}]` : '';
+            const label = `${route.day_phase_short_label || ''} ${timeStr} ${route.title || ''}${opTag}`.replace(/\s+/g, ' ').trim();
+            if (label) {
+                const lt = createSvgEl('text', {
+                    x: badgeX,
+                    y: badgeY - 8.5,
+                    'text-anchor': 'middle',
+                    'font-family': CAD_FONT_FAMILY,
+                    'font-size': '5.2',
+                    'font-weight': '700',
+                    fill: '#0f172a',
+                    stroke: '#ffffff',
+                    'stroke-width': '2',
+                    'stroke-linejoin': 'round',
+                    'paint-order': 'stroke fill',
+                });
+                lt.textContent = label;
+                overlay.appendChild(lt);
+            }
+            if (Array.isArray(route.equipments) && route.equipments.length > 0) {
+                const eqStr = route.equipments.slice(0, 2).map((eq) => `${eq.equipment_name}×${eq.quantity}`).join(' / ');
+                const suffix = route.equipments.length > 2 ? ` 他${route.equipments.length - 2}件` : '';
+                const et = createSvgEl('text', {
+                    x: badgeX,
+                    y: badgeY + 12.5,
+                    'text-anchor': 'middle',
+                    'font-family': CAD_FONT_FAMILY,
+                    'font-size': '4.6',
+                    'font-weight': '700',
+                    fill: '#312e81',
+                    stroke: '#ffffff',
+                    'stroke-width': '2',
+                    'stroke-linejoin': 'round',
+                    'paint-order': 'stroke fill',
+                });
+                et.textContent = `📦 ${eqStr}${suffix}`;
+                overlay.appendChild(et);
+            }
         });
 
         renderPreviewCallouts(overlay, callouts);
@@ -551,14 +631,19 @@ function renderViewerLegend(container, mapType, data) {
                 const eqList = (r.equipments || [])
                     .map((eq) => `${escapeHtml(eq.equipment_name)} ×${eq.quantity}${escapeHtml(eq.equipment_unit || '')}`)
                     .join('、');
-                const timeStr = [r.start_time, r.end_time].filter(Boolean).join('〜');
+                const timeStr = [r.start_time, r.end_time].filter(Boolean).join('-');
+                const opTag = r.operator_label ? ` [${escapeHtml(r.operator_label)}]` : '';
+                const ftLine = r.from_point_label || r.to_point_label
+                    ? `<div class="text-[10px] text-slate-600">📍 ${escapeHtml(r.from_point_label || '（始点）')} → ${escapeHtml(r.to_point_label || '（終点）')}</div>`
+                    : '';
                 return `
                     <div class="p-2 bg-white border border-slate-200 rounded-lg space-y-1">
                         <div class="flex items-center space-x-1.5 font-bold text-slate-800">
                             <span class="viewer-step-badge inline-flex items-center justify-center w-5 h-5 rounded-full text-white text-[10px] font-mono shrink-0" data-color-hex="${escapeHtml(r.color_hex || '#2563eb')}">${escapeHtml(String(r.step_number || ''))}</span>
                             <span class="truncate">${escapeHtml(r.title || '')}</span>
                         </div>
-                        <div class="text-[10px] text-slate-500">${escapeHtml(r.day_phase_short_label || '')} ${escapeHtml(timeStr)} / ${escapeHtml(r.direction_short_label || '')}</div>
+                        <div class="text-[10px] text-slate-500">${escapeHtml(r.day_phase_short_label || '')} ${escapeHtml(timeStr)} / ${escapeHtml(r.direction_short_label || '')}${opTag}</div>
+                        ${ftLine}
                         ${eqList ? `<div class="text-[10px] text-indigo-700 font-bold">📦 ${eqList}</div>` : ''}
                     </div>
                 `;

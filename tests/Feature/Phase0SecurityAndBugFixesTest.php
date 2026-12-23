@@ -15,8 +15,6 @@ use App\Models\EditionSection;
 use App\Models\FestivalEdition;
 use App\Models\Location;
 use App\Models\LocationSchedule;
-use App\Models\LogisticsOperation;
-use App\Models\LogisticsOperationItem;
 use App\Models\OrganizationUnit;
 use App\Models\Section;
 use App\Models\SectionRequest;
@@ -102,38 +100,6 @@ class Phase0SecurityAndBugFixesTest extends TestCase
         $this->assertStringNotContainsString('secret_token_should_never_leak_12', $json);
         $this->assertSame('secret_token_should_never_leak_12', $staff->access_token);
         $this->assertStringContainsString('secret_token_should_never_leak_12', $staff->presenter()->myShiftUrl());
-    }
-
-    public function test_logistics_operation_item_routes_enforce_scoped_bindings(): void
-    {
-        $operator = User::factory()->create(['role' => 'operator', 'is_active' => true]);
-        $edition = FestivalEdition::factory()->create();
-
-        $operationA = LogisticsOperation::factory()->create([
-            'festival_edition_id' => $edition->id,
-            'title' => '便A',
-        ]);
-        $operationB = LogisticsOperation::factory()->create([
-            'festival_edition_id' => $edition->id,
-            'title' => '便B',
-        ]);
-
-        $itemOfB = LogisticsOperationItem::factory()->create([
-            'logistics_operation_id' => $operationB->id,
-            'item_name' => '便Bの機材',
-            'is_checked' => false,
-        ]);
-
-        $this->actingAs($operator);
-
-        $this->patchJson(route('logistics.operations.items.toggle', [$operationA, $itemOfB]), [
-            'is_checked' => true,
-        ])->assertStatus(404);
-
-        $this->assertDatabaseHas('logistics_operation_items', [
-            'id' => $itemOfB->id,
-            'is_checked' => false,
-        ]);
     }
 
     public function test_profile_redirect_works_and_legacy_vendor_route_returns_not_found(): void

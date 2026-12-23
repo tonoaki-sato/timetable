@@ -39,11 +39,12 @@
         </div>
 
         <div class="p-2.5 bg-indigo-50/70 border border-indigo-200 rounded-xl space-y-1.5 text-[11px] text-indigo-900">
-            <div class="font-bold">💡 編集のヒント</div>
+            <div class="font-bold">💡 作図のヒント</div>
             <ul class="list-disc list-inside space-y-1 text-indigo-800 leading-relaxed">
-                <li>左上の「＋ 経路を追加」または「〰️ 経路描画」で地図上をクリックして経路を作成します。</li>
-                <li>経路選択後は頂点をドラッグして形を整えられます（線分クリックで中間頂点追加、頂点ダブルクリックで削除）。</li>
-                <li>どの機材をいつ運ぶかは、経路を選択してインスペクタ下段の「従属移動機材」から設定できます。</li>
+                <li>まず左ペイン「📍 拠点」から倉庫・駐車場などを配置すると、経路描画時に自動吸着＆端点追従します。</li>
+                <li>「〰️ 経路描画 (R)」で連続クリック、`Shift`で45°/90°拘束、`Backspace`で1点戻せます。</li>
+                <li>図面上の経路ラベルはドラッグ移動でき、複数経路の重なりを回避できます。</li>
+                <li>搬入経路から「⇄ 逆ルート複製」で搬出経路を1クリック作成できます。</li>
             </ul>
         </div>
     </div>
@@ -51,26 +52,45 @@
     <!-- 経路選択時: 上段=経路基本属性 / 下段=従属移動機材 -->
     <div id="logistics-insp-route-form" class="hidden flex-1 flex-col min-h-0 overflow-hidden text-xs">
         <div class="flex-1 overflow-y-auto p-3 space-y-3">
-            <!-- 上段: 経路の順番・タイミング・種別・色・終始点・頂点 -->
-            <div class="p-2.5 bg-indigo-50/60 border border-indigo-200 rounded-xl flex items-center justify-between gap-2">
-                <div class="flex items-center space-x-2 min-w-0">
-                    <span id="insp-route-step-badge" class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-indigo-600 text-white font-mono font-bold text-xs shrink-0">1</span>
-                    <div class="min-w-0">
-                        <div class="font-bold text-slate-800">移動経路</div>
-                        <div id="insp-route-vertex-count" class="text-[10px] text-slate-500 font-mono">頂点 2 点</div>
+            <!-- 上段: 経路の順番・クイックアクション -->
+            <div class="p-2.5 bg-indigo-50/60 border border-indigo-200 rounded-xl space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center space-x-2 min-w-0">
+                        <span id="insp-route-step-badge" class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-indigo-600 text-white font-mono font-bold text-xs shrink-0">1</span>
+                        <div class="min-w-0">
+                            <div class="font-bold text-slate-800">移動経路</div>
+                            <div id="insp-route-vertex-count" class="text-[10px] text-slate-500 font-mono">頂点 2 点</div>
+                        </div>
                     </div>
+                    <button type="button" id="btn-logistics-route-append-vertex"
+                        class="px-2 py-1 bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-300 rounded-lg text-[10px] font-bold transition cursor-pointer shrink-0"
+                        title="地図をクリックして末尾に頂点を追加">
+                        ＋ 頂点追加
+                    </button>
                 </div>
-                <button type="button" id="btn-logistics-route-append-vertex"
-                    class="px-2 py-1 bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-300 rounded-lg text-[10px] font-bold transition cursor-pointer shrink-0"
-                    title="地図をクリックして末尾に頂点を追加">
-                    ＋ 頂点追加
-                </button>
+                <div class="grid grid-cols-3 gap-1">
+                    <button type="button" id="btn-logistics-route-reverse-clone"
+                        class="px-1.5 py-1 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 rounded-lg text-[10px] font-bold transition cursor-pointer"
+                        title="頂点・発着・区分を反転し、積載機材もコピーして新しい経路を作成します">
+                        ⇄ 逆ルート複製
+                    </button>
+                    <button type="button" id="btn-logistics-route-duplicate"
+                        class="px-1.5 py-1 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-[10px] font-bold transition cursor-pointer"
+                        title="この経路と積載機材を複製します (Ctrl+D)">
+                        📋 複製
+                    </button>
+                    <button type="button" id="btn-logistics-route-reset-label"
+                        class="px-1.5 py-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-[10px] font-bold transition cursor-pointer"
+                        title="手動移動したラベル位置を経路の中点へ戻します">
+                        🎯 ラベル戻す
+                    </button>
+                </div>
             </div>
 
             <div>
                 <label for="insp-route-title" class="block text-[11px] font-bold text-slate-700 mb-1">経路名 / 工程タイトル <span class="text-red-500">*</span></label>
                 <input type="text" id="insp-route-title" maxlength="100"
-                    placeholder="例: 東倉庫→メイン会場 パイプ椅子搬入"
+                    placeholder="例: 番所地下倉庫→税務署前P テント搬入"
                     class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500">
             </div>
 
@@ -106,6 +126,19 @@
                     <input type="text" id="insp-route-end-time" maxlength="10" placeholder="09:00"
                         class="w-full px-2 py-1 text-xs font-mono bg-white border border-slate-300 rounded-lg">
                 </div>
+            </div>
+
+            <div>
+                <label for="insp-route-operator-label" class="block text-[10px] font-bold text-slate-600 mb-0.5">作業主体・立会（任意）</label>
+                <input type="text" id="insp-route-operator-label" maxlength="60" list="logistics-operator-presets"
+                    placeholder="例: 実行委員会 / イベント会社（立会）"
+                    class="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded-lg">
+                <datalist id="logistics-operator-presets">
+                    <option value="実行委員会">
+                    <option value="イベント会社">
+                    <option value="イベント会社（スタッフ立会）">
+                    <option value="担当班">
+                </datalist>
             </div>
 
             <div>
@@ -154,7 +187,7 @@
                             class="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded-lg">
                             <option value="solid">実線 (搬入推奨)</option>
                             <option value="dashed">破線 (搬出/迂回推奨)</option>
-                            <option value="dotted">点線</option>
+                            <option value="dotted">点線 (会場内移動)</option>
                         </select>
                     </div>
                     <div>
@@ -166,8 +199,9 @@
             </div>
 
             <div>
-                <label for="insp-route-notes" class="block text-[10px] font-bold text-slate-600 mb-0.5">経路メモ</label>
-                <textarea id="insp-route-notes" rows="2" class="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded-lg"></textarea>
+                <label for="insp-route-notes" class="block text-[10px] font-bold text-slate-600 mb-0.5">注意点・申し送りメモ</label>
+                <textarea id="insp-route-notes" rows="2" placeholder="車両条件・誘導員配置・段差注意など"
+                    class="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded-lg"></textarea>
             </div>
 
             <!-- 下段: 経路に従属する移動資機材（選択機材＋数量＋メモ） -->
@@ -177,44 +211,57 @@
                         <span>📦</span>
                         <span>この経路で運ぶ資機材</span>
                     </div>
-                    <span class="text-[10px] text-slate-500">年次必要数参照</span>
+                    <label class="inline-flex items-center space-x-1 text-[10px] text-slate-600 cursor-pointer select-none">
+                        <input type="checkbox" id="insp-route-eq-show-all" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                        <span>全機材表示</span>
+                    </label>
                 </div>
 
-                @if($hasEditionEquipments)
-                    <div id="insp-route-equipments-rows" class="space-y-1.5"></div>
-
-                    <div class="p-2 bg-slate-50 border border-slate-200 rounded-lg space-y-1.5">
-                        <label for="insp-route-eq-add-select" class="block text-[10px] font-bold text-slate-600">機材を追加</label>
-                        <div class="flex items-center gap-1.5">
-                            <select id="insp-route-eq-add-select"
-                                class="flex-1 min-w-0 px-2 py-1 text-[11px] bg-white border border-slate-300 rounded-md">
-                                <option value="">-- 資機材を選択 --</option>
-                                @foreach($editionEquipments as $eq)
-                                    <option value="{{ $eq['equipment_id'] }}"
-                                        data-name="{{ $eq['name'] }}"
-                                        data-unit="{{ $eq['unit'] }}"
-                                        data-required-qty="{{ $eq['required_quantity'] }}">
-                                        {{ $eq['name'] }} (必要: {{ $eq['required_quantity'] }}{{ $eq['unit'] }})
-                                    </option>
-                                @endforeach
-                            </select>
-                            <input type="number" id="insp-route-eq-add-qty" min="1" max="99999" value="1"
-                                class="w-16 px-1.5 py-1 text-[11px] font-mono bg-white border border-slate-300 rounded-md text-right"
-                                title="この経路で移動する数量">
-                            <button type="button" id="btn-route-eq-add"
-                                class="px-2 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md text-[11px] font-bold cursor-pointer shrink-0">
-                                追加
-                            </button>
-                        </div>
-                    </div>
-                @else
-                    <div class="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-900 space-y-1">
-                        <div class="font-bold">対象開催年次の資機材が未設定です</div>
-                        <a href="{{ $equipmentRequirementsUrl }}" class="inline-flex items-center space-x-1 font-bold text-indigo-700 hover:underline">
-                            <span>年次 資機材必要数一覧で登録 →</span>
-                        </a>
+                @if(! $hasEditionEquipments)
+                    <div class="p-2 bg-amber-50 border border-amber-200 rounded-lg text-[10px] text-amber-900">
+                        年次必要数が未登録のため、「全機材表示」をONにすると全機材マスターから選択できます。
+                        <a href="{{ $equipmentRequirementsUrl }}" class="font-bold text-indigo-700 hover:underline ml-1">年次必要数へ →</a>
                     </div>
                 @endif
+
+                <div id="insp-route-storage-eq-quick" class="hidden p-2 bg-teal-50/60 border border-teal-200 rounded-lg space-y-1"></div>
+
+                <div id="insp-route-equipments-rows" class="space-y-1.5"></div>
+
+                <div class="p-2 bg-slate-50 border border-slate-200 rounded-lg space-y-1.5">
+                    <div class="flex items-center justify-between gap-1">
+                        <label for="insp-route-eq-search" class="text-[10px] font-bold text-slate-600">機材を追加</label>
+                        <div class="flex items-center gap-0.5 text-[9px] font-bold" id="insp-route-eq-type-filters">
+                            <button type="button" data-eq-type="all" class="insp-eq-type-chip px-1.5 py-0.5 rounded bg-indigo-600 text-white cursor-pointer">全</button>
+                            <button type="button" data-eq-type="committee" class="insp-eq-type-chip px-1.5 py-0.5 rounded bg-white text-slate-600 border border-slate-200 cursor-pointer">委員会</button>
+                            <button type="button" data-eq-type="rental" class="insp-eq-type-chip px-1.5 py-0.5 rounded bg-white text-slate-600 border border-slate-200 cursor-pointer">レンタル</button>
+                            <button type="button" data-eq-type="personal" class="insp-eq-type-chip px-1.5 py-0.5 rounded bg-white text-slate-600 border border-slate-200 cursor-pointer">個人</button>
+                        </div>
+                    </div>
+                    <input type="search" id="insp-route-eq-search" placeholder="機材名で絞り込み..."
+                        class="w-full px-2 py-1 text-[11px] bg-white border border-slate-300 rounded-md">
+                    <div class="flex items-center gap-1.5">
+                        <select id="insp-route-eq-add-select"
+                            class="flex-1 min-w-0 px-2 py-1 text-[11px] bg-white border border-slate-300 rounded-md">
+                            <option value="">-- 資機材を選択 --</option>
+                            @foreach($editionEquipments as $eq)
+                                <option value="{{ $eq['equipment_id'] }}"
+                                    data-name="{{ $eq['name'] }}"
+                                    data-unit="{{ $eq['unit'] }}"
+                                    data-required-qty="{{ $eq['required_quantity'] }}">
+                                    {{ $eq['name'] }} (必要: {{ $eq['required_quantity'] }}{{ $eq['unit'] }})
+                                </option>
+                            @endforeach
+                        </select>
+                        <input type="number" id="insp-route-eq-add-qty" min="1" max="99999" value="1"
+                            class="w-16 px-1.5 py-1 text-[11px] font-mono bg-white border border-slate-300 rounded-md text-right"
+                            title="この経路で移動する数量">
+                        <button type="button" id="btn-route-eq-add"
+                            class="px-2 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md text-[11px] font-bold cursor-pointer shrink-0">
+                            追加
+                        </button>
+                    </div>
+                </div>
             </div>
 
             <button type="button" id="btn-logistics-route-add-callout"
@@ -264,6 +311,8 @@
                     @endforeach
                 </select>
             </div>
+
+            <div id="insp-point-location-info" class="hidden p-2.5 bg-teal-50/70 border border-teal-200 rounded-xl space-y-1 text-[11px] text-teal-950"></div>
 
             <div class="flex items-center justify-between gap-2">
                 <label for="insp-point-color" class="text-[11px] font-bold text-slate-700">マーカー色</label>

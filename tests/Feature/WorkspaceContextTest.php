@@ -199,13 +199,13 @@ class WorkspaceContextTest extends TestCase
             $this->assertSame($editionEmpty->id, session('workspace.festival_edition_id'));
             $this->assertNull(session('workspace.timetable_id'));
 
-            // 3. /logistics/rentals・/equipments/requirements も回次切替で ?festival_edition_id= が追従する
+            // 3. /equipments/rentals・/equipments/requirements も回次切替で ?festival_edition_id= が追従する
             $rentalsRes = $this->actingAs($this->admin)->post(route('workspace-context.update'), [
                 'festival_edition_id' => $edition2026->id,
                 'changed_field' => 'edition',
-                'current_url' => '/logistics/rentals?festival_edition_id='.$edition2027->id,
+                'current_url' => '/equipments/rentals?festival_edition_id='.$edition2027->id,
             ]);
-            $rentalsRes->assertRedirect('/logistics/rentals?festival_edition_id='.$edition2026->id);
+            $rentalsRes->assertRedirect('/equipments/rentals?festival_edition_id='.$edition2026->id);
 
             $reqRes = $this->actingAs($this->admin)->post(route('workspace-context.update'), [
                 'festival_edition_id' => $edition2027->id,

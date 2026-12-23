@@ -28,6 +28,7 @@ class UpdateSiteMapLogisticsRouteRequest extends AbstractSiteMapObjectRequest
             'start_time' => ['nullable', 'string', 'max:10'],
             'end_time' => ['nullable', 'string', 'max:10'],
             'timing_note' => ['nullable', 'string', 'max:120'],
+            'operator_label' => ['nullable', 'string', 'max:60'],
             'direction' => ['nullable', 'string', Rule::in(LogisticsRouteDirection::values())],
             'title' => ['nullable', 'string', 'max:100'],
             'from_point_id' => ['nullable', 'integer', 'exists:site_map_logistics_points,id'],
@@ -38,6 +39,8 @@ class UpdateSiteMapLogisticsRouteRequest extends AbstractSiteMapObjectRequest
             'waypoints' => ['nullable', 'array', 'min:2'],
             'waypoints.*.x' => ['required_with:waypoints', 'numeric'],
             'waypoints.*.y' => ['required_with:waypoints', 'numeric'],
+            'label_pos_x' => ['nullable', 'numeric'],
+            'label_pos_y' => ['nullable', 'numeric'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ];
     }

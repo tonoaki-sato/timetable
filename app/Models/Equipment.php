@@ -127,14 +127,6 @@ class Equipment extends Model
     }
 
     /**
-     * 搬入出作業明細一覧とのリレーション
-     */
-    public function logisticsItems(): HasMany
-    {
-        return $this->hasMany(LogisticsOperationItem::class, 'equipment_id')->ordered();
-    }
-
-    /**
      * 保管場所（拠点マスター）とのリレーション
      */
     public function storageLocation(): BelongsTo

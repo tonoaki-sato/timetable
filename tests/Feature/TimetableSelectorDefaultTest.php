@@ -193,10 +193,9 @@ class TimetableSelectorDefaultTest extends TestCase
         // 4. /assignments (回次スコープで 200 OK)
         $this->get(route('assignments.index'))->assertOk();
 
-        // 5. /logistics & /logistics/timeline (開催回次スコープで 200 OK)
-        $this->get(route('logistics.index'))->assertOk();
-        $this->get(route('logistics.timeline'))->assertOk();
-        $this->get(route('logistics.lookup'))->assertOk();
+        // 5. /equipments/rentals & /site-maps (開催回次スコープで 200 OK)
+        $this->get(route('equipments.rentals.index'))->assertOk();
+        $this->get(route('site-maps.index'))->assertOk();
     }
 
     /**

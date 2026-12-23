@@ -300,14 +300,4 @@ class Section extends Model
     {
         return $this->hasManyThrough(Task::class, TaskGroup::class, 'section_id', 'task_group_id');
     }
-
-    /**
-     * 主担当として紐づく搬入出作業一覧とのリレーション
-     *
-     * @return HasMany<LogisticsOperation, $this>
-     */
-    public function logisticsOperations(): HasMany
-    {
-        return $this->hasMany(LogisticsOperation::class, 'section_id')->ordered();
-    }
 }

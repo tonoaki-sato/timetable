@@ -6,7 +6,6 @@ use App\Enums\LogisticsDayPhase;
 use App\Enums\LogisticsPointType;
 use App\Enums\LogisticsRouteDirection;
 use App\Enums\SiteMapType;
-use App\Models\FestivalEditionEquipment;
 use App\Models\SiteMap;
 use App\Models\SiteMapCallout;
 use App\Models\SiteMapLogisticsPoint;
@@ -36,12 +35,14 @@ class SiteMapLogisticsObjectService
         $points = $this->repository->getPoints($siteMap);
         $callouts = $this->calloutRepository->listForSiteMap($siteMap);
         $requiredEquipments = $this->handler->getEditionRequiredEquipments((int) $siteMap->festival_edition_id);
+        $allEquipments = $this->handler->getAllMasterEquipments((int) $siteMap->festival_edition_id);
 
         return [
             'routes' => $routes->map(fn (SiteMapLogisticsRoute $r): array => $this->handler->serializeRoute($r))->values()->all(),
             'points' => $points->map(fn (SiteMapLogisticsPoint $p): array => $this->handler->serializePoint($p))->values()->all(),
             'callouts' => $callouts->map(static fn (SiteMapCallout $c): array => $c->presenter()->toApiArray())->values()->all(),
             'edition_equipments' => $requiredEquipments,
+            'all_equipments' => $allEquipments,
             'has_edition_equipments' => $requiredEquipments !== [],
         ];
     }
@@ -75,6 +76,7 @@ class SiteMapLogisticsObjectService
                 'start_time' => $this->nullableTrim($data['start_time'] ?? null),
                 'end_time' => $this->nullableTrim($data['end_time'] ?? null),
                 'timing_note' => $this->nullableTrim($data['timing_note'] ?? null),
+                'operator_label' => $this->nullableTrim($data['operator_label'] ?? null),
                 'direction' => $direction->value,
                 'title' => trim((string) $data['title']),
                 'from_point_id' => $fromPointId,
@@ -83,6 +85,8 @@ class SiteMapLogisticsObjectService
                 'stroke_style' => (string) ($data['stroke_style'] ?? 'solid'),
                 'stroke_width' => round((float) ($data['stroke_width'] ?? 2.4), 2),
                 'waypoints' => $this->normalizeWaypoints($data['waypoints'] ?? []),
+                'label_pos_x' => isset($data['label_pos_x']) && $data['label_pos_x'] !== null ? round((float) $data['label_pos_x'], 2) : null,
+                'label_pos_y' => isset($data['label_pos_y']) && $data['label_pos_y'] !== null ? round((float) $data['label_pos_y'], 2) : null,
                 'notes' => $this->nullableTrim($data['notes'] ?? null),
             ]);
 
@@ -110,10 +114,16 @@ class SiteMapLogisticsObjectService
             if (isset($data['day_phase'])) {
                 $route->day_phase = (string) $data['day_phase'];
             }
-            foreach (['start_time', 'end_time', 'timing_note', 'notes'] as $nullableKey) {
+            foreach (['start_time', 'end_time', 'timing_note', 'operator_label', 'notes'] as $nullableKey) {
                 if (array_key_exists($nullableKey, $data)) {
                     $route->{$nullableKey} = $this->nullableTrim($data[$nullableKey]);
                 }
+            }
+            if (array_key_exists('label_pos_x', $data)) {
+                $route->label_pos_x = $data['label_pos_x'] !== null ? round((float) $data['label_pos_x'], 2) : null;
+            }
+            if (array_key_exists('label_pos_y', $data)) {
+                $route->label_pos_y = $data['label_pos_y'] !== null ? round((float) $data['label_pos_y'], 2) : null;
             }
             if (isset($data['direction'])) {
                 $route->direction = (string) $data['direction'];
@@ -203,24 +213,13 @@ class SiteMapLogisticsObjectService
             throw new DomainException('指定された移動経路はこの図面に属していません。');
         }
 
-        $allowedEquipmentIds = FestivalEditionEquipment::query()
-            ->where('festival_edition_id', $siteMap->festival_edition_id)
-            ->where('required_quantity', '>', 0)
-            ->pluck('equipment_id')
-            ->map(static fn (mixed $id): int => (int) $id)
-            ->flip()
-            ->all();
-
-        return DB::transaction(function () use ($siteMap, $route, $equipments, $userId, $allowedEquipmentIds): SiteMapLogisticsRoute {
+        return DB::transaction(function () use ($siteMap, $route, $equipments, $userId): SiteMapLogisticsRoute {
             $items = [];
             foreach ($equipments as $row) {
                 $eqId = (int) ($row['equipment_id'] ?? 0);
                 $qty = (int) ($row['quantity'] ?? 0);
                 if ($eqId <= 0 || $qty <= 0) {
                     continue;
-                }
-                if (! isset($allowedEquipmentIds[$eqId])) {
-                    throw new DomainException('年次資機材必要数に未登録（必要数0）の機材は経路へ割り当てられません。');
                 }
                 $items[] = [
                     'equipment_id' => $eqId,
@@ -268,15 +267,16 @@ class SiteMapLogisticsObjectService
 
     /**
      * @param  array<string, mixed>  $data
+     * @return array{point: SiteMapLogisticsPoint, affected_routes: list<SiteMapLogisticsRoute>}
      */
-    public function updatePoint(SiteMap $siteMap, SiteMapLogisticsPoint $point, array $data, ?int $userId = null): SiteMapLogisticsPoint
+    public function updatePointWithRoutes(SiteMap $siteMap, SiteMapLogisticsPoint $point, array $data, ?int $userId = null): array
     {
         $this->assertLogisticsMap($siteMap);
         if ((int) $point->site_map_id !== (int) $siteMap->id) {
             throw new DomainException('指定された拠点ポイントはこの図面に属していません。');
         }
 
-        return DB::transaction(function () use ($siteMap, $point, $data, $userId): SiteMapLogisticsPoint {
+        return DB::transaction(function () use ($siteMap, $point, $data, $userId): array {
             $posChanged = false;
 
             if (array_key_exists('location_id', $data)) {
@@ -307,12 +307,48 @@ class SiteMapLogisticsObjectService
             }
 
             $saved = $this->repository->savePoint($point);
+            $affectedRoutes = [];
+
             if ($posChanged) {
                 $this->calloutRepository->syncAnchorByTargetPoint($saved);
+
+                $newX = round((float) $saved->pos_x, 2);
+                $newY = round((float) $saved->pos_y, 2);
+                $connectedRoutes = $this->repository->getRoutes($siteMap)->filter(
+                    static fn (SiteMapLogisticsRoute $r): bool => (int) $r->from_point_id === (int) $saved->id
+                        || (int) $r->to_point_id === (int) $saved->id
+                );
+
+                foreach ($connectedRoutes as $connectedRoute) {
+                    $waypoints = is_array($connectedRoute->waypoints) ? $connectedRoute->waypoints : [];
+                    if (count($waypoints) < 2) {
+                        continue;
+                    }
+                    $routeChanged = false;
+                    if ((int) $connectedRoute->from_point_id === (int) $saved->id) {
+                        $waypoints[0] = ['x' => $newX, 'y' => $newY];
+                        $routeChanged = true;
+                    }
+                    if ((int) $connectedRoute->to_point_id === (int) $saved->id) {
+                        $lastIdx = count($waypoints) - 1;
+                        $waypoints[$lastIdx] = ['x' => $newX, 'y' => $newY];
+                        $routeChanged = true;
+                    }
+                    if ($routeChanged) {
+                        $connectedRoute->waypoints = $waypoints;
+                        $savedRoute = $this->repository->saveRoute($connectedRoute);
+                        $this->calloutRepository->syncAnchorByTargetRoute($savedRoute);
+                        $affectedRoutes[] = $savedRoute;
+                    }
+                }
             }
+
             $this->touchUpdatedBy($siteMap, $userId);
 
-            return $saved;
+            return [
+                'point' => $saved,
+                'affected_routes' => $affectedRoutes,
+            ];
         });
     }
 

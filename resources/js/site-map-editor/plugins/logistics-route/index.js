@@ -1,6 +1,7 @@
 import { loadSvgMap } from '../../../shared/svg-map-viewport.js';
 import { createShellContext } from '../../core/shell.js';
 import { createLogisticsApi } from './api.js';
+import { createLogisticsHistory } from './history.js';
 import { createLogisticsInspector } from './inspector.js';
 import { createLogisticsInteractions } from './interactions.js';
 import { createLogisticsRenderer } from './renderer.js';
@@ -12,11 +13,16 @@ export function initLogisticsRoutePlugin(appEl) {
     const dom = {
         ...shell.dom,
         modeButtons: document.querySelectorAll('.logistics-mode-btn'),
+        btnUndoVertex: document.getElementById('btn-logistics-undo-vertex'),
         btnFinishRoute: document.getElementById('btn-logistics-finish-route'),
         btnCancelRoute: document.getElementById('btn-logistics-cancel-route'),
+        btnUndo: document.getElementById('btn-logistics-undo'),
+        btnRedo: document.getElementById('btn-logistics-redo'),
         btnDeleteSelected: document.getElementById('btn-logistics-delete-selected'),
+        btnToggleSnap: document.getElementById('btn-logistics-toggle-snap'),
         btnToggleBooths: document.getElementById('btn-logistics-toggle-booths'),
         btnToggleEqBadges: document.getElementById('btn-logistics-toggle-eq-badges'),
+        selectPdfScope: document.getElementById('select-logistics-pdf-scope'),
         btnClearAll: document.getElementById('btn-logistics-clear-all'),
         btnAddRoute: document.getElementById('btn-logistics-add-route'),
 
@@ -29,8 +35,10 @@ export function initLogisticsRoutePlugin(appEl) {
         calloutsCountEl: document.getElementById('logistics-callouts-count'),
         phaseFilterChips: document.querySelectorAll('.logistics-phase-chip'),
         routesListEl: document.getElementById('logistics-routes-list'),
+        locationPaletteEl: document.getElementById('logistics-location-palette'),
         pointPaletteItems: document.querySelectorAll('.logistics-point-palette-item'),
         pointsListEl: document.getElementById('logistics-points-list'),
+        calloutTemplateBtns: document.querySelectorAll('.logistics-callout-template-btn'),
         calloutsListEl: document.getElementById('logistics-callouts-list'),
 
         inspBadge: document.getElementById('logistics-insp-badge'),
@@ -44,11 +52,15 @@ export function initLogisticsRoutePlugin(appEl) {
         inspRouteStepBadge: document.getElementById('insp-route-step-badge'),
         inspRouteVertexCount: document.getElementById('insp-route-vertex-count'),
         btnRouteAppendVertex: document.getElementById('btn-logistics-route-append-vertex'),
+        btnRouteReverseClone: document.getElementById('btn-logistics-route-reverse-clone'),
+        btnRouteDuplicate: document.getElementById('btn-logistics-route-duplicate'),
+        btnRouteResetLabel: document.getElementById('btn-logistics-route-reset-label'),
         inspRouteTitle: document.getElementById('insp-route-title'),
         inspRouteDirection: document.getElementById('insp-route-direction'),
         inspRouteDayPhase: document.getElementById('insp-route-day-phase'),
         inspRouteStartTime: document.getElementById('insp-route-start-time'),
         inspRouteEndTime: document.getElementById('insp-route-end-time'),
+        inspRouteOperatorLabel: document.getElementById('insp-route-operator-label'),
         inspRouteTimingNote: document.getElementById('insp-route-timing-note'),
         inspRouteFromPoint: document.getElementById('insp-route-from-point'),
         inspRouteToPoint: document.getElementById('insp-route-to-point'),
@@ -57,7 +69,11 @@ export function initLogisticsRoutePlugin(appEl) {
         inspRouteStrokeStyle: document.getElementById('insp-route-stroke-style'),
         inspRouteStrokeWidth: document.getElementById('insp-route-stroke-width'),
         inspRouteNotes: document.getElementById('insp-route-notes'),
+        inspRouteStorageEqQuick: document.getElementById('insp-route-storage-eq-quick'),
         inspRouteEquipmentsRows: document.getElementById('insp-route-equipments-rows'),
+        inspRouteEqShowAll: document.getElementById('insp-route-eq-show-all'),
+        inspRouteEqSearch: document.getElementById('insp-route-eq-search'),
+        inspEqTypeChips: document.querySelectorAll('.insp-eq-type-chip'),
         inspRouteEqAddSelect: document.getElementById('insp-route-eq-add-select'),
         inspRouteEqAddQty: document.getElementById('insp-route-eq-add-qty'),
         btnRouteEqAdd: document.getElementById('btn-route-eq-add'),
@@ -68,6 +84,7 @@ export function initLogisticsRoutePlugin(appEl) {
         inspPointType: document.getElementById('insp-point-type'),
         inspPointLabel: document.getElementById('insp-point-label'),
         inspPointLocation: document.getElementById('insp-point-location'),
+        inspPointLocationInfo: document.getElementById('insp-point-location-info'),
         inspPointColor: document.getElementById('insp-point-color'),
         inspPointNotes: document.getElementById('insp-point-notes'),
         btnPointAddCallout: document.getElementById('btn-logistics-point-add-callout'),
@@ -92,19 +109,33 @@ export function initLogisticsRoutePlugin(appEl) {
         panStartX: 0,
         panStartY: 0,
         activePhaseFilter: 'all',
+        eqTypeFilter: 'all',
+        snapEnabled: true,
         showBooths: false,
         showEqBadges: true,
+        pdfScope: 'all',
         selected: null,
         drawingWaypoints: [],
+        draftFromPointId: null,
+        draftToPointId: null,
         dragState: null,
-        pendingPointType: 'warehouse',
-        pendingPointLabel: '倉庫',
-        pendingPointColor: '#d97706',
+        pendingPointType: 'storage',
+        pendingPointLabel: '保管拠点',
+        pendingPointColor: '#0f766e',
+        pendingLocationId: null,
+        pendingPointNotes: null,
+        pendingCalloutTemplate: null,
+        undoStack: [],
+        redoStack: [],
+        isApplyingHistory: false,
         routes: Array.isArray(payload.routes) ? payload.routes : [],
         points: Array.isArray(payload.points) ? payload.points : [],
         callouts: Array.isArray(payload.callouts) ? payload.callouts : [],
         boothPlacements: Array.isArray(payload.booth_placements) ? payload.booth_placements : [],
         editionEquipments: Array.isArray(payload.edition_equipments) ? payload.edition_equipments : [],
+        allEquipments: Array.isArray(payload.all_equipments) ? payload.all_equipments : [],
+        locations: Array.isArray(payload.locations) ? payload.locations : [],
+        pointTypes: Array.isArray(payload.point_types) ? payload.point_types : [],
         toastTimer: null,
     };
 
@@ -115,15 +146,21 @@ export function initLogisticsRoutePlugin(appEl) {
     };
 
     const deps = {};
+    deps.history = createLogisticsHistory(ctx, deps);
     deps.api = createLogisticsApi(ctx, deps);
     deps.inspector = createLogisticsInspector(ctx, deps);
     deps.interactions = createLogisticsInteractions(ctx, deps);
     deps.renderer = createLogisticsRenderer(ctx, {
         onRouteMouseDown: (e, r) => deps.interactions.onRouteMouseDown(e, r),
+        onRouteLabelMouseDown: (e, r) => deps.interactions.onRouteLabelMouseDown(e, r),
+        onRouteLabelDblClick: (e, r) => deps.interactions.onRouteLabelDblClick(e, r),
+        onRouteHover: (e, r) => deps.interactions.onRouteHover(e, r),
         onVertexMouseDown: (e, r, idx) => deps.interactions.onVertexMouseDown(e, r, idx),
         onVertexDblClick: (e, r, idx) => deps.interactions.onVertexDblClick(e, r, idx),
         onSegmentInsertVertex: (e, r, segIdx) => deps.interactions.onSegmentInsertVertex(e, r, segIdx),
         onPointMouseDown: (e, pt) => deps.interactions.onPointMouseDown(e, pt),
+        onPointHover: (e, pt) => deps.interactions.onPointHover(e, pt),
+        onHoverLeave: () => deps.interactions.onHoverLeave(),
         onCalloutMouseDown: (e, c) => deps.interactions.onCalloutMouseDown(e, c),
         onCalloutAnchorMouseDown: (e, c) => deps.interactions.onCalloutAnchorMouseDown(e, c),
         onCalloutResizeMouseDown: (e, c) => deps.interactions.onCalloutResizeMouseDown(e, c),

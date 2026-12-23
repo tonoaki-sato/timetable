@@ -6,6 +6,7 @@ use App\Enums\LogisticsDayPhase;
 use App\Enums\LogisticsPointType;
 use App\Enums\LogisticsRouteDirection;
 use App\Enums\SiteMapType;
+use App\Models\Equipment;
 use App\Models\FestivalEditionEquipment;
 use App\Models\Location;
 use App\Models\SiteMap;
@@ -66,8 +67,41 @@ class LogisticsRouteMapHandler implements SiteMapTypeHandlerInterface
                     'specification' => $eq?->specification,
                     'unit' => (string) ($eq?->unit ?: '個'),
                     'type' => (string) ($eq?->type ?? 'committee'),
+                    'storage_location_id' => $eq?->storage_location_id ? (int) $eq->storage_location_id : null,
                     'storage_location_name' => $eq?->storageLocation?->name,
                     'required_quantity' => (int) $row->required_quantity,
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * 全機材マスター一覧（年次必要数と突き合わせ）を取得
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function getAllMasterEquipments(int $festivalEditionId): array
+    {
+        $requiredMap = FestivalEditionEquipment::query()
+            ->where('festival_edition_id', $festivalEditionId)
+            ->pluck('required_quantity', 'equipment_id');
+
+        return Equipment::query()
+            ->with(['storageLocation'])
+            ->ordered()
+            ->get()
+            ->map(static function (Equipment $eq) use ($requiredMap): array {
+                return [
+                    'equipment_id' => (int) $eq->id,
+                    'code' => $eq->code,
+                    'name' => (string) $eq->name,
+                    'specification' => $eq->specification,
+                    'unit' => (string) ($eq->unit ?: '個'),
+                    'type' => (string) ($eq->type ?? 'committee'),
+                    'storage_location_id' => $eq->storage_location_id ? (int) $eq->storage_location_id : null,
+                    'storage_location_name' => $eq->storageLocation?->name,
+                    'required_quantity' => (int) ($requiredMap[$eq->id] ?? 0),
                 ];
             })
             ->values()
@@ -101,8 +135,14 @@ class LogisticsRouteMapHandler implements SiteMapTypeHandlerInterface
         $points = $this->logisticsRepository->getPoints($siteMap);
         $callouts = $this->calloutRepository->listForSiteMap($siteMap);
         $requiredEquipments = $this->getEditionRequiredEquipments($editionId);
+        $allEquipments = $this->getAllMasterEquipments($editionId);
         $boothPlacements = $this->getReferenceBoothPlacements($siteMap);
-        $locations = Location::query()->where('is_active', true)->orderBy('display_order')->orderBy('id')->get();
+        $locations = Location::query()
+            ->with(['type', 'schedules', 'storedEquipments'])
+            ->where('is_active', true)
+            ->orderBy('display_order')
+            ->orderBy('id')
+            ->get();
 
         $dayPhases = array_map(static fn (LogisticsDayPhase $case): array => [
             'value' => $case->value,
@@ -131,12 +171,35 @@ class LogisticsRouteMapHandler implements SiteMapTypeHandlerInterface
             'points' => $points->map(fn (SiteMapLogisticsPoint $p): array => $this->serializePoint($p))->values()->all(),
             'callouts' => $callouts->map(static fn (SiteMapCallout $c): array => $c->presenter()->toApiArray())->values()->all(),
             'edition_equipments' => $requiredEquipments,
+            'all_equipments' => $allEquipments,
             'has_edition_equipments' => $requiredEquipments !== [],
             'equipment_requirements_url' => route('equipments.requirements.index', ['festival_edition_id' => $editionId]),
-            'locations' => $locations->map(static fn (Location $loc): array => [
-                'id' => (int) $loc->id,
-                'name' => (string) $loc->name,
-            ])->values()->all(),
+            'locations' => $locations->map(function (Location $loc): array {
+                $typeName = (string) ($loc->type?->name ?? '');
+                $suggestedPointType = match ($typeName) {
+                    'storage' => LogisticsPointType::Storage->value,
+                    'parking' => LogisticsPointType::Unloading->value,
+                    'open_space', 'community_space' => LogisticsPointType::Staging->value,
+                    default => LogisticsPointType::Destination->value,
+                };
+                $schedulesSummary = $loc->is_all_day
+                    ? '終日利用可'
+                    : $loc->schedules
+                        ->map(static fn ($s): string => $s->start_at?->format('m/d H:i').'〜'.$s->end_at?->format('m/d H:i'))
+                        ->implode(', ');
+
+                return [
+                    'id' => (int) $loc->id,
+                    'name' => (string) $loc->name,
+                    'type_name' => $typeName,
+                    'type_label' => (string) ($loc->type?->label ?? '拠点'),
+                    'suggested_point_type' => $suggestedPointType,
+                    'notes' => $loc->notes,
+                    'is_all_day' => (bool) $loc->is_all_day,
+                    'schedules_summary' => $schedulesSummary !== '' ? $schedulesSummary : null,
+                    'stored_equipment_ids' => $loc->storedEquipments->pluck('id')->map(static fn ($id): int => (int) $id)->values()->all(),
+                ];
+            })->values()->all(),
             'day_phases' => $dayPhases,
             'directions' => $directions,
             'point_types' => $pointTypes,
@@ -189,11 +252,18 @@ class LogisticsRouteMapHandler implements SiteMapTypeHandlerInterface
     {
         $siteMap->loadMissing(['festivalEdition', 'siteBaseMap']);
         $showBooths = array_key_exists('show_booths', $options) ? (bool) $options['show_booths'] : false;
+        $showEqBadges = array_key_exists('show_eq_badges', $options) ? (bool) $options['show_eq_badges'] : true;
+        $rawPhase = isset($options['phase']) ? (string) $options['phase'] : null;
+        $phaseEnum = $rawPhase ? LogisticsDayPhase::tryFrom($rawPhase) : null;
 
         $routes = $this->logisticsRepository->getRoutes($siteMap);
+        if ($phaseEnum !== null) {
+            $routes = $routes->filter(static fn (SiteMapLogisticsRoute $r): bool => $r->day_phase === $phaseEnum->value)->values();
+        }
         $points = $this->logisticsRepository->getPoints($siteMap);
         $callouts = $this->calloutRepository->listForSiteMap($siteMap);
 
+        // 1. ブース参考レイヤー（任意）
         if ($showBooths) {
             $boothPlacements = $this->getReferenceBoothPlacements($siteMap);
             if ($boothPlacements->isNotEmpty()) {
@@ -201,19 +271,28 @@ class LogisticsRouteMapHandler implements SiteMapTypeHandlerInterface
             }
         }
 
+        // 2. 移動経路の折れ線・矢印
+        foreach ($routes as $route) {
+            $this->symbolRenderer->drawRouteLine($canvas, $route);
+        }
+
+        // 3. 拠点ポイントピン・ラベル
         foreach ($points as $point) {
             $this->symbolRenderer->drawPoint($canvas, $font, $point);
         }
 
+        // 4. 移動経路の丸番号バッジ＆情報ボックス（機材サマリー含む）
         foreach ($routes as $route) {
-            $this->symbolRenderer->drawRoute($canvas, $font, $route);
+            $this->symbolRenderer->drawRouteLabel($canvas, $font, $route, $showEqBadges);
         }
 
+        // 5. 吹き出し・独立メモ
         foreach ($callouts as $callout) {
             $this->calloutSymbolRenderer->drawCallout($canvas, $font, $callout);
         }
 
-        $this->symbolRenderer->drawLegendBox($canvas, $font, $siteMap, $routes);
+        // 6. A3 1枚完結 凡例表
+        $this->symbolRenderer->drawLegendBox($canvas, $font, $siteMap, $routes, $phaseEnum?->value);
     }
 
     #[Override]
@@ -240,6 +319,7 @@ class LogisticsRouteMapHandler implements SiteMapTypeHandlerInterface
             'start_time' => $route->start_time,
             'end_time' => $route->end_time,
             'timing_note' => $route->timing_note,
+            'operator_label' => $route->operator_label,
             'direction' => $dirEnum->value,
             'direction_label' => $dirEnum->label(),
             'direction_short_label' => $dirEnum->shortLabel(),
@@ -248,10 +328,14 @@ class LogisticsRouteMapHandler implements SiteMapTypeHandlerInterface
             'to_point_id' => $route->to_point_id,
             'from_point_label' => $route->fromPoint?->label,
             'to_point_label' => $route->toPoint?->label,
+            'from_point_type' => $route->fromPoint?->point_type,
+            'to_point_type' => $route->toPoint?->point_type,
             'color_hex' => (string) $route->color_hex,
             'stroke_style' => (string) $route->stroke_style,
             'stroke_width' => (float) $route->stroke_width,
             'waypoints' => is_array($route->waypoints) ? $route->waypoints : [],
+            'label_pos_x' => $route->label_pos_x !== null ? (float) $route->label_pos_x : null,
+            'label_pos_y' => $route->label_pos_y !== null ? (float) $route->label_pos_y : null,
             'notes' => $route->notes,
             'equipments' => $route->equipments->map(static fn ($eq): array => [
                 'id' => (int) $eq->id,

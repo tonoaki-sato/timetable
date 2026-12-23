@@ -77,22 +77,6 @@ class Location extends Model
     }
 
     /**
-     * この拠点へ搬入・保管される搬入出作業
-     */
-    public function logisticsOperationsTo(): HasMany
-    {
-        return $this->hasMany(LogisticsOperation::class, 'to_location_id');
-    }
-
-    /**
-     * この拠点から搬出される搬入出作業
-     */
-    public function logisticsOperationsFrom(): HasMany
-    {
-        return $this->hasMany(LogisticsOperation::class, 'from_location_id');
-    }
-
-    /**
      * この拠点に紐づくエリア一覧とのリレーション
      */
     public function areas(): HasMany

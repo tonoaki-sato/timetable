@@ -40,10 +40,7 @@ class WorkspaceContextService
         '/goza/checkin',
         '/goza/incidents',
         '/goza/settlement',
-        '/logistics',
-        '/logistics/timeline',
-        '/logistics/lookup',
-        '/logistics/rentals',
+        '/equipments/rentals',
         '/equipments/requirements',
     ];
 

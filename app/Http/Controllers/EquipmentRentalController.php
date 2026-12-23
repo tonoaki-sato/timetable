@@ -13,19 +13,19 @@ use App\Http\Requests\Rental\UpdateRentalOrderRequest;
 use App\Models\FestivalEdition;
 use App\Models\RentalOrder;
 use App\Models\RentalOrderLine;
-use App\Services\LogisticsOperationService;
 use App\Services\RentalOrderService;
+use App\Services\WorkspaceContextService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-class LogisticsRentalController extends Controller
+class EquipmentRentalController extends Controller
 {
     public function __construct(
-        protected LogisticsOperationService $logisticsService,
         protected RentalOrderService $rentalOrderService,
+        protected WorkspaceContextService $workspaceContextService,
         protected CloneRentalOrderAction $cloneRentalOrderAction,
         protected ExportRentalOrderCsvAction $exportRentalOrderCsvAction,
         protected DownloadRentalOrderPdfAction $downloadRentalOrderPdfAction,
@@ -38,13 +38,13 @@ class LogisticsRentalController extends Controller
     {
         $this->authorize('viewAny', RentalOrder::class);
 
-        $edition = $this->logisticsService->resolveEdition(
+        $edition = $this->resolveEdition(
             $request->integer('festival_edition_id') ?: null,
             $request
         );
 
         if ($edition === null) {
-            return view('logistics.rentals', [
+            return view('equipments.rentals', [
                 'edition' => null,
                 'order' => null,
                 'equipmentLines' => collect(),
@@ -58,7 +58,7 @@ class LogisticsRentalController extends Controller
             ]);
         }
 
-        return view('logistics.rentals', $this->rentalOrderService->getIndexViewData($edition));
+        return view('equipments.rentals', $this->rentalOrderService->getIndexViewData($edition));
     }
 
     /**
@@ -72,7 +72,7 @@ class LogisticsRentalController extends Controller
         $this->rentalOrderService->updateOrder($edition, $validated, $request->user()?->id);
 
         return redirect()
-            ->route('logistics.rentals.index', ['festival_edition_id' => $edition->id])
+            ->route('equipments.rentals.index', ['festival_edition_id' => $edition->id])
             ->with('status', 'レンタル発注の基本設定・消費税率を更新しました。');
     }
 
@@ -84,7 +84,7 @@ class LogisticsRentalController extends Controller
         $this->authorize('update', RentalOrder::class);
 
         $editionId = $request->integer('festival_edition_id');
-        $edition = $this->logisticsService->resolveEdition($editionId > 0 ? $editionId : null, $request);
+        $edition = $this->resolveEdition($editionId > 0 ? $editionId : null, $request);
         abort_if($edition === null, 404, '開催回次が見つかりません。');
 
         $added = $this->rentalOrderService->initializeMissingMasterLines($edition, $request->user()?->id);
@@ -93,7 +93,7 @@ class LogisticsRentalController extends Controller
             : '追加すべき未登録のレンタル資機材はありませんでした。';
 
         return redirect()
-            ->route('logistics.rentals.index', ['festival_edition_id' => $edition->id])
+            ->route('equipments.rentals.index', ['festival_edition_id' => $edition->id])
             ->with('status', $message);
     }
 
@@ -108,7 +108,7 @@ class LogisticsRentalController extends Controller
         $line = $this->rentalOrderService->storeLine($edition, $validated, $request->user()?->id);
 
         return redirect()
-            ->route('logistics.rentals.index', ['festival_edition_id' => $edition->id])
+            ->route('equipments.rentals.index', ['festival_edition_id' => $edition->id])
             ->with('status', "明細「{$line->name}」を追加しました。");
     }
 
@@ -121,7 +121,7 @@ class LogisticsRentalController extends Controller
         $updated = $this->rentalOrderService->updateLine($line, $request->validated(), $request->user()?->id);
 
         return redirect()
-            ->route('logistics.rentals.index', $editionId ? ['festival_edition_id' => $editionId] : [])
+            ->route('equipments.rentals.index', $editionId ? ['festival_edition_id' => $editionId] : [])
             ->with('status', "明細「{$updated->name}」を更新しました。");
     }
 
@@ -137,7 +137,7 @@ class LogisticsRentalController extends Controller
         $this->rentalOrderService->deleteLine($line, $request->user()?->id);
 
         return redirect()
-            ->route('logistics.rentals.index', $editionId ? ['festival_edition_id' => $editionId] : [])
+            ->route('equipments.rentals.index', $editionId ? ['festival_edition_id' => $editionId] : [])
             ->with('status', "明細「{$name}」を削除しました。");
     }
 
@@ -156,7 +156,7 @@ class LogisticsRentalController extends Controller
         );
 
         return redirect()
-            ->route('logistics.rentals.index', ['festival_edition_id' => $edition->id])
+            ->route('equipments.rentals.index', ['festival_edition_id' => $edition->id])
             ->with('status', "{$count} 件の資機材数量・適用単価を保存しました。");
     }
 
@@ -168,7 +168,7 @@ class LogisticsRentalController extends Controller
         $this->authorize('update', RentalOrder::class);
 
         $editionId = $request->integer('festival_edition_id');
-        $edition = $this->logisticsService->resolveEdition($editionId > 0 ? $editionId : null, $request);
+        $edition = $this->resolveEdition($editionId > 0 ? $editionId : null, $request);
         abort_if($edition === null, 404, '開催回次が見つかりません。');
 
         $updated = $this->rentalOrderService->applyCurrentMasterPrices($edition, $request->user()?->id);
@@ -177,7 +177,7 @@ class LogisticsRentalController extends Controller
             : '現行マスター単価と差異のある品目はありませんでした。';
 
         return redirect()
-            ->route('logistics.rentals.index', ['festival_edition_id' => $edition->id])
+            ->route('equipments.rentals.index', ['festival_edition_id' => $edition->id])
             ->with('status', $message);
     }
 
@@ -200,7 +200,7 @@ class LogisticsRentalController extends Controller
         );
 
         return redirect()
-            ->route('logistics.rentals.index', ['festival_edition_id' => $targetEdition->id])
+            ->route('equipments.rentals.index', ['festival_edition_id' => $targetEdition->id])
             ->with(
                 'status',
                 "「{$sourceEdition->name}」から資機材 {$result['equipment_count']} 件・諸経費/調整 {$result['expense_count']} 件をコピーしました。"
@@ -215,7 +215,7 @@ class LogisticsRentalController extends Controller
         $this->authorize('viewAny', RentalOrder::class);
 
         $editionId = $request->integer('festival_edition_id');
-        $edition = $this->logisticsService->resolveEdition($editionId > 0 ? $editionId : null, $request);
+        $edition = $this->resolveEdition($editionId > 0 ? $editionId : null, $request);
         abort_if($edition === null, 404, '開催回次が見つかりません。');
 
         return $this->exportRentalOrderCsvAction->execute($edition);
@@ -229,9 +229,29 @@ class LogisticsRentalController extends Controller
         $this->authorize('viewAny', RentalOrder::class);
 
         $editionId = $request->integer('festival_edition_id');
-        $edition = $this->logisticsService->resolveEdition($editionId > 0 ? $editionId : null, $request);
+        $edition = $this->resolveEdition($editionId > 0 ? $editionId : null, $request);
         abort_if($edition === null, 404, '開催回次が見つかりません。');
 
         return $this->downloadRentalOrderPdfAction->execute($edition);
+    }
+
+    /**
+     * 対象開催回次を解決（明示指定 → ワークスペース選択中 → 最新回次）
+     */
+    protected function resolveEdition(?int $requestedEditionId, Request $request): ?FestivalEdition
+    {
+        if ($requestedEditionId !== null && $requestedEditionId > 0) {
+            $found = FestivalEdition::find($requestedEditionId);
+            if ($found !== null) {
+                return $found;
+            }
+        }
+
+        $contextEdition = $this->workspaceContextService->resolve($request)->edition;
+        if ($contextEdition !== null) {
+            return $contextEdition;
+        }
+
+        return FestivalEdition::orderedDesc()->first();
     }
 }

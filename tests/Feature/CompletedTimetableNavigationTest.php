@@ -19,8 +19,6 @@ use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
 use App\Models\GozaIncident;
 use App\Models\Location;
-use App\Models\LogisticsOperation;
-use App\Models\LogisticsOperationItem;
 use App\Models\Section;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
@@ -126,17 +124,6 @@ class CompletedTimetableNavigationTest extends TestCase
         ]);
 
         $equipment = Equipment::factory()->committee()->create(['name' => '本部テント']);
-        $operation = LogisticsOperation::factory()->create([
-            'festival_edition_id' => $this->edition->id,
-            'target_date' => $this->completedTimetable->target_date,
-            'status' => 'completed',
-        ]);
-        LogisticsOperationItem::factory()->create([
-            'logistics_operation_id' => $operation->id,
-            'equipment_id' => $equipment->id,
-            'item_name' => $equipment->name,
-        ]);
-
         $location = Location::factory()->create();
         $area = Area::factory()->forLocation($location)->create(['name' => '本陣エリア']);
 
@@ -235,7 +222,7 @@ class CompletedTimetableNavigationTest extends TestCase
         $expectedReportLinks = [
             route('timetables.print-matrix', $this->completedTimetable),
             route('assignments.sections-pdf', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
-            route('logistics.print', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
+            route('site-maps.index', ['festival_edition_id' => $this->completedTimetable->festival_edition_id, 'map_type' => 'logistics_route']),
             route('assignments.print', ['festival_edition_id' => $this->completedTimetable->festival_edition_id, 'date' => $this->completedTimetable->target_date->toDateString()]),
             route('site-maps.index', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
             route('goza.reports.permits-pdf', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),

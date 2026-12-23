@@ -4,10 +4,6 @@ namespace Tests\Unit\Presenters;
 
 use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
-use App\Enums\LogisticsDayPhase;
-use App\Enums\LogisticsOperationStatus;
-use App\Enums\LogisticsOperationType;
-use App\Enums\LogisticsOperatorType;
 use App\Enums\SectionRequestStatus;
 use App\Enums\SectionRequestType;
 use App\Enums\SiteMapShape;
@@ -21,8 +17,6 @@ use App\Models\FestivalEdition;
 use App\Models\Location;
 use App\Models\LocationSchedule;
 use App\Models\LocationType;
-use App\Models\LogisticsOperation;
-use App\Models\LogisticsOperationItem;
 use App\Models\OrganizationUnit;
 use App\Models\Section;
 use App\Models\SectionRequest;
@@ -147,7 +141,7 @@ class ModelPresentersTest extends TestCase
         $this->assertStringContainsString('amber', $unavailable->presenter()->availabilityStatusBadgeClass());
     }
 
-    public function test_equipment_and_logistics_presenters(): void
+    public function test_equipment_presenter(): void
     {
         $location = Location::factory()->create(['name' => '番所地下倉庫']);
         $committeeEq = Equipment::factory()->committee()->create([
@@ -173,45 +167,6 @@ class ModelPresentersTest extends TestCase
         $this->assertSame('台', $rentalPayload['unit']);
         $this->assertArrayNotHasKey('quantity', $rentalPayload);
         $this->assertSame('3kVA', $rentalPayload['specification']);
-
-        $edition = FestivalEdition::factory()->create();
-        $operation = LogisticsOperation::factory()->create([
-            'festival_edition_id' => $edition->id,
-            'day_phase' => LogisticsDayPhase::PreDay->value,
-            'operation_type' => LogisticsOperationType::Move->value,
-            'status' => LogisticsOperationStatus::InProgress->value,
-            'operator_type' => LogisticsOperatorType::Committee->value,
-            'target_date' => '2026-10-16',
-            'start_time' => '09:00:00',
-            'end_time' => '10:30:00',
-            'from_location_id' => $location->id,
-            'to_location_id' => null,
-            'to_location' => '北川交差点',
-        ]);
-        LogisticsOperationItem::factory()->create([
-            'logistics_operation_id' => $operation->id,
-            'equipment_id' => $committeeEq->id,
-            'item_name' => $committeeEq->name,
-            'quantity' => 3,
-            'unit' => '張',
-            'quantity_note' => '本部用',
-            'is_checked' => true,
-        ]);
-        $operation->load(['items.equipment', 'fromLocationModel', 'toLocationModel', 'section', 'witnessStaff']);
-
-        $this->assertSame('09:00〜10:30', $operation->presenter()->formattedTimeRange());
-        $this->assertSame('番所地下倉庫', $operation->presenter()->resolvedFromLocation());
-        $this->assertSame('北川交差点', $operation->presenter()->resolvedToLocation());
-        $this->assertSame(1, $operation->presenter()->checkedItemsCount());
-        $this->assertSame(1, $operation->presenter()->totalItemsCount());
-        $this->assertSame('1/1品目 検品済', $operation->presenter()->itemsProgressLabel());
-        $this->assertStringContainsString('amber', $operation->presenter()->phaseBadgeClass());
-        $this->assertNotSame('', $operation->presenter()->ganttBadgeClass());
-        $this->assertSame('border-indigo-300 bg-indigo-50/20', $operation->presenter()->cardHighlightClass());
-        $this->assertSame(
-            route('logistics.operations.update', $operation),
-            $operation->presenter()->toModalPayload()['update_url'],
-        );
     }
 
     public function test_site_layout_and_vendor_presenters(): void

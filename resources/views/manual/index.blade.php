@@ -221,11 +221,11 @@
                                         </tr>
                                         <tr class="hover:bg-slate-50/70">
                                             <td class="py-2.5 px-3.5 font-bold">
-                                                <a href="{{ route('logistics.index') }}" class="text-indigo-600 hover:underline">🚚 搬入出計画ボード</a>
+                                                <a href="{{ route('site-maps.index', ['map_type' => 'logistics_route']) }}" class="text-indigo-600 hover:underline">🚚 搬入・搬出経路図（白地図）</a>
                                             </td>
-                                            <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/logistics</td>
+                                            <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/site-maps</td>
                                             <td class="py-2.5 px-3.5"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">管理者 / 本部</span></td>
-                                            <td class="py-2.5 px-3.5 text-slate-600">開催回次単位で「いつ・誰が・どこからどこへ・何を運ぶか」の搬入出作業（便）と対象機材チェックリストを管理。標準プラン13便一括作成や過去回次複製に対応。</td>
+                                            <td class="py-2.5 px-3.5 text-slate-600">白地図上で「何を・どこから・どこへ・いつ・どんな注意点で運ぶか」の経路・拠点・積載機材・吹き出し注記を作図し、A3 1枚完結PDFで出力。</td>
                                         </tr>
                                         <tr class="hover:bg-slate-50/70">
                                             <td class="py-2.5 px-3.5 font-bold">
@@ -318,19 +318,11 @@
                                         </tr>
                                         <tr class="hover:bg-slate-50/70">
                                             <td class="py-2.5 px-3.5 font-bold">
-                                                <a href="{{ route('logistics.timeline') }}" class="text-indigo-600 hover:underline">🕒 搬入出タイムライン</a>
+                                                <a href="{{ route('equipments.rentals.index') }}" class="text-indigo-600 hover:underline">💴 レンタル数量・料金</a>
                                             </td>
-                                            <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/logistics/timeline</td>
+                                            <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/equipments/rentals</td>
                                             <td class="py-2.5 px-3.5"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">管理者 / 本部</span></td>
-                                            <td class="py-2.5 px-3.5 text-slate-600">搬入出作業（便）の移動時間帯を日付・担当班/業者軸のガントチャートで一覧表示。経路や機材別の重複確認に対応。</td>
-                                        </tr>
-                                        <tr class="hover:bg-slate-50/70">
-                                            <td class="py-2.5 px-3.5 font-bold">
-                                                <a href="{{ route('logistics.lookup') }}" class="text-indigo-600 hover:underline">🔍 機材・拠点別逆引き</a>
-                                            </td>
-                                            <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/logistics/lookup</td>
-                                            <td class="py-2.5 px-3.5"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">管理者 / 本部</span></td>
-                                            <td class="py-2.5 px-3.5 text-slate-600">拠点ごとの搬入・搬出一覧と機材ごとの移動履歴を横断検索して確認できます。</td>
+                                            <td class="py-2.5 px-3.5 text-slate-600">開催回次ごとのレンタル手配数量（運営分＋ござ市分）・単価・諸経費・消費税を管理し、CSV/PDF出力に対応。</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -714,15 +706,15 @@
                                     </p>
                                 </div>
                                 <div class="p-3 bg-white rounded-xl border border-emerald-200 space-y-1">
-                                    <div class="font-bold text-emerald-800">Step 3. 搬入出計画ボードで便を作成</div>
+                                    <div class="font-bold text-emerald-800">Step 3. 白地図で搬入・搬出経路図を作成</div>
                                     <p class="text-[11px] text-slate-600 leading-relaxed">
-                                        <a href="{{ route('logistics.index') }}" class="text-indigo-600 font-bold hover:underline">搬入出計画</a>で「標準プラン（13便）を一括作成」または「過去回次から複製」を実行し、便ごとに対象機材チェックリストや立会要否を調整します。
+                                        <a href="{{ route('site-maps.index', ['map_type' => 'logistics_route']) }}" class="text-indigo-600 font-bold hover:underline">白地図一覧</a>から「搬入・搬出経路図」を作成し、拠点マスターを配置して経路・積載機材・タイミング・注意点の吹き出しを作図します。
                                     </p>
                                 </div>
                                 <div class="p-3 bg-white rounded-xl border border-emerald-200 space-y-1">
-                                    <div class="font-bold text-emerald-800">Step 4. タイムライン確認＆指示書PDF</div>
+                                    <div class="font-bold text-emerald-800">Step 4. A3図面PDF出力＆レンタル数量確認</div>
                                     <p class="text-[11px] text-slate-600 leading-relaxed">
-                                        <a href="{{ route('logistics.timeline') }}" class="text-indigo-600 font-bold hover:underline">搬入出タイムライン</a>や<a href="{{ route('logistics.lookup') }}" class="text-indigo-600 font-bold hover:underline">機材・拠点別逆引き</a>で経路や重複を点検し、「搬入出計画表PDF」を印刷して現場へ渡します。
+                                        経路図をA3 1枚完結PDFで出力して現場へ配布し、必要に応じて<a href="{{ route('equipments.rentals.index') }}" class="text-indigo-600 font-bold hover:underline">レンタル数量・料金</a>で手配数量と金額を確認します。
                                     </p>
                                 </div>
                             </div>
@@ -1711,52 +1703,47 @@
                                 実行委員会管理（自前保有）、イベント会社提携レンタル、私物（個人持ち込み）の3区分で資材を登録。管理番号、保管場所、総数量を管理し、CSV一括インポート・エクスポートや並び順変更も可能です。
                             </p>
                             <div class="p-2.5 bg-white rounded-lg border border-slate-200 space-y-1">
-                                <span class="font-bold text-slate-900 text-[11px]">💡 標準プラン一括作成 &amp; 過去回次からの複製:</span>
+                                <span class="font-bold text-slate-900 text-[11px]">💡 レンタル数量・料金管理:</span>
                                 <p class="text-slate-500 text-[10px] leading-relaxed">
-                                    <a href="{{ route('logistics.index') }}" class="text-indigo-600 underline font-bold">搬入出計画（/logistics）</a>から「標準プラン（13便）を一括作成」や「過去回次から複製」を実行でき、便ごとに複数機材をまとめて選択できます。
+                                    <a href="{{ route('equipments.rentals.index') }}" class="text-indigo-600 underline font-bold">レンタル数量・料金（/equipments/rentals）</a>から回次別のレンタル数量・単価・諸経費を管理し、見積内訳書PDF/CSVを出力できます。
                                 </p>
                             </div>
                         </div>
 
-                        <!-- 2. 搬入出計画・タイムライン & 逆引き -->
+                        <!-- 2. 搬入・搬出経路図（白地図エディタ） -->
                         <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
                             <div class="flex items-center justify-between">
                                 <h4 class="font-bold text-slate-900 flex items-center space-x-1.5 text-sm">
                                     <span>🚚</span>
-                                    <span>搬入出計画ボード &amp; タイムライン／逆引き</span>
+                                    <span>搬入・搬出経路図（白地図エディタ）</span>
                                 </h4>
-                                <a href="{{ route('logistics.index') }}" class="font-mono text-indigo-600 bg-white px-1.5 py-0.5 rounded border border-slate-200 text-[10px] hover:underline">/logistics ↗</a>
+                                <a href="{{ route('site-maps.index', ['map_type' => 'logistics_route']) }}" class="font-mono text-indigo-600 bg-white px-1.5 py-0.5 rounded border border-slate-200 text-[10px] hover:underline">/site-maps ↗</a>
                             </div>
                             <p class="text-slate-600 leading-relaxed text-[11px]">
-                                「前日・1日目朝/夜・2日目朝/夜・翌日回収・事前準備」の時系列フェーズごとに「いつ、誰が（担当班・役員／業者委託）、どの拠点からどの拠点へ何を運ぶか（対象機材チェックリスト・立会要否含む）」を計画し、<a href="{{ route('logistics.timeline') }}" class="text-indigo-600 font-bold underline">搬入出タイムライン（/logistics/timeline）</a>や<a href="{{ route('logistics.lookup') }}" class="text-indigo-600 font-bold underline">機材・拠点別逆引き（/logistics/lookup）</a>で確認します。
+                                白地図上で拠点マスター（倉庫・駐車場・集積スペース等）を配置し、移動経路を連続クリックで描画。拠点スナップ、45°/90°角度拘束（Shift）、逆ルート複製、機材割当、作業注意点・タイミングの吹き出し注記に対応します。
                             </p>
                             <div class="p-2.5 bg-white rounded-lg border border-slate-200 space-y-1">
-                                <span class="font-bold text-slate-900 text-[11px]">進捗ステータス管理:</span>
-                                <div class="flex flex-wrap gap-1 text-[9px] font-bold">
-                                    <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">計画中</span>
-                                    <span>→</span>
-                                    <span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-700">進行中</span>
-                                    <span>→</span>
-                                    <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">完了</span>
-                                    <span class="text-slate-400">（必要に応じて 中止 も記録）</span>
-                                </div>
+                                <span class="font-bold text-slate-900 text-[11px]">作図の便利機能:</span>
+                                <p class="text-slate-500 text-[10px] leading-relaxed">
+                                    拠点移動時の端点自動追従、ラベル位置ドラッグ、Undo/Redo（Ctrl+Z/Y）、経路の複製（Ctrl+D）、クイック注記テンプレートで素早く図面を仕上げられます。
+                                </p>
                             </div>
                         </div>
 
-                        <!-- 3. 資材指示書・チェックリスト印刷 -->
+                        <!-- 3. 搬入・搬出経路図 A3 1枚完結PDF -->
                         <div class="p-4 bg-indigo-50/70 border border-indigo-200 rounded-xl space-y-2">
                             <div class="flex items-center justify-between">
                                 <h4 class="font-bold text-indigo-950 flex items-center space-x-1.5 text-sm">
                                     <span>🖨️</span>
-                                    <span>搬入出計画書・機材チェックリストのA4印刷</span>
+                                    <span>搬入・搬出経路図のA3 1枚完結PDF出力</span>
                                 </h4>
-                                <span class="font-mono text-indigo-600 bg-white px-1.5 py-0.5 rounded border border-indigo-200 text-[10px]">/logistics/print</span>
+                                <span class="font-mono text-indigo-600 bg-white px-1.5 py-0.5 rounded border border-indigo-200 text-[10px]">/site-maps/{id}/pdf</span>
                             </div>
                             <p class="text-indigo-900 leading-relaxed text-[11px]">
-                                運搬トラックの運転手や各神輿番所の資材受け取り担当者向けに、表示フィルターで選択した資材を反映した指示書兼チェックリストをA4縦向きでPDFダウンロードできます。
+                                経路・矢印・拠点・積載機材・タイミング・吹き出し注記・5列凡例表をA3図面1枚に凝縮してベクターPDF出力できます。
                             </p>
                             <p class="text-[10px] text-indigo-700 leading-relaxed">
-                                現場でチェックボックス（☑）をチェックしながら確実に受け渡し・回収作業を行えます。
+                                出力時は「全工程」または「絞り込み中フェーズのみ」、ブース参考レイヤーON/OFF、機材バッジON/OFFを選択できます。
                             </p>
                         </div>
 
@@ -2094,10 +2081,10 @@
                                     </div>
                                     <div class="p-2.5 flex items-center justify-between gap-2">
                                         <div>
-                                            <span class="font-bold text-slate-900">🚚 搬入出計画表（開催回次） (A4縦)</span>
-                                            <p class="text-[10px] text-slate-500">フェーズ別作業（便）・機材チェックリストPDF</p>
+                                            <span class="font-bold text-slate-900">🚚 搬入・搬出経路図（A3 1枚完結）</span>
+                                            <p class="text-[10px] text-slate-500">機材・拠点・タイミング・注意点・凡例表PDF</p>
                                         </div>
-                                        <span class="font-mono text-[10px] text-slate-400">/logistics/print</span>
+                                        <span class="font-mono text-[10px] text-slate-400">/site-maps/{id}/pdf</span>
                                     </div>
                                     <div class="p-2.5 flex items-center justify-between gap-2">
                                         <div>
@@ -2235,7 +2222,7 @@
                                 <span class="text-slate-400 group-open:rotate-180 transition-transform">▼</span>
                             </summary>
                             <p class="mt-3 text-slate-600 leading-relaxed text-xs border-t border-slate-200 pt-3">
-                                現場ボランティア・班長はスマホのマイシフト画面から「応援要請（レーンリクエスト）」を送信してください。本部側ではヘッダーの通知ベル（🔔）で受信し、「搬出入計画（`/logistics`）および資材管理（`/equipments`）」の予備在庫状況を確認して代替機材を運搬スタッフへ指示します。
+                                現場ボランティア・班長はスマホのマイシフト画面から「応援要請（レーンリクエスト）」を送信してください。本部側ではヘッダーの通知ベル（🔔）で受信し、「白地図の搬入・搬出経路図（`/site-maps`）および資材管理（`/equipments`）」の在庫・動線状況を確認して代替機材を運搬スタッフへ指示します。
                             </p>
                         </details>
 

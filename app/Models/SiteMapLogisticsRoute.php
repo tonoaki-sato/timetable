@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $start_time
  * @property string|null $end_time
  * @property string|null $timing_note
+ * @property string|null $operator_label
  * @property string $direction
  * @property string $title
  * @property int|null $from_point_id
@@ -28,6 +29,8 @@ use Illuminate\Support\Carbon;
  * @property string $stroke_style
  * @property numeric-string|float $stroke_width
  * @property array<int, array{x: float|int, y: float|int}> $waypoints
+ * @property float|null $label_pos_x
+ * @property float|null $label_pos_y
  * @property string|null $notes
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -39,6 +42,7 @@ use Illuminate\Support\Carbon;
     'start_time',
     'end_time',
     'timing_note',
+    'operator_label',
     'direction',
     'title',
     'from_point_id',
@@ -47,6 +51,8 @@ use Illuminate\Support\Carbon;
     'stroke_style',
     'stroke_width',
     'waypoints',
+    'label_pos_x',
+    'label_pos_y',
     'notes',
 ])]
 class SiteMapLogisticsRoute extends Model
@@ -65,6 +71,8 @@ class SiteMapLogisticsRoute extends Model
             'to_point_id' => 'integer',
             'stroke_width' => 'decimal:2',
             'waypoints' => 'array',
+            'label_pos_x' => 'float',
+            'label_pos_y' => 'float',
         ];
     }
 
