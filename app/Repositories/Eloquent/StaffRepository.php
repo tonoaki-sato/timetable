@@ -60,6 +60,7 @@ class StaffRepository implements StaffRepositoryInterface
         ?string $staffAttribute = null,
         ?string $sort = null,
         ?string $direction = null,
+        ?int $festivalEditionId = null,
     ): Collection {
         $query = Staff::query();
 
@@ -72,6 +73,12 @@ class StaffRepository implements StaffRepositoryInterface
         }
 
         $this->applyAttributeFilter($query, $staffAttribute);
+
+        if ($festivalEditionId !== null) {
+            $query->whereHas('editionSections', static function (Builder $q) use ($festivalEditionId): void {
+                $q->where('festival_edition_id', $festivalEditionId);
+            });
+        }
 
         if ($sort !== null) {
             $resolved = TableQueryOptions::resolveSort(
@@ -119,12 +126,18 @@ class StaffRepository implements StaffRepositoryInterface
     }
 
     #[Override]
-    public function getActiveByIds(?array $ids = null): Collection
+    public function getActiveByIds(?array $ids = null, ?int $festivalEditionId = null): Collection
     {
         $query = Staff::query()->where('is_active', true);
 
         if (! empty($ids)) {
             $query->whereIn('id', $ids);
+        }
+
+        if ($festivalEditionId !== null) {
+            $query->whereHas('editionSections', static function (Builder $q) use ($festivalEditionId): void {
+                $q->where('festival_edition_id', $festivalEditionId);
+            });
         }
 
         return $query->orderBy('kana', 'asc')->get();

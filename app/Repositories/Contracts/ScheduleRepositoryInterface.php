@@ -33,7 +33,8 @@ interface ScheduleRepositoryInterface
         ?string $status = null,
         ?string $search = null,
         ?int $staffId = null,
-        ?string $tab = null
+        ?string $tab = null,
+        ?int $year = null,
     ): Collection;
 
     /**

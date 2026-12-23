@@ -70,6 +70,11 @@ class NavigationPresenter
             || request()->routeIs('visitor-maps.preview');
     }
 
+    public function isPdfReportsGroupActive(): bool
+    {
+        return request()->routeIs('pdf-reports.*');
+    }
+
     public function isMatrixGroupActive(): bool
     {
         return request()->routeIs('timetable.index')

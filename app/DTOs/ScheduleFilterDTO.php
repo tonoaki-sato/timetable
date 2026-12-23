@@ -15,6 +15,7 @@ readonly class ScheduleFilterDTO
         public int $perPage = 100,
         public ?string $sort = null,
         public ?string $direction = null,
+        public ?int $year = null,
     ) {}
 
     /**
@@ -24,6 +25,14 @@ readonly class ScheduleFilterDTO
      */
     public static function fromArray(array $data): self
     {
+        $year = null;
+        if (isset($data['year']) && $data['year'] !== '' && is_numeric($data['year'])) {
+            $parsedYear = (int) $data['year'];
+            if ($parsedYear >= 1900 && $parsedYear <= 2100) {
+                $year = $parsedYear;
+            }
+        }
+
         return new self(
             category: isset($data['category']) && $data['category'] !== '' ? (string) $data['category'] : null,
             status: isset($data['status']) && $data['status'] !== '' ? (string) $data['status'] : null,
@@ -33,6 +42,7 @@ readonly class ScheduleFilterDTO
             perPage: TableQueryOptions::resolvePerPage($data['per_page'] ?? null, 100, [25, 50, 100]),
             sort: isset($data['sort']) && $data['sort'] !== '' ? (string) $data['sort'] : null,
             direction: isset($data['direction']) && $data['direction'] !== '' ? (string) $data['direction'] : null,
+            year: $year,
         );
     }
 }

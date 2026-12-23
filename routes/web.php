@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\BoothFacilityMasterController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EditionPdfSnapshotController;
 use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\EquipmentCsvController;
 use App\Http\Controllers\EquipmentRentalController;
@@ -25,6 +26,7 @@ use App\Http\Controllers\LocationController;
 use App\Http\Controllers\LocationTypeController;
 use App\Http\Controllers\ManualController;
 use App\Http\Controllers\OrganizationController;
+use App\Http\Controllers\PdfReportController;
 use App\Http\Controllers\PresentationController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\SectionAssignmentWorkspaceController;
@@ -98,6 +100,16 @@ Route::middleware('auth')->group(function () {
 
     // 総合イベントカレンダー
     Route::get('/calendar', [CalendarController::class, 'index'])->name('calendar.index');
+
+    // 年次別 PDF 帳票センター（オンデマンド統合出力・確定版スナップショット管理）
+    Route::prefix('pdf-reports')->name('pdf-reports.')->group(function () {
+        Route::get('/', [PdfReportController::class, 'index'])->name('index');
+        Route::post('/snapshots', [EditionPdfSnapshotController::class, 'store'])->name('snapshots.store');
+        Route::post('/snapshots/bulk', [EditionPdfSnapshotController::class, 'bulkStore'])->name('snapshots.bulk-store');
+        Route::get('/snapshots/{snapshot}/download', [EditionPdfSnapshotController::class, 'download'])->name('snapshots.download');
+        Route::patch('/snapshots/{snapshot}', [EditionPdfSnapshotController::class, 'update'])->name('snapshots.update');
+        Route::delete('/snapshots/{snapshot}', [EditionPdfSnapshotController::class, 'destroy'])->name('snapshots.destroy');
+    });
 
     // ユーザー管理リソースルート
     Route::resource('users', UserController::class)->except(['create', 'show', 'edit']);

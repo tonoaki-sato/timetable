@@ -35,6 +35,11 @@
                     <span class="text-base shrink-0">📅</span>
                     <span class="sidebar-label truncate">総合カレンダー・予定</span>
                 </a>
+                <a href="{{ route('pdf-reports.index', $editionQuery) }}" title="帳票センター（PDF出力・確定版履歴）"
+                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isPdfReportsGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                    <span class="text-base shrink-0">📄</span>
+                    <span class="sidebar-label truncate">帳票センター</span>
+                </a>
             </div>
         </div>
 

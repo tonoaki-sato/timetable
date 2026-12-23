@@ -112,9 +112,13 @@ $currentUri = request()->getRequestUri();
                         </span>
                         <span class="text-[9px] text-emerald-400 font-mono font-bold shrink-0">{{ $nav->workspaceMode()->shortLabel() }}</span>
                     </a>
-                    <a href="{{ route('calendar.index') }}" class="col-span-2 p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
+                    <a href="{{ route('calendar.index') }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">📅</span>
-                        <span class="font-bold truncate">総合カレンダー・予定</span>
+                        <span class="font-bold truncate">カレンダー・予定</span>
+                    </a>
+                    <a href="{{ route('pdf-reports.index', $editionQuery) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
+                        <span class="text-base shrink-0">📄</span>
+                        <span class="font-bold truncate">帳票センター</span>
                     </a>
                 </div>
             </div>

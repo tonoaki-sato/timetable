@@ -49,7 +49,8 @@ class ScheduleController extends Controller
             status: $filter->status,
             search: $filter->search,
             staffId: $filter->staffId,
-            tab: $filter->tab
+            tab: $filter->tab,
+            year: $filter->year,
         );
     }
 

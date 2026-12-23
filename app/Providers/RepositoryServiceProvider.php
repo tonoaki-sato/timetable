@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Repositories\Contracts\AreaRepositoryInterface;
 use App\Repositories\Contracts\BoothFacilityMasterRepositoryInterface;
 use App\Repositories\Contracts\ConeMapRepositoryInterface;
+use App\Repositories\Contracts\EditionPdfSnapshotRepositoryInterface;
 use App\Repositories\Contracts\EditionSectionRepositoryInterface;
 use App\Repositories\Contracts\EquipmentRepositoryInterface;
 use App\Repositories\Contracts\FeatureSettingRepositoryInterface;
@@ -41,6 +42,7 @@ use App\Repositories\Contracts\VisitorMapRepositoryInterface;
 use App\Repositories\Eloquent\AreaRepository;
 use App\Repositories\Eloquent\BoothFacilityMasterRepository;
 use App\Repositories\Eloquent\ConeMapRepository;
+use App\Repositories\Eloquent\EditionPdfSnapshotRepository;
 use App\Repositories\Eloquent\EditionSectionRepository;
 use App\Repositories\Eloquent\EquipmentRepository;
 use App\Repositories\Eloquent\FeatureSettingRepository;
@@ -93,6 +95,7 @@ class RepositoryServiceProvider extends ServiceProvider
         SiteMapLogisticsRepositoryInterface::class => SiteMapLogisticsRepository::class,
         StaffRepositoryInterface::class => StaffRepository::class,
         TimetableRepositoryInterface::class => TimetableRepository::class,
+        EditionPdfSnapshotRepositoryInterface::class => EditionPdfSnapshotRepository::class,
         EditionSectionRepositoryInterface::class => EditionSectionRepository::class,
         StaffDayCheckinRepositoryInterface::class => StaffDayCheckinRepository::class,
         TaskGroupRepositoryInterface::class => TaskGroupRepository::class,

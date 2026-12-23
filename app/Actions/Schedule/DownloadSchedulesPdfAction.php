@@ -24,17 +24,20 @@ class DownloadSchedulesPdfAction
         ?string $status = null,
         ?string $search = null,
         ?int $staffId = null,
-        ?string $tab = 'upcoming'
+        ?string $tab = 'upcoming',
+        ?int $year = null,
     ): Response {
         $viewData = $this->buildViewData(
             category: $category,
             status: $status,
             search: $search,
             staffId: $staffId,
-            tab: $tab
+            tab: $tab,
+            year: $year,
         );
 
-        $filename = 'schedules_'.now()->format('Ymd_His').'.pdf';
+        $yearSegment = $year !== null ? $year.'_' : '';
+        $filename = 'schedules_'.$yearSegment.now()->format('Ymd_His').'.pdf';
 
         return $this->pdfService->download(
             'pdf.schedules',
@@ -54,14 +57,16 @@ class DownloadSchedulesPdfAction
         ?string $status = null,
         ?string $search = null,
         ?int $staffId = null,
-        ?string $tab = 'upcoming'
+        ?string $tab = 'upcoming',
+        ?int $year = null,
     ): array {
         return $this->scheduleService->getPdfViewData(
             category: $category,
             status: $status,
             search: $search,
             staffId: $staffId,
-            tab: $tab
+            tab: $tab,
+            year: $year,
         );
     }
 }

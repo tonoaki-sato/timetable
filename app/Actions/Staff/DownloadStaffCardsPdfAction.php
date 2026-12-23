@@ -23,9 +23,24 @@ class DownloadStaffCardsPdfAction
      */
     public function execute(Request $request): Response
     {
-        $cards = $this->buildCardsForRequest($request, includeSvg: false, includePng: true);
+        $ids = $this->extractIdsFromRequest($request);
+        $festivalEditionId = $this->extractFestivalEditionIdFromRequest($request);
 
-        $filename = 'staff_cards_'.now()->format('Ymd_His').'.pdf';
+        return $this->executeForCriteria($ids, $festivalEditionId);
+    }
+
+    /**
+     * IDリスト・開催回次条件に基づいてスタッフ名札カード一括PDFダウンロードを実行
+     *
+     * @param  array<int, int>|null  $ids
+     */
+    public function executeForCriteria(?array $ids = null, ?int $festivalEditionId = null): Response
+    {
+        $staffList = $this->staffRepository->getActiveByIds($ids, $festivalEditionId);
+        $cards = $this->buildCardsData($staffList, 100, includeSvg: false, includePng: true);
+
+        $editionSegment = $festivalEditionId !== null ? "edition{$festivalEditionId}_" : '';
+        $filename = "staff_cards_{$editionSegment}".now()->format('Ymd_His').'.pdf';
 
         return $this->pdfService->download(
             'pdf.staff_cards',
@@ -60,23 +75,43 @@ class DownloadStaffCardsPdfAction
     }
 
     /**
-     * リクエスト条件（ids指定可）に基づいてQRコード付きカードコレクションを構築
+     * リクエスト条件（ids / festival_edition_id指定可）に基づいてQRコード付きカードコレクションを構築
      *
      * @return Collection<int, array{staff: Staff, shift_url: string, qr_svg: string, qr_data_uri: string}>
      */
     public function buildCardsForRequest(Request $request, bool $includeSvg = true, bool $includePng = true): Collection
     {
-        $ids = null;
+        $ids = $this->extractIdsFromRequest($request);
+        $festivalEditionId = $this->extractFestivalEditionIdFromRequest($request);
+        $staffList = $this->staffRepository->getActiveByIds($ids, $festivalEditionId);
+
+        return $this->buildCardsData($staffList, 100, $includeSvg, $includePng);
+    }
+
+    /**
+     * @return array<int, int>|null
+     */
+    private function extractIdsFromRequest(Request $request): ?array
+    {
         if ($request->has('ids') && is_array($request->input('ids'))) {
             $filtered = array_filter(array_map('intval', $request->input('ids')));
             if (! empty($filtered)) {
-                $ids = array_values($filtered);
+                return array_values($filtered);
             }
         }
 
-        $staffList = $this->staffRepository->getActiveByIds($ids);
+        return null;
+    }
 
-        return $this->buildCardsData($staffList, 100, $includeSvg, $includePng);
+    private function extractFestivalEditionIdFromRequest(Request $request): ?int
+    {
+        if ($request->filled('festival_edition_id') && is_numeric($request->input('festival_edition_id'))) {
+            $parsed = (int) $request->input('festival_edition_id');
+
+            return $parsed > 0 ? $parsed : null;
+        }
+
+        return null;
     }
 
     /**

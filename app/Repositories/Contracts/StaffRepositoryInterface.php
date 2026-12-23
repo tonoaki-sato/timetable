@@ -44,6 +44,7 @@ interface StaffRepositoryInterface
         ?string $staffAttribute = null,
         ?string $sort = null,
         ?string $direction = null,
+        ?int $festivalEditionId = null,
     ): Collection;
 
     /**
@@ -66,7 +67,7 @@ interface StaffRepositoryInterface
      * @param  array<int, int>|null  $ids
      * @return Collection<int, Staff>
      */
-    public function getActiveByIds(?array $ids = null): Collection;
+    public function getActiveByIds(?array $ids = null, ?int $festivalEditionId = null): Collection;
 
     /**
      * 有効なスタッフ総数を取得

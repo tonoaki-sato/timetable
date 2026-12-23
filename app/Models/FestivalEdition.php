@@ -115,6 +115,16 @@ class FestivalEdition extends Model
         return $this->hasMany(SectionDispatch::class, 'festival_edition_id');
     }
 
+    /**
+     * 開催回次のPDF確定版スナップショット一覧とのリレーション
+     *
+     * @return HasMany<EditionPdfSnapshot, $this>
+     */
+    public function pdfSnapshots(): HasMany
+    {
+        return $this->hasMany(EditionPdfSnapshot::class, 'festival_edition_id');
+    }
+
     public function scopeOrderedDesc(Builder $query): Builder
     {
         return $query->orderByDesc('year')->orderByDesc('id');

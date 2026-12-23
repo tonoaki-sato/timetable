@@ -12,6 +12,7 @@ use App\Models\BoothFacilityMasterEquipment;
 use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
 use App\Models\ConeMapCone;
+use App\Models\EditionPdfSnapshot;
 use App\Models\EditionSection;
 use App\Models\Equipment;
 use App\Models\EquipmentRentalPrice;
@@ -42,6 +43,7 @@ use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorEvaluation;
 use App\Models\VendorRelation;
+use App\Models\VisitorMap;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -423,10 +425,28 @@ class ContentSecurityPolicyTest extends TestCase
             'kana' => 'シーエスピーサイハッコウ',
         ]);
 
+        VisitorMap::factory()->create([
+            'festival_edition_id' => $edition->id,
+            'title' => 'CSP検証来場者マップ',
+        ]);
+        EditionPdfSnapshot::factory()->locked()->sensitive()->create([
+            'festival_edition_id' => $edition->id,
+            'created_by' => $user->id,
+            'version_label' => 'CSP検証確定版',
+            'notes' => 'CSPループ検証用メモ',
+        ]);
+        EditionPdfSnapshot::factory()->forBatch('11111111-1111-4111-8111-111111111111')->create([
+            'festival_edition_id' => $edition->id,
+            'created_by' => $user->id,
+            'version_label' => 'CSP一括検証版',
+        ]);
+
         $routesToTest = [
             route('dashboard'),
             route('manual.index'),
             route('calendar.index'),
+            route('pdf-reports.index', ['festival_edition_id' => $edition->id, 'tab' => 'catalog']),
+            route('pdf-reports.index', ['festival_edition_id' => $edition->id, 'tab' => 'snapshots']),
             route('schedules.index'),
             route('timetables.index'),
             route('assignments.index', ['festival_edition_id' => $edition->id, 'date' => $timetable->target_date->toDateString()]),

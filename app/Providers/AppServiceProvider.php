@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\EditionPdfSnapshot;
 use App\Models\FeatureSetting;
 use App\Models\FestivalEdition;
 use App\Models\GozaFeeMaster;
@@ -9,9 +10,11 @@ use App\Models\GozaRentalItem;
 use App\Models\RentalOrder;
 use App\Models\SectionRequest;
 use App\Models\Timetable;
+use App\Policies\EditionPdfSnapshotPolicy;
 use App\Policies\GozaPricingMasterPolicy;
 use App\Policies\RentalOrderPolicy;
 use App\Presenters\NavigationPresenter;
+use App\Repositories\Contracts\EditionPdfSnapshotRepositoryInterface;
 use App\Repositories\Contracts\SectionRequestRepositoryInterface;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
 use App\Services\FeatureSettingService;
@@ -20,6 +23,7 @@ use App\Support\NavigationCache;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -39,6 +43,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Gate::policy(EditionPdfSnapshot::class, EditionPdfSnapshotPolicy::class);
         Gate::policy(GozaFeeMaster::class, GozaPricingMasterPolicy::class);
         Gate::policy(GozaRentalItem::class, GozaPricingMasterPolicy::class);
         Gate::policy(RentalOrder::class, RentalOrderPolicy::class);
@@ -54,6 +59,15 @@ class AppServiceProvider extends ServiceProvider
         FestivalEdition::saved(static function (FestivalEdition $edition): void {
             app(NavigationCache::class)->forgetForModel($edition);
             app(WorkspaceContextService::class)->clearMemoized();
+        });
+        FestivalEdition::deleting(static function (FestivalEdition $edition): void {
+            /** @var EditionPdfSnapshotRepositoryInterface $snapshotRepo */
+            $snapshotRepo = app(EditionPdfSnapshotRepositoryInterface::class);
+            foreach ($snapshotRepo->getAllStoragePathsForEdition($edition->id) as $entry) {
+                if ($entry['path'] !== '') {
+                    Storage::disk($entry['disk'])->delete($entry['path']);
+                }
+            }
         });
         FestivalEdition::deleted(static function (FestivalEdition $edition): void {
             app(NavigationCache::class)->forgetForModel($edition);

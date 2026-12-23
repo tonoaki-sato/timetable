@@ -76,7 +76,8 @@ class ScheduleRepository implements ScheduleRepositoryInterface
         ?string $status = null,
         ?string $search = null,
         ?int $staffId = null,
-        ?string $tab = null
+        ?string $tab = null,
+        ?int $year = null,
     ): Collection {
         if ($categories !== null && $categories === []) {
             return new Collection;
@@ -106,6 +107,13 @@ class ScheduleRepository implements ScheduleRepositoryInterface
 
         if ($search) {
             $query->search($search);
+        }
+
+        if ($year !== null) {
+            $yearStart = sprintf('%04d-01-01', $year);
+            $yearEnd = sprintf('%04d-12-31', $year);
+            $query->whereDate('start_date', '<=', $yearEnd)
+                ->whereRaw('COALESCE(end_date, start_date) >= ?', [$yearStart]);
         }
 
         return $query->get();

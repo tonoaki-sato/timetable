@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\DTOs\Staff\StaffQrDataDTO;
 use App\Enums\StaffAttribute;
+use App\Models\FestivalEdition;
 use App\Models\Staff;
 use App\Repositories\Contracts\StaffRepositoryInterface;
 use App\Support\StaffNameNormalizer;
@@ -146,11 +147,20 @@ class StaffService
      *     generatedAt: string
      * }
      */
-    public function getPdfViewData(?string $search = null, ?string $status = null, ?string $staffAttribute = null): array
-    {
+    public function getPdfViewData(
+        ?string $search = null,
+        ?string $status = null,
+        ?string $staffAttribute = null,
+        ?int $festivalEditionId = null,
+    ): array {
         $statusBool = $this->parseStatusFilter($status);
 
-        $staffs = $this->staffRepository->getFiltered($search, $statusBool, $staffAttribute);
+        $staffs = $this->staffRepository->getFiltered(
+            search: $search,
+            status: $statusBool,
+            staffAttribute: $staffAttribute,
+            festivalEditionId: $festivalEditionId,
+        );
 
         // 1ページあたり最大60名（30行×2段組）でページ分割し、各ページ内で左右列に均等バランス配置
         $maxRowsPerColumn = 30;
@@ -167,6 +177,12 @@ class StaffService
         });
 
         $filterDescriptions = [];
+        if ($festivalEditionId !== null) {
+            $edition = FestivalEdition::find($festivalEditionId);
+            if ($edition !== null) {
+                $filterDescriptions[] = "対象回次: {$edition->name} 配置スタッフ";
+            }
+        }
         if ($search !== null && $search !== '') {
             $filterDescriptions[] = "検索: 「{$search}」";
         }

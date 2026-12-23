@@ -84,10 +84,15 @@ class StaffController extends Controller
     {
         $this->authorize('viewAny', Staff::class);
 
+        $festivalEditionId = $request->filled('festival_edition_id') && is_numeric($request->input('festival_edition_id'))
+            ? (int) $request->input('festival_edition_id')
+            : null;
+
         return $this->downloadStaffListPdfAction->execute(
             search: $request->input('search'),
             status: $request->input('status'),
             staffAttribute: $request->input('staff_attribute'),
+            festivalEditionId: $festivalEditionId,
         );
     }
 

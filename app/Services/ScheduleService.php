@@ -213,6 +213,7 @@ class ScheduleService
         ?string $search = null,
         ?int $staffId = null,
         ?string $tab = 'upcoming',
+        ?int $year = null,
     ): array {
         $selectedCategories = $this->parseCategories($category);
 
@@ -221,7 +222,8 @@ class ScheduleService
             status: $status,
             search: $search,
             staffId: $staffId,
-            tab: $tab
+            tab: $tab,
+            year: $year,
         );
 
         $tabLabel = match ($tab) {
@@ -231,6 +233,10 @@ class ScheduleService
         };
 
         $subtitleParts = ["対象期間: {$tabLabel}"];
+
+        if ($year !== null) {
+            $subtitleParts[] = "対象年: {$year}年";
+        }
 
         if ($selectedCategories !== null) {
             $catLabels = [];

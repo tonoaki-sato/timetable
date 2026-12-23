@@ -19,11 +19,16 @@ class DownloadStaffListPdfAction
     /**
      * スタッフ一覧PDFダウンロードを実行
      */
-    public function execute(?string $search = null, ?string $status = null, ?string $staffAttribute = null): Response
-    {
-        $viewData = $this->buildViewData($search, $status, $staffAttribute);
+    public function execute(
+        ?string $search = null,
+        ?string $status = null,
+        ?string $staffAttribute = null,
+        ?int $festivalEditionId = null,
+    ): Response {
+        $viewData = $this->buildViewData($search, $status, $staffAttribute, $festivalEditionId);
 
-        $filename = 'staff_list_'.now()->format('Ymd_His').'.pdf';
+        $editionSegment = $festivalEditionId !== null ? "edition{$festivalEditionId}_" : '';
+        $filename = "staff_list_{$editionSegment}".now()->format('Ymd_His').'.pdf';
 
         return $this->pdfService->download(
             'pdf.staff_list',
@@ -38,8 +43,12 @@ class DownloadStaffListPdfAction
      *
      * @return array<string, mixed>
      */
-    public function buildViewData(?string $search = null, ?string $status = null, ?string $staffAttribute = null): array
-    {
-        return $this->staffService->getPdfViewData($search, $status, $staffAttribute);
+    public function buildViewData(
+        ?string $search = null,
+        ?string $status = null,
+        ?string $staffAttribute = null,
+        ?int $festivalEditionId = null,
+    ): array {
+        return $this->staffService->getPdfViewData($search, $status, $staffAttribute, $festivalEditionId);
     }
 }
