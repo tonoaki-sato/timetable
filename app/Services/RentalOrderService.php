@@ -62,7 +62,6 @@ class RentalOrderService
             'equipmentLines' => $equipmentLines,
             'expenseLines' => $expenseLines,
             'totals' => $totals,
-            'rentalEquipments' => $rentalEquipments,
             'availableEquipments' => $availableEquipments,
             'missingMasterCount' => $availableEquipments->count(),
             'priceDriftCount' => $priceDriftCount,

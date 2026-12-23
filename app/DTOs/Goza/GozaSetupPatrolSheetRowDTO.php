@@ -2,7 +2,6 @@
 
 namespace App\DTOs\Goza;
 
-use App\Enums\Goza\GozaAttendanceStatus;
 use App\Models\GozaApplication;
 
 readonly class GozaSetupPatrolSheetRowDTO
@@ -16,6 +15,5 @@ readonly class GozaSetupPatrolSheetRowDTO
         public array $boothCodes,
         public string $areaName,
         public bool $needsScreen,
-        public GozaAttendanceStatus $attendanceEnum,
     ) {}
 }

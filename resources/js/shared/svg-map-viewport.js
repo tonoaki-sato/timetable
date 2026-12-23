@@ -1,7 +1,7 @@
 export const CAD_FONT_FAMILY =
     "'BIZ UDPGothic', 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', 'Noto Sans JP', sans-serif";
 
-export function snapToDevicePixel(val) {
+function snapToDevicePixel(val) {
     const dpr = window.devicePixelRatio || 1;
     return Math.round(val * dpr) / dpr;
 }

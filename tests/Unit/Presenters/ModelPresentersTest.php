@@ -29,7 +29,6 @@ use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\User;
 use App\Models\Vendor;
-use App\Presenters\SectionPresenter;
 use App\Presenters\TimetablePresenter;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -67,7 +66,6 @@ class ModelPresentersTest extends TestCase
         $unit->staff()->attach($staffD->id, ['role' => '外部協力', 'display_order' => 40]);
 
         $loadedUnit = OrganizationUnit::with('staff')->findOrFail($unit->id);
-        $this->assertSame('佐藤 太郎, 鈴木 花子, 高橋 次郎, 田中 三郎', $loadedUnit->presenter()->staffNamesDisplay());
         $this->assertSame('佐藤 太郎（幹事）, 鈴木 花子（幹事会）, 高橋 次郎, 田中 三郎（外部）', $loadedUnit->presenter()->staffNamesWithAttributeDisplay());
         $this->assertSame('★佐藤 太郎, ☆鈴木 花子, 高橋 次郎, 田中 三郎', $loadedUnit->presenter()->staffNamesForPdfDisplay());
         $this->assertSame([
@@ -78,7 +76,6 @@ class ModelPresentersTest extends TestCase
         ], $loadedUnit->presenter()->pdfStaffItems());
 
         $assignmentLoadedUnit = OrganizationUnit::with('staffAssignments.staff')->findOrFail($unit->id);
-        $this->assertSame('佐藤 太郎, 鈴木 花子, 高橋 次郎, 田中 三郎', $assignmentLoadedUnit->presenter()->staffNamesDisplay());
         $this->assertSame('★佐藤 太郎, ☆鈴木 花子, 高橋 次郎, 田中 三郎', $assignmentLoadedUnit->presenter()->staffNamesForPdfDisplay());
         $this->assertSame([
             ['mark' => '★', 'name' => '佐藤 太郎', 'affiliation' => '実行委員長'],
@@ -250,12 +247,6 @@ class ModelPresentersTest extends TestCase
         ]);
         $this->assertSame('給水所', $facilityMaster->presenter()->displayName());
         $this->assertSame($facilityCategory->label(), $facilityMaster->presenter()->categoryLabel());
-
-        $vendor->load('boothFacilityMasters.area', 'boothFacilityMasters.vendor', 'boothFacilityMasters.siteMapPlacements');
-        $boothsList = $vendor->presenter()->boothsDetailList();
-        $this->assertCount(1, $boothsList);
-        $this->assertSame('B-01', $boothsList[0]['code']);
-        $this->assertSame('北川エリア', $boothsList[0]['area']);
     }
 
     public function test_timetable_section_task_and_section_request_presenters(): void
@@ -331,7 +322,6 @@ class ModelPresentersTest extends TestCase
         $this->assertSame(1, $sectionPayload['task_groups_count']);
         $this->assertCount(1, $sectionPayload['task_groups']);
         $this->assertSame('誘導グループ', $sectionPayload['task_groups'][0]['name']);
-        $this->assertStringContainsString('sky', SectionPresenter::timelineBadgeClassFor('sky'));
 
         $eSection->load(['festivalEdition', 'section.taskGroups', 'staffAssignments.staff']);
         $task->load(['taskGroup.section']);

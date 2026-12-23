@@ -74,11 +74,6 @@ class GozaRentalItem extends Model
         return $query->where('is_active', true);
     }
 
-    public function scopeRentalOnly(Builder $query): Builder
-    {
-        return $query->where('item_role', '!=', GozaRentalItemRole::Consumable->value);
-    }
-
     public function scopeConsumable(Builder $query): Builder
     {
         return $query->where('item_role', GozaRentalItemRole::Consumable->value);

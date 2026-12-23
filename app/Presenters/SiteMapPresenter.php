@@ -21,21 +21,6 @@ class SiteMapPresenter
         return $this->mapTypeEnum()->label();
     }
 
-    public function typeShortLabel(): string
-    {
-        return $this->mapTypeEnum()->shortLabel();
-    }
-
-    public function typeIcon(): string
-    {
-        return $this->mapTypeEnum()->icon();
-    }
-
-    public function typeBadgeClasses(): string
-    {
-        return $this->mapTypeEnum()->badgeClasses();
-    }
-
     public function editionLabel(): string
     {
         $edition = $this->siteMap->festivalEdition;
@@ -44,11 +29,6 @@ class SiteMapPresenter
         }
 
         return (string) ($edition->name ?: "{$edition->year}年");
-    }
-
-    public function baseMapLabel(): string
-    {
-        return (string) ($this->siteMap->siteBaseMap?->name ?? '未設定');
     }
 
     public function pdfFileName(): string

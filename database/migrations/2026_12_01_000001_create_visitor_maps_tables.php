@@ -22,7 +22,6 @@ return new class extends Migration
             $table->string('theme_style', 30)->default('shukuba_edo');
             $table->string('theme_bg_color', 20)->default('#F9F2E2');
             $table->string('base_map_source', 20)->default('builtin');
-            $table->string('builtin_map_key', 60)->nullable()->default('hodogaya_shukuba_v1');
             $table->string('custom_base_map_path', 255)->nullable();
             $table->string('custom_base_map_mime', 60)->nullable();
             $table->string('custom_south_base_map_path', 255)->nullable();

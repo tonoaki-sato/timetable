@@ -9,14 +9,6 @@ use Illuminate\Database\Eloquent\Collection;
 class FeatureSettingRepository implements FeatureSettingRepositoryInterface
 {
     /**
-     * 機能キーによる設定取得
-     */
-    public function findByKey(string $featureKey): ?FeatureSetting
-    {
-        return FeatureSetting::where('feature_key', $featureKey)->first();
-    }
-
-    /**
      * 機能キーによる設定取得（存在しない場合は初期作成）
      *
      * @param  array<string, mixed>  $defaultAttributes

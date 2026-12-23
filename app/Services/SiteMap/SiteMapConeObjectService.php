@@ -218,8 +218,6 @@ class SiteMapConeObjectService
                 'start_cone_id' => $startId,
                 'end_cone_id' => $endId,
                 'bar_style' => (string) ($data['bar_style'] ?? ConeBarStyle::YellowBlack->value),
-                'length_cm' => ConeMapBar::DEFAULT_LENGTH_CM,
-                'diameter_cm' => ConeMapBar::DEFAULT_DIAMETER_CM,
                 'group_key' => $data['group_key'] ?? ($startCone->group_key ?: $endCone->group_key),
                 'notes' => $data['notes'] ?? null,
             ]);
@@ -406,8 +404,6 @@ class SiteMapConeObjectService
                     'start_cone_id' => $chainCones[$i]->id,
                     'end_cone_id' => $chainCones[$i + 1]->id,
                     'bar_style' => $barStyle,
-                    'length_cm' => ConeMapBar::DEFAULT_LENGTH_CM,
-                    'diameter_cm' => ConeMapBar::DEFAULT_DIAMETER_CM,
                     'group_key' => $groupKey,
                 ]);
                 $createdBars[] = $this->repository->saveBar($bar);

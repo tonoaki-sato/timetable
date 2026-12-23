@@ -91,16 +91,6 @@ class SectionRepository implements SectionRepositoryInterface
     }
 
     #[Override]
-    public function findByNameOrCleanName(string $name, string $cleanName): ?Section
-    {
-        return Section::query()
-            ->where(function ($query) use ($name, $cleanName): void {
-                $query->where('name', $name)->orWhere('name', $cleanName);
-            })
-            ->first();
-    }
-
-    #[Override]
     public function getMaxDisplayOrder(): int
     {
         return (int) (Section::max('display_order') ?? 0);

@@ -1,6 +1,7 @@
 import { renderPreviewCallouts } from './site-map-editor/shared/callout-renderer.js';
 import { CAD_FONT_FAMILY, fitToScreen, loadSvgMap, updateTransform, zoomAround } from './shared/svg-map-viewport.js';
 import { requestJson } from './utils/api.js';
+import { escapeHtml } from './utils/html.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -8,12 +9,6 @@ function createSvgEl(tag, attrs = {}) {
     const el = document.createElementNS(SVG_NS, tag);
     Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, String(v)));
     return el;
-}
-
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text ?? '';
-    return div.innerHTML;
 }
 
 document.addEventListener('DOMContentLoaded', () => {

@@ -3,15 +3,12 @@
 namespace App\DTOs;
 
 use App\Enums\LocationCurrentStatus;
-use App\Models\LocationSchedule;
 
 class LocationStatusEvaluation
 {
     public function __construct(
         public LocationCurrentStatus $status,
         public string $detail,
-        public ?LocationSchedule $matchedSchedule = null,
-        public ?LocationSchedule $nextSchedule = null,
     ) {}
 
     public function label(): string

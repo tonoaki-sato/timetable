@@ -55,15 +55,6 @@ class SiteMapPlacementRepository implements SiteMapPlacementRepositoryInterface
     }
 
     #[Override]
-    public function findForSiteMapAndMaster(SiteMap $siteMap, int $masterId): ?SiteMapPlacement
-    {
-        return SiteMapPlacement::query()
-            ->where('site_map_id', $siteMap->id)
-            ->where('booth_facility_master_id', $masterId)
-            ->first();
-    }
-
-    #[Override]
     public function save(SiteMapPlacement $placement, bool $withRelations = true): SiteMapPlacement
     {
         $placement->save();

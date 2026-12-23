@@ -6,26 +6,12 @@ use App\Enums\StaffAttendanceStatus;
 use App\Models\FestivalEdition;
 use App\Models\StaffDayCheckin;
 use App\Repositories\Contracts\StaffDayCheckinRepositoryInterface;
-use Carbon\Carbon;
-use Illuminate\Database\Eloquent\Collection;
 
 class StaffDayCheckinService
 {
     public function __construct(
         protected StaffDayCheckinRepositoryInterface $checkinRepository,
     ) {}
-
-    /**
-     * 指定開催回次・対象日の全受付記録をスタッフIDキーで取得
-     *
-     * @return Collection<int, StaffDayCheckin>
-     */
-    public function getMapForEditionAndDate(FestivalEdition $edition, Carbon|string $targetDate): Collection
-    {
-        return $this->checkinRepository
-            ->getForEditionAndDate($edition, $targetDate)
-            ->keyBy('staff_id');
-    }
 
     /**
      * 当日スタッフ受付記録を作成または部分更新する

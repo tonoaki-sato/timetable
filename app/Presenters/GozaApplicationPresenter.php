@@ -2,7 +2,6 @@
 
 namespace App\Presenters;
 
-use App\Enums\Goza\GozaEvaluationGrade;
 use App\Models\GozaApplication;
 use App\Models\GozaApplicationEquipment;
 use App\Models\GozaApplicationLine;
@@ -52,15 +51,6 @@ class GozaApplicationPresenter
     public function latestVendorEvaluation(): ?VendorEvaluation
     {
         return $this->application->vendor?->evaluations->sortByDesc('id')->first();
-    }
-
-    public function hasWatchlistOrCaution(): bool
-    {
-        if ($this->application->vendor?->is_watchlisted) {
-            return true;
-        }
-
-        return $this->latestVendorEvaluation()?->grade === GozaEvaluationGrade::Caution->value;
     }
 
     /**

@@ -97,14 +97,6 @@ class EditionSectionStaff extends Model
     }
 
     /**
-     * 計画配置かどうか
-     */
-    public function isPlanned(): bool
-    {
-        return ! $this->is_day_of;
-    }
-
-    /**
      * 当日追加配置かどうか
      */
     public function isDayOf(): bool
@@ -205,14 +197,6 @@ class EditionSectionStaff extends Model
             $q->whereNull('target_date')
                 ->orWhereDate('target_date', $dateStr);
         });
-    }
-
-    /**
-     * 流動可のみ抽出するスコープ
-     */
-    public function scopeFlexible(Builder $query): Builder
-    {
-        return $query->where('is_fixed', false);
     }
 
     /**

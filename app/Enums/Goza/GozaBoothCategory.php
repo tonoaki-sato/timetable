@@ -26,15 +26,6 @@ enum GozaBoothCategory: string
         };
     }
 
-    public function externalWebLabel(): string
-    {
-        return match ($this) {
-            self::General => '一般店A（物販・展示）',
-            self::FoodPrepackaged => '食品販売店B（仕入品販売）',
-            self::FoodOnsiteCooking => '食品販売店C（現地加熱調理）',
-        };
-    }
-
     public function badgeClasses(): string
     {
         return match ($this) {
@@ -42,16 +33,6 @@ enum GozaBoothCategory: string
             self::FoodPrepackaged => 'bg-emerald-50 text-emerald-800 border-emerald-200',
             self::FoodOnsiteCooking => 'bg-red-50 text-red-800 border-red-200',
         };
-    }
-
-    public function requiresHygieneControl(): bool
-    {
-        return $this !== self::General;
-    }
-
-    public function requiresThreeSideScreen(): bool
-    {
-        return $this === self::FoodOnsiteCooking;
     }
 
     /**

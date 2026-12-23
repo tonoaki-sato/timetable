@@ -50,7 +50,6 @@ class EquipmentRentalController extends Controller
                 'equipmentLines' => collect(),
                 'expenseLines' => collect(),
                 'totals' => $this->rentalOrderService->calculateTotals(null),
-                'rentalEquipments' => collect(),
                 'availableEquipments' => collect(),
                 'missingMasterCount' => 0,
                 'priceDriftCount' => 0,

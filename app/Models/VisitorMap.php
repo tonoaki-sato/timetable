@@ -10,7 +10,6 @@ use App\Enums\VisitorMap\VisitorMapThemeStyle;
 use App\Presenters\VisitorMapPresenter;
 use Database\Factories\VisitorMapFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -26,7 +25,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'theme_style',
     'theme_bg_color',
     'base_map_source',
-    'builtin_map_key',
     'custom_base_map_path',
     'custom_base_map_mime',
     'custom_south_base_map_path',
@@ -97,15 +95,6 @@ class VisitorMap extends Model
     {
         return $this->hasMany(VisitorMapFacility::class, 'visitor_map_id')
             ->orderBy('id');
-    }
-
-    public function scopeForEdition(Builder $query, ?int $editionId): Builder
-    {
-        if ($editionId !== null) {
-            return $query->where('festival_edition_id', $editionId);
-        }
-
-        return $query;
     }
 
     /**

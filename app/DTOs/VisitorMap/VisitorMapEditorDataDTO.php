@@ -51,7 +51,6 @@ readonly class VisitorMapEditorDataDTO
                 'theme_style' => ($visitorMap->theme_style ?? VisitorMapThemeStyle::ShukubaEdo)->value,
                 'theme_bg_color' => $visitorMap->theme_bg_color ?: '#F9F2E2',
                 'base_map_source' => ($visitorMap->base_map_source ?? VisitorBaseMapSource::Builtin)->value,
-                'builtin_map_key' => $visitorMap->builtin_map_key,
                 'north_base_map_url' => $presenter->northBaseMapUrl(),
                 'south_base_map_url' => $presenter->southBaseMapUrl(),
                 'north_emblem_url' => $presenter->northEmblemUrl(),

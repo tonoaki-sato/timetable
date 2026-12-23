@@ -71,22 +71,6 @@ enum SectionType: string
     }
 
     /**
-     * 共通タスク一括登録モーダルで初期選択状態（ON）にするか
-     */
-    public function defaultSelectedForCommonTasks(): bool
-    {
-        return $this === self::FullDay;
-    }
-
-    /**
-     * 他班の親班（統括班）になれる稼働区分か
-     */
-    public function canBeParent(): bool
-    {
-        return $this === self::FullDay;
-    }
-
-    /**
      * 選択肢配列（value => label）を取得
      *
      * @return array<string, string>

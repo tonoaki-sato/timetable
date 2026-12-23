@@ -8,11 +8,6 @@ use Illuminate\Database\Eloquent\Collection;
 interface FeatureSettingRepositoryInterface
 {
     /**
-     * 機能キーによる設定取得
-     */
-    public function findByKey(string $featureKey): ?FeatureSetting;
-
-    /**
      * 機能キーによる設定取得（存在しない場合は初期作成）
      *
      * @param  array<string, mixed>  $defaultAttributes

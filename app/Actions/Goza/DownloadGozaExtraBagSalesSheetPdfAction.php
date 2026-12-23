@@ -37,7 +37,7 @@ class DownloadGozaExtraBagSalesSheetPdfAction
      */
     public function buildViewData(FestivalEdition $edition): array
     {
-        $data = $this->checkinService->getExtraBagSalesSheetData($edition);
+        $data = $this->checkinService->getExtraBagSalesSheetData();
 
         return [
             'edition' => $edition,

@@ -69,7 +69,6 @@ class VisitorMapService
                 'theme_style' => $data['theme_style'] ?? VisitorMapThemeStyle::ShukubaEdo->value,
                 'theme_bg_color' => $data['theme_bg_color'] ?? '#F9F2E2',
                 'base_map_source' => $data['base_map_source'] ?? VisitorBaseMapSource::Builtin->value,
-                'builtin_map_key' => 'hodogaya_shukuba_v1',
                 'canvas_viewbox' => '0 0 960 330',
                 'show_legend' => array_key_exists('show_legend', $data) ? (bool) $data['show_legend'] : true,
                 'footer_note' => $data['footer_note'] ?? null,
@@ -183,7 +182,6 @@ class VisitorMapService
             }
 
             if ($payload['base_map_source'] === VisitorBaseMapSource::Builtin->value) {
-                $payload['builtin_map_key'] = 'hodogaya_shukuba_v1';
                 $payload['canvas_viewbox'] = '0 0 960 330';
             }
 

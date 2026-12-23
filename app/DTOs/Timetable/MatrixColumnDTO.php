@@ -12,7 +12,6 @@ readonly class MatrixColumnDTO
 {
     /**
      * @param  list<int>  $sourceSectionIds
-     * @param  list<Section>  $mergedSections
      */
     public function __construct(
         public string $key,
@@ -31,7 +30,6 @@ readonly class MatrixColumnDTO
         public string $pdfLeadSuffix,
         public Section $primarySection,
         public array $sourceSectionIds,
-        public array $mergedSections,
         public ?int $groupParentSectionId = null,
     ) {}
 

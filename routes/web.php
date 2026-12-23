@@ -159,7 +159,6 @@ Route::middleware('auth')->group(function () {
     Route::patch('section-requests/{sectionRequest}/status', [SectionRequestController::class, 'updateStatus'])->name('section-requests.update-status');
 
     // タスクグループ＆作業タスクリソースルート（運行日非依存・日時ベース管理）
-    Route::post('task-groups/reorder', [TaskGroupController::class, 'reorder'])->name('task-groups.reorder');
     Route::patch('task-groups/{taskGroup}/assign-section', [TaskGroupController::class, 'assignSection'])->name('task-groups.assign-section');
     Route::resource('task-groups', TaskGroupController::class)->only(['store', 'update', 'destroy']);
 

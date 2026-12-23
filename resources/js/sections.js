@@ -1,3 +1,5 @@
+import { escapeHtml } from './utils/html.js';
+
 /**
  * 担当班マスター管理画面スクリプト (CSP完全準拠・バニラJS)
  */
@@ -50,16 +52,6 @@ function initSectionTypeFilters() {
             applyFilter(btn.dataset.filterSectionType || 'all');
         });
     });
-}
-
-function escapeHtml(str) {
-    if (str === null || str === undefined) return '';
-    return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
 }
 
 function openModal(modal) {

@@ -57,11 +57,6 @@ interface SectionRepositoryInterface
     public function findById(int $id): ?Section;
 
     /**
-     * 名称（または「班」を除いた名称）から担当班マスターを取得
-     */
-    public function findByNameOrCleanName(string $name, string $cleanName): ?Section;
-
-    /**
      * 最大表示順を取得
      */
     public function getMaxDisplayOrder(): int;

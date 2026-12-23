@@ -13,14 +13,6 @@ class OrganizationUnitPresenter
     ) {}
 
     /**
-     * 担当スタッフ名のカンマ区切り文字列（一覧・組織図表示用）
-     */
-    public function staffNamesDisplay(): string
-    {
-        return $this->resolveStaffCollection()->pluck('name')->implode(', ');
-    }
-
-    /**
      * 担当スタッフ名のテキスト属性付き表示（一般は括弧省略、幹事・幹事会・外部は括弧表示）
      */
     public function staffNamesWithAttributeDisplay(): string

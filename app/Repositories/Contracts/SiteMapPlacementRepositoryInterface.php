@@ -29,11 +29,6 @@ interface SiteMapPlacementRepositoryInterface
     public function findForSiteMap(SiteMap $siteMap, int $placementId): ?SiteMapPlacement;
 
     /**
-     * 図面・ブース設備マスターの配置を取得
-     */
-    public function findForSiteMapAndMaster(SiteMap $siteMap, int $masterId): ?SiteMapPlacement;
-
-    /**
      * 配置オブジェクトを保存
      */
     public function save(SiteMapPlacement $placement, bool $withRelations = true): SiteMapPlacement;

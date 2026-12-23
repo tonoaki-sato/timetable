@@ -39,16 +39,6 @@ class GozaCheckinService
     }
 
     /**
-     * 対象開催回次・開催日のござ市区分ブースマスターを vendor_id キーで解決（白地図配置コード付き）
-     *
-     * @return Collection<int, Collection<int, BoothFacilityMaster>>
-     */
-    public function resolveBoothMastersByVendorForDay(int $editionId, ?int $dayNumber): Collection
-    {
-        return $this->checkinRepository->getBoothMastersByVendorForDay($editionId, $dayNumber);
-    }
-
-    /**
      * 開催回次の1日目・2日目ラベルおよび開催期間文字列を解決（運行日程未登録でも動作）
      *
      * @return array{1: string, 2: string}
@@ -162,15 +152,10 @@ class GozaCheckinService
             /** @var GozaDayItemSale $sale */
             $appId = $sale->goza_application_id !== null ? (int) $sale->goza_application_id : null;
             $saleDay = (int) ($sale->sale_day === 2 ? 2 : 1);
-            $vendorLabel = $appId !== null
-                ? (($sale->application?->vendor?->name ?? '(名称未設定)').'（'.($sale->application?->application_code ?? '').'）')
-                : '店舗未指定（日計まとめ）';
-
             $dto = new GozaDayItemSaleRowDTO(
                 id: (int) $sale->id,
                 saleDay: $saleDay,
                 gozaApplicationId: $appId,
-                vendorLabel: $vendorLabel,
                 gozaRentalItemId: (int) $sale->goza_rental_item_id,
                 itemName: (string) ($sale->rentalItem?->name ?? '当日販売品'),
                 unitLabel: (string) ($sale->rentalItem?->unit_label ?? '点'),
@@ -614,15 +599,12 @@ class GozaCheckinService
                     || $app->lines->contains('booth_category', GozaBoothCategory::FoodOnsiteCooking->value)
                     || $primary?->categoryEnum() === BoothFacilityCategory::GozaOutdoorCooking;
 
-                $attendanceEnum = $dayNumber === 2 ? $row->day2AttendanceEnum : $row->day1AttendanceEnum;
-
                 $rows[] = new GozaSetupPatrolSheetRowDTO(
                     application: $app,
                     primaryCode: $primaryCode,
                     boothCodes: $boothCodes,
                     areaName: (string) ($primary?->area?->name ?? '通り'),
                     needsScreen: $needsScreen,
-                    attendanceEnum: $attendanceEnum,
                 );
             }
 
@@ -652,7 +634,7 @@ class GozaCheckinService
      *   blank_row_count: int
      * }
      */
-    public function getExtraBagSalesSheetData(FestivalEdition $edition): array
+    public function getExtraBagSalesSheetData(): array
     {
         return [
             'consumable_items' => $this->checkinRepository->getActiveConsumableItems(),

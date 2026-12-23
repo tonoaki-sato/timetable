@@ -398,7 +398,6 @@
     @can('create', \App\Models\TaskGroup::class)
         <x-tasks.group-form-modal :active-sections="$activeSections"
                                   :color-options="$colorOptions"
-                                  :color-palette-map="$colorPaletteMap"
                                   :emoji-presets="$emojiPresets" />
     @endcan
     @can('update', \App\Models\TaskGroup::class)

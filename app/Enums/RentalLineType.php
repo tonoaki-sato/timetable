@@ -40,11 +40,6 @@ enum RentalLineType: string
         return $this === self::Equipment;
     }
 
-    public function isDiscount(): bool
-    {
-        return $this === self::Discount;
-    }
-
     /**
      * @return array<int, string>
      */

@@ -57,17 +57,6 @@ enum StaffAvailabilityStatus: string
     }
 
     /**
-     * 応援派遣候補として選択可能か判定
-     */
-    public function isDispatchCandidate(): bool
-    {
-        return match ($this) {
-            self::HqStandby, self::Available => true,
-            default => false,
-        };
-    }
-
-    /**
      * 選択肢配列（value => label）を取得
      *
      * @return array<string, string>

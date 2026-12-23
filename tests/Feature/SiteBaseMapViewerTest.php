@@ -6,7 +6,6 @@ use App\Models\FestivalEdition;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
 use App\Models\User;
-use App\Repositories\Contracts\SiteBaseMapRepositoryInterface;
 use App\Services\SiteBaseMap\SvgBaseMapSanitizer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -100,27 +99,6 @@ class SiteBaseMapViewerTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/onload\s*=/i', $content);
         // 通常のインラインスクリプトブロック（<script>...</script>でsrcを持たないもの）がないことを確認
         $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*src=)[^>]*>/i', $content);
-    }
-
-    /**
-     * 白地図未登録の場合はデフォルト白地図が1件だけ作成され、複数の図面で共有される
-     */
-    public function test_default_base_map_is_created_once_and_shared_across_site_maps(): void
-    {
-        $this->assertDatabaseCount('site_base_maps', 0);
-
-        $repo = app(SiteBaseMapRepositoryInterface::class);
-        $defaultA = $repo->getOrCreateDefault();
-        $defaultB = $repo->getOrCreateDefault();
-
-        $this->assertDatabaseCount('site_base_maps', 1);
-        $this->assertSame($defaultA->id, $defaultB->id);
-
-        $this->assertDatabaseHas('site_base_maps', [
-            'name' => '保土ヶ谷宿場まつり 平面図 1/400 A3',
-            'is_default' => true,
-            'is_active' => true,
-        ]);
     }
 
     /**

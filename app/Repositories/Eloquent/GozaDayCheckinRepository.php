@@ -77,19 +77,6 @@ class GozaDayCheckinRepository implements GozaDayCheckinRepositoryInterface
     }
 
     #[Override]
-    public function getAllGozaVendorIdsInEdition(int $editionId): array
-    {
-        return BoothFacilityMaster::query()
-            ->where('festival_edition_id', $editionId)
-            ->whereIn('category', BoothFacilityCategory::gozaValues())
-            ->whereNotNull('vendor_id')
-            ->distinct()
-            ->pluck('vendor_id')
-            ->map(static fn (mixed $id): int => (int) $id)
-            ->all();
-    }
-
-    #[Override]
     public function getActiveConsumableItems(): Collection
     {
         return GozaRentalItem::query()

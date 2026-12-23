@@ -18,27 +18,6 @@ class OrganizationUnitRepository implements OrganizationUnitRepositoryInterface
     }
 
     /**
-     * スタッフリレーション付きでIDによる組織ユニットの取得
-     */
-    public function findWithStaff(int $id): ?OrganizationUnit
-    {
-        return OrganizationUnit::with(['staff', 'parent', 'children'])->find($id);
-    }
-
-    /**
-     * 全組織ユニットを担当スタッフ込み・表示順昇順で取得
-     *
-     * @return Collection<int, OrganizationUnit>
-     */
-    public function getAllOrderedWithStaff(): Collection
-    {
-        return OrganizationUnit::with(['staff', 'parent'])
-            ->orderBy('display_order')
-            ->orderBy('id')
-            ->get();
-    }
-
-    /**
      * 最上位（ルート）組織ユニットを深さ無制限の子孫組織および担当スタッフ込みで取得
      *
      * @return Collection<int, OrganizationUnit>
@@ -122,22 +101,6 @@ class OrganizationUnitRepository implements OrganizationUnitRepositoryInterface
                 'display_order' => DB::raw($caseSql),
             ]);
         });
-    }
-
-    /**
-     * 親組織候補一覧を取得（自身のIDを除外可能）
-     *
-     * @return Collection<int, OrganizationUnit>
-     */
-    public function getParentOptions(?int $excludeId = null): Collection
-    {
-        $query = OrganizationUnit::query()->orderBy('display_order')->orderBy('id');
-
-        if ($excludeId) {
-            $query->where('id', '!=', $excludeId);
-        }
-
-        return $query->get(['id', 'name', 'parent_id']);
     }
 
     /**

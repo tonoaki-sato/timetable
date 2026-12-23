@@ -60,7 +60,6 @@ class Phase2And3ArchitectureTest extends TestCase
     {
         $expectedIndexes = [
             'users' => [['role', 'is_active']],
-            'jobs' => [['queue', 'reserved_at', 'available_at']],
             'staff' => [['is_active', 'kana', 'name']],
             'timetables' => [['target_date', 'start_time']],
             'task_groups' => [

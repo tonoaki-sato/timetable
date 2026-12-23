@@ -5,11 +5,9 @@ namespace App\Services;
 use App\DTOs\StaffAvailability\DispatchCandidateDTO;
 use App\DTOs\StaffAvailability\StaffBusyIntervalDTO;
 use App\DTOs\StaffAvailability\StaffConflictDTO;
-use App\DTOs\StaffAvailability\StaffFreeIntervalDTO;
 use App\DTOs\StaffAvailability\StaffTimelineRowDTO;
 use App\Enums\StaffAttendanceStatus;
 use App\Enums\StaffAvailabilityStatus;
-use App\Enums\TaskType;
 use App\Models\EditionSection;
 use App\Models\EditionSectionStaff;
 use App\Models\FestivalEdition;
@@ -136,7 +134,6 @@ class StaffAvailabilityService
             $isLeader = false;
             $isHeadquarters = false;
             $isFixed = false;
-            $hasDayOfAssignment = false;
             $affiliations = [];
 
             foreach ($sectionAssignments as $la) {
@@ -152,9 +149,6 @@ class StaffAvailabilityService
                 }
                 if (! $el->isHeadquarters() && $la->isFixed()) {
                     $isFixed = true;
-                }
-                if ($la->isDayOf()) {
-                    $hasDayOfAssignment = true;
                 }
                 $affiliations[] = [
                     'section_id' => (int) $el->section_id,
@@ -180,13 +174,6 @@ class StaffAvailabilityService
             $conflicts = $this->detectConflicts($busyIntervals);
             $conflictCount += count($conflicts);
 
-            $freeIntervals = $this->buildFreeIntervals(
-                $busyIntervals,
-                $windowStartMinutes,
-                $windowEndMinutes,
-                $windowDuration
-            );
-
             $totalBusyMinutes = $this->calculateMergedDuration($busyIntervals);
             $totalFreeMinutes = max(0, $windowDuration - $totalBusyMinutes);
 
@@ -205,14 +192,11 @@ class StaffAvailabilityService
 
             $row = new StaffTimelineRowDTO(
                 staff: $staff,
-                sectionAssignments: $sectionAssignments,
                 affiliations: $affiliations,
                 isLeader: $isLeader,
                 isHeadquarters: $isHeadquarters,
                 isFixed: $isFixed,
-                hasDayOfAssignment: $hasDayOfAssignment,
                 busyIntervals: $busyIntervals,
-                freeIntervals: $freeIntervals,
                 conflicts: $conflicts,
                 activeDispatch: $activeDispatch,
                 currentStatus: $currentStatus,
@@ -435,7 +419,6 @@ class StaffAvailabilityService
                 $widthPct = round((($clampedEnd - $clampedStart) / $windowDuration) * 100, 2);
 
                 $intervals[] = new StaffBusyIntervalDTO(
-                    taskId: (int) $task->id,
                     taskGroupId: (int) $task->task_group_id,
                     taskGroupName: $task->taskGroup?->name ?? $editionSection->name,
                     taskGroupIcon: $task->taskGroup?->presenter()->iconLabel() ?? $editionSection->presenter()->iconLabel(),
@@ -488,69 +471,14 @@ class StaffAvailabilityService
                     continue;
                 }
 
-                $typeA = TaskType::tryFrom($a->taskType) ?? TaskType::Spot;
-                $typeB = TaskType::tryFrom($b->taskType) ?? TaskType::Spot;
-                $sameType = ! $typeA->allowsOverlapWith($typeB);
-
                 $conflicts[] = new StaffConflictDTO(
-                    taskTitleA: $a->taskTitle,
-                    taskGroupNameA: $a->taskGroupName,
-                    taskTitleB: $b->taskTitle,
-                    taskGroupNameB: $b->taskGroupName,
                     overlapStartHi: $this->minutesToHi($overlapStart),
                     overlapEndHi: $this->minutesToHi($overlapEnd),
-                    isSameTypeConflict: $sameType,
                 );
             }
         }
 
         return $conflicts;
-    }
-
-    /**
-     * @param  array<int, StaffBusyIntervalDTO>  $busyIntervals
-     * @return array<int, StaffFreeIntervalDTO>
-     */
-    protected function buildFreeIntervals(
-        array $busyIntervals,
-        int $windowStartMinutes,
-        int $windowEndMinutes,
-        int $windowDuration,
-    ): array {
-        $merged = $this->mergeRanges($busyIntervals, $windowStartMinutes, $windowEndMinutes);
-        $free = [];
-        $cursor = $windowStartMinutes;
-
-        foreach ($merged as [$start, $end]) {
-            if ($start > $cursor) {
-                $duration = $start - $cursor;
-                $free[] = new StaffFreeIntervalDTO(
-                    startHi: $this->minutesToHi($cursor),
-                    endHi: $this->minutesToHi($start),
-                    startMinutes: $cursor,
-                    endMinutes: $start,
-                    durationMinutes: $duration,
-                    startPct: round((($cursor - $windowStartMinutes) / $windowDuration) * 100, 2),
-                    widthPct: round(($duration / $windowDuration) * 100, 2),
-                );
-            }
-            $cursor = max($cursor, $end);
-        }
-
-        if ($cursor < $windowEndMinutes) {
-            $duration = $windowEndMinutes - $cursor;
-            $free[] = new StaffFreeIntervalDTO(
-                startHi: $this->minutesToHi($cursor),
-                endHi: $this->minutesToHi($windowEndMinutes),
-                startMinutes: $cursor,
-                endMinutes: $windowEndMinutes,
-                durationMinutes: $duration,
-                startPct: round((($cursor - $windowStartMinutes) / $windowDuration) * 100, 2),
-                widthPct: round(($duration / $windowDuration) * 100, 2),
-            );
-        }
-
-        return $free;
     }
 
     /**

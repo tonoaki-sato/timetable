@@ -1,7 +1,7 @@
 import { fitToScreen, getSvgCoords, updateTransform, zoomAround } from '../../shared/svg-map-viewport.js';
 import { requestJsonResult } from '../../utils/api.js';
 
-export function parsePayloadDataset(appEl) {
+function parsePayloadDataset(appEl) {
     if (!appEl || !appEl.dataset.payload) return {};
     try {
         return JSON.parse(appEl.dataset.payload);
@@ -163,7 +163,7 @@ export function updateExportPdfHref(ctx, params = {}) {
     btnExportPdf.href = qs ? `${base}?${qs}` : base;
 }
 
-export const PAN_DRAG_THRESHOLD_PX = 3;
+const PAN_DRAG_THRESHOLD_PX = 3;
 
 export function isInteractiveControlTarget(target) {
     return Boolean(target?.closest?.('input, textarea, select, button'));

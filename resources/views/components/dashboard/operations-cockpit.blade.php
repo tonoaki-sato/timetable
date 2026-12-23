@@ -1,6 +1,5 @@
 @props([
     'operations',
-    'overview',
     'workspaceContext' => null,
 ])
 

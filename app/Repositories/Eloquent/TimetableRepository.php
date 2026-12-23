@@ -130,12 +130,6 @@ class TimetableRepository implements TimetableRepositoryInterface
     }
 
     #[Override]
-    public function findByDate(string $date): ?Timetable
-    {
-        return Timetable::where('target_date', $date)->first();
-    }
-
-    #[Override]
     public function create(array $attributes): Timetable
     {
         return Timetable::create($attributes);

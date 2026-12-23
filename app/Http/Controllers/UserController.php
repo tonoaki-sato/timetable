@@ -78,7 +78,7 @@ class UserController extends Controller
     /**
      * ユーザー削除処理（admin専用）
      */
-    public function destroy(Request $request, User $user): RedirectResponse
+    public function destroy(User $user): RedirectResponse
     {
         $this->authorize('delete', $user);
 

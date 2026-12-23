@@ -8,7 +8,6 @@ readonly class GozaDayItemSaleRowDTO
         public int $id,
         public int $saleDay,
         public ?int $gozaApplicationId,
-        public string $vendorLabel,
         public int $gozaRentalItemId,
         public string $itemName,
         public string $unitLabel,

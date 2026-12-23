@@ -32,7 +32,6 @@ class CloneVisitorMapAction
                 'theme_style' => $loaded->theme_style?->value ?? 'shukuba_edo',
                 'theme_bg_color' => $loaded->theme_bg_color ?: '#F9F2E2',
                 'base_map_source' => $loaded->base_map_source?->value ?? 'builtin',
-                'builtin_map_key' => $loaded->builtin_map_key,
                 'custom_base_map_path' => $loaded->custom_base_map_path,
                 'custom_base_map_mime' => $loaded->custom_base_map_mime,
                 'custom_south_base_map_path' => $loaded->custom_south_base_map_path,

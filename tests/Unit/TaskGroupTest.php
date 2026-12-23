@@ -19,7 +19,6 @@ class TaskGroupTest extends TestCase
         ]);
 
         $this->assertTrue($group->isUnassigned());
-        $this->assertFalse($group->isAssignedToSection());
         $this->assertNull($group->section);
         $this->assertSame('担当班未設定', $group->presenter()->sectionLabel());
     }

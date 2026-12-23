@@ -37,34 +37,6 @@ class SiteBaseMapRepository implements SiteBaseMapRepositoryInterface
     }
 
     #[Override]
-    public function getOrCreateDefault(): SiteBaseMap
-    {
-        $siteBaseMap = SiteBaseMap::query()
-            ->where('is_active', true)
-            ->orderByDesc('is_default')
-            ->orderBy('id')
-            ->first();
-
-        if (! $siteBaseMap) {
-            $siteBaseMap = SiteBaseMap::create([
-                'name' => '保土ヶ谷宿場まつり 平面図 1/400 A3',
-                'cad_version' => '260927',
-                'paper_size' => 'A3',
-                'scale_ratio' => 7.0866,
-                'width_meters' => 118.80,
-                'height_meters' => 168.00,
-                'svg_path' => 'maps/shopping_street_base_map_260813.svg',
-                'pdf_path' => 'maps/shopping_street_base_map_260813.pdf',
-                'viewbox' => '0 0 842 1191',
-                'is_default' => true,
-                'is_active' => true,
-            ]);
-        }
-
-        return $siteBaseMap;
-    }
-
-    #[Override]
     public function create(array $data): SiteBaseMap
     {
         return SiteBaseMap::create($data);

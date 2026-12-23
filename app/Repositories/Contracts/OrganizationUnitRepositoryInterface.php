@@ -13,18 +13,6 @@ interface OrganizationUnitRepositoryInterface
     public function findById(int $id): ?OrganizationUnit;
 
     /**
-     * スタッフリレーション付きでIDによる組織ユニットの取得
-     */
-    public function findWithStaff(int $id): ?OrganizationUnit;
-
-    /**
-     * 全組織ユニットを担当スタッフ込み・表示順昇順で取得
-     *
-     * @return Collection<int, OrganizationUnit>
-     */
-    public function getAllOrderedWithStaff(): Collection;
-
-    /**
      * 最上位（ルート）組織ユニットを子組織および担当スタッフ込みで取得
      *
      * @return Collection<int, OrganizationUnit>
@@ -56,13 +44,6 @@ interface OrganizationUnitRepositoryInterface
      * @param  array<int, int>  $orderedIds
      */
     public function updateDisplayOrders(array $orderedIds): void;
-
-    /**
-     * 親組織候補一覧を取得（自身のIDおよびその子孫を除外可能）
-     *
-     * @return Collection<int, OrganizationUnit>
-     */
-    public function getParentOptions(?int $excludeId = null): Collection;
 
     /**
      * 組織ユニットの担当スタッフをDnD並び順を保持して同期

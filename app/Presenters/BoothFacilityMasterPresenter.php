@@ -86,14 +86,6 @@ class BoothFacilityMasterPresenter
     }
 
     /**
-     * 形態バッジのCSSクラスを取得
-     */
-    public function boothTypeBadgeClasses(): string
-    {
-        return $this->master->boothTypeEnum()?->badgeClasses() ?? 'bg-slate-100 text-slate-600 border-slate-200';
-    }
-
-    /**
      * 資機材一覧の画面表示用サマリー（直接登録資機材）を取得
      *
      * @return list<array{

@@ -2,7 +2,6 @@
 
 namespace App\Presenters;
 
-use App\Enums\VisitorMap\VisitorMapSection;
 use App\Models\VisitorMapSpot;
 
 class VisitorMapSpotPresenter
@@ -16,11 +15,6 @@ class VisitorMapSpotPresenter
         $label = trim((string) $this->spot->label_text);
 
         return $label !== '' ? $label : (string) $this->spot->name;
-    }
-
-    public function sectionShortLabel(): string
-    {
-        return ($this->spot->map_section ?? VisitorMapSection::North)->shortLabel();
     }
 
     public function cardDescription(): string

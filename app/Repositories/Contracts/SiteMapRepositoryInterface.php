@@ -5,7 +5,6 @@ namespace App\Repositories\Contracts;
 use App\DTOs\SiteMap\SiteMapFilterDTO;
 use App\Enums\SiteMapType;
 use App\Models\FestivalEdition;
-use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -53,9 +52,4 @@ interface SiteMapRepositoryInterface
      * @return Collection<int, SiteMap>
      */
     public function getForEditionAndType(FestivalEdition $edition, SiteMapType $type): Collection;
-
-    /**
-     * 指定ベース白地図を使用している統合図面件数を取得
-     */
-    public function countUsingBaseMap(SiteBaseMap $siteBaseMap): int;
 }

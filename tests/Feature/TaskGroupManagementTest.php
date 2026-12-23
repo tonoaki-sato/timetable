@@ -58,15 +58,6 @@ class TaskGroupManagementTest extends TestCase
             'name' => 'ちょうちん運営',
             'color' => 'orange',
         ]);
-
-        $this->actingAs($this->admin)
-            ->postJson(route('task-groups.reorder'), [
-                'task_group_ids' => [$groupB->id, $groupA->id],
-            ])
-            ->assertOk()
-            ->assertJson(['success' => true]);
-
-        $this->assertLessThan($groupA->fresh()->display_order, $groupB->fresh()->display_order);
     }
 
     public function test_delete_group_blocks_when_tasks_exist_and_supports_migrate_or_cascade(): void

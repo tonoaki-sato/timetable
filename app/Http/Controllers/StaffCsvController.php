@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Actions\Staff\ExportStaffCsvAction;
 use App\Models\Staff;
-use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StaffCsvController extends Controller
@@ -16,7 +15,7 @@ class StaffCsvController extends Controller
     /**
      * スタッフ名簿のCSVエクスポート（UTF-8 with BOM）
      */
-    public function export(Request $request): StreamedResponse
+    public function export(): StreamedResponse
     {
         $this->authorize('viewAny', Staff::class);
 

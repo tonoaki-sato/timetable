@@ -5,7 +5,6 @@ namespace App\Repositories\Eloquent;
 use App\DTOs\SiteMap\SiteMapFilterDTO;
 use App\Enums\SiteMapType;
 use App\Models\FestivalEdition;
-use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
 use App\Repositories\Contracts\SiteMapRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection;
@@ -89,13 +88,5 @@ class SiteMapRepository implements SiteMapRepositoryInterface
             ->where('map_type', $type->value)
             ->orderBy('id')
             ->get();
-    }
-
-    #[Override]
-    public function countUsingBaseMap(SiteBaseMap $siteBaseMap): int
-    {
-        return SiteMap::query()
-            ->where('site_base_map_id', $siteBaseMap->id)
-            ->count();
     }
 }

@@ -69,14 +69,6 @@ class Task extends Model
     }
 
     /**
-     * 親タスクグループ経由で解決された担当班マスターを取得
-     */
-    public function resolvedSection(): ?Section
-    {
-        return $this->taskGroup?->section;
-    }
-
-    /**
      * タスク種別 Enum（定常 / スポット）
      */
     public function getTaskTypeEnumAttribute(): TaskType

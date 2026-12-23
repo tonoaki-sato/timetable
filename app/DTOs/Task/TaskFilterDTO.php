@@ -16,11 +16,6 @@ readonly class TaskFilterDTO
         public ?string $keyword = null,
     ) {}
 
-    public function hasDateRange(): bool
-    {
-        return $this->dateFrom !== null || $this->dateTo !== null;
-    }
-
     public function isDefaultDatePreset(): bool
     {
         return $this->dateFrom !== null

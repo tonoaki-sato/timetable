@@ -1,4 +1,4 @@
-import { escapeHtml } from './normalizer.js';
+import { escapeHtml } from '../utils/html.js';
 import { openModal, parseRowPayload } from './modal-utils.js';
 
 /**

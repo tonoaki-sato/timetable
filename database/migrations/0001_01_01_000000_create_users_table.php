@@ -15,7 +15,6 @@ return new class extends Migration
             $table->id();
             $table->string('name');
             $table->string('email')->unique();
-            $table->dateTime('email_verified_at')->nullable();
             $table->string('password');
             $table->string('role', 20)->default('operator'); // admin: 管理者 / operator: 本部オペレーター
             $table->boolean('is_active')->default(true);     // アカウント有効フラグ
@@ -27,12 +26,6 @@ return new class extends Migration
             $table->dateTime('updated_at')->nullable();
 
             $table->index(['role', 'is_active']);
-        });
-
-        Schema::create('password_reset_tokens', function (Blueprint $table) {
-            $table->string('email')->primary();
-            $table->string('token');
-            $table->dateTime('created_at')->nullable();
         });
 
         Schema::create('sessions', function (Blueprint $table) {
@@ -51,7 +44,6 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('users');
-        Schema::dropIfExists('password_reset_tokens');
         Schema::dropIfExists('sessions');
     }
 };

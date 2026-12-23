@@ -68,14 +68,6 @@ class ConeMapRepository implements ConeMapRepositoryInterface
     }
 
     #[Override]
-    public function findBarById(SiteMap $siteMap, int $id): ?ConeMapBar
-    {
-        return ConeMapBar::query()
-            ->where('site_map_id', $siteMap->id)
-            ->find($id);
-    }
-
-    #[Override]
     public function getBarsForCone(ConeMapCone $cone): Collection
     {
         return ConeMapBar::query()

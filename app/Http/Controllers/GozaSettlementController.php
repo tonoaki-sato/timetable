@@ -41,7 +41,6 @@ class GozaSettlementController extends Controller
         $data = $this->settlementService->getSettlementData($selectedEdition);
 
         return view('goza.settlement.index', [
-            'editions' => $editions,
             'selectedEdition' => $selectedEdition,
             'rows' => $data['rows'],
             'unassignedItemSales' => $data['unassigned_item_sales'],

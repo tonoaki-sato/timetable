@@ -139,15 +139,6 @@ class TaskPresenter
     }
 
     /**
-     * タスクグループバッジCSSクラスを取得
-     */
-    public function groupBadgeClass(): string
-    {
-        return $this->task->taskGroup?->presenter()->colorClasses()['badge']
-            ?? 'bg-slate-100 text-slate-800 border-slate-200';
-    }
-
-    /**
      * 担当班名の表示用ラベル（未割当時は '担当班未設定'）を取得
      */
     public function sectionNameLabel(): string
@@ -173,23 +164,6 @@ class TaskPresenter
         }
 
         return $this->task->required_people_count.'名'.($this->task->is_at_least ? '以上' : '');
-    }
-
-    /**
-     * 目安人数（必要人員数）の詳細表示用ラベルを取得（未設定時は "未設定"）
-     */
-    public function requiredPeopleDisplayLabel(): string
-    {
-        return $this->requiredPeopleLabel() ?? '未設定';
-    }
-
-    /**
-     * 担当班バッジのCSSクラスを取得
-     */
-    public function sectionBadgeClass(): string
-    {
-        return $this->task->taskGroup?->presenter()->sectionBadgeClasses()
-            ?? 'bg-amber-50 text-amber-800 border-amber-300 border-dashed';
     }
 
     /**

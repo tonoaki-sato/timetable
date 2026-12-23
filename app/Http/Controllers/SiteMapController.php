@@ -103,7 +103,6 @@ class SiteMapController extends Controller
         $context = $this->siteMapService->getEditorContext($siteMap);
 
         return view('site_maps.editor', [
-            'context' => $context,
             'siteMap' => $context->siteMap,
             'siteBaseMap' => $context->siteBaseMap,
             'mapType' => $context->mapType,

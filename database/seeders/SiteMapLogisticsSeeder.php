@@ -59,6 +59,115 @@ class SiteMapLogisticsSeeder extends Seeder
                 SiteMapLogisticsPoint::where('site_map_id', $siteMap->id)->delete();
 
                 if ($isEdition34) {
+                    $storageLoc = Location::where('name', '番所地下倉庫')->first();
+                    $stagingLoc = Location::where('name', '番所前スペース')->first();
+                    $parkingLoc = Location::where('name', '税務署前駐車場')->first();
+
+                    $storage = SiteMapLogisticsPoint::create([
+                        'site_map_id' => $siteMap->id,
+                        'location_id' => $storageLoc?->id,
+                        'point_type' => LogisticsPointType::Storage->value,
+                        'label' => '番所地下倉庫',
+                        'pos_x' => 771.99,
+                        'pos_y' => 1144.41,
+                        'color_hex' => '#0F766E',
+                        'notes' => '大型自前機材（カラーコーン、ござ市用テント、大型台車等）の常時保管場所。',
+                        'display_order' => 10,
+                    ]);
+
+                    $staging = SiteMapLogisticsPoint::create([
+                        'site_map_id' => $siteMap->id,
+                        'location_id' => $stagingLoc?->id,
+                        'point_type' => LogisticsPointType::Staging->value,
+                        'label' => '番所前スペース',
+                        'pos_x' => 771.99,
+                        'pos_y' => 1112.06,
+                        'color_hex' => '#B45309',
+                        'notes' => "番所空きスペース。前日の倉庫出し・業者納品時の一時集約場所、および2日目終了後〜翌日の倉庫格納前・業者回収待ち集約場所。\n※1日目・2日目の通行止め（まつり開催）期間中はイベントブースとして使用されるため資材置き場として利用不可。",
+                        'display_order' => 10,
+                    ]);
+
+                    $parking = SiteMapLogisticsPoint::create([
+                        'site_map_id' => $siteMap->id,
+                        'location_id' => $parkingLoc?->id,
+                        'point_type' => LogisticsPointType::Storage->value,
+                        'label' => '保管拠点',
+                        'pos_x' => 650.29,
+                        'pos_y' => 684.94,
+                        'color_hex' => '#0f766e',
+                        'notes' => null,
+                        'display_order' => 10,
+                    ]);
+
+                    SiteMapLogisticsRoute::create([
+                        'site_map_id' => $siteMap->id,
+                        'step_number' => 1,
+                        'day_phase' => LogisticsDayPhase::Day1Morning->value,
+                        'start_time' => null,
+                        'end_time' => null,
+                        'timing_note' => null,
+                        'operator_label' => null,
+                        'direction' => LogisticsRouteDirection::CarryIn->value,
+                        'title' => '番所地下倉庫→番所前スペース',
+                        'from_point_id' => $storage->id,
+                        'to_point_id' => $staging->id,
+                        'color_hex' => '#2563eb',
+                        'stroke_style' => 'solid',
+                        'stroke_width' => 2.50,
+                        'waypoints' => [
+                            ['x' => 771.99, 'y' => 1144.41],
+                            ['x' => 771.99, 'y' => 1112.06],
+                            ['x' => 771.99, 'y' => 1112.06],
+                            ['x' => 771.99, 'y' => 1112.06],
+                            ['x' => 771.99, 'y' => 1112.06],
+                        ],
+                        'label_pos_x' => 771.99,
+                        'label_pos_y' => 1111.59,
+                        'notes' => null,
+                    ]);
+
+                    SiteMapLogisticsRoute::create([
+                        'site_map_id' => $siteMap->id,
+                        'step_number' => 2,
+                        'day_phase' => LogisticsDayPhase::Day1Morning->value,
+                        'start_time' => null,
+                        'end_time' => null,
+                        'timing_note' => null,
+                        'operator_label' => null,
+                        'direction' => LogisticsRouteDirection::CarryIn->value,
+                        'title' => '番所前スペース→保管拠点',
+                        'from_point_id' => $staging->id,
+                        'to_point_id' => $parking->id,
+                        'color_hex' => '#2563eb',
+                        'stroke_style' => 'solid',
+                        'stroke_width' => 2.50,
+                        'waypoints' => [
+                            ['x' => 771.99, 'y' => 1112.06],
+                            ['x' => 708.41, 'y' => 1097.12],
+                            ['x' => 707.79, 'y' => 696.8],
+                            ['x' => 650.29, 'y' => 684.94],
+                            ['x' => 650.29, 'y' => 684.94],
+                        ],
+                        'label_pos_x' => null,
+                        'label_pos_y' => null,
+                        'notes' => null,
+                    ]);
+
+                    SiteMapCallout::create([
+                        'site_map_id' => $siteMap->id,
+                        'show_leader' => true,
+                        'anchor_x' => 649.81,
+                        'anchor_y' => 685.96,
+                        'box_x' => 541.35,
+                        'box_y' => 659.47,
+                        'box_width' => 70.04,
+                        'box_height' => 30.24,
+                        'title' => '作業タイムリミット',
+                        'body' => '開始時刻: __:__ / 完了厳守: __:__',
+                        'color_theme' => 'blue',
+                        'font_size' => null,
+                    ]);
+
                     return;
                 }
 

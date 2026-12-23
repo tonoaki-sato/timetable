@@ -2,10 +2,10 @@
  * 来場者マップエディタ用 磁気スナップ（横列吸い付き）＆重なり自動回避計算（純粋モジュール）
  */
 export const PIN_RADIUS = 13.5;
-export const MIN_SPOT_DIST = 32;
-export const MIN_FACILITY_DIST = 36;
+const MIN_SPOT_DIST = 32;
+const MIN_FACILITY_DIST = 36;
 
-export const CANONICAL_LANES = [
+const CANONICAL_LANES = [
     { y: 114, label: '東側 A列に吸着', threshold: 20 },
     { y: 188, label: '西側 B列に吸着', threshold: 20 },
     { y: 252, label: '駐車場 上段に吸着', threshold: 16 },

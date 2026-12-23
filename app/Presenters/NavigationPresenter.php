@@ -70,27 +70,6 @@ class NavigationPresenter
             || request()->routeIs('visitor-maps.preview');
     }
 
-    /**
-     * 1. ホーム・司令塔ワークスペースがアクティブか判定
-     */
-    public function isHomeWorkspaceActive(): bool
-    {
-        return request()->routeIs('dashboard*')
-            || request()->routeIs('calendar.*')
-            || request()->routeIs('schedules.*');
-    }
-
-    /**
-     * 2. 運行・人員ワークスペースがアクティブか判定
-     */
-    public function isOperationsWorkspaceActive(): bool
-    {
-        return $this->isMatrixGroupActive()
-            || $this->isTasksGroupActive()
-            || $this->isAssignmentsGroupActive()
-            || request()->routeIs('section-requests.*');
-    }
-
     public function isMatrixGroupActive(): bool
     {
         return request()->routeIs('timetable.index')
@@ -106,20 +85,6 @@ class NavigationPresenter
     public function isAssignmentsGroupActive(): bool
     {
         return request()->routeIs('assignments.*');
-    }
-
-    /**
-     * 3. ござ市・会場ワークスペースがアクティブか判定
-     */
-    public function isGozaWorkspaceActive(): bool
-    {
-        return request()->routeIs('goza.applications.*')
-            || $this->isGozaRosterGroupActive()
-            || $this->isBoothFacilityMastersGroupActive()
-            || $this->isMapsGroupActive()
-            || $this->isVisitorMapsGroupActive()
-            || $this->isGozaOpsGroupActive()
-            || $this->isGozaSummaryGroupActive();
     }
 
     public function isGozaRosterGroupActive(): bool
@@ -153,20 +118,6 @@ class NavigationPresenter
         return request()->routeIs('goza.settlement.*');
     }
 
-    /**
-     * 4. マスター・設定ワークスペースがアクティブか判定
-     */
-    public function isResourceWorkspaceActive(): bool
-    {
-        return $this->isStaffMasterGroupActive()
-            || $this->isVendorMasterGroupActive()
-            || $this->isAssetMasterGroupActive()
-            || $this->isSystemMasterGroupActive()
-            || request()->routeIs('manual.*')
-            || request()->routeIs('presentation.*')
-            || request()->routeIs('profile');
-    }
-
     public function isStaffMasterGroupActive(): bool
     {
         return request()->routeIs('staff.*')
@@ -193,14 +144,6 @@ class NavigationPresenter
         return request()->routeIs('festival-editions.*')
             || request()->routeIs('timetables.index')
             || request()->routeIs('users.*');
-    }
-
-    /**
-     * 登録されている運行計画が存在するか判定
-     */
-    public function hasTimetables(): bool
-    {
-        return $this->selectedTimetable() !== null || $this->navTimetables->isNotEmpty();
     }
 
     /**
@@ -241,21 +184,5 @@ class NavigationPresenter
                 (int) abs($now->diffInSeconds($endDateTime, false))
             );
         })->first();
-    }
-
-    /**
-     * 指定の運行計画が現在進行表で表示中のものか判定
-     */
-    public function isCurrentTimetable(Timetable $timetable): bool
-    {
-        if (! request()->routeIs('timetable.index')) {
-            return false;
-        }
-
-        if (request('timetable_id') == $timetable->id) {
-            return true;
-        }
-
-        return ! request('timetable_id') && $this->targetPrintTimetable()?->id == $timetable->id;
     }
 }

@@ -1,7 +1,7 @@
 /**
  * 拠点マグネットスナップ & Shift 45°/90° 角度拘束ユーティリティ
  */
-export const SNAP_DISTANCE_PT = 12;
+const SNAP_DISTANCE_PT = 12;
 
 export function findSnapPoint(ctx, rawX, rawY, excludePointId = null) {
     if (!ctx.state.snapEnabled) return null;
@@ -27,7 +27,7 @@ export function findSnapPoint(ctx, rawX, rawY, excludePointId = null) {
     return best;
 }
 
-export function constrainAngle(originPt, targetPt) {
+function constrainAngle(originPt, targetPt) {
     if (!originPt) return targetPt;
     const dx = targetPt.x - originPt.x;
     const dy = targetPt.y - originPt.y;

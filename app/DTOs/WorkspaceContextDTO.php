@@ -25,18 +25,8 @@ readonly class WorkspaceContextDTO
         public Collection $editionTimetables,
     ) {}
 
-    public function hasMultipleEditionTimetables(): bool
-    {
-        return $this->editionTimetables->count() > 1;
-    }
-
     public function isOperationsMode(): bool
     {
         return $this->mode === WorkspaceMode::Operations;
-    }
-
-    public function isPlanningMode(): bool
-    {
-        return $this->mode === WorkspaceMode::Planning;
     }
 }

@@ -75,14 +75,6 @@ class TaskGroup extends Model
     }
 
     /**
-     * 担当班が割り当てられているか判定
-     */
-    public function isAssignedToSection(): bool
-    {
-        return $this->section_id !== null;
-    }
-
-    /**
      * 担当班が未割当か判定
      */
     public function isUnassigned(): bool

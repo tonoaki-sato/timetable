@@ -5,7 +5,6 @@ namespace App\DTOs\StaffAvailability;
 readonly class StaffBusyIntervalDTO
 {
     public function __construct(
-        public int $taskId,
         public int $taskGroupId,
         public string $taskGroupName,
         public string $taskGroupIcon,

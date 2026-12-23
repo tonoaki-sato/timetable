@@ -69,11 +69,6 @@ interface TimetableRepositoryInterface
     public function findWithDetails(int $id): ?Timetable;
 
     /**
-     * 開催日による取得
-     */
-    public function findByDate(string $date): ?Timetable;
-
-    /**
      * 新規作成
      *
      * @param  array<string, mixed>  $attributes

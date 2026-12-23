@@ -13,7 +13,7 @@ export function createSvgEl(tag, attrs = {}) {
     return el;
 }
 
-export function getTargetLayerFor(placement, layers) {
+function getTargetLayerFor(placement, layers) {
     if (placement.shape === 'free_area') return layers.areas;
     if (['water_supply', 'toilet_paid', 'toilet_free', 'nursing_room'].includes(placement.shape)) {
         return layers.facilities;
@@ -131,7 +131,7 @@ function buildDiagonalHatchPath(x, y, w, h, step) {
     return parts.join(' ');
 }
 
-export function renderTextWithMask(g, placement, x, y, w, h, colorHex) {
+function renderTextWithMask(g, placement, x, y, w, h, colorHex) {
     const text = (placement.display_text || '').trim();
     if (!text) return;
 
@@ -291,7 +291,7 @@ function renderNursingRoomSvg(g, x, y, w, h) {
     g.appendChild(wrap);
 }
 
-export function populatePlacementSvgGroup(ctx, g, placement) {
+function populatePlacementSvgGroup(ctx, g, placement) {
     g.replaceChildren();
 
     const x = parseFloat(placement.pos_x) || 0;

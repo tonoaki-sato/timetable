@@ -17,18 +17,6 @@ class LocationRepository implements LocationRepositoryInterface
     }
 
     #[Override]
-    public function findFirstByNameLike(string $keyword): ?Location
-    {
-        return Location::where('name', 'like', "%{$keyword}%")->first();
-    }
-
-    #[Override]
-    public function findFirstByExactName(string $name): ?Location
-    {
-        return Location::where('name', $name)->first();
-    }
-
-    #[Override]
     public function getNameIdMap(): array
     {
         $map = [];
@@ -63,29 +51,6 @@ class LocationRepository implements LocationRepositoryInterface
     public function getActiveWithTypeOrdered(): Collection
     {
         return Location::active()->with('type')->ordered()->get();
-    }
-
-    #[Override]
-    public function getActiveWithTypeAndSchedules(bool $parkingOnly = false): Collection
-    {
-        return Location::active()
-            ->ordered()
-            ->with(['type', 'schedules'])
-            ->when($parkingOnly, fn ($query) => $query->whereHas('type', fn ($tq) => $tq->where('name', 'parking')))
-            ->get();
-    }
-
-    #[Override]
-    public function getUniqueNamesOrdered(): Collection
-    {
-        /** @var Collection<int, Location> $unique */
-        $unique = Location::select('id', 'name')
-            ->orderBy('display_order')
-            ->get()
-            ->unique('name')
-            ->values();
-
-        return $unique;
     }
 
     #[Override]

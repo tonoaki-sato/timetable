@@ -9,7 +9,7 @@ export function createSvgEl(tag, attrs = {}) {
     return el;
 }
 
-export function getRouteLabelAnchor(route) {
+function getRouteLabelAnchor(route) {
     if (route.label_pos_x !== null && route.label_pos_x !== undefined && route.label_pos_y !== null && route.label_pos_y !== undefined) {
         return { x: parseFloat(route.label_pos_x), y: parseFloat(route.label_pos_y), manual: true };
     }

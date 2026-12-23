@@ -33,7 +33,6 @@ class VisitorMapFactory extends Factory
             'theme_style' => VisitorMapThemeStyle::ShukubaEdo,
             'theme_bg_color' => '#F9F2E2',
             'base_map_source' => VisitorBaseMapSource::Builtin,
-            'builtin_map_key' => 'hodogaya_shukuba_v1',
             'canvas_viewbox' => '0 0 960 330',
             'show_legend' => true,
             'footer_note' => '※内容は直前に変更になる場合があります',

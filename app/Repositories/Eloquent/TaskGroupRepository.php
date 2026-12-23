@@ -6,7 +6,6 @@ use App\Models\Section;
 use App\Models\TaskGroup;
 use App\Repositories\Contracts\TaskGroupRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\DB;
 use Override;
 
 class TaskGroupRepository implements TaskGroupRepositoryInterface
@@ -22,36 +21,9 @@ class TaskGroupRepository implements TaskGroupRepositoryInterface
     }
 
     #[Override]
-    public function getActiveOrderedWithSection(): Collection
-    {
-        return TaskGroup::query()
-            ->active()
-            ->with(['section'])
-            ->withCount('tasks')
-            ->ordered()
-            ->get();
-    }
-
-    #[Override]
     public function findById(int $id): ?TaskGroup
     {
         return TaskGroup::with(['section'])->withCount('tasks')->find($id);
-    }
-
-    #[Override]
-    public function findWithTasks(int $id): ?TaskGroup
-    {
-        return TaskGroup::with(['section', 'tasks'])->withCount('tasks')->find($id);
-    }
-
-    #[Override]
-    public function getUnassigned(): Collection
-    {
-        return TaskGroup::query()
-            ->unassigned()
-            ->withCount('tasks')
-            ->ordered()
-            ->get();
     }
 
     #[Override]
@@ -72,29 +44,6 @@ class TaskGroupRepository implements TaskGroupRepositoryInterface
     public function getMaxDisplayOrder(): int
     {
         return (int) (TaskGroup::max('display_order') ?? 0);
-    }
-
-    #[Override]
-    public function reorder(array $taskGroupIds): void
-    {
-        $cleanIds = array_values(array_unique(array_map('intval', $taskGroupIds)));
-        if ($cleanIds === []) {
-            return;
-        }
-
-        $cases = [];
-        $order = 10;
-        foreach ($cleanIds as $id) {
-            $cases[] = "WHEN {$id} THEN {$order}";
-            $order += 10;
-        }
-        $caseSql = 'CASE id '.implode(' ', $cases).' ELSE display_order END';
-
-        DB::transaction(function () use ($cleanIds, $caseSql): void {
-            TaskGroup::whereIn('id', $cleanIds)->update([
-                'display_order' => DB::raw($caseSql),
-            ]);
-        });
     }
 
     #[Override]

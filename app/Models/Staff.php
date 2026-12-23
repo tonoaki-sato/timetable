@@ -136,22 +136,6 @@ class Staff extends Model
     }
 
     /**
-     * 班長（主担当）を務めているかどうか
-     */
-    public function getIsLeaderAttribute(): bool
-    {
-        if (isset($this->attributes['led_edition_sections_exists'])) {
-            return (bool) $this->attributes['led_edition_sections_exists'];
-        }
-
-        if ($this->relationLoaded('ledEditionSections')) {
-            return $this->ledEditionSections->isNotEmpty();
-        }
-
-        return $this->ledEditionSections()->exists();
-    }
-
-    /**
      * 班所属メンバー配置一覧（計画配置・当日配置）とのリレーション
      *
      * @return HasMany<EditionSectionStaff, $this>

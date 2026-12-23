@@ -70,7 +70,7 @@
 
     @if($isOperations && $overview->operations)
         <!-- 3A. 当日モード: 司令塔コックピット -->
-        <x-dashboard.operations-cockpit :operations="$overview->operations" :overview="$overview" :workspace-context="$ctx" />
+        <x-dashboard.operations-cockpit :operations="$overview->operations" :workspace-context="$ctx" />
     @else
         <!-- 3B. 準備モード: 開催準備チェックリスト + 4大KPI + 3カラムゲートウェイ -->
         <x-dashboard.readiness-checklist-card

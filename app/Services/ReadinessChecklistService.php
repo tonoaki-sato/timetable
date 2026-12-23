@@ -39,7 +39,7 @@ class ReadinessChecklistService
         $preferredTimetable = $context->timetable ?? $editionTimetables->first();
 
         $items = [
-            $this->evaluateSections($editionTimetables, $edition, $preferredTimetable),
+            $this->evaluateSections($edition),
             $this->evaluateTasks($editionTimetables, $edition, $preferredTimetable),
             $this->evaluateGozaApplications($edition),
             $this->evaluateLayouts($edition),
@@ -56,10 +56,7 @@ class ReadinessChecklistService
         ];
     }
 
-    /**
-     * @param  Collection<int, Timetable>  $timetables
-     */
-    protected function evaluateSections(Collection $timetables, ?FestivalEdition $edition, ?Timetable $preferredTimetable): ReadinessItemDTO
+    protected function evaluateSections(?FestivalEdition $edition): ReadinessItemDTO
     {
         if ($edition === null) {
             return new ReadinessItemDTO(

@@ -3,10 +3,6 @@
 namespace App\Services;
 
 use App\DTOs\TimetableOverviewDTO;
-use App\Models\BoothFacilityMaster;
-use App\Models\GozaDayCheckin;
-use App\Models\GozaIncident;
-use App\Models\SiteMapPlacement;
 use App\Models\Task;
 use App\Models\Timetable;
 use App\Repositories\Contracts\EditionSectionRepositoryInterface;
@@ -112,29 +108,6 @@ class TimetableOverviewService
             ? $this->sectionRequestRepository->getPendingForDate($timetable->target_date, 6)->all()
             : [];
 
-        // 6. 会場配置・図面・ござ市当日実績件数
-        $boothFacilityMastersCount = 0;
-        $siteMapPlacementsCount = 0;
-        $gozaCheckinsCount = 0;
-        $gozaIncidentsCount = 0;
-        if ($timetable->festival_edition_id !== null) {
-            $dayNumber = $timetable->resolveEditionDayNumber();
-            $dayMasterQuery = BoothFacilityMaster::query()
-                ->where('festival_edition_id', $timetable->festival_edition_id)
-                ->forParticipationDayNumber($dayNumber);
-            $boothFacilityMastersCount = (clone $dayMasterQuery)->count();
-            $siteMapPlacementsCount = SiteMapPlacement::query()
-                ->whereIn('booth_facility_master_id', (clone $dayMasterQuery)->select('id'))
-                ->count();
-
-            $gozaCheckinsCount = GozaDayCheckin::query()
-                ->whereHas('application', static fn ($q) => $q->where('festival_edition_id', $timetable->festival_edition_id))
-                ->count();
-            $gozaIncidentsCount = GozaIncident::query()
-                ->where('festival_edition_id', $timetable->festival_edition_id)
-                ->count();
-        }
-
         return new TimetableOverviewDTO(
             startFormatted: $startFormatted,
             endFormatted: $endFormatted,
@@ -155,10 +128,6 @@ class TimetableOverviewService
             pendingSectionRequestsCount: count($pendingSectionRequests),
             pendingSectionRequests: $pendingSectionRequests,
             hasActiveRoadClosure: $hasActiveRoadClosure,
-            boothFacilityMastersCount: $boothFacilityMastersCount,
-            siteMapPlacementsCount: $siteMapPlacementsCount,
-            gozaCheckinsCount: $gozaCheckinsCount,
-            gozaIncidentsCount: $gozaIncidentsCount,
         );
     }
 }

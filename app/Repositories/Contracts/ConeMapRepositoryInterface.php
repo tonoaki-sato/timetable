@@ -32,8 +32,6 @@ interface ConeMapRepositoryInterface
      */
     public function getBars(SiteMap $siteMap): Collection;
 
-    public function findBarById(SiteMap $siteMap, int $id): ?ConeMapBar;
-
     /**
      * 指定コーンに接続されているバー一覧を取得
      *

@@ -4,9 +4,7 @@ namespace App\Services;
 
 use App\Models\EditionSection;
 use App\Models\FestivalEdition;
-use App\Models\Section;
 use App\Models\SectionRequest;
-use App\Models\Staff;
 use App\Repositories\Contracts\EditionSectionRepositoryInterface;
 use App\Repositories\Contracts\SectionRepositoryInterface;
 use App\Repositories\Contracts\SectionRequestRepositoryInterface;
@@ -72,26 +70,6 @@ class EditionSectionService
         }
 
         return $ordered;
-    }
-
-    /**
-     * 指定開催回次で未編成の有効担当班マスター一覧を取得
-     *
-     * @return Collection<int, Section>
-     */
-    public function getAvailableMasterSections(FestivalEdition $edition): Collection
-    {
-        return SectionService::orderIntoTree($this->sectionRepository->getAvailableForEdition($edition));
-    }
-
-    /**
-     * 稼働可能なスタッフを所属・氏名順で取得
-     *
-     * @return Collection<int, Staff>
-     */
-    public function getActiveStaffOrderedByAffiliation(): Collection
-    {
-        return $this->staffRepository->getActiveOrderedByAffiliation();
     }
 
     /**

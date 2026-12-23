@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\SectionStaffRole;
 use App\Enums\SectionType;
 use App\Presenters\EditionSectionPresenter;
 use Carbon\Carbon;
@@ -229,29 +228,6 @@ class EditionSection extends Model
             ->unique()
             ->values()
             ->all();
-    }
-
-    /**
-     * 班長および対象日の所属メンバーを合算したユニークスタッフID配列を取得
-     *
-     * @return array<int, int>
-     */
-    public function allUniqueMemberStaffIds(Carbon|string|null $date = null): array
-    {
-        return $this->staffAssignmentsForDate($date)
-            ->pluck('staff_id')
-            ->map(static fn ($id): int => (int) $id)
-            ->unique()
-            ->values()
-            ->all();
-    }
-
-    /**
-     * 指定スタッフが全日程共通で班長か判定するクエリヘルパー用
-     */
-    public function hasLeaderRoleValue(SectionStaffRole $role): bool
-    {
-        return $role === SectionStaffRole::Leader;
     }
 
     /**

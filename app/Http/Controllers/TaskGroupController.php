@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\AssignTaskGroupSectionRequest;
 use App\Http\Requests\DestroyTaskGroupRequest;
-use App\Http\Requests\ReorderTaskGroupsRequest;
 use App\Http\Requests\StoreTaskGroupRequest;
 use App\Http\Requests\UpdateTaskGroupRequest;
 use App\Models\TaskGroup;
@@ -89,21 +88,6 @@ class TaskGroupController extends Controller
         }
 
         return redirect()->back()->with('success', $message);
-    }
-
-    /**
-     * タスクグループ表示順の一括更新
-     */
-    public function reorder(ReorderTaskGroupsRequest $request): JsonResponse
-    {
-        $this->authorize('update', TaskGroup::class);
-
-        $this->taskGroupService->reorderTaskGroups($request->validated('task_group_ids'));
-
-        return response()->json([
-            'success' => true,
-            'message' => 'タスクグループの並び順を更新しました。',
-        ]);
     }
 
     /**

@@ -40,8 +40,6 @@ return new class extends Migration
             $table->foreignId('start_cone_id')->constrained('cone_map_cones')->cascadeOnDelete();
             $table->foreignId('end_cone_id')->constrained('cone_map_cones')->cascadeOnDelete();
             $table->string('bar_style', 30)->default('yellow_black')->comment('バー種別 (yellow_black, red_white, blue_white, green_white)');
-            $table->decimal('length_cm', 6, 2)->default(200.00)->comment('物理長さ (cm)');
-            $table->decimal('diameter_cm', 5, 2)->default(3.40)->comment('物理太さ (cm)');
             $table->string('group_key', 36)->nullable()->comment('連結グループUUID');
             $table->text('notes')->nullable()->comment('個別メモ');
             $table->dateTime('created_at')->nullable();

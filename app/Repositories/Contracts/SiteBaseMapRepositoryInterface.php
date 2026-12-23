@@ -27,11 +27,6 @@ interface SiteBaseMapRepositoryInterface
     public function findById(int $id): ?SiteBaseMap;
 
     /**
-     * 有効なデフォルト白地図マスターを取得（存在しない場合は標準白地図を作成）
-     */
-    public function getOrCreateDefault(): SiteBaseMap;
-
-    /**
      * 白地図マスターを作成
      *
      * @param  array<string, mixed>  $data

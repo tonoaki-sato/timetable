@@ -23,30 +23,6 @@ enum ConeBarStyle: string
     }
 
     /**
-     * 1色目 Hex
-     */
-    public function primaryHex(): string
-    {
-        return match ($this) {
-            self::YellowBlack => '#eab308',
-            self::RedWhite => '#dc2626',
-            self::BlueWhite => '#2563eb',
-            self::GreenWhite => '#16a34a',
-        };
-    }
-
-    /**
-     * 2色目 Hex
-     */
-    public function secondaryHex(): string
-    {
-        return match ($this) {
-            self::YellowBlack => '#0f172a',
-            self::RedWhite, self::BlueWhite, self::GreenWhite => '#ffffff',
-        };
-    }
-
-    /**
      * 1色目 CPDF RGB (0.0〜1.0)
      *
      * @return array{float, float, float}

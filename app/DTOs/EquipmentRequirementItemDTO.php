@@ -28,7 +28,6 @@ readonly class EquipmentRequirementItemDTO
         public ?int $bringInQuantity,
         public ?int $shortageOrSurplus,
         public ?string $editionNotes,
-        public ?string $peakDayLabel,
         public ?int $latestRentalUnitPrice,
         public int $estimatedRentalSubtotal,
         public array $breakdowns = [],

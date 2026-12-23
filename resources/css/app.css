@@ -14,8 +14,7 @@
 }
 
 #app-sidebar.is-collapsed .sidebar-label,
-#app-sidebar.is-collapsed .sidebar-section-title,
-#app-sidebar.is-collapsed .sidebar-expanded-only {
+#app-sidebar.is-collapsed .sidebar-section-title {
     display: none;
 }
 
@@ -24,37 +23,6 @@
     justify-content: center;
     padding-left: 0.5rem;
     padding-right: 0.5rem;
-}
-
-/* ダッシュボード NOW / NEXT カード切り替えアニメーション */
-@keyframes dashboardCardSwap {
-    0% {
-        opacity: 0.35;
-        transform: translateY(6px);
-    }
-    100% {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-@keyframes dashboardTaskEnter {
-    0% {
-        opacity: 0;
-        transform: translateY(8px) scale(0.99);
-    }
-    100% {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-    }
-}
-
-.animate-dashboard-card-swap {
-    animation: dashboardCardSwap 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-.animate-dashboard-task-enter {
-    animation: dashboardTaskEnter 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 /* タイムテーブル印刷用スタイル（A4横 Landscape） */
@@ -108,11 +76,6 @@
     }
     #speakerNotesText {
         color: #1e293b !important;
-    }
-
-    /* 資材搬出入計画書 印刷スタイル */
-    .table-print th, .table-print td {
-        border-color: #cbd5e1 !important;
     }
 }
 

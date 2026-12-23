@@ -22,7 +22,6 @@ class TaskTest extends TestCase
         $this->assertTrue($task->isRoutine());
         $this->assertFalse($task->isSpot());
         $this->assertSame(TaskType::Routine, $task->task_type_enum);
-        $this->assertSame($section->id, $task->resolvedSection()?->id);
     }
 
     public function test_multi_day_task_overlaps_both_dates_and_clips_time_range(): void
@@ -51,7 +50,6 @@ class TaskTest extends TestCase
         $unset = Task::factory()->forGroup($group)->create();
         $this->assertFalse($unset->hasRequiredPeopleCount());
         $this->assertNull($unset->presenter()->requiredPeopleLabel());
-        $this->assertSame('未設定', $unset->presenter()->requiredPeopleDisplayLabel());
         $unsetPayload = $unset->presenter()->toModalPayload();
         $this->assertNull($unsetPayload['required_people_count']);
         $this->assertFalse($unsetPayload['is_at_least']);
@@ -60,7 +58,6 @@ class TaskTest extends TestCase
         $exact = Task::factory()->forGroup($group)->withRequiredPeople(2, false)->create();
         $this->assertTrue($exact->hasRequiredPeopleCount());
         $this->assertSame('2名', $exact->presenter()->requiredPeopleLabel());
-        $this->assertSame('2名', $exact->presenter()->requiredPeopleDisplayLabel());
         $exactPayload = $exact->presenter()->toModalPayload();
         $this->assertSame(2, $exactPayload['required_people_count']);
         $this->assertFalse($exactPayload['is_at_least']);
@@ -69,7 +66,6 @@ class TaskTest extends TestCase
         $atLeast = Task::factory()->forGroup($group)->withRequiredPeople(3, true)->create();
         $this->assertTrue($atLeast->hasRequiredPeopleCount());
         $this->assertSame('3名以上', $atLeast->presenter()->requiredPeopleLabel());
-        $this->assertSame('3名以上', $atLeast->presenter()->requiredPeopleDisplayLabel());
         $atLeastPayload = $atLeast->presenter()->toModalPayload();
         $this->assertSame(3, $atLeastPayload['required_people_count']);
         $this->assertTrue($atLeastPayload['is_at_least']);

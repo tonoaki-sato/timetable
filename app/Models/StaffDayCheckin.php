@@ -70,22 +70,6 @@ class StaffDayCheckin extends Model
     }
 
     /**
-     * 受付済（定刻）かどうか
-     */
-    public function isPresent(): bool
-    {
-        return $this->attendance_status_enum === StaffAttendanceStatus::Present;
-    }
-
-    /**
-     * 遅刻到着かどうか
-     */
-    public function isLate(): bool
-    {
-        return $this->attendance_status_enum === StaffAttendanceStatus::Late;
-    }
-
-    /**
      * 欠席かどうか
      */
     public function isAbsent(): bool

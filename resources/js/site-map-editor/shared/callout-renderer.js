@@ -19,7 +19,7 @@ export function createSvgEl(tag, attrs = {}) {
     return el;
 }
 
-export function wrapSvgLines(text, maxWidth, fontSize) {
+function wrapSvgLines(text, maxWidth, fontSize) {
     if (!text) return [];
     const lines = [];
     const paragraphs = String(text).replace(/\r\n/g, '\n').split('\n');

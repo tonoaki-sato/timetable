@@ -46,13 +46,6 @@ class GozaDayCheckin extends Model
         return GozaAttendanceStatus::tryFrom((string) $this->day2_attendance_status) ?? GozaAttendanceStatus::Expected;
     }
 
-    public function attendanceEnumForDay(int $day): GozaAttendanceStatus
-    {
-        return $day === 2
-            ? $this->day2_attendance_status_enum
-            : $this->day1_attendance_status_enum;
-    }
-
     public function application(): BelongsTo
     {
         return $this->belongsTo(GozaApplication::class, 'goza_application_id');

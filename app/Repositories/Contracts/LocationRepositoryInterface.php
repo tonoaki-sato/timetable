@@ -13,16 +13,6 @@ interface LocationRepositoryInterface
     public function findById(int $id): ?Location;
 
     /**
-     * 名称が部分一致する最初の拠点を取得
-     */
-    public function findFirstByNameLike(string $keyword): ?Location;
-
-    /**
-     * 名称が完全一致する最初の拠点を取得
-     */
-    public function findFirstByExactName(string $name): ?Location;
-
-    /**
      * 全拠点について「拠点名 => 拠点ID」の連想配列を取得
      *
      * @return array<string, int>
@@ -49,20 +39,6 @@ interface LocationRepositoryInterface
      * @return Collection<int, Location>
      */
     public function getActiveWithTypeOrdered(): Collection;
-
-    /**
-     * 有効な拠点一覧をタイプ・スケジュール付きで表示順に取得
-     *
-     * @return Collection<int, Location>
-     */
-    public function getActiveWithTypeAndSchedules(bool $parkingOnly = false): Collection;
-
-    /**
-     * 重複を除いた拠点名称・ID一覧を表示順で取得（パターン編集用）
-     *
-     * @return Collection<int, Location>
-     */
-    public function getUniqueNamesOrdered(): Collection;
 
     /**
      * 拠点の総登録数を取得

@@ -76,22 +76,6 @@ class SiteMapLogisticsPoint extends Model
     }
 
     /**
-     * @return HasMany<SiteMapLogisticsRoute, $this>
-     */
-    public function routesFrom(): HasMany
-    {
-        return $this->hasMany(SiteMapLogisticsRoute::class, 'from_point_id');
-    }
-
-    /**
-     * @return HasMany<SiteMapLogisticsRoute, $this>
-     */
-    public function routesTo(): HasMany
-    {
-        return $this->hasMany(SiteMapLogisticsRoute::class, 'to_point_id');
-    }
-
-    /**
      * @return HasMany<SiteMapCallout, $this>
      */
     public function callouts(): HasMany

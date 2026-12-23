@@ -67,14 +67,12 @@ class LocationAvailabilityService
                 return new LocationStatusEvaluation(
                     status: LocationCurrentStatus::Available,
                     detail: "{$slotRange}で利用可能です（{$matched->end_at->format('H:i')}まで）。",
-                    matchedSchedule: $matched
                 );
             }
 
             return new LocationStatusEvaluation(
                 status: LocationCurrentStatus::UnavailablePending,
                 detail: "{$slotRange}は未確保（調整中）のため利用できません。",
-                matchedSchedule: $matched
             );
         }
 
@@ -99,7 +97,6 @@ class LocationAvailabilityService
         return new LocationStatusEvaluation(
             status: LocationCurrentStatus::UnavailableOutOfHours,
             detail: $nextDetail,
-            nextSchedule: $next
         );
     }
 

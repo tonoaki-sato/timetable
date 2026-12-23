@@ -200,14 +200,6 @@ class Equipment extends Model
     }
 
     /**
-     * 開催回次別レンタル発注明細とのリレーション
-     */
-    public function rentalOrderLines(): HasMany
-    {
-        return $this->hasMany(RentalOrderLine::class, 'equipment_id');
-    }
-
-    /**
      * ブース・設備マスター使用機材とのリレーション
      */
     public function boothFacilityMasterEquipments(): HasMany

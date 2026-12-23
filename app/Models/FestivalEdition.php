@@ -60,50 +60,9 @@ class FestivalEdition extends Model
         return $this->hasMany(BoothFacilityMaster::class, 'festival_edition_id')->orderBy('id');
     }
 
-    /**
-     * 指定運行日程がこの開催回次の何日目（1始まり）に該当するか解決
-     */
-    public function resolveDayNumberForTimetable(Timetable $timetable): ?int
-    {
-        if ((int) $timetable->festival_edition_id !== (int) $this->id) {
-            return null;
-        }
-
-        $orderedIds = $this->relationLoaded('timetables')
-            ? $this->timetables
-                ->sortBy(static fn (Timetable $t): array => [$t->target_date?->format('Y-m-d') ?? '9999-12-31', (int) $t->id])
-                ->pluck('id')
-                ->values()
-                ->all()
-            : $this->timetables()
-                ->orderBy('target_date')
-                ->orderBy('id')
-                ->pluck('id')
-                ->all();
-
-        $index = array_search((int) $timetable->id, array_map('intval', $orderedIds), true);
-
-        return $index === false ? null : ($index + 1);
-    }
-
     public function gozaApplications(): HasMany
     {
         return $this->hasMany(GozaApplication::class, 'festival_edition_id');
-    }
-
-    public function gozaDayItemSales(): HasMany
-    {
-        return $this->hasMany(GozaDayItemSale::class, 'festival_edition_id');
-    }
-
-    public function gozaIncidents(): HasMany
-    {
-        return $this->hasMany(GozaIncident::class, 'festival_edition_id');
-    }
-
-    public function vendorEvaluations(): HasMany
-    {
-        return $this->hasMany(VendorEvaluation::class, 'festival_edition_id');
     }
 
     public function visitorMaps(): HasMany
@@ -134,16 +93,6 @@ class FestivalEdition extends Model
     public function editionSections(): HasMany
     {
         return $this->hasMany(EditionSection::class, 'festival_edition_id');
-    }
-
-    /**
-     * 開催回次に関連するスタッフ当日受付記録一覧とのリレーション
-     *
-     * @return HasMany<StaffDayCheckin, $this>
-     */
-    public function staffDayCheckins(): HasMany
-    {
-        return $this->hasMany(StaffDayCheckin::class, 'festival_edition_id');
     }
 
     /**

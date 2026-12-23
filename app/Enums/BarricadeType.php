@@ -38,17 +38,6 @@ enum BarricadeType: string
     }
 
     /**
-     * 高さ（cm）
-     */
-    public function heightCm(): float
-    {
-        return match ($this) {
-            self::TypeA => 80.0,
-            self::ResinPipe => 82.0,
-        };
-    }
-
-    /**
      * 寸法仕様ラベルを取得
      */
     public function specLabel(): string

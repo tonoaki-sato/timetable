@@ -98,16 +98,6 @@ class TaskGroupService
     }
 
     /**
-     * タスクグループの表示順を一括更新
-     *
-     * @param  array<int, int>  $taskGroupIds
-     */
-    public function reorderTaskGroups(array $taskGroupIds): void
-    {
-        $this->taskGroupRepository->reorder($taskGroupIds);
-    }
-
-    /**
      * 削除方針（タスク移行・カスケード削除・空確認）に応じてタスクグループ削除を実行
      *
      * @return array{status: string, message: string, task_count: int}

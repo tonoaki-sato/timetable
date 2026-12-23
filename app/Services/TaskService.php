@@ -119,7 +119,6 @@ class TaskService
             'totalTasksCount' => $totalTasksCount,
             'defaultTaskDate' => $defaultTaskDate,
             'colorOptions' => SectionPresenter::COLOR_OPTIONS,
-            'colorPaletteMap' => SectionPresenter::COLOR_PALETTE_MAP,
             'emojiPresets' => SectionPresenter::EMOJI_PRESETS,
         ];
     }

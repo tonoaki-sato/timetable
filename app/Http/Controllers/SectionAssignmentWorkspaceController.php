@@ -60,7 +60,6 @@ class SectionAssignmentWorkspaceController extends Controller
         if ($edition === null) {
             return view('assignments.index', [
                 'edition' => null,
-                'editions' => $editions,
             ]);
         }
 

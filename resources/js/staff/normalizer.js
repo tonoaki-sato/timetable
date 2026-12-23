@@ -14,16 +14,3 @@ export function normalizeForSearch(value) {
 
     return katakana.replace(/[\s\u3000]+/g, '').toLowerCase();
 }
-
-export function escapeHtml(str) {
-    if (str === null || str === undefined) {
-        return '';
-    }
-
-    return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-}

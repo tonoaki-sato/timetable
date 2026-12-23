@@ -7,7 +7,6 @@ use App\Models\FestivalEdition;
 use App\Models\Section;
 use App\Models\SectionDispatch;
 use App\Models\Staff;
-use App\Models\Timetable;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;

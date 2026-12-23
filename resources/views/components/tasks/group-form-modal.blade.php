@@ -1,7 +1,6 @@
 @props([
     'activeSections',
     'colorOptions',
-    'colorPaletteMap',
     'emojiPresets',
 ])
 

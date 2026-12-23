@@ -41,11 +41,6 @@ use Illuminate\Support\Carbon;
 class ConeMapCone extends Model
 {
     /**
-     * カラーコーン物理高さ (cm)
-     */
-    public const float HEIGHT_CM = 70.0;
-
-    /**
      * カラーコーン底面正方形一辺 (cm)
      */
     public const float BASE_SIZE_CM = 38.8;
@@ -97,26 +92,6 @@ class ConeMapCone extends Model
     public function weightEquipment(): BelongsTo
     {
         return $this->belongsTo(Equipment::class, 'weight_equipment_id');
-    }
-
-    /**
-     * このコーンを始点とするコーンバー一覧
-     *
-     * @return HasMany<ConeMapBar, $this>
-     */
-    public function barsAsStart(): HasMany
-    {
-        return $this->hasMany(ConeMapBar::class, 'start_cone_id');
-    }
-
-    /**
-     * このコーンを終点とするコーンバー一覧
-     *
-     * @return HasMany<ConeMapBar, $this>
-     */
-    public function barsAsEnd(): HasMany
-    {
-        return $this->hasMany(ConeMapBar::class, 'end_cone_id');
     }
 
     /**

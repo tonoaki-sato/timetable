@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Presenters\LocationPresenter;
-use Carbon\Carbon;
 use Database\Factories\LocationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -90,30 +89,6 @@ class Location extends Model
     public function storedEquipments(): HasMany
     {
         return $this->hasMany(Equipment::class, 'storage_location_id')->ordered();
-    }
-
-    /**
-     * 利用可能開始日時のアクセサ（登録スケジュールの最早上限）
-     */
-    public function getAvailableFromAttribute(): ?Carbon
-    {
-        $min = $this->relationLoaded('schedules')
-            ? $this->schedules->min('start_at')
-            : $this->schedules()->min('start_at');
-
-        return $min ? Carbon::parse($min) : null;
-    }
-
-    /**
-     * 利用可能終了日時のアクセサ（登録スケジュールの最遅上限）
-     */
-    public function getAvailableToAttribute(): ?Carbon
-    {
-        $max = $this->relationLoaded('schedules')
-            ? $this->schedules->max('end_at')
-            : $this->schedules()->max('end_at');
-
-        return $max ? Carbon::parse($max) : null;
     }
 
     /**

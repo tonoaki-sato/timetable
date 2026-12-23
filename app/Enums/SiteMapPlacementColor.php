@@ -27,21 +27,6 @@ enum SiteMapPlacementColor: string
     }
 
     /**
-     * 枠線用HEXカラーを取得
-     */
-    public function strokeHex(): string
-    {
-        return match ($this) {
-            self::Red => '#dc2626',
-            self::Green => '#16a34a',
-            self::Black => '#0f172a',
-            self::Cyan => '#06b6d4',
-            self::Orange => '#f97316',
-            self::Blue => '#2563eb',
-        };
-    }
-
-    /**
      * 文字用HEXカラーを取得
      */
     public function textHex(): string

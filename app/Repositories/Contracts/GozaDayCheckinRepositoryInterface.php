@@ -33,13 +33,6 @@ interface GozaDayCheckinRepositoryInterface
     public function getBoothMastersByVendorForDay(int $editionId, ?int $dayNumber): Collection;
 
     /**
-     * 対象開催回次でござ市区分ブースマスターが1件以上存在する vendor_id 一覧を取得
-     *
-     * @return array<int, int>
-     */
-    public function getAllGozaVendorIdsInEdition(int $editionId): array;
-
-    /**
      * 有効な当日販売消耗品（consumable）マスター一覧を取得
      *
      * @return Collection<int, GozaRentalItem>

@@ -241,7 +241,6 @@ class TimetableGridService
                     pdfLeadSuffix: $parentPdfLead,
                     primarySection: $parent,
                     sourceSectionIds: [(int) $parent->id],
-                    mergedSections: [$parent],
                 );
 
                 continue;
@@ -267,7 +266,6 @@ class TimetableGridService
                     pdfLeadSuffix: $parentPdfLead,
                     primarySection: $parent,
                     sourceSectionIds: [(int) $parent->id],
-                    mergedSections: [$parent],
                     groupParentSectionId: (int) $parent->id,
                 );
             }
@@ -292,7 +290,6 @@ class TimetableGridService
                     pdfLeadSuffix: $resolvePdfLeadSuffix($fullDayChild),
                     primarySection: $fullDayChild,
                     sourceSectionIds: [(int) $fullDayChild->id],
-                    mergedSections: [$fullDayChild],
                     groupParentSectionId: (int) $parent->id,
                 );
             }
@@ -320,7 +317,6 @@ class TimetableGridService
                         pdfLeadSuffix: '',
                         primarySection: $firstTs,
                         sourceSectionIds: $tsChildren->pluck('id')->map(fn ($id): int => (int) $id)->values()->all(),
-                        mergedSections: $tsChildren->values()->all(),
                         groupParentSectionId: (int) $parent->id,
                     );
                 } else {
@@ -343,7 +339,6 @@ class TimetableGridService
                             pdfLeadSuffix: $resolvePdfLeadSuffix($tsChild),
                             primarySection: $tsChild,
                             sourceSectionIds: [(int) $tsChild->id],
-                            mergedSections: [$tsChild],
                             groupParentSectionId: (int) $parent->id,
                         );
                     }
@@ -374,7 +369,6 @@ class TimetableGridService
                     pdfLeadSuffix: '',
                     primarySection: $firstStandalone,
                     sourceSectionIds: $standaloneCollection->pluck('id')->map(fn ($id): int => (int) $id)->values()->all(),
-                    mergedSections: $standaloneCollection->all(),
                 );
             } else {
                 foreach ($standaloneCollection as $tsSection) {
@@ -396,7 +390,6 @@ class TimetableGridService
                         pdfLeadSuffix: $resolvePdfLeadSuffix($tsSection),
                         primarySection: $tsSection,
                         sourceSectionIds: [(int) $tsSection->id],
-                        mergedSections: [$tsSection],
                     );
                 }
             }

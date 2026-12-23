@@ -14,7 +14,6 @@ use App\Services\VisitorMap\VisitorMapPinLayoutResolver;
 use App\Services\VisitorMap\VisitorMapPrintLayoutCalculator;
 use App\Services\VisitorMap\VisitorMapSyncService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 class VisitorMapEditorApiController extends Controller
 {
@@ -38,7 +37,7 @@ class VisitorMapEditorApiController extends Controller
         ]);
     }
 
-    public function syncPreview(Request $request, VisitorMap $visitorMap): JsonResponse
+    public function syncPreview(VisitorMap $visitorMap): JsonResponse
     {
         $this->authorize('update', $visitorMap);
 

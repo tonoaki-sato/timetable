@@ -16,8 +16,6 @@ use Illuminate\Support\Carbon;
  * @property int $start_cone_id
  * @property int $end_cone_id
  * @property string $bar_style
- * @property numeric-string|float $length_cm
- * @property numeric-string|float $diameter_cm
  * @property string|null $group_key
  * @property string|null $notes
  * @property Carbon|null $created_at
@@ -33,18 +31,11 @@ use Illuminate\Support\Carbon;
     'start_cone_id',
     'end_cone_id',
     'bar_style',
-    'length_cm',
-    'diameter_cm',
     'group_key',
     'notes',
 ])]
 class ConeMapBar extends Model
 {
-    /**
-     * コーンバー物理長さ (cm)
-     */
-    public const float DEFAULT_LENGTH_CM = 200.0;
-
     /**
      * コーンバー物理太さ (cm)
      */
@@ -65,8 +56,6 @@ class ConeMapBar extends Model
             'equipment_id' => 'integer',
             'start_cone_id' => 'integer',
             'end_cone_id' => 'integer',
-            'length_cm' => 'decimal:2',
-            'diameter_cm' => 'decimal:2',
         ];
     }
 

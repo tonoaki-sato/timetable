@@ -2,7 +2,6 @@
 
 namespace App\Presenters;
 
-use App\Models\BoothFacilityMaster;
 use App\Models\Vendor;
 use App\Models\VendorEvaluation;
 use App\Models\VendorRelation;
@@ -16,33 +15,6 @@ class VendorPresenter
     public function latestEvaluation(): ?VendorEvaluation
     {
         return $this->vendor->evaluations->sortByDesc('id')->first();
-    }
-
-    /**
-     * 詳細モーダル表示用のブース情報配列を取得
-     *
-     * @return array<int, array<string, mixed>>
-     */
-    public function boothsDetailList(): array
-    {
-        return $this->vendor->boothFacilityMasters->map(function (BoothFacilityMaster $booth): array {
-            $categoryEnum = $booth->categoryEnum();
-            $categoryLabel = $categoryEnum?->label() ?? '';
-            $categoryBadge = $categoryEnum?->badgeClasses() ?? 'bg-slate-100 text-slate-700 border-slate-300';
-            $typeLabel = $booth->boothTypeEnum()?->label() ?? '';
-
-            return [
-                'id' => $booth->id,
-                'code' => $booth->presenter()->primaryPlacementCode() ?? '',
-                'name' => $booth->presenter()->displayName(),
-                'area' => $booth->area?->name ?? '通り',
-                'category_label' => $categoryLabel,
-                'category_badge' => $categoryBadge,
-                'participation_day_label' => $booth->presenter()->participationDayLabel(),
-                'type_label' => $typeLabel,
-                'notes' => $booth->notes ?? '',
-            ];
-        })->values()->all();
     }
 
     /**
