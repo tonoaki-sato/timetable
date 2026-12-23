@@ -9,10 +9,10 @@ use App\Enums\LogisticsOperationType;
 use App\Enums\LogisticsOperatorType;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
 use App\Models\Location;
 use App\Models\LogisticsOperation;
 use App\Models\LogisticsOperationItem;
+use App\Models\Section;
 use App\Models\Staff;
 use App\Models\Timetable;
 use App\Models\User;
@@ -30,7 +30,7 @@ class LogisticsOperationTest extends TestCase
         $edition = FestivalEdition::factory()->create(['year' => 2026, 'name' => '第50回 テスト開催']);
         $fromLoc = Location::factory()->create(['name' => '番所地下倉庫']);
         $toLoc = Location::factory()->create(['name' => '番所前スペース']);
-        $lane = Lane::factory()->create(['name' => 'ござ市']);
+        $section = Section::factory()->create(['name' => 'ござ市']);
         $staff = Staff::factory()->create(['name' => '搬入出立会 太郎']);
         $equipment = Equipment::factory()->create(['name' => 'パイプ椅子', 'unit' => '脚']);
 
@@ -45,7 +45,7 @@ class LogisticsOperationTest extends TestCase
             'from_location_id' => $fromLoc->id,
             'to_location_id' => $toLoc->id,
             'operator_type' => LogisticsOperatorType::Committee->value,
-            'lane_id' => $lane->id,
+            'section_id' => $section->id,
             'witness_required' => true,
             'witness_staff_id' => $staff->id,
             'status' => LogisticsOperationStatus::InProgress->value,
@@ -92,7 +92,7 @@ class LogisticsOperationTest extends TestCase
         $edition = FestivalEdition::factory()->create(['year' => 2026]);
         $fromLoc = Location::factory()->create(['name' => '番所地下倉庫']);
         $toLoc = Location::factory()->create(['name' => 'コミュニティルーム']);
-        $lane = Lane::factory()->create(['name' => '本陣']);
+        $section = Section::factory()->create(['name' => '本陣']);
         $staff = Staff::factory()->create(['name' => '確認担当者']);
         $equipment = Equipment::factory()->create(['name' => '折りたたみ長机', 'unit' => '台']);
 
@@ -108,7 +108,7 @@ class LogisticsOperationTest extends TestCase
             'from_location_id' => $fromLoc->id,
             'to_location_id' => $toLoc->id,
             'operator_type' => LogisticsOperatorType::Committee->value,
-            'lane_id' => $lane->id,
+            'section_id' => $section->id,
             'witness_required' => '1',
             'witness_staff_id' => $staff->id,
             'status' => LogisticsOperationStatus::Planned->value,
@@ -160,7 +160,7 @@ class LogisticsOperationTest extends TestCase
             'from_location_id' => $toLoc->id,
             'to_location_id' => $fromLoc->id,
             'operator_type' => LogisticsOperatorType::Committee->value,
-            'lane_id' => $lane->id,
+            'section_id' => $section->id,
             'witness_required' => '0',
             'status' => LogisticsOperationStatus::InProgress->value,
             'items' => [

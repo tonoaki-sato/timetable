@@ -61,8 +61,8 @@ export function initLogisticsDetailModal() {
             datetimeEl.textContent = dt;
         }
         if (actorEl) {
-            const lanePart = op.lane_name ? `${op.lane_icon || ''} ${op.lane_name}` : '班指定なし';
-            actorEl.textContent = `${lanePart} / ${op.operator_label || ''}`;
+            const sectionPart = op.section_name ? `${op.section_icon || ''} ${op.section_name}` : '班指定なし';
+            actorEl.textContent = `${sectionPart} / ${op.operator_label || ''}`;
         }
         if (fromEl) {
             fromEl.textContent = op.resolved_from_location || '—';

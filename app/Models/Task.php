@@ -71,9 +71,9 @@ class Task extends Model
     /**
      * 親タスクグループ経由で解決された担当班マスターを取得
      */
-    public function resolvedLane(): ?Lane
+    public function resolvedSection(): ?Section
     {
-        return $this->taskGroup?->lane;
+        return $this->taskGroup?->section;
     }
 
     /**
@@ -207,26 +207,26 @@ class Task extends Model
     /**
      * 指定担当班ID配列に割り当てられたタスクグループのタスクのみ抽出
      *
-     * @param  array<int, int>  $laneIds
+     * @param  array<int, int>  $sectionIds
      */
-    public function scopeForLaneIds(Builder $query, array $laneIds): Builder
+    public function scopeForSectionIds(Builder $query, array $sectionIds): Builder
     {
-        if ($laneIds === []) {
+        if ($sectionIds === []) {
             return $query->whereRaw('1 = 0');
         }
 
-        return $query->whereHas('taskGroup', function (Builder $gq) use ($laneIds): void {
-            $gq->whereIn('lane_id', $laneIds);
+        return $query->whereHas('taskGroup', function (Builder $gq) use ($sectionIds): void {
+            $gq->whereIn('section_id', $sectionIds);
         });
     }
 
     /**
      * 担当班未割当のタスクグループに属するタスクのみ抽出
      */
-    public function scopeUnassignedLane(Builder $query): Builder
+    public function scopeUnassignedSection(Builder $query): Builder
     {
         return $query->whereHas('taskGroup', function (Builder $gq): void {
-            $gq->whereNull('lane_id');
+            $gq->whereNull('section_id');
         });
     }
 }

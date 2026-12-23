@@ -11,16 +11,16 @@ use App\Models\BoothFacilityMaster;
 use App\Models\ConeMapBar;
 use App\Models\ConeMapBarricade;
 use App\Models\ConeMapCone;
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
 use App\Models\GozaIncident;
-use App\Models\Lane;
 use App\Models\Location;
 use App\Models\LogisticsOperation;
 use App\Models\LogisticsOperationItem;
+use App\Models\Section;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
 use App\Models\SiteMapCallout;
@@ -107,14 +107,14 @@ class CompletedTimetableNavigationTest extends TestCase
 
         // 完了済み運行日に紐づく全カテゴリのデータを作成
         $staff = Staff::factory()->create(['is_active' => true]);
-        $masterLane = Lane::factory()->create(['name' => '会場運営班']);
-        $lane = EditionLane::factory()->create([
+        $masterSection = Section::factory()->create(['name' => '会場運営班']);
+        $section = EditionSection::factory()->create([
             'festival_edition_id' => $this->edition->id,
-            'lane_id' => $masterLane->id,
+            'section_id' => $masterSection->id,
             'lead_staff_id' => $staff->id,
         ]);
-        $lane->members()->attach($staff->id);
-        $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
+        $section->members()->attach($staff->id);
+        $group = TaskGroup::factory()->create(['section_id' => $masterSection->id]);
         Task::factory()->create([
             'task_group_id' => $group->id,
             'title' => '本部テント設営',
@@ -231,7 +231,7 @@ class CompletedTimetableNavigationTest extends TestCase
         // 全帳票PDF/CSVリンク（運行4種 + 白地図一覧 + ござ市4種）
         $expectedReportLinks = [
             route('timetables.print-matrix', $this->completedTimetable),
-            route('edition-lanes.print', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
+            route('edition-sections.print', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
             route('logistics.print', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
             route('assignments.print', ['festival_edition_id' => $this->completedTimetable->festival_edition_id, 'date' => $this->completedTimetable->target_date->toDateString()]),
             route('site-maps.index', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),

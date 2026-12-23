@@ -55,7 +55,7 @@
     <!-- 5. 高密度 3カラム コックピット (カード内独立スクロールでゼロスクロール最適化) -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
 
-        @include('timetables.partials.show-lanes-tasks-column')
+        @include('timetables.partials.show-sections-tasks-column')
 
         @include('timetables.partials.show-overview-column')
 

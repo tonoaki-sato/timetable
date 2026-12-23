@@ -88,10 +88,10 @@ class NavigationPresenter
     {
         return $this->isMatrixGroupActive()
             || $this->isTasksGroupActive()
-            || $this->isLanesGroupActive()
+            || $this->isSectionsGroupActive()
             || $this->isAssignmentsGroupActive()
             || $this->isLogisticsGroupActive()
-            || request()->routeIs('lane-requests.*');
+            || request()->routeIs('section-requests.*');
     }
 
     public function isMatrixGroupActive(): bool
@@ -106,9 +106,9 @@ class NavigationPresenter
             || request()->routeIs('task-groups.*');
     }
 
-    public function isLanesGroupActive(): bool
+    public function isSectionsGroupActive(): bool
     {
-        return request()->routeIs('edition-lanes.*');
+        return request()->routeIs('edition-sections.*');
     }
 
     public function isAssignmentsGroupActive(): bool
@@ -184,7 +184,7 @@ class NavigationPresenter
     {
         return request()->routeIs('staff.*')
             || request()->routeIs('organizations.*')
-            || request()->routeIs('lanes.*');
+            || request()->routeIs('sections.*');
     }
 
     public function isVendorMasterGroupActive(): bool

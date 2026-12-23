@@ -4,28 +4,28 @@ namespace Tests\Unit\Presenters;
 
 use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
-use App\Enums\LaneRequestStatus;
-use App\Enums\LaneRequestType;
 use App\Enums\LogisticsDayPhase;
 use App\Enums\LogisticsOperationStatus;
 use App\Enums\LogisticsOperationType;
 use App\Enums\LogisticsOperatorType;
+use App\Enums\SectionRequestStatus;
+use App\Enums\SectionRequestType;
 use App\Enums\SiteMapShape;
 use App\Enums\TimetableStatus;
 use App\Enums\UserRole;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
-use App\Models\LaneRequest;
 use App\Models\Location;
 use App\Models\LocationSchedule;
 use App\Models\LocationType;
 use App\Models\LogisticsOperation;
 use App\Models\LogisticsOperationItem;
 use App\Models\OrganizationUnit;
+use App\Models\Section;
+use App\Models\SectionRequest;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
@@ -35,7 +35,7 @@ use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\User;
 use App\Models\Vendor;
-use App\Presenters\LanePresenter;
+use App\Presenters\SectionPresenter;
 use App\Presenters\TimetablePresenter;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -197,7 +197,7 @@ class ModelPresentersTest extends TestCase
             'quantity_note' => '本部用',
             'is_checked' => true,
         ]);
-        $operation->load(['items.equipment', 'fromLocationModel', 'toLocationModel', 'lane', 'witnessStaff']);
+        $operation->load(['items.equipment', 'fromLocationModel', 'toLocationModel', 'section', 'witnessStaff']);
 
         $this->assertSame('09:00〜10:30', $operation->presenter()->formattedTimeRange());
         $this->assertSame('番所地下倉庫', $operation->presenter()->resolvedFromLocation());
@@ -303,7 +303,7 @@ class ModelPresentersTest extends TestCase
         $this->assertSame('北川エリア', $boothsList[0]['area']);
     }
 
-    public function test_timetable_lane_task_and_lane_request_presenters(): void
+    public function test_timetable_section_task_and_section_request_presenters(): void
     {
         $now = Carbon::create(2026, 10, 17, 9, 0, 0, 'Asia/Tokyo');
         Carbon::setTestNow($now);
@@ -324,13 +324,13 @@ class ModelPresentersTest extends TestCase
         $leadStaff = Staff::factory()->create(['name' => '宮永 健一']);
         $fixedStaff = Staff::factory()->create(['name' => '佐藤 花子']);
 
-        $lane = Lane::factory()->create(['name' => '誘導班', 'color' => 'sky', 'icon' => '🚩']);
-        $eLane = EditionLane::factory()->create([
+        $section = Section::factory()->create(['name' => '誘導班', 'color' => 'sky', 'icon' => '🚩']);
+        $eSection = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $lane->id,
+            'section_id' => $section->id,
             'lead_staff_id' => $leadStaff->id,
         ]);
-        $eLane->staffAssignments()->create([
+        $eSection->staffAssignments()->create([
             'staff_id' => $fixedStaff->id,
             'assignment_phase' => 'planned',
             'mobility_type' => 'flexible',
@@ -340,7 +340,7 @@ class ModelPresentersTest extends TestCase
             'name' => '誘導グループ',
             'icon' => '🚩',
             'color' => 'sky',
-            'lane_id' => $lane->id,
+            'section_id' => $section->id,
         ]);
 
         $task = Task::factory()->create([
@@ -351,11 +351,11 @@ class ModelPresentersTest extends TestCase
             'content' => 'ゲート前の混雑誘導',
         ]);
 
-        $requestType = LaneRequestType::cases()[0];
-        $requestStatus = LaneRequestStatus::cases()[0];
-        $laneRequest = LaneRequest::create([
+        $requestType = SectionRequestType::cases()[0];
+        $requestStatus = SectionRequestStatus::cases()[0];
+        $sectionRequest = SectionRequest::create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $lane->id,
+            'section_id' => $section->id,
             'target_date' => '2026-10-17',
             'requested_by_staff_id' => $leadStaff->id,
             'request_type' => $requestType->value,
@@ -364,48 +364,48 @@ class ModelPresentersTest extends TestCase
             'status' => $requestStatus->value,
         ]);
 
-        $lane->load(['editionLanes.festivalEdition', 'taskGroups']);
-        $this->assertSame('🚩', $lane->presenter()->iconLabel());
-        $this->assertSame('🚩', $lane->presenter()->matrixIconLabel());
-        $lanePayload = $lane->presenter()->toModalPayload();
-        $this->assertSame('スカイ（空）', $lanePayload['color_label']);
-        $this->assertSame(1, $lanePayload['task_groups_count']);
-        $this->assertCount(1, $lanePayload['task_groups']);
-        $this->assertSame('誘導グループ', $lanePayload['task_groups'][0]['name']);
-        $this->assertStringContainsString('sky', LanePresenter::timelineBadgeClassFor('sky'));
+        $section->load(['editionSections.festivalEdition', 'taskGroups']);
+        $this->assertSame('🚩', $section->presenter()->iconLabel());
+        $this->assertSame('🚩', $section->presenter()->matrixIconLabel());
+        $sectionPayload = $section->presenter()->toModalPayload();
+        $this->assertSame('スカイ（空）', $sectionPayload['color_label']);
+        $this->assertSame(1, $sectionPayload['task_groups_count']);
+        $this->assertCount(1, $sectionPayload['task_groups']);
+        $this->assertSame('誘導グループ', $sectionPayload['task_groups'][0]['name']);
+        $this->assertStringContainsString('sky', SectionPresenter::timelineBadgeClassFor('sky'));
 
-        $eLane->load(['festivalEdition', 'lane.taskGroups', 'leadStaff', 'staffAssignments.staff']);
-        $task->load(['taskGroup.lane']);
-        $this->assertSame('宮永', $eLane->presenter()->leadShortName());
-        $this->assertSame('（宮永さん）', $eLane->presenter()->pdfLeadSuffix());
-        $eLanePayload = $eLane->presenter()->toModalPayload();
-        $this->assertSame('誘導班', $eLanePayload['name']);
-        $this->assertArrayHasKey('description', $eLanePayload);
-        $this->assertSame('🚩', $eLanePayload['icon']);
-        $this->assertArrayHasKey('lane_type', $eLanePayload);
-        $this->assertArrayHasKey('lead_role_label', $eLanePayload);
-        $this->assertSame([$fixedStaff->id], $eLanePayload['member_staff_ids']);
-        $this->assertCount(1, $eLanePayload['member_assignments']);
-        $this->assertCount(1, $eLanePayload['task_groups']);
+        $eSection->load(['festivalEdition', 'section.taskGroups', 'leadStaff', 'staffAssignments.staff']);
+        $task->load(['taskGroup.section']);
+        $this->assertSame('宮永', $eSection->presenter()->leadShortName());
+        $this->assertSame('（宮永さん）', $eSection->presenter()->pdfLeadSuffix());
+        $eSectionPayload = $eSection->presenter()->toModalPayload();
+        $this->assertSame('誘導班', $eSectionPayload['name']);
+        $this->assertArrayHasKey('description', $eSectionPayload);
+        $this->assertSame('🚩', $eSectionPayload['icon']);
+        $this->assertArrayHasKey('section_type', $eSectionPayload);
+        $this->assertArrayHasKey('lead_role_label', $eSectionPayload);
+        $this->assertSame([$fixedStaff->id], $eSectionPayload['member_staff_ids']);
+        $this->assertCount(1, $eSectionPayload['member_assignments']);
+        $this->assertCount(1, $eSectionPayload['task_groups']);
 
-        $taskGroup->load(['lane', 'tasks']);
+        $taskGroup->load(['section', 'tasks']);
         $groupPayload = $taskGroup->presenter()->toModalPayload();
         $this->assertSame('誘導グループ', $groupPayload['name']);
-        $this->assertSame('誘導班', $groupPayload['lane_name']);
+        $this->assertSame('誘導班', $groupPayload['section_name']);
         $this->assertFalse($groupPayload['is_unassigned']);
         $this->assertSame(1, $groupPayload['tasks_count']);
         $this->assertSame(route('task-groups.update', $taskGroup), $groupPayload['update_url']);
-        $this->assertSame(route('task-groups.assign-lane', $taskGroup), $groupPayload['assign_lane_url']);
+        $this->assertSame(route('task-groups.assign-section', $taskGroup), $groupPayload['assign_section_url']);
 
         $this->assertSame('09:00〜11:30', $task->presenter()->timeRange());
         $this->assertSame('10/17(土) 09:00〜11:30', $task->presenter()->dateTimeRange());
         $this->assertSame('誘導グループ', $task->presenter()->groupNameLabel());
-        $this->assertSame('誘導班', $task->presenter()->laneNameLabel());
-        $this->assertSame('🚩', $task->presenter()->laneIconLabel());
+        $this->assertSame('誘導班', $task->presenter()->sectionNameLabel());
+        $this->assertSame('🚩', $task->presenter()->sectionIconLabel());
         $this->assertSame(route('tasks.update', $task), $task->presenter()->toModalPayload()['update_url']);
 
-        $this->assertSame($requestType->label(), $laneRequest->presenter()->typeLabel());
-        $this->assertSame($requestStatus->label(), $laneRequest->presenter()->statusLabel());
+        $this->assertSame($requestType->label(), $sectionRequest->presenter()->typeLabel());
+        $this->assertSame($requestStatus->label(), $sectionRequest->presenter()->statusLabel());
 
         $admin = User::factory()->create(['name' => '管理 太郎', 'role' => UserRole::Admin->value, 'is_active' => true]);
         $operator = User::factory()->create(['name' => '運用 花子', 'role' => UserRole::Operator->value, 'is_active' => false]);

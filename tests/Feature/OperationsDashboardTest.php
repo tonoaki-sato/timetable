@@ -9,14 +9,14 @@ use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\WorkspaceMode;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
 use App\Models\GozaIncident;
-use App\Models\Lane;
-use App\Models\LaneRequest;
 use App\Models\Location;
+use App\Models\Section;
+use App\Models\SectionRequest;
 use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
@@ -53,13 +53,13 @@ class OperationsDashboardTest extends TestCase
             'name' => '本祭1日目',
             'target_date' => '2026-10-10',
         ]);
-        $masterLane = Lane::factory()->create(['name' => '本部班']);
-        EditionLane::factory()->create([
+        $masterSection = Section::factory()->create(['name' => '本部班']);
+        EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $masterLane->id,
+            'section_id' => $masterSection->id,
             'lead_staff_id' => null,
         ]);
-        $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
+        $group = TaskGroup::factory()->create(['section_id' => $masterSection->id]);
         Task::factory()->create([
             'task_group_id' => $group->id,
             'title' => '朝礼準備',
@@ -113,15 +113,15 @@ class OperationsDashboardTest extends TestCase
                 ['start_time' => '09:30', 'end_time' => '17:00', 'status' => 'closed', 'label' => '歩行者天国'],
             ],
         ]);
-        $masterLane = Lane::factory()->create(['name' => '交通誘導班']);
+        $masterSection = Section::factory()->create(['name' => '交通誘導班']);
         $staff = Staff::factory()->create(['name' => '到着 太郎', 'is_active' => true]);
-        $lane = EditionLane::factory()->create([
+        $section = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $masterLane->id,
+            'section_id' => $masterSection->id,
             'lead_staff_id' => $staff->id,
         ]);
 
-        $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
+        $group = TaskGroup::factory()->create(['section_id' => $masterSection->id]);
         Task::factory()->create([
             'task_group_id' => $group->id,
             'title' => '交差点コーン監視',
@@ -134,19 +134,19 @@ class OperationsDashboardTest extends TestCase
             'start_at' => '2026-10-10 10:45:00',
             'end_at' => '2026-10-10 11:30:00',
         ]);
-        $lane->members()->attach($staff->id);
+        $section->members()->attach($staff->id);
 
-        $hqMaster = Lane::factory()->headquarters()->create(['name' => '本部']);
+        $hqMaster = Section::factory()->headquarters()->create(['name' => '本部']);
         $hqStaff = Staff::factory()->create(['name' => '本部待機スタッフ', 'is_active' => true]);
-        $hqLane = EditionLane::factory()->create([
+        $hqSection = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $hqMaster->id,
+            'section_id' => $hqMaster->id,
         ]);
-        $hqLane->members()->attach($hqStaff->id);
+        $hqSection->members()->attach($hqStaff->id);
 
-        LaneRequest::create([
+        SectionRequest::create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $masterLane->id,
+            'section_id' => $masterSection->id,
             'target_date' => '2026-10-10',
             'requested_by_staff_id' => $staff->id,
             'request_type' => 'staffing',
@@ -191,7 +191,7 @@ class OperationsDashboardTest extends TestCase
         $response->assertSee('昼交代ミーティング');
         $response->assertSee('東口に増員希望');
         $response->assertSee('通路はみ出し注意対応');
-        $response->assertSee('data-lane-request-action="approved"', false);
+        $response->assertSee('data-section-request-action="approved"', false);
         $response->assertSee('当日受付・集金（帳票・転記）');
         $response->assertSee('当日追加販売');
         $response->assertDontSee('未返却:');
@@ -200,7 +200,7 @@ class OperationsDashboardTest extends TestCase
 
         // 厳格CSP検証と旧要請フォーム撤去確認
         $html = $response->getContent();
-        $this->assertDoesNotMatchRegularExpression('/<form[^>]*lane-requests/i', $html);
+        $this->assertDoesNotMatchRegularExpression('/<form[^>]*section-requests/i', $html);
         $this->assertStringNotContainsString('style="', $html);
         $this->assertDoesNotMatchRegularExpression('/\son[a-z]+\s*=/i', $html);
         $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*src=)[^>]*>/i', $html);
@@ -286,23 +286,23 @@ class OperationsDashboardTest extends TestCase
     /**
      * レディネスチェックの班長未指名警告は終日担当のみ対象となり、個別時間帯担当の主担当未設定では警告が出ないこと
      */
-    public function test_readiness_checklist_only_requires_lead_for_full_day_lanes(): void
+    public function test_readiness_checklist_only_requires_lead_for_full_day_sections(): void
     {
         $edition = FestivalEdition::factory()->create(['status' => FestivalEditionStatus::Planning->value]);
         $timetable = Timetable::factory()->draft()->create(['festival_edition_id' => $edition->id]);
         $lead = Staff::factory()->create();
 
-        $fullDayMaster = Lane::factory()->fullDay()->create(['name' => '終日レディネス班']);
-        $timeSlotMaster = Lane::factory()->timeSlot()->create(['name' => '個別時間帯レディネス班']);
+        $fullDayMaster = Section::factory()->fullDay()->create(['name' => '終日レディネス班']);
+        $timeSlotMaster = Section::factory()->timeSlot()->create(['name' => '個別時間帯レディネス班']);
 
-        $fullDayEl = EditionLane::factory()->create([
+        $fullDayEl = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $fullDayMaster->id,
+            'section_id' => $fullDayMaster->id,
             'lead_staff_id' => $lead->id,
         ]);
-        EditionLane::factory()->create([
+        EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $timeSlotMaster->id,
+            'section_id' => $timeSlotMaster->id,
             'lead_staff_id' => null,
         ]);
 
@@ -319,15 +319,15 @@ class OperationsDashboardTest extends TestCase
 
         // 個別時間帯担当が未設定でも、終日担当に班長がいれば OK 判定
         $resultOk = $service->evaluate($context);
-        $lanesItemOk = collect($resultOk['items'])->firstWhere('key', 'lanes');
-        $this->assertSame('ok', $lanesItemOk->status);
+        $sectionsItemOk = collect($resultOk['items'])->firstWhere('key', 'sections');
+        $this->assertSame('ok', $sectionsItemOk->status);
 
         // 終日担当の班長を外すと warning 判定になること
         $fullDayEl->update(['lead_staff_id' => null]);
         $resultWarn = $service->evaluate($context);
-        $lanesItemWarn = collect($resultWarn['items'])->firstWhere('key', 'lanes');
-        $this->assertSame('warning', $lanesItemWarn->status);
-        $this->assertSame(1, $lanesItemWarn->issueCount);
+        $sectionsItemWarn = collect($resultWarn['items'])->firstWhere('key', 'sections');
+        $this->assertSame('warning', $sectionsItemWarn->status);
+        $this->assertSame(1, $sectionsItemWarn->issueCount);
     }
 
     /**
@@ -362,13 +362,13 @@ class OperationsDashboardTest extends TestCase
             'target_date' => '2026-10-11',
         ]);
         $lead = Staff::factory()->create();
-        $masterLane = Lane::factory()->fullDay()->create(['name' => '運営班']);
-        EditionLane::factory()->create([
+        $masterSection = Section::factory()->fullDay()->create(['name' => '運営班']);
+        EditionSection::factory()->create([
             'festival_edition_id' => $edition2026->id,
-            'lane_id' => $masterLane->id,
+            'section_id' => $masterSection->id,
             'lead_staff_id' => $lead->id,
         ]);
-        $group1 = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
+        $group1 = TaskGroup::factory()->create(['section_id' => $masterSection->id]);
         Task::factory()->create([
             'task_group_id' => $group1->id,
             'start_at' => '2026-10-10 09:00:00',

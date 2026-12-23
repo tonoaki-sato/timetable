@@ -31,7 +31,7 @@ function isoToMs(isoStr) {
 /**
  * 既存タスクリストを取得
  *
- * @returns {Array<{id:number, task_group_id:number, lane_id:number|null, title:string, start_at:string, end_at:string, date_time_range:string}>}
+ * @returns {Array<{id:number, task_group_id:number, section_id:number|null, title:string, start_at:string, end_at:string, date_time_range:string}>}
  */
 function readTasksSummary() {
     const workspace = document.getElementById('tasks-workspace');

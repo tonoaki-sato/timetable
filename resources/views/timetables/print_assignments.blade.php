@@ -36,7 +36,7 @@
                 </div>
             </div>
             <div class="header-stats">
-                <span class="stat-badge">担当班: <strong>{{ $totalLanesCount }}班</strong></span>
+                <span class="stat-badge">担当班: <strong>{{ $totalSectionsCount }}班</strong></span>
                 <span class="stat-badge">固定配置: <strong>{{ $totalUniqueStaffCount }}名</strong></span>
                 <span class="stat-badge">応援派遣中: <strong>{{ $activeDispatchesCount }}名</strong></span>
             </div>
@@ -61,8 +61,8 @@
                 <tbody>
                     @foreach($rows as $row)
                         @php
-                            /** @var \App\Models\EditionLane $lane */
-                            $lane = $row['lane'];
+                            /** @var \App\Models\EditionSection $section */
+                            $section = $row['section'];
                             $isChild = $row['is_child'];
                             $memberAssignments = $row['member_assignments'];
                             $incomingDispatches = $row['incoming_dispatches'];
@@ -71,14 +71,14 @@
                         <tr>
                             <td>{{ $row['order_label'] }}</td>
                             <td>
-                                <strong>{{ $isChild ? '└ ' : '' }}{{ $lane->lane?->name ?? $lane->name }}</strong>
-                                @if($lane->isHeadquarters())
+                                <strong>{{ $isChild ? '└ ' : '' }}{{ $section->section?->name ?? $section->name }}</strong>
+                                @if($section->isHeadquarters())
                                     <span>[本部]</span>
                                 @endif
-                                <div>{{ $lane->isTimeSlot() ? '時間割班' : '終日班' }}</div>
+                                <div>{{ $section->isTimeSlot() ? '時間割班' : '終日班' }}</div>
                             </td>
                             <td>
-                                <div>{{ $lane->leadRoleLabel() }}: <strong>{{ $lane->leadStaff?->name ?: '未設定' }}</strong></div>
+                                <div>{{ $section->leadRoleLabel() }}: <strong>{{ $section->leadStaff?->name ?: '未設定' }}</strong></div>
                             </td>
                             <td>
                                 @forelse($memberAssignments as $assignment)
@@ -92,7 +92,7 @@
                                         if ($assignment->isDayOf()) {
                                             $roleTags[] = '当日';
                                         }
-                                        if (! $lane->isHeadquarters() && $assignment->isFixed()) {
+                                        if (! $section->isHeadquarters() && $assignment->isFixed()) {
                                             $roleTags[] = '固定';
                                         }
                                         $roleSuffix = $roleTags !== [] ? ' ['.implode('/', $roleTags).']' : '';
@@ -108,7 +108,7 @@
                             <td>
                                 @foreach($incomingDispatches as $dispatch)
                                     <span class="staff-chip">
-                                        [応援受入] <strong>{{ $dispatch->staff?->name }}</strong>（{{ $dispatch->sourceLane?->name ?? '本部' }}）
+                                        [応援受入] <strong>{{ $dispatch->staff?->name }}</strong>（{{ $dispatch->sourceSection?->name ?? '本部' }}）
                                         @if($dispatch->targetTaskGroup)
                                             / {{ $dispatch->targetTaskGroup->name }}
                                         @endif
@@ -116,7 +116,7 @@
                                 @endforeach
                                 @foreach($outgoingDispatches as $dispatch)
                                     <div>
-                                        [応援派遣] {{ $dispatch->staff?->name }} → {{ $dispatch->targetLane?->name }}
+                                        [応援派遣] {{ $dispatch->staff?->name }} → {{ $dispatch->targetSection?->name }}
                                     </div>
                                 @endforeach
                                 @if($incomingDispatches->isEmpty() && $outgoingDispatches->isEmpty())
@@ -124,7 +124,7 @@
                                 @endif
                             </td>
                             <td class="col-notes">
-                                {{ $lane->notes ?: '-' }}
+                                {{ $section->notes ?: '-' }}
                             </td>
                         </tr>
                     @endforeach

@@ -273,7 +273,7 @@
                         @endif
                     </td>
                     <td class="op-actor-cell">
-                        <div>担当班: <strong>{{ $op->lane?->name ?? '指定なし' }}</strong></div>
+                        <div>担当班: <strong>{{ $op->section?->name ?? '指定なし' }}</strong></div>
                         <div>主体: {{ $presenter->operatorShortLabel() }} / {{ $presenter->statusLabel() }}</div>
                     </td>
                 </tr>

@@ -1,6 +1,6 @@
 import { initTaskFilters } from './tasks/filter.js';
 import { initGroupModals } from './tasks/group-modals.js';
-import { initAssignLaneModal } from './tasks/assign-lane-modal.js';
+import { initAssignSectionModal } from './tasks/assign-section-modal.js';
 import { initSingleTaskModals } from './tasks/single-modals.js';
 import { initCommonCreateModal } from './tasks/common-create-modal.js';
 
@@ -60,7 +60,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     initTaskFilters();
     initGroupModals(ctx);
-    initAssignLaneModal(ctx);
+    initAssignSectionModal(ctx);
     initSingleTaskModals(ctx);
     initCommonCreateModal(ctx);
 });

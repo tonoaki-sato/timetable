@@ -31,7 +31,7 @@
             </span>
         </div>
         <div class="flex items-center justify-between text-[11px] text-slate-500 font-mono mt-2">
-            <span>担当班: <strong class="text-slate-700">{{ $overview->lanesCount }}班</strong></span>
+            <span>担当班: <strong class="text-slate-700">{{ $overview->sectionsCount }}班</strong></span>
             <span>班長設定: <strong class="text-slate-700">{{ $overview->leadConfiguredCount }}班</strong></span>
             @if($overview->activeDispatchesCount > 0)
                 <span class="text-amber-700 font-bold text-[10px] bg-amber-50 px-1 rounded">応援中: {{ $overview->activeDispatchesCount }}</span>
@@ -88,11 +88,11 @@
             @endif
         </div>
         <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden my-1.5">
-            <div class="progress-bar-fill {{ $overview->pendingLaneRequestsCount > 0 ? 'bg-amber-500' : 'bg-emerald-500' }} h-1.5 rounded-full transition-all duration-300"
-                 data-percent="{{ $overview->pendingLaneRequestsCount > 0 ? 100 : 0 }}"></div>
+            <div class="progress-bar-fill {{ $overview->pendingSectionRequestsCount > 0 ? 'bg-amber-500' : 'bg-emerald-500' }} h-1.5 rounded-full transition-all duration-300"
+                 data-percent="{{ $overview->pendingSectionRequestsCount > 0 ? 100 : 0 }}"></div>
         </div>
         <div class="flex items-center justify-between text-[11px] text-slate-600 font-mono">
-            <span>現場要請: <strong class="{{ $overview->pendingLaneRequestsCount > 0 ? 'text-amber-600 font-bold' : 'text-slate-500' }}">{{ $overview->pendingLaneRequestsCount }}件未対応</strong></span>
+            <span>現場要請: <strong class="{{ $overview->pendingSectionRequestsCount > 0 ? 'text-amber-600 font-bold' : 'text-slate-500' }}">{{ $overview->pendingSectionRequestsCount }}件未対応</strong></span>
             <span>まつり進行: <strong class="text-emerald-700">{{ $overview->festivalPeriodsCount }}枠</strong></span>
         </div>
     </div>

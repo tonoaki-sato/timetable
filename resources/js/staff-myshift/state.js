@@ -23,13 +23,13 @@ export function initCopyUrlButton() {
 }
 
 export function createMyShiftState() {
-    const initialLeaderTab = document.querySelector('.leaderLaneTabBtn[aria-selected="true"]');
+    const initialLeaderTab = document.querySelector('.leaderSectionTabBtn[aria-selected="true"]');
     let toastTimer = null;
 
     return {
         activeMainTab: 'shift',
-        activeLaneFilter: 'all',
-        activeLeaderLaneId: initialLeaderTab ? initialLeaderTab.dataset.leaderLaneTab || null : null,
+        activeSectionFilter: 'all',
+        activeLeaderSectionId: initialLeaderTab ? initialLeaderTab.dataset.leaderSectionTab || null : null,
         activeLeaderReqTabs: new Map(),
         isSyncing: false,
         showToast(message, isError = false) {

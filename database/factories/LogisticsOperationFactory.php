@@ -7,9 +7,9 @@ use App\Enums\LogisticsOperationStatus;
 use App\Enums\LogisticsOperationType;
 use App\Enums\LogisticsOperatorType;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
 use App\Models\Location;
 use App\Models\LogisticsOperation;
+use App\Models\Section;
 use App\Models\Staff;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -48,7 +48,7 @@ class LogisticsOperationFactory extends Factory
             'to_location_id' => Location::factory(),
             'to_location' => '税務署前駐車場',
             'operator_type' => LogisticsOperatorType::Committee->value,
-            'lane_id' => null,
+            'section_id' => null,
             'witness_required' => false,
             'witness_staff_id' => null,
             'status' => LogisticsOperationStatus::Planned->value,
@@ -73,10 +73,10 @@ class LogisticsOperationFactory extends Factory
     /**
      * 担当班紐づけ
      */
-    public function forLane(?Lane $lane = null): static
+    public function forSection(?Section $section = null): static
     {
         return $this->state(fn (array $attributes): array => [
-            'lane_id' => $lane?->id ?? Lane::factory(),
+            'section_id' => $section?->id ?? Section::factory(),
         ]);
     }
 

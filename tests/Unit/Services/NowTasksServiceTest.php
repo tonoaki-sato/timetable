@@ -2,9 +2,9 @@
 
 namespace Tests\Unit\Services;
 
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
+use App\Models\Section;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
@@ -60,7 +60,7 @@ class NowTasksServiceTest extends TestCase
         $this->assertSame(route('tasks.index', ['date' => '2026-10-28']), $context->actionUrl);
     }
 
-    public function test_extracts_in_progress_tasks_and_attaches_context_edition_lane(): void
+    public function test_extracts_in_progress_tasks_and_attaches_context_edition_section(): void
     {
         $edition = FestivalEdition::factory()->create(['year' => 2026]);
         $timetable = Timetable::factory()->create([
@@ -68,14 +68,14 @@ class NowTasksServiceTest extends TestCase
             'target_date' => '2026-10-11',
         ]);
 
-        $master = Lane::factory()->create([
+        $master = Section::factory()->create([
             'name' => 'カラーコーン',
         ]);
-        $eLane = EditionLane::factory()->create([
+        $eSection = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $master->id,
+            'section_id' => $master->id,
         ]);
-        $group = TaskGroup::factory()->create(['lane_id' => $master->id]);
+        $group = TaskGroup::factory()->create(['section_id' => $master->id]);
 
         // 1. 現在日時が start_at..end_at 内のタスク -> 抽出対象
         $taskInWindow = Task::factory()->create([
@@ -117,7 +117,7 @@ class NowTasksServiceTest extends TestCase
         $this->assertCount(1, $context->tasks);
 
         $this->assertSame([$taskInWindow->id], $context->tasks->pluck('id')->all());
-        $this->assertSame($eLane->id, $context->tasks->first()?->getAttribute('context_edition_lane')?->id);
+        $this->assertSame($eSection->id, $context->tasks->first()?->getAttribute('context_edition_section')?->id);
         $this->assertSame(route('timetable.index', ['timetable_id' => $timetable->id]), $context->actionUrl);
     }
 
@@ -127,8 +127,8 @@ class NowTasksServiceTest extends TestCase
             'target_date' => '2026-10-11',
         ]);
 
-        $master = Lane::factory()->create();
-        $group = TaskGroup::factory()->create(['lane_id' => $master->id]);
+        $master = Section::factory()->create();
+        $group = TaskGroup::factory()->create(['section_id' => $master->id]);
 
         $normalLate = Task::factory()->create([
             'task_group_id' => $group->id,

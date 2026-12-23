@@ -7,15 +7,15 @@ use App\Enums\BoothType;
 use App\Enums\SiteMapShape;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
-use App\Models\LaneDispatch;
-use App\Models\LaneRequest;
 use App\Models\Location;
 use App\Models\LocationSchedule;
 use App\Models\LocationType;
 use App\Models\Schedule;
+use App\Models\Section;
+use App\Models\SectionDispatch;
+use App\Models\SectionRequest;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
@@ -78,27 +78,27 @@ class TimetableCloneTest extends TestCase
         $leadStaff = Staff::factory()->create(['name' => '山田 班長', 'is_active' => true]);
         $fixedStaff = Staff::factory()->create(['name' => '佐藤 固定', 'is_active' => true]);
 
-        $hqMaster = Lane::factory()->headquarters()->create(['name' => '本部班']);
-        EditionLane::factory()->create([
+        $hqMaster = Section::factory()->headquarters()->create(['name' => '本部班']);
+        EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $hqMaster->id,
+            'section_id' => $hqMaster->id,
         ]);
 
-        $masterLane = Lane::factory()->create([
+        $masterSection = Section::factory()->create([
             'name' => 'カラーコーン班',
             'icon' => '🔺',
             'color' => 'amber',
         ]);
-        $lane = EditionLane::factory()->create([
+        $section = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $masterLane->id,
+            'section_id' => $masterSection->id,
             'lead_staff_id' => $leadStaff->id,
         ]);
-        $lane->members()->sync([$fixedStaff->id]);
+        $section->members()->sync([$fixedStaff->id]);
 
         $group = TaskGroup::factory()->create([
             'name' => 'コーン設置グループ',
-            'lane_id' => $masterLane->id,
+            'section_id' => $masterSection->id,
         ]);
 
         Task::factory()->create([
@@ -108,11 +108,11 @@ class TimetableCloneTest extends TestCase
             'end_at' => '2025-10-18 09:30:00',
         ]);
 
-        LaneDispatch::create([
+        SectionDispatch::create([
             'festival_edition_id' => $edition->id,
             'target_date' => '2025-10-18',
-            'source_lane_id' => $hqMaster->id,
-            'target_lane_id' => $masterLane->id,
+            'source_section_id' => $hqMaster->id,
+            'target_section_id' => $masterSection->id,
             'staff_id' => $fixedStaff->id,
             'status' => 'dispatched',
             'dispatched_at' => now(),
@@ -182,9 +182,9 @@ class TimetableCloneTest extends TestCase
             'rotation' => 0,
         ]);
 
-        LaneRequest::create([
+        SectionRequest::create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $masterLane->id,
+            'section_id' => $masterSection->id,
             'target_date' => '2025-10-18',
             'requested_by_staff_id' => $leadStaff->id,
             'request_type' => 'staffing',
@@ -197,7 +197,7 @@ class TimetableCloneTest extends TestCase
     }
 
     /**
-     * 一覧画面に複製導線と複製モーダルが表示され、copy_lanes / copy_lane_staff が撤去されていること
+     * 一覧画面に複製導線と複製モーダルが表示され、copy_sections / copy_section_staff が撤去されていること
      */
     public function test_clone_entry_links_and_preset_create_form_render_cleanly(): void
     {
@@ -211,8 +211,8 @@ class TimetableCloneTest extends TestCase
             ->assertSee('modal-timetable-form')
             ->assertSee('id="modal_source_timetable_id"', false)
             ->assertSee('id="modal_copy_tasks"', false)
-            ->assertDontSee('id="modal_copy_lanes"', false)
-            ->assertDontSee('id="modal_copy_lane_staff"', false)
+            ->assertDontSee('id="modal_copy_sections"', false)
+            ->assertDontSee('id="modal_copy_section_staff"', false)
             ->assertDontSee('id="modal_copy_booth_facility_masters"', false)
             ->assertDontSee('btn-reset-to-blank')
             ->assertDontSee('白紙作成に戻す');
@@ -267,8 +267,8 @@ class TimetableCloneTest extends TestCase
         $this->assertFalse(Schedule::where('title', '2026年本祭 1日目')->exists());
 
         // マスターおよび開催回次体制は重複作成されない
-        $this->assertSame(2, Lane::count());
-        $this->assertSame(2, EditionLane::count());
+        $this->assertSame(2, Section::count());
+        $this->assertSame(2, EditionSection::count());
 
         // Task が日数シフト複製され、TaskGroup は重複作成されない
         $this->assertSame(1, TaskGroup::count());
@@ -284,9 +284,9 @@ class TimetableCloneTest extends TestCase
         $this->assertSame(1, SiteBaseMap::count());
         $this->assertSame(1, SiteMapPlacement::where('site_map_id', $dataset['siteMap']->id)->count());
 
-        // 当日運用ログ (LaneRequest / LaneDispatch) は複製されない
-        $this->assertSame(0, LaneRequest::whereDate('target_date', '2027-10-18')->count());
-        $this->assertSame(0, LaneDispatch::whereDate('target_date', '2027-10-18')->count());
+        // 当日運用ログ (SectionRequest / SectionDispatch) は複製されない
+        $this->assertSame(0, SectionRequest::whereDate('target_date', '2027-10-18')->count());
+        $this->assertSame(0, SectionDispatch::whereDate('target_date', '2027-10-18')->count());
     }
 
     /**

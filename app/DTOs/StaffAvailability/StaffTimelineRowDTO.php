@@ -3,16 +3,16 @@
 namespace App\DTOs\StaffAvailability;
 
 use App\Enums\StaffAvailabilityStatus;
-use App\Models\EditionLaneStaff;
+use App\Models\EditionSectionStaff;
 use App\Models\EditionTaskGroupStaff;
-use App\Models\LaneDispatch;
+use App\Models\SectionDispatch;
 use App\Models\Staff;
 
 readonly class StaffTimelineRowDTO
 {
     /**
-     * @param  array<int, EditionLaneStaff>  $laneAssignments
-     * @param  array<int, array{lane_id: int, lane_name: string, lane_icon: string, is_lead: bool, is_hq: bool, mobility_label: string, phase_label: string}>  $affiliations
+     * @param  array<int, EditionSectionStaff>  $sectionAssignments
+     * @param  array<int, array{section_id: int, section_name: string, section_icon: string, is_lead: bool, is_hq: bool, mobility_label: string, phase_label: string}>  $affiliations
      * @param  array<int, EditionTaskGroupStaff>  $taskGroupAssignments
      * @param  array<int, StaffBusyIntervalDTO>  $busyIntervals
      * @param  array<int, StaffFreeIntervalDTO>  $freeIntervals
@@ -20,7 +20,7 @@ readonly class StaffTimelineRowDTO
      */
     public function __construct(
         public Staff $staff,
-        public array $laneAssignments,
+        public array $sectionAssignments,
         public array $affiliations,
         public bool $isLeader,
         public bool $isHeadquarters,
@@ -30,7 +30,7 @@ readonly class StaffTimelineRowDTO
         public array $busyIntervals,
         public array $freeIntervals,
         public array $conflicts,
-        public ?LaneDispatch $activeDispatch,
+        public ?SectionDispatch $activeDispatch,
         public StaffAvailabilityStatus $currentStatus,
         public ?string $nextTaskStartHi,
         public ?int $minutesUntilNextTask,

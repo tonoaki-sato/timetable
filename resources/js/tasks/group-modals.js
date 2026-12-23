@@ -17,7 +17,7 @@ export function initGroupModals(ctx) {
         const submitBtn = formModal.querySelector('#group-form-submit-btn');
 
         const nameInput = formModal.querySelector('#group-form-name');
-        const laneSelect = formModal.querySelector('#group-form-lane-id');
+        const sectionSelect = formModal.querySelector('#group-form-section-id');
         const iconInput = formModal.querySelector('#group-form-icon');
         const colorSelect = formModal.querySelector('#group-form-color');
         const descInput = formModal.querySelector('#group-form-description');
@@ -33,7 +33,7 @@ export function initGroupModals(ctx) {
             submitBtn.textContent = 'グループを作成';
 
             nameInput.value = '';
-            laneSelect.value = '';
+            sectionSelect.value = '';
             iconInput.value = '';
             colorSelect.value = 'indigo';
             descInput.value = '';
@@ -52,7 +52,7 @@ export function initGroupModals(ctx) {
             submitBtn.textContent = '変更を保存';
 
             nameInput.value = payload.name || '';
-            laneSelect.value = payload.lane_id ? String(payload.lane_id) : '';
+            sectionSelect.value = payload.section_id ? String(payload.section_id) : '';
             iconInput.value = payload.icon || '';
             colorSelect.value = payload.color || 'slate';
             descInput.value = payload.description || '';

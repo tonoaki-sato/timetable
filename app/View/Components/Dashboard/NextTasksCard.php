@@ -3,7 +3,7 @@
 namespace App\View\Components\Dashboard;
 
 use App\DTOs\NextTasksContext;
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use App\Models\Task;
 use App\Services\NextTasksService;
 use Carbon\Carbon;
@@ -56,22 +56,22 @@ class NextTasksCard extends Component
             : '';
     }
 
-    public function formatLaneDisplay(Task $task): string
+    public function formatSectionDisplay(Task $task): string
     {
         $group = $task->taskGroup;
-        $lane = $group?->lane;
-        /** @var EditionLane|null $el */
-        $el = $task->getAttribute('context_edition_lane');
+        $section = $group?->section;
+        /** @var EditionSection|null $el */
+        $el = $task->getAttribute('context_edition_section');
 
-        if ($lane === null) {
+        if ($section === null) {
             $gIcon = $group?->presenter()->iconLabel() ?? '📂';
             $gName = $group?->name ?? '未分類';
 
             return "{$gIcon} {$gName}（班未割当）";
         }
 
-        $icon = $lane->icon ? "{$lane->icon} " : '';
-        $name = $lane->name;
+        $icon = $section->icon ? "{$section->icon} " : '';
+        $name = $section->name;
         $leadName = $el?->leadStaff?->name;
 
         if ($leadName !== null && $leadName !== '') {

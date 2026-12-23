@@ -13,7 +13,7 @@ readonly class MyShiftTimetableOptionDTO
         public string $temporalStatus,
         public string $temporalLabel,
         public int $taskCount,
-        public int $ledLaneCount,
+        public int $ledSectionCount,
         public bool $isSelected,
     ) {}
 }

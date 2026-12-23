@@ -74,7 +74,7 @@ class CloneEditionLogisticsAction
                     'to_location_id' => $sourceOp->to_location_id,
                     'to_location' => $sourceOp->to_location,
                     'operator_type' => $sourceOp->operator_type,
-                    'lane_id' => $sourceOp->lane_id,
+                    'section_id' => $sourceOp->section_id,
                     'witness_required' => (bool) $sourceOp->witness_required,
                     'witness_staff_id' => $sourceOp->witness_staff_id,
                     'status' => LogisticsOperationStatus::Planned->value,

@@ -46,7 +46,7 @@ class TimetableContextBar extends Component
             'matrix' => route('timetable.index', array_filter([
                 'timetable_id' => $target->id,
                 'time_slot_mode' => request()->query('time_slot_mode') === 'expanded' ? 'expanded' : null,
-                'show_all_lanes' => request()->boolean('show_all_lanes') ? '1' : null,
+                'show_all_sections' => request()->boolean('show_all_sections') ? '1' : null,
             ])),
             default => route('timetables.show', $target),
         };

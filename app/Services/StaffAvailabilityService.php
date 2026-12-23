@@ -9,16 +9,16 @@ use App\DTOs\StaffAvailability\StaffFreeIntervalDTO;
 use App\DTOs\StaffAvailability\StaffTimelineRowDTO;
 use App\Enums\StaffAvailabilityStatus;
 use App\Enums\TaskType;
-use App\Models\EditionLaneStaff;
+use App\Models\EditionSectionStaff;
 use App\Models\EditionTaskGroupStaff;
 use App\Models\FestivalEdition;
-use App\Models\LaneDispatch;
+use App\Models\SectionDispatch;
 use App\Models\Staff;
 use App\Models\Task;
 use App\Models\Timetable;
-use App\Repositories\Contracts\EditionLaneRepositoryInterface;
+use App\Repositories\Contracts\EditionSectionRepositoryInterface;
 use App\Repositories\Contracts\EditionTaskGroupStaffRepositoryInterface;
-use App\Repositories\Contracts\LaneDispatchRepositoryInterface;
+use App\Repositories\Contracts\SectionDispatchRepositoryInterface;
 use App\Repositories\Contracts\StaffRepositoryInterface;
 use App\Repositories\Contracts\TaskRepositoryInterface;
 use Carbon\Carbon;
@@ -27,10 +27,10 @@ use Illuminate\Support\Collection;
 class StaffAvailabilityService
 {
     public function __construct(
-        protected EditionLaneRepositoryInterface $editionLaneRepository,
+        protected EditionSectionRepositoryInterface $editionSectionRepository,
         protected EditionTaskGroupStaffRepositoryInterface $taskGroupStaffRepository,
         protected TaskRepositoryInterface $taskRepository,
-        protected LaneDispatchRepositoryInterface $dispatchRepository,
+        protected SectionDispatchRepositoryInterface $dispatchRepository,
         protected StaffRepositoryInterface $staffRepository,
     ) {}
 
@@ -47,7 +47,7 @@ class StaffAvailabilityService
      *   filteredTimelineRows: array<int, StaffTimelineRowDTO>,
      *   dispatchCandidates: array<int, DispatchCandidateDTO>,
      *   hqStandbyCandidates: array<int, DispatchCandidateDTO>,
-     *   availableOtherLaneCandidates: array<int, DispatchCandidateDTO>,
+     *   availableOtherSectionCandidates: array<int, DispatchCandidateDTO>,
      *   conflictCount: int,
      *   referenceTimeHi: string,
      * }
@@ -59,7 +59,7 @@ class StaffAvailabilityService
         ?Carbon $referenceTime = null,
         ?string $filterFromHi = null,
         ?string $filterToHi = null,
-        ?Collection $editionLanes = null,
+        ?Collection $editionSections = null,
         ?Collection $tgAssignments = null,
         ?Collection $dayTasks = null,
         ?Collection $activeDispatches = null,
@@ -82,8 +82,8 @@ class StaffAvailabilityService
         $refMinutes = $this->resolveReferenceMinutes($date, $referenceTime, $windowStartMinutes, $windowEndMinutes, $filterFromHi);
         $referenceTimeHi = $this->minutesToHi($refMinutes);
 
-        $editionLanes = $editionLanes ?? EditionLaneService::orderIntoTree(
-            $this->editionLaneRepository->getForEdition($edition)
+        $editionSections = $editionSections ?? EditionSectionService::orderIntoTree(
+            $this->editionSectionRepository->getForEdition($edition)
         );
         $tgAssignments = $tgAssignments ?? $this->taskGroupStaffRepository->getForEdition($edition, $dateStr);
         $dayTasks = $dayTasks ?? $this->taskRepository->getOverlappingDate($dateStr);
@@ -95,24 +95,24 @@ class StaffAvailabilityService
 
         // スタッフIDごとの所属情報（班長 + 対象日有効メンバー配置）
         $staffMap = [];
-        $ledLanesByStaffId = [];
-        $laneAssignmentsByStaffId = [];
+        $ledSectionsByStaffId = [];
+        $sectionAssignmentsByStaffId = [];
 
-        foreach ($editionLanes as $editionLane) {
-            if ($editionLane->leadStaff !== null) {
-                $sid = (int) $editionLane->leadStaff->id;
-                $staffMap[$sid] = $editionLane->leadStaff;
-                $ledLanesByStaffId[$sid][] = $editionLane;
+        foreach ($editionSections as $editionSection) {
+            if ($editionSection->leadStaff !== null) {
+                $sid = (int) $editionSection->leadStaff->id;
+                $staffMap[$sid] = $editionSection->leadStaff;
+                $ledSectionsByStaffId[$sid][] = $editionSection;
             }
 
-            foreach ($editionLane->staffAssignmentsForDate($dateStr) as $assignment) {
+            foreach ($editionSection->staffAssignmentsForDate($dateStr) as $assignment) {
                 if ($assignment->staff === null) {
                     continue;
                 }
                 $sid = (int) $assignment->staff_id;
                 $staffMap[$sid] = $assignment->staff;
-                $assignment->setRelation('editionLane', $editionLane);
-                $laneAssignmentsByStaffId[$sid][] = $assignment;
+                $assignment->setRelation('editionSection', $editionSection);
+                $sectionAssignmentsByStaffId[$sid][] = $assignment;
             }
         }
 
@@ -128,28 +128,28 @@ class StaffAvailabilityService
         $timelineRows = [];
         $conflictCount = 0;
         $hqStandbyCandidates = [];
-        $availableOtherLaneCandidates = [];
+        $availableOtherSectionCandidates = [];
 
         foreach ($staffMap as $staffId => $staff) {
             /** @var Staff $staff */
-            $ledLanes = $ledLanesByStaffId[$staffId] ?? [];
-            $laneAssignments = $laneAssignmentsByStaffId[$staffId] ?? [];
+            $ledSections = $ledSectionsByStaffId[$staffId] ?? [];
+            $sectionAssignments = $sectionAssignmentsByStaffId[$staffId] ?? [];
             $staffTgAssignments = ($tgAssignmentsByStaffId->get($staffId) ?? collect())->values()->all();
 
-            $isLeader = $ledLanes !== [];
+            $isLeader = $ledSections !== [];
             $isHeadquarters = false;
             $isFixed = false;
             $hasDayOfAssignment = false;
             $affiliations = [];
 
-            foreach ($ledLanes as $el) {
+            foreach ($ledSections as $el) {
                 if ($el->isHeadquarters()) {
                     $isHeadquarters = true;
                 }
                 $affiliations[] = [
-                    'lane_id' => (int) $el->lane_id,
-                    'lane_name' => $el->name,
-                    'lane_icon' => $el->presenter()->iconLabel(),
+                    'section_id' => (int) $el->section_id,
+                    'section_name' => $el->name,
+                    'section_icon' => $el->presenter()->iconLabel(),
                     'is_lead' => true,
                     'is_hq' => $el->isHeadquarters(),
                     'mobility_label' => $el->leadRoleLabel(),
@@ -157,9 +157,9 @@ class StaffAvailabilityService
                 ];
             }
 
-            foreach ($laneAssignments as $la) {
-                /** @var EditionLaneStaff $la */
-                $el = $la->editionLane;
+            foreach ($sectionAssignments as $la) {
+                /** @var EditionSectionStaff $la */
+                $el = $la->editionSection;
                 if ($el === null) {
                     continue;
                 }
@@ -173,9 +173,9 @@ class StaffAvailabilityService
                     $hasDayOfAssignment = true;
                 }
                 $affiliations[] = [
-                    'lane_id' => (int) $el->lane_id,
-                    'lane_name' => $el->name,
-                    'lane_icon' => $el->presenter()->iconLabel(),
+                    'section_id' => (int) $el->section_id,
+                    'section_name' => $el->name,
+                    'section_icon' => $el->presenter()->iconLabel(),
                     'is_lead' => false,
                     'is_hq' => $el->isHeadquarters(),
                     'mobility_label' => $el->isHeadquarters() ? '流動' : $la->mobility_type_enum->shortLabel(),
@@ -205,7 +205,7 @@ class StaffAvailabilityService
             $totalBusyMinutes = $this->calculateMergedDuration($busyIntervals);
             $totalFreeMinutes = max(0, $windowDuration - $totalBusyMinutes);
 
-            /** @var LaneDispatch|null $activeDispatch */
+            /** @var SectionDispatch|null $activeDispatch */
             $activeDispatch = $activeDispatchByStaffId->get($staffId);
 
             // 現在時刻でのステータス判定と次タスク算出
@@ -215,13 +215,13 @@ class StaffAvailabilityService
                 isHeadquarters: $isHeadquarters,
                 isLeader: $isLeader,
                 isFixed: $isFixed,
-                hasFlexibleLaneMembership: $this->hasFlexibleMembership($laneAssignments),
+                hasFlexibleSectionMembership: $this->hasFlexibleMembership($sectionAssignments),
                 refMinutes: $refMinutes,
             );
 
             $row = new StaffTimelineRowDTO(
                 staff: $staff,
-                laneAssignments: $laneAssignments,
+                sectionAssignments: $sectionAssignments,
                 affiliations: $affiliations,
                 isLeader: $isLeader,
                 isHeadquarters: $isHeadquarters,
@@ -242,13 +242,13 @@ class StaffAvailabilityService
 
             // 当日応援候補の抽出（本部待機 = 第1候補、空き時間のある他班流動可メンバー = 第2候補）
             if ($currentStatus === StaffAvailabilityStatus::HqStandby) {
-                $hqAssignment = $this->pickSourceAssignment($laneAssignments, preferHq: true);
-                if ($hqAssignment?->editionLane !== null) {
+                $hqAssignment = $this->pickSourceAssignment($sectionAssignments, preferHq: true);
+                if ($hqAssignment?->editionSection !== null) {
                     $hqStandbyCandidates[] = new DispatchCandidateDTO(
                         staff: $staff,
-                        sourceLaneId: (int) $hqAssignment->editionLane->lane_id,
-                        sourceLaneName: $hqAssignment->editionLane->name,
-                        sourceLaneIcon: $hqAssignment->editionLane->presenter()->iconLabel(),
+                        sourceSectionId: (int) $hqAssignment->editionSection->section_id,
+                        sourceSectionName: $hqAssignment->editionSection->name,
+                        sourceSectionIcon: $hqAssignment->editionSection->presenter()->iconLabel(),
                         isHeadquarters: true,
                         availabilityStatus: $currentStatus,
                         freeUntilHi: $nextTaskStartHi,
@@ -258,13 +258,13 @@ class StaffAvailabilityService
                     );
                 }
             } elseif ($currentStatus === StaffAvailabilityStatus::Available) {
-                $flexAssignment = $this->pickSourceAssignment($laneAssignments, preferHq: false);
-                if ($flexAssignment?->editionLane !== null) {
-                    $availableOtherLaneCandidates[] = new DispatchCandidateDTO(
+                $flexAssignment = $this->pickSourceAssignment($sectionAssignments, preferHq: false);
+                if ($flexAssignment?->editionSection !== null) {
+                    $availableOtherSectionCandidates[] = new DispatchCandidateDTO(
                         staff: $staff,
-                        sourceLaneId: (int) $flexAssignment->editionLane->lane_id,
-                        sourceLaneName: $flexAssignment->editionLane->name,
-                        sourceLaneIcon: $flexAssignment->editionLane->presenter()->iconLabel(),
+                        sourceSectionId: (int) $flexAssignment->editionSection->section_id,
+                        sourceSectionName: $flexAssignment->editionSection->name,
+                        sourceSectionIcon: $flexAssignment->editionSection->presenter()->iconLabel(),
                         isHeadquarters: false,
                         availabilityStatus: $currentStatus,
                         freeUntilHi: $nextTaskStartHi,
@@ -287,8 +287,8 @@ class StaffAvailabilityService
             return strcmp($a->staff->name, $b->staff->name);
         };
         usort($hqStandbyCandidates, $sortCandidate);
-        usort($availableOtherLaneCandidates, $sortCandidate);
-        $dispatchCandidates = array_merge($hqStandbyCandidates, $availableOtherLaneCandidates);
+        usort($availableOtherSectionCandidates, $sortCandidate);
+        $dispatchCandidates = array_merge($hqStandbyCandidates, $availableOtherSectionCandidates);
 
         // タイムライン表示順: 本部待機 → 空き時間あり → 定常/スポット稼働中 → 応援派遣中 → 固定/班長
         $statusPriority = static fn (StaffAvailabilityStatus $status): int => match ($status) {
@@ -345,7 +345,7 @@ class StaffAvailabilityService
             'filteredTimelineRows' => $filteredTimelineRows,
             'dispatchCandidates' => $dispatchCandidates,
             'hqStandbyCandidates' => $hqStandbyCandidates,
-            'availableOtherLaneCandidates' => $availableOtherLaneCandidates,
+            'availableOtherSectionCandidates' => $availableOtherSectionCandidates,
             'conflictCount' => $conflictCount,
             'referenceTimeHi' => $referenceTimeHi,
         ];
@@ -621,11 +621,11 @@ class StaffAvailabilityService
      */
     protected function evaluateStatus(
         array $busyIntervals,
-        ?LaneDispatch $activeDispatch,
+        ?SectionDispatch $activeDispatch,
         bool $isHeadquarters,
         bool $isLeader,
         bool $isFixed,
-        bool $hasFlexibleLaneMembership,
+        bool $hasFlexibleSectionMembership,
         int $refMinutes,
     ): array {
         $nextTask = null;
@@ -657,11 +657,11 @@ class StaffAvailabilityService
             return [$status, $nextTaskStartHi, $minutesUntilNext, $nextTaskLabel];
         }
 
-        if ($isHeadquarters && $hasFlexibleLaneMembership) {
+        if ($isHeadquarters && $hasFlexibleSectionMembership) {
             return [StaffAvailabilityStatus::HqStandby, $nextTaskStartHi, $minutesUntilNext, $nextTaskLabel];
         }
 
-        if ($isLeader || $isFixed || ! $hasFlexibleLaneMembership) {
+        if ($isLeader || $isFixed || ! $hasFlexibleSectionMembership) {
             return [StaffAvailabilityStatus::Pinned, $nextTaskStartHi, $minutesUntilNext, $nextTaskLabel];
         }
 
@@ -669,12 +669,12 @@ class StaffAvailabilityService
     }
 
     /**
-     * @param  array<int, EditionLaneStaff>  $laneAssignments
+     * @param  array<int, EditionSectionStaff>  $sectionAssignments
      */
-    protected function hasFlexibleMembership(array $laneAssignments): bool
+    protected function hasFlexibleMembership(array $sectionAssignments): bool
     {
-        foreach ($laneAssignments as $la) {
-            if ($la->editionLane?->isHeadquarters() || $la->isFlexible()) {
+        foreach ($sectionAssignments as $la) {
+            if ($la->editionSection?->isHeadquarters() || $la->isFlexible()) {
                 return true;
             }
         }
@@ -683,23 +683,23 @@ class StaffAvailabilityService
     }
 
     /**
-     * @param  array<int, EditionLaneStaff>  $laneAssignments
+     * @param  array<int, EditionSectionStaff>  $sectionAssignments
      */
-    protected function pickSourceAssignment(array $laneAssignments, bool $preferHq): ?EditionLaneStaff
+    protected function pickSourceAssignment(array $sectionAssignments, bool $preferHq): ?EditionSectionStaff
     {
-        foreach ($laneAssignments as $la) {
-            if ($la->editionLane === null) {
+        foreach ($sectionAssignments as $la) {
+            if ($la->editionSection === null) {
                 continue;
             }
-            if ($preferHq && $la->editionLane->isHeadquarters()) {
+            if ($preferHq && $la->editionSection->isHeadquarters()) {
                 return $la;
             }
-            if (! $preferHq && ! $la->editionLane->isHeadquarters() && $la->isFlexible()) {
+            if (! $preferHq && ! $la->editionSection->isHeadquarters() && $la->isFlexible()) {
                 return $la;
             }
         }
 
-        return $laneAssignments[0] ?? null;
+        return $sectionAssignments[0] ?? null;
     }
 
     /**

@@ -3,9 +3,9 @@
 namespace Tests\Feature\Dashboard;
 
 use App\Models\Equipment;
-use App\Models\Lane;
 use App\Models\Location;
 use App\Models\Schedule;
+use App\Models\Section;
 use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
@@ -63,8 +63,8 @@ class GlobalDashboardTest extends TestCase
             ],
         ]);
 
-        $masterLane = Lane::factory()->create(['name' => 'カラーコーン']);
-        $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
+        $masterSection = Section::factory()->create(['name' => 'カラーコーン']);
+        $group = TaskGroup::factory()->create(['section_id' => $masterSection->id]);
         Task::factory()->create([
             'task_group_id' => $group->id,
             'title' => '通行止めコーン一斉設置作業',

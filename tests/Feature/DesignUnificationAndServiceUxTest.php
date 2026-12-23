@@ -69,7 +69,7 @@ class DesignUnificationAndServiceUxTest extends TestCase
             route('users.index'),
             route('equipments.index'),
             route('locations.index'),
-            route('edition-lanes.index', ['festival_edition_id' => $this->timetable->festival_edition_id]),
+            route('edition-sections.index', ['festival_edition_id' => $this->timetable->festival_edition_id]),
             route('organizations.index'),
             route('booth-facility-masters.index', ['festival_edition_id' => $this->timetable->festival_edition_id]),
         ];

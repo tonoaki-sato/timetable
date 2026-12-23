@@ -9,9 +9,9 @@ readonly class DispatchCandidateDTO
 {
     public function __construct(
         public Staff $staff,
-        public int $sourceLaneId,
-        public string $sourceLaneName,
-        public string $sourceLaneIcon,
+        public int $sourceSectionId,
+        public string $sourceSectionName,
+        public string $sourceSectionIcon,
         public bool $isHeadquarters,
         public StaffAvailabilityStatus $availabilityStatus,
         public ?string $freeUntilHi,

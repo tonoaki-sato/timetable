@@ -3,7 +3,7 @@
 namespace App\Repositories\Contracts;
 
 use App\DTOs\Task\TaskFilterDTO;
-use App\Models\Lane;
+use App\Models\Section;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use Carbon\Carbon;
@@ -26,18 +26,18 @@ interface TaskRepositoryInterface
     /**
      * 指定日に重なるタスク一覧を取得（担当班ID絞り込み対応）
      *
-     * @param  array<int, int>|null  $laneIds
+     * @param  array<int, int>|null  $sectionIds
      * @return Collection<int, Task>
      */
-    public function getOverlappingDate(Carbon|string $date, ?array $laneIds = null): Collection;
+    public function getOverlappingDate(Carbon|string $date, ?array $sectionIds = null): Collection;
 
     /**
      * 指定日時範囲 [$from, $to) に重なるタスク一覧を取得（担当班ID絞り込み対応）
      *
-     * @param  array<int, int>|null  $laneIds
+     * @param  array<int, int>|null  $sectionIds
      * @return Collection<int, Task>
      */
-    public function getOverlappingDateRange(Carbon $from, Carbon $to, ?array $laneIds = null): Collection;
+    public function getOverlappingDateRange(Carbon $from, Carbon $to, ?array $sectionIds = null): Collection;
 
     /**
      * 指定日時に進行中のタスク一覧を取得
@@ -83,7 +83,7 @@ interface TaskRepositoryInterface
     /**
      * 指定担当班マスター配下の全タスクグループの定常タスクをスポットへ一括正規化
      */
-    public function normalizeRoutineToSpotForLaneMaster(Lane $lane): int;
+    public function normalizeRoutineToSpotForSectionMaster(Section $section): int;
 
     /**
      * 新規タスク作成

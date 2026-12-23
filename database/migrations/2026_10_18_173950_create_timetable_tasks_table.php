@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('task_groups', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('lane_id')->nullable()->constrained('lanes')->nullOnDelete()->comment('担当班マスターID（未割当可）');
+            $table->foreignId('section_id')->nullable()->constrained('sections')->nullOnDelete()->comment('担当班マスターID（未割当可）');
             $table->string('name', 100)->unique()->comment('タスクグループ名');
             $table->string('color', 30)->default('slate')->comment('識別カラー');
             $table->string('icon', 50)->nullable()->comment('アイコン絵文字');
@@ -25,7 +25,7 @@ return new class extends Migration
             $table->dateTime('created_at')->nullable();
             $table->dateTime('updated_at')->nullable();
 
-            $table->index(['lane_id', 'display_order'], 'task_groups_lane_order_idx');
+            $table->index(['section_id', 'display_order'], 'task_groups_section_order_idx');
             $table->index(['is_active', 'display_order'], 'task_groups_active_order_idx');
         });
 
@@ -68,10 +68,10 @@ return new class extends Migration
             $table->index(['task_group_id', 'task_type', 'start_at'], 'tasks_group_type_start_idx');
         });
 
-        Schema::create('lane_requests', function (Blueprint $table) {
+        Schema::create('section_requests', function (Blueprint $table) {
             $table->id();
             $table->foreignId('festival_edition_id')->nullable()->constrained('festival_editions')->nullOnDelete();
-            $table->foreignId('lane_id')->constrained('lanes')->cascadeOnDelete();
+            $table->foreignId('section_id')->constrained('sections')->cascadeOnDelete();
             $table->date('target_date');
             $table->foreignId('requested_by_staff_id')->nullable()->constrained('staff')->nullOnDelete();
             $table->string('request_type', 30)->comment('staffing:人員応援要請, equipment:必要機材申請');
@@ -84,10 +84,10 @@ return new class extends Migration
             $table->dateTime('created_at')->nullable();
             $table->dateTime('updated_at')->nullable();
 
-            $table->index(['target_date', 'lane_id', 'status']);
-            $table->index(['festival_edition_id', 'target_date', 'status'], 'lr_edition_date_status_idx');
+            $table->index(['target_date', 'section_id', 'status']);
+            $table->index(['festival_edition_id', 'target_date', 'status'], 'sr_edition_date_status_idx');
             $table->index(['status', 'id']);
-            $table->index(['lane_id', 'status']);
+            $table->index(['section_id', 'status']);
         });
     }
 
@@ -96,7 +96,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('lane_requests');
+        Schema::dropIfExists('section_requests');
         Schema::dropIfExists('tasks');
         Schema::dropIfExists('edition_task_group_staff');
         Schema::dropIfExists('task_groups');

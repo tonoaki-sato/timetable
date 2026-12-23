@@ -2,7 +2,7 @@
 
 namespace App\Repositories\Contracts;
 
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use App\Models\Staff;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -122,9 +122,9 @@ interface StaffRepositoryInterface
     /**
      * マイタイムテーブル画面用に所属班・一時応援派遣関連をロードし、班長を務める開催回次別担当班体制一覧を取得
      *
-     * @return Collection<int, EditionLane>
+     * @return Collection<int, EditionSection>
      */
-    public function loadShiftRelationsAndGetLedEditionLanes(Staff $staff): Collection;
+    public function loadShiftRelationsAndGetLedEditionSections(Staff $staff): Collection;
 
     /**
      * 稼働可能なスタッフを最小列（id, name, kana, staff_attribute）でフリガナ順取得

@@ -2,13 +2,13 @@
 
 namespace Tests\Feature;
 
-use App\Actions\Lane\DownloadLaneRollCallPdfAction;
+use App\Actions\Section\DownloadSectionRollCallPdfAction;
 use App\Actions\Timetable\DownloadTimetableAssignmentsPdfAction;
-use App\Enums\LaneDispatchStatus;
-use App\Models\EditionLane;
+use App\Enums\SectionDispatchStatus;
+use App\Models\EditionSection;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
-use App\Models\LaneDispatch;
+use App\Models\Section;
+use App\Models\SectionDispatch;
 use App\Models\Staff;
 use App\Models\Timetable;
 use App\Models\User;
@@ -48,30 +48,30 @@ class TimetablePrintPdfTest extends TestCase
             'target_date' => $targetDate->toDateString(),
         ]);
 
-        $hqMaster = Lane::factory()->headquarters()->create(['name' => '本部', 'display_order' => 1]);
-        $hqLane = EditionLane::factory()->create([
+        $hqMaster = Section::factory()->headquarters()->create(['name' => '本部', 'display_order' => 1]);
+        $hqSection = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $hqMaster->id,
+            'section_id' => $hqMaster->id,
         ]);
-        $guardMaster = Lane::factory()->create(['name' => '神輿誘導班', 'display_order' => 2]);
-        $guardLane = EditionLane::factory()->create([
+        $guardMaster = Section::factory()->create(['name' => '神輿誘導班', 'display_order' => 2]);
+        $guardSection = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $guardMaster->id,
+            'section_id' => $guardMaster->id,
         ]);
 
         $hqStaff = Staff::factory()->create(['name' => '本部 応援者']);
         $guardStaff = Staff::factory()->create(['name' => '警備 太郎']);
 
-        $hqLane->members()->attach($hqStaff->id);
-        $guardLane->members()->attach($guardStaff->id);
+        $hqSection->members()->attach($hqStaff->id);
+        $guardSection->members()->attach($guardStaff->id);
 
-        LaneDispatch::create([
+        SectionDispatch::create([
             'festival_edition_id' => $edition->id,
             'target_date' => $targetDate->toDateString(),
-            'source_lane_id' => $hqMaster->id,
-            'target_lane_id' => $guardMaster->id,
+            'source_section_id' => $hqMaster->id,
+            'target_section_id' => $guardMaster->id,
             'staff_id' => $hqStaff->id,
-            'status' => LaneDispatchStatus::Dispatched->value,
+            'status' => SectionDispatchStatus::Dispatched->value,
             'dispatched_at' => now(),
         ]);
 
@@ -111,10 +111,10 @@ class TimetablePrintPdfTest extends TestCase
         $this->actingAs($this->operator);
 
         $edition = FestivalEdition::factory()->create(['name' => 'プレビュー対象回次']);
-        $hqMaster = Lane::factory()->headquarters()->create(['name' => '本部']);
-        $hqLane = EditionLane::factory()->create(['festival_edition_id' => $edition->id, 'lane_id' => $hqMaster->id]);
+        $hqMaster = Section::factory()->headquarters()->create(['name' => '本部']);
+        $hqSection = EditionSection::factory()->create(['festival_edition_id' => $edition->id, 'section_id' => $hqMaster->id]);
         $staff = Staff::factory()->create(['name' => '待機 メンバー']);
-        $hqLane->members()->attach($staff->id);
+        $hqSection->members()->attach($staff->id);
 
         $response = $this->get(route('assignments.print', [
             'festival_edition_id' => $edition->id,
@@ -143,18 +143,18 @@ class TimetablePrintPdfTest extends TestCase
     /**
      * 管理者が全班一括および単班の固定メンバー点呼表PDFをダウンロードでき、余白が保持されること
      */
-    public function test_can_download_lane_roll_call_pdfs_preserving_page_margins(): void
+    public function test_can_download_section_roll_call_pdfs_preserving_page_margins(): void
     {
         $this->actingAs($this->operator);
 
         $edition = FestivalEdition::factory()->create(['name' => '点呼PDFテスト回次']);
-        $laneMaster = Lane::factory()->create(['name' => '警備巡回班', 'display_order' => 1]);
+        $sectionMaster = Section::factory()->create(['name' => '警備巡回班', 'display_order' => 1]);
         $lead = Staff::factory()->create(['name' => '班長 太郎', 'kana' => 'ハンチョウ タロウ']);
         $fixed = Staff::factory()->create(['name' => '固定 次郎', 'kana' => 'コテイ ジロウ']);
 
-        $el = EditionLane::factory()->create([
+        $el = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $laneMaster->id,
+            'section_id' => $sectionMaster->id,
             'lead_staff_id' => $lead->id,
         ]);
         $el->members()->attach([$fixed->id]);
@@ -167,14 +167,14 @@ class TimetablePrintPdfTest extends TestCase
         $this->assertStringStartsWith('%PDF-', (string) $allRes->getContent());
 
         // 単班ダウンロード
-        $singleRes = $this->get(route('assignments.lane-roll-call-pdf', $el));
+        $singleRes = $this->get(route('assignments.section-roll-call-pdf', $el));
         $singleRes->assertOk();
         $singleRes->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', (string) $singleRes->getContent());
 
         // DomPDF @page 余白がゼロ化されず維持されることを検証
-        /** @var DownloadLaneRollCallPdfAction $action */
-        $action = app(DownloadLaneRollCallPdfAction::class);
+        /** @var DownloadSectionRollCallPdfAction $action */
+        $action = app(DownloadSectionRollCallPdfAction::class);
         $dompdf = $action->renderDompdfForEdition($edition);
 
         $basePageStyle = $dompdf->getCss()->get_page_styles()['base'] ?? null;

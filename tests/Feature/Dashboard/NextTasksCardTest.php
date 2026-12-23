@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Dashboard;
 
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
+use App\Models\Section;
 use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
@@ -64,7 +64,7 @@ class NextTasksCardTest extends TestCase
         $this->assertStringContainsString('本日これ以降に開始予定のタスクはありません', $html);
     }
 
-    public function test_renders_upcoming_next_tasks_with_countdown_lane_leader_and_shortage_alert(): void
+    public function test_renders_upcoming_next_tasks_with_countdown_section_leader_and_shortage_alert(): void
     {
         Carbon::setTestNow(Carbon::create(2026, 10, 11, 10, 25, 0, 'Asia/Tokyo'));
 
@@ -75,18 +75,18 @@ class NextTasksCardTest extends TestCase
         ]);
 
         $leader = Staff::factory()->create(['name' => '有エ 喜一郎']);
-        $masterLane = Lane::factory()->create([
+        $masterSection = Section::factory()->create([
             'name' => '衛生',
             'icon' => '🚻',
         ]);
-        EditionLane::factory()->create([
+        EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $masterLane->id,
+            'section_id' => $masterSection->id,
             'lead_staff_id' => $leader->id,
         ]);
         $group = TaskGroup::factory()->create([
             'name' => '衛生巡回',
-            'lane_id' => $masterLane->id,
+            'section_id' => $masterSection->id,
         ]);
 
         Task::factory()->create([

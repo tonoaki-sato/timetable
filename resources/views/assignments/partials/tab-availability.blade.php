@@ -77,7 +77,7 @@
                                 <div class="flex flex-wrap gap-1">
                                     @foreach($row->affiliations as $aff)
                                         <span class="rounded bg-slate-100 px-1.5 py-0.2 text-[9px] text-slate-600">
-                                            {{ $aff['lane_icon'] }} {{ $aff['lane_name'] }}({{ $aff['mobility_label'] }})
+                                            {{ $aff['section_icon'] }} {{ $aff['section_name'] }}({{ $aff['mobility_label'] }})
                                         </span>
                                     @endforeach
                                 </div>

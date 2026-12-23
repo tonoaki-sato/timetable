@@ -21,7 +21,7 @@ class DatabaseSeeder extends Seeder
         $this->call(OrganizationSeeder::class);
 
         // 担当班マスター・タスクグループ
-        $this->call(LaneSeeder::class);
+        $this->call(SectionSeeder::class);
         $this->call(TaskGroupSeeder::class);
 
         // 4. 開催回次およびタイムテーブル＆タスク初期データ

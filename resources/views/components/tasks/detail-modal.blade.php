@@ -19,7 +19,7 @@
                               class="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700">
                             グループ
                         </span>
-                        <span id="detail-modal-lane-badge"
+                        <span id="detail-modal-section-badge"
                               class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
                             担当班
                         </span>

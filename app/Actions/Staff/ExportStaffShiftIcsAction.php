@@ -28,14 +28,14 @@ class ExportStaffShiftIcsAction
             ->map(function (Task $task) use ($staff): array {
                 /** @var Timetable|null $timetable */
                 $timetable = $task->getAttribute('context_timetable');
-                $laneName = $task->taskGroup?->lane?->name;
+                $sectionName = $task->taskGroup?->section?->name;
                 $groupName = $task->taskGroup?->name;
 
                 $prefixParts = [];
-                if ($laneName) {
-                    $prefixParts[] = $laneName;
+                if ($sectionName) {
+                    $prefixParts[] = $sectionName;
                 }
-                if ($groupName && $groupName !== $laneName) {
+                if ($groupName && $groupName !== $sectionName) {
                     $prefixParts[] = $groupName;
                 }
 

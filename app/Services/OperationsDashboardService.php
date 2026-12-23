@@ -3,27 +3,27 @@
 namespace App\Services;
 
 use App\DTOs\OperationsDashboardDTO;
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use App\Models\GozaIncident;
 use App\Models\Task;
 use App\Models\Timetable;
-use App\Repositories\Contracts\LaneDispatchRepositoryInterface;
-use App\Repositories\Contracts\LaneRequestRepositoryInterface;
+use App\Repositories\Contracts\SectionDispatchRepositoryInterface;
+use App\Repositories\Contracts\SectionRequestRepositoryInterface;
 use App\Repositories\Contracts\TaskRepositoryInterface;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 
 class OperationsDashboardService
 {
-    protected LaneDispatchRepositoryInterface $dispatchRepository;
+    protected SectionDispatchRepositoryInterface $dispatchRepository;
 
     public function __construct(
         protected TaskRepositoryInterface $taskRepository,
-        protected LaneRequestRepositoryInterface $laneRequestRepository,
+        protected SectionRequestRepositoryInterface $sectionRequestRepository,
         protected GozaCheckinService $gozaCheckinService,
-        ?LaneDispatchRepositoryInterface $dispatchRepository = null,
+        ?SectionDispatchRepositoryInterface $dispatchRepository = null,
     ) {
-        $this->dispatchRepository = $dispatchRepository ?? app(LaneDispatchRepositoryInterface::class);
+        $this->dispatchRepository = $dispatchRepository ?? app(SectionDispatchRepositoryInterface::class);
     }
 
     /**
@@ -44,8 +44,8 @@ class OperationsDashboardService
                 assignedStaffCount: 0,
                 totalTasks: 0,
                 activeDispatchesCount: 0,
-                pendingLaneRequestsCount: 0,
-                pendingLaneRequests: new Collection,
+                pendingSectionRequestsCount: 0,
+                pendingSectionRequests: new Collection,
                 gozaReceptionSummary: [
                     'approved_count' => 0,
                     'checked_in_count' => 0,
@@ -95,27 +95,27 @@ class OperationsDashboardService
         })->take(6)->values();
 
         // 開催回次・対象日単位の配置ユニーク人数（班長・主担当 ＋ メンバー）および当日応援状況を算出
-        $lanes = $timetable->festival_edition_id !== null
-            ? EditionLane::query()
+        $sections = $timetable->festival_edition_id !== null
+            ? EditionSection::query()
                 ->where('festival_edition_id', $timetable->festival_edition_id)
-                ->with(['staffAssignments', 'lane:id,is_headquarters'])
-                ->get(['id', 'lane_id', 'lead_staff_id'])
+                ->with(['staffAssignments', 'section:id,is_headquarters'])
+                ->get(['id', 'section_id', 'lead_staff_id'])
             : new Collection;
 
         $assignedStaffIds = collect();
         $hqMemberIds = collect();
-        foreach ($lanes as $el) {
-            $laneStaffIds = [];
+        foreach ($sections as $el) {
+            $sectionStaffIds = [];
             if ($el->lead_staff_id !== null) {
-                $laneStaffIds[] = (int) $el->lead_staff_id;
+                $sectionStaffIds[] = (int) $el->lead_staff_id;
             }
             foreach ($el->staffAssignmentsForDate($timetable->target_date) as $assignment) {
-                $laneStaffIds[] = (int) $assignment->staff_id;
+                $sectionStaffIds[] = (int) $assignment->staff_id;
                 if ($el->isHeadquarters()) {
                     $hqMemberIds->push((int) $assignment->staff_id);
                 }
             }
-            foreach ($laneStaffIds as $staffId) {
+            foreach ($sectionStaffIds as $staffId) {
                 $assignedStaffIds->push($staffId);
             }
         }
@@ -134,8 +134,8 @@ class OperationsDashboardService
             ->count();
 
         // 当該実施日に紐づく未完了現場要請
-        $pendingLaneRequests = $timetable->target_date !== null
-            ? $this->laneRequestRepository->getPendingForDate($timetable->target_date, 8)
+        $pendingSectionRequests = $timetable->target_date !== null
+            ? $this->sectionRequestRepository->getPendingForDate($timetable->target_date, 8)
             : new Collection;
 
         // ござ市 当日受付・インシデント速報（開催回次データから当該開催日分を抽出）
@@ -181,8 +181,8 @@ class OperationsDashboardService
             assignedStaffCount: $assignedStaffCount,
             totalTasks: $totalTasks,
             activeDispatchesCount: $activeDispatchesCount,
-            pendingLaneRequestsCount: $pendingLaneRequests->count(),
-            pendingLaneRequests: $pendingLaneRequests,
+            pendingSectionRequestsCount: $pendingSectionRequests->count(),
+            pendingSectionRequests: $pendingSectionRequests,
             gozaReceptionSummary: $gozaReceptionSummary,
             recentGozaIncidents: $recentGozaIncidents,
         );

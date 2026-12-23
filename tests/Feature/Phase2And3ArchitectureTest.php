@@ -8,22 +8,20 @@ use App\DTOs\BoothFacilityFilterDTO;
 use App\DTOs\ScheduleFilterDTO;
 use App\DTOs\VendorFilterDTO;
 use App\Enums\BoothFacilityCategory;
-use App\Enums\LaneDispatchStatus;
-use App\Enums\LaneRequestStatus;
-use App\Enums\LaneRequestType;
 use App\Enums\ScheduleCategory;
 use App\Enums\ScheduleStatus;
+use App\Enums\SectionDispatchStatus;
+use App\Enums\SectionRequestStatus;
+use App\Enums\SectionRequestType;
 use App\Enums\SiteMapShape;
 use App\Enums\TimetableStatus;
 use App\Enums\UserRole;
 use App\Http\Requests\PrintTimetableMatrixRequest;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
-use App\Models\LaneRequest;
 use App\Models\Location;
 use App\Models\LocationSchedule;
 use App\Models\LocationType;
@@ -31,6 +29,8 @@ use App\Models\LogisticsOperation;
 use App\Models\LogisticsOperationItem;
 use App\Models\OrganizationUnit;
 use App\Models\Schedule;
+use App\Models\Section;
+use App\Models\SectionRequest;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
@@ -39,8 +39,8 @@ use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\User;
-use App\Presenters\LanePresenter;
 use App\Presenters\LogisticsOperationPresenter;
+use App\Presenters\SectionPresenter;
 use App\Presenters\TaskPresenter;
 use App\Presenters\TimetablePresenter;
 use App\Repositories\Contracts\SiteMapPlacementRepositoryInterface;
@@ -66,21 +66,21 @@ class Phase2And3ArchitectureTest extends TestCase
             'staff' => [['is_active', 'kana', 'name']],
             'timetables' => [['target_date', 'start_time']],
             'task_groups' => [
-                ['lane_id', 'display_order'],
+                ['section_id', 'display_order'],
                 ['is_active', 'display_order'],
             ],
             'tasks' => [
                 ['task_group_id', 'start_at'],
                 ['start_at', 'end_at'],
             ],
-            'lane_requests' => [
+            'section_requests' => [
                 ['status', 'id'],
-                ['target_date', 'lane_id', 'status'],
+                ['target_date', 'section_id', 'status'],
                 ['festival_edition_id', 'target_date', 'status'],
-                ['lane_id', 'status'],
+                ['section_id', 'status'],
             ],
-            'lanes' => [
-                ['parent_lane_id', 'display_order'],
+            'sections' => [
+                ['parent_section_id', 'display_order'],
             ],
             'locations' => [
                 ['is_active', 'display_order'],
@@ -140,18 +140,18 @@ class Phase2And3ArchitectureTest extends TestCase
         $unit = OrganizationUnit::factory()->create(['name' => '実行本部']);
         $unit->staff()->attach($staff->id, ['role' => '本部員', 'display_order' => 10]);
 
-        $masterLane = Lane::factory()->create();
-        $lane = EditionLane::factory()->create(['festival_edition_id' => $edition->id, 'lane_id' => $masterLane->id, 'lead_staff_id' => $staff->id]);
-        $lane->members()->attach($staff->id);
-        $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
+        $masterSection = Section::factory()->create();
+        $section = EditionSection::factory()->create(['festival_edition_id' => $edition->id, 'section_id' => $masterSection->id, 'lead_staff_id' => $staff->id]);
+        $section->members()->attach($staff->id);
+        $group = TaskGroup::factory()->create(['section_id' => $masterSection->id]);
         $task = Task::factory()->create([
             'task_group_id' => $group->id,
             'start_at' => '2026-10-18 09:00:00',
             'end_at' => '2026-10-18 10:00:00',
         ]);
-        $laneRequest = LaneRequest::create([
+        $sectionRequest = SectionRequest::create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $masterLane->id,
+            'section_id' => $masterSection->id,
             'target_date' => $timetable->target_date->toDateString(),
             'requested_by_staff_id' => $staff->id,
             'request_type' => 'staffing',
@@ -231,32 +231,32 @@ class Phase2And3ArchitectureTest extends TestCase
         ]);
 
         // 追加リレーションの検証
-        $this->assertSame($user->id, $laneRequest->resolvedByUser?->id);
+        $this->assertSame($user->id, $sectionRequest->resolvedByUser?->id);
         $this->assertCount(1, $staff->organizationUnits);
         $this->assertCount(1, $staff->organizationUnitAssignments);
-        $this->assertCount(1, $staff->laneRequests);
+        $this->assertCount(1, $staff->sectionRequests);
         $this->assertCount(1, $staff->witnessedLogisticsOperations);
         $this->assertCount(1, $edition->boothFacilityMasters);
         $this->assertSame($master->id, $edition->boothFacilityMasters->first()?->id);
-        $this->assertCount(1, $edition->laneRequests);
-        $this->assertCount(1, $edition->editionLanes);
+        $this->assertCount(1, $edition->sectionRequests);
+        $this->assertCount(1, $edition->editionSections);
         $this->assertCount(1, $master->siteMapPlacements);
         $this->assertSame($placement->id, $master->siteMapPlacements->first()?->id);
         $this->assertCount(1, $location->areas);
         $this->assertCount(1, $user->timetables);
         $this->assertCount(1, $user->schedules);
-        $this->assertCount(1, $user->resolvedLaneRequests);
+        $this->assertCount(1, $user->resolvedSectionRequests);
 
         // TimetableRepository::delete() 実行後、班体制・要請・タスクは運行日に依存しないため維持されること
         app(TimetableRepositoryInterface::class)->delete($timetable);
 
         $this->assertDatabaseCount('timetables', 0);
-        $this->assertDatabaseCount('edition_lanes', 1);
-        $this->assertDatabaseCount('lanes', 1);
+        $this->assertDatabaseCount('edition_sections', 1);
+        $this->assertDatabaseCount('sections', 1);
         $this->assertDatabaseCount('task_groups', 1);
         $this->assertDatabaseCount('tasks', 1);
-        $this->assertDatabaseCount('lane_dispatches', 0);
-        $this->assertDatabaseCount('lane_requests', 1);
+        $this->assertDatabaseCount('section_dispatches', 0);
+        $this->assertDatabaseCount('section_requests', 1);
         $this->assertDatabaseCount('locations', 1);
         $this->assertDatabaseCount('location_schedules', 1);
         $this->assertDatabaseCount('logistics_operations', 1);
@@ -271,7 +271,7 @@ class Phase2And3ArchitectureTest extends TestCase
         $edition->delete();
         $this->assertDatabaseCount('booth_facility_masters', 0);
         $this->assertDatabaseCount('site_map_placements', 0);
-        $this->assertDatabaseCount('edition_lanes', 0);
+        $this->assertDatabaseCount('edition_sections', 0);
     }
 
     public function test_phase3_enums_dtos_and_presenters_work_consistently(): void
@@ -280,9 +280,9 @@ class Phase2And3ArchitectureTest extends TestCase
             TimetableStatus::class,
             ScheduleCategory::class,
             ScheduleStatus::class,
-            LaneDispatchStatus::class,
-            LaneRequestType::class,
-            LaneRequestStatus::class,
+            SectionDispatchStatus::class,
+            SectionRequestType::class,
+            SectionRequestStatus::class,
             UserRole::class,
         ];
 
@@ -322,9 +322,9 @@ class Phase2And3ArchitectureTest extends TestCase
         $operationPresenter = new LogisticsOperationPresenter($operation);
         $this->assertStringContainsString('amber', $operationPresenter->phaseBadgeClass());
 
-        $lane = new Lane(['color' => 'sky']);
-        $lanePresenter = new LanePresenter($lane);
-        $this->assertSame('bg-sky-50', $lanePresenter->colorClasses()['bg']);
+        $section = new Section(['color' => 'sky']);
+        $sectionPresenter = new SectionPresenter($section);
+        $this->assertSame('bg-sky-50', $sectionPresenter->colorClasses()['bg']);
 
         $task = new Task([
             'title' => 'プレゼンター確認',
@@ -435,14 +435,14 @@ class Phase2And3ArchitectureTest extends TestCase
         $this->postJson(route('organizations.reorder'), ['ids' => [$u2->id, $u1->id]])->assertOk();
         $this->assertSame(10, $u2->fresh()->display_order);
 
-        // 5. PrintTimetableMatrixRequest の lane_ids パースと DestroySiteMapPlacementRequest の認可・検証
-        $matrixRequest = PrintTimetableMatrixRequest::create('/print-matrix', 'GET', ['lane_ids' => '12,0,-1,34']);
-        $this->assertSame([12, 34], $matrixRequest->laneIds());
-        $lane = Lane::factory()->create();
+        // 5. PrintTimetableMatrixRequest の section_ids パースと DestroySiteMapPlacementRequest の認可・検証
+        $matrixRequest = PrintTimetableMatrixRequest::create('/print-matrix', 'GET', ['section_ids' => '12,0,-1,34']);
+        $this->assertSame([12, 34], $matrixRequest->sectionIds());
+        $section = Section::factory()->create();
         $this->get(route('timetables.print-matrix', [
             'timetable' => $activeTimetable,
-            'lane_ids' => (string) $lane->id,
-            'show_all_lanes' => '1',
+            'section_ids' => (string) $section->id,
+            'show_all_sections' => '1',
             'preview' => 1,
         ]))->assertOk();
 

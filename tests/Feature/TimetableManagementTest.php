@@ -2,10 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
 use App\Models\Schedule;
+use App\Models\Section;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
@@ -83,7 +83,7 @@ class TimetableManagementTest extends TestCase
             $response->assertSee(route('timetables.show', $timetableA));
             $response->assertSee(route('timetables.update', $timetableA));
             $response->assertSee(route('timetable.index', ['timetable_id' => $timetableA->id]));
-            $response->assertSee(route('edition-lanes.index', ['festival_edition_id' => $timetableA->festival_edition_id]));
+            $response->assertSee(route('edition-sections.index', ['festival_edition_id' => $timetableA->festival_edition_id]));
             $response->assertSee(route('tasks.index', ['date' => $timetableA->target_date->toDateString()]));
             $response->assertSee(route('assignments.index', ['festival_edition_id' => $timetableA->festival_edition_id, 'date' => $timetableA->target_date->toDateString()]));
             $response->assertSee(route('booth-facility-masters.index', ['festival_edition_id' => $timetableA->festival_edition_id]));
@@ -214,7 +214,7 @@ class TimetableManagementTest extends TestCase
         $response->assertSee('modal-timetable-form');
         $response->assertSee('id="modal_festival_edition_id"', false);
         $response->assertSee('btn-open-create-timetable');
-        $response->assertDontSee('create_default_lanes');
+        $response->assertDontSee('create_default_sections');
         $response->assertDontSee('まつり標準10班');
         $this->assertTrue(
             str_contains($response->getContent(), 'timetables.js') || str_contains($response->getContent(), 'timetables-'),
@@ -341,7 +341,7 @@ class TimetableManagementTest extends TestCase
     /**
      * レーンやタスクが紐付いたタイムテーブルでも外部キー制約エラーを起こさず安全に削除できること
      */
-    public function test_can_delete_timetable_with_associated_tasks_and_lanes(): void
+    public function test_can_delete_timetable_with_associated_tasks_and_sections(): void
     {
         $this->actingAs($this->operator);
 
@@ -350,12 +350,12 @@ class TimetableManagementTest extends TestCase
             'festival_edition_id' => $edition->id,
             'name' => 'タスク付き運行',
         ]);
-        $masterLane = Lane::factory()->create();
-        $editionLane = EditionLane::factory()->create([
+        $masterSection = Section::factory()->create();
+        $editionSection = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $masterLane->id,
+            'section_id' => $masterSection->id,
         ]);
-        $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
+        $group = TaskGroup::factory()->create(['section_id' => $masterSection->id]);
         $dateStr = $timetable->target_date->format('Y-m-d');
         $task = Task::factory()->create([
             'task_group_id' => $group->id,
@@ -371,8 +371,8 @@ class TimetableManagementTest extends TestCase
         // タスク・タスクグループ・担当班体制・マスターは運行日に依存しないため維持されること
         $this->assertDatabaseHas('tasks', ['id' => $task->id]);
         $this->assertDatabaseHas('task_groups', ['id' => $group->id]);
-        $this->assertDatabaseHas('edition_lanes', ['id' => $editionLane->id]);
-        $this->assertDatabaseHas('lanes', ['id' => $masterLane->id]);
+        $this->assertDatabaseHas('edition_sections', ['id' => $editionSection->id]);
+        $this->assertDatabaseHas('sections', ['id' => $masterSection->id]);
     }
 
     /**

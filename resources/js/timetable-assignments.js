@@ -7,14 +7,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const tabs = Array.from(document.querySelectorAll('.js-workspace-tab'));
     const panels = {
         task_groups: document.getElementById('tab-panel-task_groups'),
-        lanes: document.getElementById('tab-panel-lanes'),
+        sections: document.getElementById('tab-panel-sections'),
         availability: document.getElementById('tab-panel-availability'),
         dispatch: document.getElementById('tab-panel-dispatch'),
     };
     const dateTabInput = document.getElementById('assignments-date-tab-input');
 
     const switchTab = (tabName) => {
-        const target = Object.prototype.hasOwnProperty.call(panels, tabName) ? tabName : 'lanes';
+        const target = Object.prototype.hasOwnProperty.call(panels, tabName) ? tabName : 'sections';
         tabs.forEach((btn) => {
             const isActive = btn.dataset.tabTarget === target;
             btn.classList.toggle('border-indigo-600', isActive);
@@ -37,11 +37,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     tabs.forEach((btn) => {
         btn.addEventListener('click', () => {
-            switchTab(btn.dataset.tabTarget || 'lanes');
+            switchTab(btn.dataset.tabTarget || 'sections');
         });
     });
 
-    switchTab(workspace.dataset.initialTab || 'lanes');
+    switchTab(workspace.dataset.initialTab || 'sections');
 
     // 対象日切替の自動送信
     document.querySelectorAll('.js-auto-submit-select').forEach((select) => {
@@ -87,21 +87,21 @@ document.addEventListener('DOMContentLoaded', () => {
     // 増員要請からの応援先プリフィル
     document.querySelectorAll('.js-prefill-dispatch').forEach((btn) => {
         btn.addEventListener('click', () => {
-            const targetId = btn.dataset.targetLaneId || '';
+            const targetId = btn.dataset.targetSectionId || '';
             const requestId = btn.dataset.requestId || '';
 
             switchTab('dispatch');
 
-            document.querySelectorAll('.js-dispatch-target-lane').forEach((sel) => {
+            document.querySelectorAll('.js-dispatch-target-section').forEach((sel) => {
                 if (targetId && Array.from(sel.options).some((o) => o.value === targetId)) {
                     sel.value = targetId;
                 }
             });
-            document.querySelectorAll('.js-dispatch-lane-request-id').forEach((input) => {
+            document.querySelectorAll('.js-dispatch-section-request-id').forEach((input) => {
                 input.value = requestId;
             });
 
-            const firstSelect = document.querySelector('.js-dispatch-target-lane');
+            const firstSelect = document.querySelector('.js-dispatch-target-section');
             firstSelect?.focus();
         });
     });

@@ -3,12 +3,12 @@
 namespace App\Services;
 
 use App\DTOs\Timetable\MatrixColumnDTO;
-use App\Models\EditionLane;
-use App\Models\Lane;
+use App\Models\EditionSection;
+use App\Models\Section;
 use App\Models\Task;
-use App\Presenters\LanePresenter;
-use App\Repositories\Contracts\EditionLaneRepositoryInterface;
-use App\Repositories\Contracts\LaneRepositoryInterface;
+use App\Presenters\SectionPresenter;
+use App\Repositories\Contracts\EditionSectionRepositoryInterface;
+use App\Repositories\Contracts\SectionRepositoryInterface;
 use App\Repositories\Contracts\TaskRepositoryInterface;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
 use App\Support\TimeSlotHelper;
@@ -19,8 +19,8 @@ class TimetableGridService
 {
     public function __construct(
         protected TimetableRepositoryInterface $timetableRepository,
-        protected EditionLaneRepositoryInterface $editionLaneRepository,
-        protected LaneRepositoryInterface $laneRepository,
+        protected EditionSectionRepositoryInterface $editionSectionRepository,
+        protected SectionRepositoryInterface $sectionRepository,
         protected TaskRepositoryInterface $taskRepository,
     ) {}
 
@@ -33,7 +33,7 @@ class TimetableGridService
         ?int $selectedTimetableId = null,
         string $timeSlotMode = 'grouped',
         bool $fallbackToClosest = true,
-        bool $showAllLanes = false,
+        bool $showAllSections = false,
     ): array {
         $timeSlotMode = $timeSlotMode === 'expanded' ? 'expanded' : 'grouped';
         $timetables = $this->timetableRepository->getSelectableTimetables();
@@ -47,12 +47,12 @@ class TimetableGridService
             $selectedTimetable = $this->timetableRepository->findFirstActiveOrEarliest();
         }
 
-        $tasksByLaneId = [];
-        $displayLanes = collect();
-        $editionLanesByLaneId = [];
-        $unassignedLaneTasks = collect();
+        $tasksBySectionId = [];
+        $displaySections = collect();
+        $editionSectionsBySectionId = [];
+        $unassignedSectionTasks = collect();
         $tasksCount = 0;
-        $hasHiddenEmptyLanes = false;
+        $hasHiddenEmptySections = false;
         $targetDate = $selectedTimetable?->target_date;
 
         if ($selectedTimetable !== null) {
@@ -64,41 +64,41 @@ class TimetableGridService
 
             $edition = $selectedTimetable->festivalEdition;
             if ($edition !== null) {
-                $editionLanes = $this->editionLaneRepository->getForEdition($edition);
-                foreach ($editionLanes as $el) {
-                    $editionLanesByLaneId[(int) $el->lane_id] = $el;
+                $editionSections = $this->editionSectionRepository->getForEdition($edition);
+                foreach ($editionSections as $el) {
+                    $editionSectionsBySectionId[(int) $el->section_id] = $el;
                 }
             }
 
-            $allActiveLanes = $this->laneRepository->getActiveOrderedWithParent();
-            $taskLaneIds = $tasks
-                ->map(static fn (Task $t): ?int => $t->taskGroup?->lane_id !== null ? (int) $t->taskGroup->lane_id : null)
+            $allActiveSections = $this->sectionRepository->getActiveOrderedWithParent();
+            $taskSectionIds = $tasks
+                ->map(static fn (Task $t): ?int => $t->taskGroup?->section_id !== null ? (int) $t->taskGroup->section_id : null)
                 ->filter(static fn (?int $id): bool => $id !== null)
                 ->unique()
                 ->values()
                 ->all();
 
-            $resolved = $this->resolveDisplayLanes($allActiveLanes, $taskLaneIds, $showAllLanes);
-            $displayLanes = $resolved['lanes'];
-            $hasHiddenEmptyLanes = $resolved['has_hidden_empty_lanes'];
+            $resolved = $this->resolveDisplaySections($allActiveSections, $taskSectionIds, $showAllSections);
+            $displaySections = $resolved['sections'];
+            $hasHiddenEmptySections = $resolved['has_hidden_empty_sections'];
 
-            foreach ($displayLanes as $lane) {
-                $tasksByLaneId[(int) $lane->id] = $tasks->filter(
-                    static fn (Task $t): bool => $t->taskGroup?->lane_id !== null
-                        && (int) $t->taskGroup->lane_id === (int) $lane->id
+            foreach ($displaySections as $section) {
+                $tasksBySectionId[(int) $section->id] = $tasks->filter(
+                    static fn (Task $t): bool => $t->taskGroup?->section_id !== null
+                        && (int) $t->taskGroup->section_id === (int) $section->id
                 )->values();
             }
 
-            $unassignedLaneTasks = $tasks->filter(
-                static fn (Task $t): bool => $t->taskGroup?->lane_id === null
+            $unassignedSectionTasks = $tasks->filter(
+                static fn (Task $t): bool => $t->taskGroup?->section_id === null
             )->values();
         }
 
         $timeSlots = TimeSlotHelper::generateForTimetable($selectedTimetable);
-        $columns = $this->buildMatrixColumns($displayLanes, $tasksByLaneId, $editionLanesByLaneId, $timeSlotMode);
+        $columns = $this->buildMatrixColumns($displaySections, $tasksBySectionId, $editionSectionsBySectionId, $timeSlotMode);
         $groupHeaders = $this->buildGroupHeaders($columns);
         $hasTwoTierHeader = collect($columns)->contains(fn (MatrixColumnDTO $col): bool => $col->hasGroupSpan);
-        $grid = $this->buildMatrixGrid($timeSlots, $columns, $tasksByLaneId, $targetDate);
+        $grid = $this->buildMatrixGrid($timeSlots, $columns, $tasksBySectionId, $targetDate);
         $nowTime = Carbon::now('Asia/Tokyo')->format('H:i');
 
         return [
@@ -106,12 +106,12 @@ class TimetableGridService
             'selectedTimetable' => $selectedTimetable,
             'hasRoad' => $selectedTimetable !== null && $selectedTimetable->hasRoadPeriods(),
             'hasFestival' => $selectedTimetable !== null && $selectedTimetable->hasFestivalPeriods(),
-            'displayLanes' => $displayLanes,
-            'editionLanesByLaneId' => $editionLanesByLaneId,
-            'tasksByLaneId' => $tasksByLaneId,
-            'unassignedLaneTasks' => $unassignedLaneTasks,
-            'showAllLanes' => $showAllLanes,
-            'hasHiddenEmptyLanes' => $hasHiddenEmptyLanes,
+            'displaySections' => $displaySections,
+            'editionSectionsBySectionId' => $editionSectionsBySectionId,
+            'tasksBySectionId' => $tasksBySectionId,
+            'unassignedSectionTasks' => $unassignedSectionTasks,
+            'showAllSections' => $showAllSections,
+            'hasHiddenEmptySections' => $hasHiddenEmptySections,
             'timeSlotMode' => $timeSlotMode,
             'columns' => $columns,
             'groupHeaders' => $groupHeaders,
@@ -120,47 +120,47 @@ class TimetableGridService
             'grid' => $grid,
             'nowTime' => $nowTime,
             'tasksCount' => $tasksCount,
-            'colorOptions' => LanePresenter::COLOR_OPTIONS,
+            'colorOptions' => SectionPresenter::COLOR_OPTIONS,
         ];
     }
 
     /**
      * 進行表の列対象となる担当班を解決
      *
-     * @param  Collection<int, Lane>  $allActiveLanes
-     * @param  array<int, int>  $taskLaneIds
-     * @return array{lanes: Collection<int, Lane>, has_hidden_empty_lanes: bool}
+     * @param  Collection<int, Section>  $allActiveSections
+     * @param  array<int, int>  $taskSectionIds
+     * @return array{sections: Collection<int, Section>, has_hidden_empty_sections: bool}
      */
-    public function resolveDisplayLanes(Collection $allActiveLanes, array $taskLaneIds, bool $showAllLanes): array
+    public function resolveDisplaySections(Collection $allActiveSections, array $taskSectionIds, bool $showAllSections): array
     {
-        $activeIds = $allActiveLanes->pluck('id')->map(static fn ($id): int => (int) $id)->all();
-        $missingTaskLaneIds = array_values(array_diff($taskLaneIds, $activeIds));
-        $extraTaskLanes = $missingTaskLaneIds !== []
-            ? $this->laneRepository->findByIdsWithParent($missingTaskLaneIds)
+        $activeIds = $allActiveSections->pluck('id')->map(static fn ($id): int => (int) $id)->all();
+        $missingTaskSectionIds = array_values(array_diff($taskSectionIds, $activeIds));
+        $extraTaskSections = $missingTaskSectionIds !== []
+            ? $this->sectionRepository->findByIdsWithParent($missingTaskSectionIds)
             : collect();
 
-        $universe = $allActiveLanes->concat($extraTaskLanes)->keyBy('id');
+        $universe = $allActiveSections->concat($extraTaskSections)->keyBy('id');
         $universeCount = $universe->count();
 
-        if ($showAllLanes) {
-            $sorted = $universe->sortBy(static fn (Lane $l): array => [(int) $l->display_order, (int) $l->id])->values();
+        if ($showAllSections) {
+            $sorted = $universe->sortBy(static fn (Section $l): array => [(int) $l->display_order, (int) $l->id])->values();
 
             return [
-                'lanes' => $sorted,
-                'has_hidden_empty_lanes' => false,
+                'sections' => $sorted,
+                'has_hidden_empty_sections' => false,
             ];
         }
 
         $includeIdSet = [];
-        foreach ($taskLaneIds as $id) {
+        foreach ($taskSectionIds as $id) {
             $includeIdSet[$id] = true;
-            /** @var Lane|null $lane */
-            $lane = $universe->get($id);
-            if ($lane?->parent_lane_id !== null) {
-                $parentId = (int) $lane->parent_lane_id;
+            /** @var Section|null $section */
+            $section = $universe->get($id);
+            if ($section?->parent_section_id !== null) {
+                $parentId = (int) $section->parent_section_id;
                 $includeIdSet[$parentId] = true;
                 if (! $universe->has($parentId)) {
-                    $parent = $this->laneRepository->findById($parentId);
+                    $parent = $this->sectionRepository->findById($parentId);
                     if ($parent !== null) {
                         $universe->put($parentId, $parent);
                     }
@@ -169,63 +169,63 @@ class TimetableGridService
         }
 
         $filtered = $universe
-            ->filter(static fn (Lane $l): bool => isset($includeIdSet[(int) $l->id]))
-            ->sortBy(static fn (Lane $l): array => [(int) $l->display_order, (int) $l->id])
+            ->filter(static fn (Section $l): bool => isset($includeIdSet[(int) $l->id]))
+            ->sortBy(static fn (Section $l): array => [(int) $l->display_order, (int) $l->id])
             ->values();
 
         return [
-            'lanes' => $filtered,
-            'has_hidden_empty_lanes' => $allActiveLanes->count() > $filtered->count() || $universeCount > $filtered->count(),
+            'sections' => $filtered,
+            'has_hidden_empty_sections' => $allActiveSections->count() > $filtered->count() || $universeCount > $filtered->count(),
         ];
     }
 
     /**
      * 担当班マスター一覧から進行表マトリックス列DTO配列を構築（2階層グループ＋個別時間帯集約対応）
      *
-     * @param  Collection<int, Lane>  $lanes
-     * @param  array<int, Collection<int, Task>>  $tasksByLaneId
-     * @param  array<int, EditionLane>  $editionLanesByLaneId
+     * @param  Collection<int, Section>  $sections
+     * @param  array<int, Collection<int, Task>>  $tasksBySectionId
+     * @param  array<int, EditionSection>  $editionSectionsBySectionId
      * @return array<int, MatrixColumnDTO>
      */
     public function buildMatrixColumns(
-        Collection $lanes,
-        array $tasksByLaneId,
-        array $editionLanesByLaneId = [],
+        Collection $sections,
+        array $tasksBySectionId,
+        array $editionSectionsBySectionId = [],
         string $timeSlotMode = 'grouped',
     ): array {
         $timeSlotMode = $timeSlotMode === 'expanded' ? 'expanded' : 'grouped';
-        $laneById = $lanes->keyBy('id');
+        $sectionById = $sections->keyBy('id');
 
         $topLevelFullDay = [];
         $topLevelTimeSlot = [];
         $childrenByParentId = [];
 
-        foreach ($lanes as $lane) {
-            $hasVisibleParent = $lane->parent_lane_id !== null && $laneById->has($lane->parent_lane_id);
+        foreach ($sections as $section) {
+            $hasVisibleParent = $section->parent_section_id !== null && $sectionById->has($section->parent_section_id);
             if ($hasVisibleParent) {
-                $childrenByParentId[(int) $lane->parent_lane_id][] = $lane;
-            } elseif ($lane->isTimeSlot()) {
-                $topLevelTimeSlot[] = $lane;
+                $childrenByParentId[(int) $section->parent_section_id][] = $section;
+            } elseif ($section->isTimeSlot()) {
+                $topLevelTimeSlot[] = $section;
             } else {
-                $topLevelFullDay[] = $lane;
+                $topLevelFullDay[] = $section;
             }
         }
 
-        $resolveLeadShortName = static fn (Lane $l): string => ($editionLanesByLaneId[(int) $l->id] ?? null)?->presenter()->leadShortName() ?? '';
-        $resolvePdfLeadSuffix = static fn (Lane $l): string => ($editionLanesByLaneId[(int) $l->id] ?? null)?->presenter()->pdfLeadSuffix() ?? '';
+        $resolveLeadShortName = static fn (Section $l): string => ($editionSectionsBySectionId[(int) $l->id] ?? null)?->presenter()->leadShortName() ?? '';
+        $resolvePdfLeadSuffix = static fn (Section $l): string => ($editionSectionsBySectionId[(int) $l->id] ?? null)?->presenter()->pdfLeadSuffix() ?? '';
 
         $columns = [];
 
         foreach ($topLevelFullDay as $parent) {
             $children = collect($childrenByParentId[(int) $parent->id] ?? []);
-            $groupKey = 'group-lane-'.$parent->id;
+            $groupKey = 'group-section-'.$parent->id;
             $parentPresenter = $parent->presenter();
             $parentLeadShort = $resolveLeadShortName($parent);
             $parentPdfLead = $resolvePdfLeadSuffix($parent);
 
             if ($children->isEmpty()) {
                 $columns[] = new MatrixColumnDTO(
-                    key: 'lane-'.$parent->id,
+                    key: 'section-'.$parent->id,
                     columnType: 'full_day',
                     groupKey: $groupKey,
                     groupTitle: $parent->name,
@@ -239,19 +239,19 @@ class TimetableGridService
                     matrixIcon: $parentPresenter->matrixIconLabel(),
                     leadShortName: $parentLeadShort,
                     pdfLeadSuffix: $parentPdfLead,
-                    primaryLane: $parent,
-                    sourceLaneIds: [(int) $parent->id],
-                    mergedLanes: [$parent],
+                    primarySection: $parent,
+                    sourceSectionIds: [(int) $parent->id],
+                    mergedSections: [$parent],
                 );
 
                 continue;
             }
 
             // 親班自身にタスクがある場合はグループ内先頭列として出力（統括専用で0件なら出力しない）
-            $parentHasTasks = ($tasksByLaneId[(int) $parent->id] ?? collect())->isNotEmpty();
+            $parentHasTasks = ($tasksBySectionId[(int) $parent->id] ?? collect())->isNotEmpty();
             if ($parentHasTasks) {
                 $columns[] = new MatrixColumnDTO(
-                    key: 'lane-'.$parent->id,
+                    key: 'section-'.$parent->id,
                     columnType: 'full_day',
                     groupKey: $groupKey,
                     groupTitle: $parent->name,
@@ -265,18 +265,18 @@ class TimetableGridService
                     matrixIcon: $parentPresenter->matrixIconLabel(),
                     leadShortName: $parentLeadShort,
                     pdfLeadSuffix: $parentPdfLead,
-                    primaryLane: $parent,
-                    sourceLaneIds: [(int) $parent->id],
-                    mergedLanes: [$parent],
-                    groupParentLaneId: (int) $parent->id,
+                    primarySection: $parent,
+                    sourceSectionIds: [(int) $parent->id],
+                    mergedSections: [$parent],
+                    groupParentSectionId: (int) $parent->id,
                 );
             }
 
             // 配下の終日担当子班（個別列）
-            foreach ($children->filter(fn (Lane $child): bool => $child->isFullDay()) as $fullDayChild) {
+            foreach ($children->filter(fn (Section $child): bool => $child->isFullDay()) as $fullDayChild) {
                 $childPresenter = $fullDayChild->presenter();
                 $columns[] = new MatrixColumnDTO(
-                    key: 'lane-'.$fullDayChild->id,
+                    key: 'section-'.$fullDayChild->id,
                     columnType: 'full_day',
                     groupKey: $groupKey,
                     groupTitle: $parent->name,
@@ -290,18 +290,18 @@ class TimetableGridService
                     matrixIcon: $childPresenter->matrixIconLabel(),
                     leadShortName: $resolveLeadShortName($fullDayChild),
                     pdfLeadSuffix: $resolvePdfLeadSuffix($fullDayChild),
-                    primaryLane: $fullDayChild,
-                    sourceLaneIds: [(int) $fullDayChild->id],
-                    mergedLanes: [$fullDayChild],
-                    groupParentLaneId: (int) $parent->id,
+                    primarySection: $fullDayChild,
+                    sourceSectionIds: [(int) $fullDayChild->id],
+                    mergedSections: [$fullDayChild],
+                    groupParentSectionId: (int) $parent->id,
                 );
             }
 
             // 配下の個別時間帯担当子班（集約1列 or 個別列展開）
-            $tsChildren = $children->filter(fn (Lane $child): bool => $child->isTimeSlot())->values();
+            $tsChildren = $children->filter(fn (Section $child): bool => $child->isTimeSlot())->values();
             if ($tsChildren->isNotEmpty()) {
                 if ($timeSlotMode === 'grouped') {
-                    /** @var Lane $firstTs */
+                    /** @var Section $firstTs */
                     $firstTs = $tsChildren->first();
                     $columns[] = new MatrixColumnDTO(
                         key: 'agg-'.$parent->id,
@@ -318,16 +318,16 @@ class TimetableGridService
                         matrixIcon: '⏱',
                         leadShortName: '',
                         pdfLeadSuffix: '',
-                        primaryLane: $firstTs,
-                        sourceLaneIds: $tsChildren->pluck('id')->map(fn ($id): int => (int) $id)->values()->all(),
-                        mergedLanes: $tsChildren->values()->all(),
-                        groupParentLaneId: (int) $parent->id,
+                        primarySection: $firstTs,
+                        sourceSectionIds: $tsChildren->pluck('id')->map(fn ($id): int => (int) $id)->values()->all(),
+                        mergedSections: $tsChildren->values()->all(),
+                        groupParentSectionId: (int) $parent->id,
                     );
                 } else {
                     foreach ($tsChildren as $tsChild) {
                         $childPresenter = $tsChild->presenter();
                         $columns[] = new MatrixColumnDTO(
-                            key: 'lane-'.$tsChild->id,
+                            key: 'section-'.$tsChild->id,
                             columnType: 'time_slot_single',
                             groupKey: $groupKey,
                             groupTitle: $parent->name,
@@ -341,10 +341,10 @@ class TimetableGridService
                             matrixIcon: $childPresenter->matrixIconLabel(),
                             leadShortName: $resolveLeadShortName($tsChild),
                             pdfLeadSuffix: $resolvePdfLeadSuffix($tsChild),
-                            primaryLane: $tsChild,
-                            sourceLaneIds: [(int) $tsChild->id],
-                            mergedLanes: [$tsChild],
-                            groupParentLaneId: (int) $parent->id,
+                            primarySection: $tsChild,
+                            sourceSectionIds: [(int) $tsChild->id],
+                            mergedSections: [$tsChild],
+                            groupParentSectionId: (int) $parent->id,
                         );
                     }
                 }
@@ -355,7 +355,7 @@ class TimetableGridService
         if ($topLevelTimeSlot !== []) {
             $standaloneCollection = collect($topLevelTimeSlot)->values();
             if ($timeSlotMode === 'grouped') {
-                /** @var Lane $firstStandalone */
+                /** @var Section $firstStandalone */
                 $firstStandalone = $standaloneCollection->first();
                 $columns[] = new MatrixColumnDTO(
                     key: 'agg-standalone',
@@ -372,31 +372,31 @@ class TimetableGridService
                     matrixIcon: '⏱',
                     leadShortName: '',
                     pdfLeadSuffix: '',
-                    primaryLane: $firstStandalone,
-                    sourceLaneIds: $standaloneCollection->pluck('id')->map(fn ($id): int => (int) $id)->values()->all(),
-                    mergedLanes: $standaloneCollection->all(),
+                    primarySection: $firstStandalone,
+                    sourceSectionIds: $standaloneCollection->pluck('id')->map(fn ($id): int => (int) $id)->values()->all(),
+                    mergedSections: $standaloneCollection->all(),
                 );
             } else {
-                foreach ($standaloneCollection as $tsLane) {
-                    $tsPresenter = $tsLane->presenter();
+                foreach ($standaloneCollection as $tsSection) {
+                    $tsPresenter = $tsSection->presenter();
                     $columns[] = new MatrixColumnDTO(
-                        key: 'lane-'.$tsLane->id,
+                        key: 'section-'.$tsSection->id,
                         columnType: 'time_slot_single',
-                        groupKey: 'group-lane-'.$tsLane->id,
-                        groupTitle: $tsLane->name,
+                        groupKey: 'group-section-'.$tsSection->id,
+                        groupTitle: $tsSection->name,
                         groupIcon: $tsPresenter->iconLabel(),
                         groupMatrixIcon: $tsPresenter->matrixIconLabel(),
-                        groupLeadShortName: $resolveLeadShortName($tsLane),
-                        groupPdfLeadSuffix: $resolvePdfLeadSuffix($tsLane),
+                        groupLeadShortName: $resolveLeadShortName($tsSection),
+                        groupPdfLeadSuffix: $resolvePdfLeadSuffix($tsSection),
                         hasGroupSpan: false,
-                        title: $tsLane->name,
+                        title: $tsSection->name,
                         icon: $tsPresenter->iconLabel(),
                         matrixIcon: $tsPresenter->matrixIconLabel(),
-                        leadShortName: $resolveLeadShortName($tsLane),
-                        pdfLeadSuffix: $resolvePdfLeadSuffix($tsLane),
-                        primaryLane: $tsLane,
-                        sourceLaneIds: [(int) $tsLane->id],
-                        mergedLanes: [$tsLane],
+                        leadShortName: $resolveLeadShortName($tsSection),
+                        pdfLeadSuffix: $resolvePdfLeadSuffix($tsSection),
+                        primarySection: $tsSection,
+                        sourceSectionIds: [(int) $tsSection->id],
+                        mergedSections: [$tsSection],
                     );
                 }
             }
@@ -419,7 +419,7 @@ class TimetableGridService
      *     has_group_span: bool,
      *     colspan: int,
      *     column_keys: list<string>,
-     *     lane_ids: list<int>,
+     *     section_ids: list<int>,
      *     columns: list<MatrixColumnDTO>
      * }>
      */
@@ -439,20 +439,20 @@ class TimetableGridService
                     'has_group_span' => $column->hasGroupSpan,
                     'colspan' => 0,
                     'column_keys' => [],
-                    'lane_ids' => [],
+                    'section_ids' => [],
                     'columns' => [],
                 ];
             }
 
             $groups[$gKey]['colspan']++;
             $groups[$gKey]['column_keys'][] = $column->key;
-            $laneIdsToAdd = $column->sourceLaneIds;
-            if ($column->groupParentLaneId !== null) {
-                $laneIdsToAdd[] = $column->groupParentLaneId;
+            $sectionIdsToAdd = $column->sourceSectionIds;
+            if ($column->groupParentSectionId !== null) {
+                $sectionIdsToAdd[] = $column->groupParentSectionId;
             }
-            $groups[$gKey]['lane_ids'] = array_values(array_unique(array_merge(
-                $groups[$gKey]['lane_ids'],
-                $laneIdsToAdd
+            $groups[$gKey]['section_ids'] = array_values(array_unique(array_merge(
+                $groups[$gKey]['section_ids'],
+                $sectionIdsToAdd
             )));
             $groups[$gKey]['columns'][] = $column;
         }
@@ -463,10 +463,10 @@ class TimetableGridService
     /**
      * 同一班のタスクリストから、時間帯の全部または一部が重なり合うタスク群（並行タスククラスタ）を構築
      *
-     * @param  Collection<int, Task>  $laneTasks
+     * @param  Collection<int, Task>  $sectionTasks
      * @return array<int, array{start: Carbon, end: Carbon, tasks: Collection<int, Task>}>
      */
-    public function buildLaneTaskClusters(Collection $laneTasks, Carbon|string|null $targetDate = null): array
+    public function buildSectionTaskClusters(Collection $sectionTasks, Carbon|string|null $targetDate = null): array
     {
         $resolveTimes = function (Task $task) use ($targetDate): ?array {
             if (! $task->start_at || ! $task->end_at) {
@@ -491,7 +491,7 @@ class TimetableGridService
             ];
         };
 
-        $sorted = $laneTasks
+        $sorted = $sectionTasks
             ->filter(fn (Task $t): bool => $t->start_at !== null && $t->end_at !== null)
             ->sort(function (Task $a, Task $b) use ($resolveTimes): int {
                 $rA = $resolveTimes($a);
@@ -556,7 +556,7 @@ class TimetableGridService
      *
      * @param  array<int, array<string, mixed>>  $timeSlots
      * @param  array<int, MatrixColumnDTO>  $columns
-     * @param  array<int, Collection<int, Task>>  $tasksByLane
+     * @param  array<int, Collection<int, Task>>  $tasksBySection
      * @return array<int, array<string, array{
      *     type: string,
      *     rowspan?: int,
@@ -564,7 +564,7 @@ class TimetableGridService
      *     tasks?: Collection<int, Task>
      * }>>
      */
-    public function buildMatrixGrid(array $timeSlots, array $columns, array $tasksByLane, Carbon|string|null $targetDate = null): array
+    public function buildMatrixGrid(array $timeSlots, array $columns, array $tasksBySection, Carbon|string|null $targetDate = null): array
     {
         $grid = [];
         $coveredUntil = [];
@@ -572,9 +572,9 @@ class TimetableGridService
         $renderedClusters = [];
 
         foreach ($columns as $column) {
-            $colTasks = $this->collectTasksForColumn($column, $tasksByLane);
+            $colTasks = $this->collectTasksForColumn($column, $tasksBySection);
             $coveredUntil[$column->key] = -1;
-            $clustersByColumn[$column->key] = $this->buildLaneTaskClusters($colTasks, $targetDate);
+            $clustersByColumn[$column->key] = $this->buildSectionTaskClusters($colTasks, $targetDate);
             $renderedClusters[$column->key] = [];
         }
 
@@ -644,7 +644,7 @@ class TimetableGridService
      *
      * @param  array<int, array<string, mixed>>  $timeSlots
      * @param  array<int, MatrixColumnDTO>  $columns
-     * @param  array<int, Collection<int, Task>>  $tasksByLane
+     * @param  array<int, Collection<int, Task>>  $tasksBySection
      * @return array<int, array<string, array{
      *     type: string,
      *     task?: Task,
@@ -652,7 +652,7 @@ class TimetableGridService
      *     has_next?: bool
      * }>>
      */
-    public function buildPdfMatrixGrid(array $timeSlots, array $columns, array $tasksByLane, Carbon|string|null $targetDate = null): array
+    public function buildPdfMatrixGrid(array $timeSlots, array $columns, array $tasksBySection, Carbon|string|null $targetDate = null): array
     {
         $grid = [];
         $activeCluster = [];
@@ -660,8 +660,8 @@ class TimetableGridService
         $renderedClusters = [];
 
         foreach ($columns as $column) {
-            $colTasks = $this->collectTasksForColumn($column, $tasksByLane);
-            $clustersByColumn[$column->key] = $this->buildLaneTaskClusters($colTasks, $targetDate);
+            $colTasks = $this->collectTasksForColumn($column, $tasksBySection);
+            $clustersByColumn[$column->key] = $this->buildSectionTaskClusters($colTasks, $targetDate);
             $renderedClusters[$column->key] = [];
         }
 
@@ -732,14 +732,14 @@ class TimetableGridService
     /**
      * 列DTOに紐づく全担当班（集約時は複数班）のタスクを統合して取得
      *
-     * @param  array<int, Collection<int, Task>>  $tasksByLane
+     * @param  array<int, Collection<int, Task>>  $tasksBySection
      * @return Collection<int, Task>
      */
-    protected function collectTasksForColumn(MatrixColumnDTO $column, array $tasksByLane): Collection
+    protected function collectTasksForColumn(MatrixColumnDTO $column, array $tasksBySection): Collection
     {
         $merged = new Collection;
-        foreach ($column->sourceLaneIds as $laneId) {
-            foreach ($tasksByLane[$laneId] ?? [] as $task) {
+        foreach ($column->sourceSectionIds as $sectionId) {
+            foreach ($tasksBySection[$sectionId] ?? [] as $task) {
                 $merged->push($task);
             }
         }

@@ -197,11 +197,11 @@
                                         </tr>
                                         <tr class="hover:bg-slate-50/70">
                                             <td class="py-2.5 px-3.5 font-bold">
-                                                <a href="{{ route('edition-lanes.index') }}" class="text-indigo-600 hover:underline">🏷️ 担当班体制</a>
+                                                <a href="{{ route('edition-sections.index') }}" class="text-indigo-600 hover:underline">🏷️ 担当班体制</a>
                                             </td>
-                                            <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/edition-lanes</td>
+                                            <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/edition-sections</td>
                                             <td class="py-2.5 px-3.5"><span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 font-bold text-[10px]">管理者 (編成)</span></td>
-                                            <td class="py-2.5 px-3.5 text-slate-600"><a href="{{ route('lanes.index') }}" class="text-indigo-600 font-bold hover:underline">担当班マスター（/lanes）</a>からの開催回次別編成、👑班長の任命、📌固定スタッフの紐付け。</td>
+                                            <td class="py-2.5 px-3.5 text-slate-600"><a href="{{ route('sections.index') }}" class="text-indigo-600 font-bold hover:underline">担当班マスター（/sections）</a>からの開催回次別編成、👑班長の任命、📌固定スタッフの紐付け。</td>
                                         </tr>
                                         <tr class="hover:bg-slate-50/70">
                                             <td class="py-2.5 px-3.5 font-bold">
@@ -630,7 +630,7 @@
                                 <div class="p-3 bg-white rounded-xl border border-slate-200 space-y-1">
                                     <div class="font-bold text-indigo-700">Step 2. 担当班・班長・固定人員</div>
                                     <p class="text-[11px] text-slate-600 leading-relaxed">
-                                        <a href="{{ route('edition-lanes.index') }}" class="text-indigo-600 font-bold hover:underline">担当班体制</a>で<a href="{{ route('lanes.index') }}" class="text-indigo-600 font-bold hover:underline">担当班マスター</a>から班を編成し、👑班長と📌固定スタッフを指定すると、開催回次全体でその体制が共有されます。
+                                        <a href="{{ route('edition-sections.index') }}" class="text-indigo-600 font-bold hover:underline">担当班体制</a>で<a href="{{ route('sections.index') }}" class="text-indigo-600 font-bold hover:underline">担当班マスター</a>から班を編成し、👑班長と📌固定スタッフを指定すると、開催回次全体でその体制が共有されます。
                                     </p>
                                 </div>
                                 <div class="p-3 bg-white rounded-xl border border-slate-200 space-y-1">
@@ -1274,7 +1274,7 @@
                     <div class="flex items-center space-x-2 text-indigo-600 font-bold text-xs uppercase tracking-wider mb-1">
                         <span>Chapter 05</span>
                         <span>•</span>
-                        <span>Timetable Planning &amp; Lane Staffing</span>
+                        <span>Timetable Planning &amp; Section Staffing</span>
                     </div>
                     <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">第5章 運行日程・担当班編成・タスク計画・班別配置・応援</h2>
                     <p class="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
@@ -1307,12 +1307,12 @@
                                 <span class="w-2.5 h-2.5 rounded-full bg-red-500 inline-block"></span>
                                 <span class="w-2.5 h-2.5 rounded-full bg-yellow-500 inline-block"></span>
                                 <span class="w-2.5 h-2.5 rounded-full bg-green-500 inline-block"></span>
-                                <span class="ml-2">【実画面】担当班体制 (/edition-lanes)</span>
+                                <span class="ml-2">【実画面】担当班体制 (/edition-sections)</span>
                             </span>
                             <span class="text-[10px] text-slate-400">クリックで拡大</span>
                         </div>
                         <div class="p-2 sm:p-4 bg-slate-950/40">
-                            <img src="{{ asset('images/manual/07_lanes.png') }}"
+                            <img src="{{ asset('images/manual/07_sections.png') }}"
                                 alt="担当班管理画面の実画面キャプチャ"
                                 data-modal-image data-caption="担当班管理画面"
                                 class="w-full rounded-xl border border-slate-700/80 shadow-md cursor-zoom-in hover:opacity-95 transition">
@@ -1320,7 +1320,7 @@
                     </div>
 
                     <!-- 班（レーン）・班長・班員（固定スタッフ／充足スタッフ）運用仕様書セクション -->
-                    <div id="sec-lane-spec" class="mt-6 p-5 sm:p-6 bg-amber-50/60 border-2 border-amber-200 rounded-2xl space-y-4">
+                    <div id="sec-section-spec" class="mt-6 p-5 sm:p-6 bg-amber-50/60 border-2 border-amber-200 rounded-2xl space-y-4">
                         <div class="flex items-center justify-between border-b border-amber-200 pb-3">
                             <div>
                                 <span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-amber-600 text-white uppercase tracking-wider">Specification</span>
@@ -1375,7 +1375,7 @@
                         <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
                             <h4 class="font-bold text-slate-900">班編成と班長・固定スタッフ設定の手順</h4>
                             <ol class="list-decimal list-inside space-y-1.5 text-slate-600 leading-relaxed">
-                                <li><a href="{{ route('lanes.index') }}" class="text-indigo-600 font-bold hover:underline">担当班マスター</a>（<code class="px-1 py-0.2 bg-white rounded text-indigo-600 font-mono">/lanes</code>）で班名・表示色・標準役割・親子階層を登録しておき、「担当班体制」画面（<code class="px-1 py-0.2 bg-white rounded text-indigo-600 font-mono">/edition-lanes</code>）で開催回次を選択します。</li>
+                                <li><a href="{{ route('sections.index') }}" class="text-indigo-600 font-bold hover:underline">担当班マスター</a>（<code class="px-1 py-0.2 bg-white rounded text-indigo-600 font-mono">/sections</code>）で班名・表示色・標準役割・親子階層を登録しておき、「担当班体制」画面（<code class="px-1 py-0.2 bg-white rounded text-indigo-600 font-mono">/edition-sections</code>）で開催回次を選択します。</li>
                                 <li>「担当班を追加」からマスター上の担当班を選択し（複数一括追加も可）、当該開催回次の体制に組み込みます。</li>
                                 <li>各レーンに「👑 班長（主担当）」および「📌 固定スタッフ」を設定して班体制を編成します。</li>
                                 <li>前年の開催回次から一括コピーしたり、「担当班体制表PDF」の出力も行えます。</li>
@@ -2090,7 +2090,7 @@
                                             <span class="font-bold text-slate-900">🏷️ 担当班編成表 (A4縦)</span>
                                             <p class="text-[10px] text-slate-500">班長・メンバー・無線機一覧PDF</p>
                                         </div>
-                                        <span class="font-mono text-[10px] text-slate-400">/timetables/{id}/lanes/print</span>
+                                        <span class="font-mono text-[10px] text-slate-400">/edition-sections/print</span>
                                     </div>
                                     <div class="p-2.5 flex items-center justify-between gap-2">
                                         <div>

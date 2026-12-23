@@ -48,7 +48,7 @@
         </div>
 
         @php
-            $unassignedCount = ($unassignedLaneTasks ?? collect())->count();
+            $unassignedCount = ($unassignedSectionTasks ?? collect())->count();
         @endphp
         @if($unassignedCount > 0)
         <div id="matrix-unmapped-tasks-warning" class="print:hidden rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 space-y-1">
@@ -59,7 +59,7 @@
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
                 <span>
                     担当班未割当グループのタスク: <strong class="font-mono">{{ $unassignedCount }}件</strong>
-                    （<a href="{{ route('tasks.index', ['date' => $selectedTimetable->target_date?->toDateString(), 'lanes' => 'unassigned']) }}" class="font-bold text-indigo-700 hover:underline">タスク管理で担当班を割当 →</a>）
+                    （<a href="{{ route('tasks.index', ['date' => $selectedTimetable->target_date?->toDateString(), 'sections' => 'unassigned']) }}" class="font-bold text-indigo-700 hover:underline">タスク管理で担当班を割当 →</a>）
                 </span>
             </div>
         </div>
@@ -99,11 +99,11 @@
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="text-xs font-bold text-slate-700">🔍 表示モード:</span>
                     <div class="inline-flex rounded-lg border border-slate-300 bg-white p-0.5">
-                        <a href="{{ route('timetable.index', array_filter(['timetable_id' => $selectedTimetable->id, 'time_slot_mode' => 'grouped', 'show_all_lanes' => ($showAllLanes ?? false) ? '1' : null])) }}"
+                        <a href="{{ route('timetable.index', array_filter(['timetable_id' => $selectedTimetable->id, 'time_slot_mode' => 'grouped', 'show_all_sections' => ($showAllSections ?? false) ? '1' : null])) }}"
                             class="px-2.5 py-1 rounded-md text-xs font-bold transition {{ $timeSlotMode === 'grouped' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:text-indigo-600 hover:bg-slate-50' }}">
                             📦 個別時間帯集約
                         </a>
-                        <a href="{{ route('timetable.index', array_filter(['timetable_id' => $selectedTimetable->id, 'time_slot_mode' => 'expanded', 'show_all_lanes' => ($showAllLanes ?? false) ? '1' : null])) }}"
+                        <a href="{{ route('timetable.index', array_filter(['timetable_id' => $selectedTimetable->id, 'time_slot_mode' => 'expanded', 'show_all_sections' => ($showAllSections ?? false) ? '1' : null])) }}"
                             class="px-2.5 py-1 rounded-md text-xs font-bold transition {{ $timeSlotMode === 'expanded' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:text-indigo-600 hover:bg-slate-50' }}">
                             ↔️ 個別列展開
                         </a>
@@ -111,11 +111,11 @@
 
                     <div class="inline-flex rounded-lg border border-slate-300 bg-white p-0.5">
                         <a href="{{ route('timetable.index', ['timetable_id' => $selectedTimetable->id, 'time_slot_mode' => $timeSlotMode]) }}"
-                            class="px-2.5 py-1 rounded-md text-xs font-bold transition {{ !($showAllLanes ?? false) ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-600 hover:text-emerald-700 hover:bg-slate-50' }}">
+                            class="px-2.5 py-1 rounded-md text-xs font-bold transition {{ !($showAllSections ?? false) ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-600 hover:text-emerald-700 hover:bg-slate-50' }}">
                             🎯 タスクあり班のみ
                         </a>
-                        <a href="{{ route('timetable.index', ['timetable_id' => $selectedTimetable->id, 'time_slot_mode' => $timeSlotMode, 'show_all_lanes' => '1']) }}"
-                            class="px-2.5 py-1 rounded-md text-xs font-bold transition {{ ($showAllLanes ?? false) ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-600 hover:text-emerald-700 hover:bg-slate-50' }}">
+                        <a href="{{ route('timetable.index', ['timetable_id' => $selectedTimetable->id, 'time_slot_mode' => $timeSlotMode, 'show_all_sections' => '1']) }}"
+                            class="px-2.5 py-1 rounded-md text-xs font-bold transition {{ ($showAllSections ?? false) ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-600 hover:text-emerald-700 hover:bg-slate-50' }}">
                             📋 全班表示
                         </a>
                     </div>
@@ -123,7 +123,7 @@
 
                 <!-- 横スクロール補助ナビ -->
                 <div class="flex items-center space-x-2 shrink-0">
-                    <span class="text-xs text-slate-500 font-mono" id="lane-count-indicator">
+                    <span class="text-xs text-slate-500 font-mono" id="section-count-indicator">
                         全 {{ count($groupHeaders) }} グループ表示中
                     </span>
                     <div class="inline-flex rounded-lg border border-slate-300 bg-white p-0.5">
@@ -149,12 +149,12 @@
 
                 <!-- 全選択 / 全解除 ボタン -->
                 <div class="inline-flex rounded border border-slate-300 bg-white p-0.5 mr-1 shrink-0">
-                    <button type="button" data-action="select-all-lanes"
+                    <button type="button" data-action="select-all-sections"
                         title="全班を表示"
                         class="px-1.5 py-0.5 text-slate-600 hover:text-indigo-600 hover:bg-slate-100 rounded text-[10px] font-bold transition cursor-pointer">
                         全選択
                     </button>
-                    <button type="button" data-action="deselect-all-lanes"
+                    <button type="button" data-action="deselect-all-sections"
                         title="全班を非表示"
                         class="px-1.5 py-0.5 text-slate-600 hover:text-indigo-600 hover:bg-slate-100 rounded text-[10px] font-bold transition cursor-pointer">
                         全解除
@@ -162,13 +162,13 @@
                 </div>
 
                 <!-- 各グループのチップ（ON/OFF トグル） -->
-                <div class="flex flex-wrap items-center gap-1.5" id="lane-filter-chips">
+                <div class="flex flex-wrap items-center gap-1.5" id="section-filter-chips">
                     @foreach($groupHeaders as $group)
                     <button type="button"
                         data-group-key="{{ $group['key'] }}"
-                        data-lane-ids="{{ implode(',', $group['lane_ids']) }}"
+                        data-section-ids="{{ implode(',', $group['section_ids']) }}"
                         data-col-count="{{ $group['colspan'] }}"
-                        class="lane-chip inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold border transition bg-white text-slate-800 border-slate-300 hover:border-indigo-400 whitespace-nowrap shrink-0 cursor-pointer">
+                        class="section-chip inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold border transition bg-white text-slate-800 border-slate-300 hover:border-indigo-400 whitespace-nowrap shrink-0 cursor-pointer">
                         <span class="mr-1 text-[10px] text-emerald-600 font-bold">✔</span>
                         <span class="mr-1">{{ $group['icon'] }}</span>
                         <span>{{ $group['title'] }}</span>
@@ -187,7 +187,7 @@
         <div id="timetable-grid-container"
             data-target-date="{{ $selectedTimetable?->target_date?->format('Y-m-d') }}"
             data-time-slot-mode="{{ $timeSlotMode }}"
-            data-show-all-lanes="{{ ($showAllLanes ?? false) ? '1' : '0' }}"
+            data-show-all-sections="{{ ($showAllSections ?? false) ? '1' : '0' }}"
             class="relative bg-white rounded-xl border-2 border-slate-800 shadow-sm overflow-x-auto print:overflow-visible print:border print:border-black">
 
             <!-- リアルタイム現在時刻 赤ボーダーライン -->
@@ -258,7 +258,7 @@
                                         </span>
                                     </div>
                                     @if(! $singleCol->isAggregateColumn())
-                                        <a href="{{ route('edition-lanes.index', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id])) }}"
+                                        <a href="{{ route('edition-sections.index', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id])) }}"
                                             title="担当班体制設定"
                                             class="print:hidden text-[11px] text-slate-400 hover:text-indigo-600 transition">
                                             ⚙️
@@ -270,7 +270,7 @@
                         @endforeach
 
                         <th scope="col" rowspan="2" class="print:hidden border-b-2 border-slate-800 bg-slate-50 p-2 text-center w-[60px] min-w-[60px]">
-                            <a href="{{ route('edition-lanes.index', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id])) }}"
+                            <a href="{{ route('edition-sections.index', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id])) }}"
                                 title="担当班体制を管理"
                                 class="inline-flex px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-xs font-bold transition">
                                 ⚙️
@@ -297,7 +297,7 @@
                                         </span>
                                     </div>
                                     @if(! $column->isAggregateColumn())
-                                        <a href="{{ route('edition-lanes.index', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id])) }}"
+                                        <a href="{{ route('edition-sections.index', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id])) }}"
                                             title="担当班体制設定"
                                             class="print:hidden text-[11px] text-slate-400 hover:text-indigo-600 transition">
                                             ⚙️
@@ -348,7 +348,7 @@
                                     </span>
                                 </div>
                                 @if(! $column->isAggregateColumn())
-                                    <a href="{{ route('edition-lanes.index', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id])) }}"
+                                    <a href="{{ route('edition-sections.index', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id])) }}"
                                         title="担当班体制設定"
                                         class="print:hidden text-[11px] text-slate-400 hover:text-indigo-600 transition">
                                         ⚙️
@@ -359,7 +359,7 @@
                         @endforeach
 
                         <th scope="col" class="print:hidden border-b-2 border-slate-800 bg-slate-50 p-2 text-center w-[60px] min-w-[60px]">
-                            <a href="{{ route('edition-lanes.index', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id])) }}"
+                            <a href="{{ route('edition-sections.index', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id])) }}"
                                 title="担当班体制を管理"
                                 class="inline-flex px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-xs font-bold transition">
                                 ⚙️
@@ -418,13 +418,13 @@
                                 @foreach($cellTasks as $task)
                                 <div class="{{ $isParallel ? 'flex-1 min-w-[145px] first:pl-0 pl-2' : '' }} space-y-1.5 h-full flex flex-col justify-between">
                                     <div>
-                                        @if($column->showsLaneBadgeOnTask($task))
-                                        @php $sourceLane = $task->taskGroup?->lane; @endphp
-                                        @if($sourceLane)
+                                        @if($column->showsSectionBadgeOnTask($task))
+                                        @php $sourceSection = $task->taskGroup?->section; @endphp
+                                        @if($sourceSection)
                                         <div class="mb-0.5">
-                                            <span class="inline-flex items-center space-x-1 px-1.5 py-0.2 rounded text-[10px] font-bold border {{ $sourceLane->presenter()->colorClasses()['badge'] }}">
-                                                <span>{{ $sourceLane->presenter()->iconLabel() }}</span>
-                                                <span>{{ $sourceLane->name }}</span>
+                                            <span class="inline-flex items-center space-x-1 px-1.5 py-0.2 rounded text-[10px] font-bold border {{ $sourceSection->presenter()->colorClasses()['badge'] }}">
+                                                <span>{{ $sourceSection->presenter()->iconLabel() }}</span>
+                                                <span>{{ $sourceSection->name }}</span>
                                             </span>
                                         </div>
                                         @endif
@@ -495,7 +495,7 @@
                                     -
                                 </span>
                                 @can('create', App\Models\Task::class)
-                                <a href="{{ route('tasks.index', ['date' => $selectedTimetable->target_date?->toDateString(), 'lanes' => $column->primaryLane->id]) }}"
+                                <a href="{{ route('tasks.index', ['date' => $selectedTimetable->target_date?->toDateString(), 'sections' => $column->primarySection->id]) }}"
                                     title="{{ $column->title }}のタスク管理"
                                     class="print:hidden absolute inset-0 opacity-0 group-hover:opacity-100 flex items-center justify-center text-xs font-bold text-indigo-600 bg-indigo-50/80 rounded transition">
                                     ➕

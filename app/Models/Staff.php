@@ -112,21 +112,21 @@ class Staff extends Model
     /**
      * 班長（主担当）を務める開催回次別担当班体制一覧とのリレーション
      *
-     * @return HasMany<EditionLane, $this>
+     * @return HasMany<EditionSection, $this>
      */
-    public function ledEditionLanes(): HasMany
+    public function ledEditionSections(): HasMany
     {
-        return $this->hasMany(EditionLane::class, 'lead_staff_id');
+        return $this->hasMany(EditionSection::class, 'lead_staff_id');
     }
 
     /**
      * 一時応援派遣履歴一覧とのリレーション
      *
-     * @return HasMany<LaneDispatch, $this>
+     * @return HasMany<SectionDispatch, $this>
      */
-    public function laneDispatches(): HasMany
+    public function sectionDispatches(): HasMany
     {
-        return $this->hasMany(LaneDispatch::class, 'staff_id')
+        return $this->hasMany(SectionDispatch::class, 'staff_id')
             ->orderByDesc('dispatched_at')
             ->orderByDesc('id');
     }
@@ -136,36 +136,36 @@ class Staff extends Model
      */
     public function getIsLeaderAttribute(): bool
     {
-        if (isset($this->attributes['led_edition_lanes_exists'])) {
-            return (bool) $this->attributes['led_edition_lanes_exists'];
+        if (isset($this->attributes['led_edition_sections_exists'])) {
+            return (bool) $this->attributes['led_edition_sections_exists'];
         }
 
-        if ($this->relationLoaded('ledEditionLanes')) {
-            return $this->ledEditionLanes->isNotEmpty();
+        if ($this->relationLoaded('ledEditionSections')) {
+            return $this->ledEditionSections->isNotEmpty();
         }
 
-        return $this->ledEditionLanes()->exists();
+        return $this->ledEditionSections()->exists();
     }
 
     /**
      * 班所属メンバー配置一覧（計画配置・当日配置）とのリレーション
      *
-     * @return HasMany<EditionLaneStaff, $this>
+     * @return HasMany<EditionSectionStaff, $this>
      */
-    public function editionLaneAssignments(): HasMany
+    public function editionSectionAssignments(): HasMany
     {
-        return $this->hasMany(EditionLaneStaff::class, 'staff_id')
+        return $this->hasMany(EditionSectionStaff::class, 'staff_id')
             ->orderBy('id');
     }
 
     /**
      * メンバーとして所属する開催回次別担当班体制一覧との多対多リレーション
      *
-     * @return BelongsToMany<EditionLane, $this>
+     * @return BelongsToMany<EditionSection, $this>
      */
-    public function editionLanes(): BelongsToMany
+    public function editionSections(): BelongsToMany
     {
-        return $this->belongsToMany(EditionLane::class, 'edition_lane_staff')
+        return $this->belongsToMany(EditionSection::class, 'edition_section_staff')
             ->withPivot(['id', 'assignment_phase', 'mobility_type', 'target_date', 'notes'])
             ->withTimestamps();
     }
@@ -210,9 +210,9 @@ class Staff extends Model
     /**
      * 送信した班長応援・機材申請一覧とのリレーション
      */
-    public function laneRequests(): HasMany
+    public function sectionRequests(): HasMany
     {
-        return $this->hasMany(LaneRequest::class, 'requested_by_staff_id');
+        return $this->hasMany(SectionRequest::class, 'requested_by_staff_id');
     }
 
     /**

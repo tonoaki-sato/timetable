@@ -5,11 +5,11 @@ namespace App\Services;
 use App\Enums\LogisticsOperationStatus;
 use App\Enums\LogisticsOperatorType;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
 use App\Models\LogisticsOperation;
+use App\Models\Section;
 use App\Models\Timetable;
-use App\Repositories\Contracts\LaneRepositoryInterface;
 use App\Repositories\Contracts\LogisticsOperationRepositoryInterface;
+use App\Repositories\Contracts\SectionRepositoryInterface;
 use App\Support\TimeSlotHelper;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -18,7 +18,7 @@ class LogisticsTimelineService
 {
     public function __construct(
         protected LogisticsOperationRepositoryInterface $operationRepository,
-        protected LaneRepositoryInterface $laneRepository,
+        protected SectionRepositoryInterface $sectionRepository,
     ) {}
 
     /**
@@ -30,7 +30,7 @@ class LogisticsTimelineService
     {
         $edition->loadMissing('timetables');
         $operations = $this->operationRepository->getForEdition($edition);
-        $activeLanes = $this->laneRepository->getActiveOrdered();
+        $activeSections = $this->sectionRepository->getActiveOrdered();
 
         $timetablesByDate = $edition->timetables
             ->filter(fn (Timetable $t): bool => $t->target_date !== null)
@@ -48,7 +48,7 @@ class LogisticsTimelineService
         $day1Date = $timetablesByDate->keys()->sort()->first();
         $day2Date = $timetablesByDate->keys()->sort()->skip(1)->first() ?? $day1Date;
 
-        $actorRows = $this->buildActorRows($operations, $activeLanes);
+        $actorRows = $this->buildActorRows($operations, $activeSections);
         $weekdayNames = ['日', '月', '火', '水', '木', '金', '土'];
 
         $dateBlocks = [];
@@ -100,15 +100,15 @@ class LogisticsTimelineService
      * 縦軸となる「担当班・作業主体」行一覧を構築
      *
      * @param  Collection<int, LogisticsOperation>  $operations
-     * @param  Collection<int, Lane>  $activeLanes
+     * @param  Collection<int, Section>  $activeSections
      * @return array<int, array<string, mixed>>
      */
-    private function buildActorRows(Collection $operations, Collection $activeLanes): array
+    private function buildActorRows(Collection $operations, Collection $activeSections): array
     {
         $rows = [];
 
         $hasEventCompanyOps = $operations->contains(
-            fn (LogisticsOperation $op): bool => $op->operator_type_enum === LogisticsOperatorType::EventCompany && $op->lane_id === null
+            fn (LogisticsOperation $op): bool => $op->operator_type_enum === LogisticsOperatorType::EventCompany && $op->section_id === null
         );
         if ($hasEventCompanyOps || $operations->isEmpty()) {
             $rows[] = [
@@ -117,29 +117,29 @@ class LogisticsTimelineService
                 'icon' => '🏢',
                 'badge_class' => 'bg-sky-50 text-sky-800 border-sky-200',
                 'operator_type' => LogisticsOperatorType::EventCompany->value,
-                'lane_id' => null,
+                'section_id' => null,
             ];
         }
 
-        $usedLaneIds = $operations->pluck('lane_id')->filter()->unique()->map(fn (mixed $id): int => (int) $id)->all();
-        $lanesById = $activeLanes->keyBy('id');
+        $usedSectionIds = $operations->pluck('section_id')->filter()->unique()->map(fn (mixed $id): int => (int) $id)->all();
+        $sectionsById = $activeSections->keyBy('id');
 
-        foreach ($usedLaneIds as $laneId) {
-            $lane = $lanesById->get($laneId) ?? $operations->firstWhere('lane_id', $laneId)?->lane;
-            if ($lane !== null) {
+        foreach ($usedSectionIds as $sectionId) {
+            $section = $sectionsById->get($sectionId) ?? $operations->firstWhere('section_id', $sectionId)?->section;
+            if ($section !== null) {
                 $rows[] = [
-                    'key' => 'lane_'.$lane->id,
-                    'label' => $lane->name,
-                    'icon' => $lane->icon ?: '🏷️',
+                    'key' => 'section_'.$section->id,
+                    'label' => $section->name,
+                    'icon' => $section->icon ?: '🏷️',
                     'badge_class' => 'bg-indigo-50 text-indigo-800 border-indigo-200',
                     'operator_type' => 'committee',
-                    'lane_id' => (int) $lane->id,
+                    'section_id' => (int) $section->id,
                 ];
             }
         }
 
         $hasUnassignedCommittee = $operations->contains(
-            fn (LogisticsOperation $op): bool => $op->operator_type_enum !== LogisticsOperatorType::EventCompany && $op->lane_id === null
+            fn (LogisticsOperation $op): bool => $op->operator_type_enum !== LogisticsOperatorType::EventCompany && $op->section_id === null
         );
         if ($hasUnassignedCommittee) {
             $rows[] = [
@@ -148,7 +148,7 @@ class LogisticsTimelineService
                 'icon' => '👥',
                 'badge_class' => 'bg-emerald-50 text-emerald-800 border-emerald-200',
                 'operator_type' => 'committee',
-                'lane_id' => null,
+                'section_id' => null,
             ];
         }
 
@@ -160,8 +160,8 @@ class LogisticsTimelineService
      */
     private function resolveActorKey(LogisticsOperation $operation): string
     {
-        if ($operation->lane_id !== null) {
-            return 'lane_'.$operation->lane_id;
+        if ($operation->section_id !== null) {
+            return 'section_'.$operation->section_id;
         }
 
         if ($operation->operator_type_enum === LogisticsOperatorType::EventCompany) {

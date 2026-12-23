@@ -6,7 +6,7 @@ readonly class TimetableOverviewDTO
 {
     /**
      * @param  array<int, mixed>  $criticalTasks
-     * @param  array<int, mixed>  $pendingLaneRequests
+     * @param  array<int, mixed>  $pendingSectionRequests
      */
     public function __construct(
         // 運行時間関連
@@ -24,7 +24,7 @@ readonly class TimetableOverviewDTO
         public array $criticalTasks,
 
         // 担当班編成・人員配置
-        public int $lanesCount,
+        public int $sectionsCount,
         public int $leadConfiguredCount,
         public int $memberStaffCount,
         public int $activeDispatchesCount,
@@ -40,8 +40,8 @@ readonly class TimetableOverviewDTO
         // 道路規制・現場要請
         public int $roadPeriodsCount,
         public int $festivalPeriodsCount,
-        public int $pendingLaneRequestsCount,
-        public array $pendingLaneRequests,
+        public int $pendingSectionRequestsCount,
+        public array $pendingSectionRequests,
         public bool $hasActiveRoadClosure,
 
         // ブース・設備マスター・図面・ござ市当日実績

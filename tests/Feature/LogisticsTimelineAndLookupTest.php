@@ -7,10 +7,10 @@ use App\Enums\LogisticsOperationStatus;
 use App\Enums\LogisticsOperatorType;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
 use App\Models\Location;
 use App\Models\LogisticsOperation;
 use App\Models\LogisticsOperationItem;
+use App\Models\Section;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -23,7 +23,7 @@ class LogisticsTimelineAndLookupTest extends TestCase
     {
         $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
         $edition = FestivalEdition::factory()->create(['year' => 2026]);
-        $lane = Lane::factory()->create(['name' => 'カラーコーン']);
+        $section = Section::factory()->create(['name' => 'カラーコーン']);
         $locFrom = Location::factory()->create(['name' => '番所地下倉庫']);
         $locTo = Location::factory()->create(['name' => '税務署前駐車場']);
 
@@ -38,7 +38,7 @@ class LogisticsTimelineAndLookupTest extends TestCase
             'from_location_id' => $locFrom->id,
             'to_location_id' => $locTo->id,
             'operator_type' => LogisticsOperatorType::Committee->value,
-            'lane_id' => $lane->id,
+            'section_id' => $section->id,
             'status' => LogisticsOperationStatus::InProgress->value,
         ]);
         LogisticsOperationItem::factory()->create([

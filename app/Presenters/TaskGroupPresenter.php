@@ -2,7 +2,7 @@
 
 namespace App\Presenters;
 
-use App\Enums\LaneType;
+use App\Enums\SectionType;
 use App\Models\TaskGroup;
 
 class TaskGroupPresenter
@@ -26,39 +26,39 @@ class TaskGroupPresenter
      */
     public function colorClasses(): array
     {
-        return LanePresenter::colorClassesFor((string) $this->taskGroup->color);
+        return SectionPresenter::colorClassesFor((string) $this->taskGroup->color);
     }
 
     /**
      * 割当済み担当班のラベルを取得（未割当時は '担当班未設定'）
      */
-    public function laneLabel(): string
+    public function sectionLabel(): string
     {
-        if (! $this->taskGroup->lane) {
+        if (! $this->taskGroup->section) {
             return '担当班未設定';
         }
 
-        return trim($this->taskGroup->lane->presenter()->iconLabel().' '.$this->taskGroup->lane->name);
+        return trim($this->taskGroup->section->presenter()->iconLabel().' '.$this->taskGroup->section->name);
     }
 
     /**
      * 割当済み担当班のアイコンを取得
      */
-    public function laneIconLabel(): string
+    public function sectionIconLabel(): string
     {
-        return $this->taskGroup->lane?->presenter()->iconLabel() ?? '⚠️';
+        return $this->taskGroup->section?->presenter()->iconLabel() ?? '⚠️';
     }
 
     /**
      * 担当班バッジのCSSクラスを取得
      */
-    public function laneBadgeClasses(): string
+    public function sectionBadgeClasses(): string
     {
-        if (! $this->taskGroup->lane) {
+        if (! $this->taskGroup->section) {
             return 'bg-amber-50 text-amber-800 border-amber-300 border-dashed';
         }
 
-        return $this->taskGroup->lane->presenter()->colorClasses()['badge'];
+        return $this->taskGroup->section->presenter()->colorClasses()['badge'];
     }
 
     /**
@@ -68,8 +68,8 @@ class TaskGroupPresenter
      */
     public function toModalPayload(?int $tasksCount = null, ?int $routineTasksCount = null): array
     {
-        $lane = $this->taskGroup->lane;
-        $laneType = $lane?->lane_type_enum;
+        $section = $this->taskGroup->section;
+        $sectionType = $section?->section_type_enum;
 
         $resolvedTasksCount = $tasksCount
             ?? (array_key_exists('tasks_count', $this->taskGroup->getAttributes())
@@ -93,17 +93,17 @@ class TaskGroupPresenter
             'description' => $this->taskGroup->description,
             'display_order' => (int) $this->taskGroup->display_order,
             'is_active' => (bool) $this->taskGroup->is_active,
-            'lane_id' => $this->taskGroup->lane_id !== null ? (int) $this->taskGroup->lane_id : null,
-            'lane_name' => $lane?->name ?? '',
-            'lane_icon' => $lane?->icon ?: '',
-            'lane_label' => $this->laneLabel(),
-            'lane_type' => $laneType?->value ?? '',
-            'is_time_slot_lane' => $laneType === LaneType::TimeSlot,
+            'section_id' => $this->taskGroup->section_id !== null ? (int) $this->taskGroup->section_id : null,
+            'section_name' => $section?->name ?? '',
+            'section_icon' => $section?->icon ?: '',
+            'section_label' => $this->sectionLabel(),
+            'section_type' => $sectionType?->value ?? '',
+            'is_time_slot_section' => $sectionType === SectionType::TimeSlot,
             'is_unassigned' => $this->taskGroup->isUnassigned(),
             'tasks_count' => $resolvedTasksCount,
             'routine_tasks_count' => $resolvedRoutineCount,
             'update_url' => route('task-groups.update', $this->taskGroup),
-            'assign_lane_url' => route('task-groups.assign-lane', $this->taskGroup),
+            'assign_section_url' => route('task-groups.assign-section', $this->taskGroup),
             'destroy_url' => route('task-groups.destroy', $this->taskGroup),
         ];
     }

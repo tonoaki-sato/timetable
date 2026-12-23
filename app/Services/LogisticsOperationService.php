@@ -11,9 +11,9 @@ use App\Models\LogisticsOperation;
 use App\Models\LogisticsOperationItem;
 use App\Repositories\Contracts\EquipmentRepositoryInterface;
 use App\Repositories\Contracts\FestivalEditionRepositoryInterface;
-use App\Repositories\Contracts\LaneRepositoryInterface;
 use App\Repositories\Contracts\LocationRepositoryInterface;
 use App\Repositories\Contracts\LogisticsOperationRepositoryInterface;
+use App\Repositories\Contracts\SectionRepositoryInterface;
 use App\Repositories\Contracts\StaffRepositoryInterface;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -27,7 +27,7 @@ class LogisticsOperationService
         protected FestivalEditionRepositoryInterface $editionRepository,
         protected EquipmentRepositoryInterface $equipmentRepository,
         protected LocationRepositoryInterface $locationRepository,
-        protected LaneRepositoryInterface $laneRepository,
+        protected SectionRepositoryInterface $sectionRepository,
         protected StaffRepositoryInterface $staffRepository,
         protected WorkspaceContextService $workspaceContextService,
     ) {}
@@ -82,7 +82,7 @@ class LogisticsOperationService
     /**
      * 搬入出ボード画面用の全データを構築
      *
-     * @param  array{phase?: ?string, lane_id?: ?int, operator_type?: ?string, witness_only?: bool, q?: ?string}  $filters
+     * @param  array{phase?: ?string, section_id?: ?int, operator_type?: ?string, witness_only?: bool, q?: ?string}  $filters
      * @return array<string, mixed>
      */
     public function getBoardViewData(FestivalEdition $edition, array $filters = []): array
@@ -90,7 +90,7 @@ class LogisticsOperationService
         $operations = $this->operationRepository->getForEdition($edition);
         $equipments = $this->equipmentRepository->getAllOrdered();
         $locations = $this->locationRepository->getActiveOrdered();
-        $lanes = $this->laneRepository->getActiveOrdered();
+        $sections = $this->sectionRepository->getActiveOrdered();
         $staffs = $this->staffRepository->getActiveStaffList();
 
         $phaseGroups = $this->groupOperationsByPhase($operations, $edition);
@@ -112,13 +112,13 @@ class LogisticsOperationService
             'equipments' => $equipments,
             'quickGroups' => $quickGroups,
             'locations' => $locations,
-            'lanes' => $lanes,
+            'sections' => $sections,
             'staffs' => $staffs,
             'sourceEditions' => $sourceEditions,
             'editionDates' => $this->resolveEditionDates($edition),
             'filters' => [
                 'phase' => $filters['phase'] ?? 'all',
-                'lane_id' => $filters['lane_id'] ?? null,
+                'section_id' => $filters['section_id'] ?? null,
                 'operator_type' => $filters['operator_type'] ?? 'all',
                 'witness_only' => (bool) ($filters['witness_only'] ?? false),
                 'q' => (string) ($filters['q'] ?? ''),
@@ -129,7 +129,7 @@ class LogisticsOperationService
     /**
      * PDF出力用の絞り込み済み作業一覧を取得
      *
-     * @param  array{phase?: ?string, lane_id?: ?int, operator_type?: ?string, witness_only?: bool}  $filters
+     * @param  array{phase?: ?string, section_id?: ?int, operator_type?: ?string, witness_only?: bool}  $filters
      * @return Collection<int, LogisticsOperation>
      */
     public function getFilteredOperationsForPrint(FestivalEdition $edition, array $filters = []): Collection
@@ -137,15 +137,15 @@ class LogisticsOperationService
         $operations = $this->operationRepository->getForEdition($edition);
 
         $phase = $filters['phase'] ?? null;
-        $laneId = isset($filters['lane_id']) && $filters['lane_id'] !== '' ? (int) $filters['lane_id'] : null;
+        $sectionId = isset($filters['section_id']) && $filters['section_id'] !== '' ? (int) $filters['section_id'] : null;
         $operatorType = $filters['operator_type'] ?? null;
         $witnessOnly = (bool) ($filters['witness_only'] ?? false);
 
-        return $operations->filter(function (LogisticsOperation $op) use ($phase, $laneId, $operatorType, $witnessOnly): bool {
+        return $operations->filter(function (LogisticsOperation $op) use ($phase, $sectionId, $operatorType, $witnessOnly): bool {
             if ($phase !== null && $phase !== '' && $phase !== 'all' && $op->day_phase !== $phase) {
                 return false;
             }
-            if ($laneId !== null && $laneId > 0 && (int) $op->lane_id !== $laneId) {
+            if ($sectionId !== null && $sectionId > 0 && (int) $op->section_id !== $sectionId) {
                 return false;
             }
             if ($operatorType !== null && $operatorType !== '' && $operatorType !== 'all' && $op->operator_type !== $operatorType) {
@@ -264,7 +264,7 @@ class LogisticsOperationService
                 'items.equipment',
                 'fromLocationModel',
                 'toLocationModel',
-                'lane',
+                'section',
                 'witnessStaff',
             ]);
         });
@@ -292,7 +292,7 @@ class LogisticsOperationService
                 'items.equipment',
                 'fromLocationModel',
                 'toLocationModel',
-                'lane',
+                'section',
                 'witnessStaff',
             ]) ?? $operation;
         });
@@ -309,7 +309,7 @@ class LogisticsOperationService
             'items.equipment',
             'fromLocationModel',
             'toLocationModel',
-            'lane',
+            'section',
             'witnessStaff',
         ]) ?? $operation;
     }
@@ -342,7 +342,7 @@ class LogisticsOperationService
             'items.equipment',
             'fromLocationModel',
             'toLocationModel',
-            'lane',
+            'section',
             'witnessStaff',
         ]) ?? $operation;
     }

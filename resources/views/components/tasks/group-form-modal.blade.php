@@ -1,5 +1,5 @@
 @props([
-    'activeLanes',
+    'activeSections',
     'colorOptions',
     'colorPaletteMap',
     'emojiPresets',
@@ -75,18 +75,18 @@
                     </div>
 
                     <div>
-                        <label for="group-form-lane-id" class="block font-bold text-slate-700 mb-1">
+                        <label for="group-form-section-id" class="block font-bold text-slate-700 mb-1">
                             担当班（任意・後から割当可）
                         </label>
-                        <select id="group-form-lane-id"
-                                name="lane_id"
+                        <select id="group-form-section-id"
+                                name="section_id"
                                 class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200">
                             <option value="">-- 未割当（後から設定） --</option>
-                            @foreach($activeLanes as $lane)
-                                <option value="{{ $lane->id }}"
-                                        data-lane-type="{{ $lane->lane_type_enum->value }}"
-                                        @selected($isGroupFormError && (int) old('lane_id') === $lane->id)>
-                                    {{ $lane->presenter()->iconLabel() }} {{ $lane->name }}（{{ $lane->presenter()->laneTypeShortLabel() }}）
+                            @foreach($activeSections as $section)
+                                <option value="{{ $section->id }}"
+                                        data-section-type="{{ $section->section_type_enum->value }}"
+                                        @selected($isGroupFormError && (int) old('section_id') === $section->id)>
+                                    {{ $section->presenter()->iconLabel() }} {{ $section->name }}（{{ $section->presenter()->sectionTypeShortLabel() }}）
                                 </option>
                             @endforeach
                         </select>

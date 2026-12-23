@@ -20,9 +20,9 @@ use Database\Seeders\EquipmentSeeder;
 use Database\Seeders\FestivalEditionSeeder;
 use Database\Seeders\Goza2026RosterSeeder;
 use Database\Seeders\GozaMasterSeeder;
-use Database\Seeders\LaneSeeder;
 use Database\Seeders\LocationSeeder;
 use Database\Seeders\LocationTypeSeeder;
+use Database\Seeders\SectionSeeder;
 use Database\Seeders\SiteBaseMapSeeder;
 use Database\Seeders\SiteMapPlacementSeeder;
 use Database\Seeders\StaffSeeder;
@@ -43,7 +43,7 @@ class SiteMapPlacementSeederTest extends TestCase
         $this->seed([
             UserSeeder::class,
             StaffSeeder::class,
-            LaneSeeder::class,
+            SectionSeeder::class,
             FestivalEditionSeeder::class,
             TimetableSeeder::class,
             LocationTypeSeeder::class,
@@ -163,7 +163,7 @@ class SiteMapPlacementSeederTest extends TestCase
         $this->seed([
             UserSeeder::class,
             StaffSeeder::class,
-            LaneSeeder::class,
+            SectionSeeder::class,
             FestivalEditionSeeder::class,
             TimetableSeeder::class,
             LocationTypeSeeder::class,

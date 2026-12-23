@@ -4,9 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
-use App\Models\LaneRequest;
 use App\Models\Schedule;
+use App\Models\Section;
+use App\Models\SectionRequest;
 use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
@@ -42,16 +42,16 @@ class HeaderNotificationAndGlobalSearchTest extends TestCase
     /**
      * ヘッダー通知ベルに未完了の班長現場要請件数バッジと一覧が表示され、完了済みは除外されること
      */
-    public function test_header_notification_bell_displays_pending_and_approved_lane_requests_only(): void
+    public function test_header_notification_bell_displays_pending_and_approved_section_requests_only(): void
     {
         $staff = Staff::factory()->create(['name' => '申請班長テスト']);
         $edition = FestivalEdition::factory()->create();
         Timetable::factory()->create(['festival_edition_id' => $edition->id, 'created_by' => $this->admin->id]);
-        $masterLane = Lane::factory()->create(['name' => '交通誘導A班']);
+        $masterSection = Section::factory()->create(['name' => '交通誘導A班']);
 
-        LaneRequest::create([
+        SectionRequest::create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $masterLane->id,
+            'section_id' => $masterSection->id,
             'target_date' => now()->toDateString(),
             'requested_by_staff_id' => $staff->id,
             'request_type' => 'equipment',
@@ -61,9 +61,9 @@ class HeaderNotificationAndGlobalSearchTest extends TestCase
             'status' => 'pending',
         ]);
 
-        LaneRequest::create([
+        SectionRequest::create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $masterLane->id,
+            'section_id' => $masterSection->id,
             'target_date' => now()->toDateString(),
             'requested_by_staff_id' => $staff->id,
             'request_type' => 'staffing',
@@ -72,9 +72,9 @@ class HeaderNotificationAndGlobalSearchTest extends TestCase
             'status' => 'approved',
         ]);
 
-        LaneRequest::create([
+        SectionRequest::create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $masterLane->id,
+            'section_id' => $masterSection->id,
             'target_date' => now()->toDateString(),
             'requested_by_staff_id' => $staff->id,
             'request_type' => 'equipment',
@@ -87,8 +87,8 @@ class HeaderNotificationAndGlobalSearchTest extends TestCase
         $response->assertStatus(200);
 
         $response->assertSee('id="header-notification-bell"', false);
-        $response->assertSee('未対応の現場要請 (<span data-lane-request-count="global">2</span>件)', false);
-        $response->assertSee('data-lane-request-action="approved"', false);
+        $response->assertSee('未対応の現場要請 (<span data-section-request-count="global">2</span>件)', false);
+        $response->assertSee('data-section-request-action="approved"', false);
         $response->assertSee('未対応メガホン');
         $response->assertSee('手配中テスト');
         $response->assertDontSee('完了済みカラーコーン');

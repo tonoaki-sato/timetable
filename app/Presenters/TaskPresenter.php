@@ -2,7 +2,7 @@
 
 namespace App\Presenters;
 
-use App\Enums\LaneType;
+use App\Enums\SectionType;
 use App\Models\Task;
 use Carbon\Carbon;
 
@@ -150,17 +150,17 @@ class TaskPresenter
     /**
      * 担当班名の表示用ラベル（未割当時は '担当班未設定'）を取得
      */
-    public function laneNameLabel(): string
+    public function sectionNameLabel(): string
     {
-        return $this->task->taskGroup?->lane?->name ?? '担当班未設定';
+        return $this->task->taskGroup?->section?->name ?? '担当班未設定';
     }
 
     /**
      * 担当班アイコンの表示用ラベル（未割当時は '⚠️'）を取得
      */
-    public function laneIconLabel(): string
+    public function sectionIconLabel(): string
     {
-        return $this->task->taskGroup?->lane?->presenter()->iconLabel() ?? '⚠️';
+        return $this->task->taskGroup?->section?->presenter()->iconLabel() ?? '⚠️';
     }
 
     /**
@@ -186,9 +186,9 @@ class TaskPresenter
     /**
      * 担当班バッジのCSSクラスを取得
      */
-    public function laneBadgeClass(): string
+    public function sectionBadgeClass(): string
     {
-        return $this->task->taskGroup?->presenter()->laneBadgeClasses()
+        return $this->task->taskGroup?->presenter()->sectionBadgeClasses()
             ?? 'bg-amber-50 text-amber-800 border-amber-300 border-dashed';
     }
 
@@ -200,22 +200,22 @@ class TaskPresenter
     public function toModalPayload(): array
     {
         $group = $this->task->taskGroup;
-        $lane = $group?->lane;
-        $laneType = $lane?->lane_type_enum;
+        $section = $group?->section;
+        $sectionType = $section?->section_type_enum;
 
         return [
             'id' => (int) $this->task->id,
             'task_group_id' => (int) $this->task->task_group_id,
             'group_name' => $group?->name ?? '',
             'group_icon' => $group?->presenter()->iconLabel() ?? '📂',
-            'lane_id' => $lane?->id !== null ? (int) $lane->id : null,
-            'lane_name' => $lane?->name ?? '担当班未設定',
-            'lane_icon' => $lane?->icon ?: ($lane ? '📋' : '⚠️'),
-            'lane_type' => $laneType?->value ?? '',
-            'lane_type_label' => $laneType?->label() ?? '未割当',
-            'lane_type_short_label' => $laneType?->shortLabel() ?? '未割当',
-            'is_time_slot' => $laneType === LaneType::TimeSlot,
-            'is_lane_unassigned' => $lane === null,
+            'section_id' => $section?->id !== null ? (int) $section->id : null,
+            'section_name' => $section?->name ?? '担当班未設定',
+            'section_icon' => $section?->icon ?: ($section ? '📋' : '⚠️'),
+            'section_type' => $sectionType?->value ?? '',
+            'section_type_label' => $sectionType?->label() ?? '未割当',
+            'section_type_short_label' => $sectionType?->shortLabel() ?? '未割当',
+            'is_time_slot' => $sectionType === SectionType::TimeSlot,
+            'is_section_unassigned' => $section === null,
             'task_type' => $this->task->task_type_enum->value,
             'task_type_label' => $this->taskTypeLabel(),
             'task_type_short_label' => $this->taskTypeShortLabel(),

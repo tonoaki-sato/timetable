@@ -4,7 +4,7 @@ namespace App\Repositories\Eloquent;
 
 use App\DTOs\Task\TaskFilterDTO;
 use App\Enums\TaskType;
-use App\Models\Lane;
+use App\Models\Section;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Repositories\Contracts\TaskRepositoryInterface;
@@ -19,17 +19,17 @@ class TaskRepository implements TaskRepositoryInterface
     #[Override]
     public function findById(int $id): ?Task
     {
-        return Task::with(['taskGroup.lane'])->find($id);
+        return Task::with(['taskGroup.section'])->find($id);
     }
 
     #[Override]
     public function getFiltered(TaskFilterDTO $filter): Collection
     {
-        if ($filter->isNoLanesSelected()) {
+        if ($filter->isNoSectionsSelected()) {
             return new Collection;
         }
 
-        $query = Task::query()->with(['taskGroup.lane']);
+        $query = Task::query()->with(['taskGroup.section']);
 
         if ($filter->dateFrom !== null && $filter->dateTo !== null) {
             $query->overlappingRange($filter->dateFrom->copy()->startOfDay(), $filter->dateTo->copy()->addDay()->startOfDay());
@@ -43,20 +43,20 @@ class TaskRepository implements TaskRepositoryInterface
             $query->where('task_group_id', $filter->taskGroupId);
         }
 
-        if (! $filter->isAllLanesSelected()) {
-            $laneIds = $filter->selectedLaneIds();
-            $includeUnassigned = $filter->includesUnassignedLane();
+        if (! $filter->isAllSectionsSelected()) {
+            $sectionIds = $filter->selectedSectionIds();
+            $includeUnassigned = $filter->includesUnassignedSection();
 
-            $query->whereHas('taskGroup', function (Builder $gq) use ($laneIds, $includeUnassigned): void {
-                $gq->where(function (Builder $inner) use ($laneIds, $includeUnassigned): void {
-                    if ($laneIds !== []) {
-                        $inner->whereIn('lane_id', $laneIds);
+            $query->whereHas('taskGroup', function (Builder $gq) use ($sectionIds, $includeUnassigned): void {
+                $gq->where(function (Builder $inner) use ($sectionIds, $includeUnassigned): void {
+                    if ($sectionIds !== []) {
+                        $inner->whereIn('section_id', $sectionIds);
                     }
                     if ($includeUnassigned) {
-                        if ($laneIds !== []) {
-                            $inner->orWhereNull('lane_id');
+                        if ($sectionIds !== []) {
+                            $inner->orWhereNull('section_id');
                         } else {
-                            $inner->whereNull('lane_id');
+                            $inner->whereNull('section_id');
                         }
                     }
                 });
@@ -71,7 +71,7 @@ class TaskRepository implements TaskRepositoryInterface
                     ->orWhere('location', 'like', "%{$kw}%")
                     ->orWhereHas('taskGroup', function (Builder $gq) use ($kw): void {
                         $gq->where('name', 'like', "%{$kw}%")
-                            ->orWhereHas('lane', function (Builder $lq) use ($kw): void {
+                            ->orWhereHas('section', function (Builder $lq) use ($kw): void {
                                 $lq->where('name', 'like', "%{$kw}%");
                             });
                     });
@@ -82,28 +82,28 @@ class TaskRepository implements TaskRepositoryInterface
     }
 
     #[Override]
-    public function getOverlappingDate(Carbon|string $date, ?array $laneIds = null): Collection
+    public function getOverlappingDate(Carbon|string $date, ?array $sectionIds = null): Collection
     {
         $query = Task::query()
-            ->with(['taskGroup.lane'])
+            ->with(['taskGroup.section'])
             ->overlappingDate($date);
 
-        if ($laneIds !== null) {
-            $query->forLaneIds($laneIds);
+        if ($sectionIds !== null) {
+            $query->forSectionIds($sectionIds);
         }
 
         return $query->orderedBySchedule()->get();
     }
 
     #[Override]
-    public function getOverlappingDateRange(Carbon $from, Carbon $to, ?array $laneIds = null): Collection
+    public function getOverlappingDateRange(Carbon $from, Carbon $to, ?array $sectionIds = null): Collection
     {
         $query = Task::query()
-            ->with(['taskGroup.lane'])
+            ->with(['taskGroup.section'])
             ->overlappingRange($from, $to);
 
-        if ($laneIds !== null) {
-            $query->forLaneIds($laneIds);
+        if ($sectionIds !== null) {
+            $query->forSectionIds($sectionIds);
         }
 
         return $query->orderedBySchedule()->get();
@@ -113,7 +113,7 @@ class TaskRepository implements TaskRepositoryInterface
     public function getOngoingAt(Carbon $now): Collection
     {
         return Task::query()
-            ->with(['taskGroup.lane'])
+            ->with(['taskGroup.section'])
             ->where(function (Builder $q) use ($now): void {
                 $q->where(function (Builder $normal) use ($now): void {
                     $normal->where('start_at', '<=', $now)
@@ -131,7 +131,7 @@ class TaskRepository implements TaskRepositoryInterface
     public function getUpcomingAfter(Carbon $now, Carbon $until, int $limit = 0): Collection
     {
         $query = Task::query()
-            ->with(['taskGroup.lane'])
+            ->with(['taskGroup.section'])
             ->where('start_at', '>', $now)
             ->where('start_at', '<=', $until)
             ->orderedBySchedule();
@@ -150,7 +150,7 @@ class TaskRepository implements TaskRepositoryInterface
         $end = $to->copy()->addDay()->startOfDay();
 
         $tasks = Task::query()
-            ->with('taskGroup:id,lane_id')
+            ->with('taskGroup:id,section_id')
             ->overlappingRange($start, $end)
             ->get(['id', 'task_group_id', 'start_at', 'end_at']);
 
@@ -183,7 +183,7 @@ class TaskRepository implements TaskRepositoryInterface
                 $dStr = $iter->toDateString();
                 if (isset($result[$dStr])) {
                     $result[$dStr]['count']++;
-                    if ($task->taskGroup?->lane_id === null) {
+                    if ($task->taskGroup?->section_id === null) {
                         $result[$dStr]['unassigned_count']++;
                         $result[$dStr]['unassigned_group_ids'][(int) $task->task_group_id] = (int) $task->task_group_id;
                     }
@@ -208,9 +208,9 @@ class TaskRepository implements TaskRepositoryInterface
     #[Override]
     public function migrateGroupTasks(TaskGroup $source, TaskGroup $target): int
     {
-        $target->loadMissing('lane');
+        $target->loadMissing('section');
         $payload = ['task_group_id' => $target->id];
-        if ($target->isTimeSlotLane()) {
+        if ($target->isTimeSlotSection()) {
             $payload['task_type'] = TaskType::Spot->value;
         }
 
@@ -232,10 +232,10 @@ class TaskRepository implements TaskRepositoryInterface
     }
 
     #[Override]
-    public function normalizeRoutineToSpotForLaneMaster(Lane $lane): int
+    public function normalizeRoutineToSpotForSectionMaster(Section $section): int
     {
         return Task::query()
-            ->whereIn('task_group_id', $lane->taskGroups()->select('id'))
+            ->whereIn('task_group_id', $section->taskGroups()->select('id'))
             ->where('task_type', TaskType::Routine->value)
             ->update(['task_type' => TaskType::Spot->value]);
     }
@@ -275,7 +275,7 @@ class TaskRepository implements TaskRepositoryInterface
     #[Override]
     public function searchQuick(string $keyword, int $limit = 5): Collection
     {
-        return Task::with(['taskGroup.lane'])
+        return Task::with(['taskGroup.section'])
             ->where(function (Builder $q) use ($keyword): void {
                 $q->where('title', 'like', "%{$keyword}%")
                     ->orWhere('content', 'like', "%{$keyword}%")

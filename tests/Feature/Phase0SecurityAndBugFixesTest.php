@@ -11,15 +11,15 @@ use App\Enums\LocationDailyAvailabilityStatus;
 use App\Enums\SiteMapShape;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
-use App\Models\LaneRequest;
 use App\Models\Location;
 use App\Models\LocationSchedule;
 use App\Models\LogisticsOperation;
 use App\Models\LogisticsOperationItem;
 use App\Models\OrganizationUnit;
+use App\Models\Section;
+use App\Models\SectionRequest;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
@@ -151,7 +151,7 @@ class Phase0SecurityAndBugFixesTest extends TestCase
             ->assertNotFound();
     }
 
-    public function test_viewer_cannot_mutate_vendors_masters_site_maps_or_lane_requests_while_operator_can(): void
+    public function test_viewer_cannot_mutate_vendors_masters_site_maps_or_section_requests_while_operator_can(): void
     {
         $viewer = User::factory()->create(['role' => 'viewer', 'is_active' => true]);
         $operator = User::factory()->create(['role' => 'operator', 'is_active' => true]);
@@ -205,12 +205,12 @@ class Phase0SecurityAndBugFixesTest extends TestCase
             'width' => 13.86,
             'height' => 13.86,
         ]);
-        $masterLane = Lane::factory()->create();
-        EditionLane::factory()->create(['festival_edition_id' => $edition->id, 'lane_id' => $masterLane->id]);
+        $masterSection = Section::factory()->create();
+        EditionSection::factory()->create(['festival_edition_id' => $edition->id, 'section_id' => $masterSection->id]);
         $staff = Staff::factory()->create();
-        $laneRequest = LaneRequest::create([
+        $sectionRequest = SectionRequest::create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $masterLane->id,
+            'section_id' => $masterSection->id,
             'target_date' => $timetable->target_date->toDateString(),
             'requested_by_staff_id' => $staff->id,
             'request_type' => 'staffing',
@@ -262,7 +262,7 @@ class Phase0SecurityAndBugFixesTest extends TestCase
         $this->putJson(route('areas.update', $area), ['name' => '不正エリア'])->assertStatus(403);
         $this->deleteJson(route('areas.destroy', $area))->assertStatus(403);
         $this->postJson(route('areas.reorder'), ['area_ids' => [$area->id]])->assertStatus(403);
-        $this->patchJson(route('lane-requests.update-status', $laneRequest), [
+        $this->patchJson(route('section-requests.update-status', $sectionRequest), [
             'status' => 'approved',
         ])->assertStatus(403);
 
@@ -279,7 +279,7 @@ class Phase0SecurityAndBugFixesTest extends TestCase
             'height_meters' => 168.00,
             'svg_path' => 'maps/shopping_street_base_map_260813.svg',
         ])->assertOk();
-        $this->patchJson(route('lane-requests.update-status', $laneRequest), [
+        $this->patchJson(route('section-requests.update-status', $sectionRequest), [
             'status' => 'approved',
         ])->assertOk();
     }

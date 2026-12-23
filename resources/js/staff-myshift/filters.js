@@ -33,17 +33,17 @@ export function applyMainTab(state, tab) {
 }
 
 export function applyTimelineFilters(state) {
-    const filterButtons = document.querySelectorAll('.myshiftLaneFilterBtn');
+    const filterButtons = document.querySelectorAll('.myshiftSectionFilterBtn');
     if (filterButtons.length > 0) {
-        const hasActiveLane = Array.from(filterButtons).some(
-            (btn) => btn.dataset.laneFilter === state.activeLaneFilter
+        const hasActiveSection = Array.from(filterButtons).some(
+            (btn) => btn.dataset.sectionFilter === state.activeSectionFilter
         );
-        if (!hasActiveLane) {
-            state.activeLaneFilter = 'all';
+        if (!hasActiveSection) {
+            state.activeSectionFilter = 'all';
         }
 
         filterButtons.forEach((btn) => {
-            const isSelected = btn.dataset.laneFilter === state.activeLaneFilter;
+            const isSelected = btn.dataset.sectionFilter === state.activeSectionFilter;
             btn.classList.toggle('bg-indigo-600', isSelected);
             btn.classList.toggle('text-white', isSelected);
             btn.classList.toggle('border-indigo-400', isSelected);
@@ -57,8 +57,8 @@ export function applyTimelineFilters(state) {
     let visibleCount = 0;
 
     cards.forEach((card) => {
-        const cardLaneId = card.dataset.laneId || 'none';
-        const visible = state.activeLaneFilter === 'all' || cardLaneId === state.activeLaneFilter;
+        const cardSectionId = card.dataset.sectionId || 'none';
+        const visible = state.activeSectionFilter === 'all' || cardSectionId === state.activeSectionFilter;
 
         card.classList.toggle('hidden', !visible);
         if (visible) {
@@ -77,23 +77,23 @@ export function applyTimelineFilters(state) {
     }
 }
 
-export function applyLeaderLaneTab(state, laneId) {
-    const tabs = document.querySelectorAll('.leaderLaneTabBtn');
-    const panels = document.querySelectorAll('[data-leader-lane-panel]');
+export function applyLeaderSectionTab(state, sectionId) {
+    const tabs = document.querySelectorAll('.leaderSectionTabBtn');
+    const panels = document.querySelectorAll('[data-leader-section-panel]');
     if (panels.length === 0) {
         return;
     }
 
-    const validIds = Array.from(panels).map((p) => p.dataset.leaderLanePanel);
-    const resolvedId = laneId && validIds.includes(laneId) ? laneId : validIds[0];
-    state.activeLeaderLaneId = resolvedId;
+    const validIds = Array.from(panels).map((p) => p.dataset.leaderSectionPanel);
+    const resolvedId = sectionId && validIds.includes(sectionId) ? sectionId : validIds[0];
+    state.activeLeaderSectionId = resolvedId;
 
     panels.forEach((panel) => {
-        panel.classList.toggle('hidden', panel.dataset.leaderLanePanel !== resolvedId);
+        panel.classList.toggle('hidden', panel.dataset.leaderSectionPanel !== resolvedId);
     });
 
     tabs.forEach((tab) => {
-        const isSelected = tab.dataset.leaderLaneTab === resolvedId;
+        const isSelected = tab.dataset.leaderSectionTab === resolvedId;
         tab.setAttribute('aria-selected', isSelected ? 'true' : 'false');
         tab.classList.toggle('bg-amber-500', isSelected);
         tab.classList.toggle('text-slate-950', isSelected);
@@ -105,18 +105,18 @@ export function applyLeaderLaneTab(state, laneId) {
     });
 }
 
-export function applyLeaderReqTab(state, laneId, reqType) {
+export function applyLeaderReqTab(state, sectionId, reqType) {
     const resolvedType = reqType === 'equipment' ? 'equipment' : 'staffing';
-    state.activeLeaderReqTabs.set(laneId, resolvedType);
+    state.activeLeaderReqTabs.set(sectionId, resolvedType);
 
     document
-        .querySelectorAll(`[data-leader-req-panel][data-lane-id="${laneId}"]`)
+        .querySelectorAll(`[data-leader-req-panel][data-section-id="${sectionId}"]`)
         .forEach((panel) => {
             panel.classList.toggle('hidden', panel.dataset.leaderReqPanel !== resolvedType);
         });
 
     document
-        .querySelectorAll(`.leaderReqTabBtn[data-lane-id="${laneId}"]`)
+        .querySelectorAll(`.leaderReqTabBtn[data-section-id="${sectionId}"]`)
         .forEach((btn) => {
             const isSelected = btn.dataset.leaderReqTab === resolvedType;
             const isEquip = btn.dataset.leaderReqTab === 'equipment';

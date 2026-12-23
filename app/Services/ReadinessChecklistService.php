@@ -6,7 +6,7 @@ use App\DTOs\ReadinessItemDTO;
 use App\DTOs\WorkspaceContextDTO;
 use App\Enums\SiteMapType;
 use App\Models\BoothFacilityMaster;
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use App\Models\FestivalEdition;
 use App\Models\SiteMap;
 use App\Models\Timetable;
@@ -39,7 +39,7 @@ class ReadinessChecklistService
         $preferredTimetable = $context->timetable ?? $editionTimetables->first();
 
         $items = [
-            $this->evaluateLanes($editionTimetables, $edition, $preferredTimetable),
+            $this->evaluateSections($editionTimetables, $edition, $preferredTimetable),
             $this->evaluateTasks($editionTimetables, $edition, $preferredTimetable),
             $this->evaluateGozaApplications($edition),
             $this->evaluateLayouts($edition),
@@ -59,11 +59,11 @@ class ReadinessChecklistService
     /**
      * @param  Collection<int, Timetable>  $timetables
      */
-    protected function evaluateLanes(Collection $timetables, ?FestivalEdition $edition, ?Timetable $preferredTimetable): ReadinessItemDTO
+    protected function evaluateSections(Collection $timetables, ?FestivalEdition $edition, ?Timetable $preferredTimetable): ReadinessItemDTO
     {
         if ($edition === null) {
             return new ReadinessItemDTO(
-                key: 'lanes',
+                key: 'sections',
                 category: '運行編成',
                 icon: '🏷️',
                 title: '担当班体制・班長任命',
@@ -75,17 +75,17 @@ class ReadinessChecklistService
             );
         }
 
-        $lanes = EditionLane::query()
+        $sections = EditionSection::query()
             ->where('festival_edition_id', $edition->id)
-            ->with('lane:id,lane_type')
-            ->get(['id', 'festival_edition_id', 'lane_id', 'lead_staff_id']);
+            ->with('section:id,section_type')
+            ->get(['id', 'festival_edition_id', 'section_id', 'lead_staff_id']);
 
-        $laneCount = $lanes->count();
-        $actionUrl = route('edition-lanes.index', ['festival_edition_id' => $edition->id]);
+        $sectionCount = $sections->count();
+        $actionUrl = route('edition-sections.index', ['festival_edition_id' => $edition->id]);
 
-        if ($laneCount === 0) {
+        if ($sectionCount === 0) {
             return new ReadinessItemDTO(
-                key: 'lanes',
+                key: 'sections',
                 category: '運行編成',
                 icon: '🏷️',
                 title: '担当班体制・班長任命',
@@ -97,13 +97,13 @@ class ReadinessChecklistService
             );
         }
 
-        $requiredLeadLanes = $lanes->filter(fn (EditionLane $el): bool => $el->lane_type_enum->requiresLeadForReadiness());
-        $totalRequiredLeadCount = $requiredLeadLanes->count();
-        $totalMissingLeadCount = $requiredLeadLanes->whereNull('lead_staff_id')->count();
+        $requiredLeadSections = $sections->filter(fn (EditionSection $el): bool => $el->section_type_enum->requiresLeadForReadiness());
+        $totalRequiredLeadCount = $requiredLeadSections->count();
+        $totalMissingLeadCount = $requiredLeadSections->whereNull('lead_staff_id')->count();
 
         if ($totalMissingLeadCount > 0) {
             return new ReadinessItemDTO(
-                key: 'lanes',
+                key: 'sections',
                 category: '運行編成',
                 icon: '🏷️',
                 title: '担当班体制・班長任命',
@@ -116,12 +116,12 @@ class ReadinessChecklistService
         }
 
         return new ReadinessItemDTO(
-            key: 'lanes',
+            key: 'sections',
             category: '運行編成',
             icon: '🏷️',
             title: '担当班体制・班長任命',
             status: 'ok',
-            summary: "全{$laneCount}班・班長指名が完了しています。",
+            summary: "全{$sectionCount}班・班長指名が完了しています。",
             actionLabel: '体制を見る',
             actionUrl: $actionUrl,
             issueCount: 0,
@@ -212,7 +212,7 @@ class ReadinessChecklistService
                 status: 'warning',
                 summary: "全{$totalTasksCount}件のタスクが登録済みですが、{$unassignedGroupsCount}件のタスクグループで担当班が未割当です。",
                 actionLabel: '担当班を割当',
-                actionUrl: route('tasks.index', ['date' => $firstUnassignedDate, 'lanes' => 'unassigned']),
+                actionUrl: route('tasks.index', ['date' => $firstUnassignedDate, 'sections' => 'unassigned']),
                 issueCount: $unassignedGroupsCount,
             );
         }

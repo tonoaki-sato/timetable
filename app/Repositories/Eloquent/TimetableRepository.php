@@ -155,7 +155,7 @@ class TimetableRepository implements TimetableRepositoryInterface
 
             $cache = app(NavigationCache::class);
             $cache->forgetTimetables();
-            $cache->forgetPendingLaneRequests();
+            $cache->forgetPendingSectionRequests();
 
             return $deleted;
         });

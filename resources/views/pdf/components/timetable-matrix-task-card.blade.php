@@ -1,8 +1,8 @@
 <div class="task-card">
-    @if(!empty($showLaneBadge) && $task->taskGroup?->lane)
-        <div class="task-source-lane-badge">【{{ $task->taskGroup->lane->name }}】</div>
-    @elseif($task->taskGroup && $task->taskGroup->lane && $task->taskGroup->name !== $task->taskGroup->lane->name)
-        <div class="task-source-lane-badge">［{{ $task->taskGroup->name }}］</div>
+    @if(!empty($showSectionBadge) && $task->taskGroup?->section)
+        <div class="task-source-section-badge">【{{ $task->taskGroup->section->name }}】</div>
+    @elseif($task->taskGroup && $task->taskGroup->section && $task->taskGroup->name !== $task->taskGroup->section->name)
+        <div class="task-source-section-badge">［{{ $task->taskGroup->name }}］</div>
     @endif
 
     @if($isParallel)

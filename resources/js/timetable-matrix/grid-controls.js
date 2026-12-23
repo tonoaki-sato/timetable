@@ -115,17 +115,17 @@ function initGridScroll() {
 }
 
 function updateVisibleCount() {
-    const total = document.querySelectorAll('.lane-chip').length;
-    const hidden = document.querySelectorAll('.lane-chip.opacity-40').length;
+    const total = document.querySelectorAll('.section-chip').length;
+    const hidden = document.querySelectorAll('.section-chip.opacity-40').length;
     const visible = total - hidden;
-    const indicator = document.getElementById('lane-count-indicator');
+    const indicator = document.getElementById('section-count-indicator');
     if (indicator) {
         indicator.textContent = `全 ${total} グループ中 ${visible} グループ表示中`;
     }
 }
 
-function setAllLanesVisibility(visible) {
-    const chips = document.querySelectorAll('.lane-chip');
+function setAllSectionsVisibility(visible) {
+    const chips = document.querySelectorAll('.section-chip');
     chips.forEach((chip) => {
         const groupKey = chip.getAttribute('data-group-key');
         if (!groupKey) return;
@@ -148,7 +148,7 @@ function setAllLanesVisibility(visible) {
     updateVisibleCount();
 }
 
-function toggleLaneColumn(groupKey, chip) {
+function toggleSectionColumn(groupKey, chip) {
     const elements = document.querySelectorAll(`#timetable-grid-container [data-group-key="${groupKey}"]`);
     if (!chip || elements.length === 0) return;
 
@@ -171,31 +171,31 @@ function toggleLaneColumn(groupKey, chip) {
     updateVisibleCount();
 }
 
-function initLaneFilters() {
-    const filterContainer = document.getElementById('lane-filter-chips');
+function initSectionFilters() {
+    const filterContainer = document.getElementById('section-filter-chips');
     if (!filterContainer) return;
 
     // チップクリック時のトグル
     filterContainer.addEventListener('click', (e) => {
-        const chip = e.target.closest('.lane-chip');
+        const chip = e.target.closest('.section-chip');
         if (!chip) return;
         const groupKey = chip.getAttribute('data-group-key');
         if (groupKey) {
-            toggleLaneColumn(groupKey, chip);
+            toggleSectionColumn(groupKey, chip);
         }
     });
 
     // 全選択・全解除ボタン
     document.addEventListener('click', (e) => {
-        const selectAllBtn = e.target.closest('[data-action="select-all-lanes"]');
+        const selectAllBtn = e.target.closest('[data-action="select-all-sections"]');
         if (selectAllBtn) {
-            setAllLanesVisibility(true);
+            setAllSectionsVisibility(true);
             return;
         }
 
-        const deselectAllBtn = e.target.closest('[data-action="deselect-all-lanes"]');
+        const deselectAllBtn = e.target.closest('[data-action="deselect-all-sections"]');
         if (deselectAllBtn) {
-            setAllLanesVisibility(false);
+            setAllSectionsVisibility(false);
             return;
         }
     });
@@ -212,30 +212,30 @@ function initMatrixPdfDownload() {
         const timetableId = btn.getAttribute('data-timetable-id');
         if (!timetableId) return;
 
-        // 現在表示中（.opacity-40 を持たない）のチップから対象lane_idsを収集
-        const visibleChips = Array.from(document.querySelectorAll('.lane-chip:not(.opacity-40)'));
+        // 現在表示中（.opacity-40 を持たない）のチップから対象section_idsを収集
+        const visibleChips = Array.from(document.querySelectorAll('.section-chip:not(.opacity-40)'));
         if (visibleChips.length === 0) {
             showToast('印刷対象の担当班を1つ以上選択してください。', 'warning');
             return;
         }
 
-        const laneIdSet = new Set();
+        const sectionIdSet = new Set();
         visibleChips.forEach((chip) => {
-            const raw = chip.getAttribute('data-lane-ids') || '';
+            const raw = chip.getAttribute('data-section-ids') || '';
             raw.split(',').forEach((id) => {
                 const trimmed = id.trim();
                 if (trimmed !== '') {
-                    laneIdSet.add(trimmed);
+                    sectionIdSet.add(trimmed);
                 }
             });
         });
 
-        const laneIds = Array.from(laneIdSet).join(',');
+        const sectionIds = Array.from(sectionIdSet).join(',');
         const gridContainer = document.getElementById('timetable-grid-container');
         const timeSlotMode = gridContainer?.dataset.timeSlotMode || 'grouped';
-        const showAllLanes = gridContainer?.dataset.showAllLanes || '0';
+        const showAllSections = gridContainer?.dataset.showAllSections || '0';
 
-        const targetUrl = `/timetables/${timetableId}/print-matrix?time_slot_mode=${encodeURIComponent(timeSlotMode)}&show_all_lanes=${encodeURIComponent(showAllLanes)}&lane_ids=${encodeURIComponent(laneIds)}`;
+        const targetUrl = `/timetables/${timetableId}/print-matrix?time_slot_mode=${encodeURIComponent(timeSlotMode)}&show_all_sections=${encodeURIComponent(showAllSections)}&section_ids=${encodeURIComponent(sectionIds)}`;
         window.location.href = targetUrl;
     });
 }
@@ -245,7 +245,7 @@ function initMatrixPdfDownload() {
  */
 export function initMatrixGridControls() {
     initGridScroll();
-    initLaneFilters();
+    initSectionFilters();
     initLiveClock();
     initCurrentTimeIndicator();
     initMatrixPdfDownload();

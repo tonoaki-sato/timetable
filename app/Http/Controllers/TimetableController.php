@@ -8,7 +8,7 @@ use App\Http\Requests\StoreTimetableRequest;
 use App\Http\Requests\UpdateTimetableRequest;
 use App\Models\Timetable;
 use App\Repositories\Contracts\FestivalEditionRepositoryInterface;
-use App\Services\EditionLaneService;
+use App\Services\EditionSectionService;
 use App\Services\TimetableOverviewService;
 use App\Services\TimetableService;
 use App\Services\WorkspaceContextService;
@@ -24,7 +24,7 @@ class TimetableController extends Controller
         protected CloneTimetableAction $cloneTimetableAction,
         protected FestivalEditionRepositoryInterface $editionRepository,
         protected WorkspaceContextService $workspaceContextService,
-        protected EditionLaneService $editionLaneService,
+        protected EditionSectionService $editionSectionService,
     ) {}
 
     /**
@@ -87,14 +87,14 @@ class TimetableController extends Controller
 
         $detailedTimetable = $this->timetableService->getTimetableDetails($timetable->id) ?? $timetable;
         $overview = $this->timetableOverviewService->getOverview($detailedTimetable);
-        $editionLanes = $detailedTimetable->festivalEdition !== null
-            ? $this->editionLaneService->getEditionLanesForEdition($detailedTimetable->festivalEdition)
+        $editionSections = $detailedTimetable->festivalEdition !== null
+            ? $this->editionSectionService->getEditionSectionsForEdition($detailedTimetable->festivalEdition)
             : collect();
 
         return view('timetables.show', [
             'timetable' => $detailedTimetable,
             'overview' => $overview,
-            'editionLanes' => $editionLanes,
+            'editionSections' => $editionSections,
             'editions' => $this->editionRepository->getAllWithCounts(),
             'defaultEditionId' => $this->workspaceContextService->getSelectedEdition($request)?->id,
         ]);

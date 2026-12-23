@@ -17,7 +17,7 @@ class EditionTaskGroupStaffRepository implements EditionTaskGroupStaffRepository
         $query = EditionTaskGroupStaff::query()
             ->where('festival_edition_id', $edition->id)
             ->with([
-                'taskGroup.lane',
+                'taskGroup.section',
                 'staff',
             ]);
 
@@ -39,7 +39,7 @@ class EditionTaskGroupStaffRepository implements EditionTaskGroupStaffRepository
             ->where('festival_edition_id', $editionId)
             ->where('staff_id', $staffId)
             ->with([
-                'taskGroup.lane',
+                'taskGroup.section',
             ]);
 
         if ($targetDate !== null) {

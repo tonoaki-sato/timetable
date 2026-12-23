@@ -20,7 +20,7 @@ class LogisticsOperationRepository implements LogisticsOperationRepositoryInterf
                 'items.equipment',
                 'fromLocationModel.schedules',
                 'toLocationModel.schedules',
-                'lane',
+                'section',
                 'witnessStaff',
             ])
             ->ordered()
@@ -33,7 +33,7 @@ class LogisticsOperationRepository implements LogisticsOperationRepositoryInterf
         return LogisticsOperation::query()
             ->where('festival_edition_id', $editionId)
             ->whereDate('target_date', $targetDate)
-            ->with(['items.equipment', 'lane'])
+            ->with(['items.equipment', 'section'])
             ->ordered()
             ->get();
     }

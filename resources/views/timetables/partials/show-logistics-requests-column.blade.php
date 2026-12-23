@@ -69,19 +69,19 @@
                 <span>👑</span>
                 <span>当計画の現場要請（人員・機材申請）</span>
             </h3>
-            <span class="text-[9px] font-bold px-1.5 py-0.2 rounded {{ $overview->pendingLaneRequestsCount > 0 ? 'bg-red-100 text-red-700 font-mono' : 'bg-emerald-50 text-emerald-700' }}">
-                未対応 <span data-lane-request-count="timetable">{{ $overview->pendingLaneRequestsCount }}</span>件
+            <span class="text-[9px] font-bold px-1.5 py-0.2 rounded {{ $overview->pendingSectionRequestsCount > 0 ? 'bg-red-100 text-red-700 font-mono' : 'bg-emerald-50 text-emerald-700' }}">
+                未対応 <span data-section-request-count="timetable">{{ $overview->pendingSectionRequestsCount }}</span>件
             </span>
         </div>
 
-        <div data-lane-request-list class="{{ !empty($overview->pendingLaneRequests) ? '' : 'hidden ' }}space-y-1.5 max-h-36 overflow-y-auto pr-0.5 text-xs">
-            @foreach($overview->pendingLaneRequests as $req)
-            <div data-lane-request-card="{{ $req->id }}" class="p-2 bg-slate-50 rounded-lg border border-slate-200 space-y-1">
+        <div data-section-request-list class="{{ !empty($overview->pendingSectionRequests) ? '' : 'hidden ' }}space-y-1.5 max-h-36 overflow-y-auto pr-0.5 text-xs">
+            @foreach($overview->pendingSectionRequests as $req)
+            <div data-section-request-card="{{ $req->id }}" class="p-2 bg-slate-50 rounded-lg border border-slate-200 space-y-1">
                 <div class="flex items-center justify-between gap-1">
                     <span class="font-bold text-slate-900 text-[11px] truncate">
-                        [{{ $req->lane?->name ?? '班' }}] {{ $req->presenter()->typeLabel() }}
+                        [{{ $req->section?->name ?? '班' }}] {{ $req->presenter()->typeLabel() }}
                     </span>
-                    <span data-lane-request-status-badge
+                    <span data-section-request-status-badge
                         data-approved-classes="text-[9px] px-1 py-0.2 rounded font-bold shrink-0 bg-sky-100 text-sky-800"
                         class="text-[9px] px-1 py-0.2 rounded font-bold shrink-0 {{ $req->status === 'pending' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800' }}">
                         {{ $req->presenter()->statusLabel() }}
@@ -105,15 +105,15 @@
                     <div class="flex items-center gap-1">
                         @if($req->status === 'pending')
                         <button type="button"
-                            data-lane-request-action="approved"
-                            data-update-url="{{ route('lane-requests.update-status', $req) }}"
+                            data-section-request-action="approved"
+                            data-update-url="{{ route('section-requests.update-status', $req) }}"
                             class="px-1.5 py-0.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-[9px] font-bold cursor-pointer">
                             手配
                         </button>
                         @endif
                         <button type="button"
-                            data-lane-request-action="resolved"
-                            data-update-url="{{ route('lane-requests.update-status', $req) }}"
+                            data-section-request-action="resolved"
+                            data-update-url="{{ route('section-requests.update-status', $req) }}"
                             class="px-1.5 py-0.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[9px] font-bold cursor-pointer">
                             完了
                         </button>
@@ -123,7 +123,7 @@
             </div>
             @endforeach
         </div>
-        <p data-lane-request-empty class="{{ !empty($overview->pendingLaneRequests) ? 'hidden ' : '' }}text-[11px] text-slate-400 py-1 text-center">現在、未対応の人員要請・機材申請はありません。</p>
+        <p data-section-request-empty class="{{ !empty($overview->pendingSectionRequests) ? 'hidden ' : '' }}text-[11px] text-slate-400 py-1 text-center">現在、未対応の人員要請・機材申請はありません。</p>
     </div>
 
     <!-- タイムテーブル削除（管理者操作） -->

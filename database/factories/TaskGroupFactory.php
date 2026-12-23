@@ -2,7 +2,7 @@
 
 namespace Database\Factories;
 
-use App\Models\Lane;
+use App\Models\Section;
 use App\Models\TaskGroup;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -19,7 +19,7 @@ class TaskGroupFactory extends Factory
     public function definition(): array
     {
         return [
-            'lane_id' => null,
+            'section_id' => null,
             'name' => $this->faker->unique()->words(2, true),
             'color' => $this->faker->randomElement(['amber', 'sky', 'emerald', 'purple', 'pink', 'red', 'orange', 'indigo', 'teal', 'yellow', 'slate']),
             'icon' => '📂',
@@ -35,17 +35,17 @@ class TaskGroupFactory extends Factory
     public function unassigned(): static
     {
         return $this->state(fn (): array => [
-            'lane_id' => null,
+            'section_id' => null,
         ]);
     }
 
     /**
      * 指定の担当班マスターへ割り当てた状態
      */
-    public function forLane(Lane $lane): static
+    public function forSection(Section $section): static
     {
         return $this->state(fn (): array => [
-            'lane_id' => $lane->id,
+            'section_id' => $section->id,
         ]);
     }
 

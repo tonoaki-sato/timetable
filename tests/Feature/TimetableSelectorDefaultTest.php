@@ -184,8 +184,8 @@ class TimetableSelectorDefaultTest extends TestCase
         $matrixResponse->assertOk();
         $matrixResponse->assertSee('本祭1日目 進行表');
 
-        // 2. /edition-lanes (回次スコープで 200 OK)
-        $this->get(route('edition-lanes.index'))->assertOk();
+        // 2. /edition-sections (回次スコープで 200 OK)
+        $this->get(route('edition-sections.index'))->assertOk();
 
         // 3. /tasks (独立画面のため 200 OK)
         $this->get(route('tasks.index'))->assertOk();

@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Dashboard;
 
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
+use App\Models\Section;
 use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
@@ -50,10 +50,10 @@ class NowTasksCardTest extends TestCase
         $timetable = Timetable::factory()->create([
             'target_date' => '2026-10-11',
         ]);
-        $masterLane = Lane::factory()->create([
+        $masterSection = Section::factory()->create([
             'name' => 'カラーコーン',
         ]);
-        $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
+        $group = TaskGroup::factory()->create(['section_id' => $masterSection->id]);
 
         Task::factory()->create([
             'task_group_id' => $group->id,
@@ -71,7 +71,7 @@ class NowTasksCardTest extends TestCase
         $this->assertStringNotContainsString('06時終了の早朝準備タスク', $html);
     }
 
-    public function test_renders_active_now_tasks_with_badges_lane_leader_and_staff_shortage_on_event_day(): void
+    public function test_renders_active_now_tasks_with_badges_section_leader_and_staff_shortage_on_event_day(): void
     {
         Carbon::setTestNow(Carbon::create(2026, 10, 11, 10, 15, 0, 'Asia/Tokyo'));
 
@@ -82,18 +82,18 @@ class NowTasksCardTest extends TestCase
         ]);
 
         $leader = Staff::factory()->create(['name' => '漆原 功']);
-        $masterLane = Lane::factory()->create([
+        $masterSection = Section::factory()->create([
             'name' => 'カラーコーン',
             'icon' => '🔺',
         ]);
-        EditionLane::factory()->create([
+        EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $masterLane->id,
+            'section_id' => $masterSection->id,
             'lead_staff_id' => $leader->id,
         ]);
         $group = TaskGroup::factory()->create([
             'name' => 'コーン設置',
-            'lane_id' => $masterLane->id,
+            'section_id' => $masterSection->id,
         ]);
 
         $task = Task::factory()->create([

@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
+use App\Models\Section;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
@@ -62,15 +62,15 @@ class TimetableShowViewTest extends TestCase
             ],
         ]);
 
-        $masterLane = Lane::factory()->create([
+        $masterSection = Section::factory()->create([
             'name' => '警備班',
         ]);
-        EditionLane::factory()->create([
+        EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $masterLane->id,
+            'section_id' => $masterSection->id,
         ]);
 
-        $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
+        $group = TaskGroup::factory()->create(['section_id' => $masterSection->id]);
         Task::factory()->create([
             'task_group_id' => $group->id,
             'title' => '交差点誘導',

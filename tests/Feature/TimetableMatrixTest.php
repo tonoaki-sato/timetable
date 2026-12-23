@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
+use App\Models\Section;
 use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
@@ -42,7 +42,7 @@ class TimetableMatrixTest extends TestCase
     /**
      * タイムテーブル画面（PDF帳票グリッド形式）が正常に表示されること
      */
-    public function test_matrix_displays_selected_timetable_and_lanes(): void
+    public function test_matrix_displays_selected_timetable_and_sections(): void
     {
         $this->actingAs($this->operator);
 
@@ -55,18 +55,18 @@ class TimetableMatrixTest extends TestCase
             'end_time' => '19:30:00',
         ]);
 
-        $masterLane = Lane::factory()->create([
+        $masterSection = Section::factory()->create([
             'name' => 'カラーコーン',
         ]);
 
-        EditionLane::factory()->create([
+        EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $masterLane->id,
+            'section_id' => $masterSection->id,
         ]);
 
         $group = TaskGroup::factory()->create([
             'name' => 'コーン設置',
-            'lane_id' => $masterLane->id,
+            'section_id' => $masterSection->id,
         ]);
 
         Task::factory()->create([
@@ -97,7 +97,7 @@ class TimetableMatrixTest extends TestCase
 
         // クイックアサインモーダル・クイック班追加モーダルは撤去済み、Viteスクリプトのみ出力されること
         $response->assertSee('timetable-matrix', false);
-        $response->assertDontSee('id="laneModal"', false);
+        $response->assertDontSee('id="sectionModal"', false);
         $response->assertDontSee('id="quickAssignModal"', false);
         $response->assertDontSee('quickAssignHeaderStatus');
         $response->assertDontSee('quickAssignHeaderPoolBtn');
@@ -143,9 +143,9 @@ class TimetableMatrixTest extends TestCase
     }
 
     /**
-     * デフォルトは当日タスクあり班（＋その親班）のみ表示され、show_all_lanes=1 で全有効班が表示されること
+     * デフォルトは当日タスクあり班（＋その親班）のみ表示され、show_all_sections=1 で全有効班が表示されること
      */
-    public function test_matrix_filters_to_lanes_with_tasks_by_default_and_shows_all_when_toggled(): void
+    public function test_matrix_filters_to_sections_with_tasks_by_default_and_shows_all_when_toggled(): void
     {
         $this->actingAs($this->operator);
 
@@ -158,10 +158,10 @@ class TimetableMatrixTest extends TestCase
             'end_time' => '15:00:00',
         ]);
 
-        $activeTaskLane = Lane::factory()->create(['name' => 'タスクあり班', 'display_order' => 10]);
-        $emptyLane = Lane::factory()->create(['name' => 'タスクなし待機班', 'display_order' => 20]);
+        $activeTaskSection = Section::factory()->create(['name' => 'タスクあり班', 'display_order' => 10]);
+        $emptySection = Section::factory()->create(['name' => 'タスクなし待機班', 'display_order' => 20]);
 
-        $group = TaskGroup::factory()->create(['lane_id' => $activeTaskLane->id]);
+        $group = TaskGroup::factory()->create(['section_id' => $activeTaskSection->id]);
         Task::factory()->create([
             'task_group_id' => $group->id,
             'title' => '実施作業A',
@@ -169,20 +169,20 @@ class TimetableMatrixTest extends TestCase
             'end_at' => '2026-10-21 11:00:00',
         ]);
 
-        // デフォルト（show_all_lanes=0）
+        // デフォルト（show_all_sections=0）
         $defaultRes = $this->get(route('timetable.index', ['timetable_id' => $timetable->id]));
         $defaultRes->assertOk();
         $defaultRes->assertSee('タスクあり班');
-        $defaultRes->assertDontSee($emptyLane->name);
+        $defaultRes->assertDontSee($emptySection->name);
 
-        // show_all_lanes=1
+        // show_all_sections=1
         $allRes = $this->get(route('timetable.index', [
             'timetable_id' => $timetable->id,
-            'show_all_lanes' => '1',
+            'show_all_sections' => '1',
         ]));
         $allRes->assertOk();
         $allRes->assertSee('タスクあり班');
-        $allRes->assertSee($emptyLane->name);
+        $allRes->assertSee($emptySection->name);
         $allRes->assertSee('グループ切替:');
     }
 
@@ -205,10 +205,10 @@ class TimetableMatrixTest extends TestCase
             'target_date' => '2026-10-18',
         ]);
 
-        $master1 = Lane::factory()->create(['name' => 'パレード班']);
-        $master2 = Lane::factory()->create(['name' => '撤収班']);
-        $group1 = TaskGroup::factory()->create(['lane_id' => $master1->id]);
-        $group2 = TaskGroup::factory()->create(['lane_id' => $master2->id]);
+        $master1 = Section::factory()->create(['name' => 'パレード班']);
+        $master2 = Section::factory()->create(['name' => '撤収班']);
+        $group1 = TaskGroup::factory()->create(['section_id' => $master1->id]);
+        $group2 = TaskGroup::factory()->create(['section_id' => $master2->id]);
 
         Task::factory()->create([
             'task_group_id' => $group1->id,
@@ -246,8 +246,8 @@ class TimetableMatrixTest extends TestCase
             'target_date' => now('Asia/Tokyo')->toDateString(),
         ]);
 
-        $master = Lane::factory()->create(['name' => 'ゲート警備']);
-        $group = TaskGroup::factory()->create(['lane_id' => $master->id]);
+        $master = Section::factory()->create(['name' => 'ゲート警備']);
+        $group = TaskGroup::factory()->create(['section_id' => $master->id]);
         Task::factory()->create([
             'task_group_id' => $group->id,
             'title' => '重要ゲート封鎖',
@@ -461,7 +461,7 @@ class TimetableMatrixTest extends TestCase
     /**
      * 同一班で時間帯の全部または一部が重なる並行タスクがある場合、Web進行表画面で横並びレイアウトとしてすべて表示されること
      */
-    public function test_matrix_displays_overlapping_parallel_tasks_side_by_side_in_same_lane(): void
+    public function test_matrix_displays_overlapping_parallel_tasks_side_by_side_in_same_section(): void
     {
         $this->actingAs($this->operator);
 
@@ -472,11 +472,11 @@ class TimetableMatrixTest extends TestCase
             'end_time' => '12:00:00',
         ]);
 
-        $masterLane = Lane::factory()->create([
+        $masterSection = Section::factory()->create([
             'name' => 'カラーコーン',
         ]);
 
-        $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
+        $group = TaskGroup::factory()->create(['section_id' => $masterSection->id]);
 
         Task::factory()->create([
             'task_group_id' => $group->id,
@@ -519,7 +519,7 @@ class TimetableMatrixTest extends TestCase
     }
 
     /**
-     * 2階層指揮系統（lanes.parent_lane_id）と個別時間帯集約（grouped）および個別列展開（expanded）モードが正常に描画されること
+     * 2階層指揮系統（sections.parent_section_id）と個別時間帯集約（grouped）および個別列展開（expanded）モードが正常に描画されること
      */
     public function test_matrix_renders_two_tier_group_headers_and_time_slot_aggregation_modes(): void
     {
@@ -533,23 +533,23 @@ class TimetableMatrixTest extends TestCase
             'end_time' => '12:00:00',
         ]);
 
-        $hqMaster = Lane::factory()->fullDay()->create(['name' => '本部', 'icon' => '🏛️', 'display_order' => 10]);
-        $honjinMaster = Lane::factory()->fullDay()->create(['name' => '本陣', 'icon' => '🏛️', 'display_order' => 20, 'parent_lane_id' => $hqMaster->id]);
-        $chochinMaster = Lane::factory()->timeSlot()->create(['name' => 'ちょうちん', 'icon' => '🏮', 'display_order' => 30, 'parent_lane_id' => $hqMaster->id]);
-        $coneMaster = Lane::factory()->timeSlot()->create(['name' => 'カラーコーン', 'icon' => '🔺', 'display_order' => 40, 'parent_lane_id' => $hqMaster->id]);
-        $soloTsMaster = Lane::factory()->timeSlot()->create(['name' => '独立清掃', 'icon' => '🧹', 'display_order' => 50]);
+        $hqMaster = Section::factory()->fullDay()->create(['name' => '本部', 'icon' => '🏛️', 'display_order' => 10]);
+        $honjinMaster = Section::factory()->fullDay()->create(['name' => '本陣', 'icon' => '🏛️', 'display_order' => 20, 'parent_section_id' => $hqMaster->id]);
+        $chochinMaster = Section::factory()->timeSlot()->create(['name' => 'ちょうちん', 'icon' => '🏮', 'display_order' => 30, 'parent_section_id' => $hqMaster->id]);
+        $coneMaster = Section::factory()->timeSlot()->create(['name' => 'カラーコーン', 'icon' => '🔺', 'display_order' => 40, 'parent_section_id' => $hqMaster->id]);
+        $soloTsMaster = Section::factory()->timeSlot()->create(['name' => '独立清掃', 'icon' => '🧹', 'display_order' => 50]);
 
         $hqLead = Staff::factory()->create(['name' => '山田 太郎']);
-        EditionLane::factory()->create([
+        EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $hqMaster->id,
+            'section_id' => $hqMaster->id,
             'lead_staff_id' => $hqLead->id,
         ]);
 
-        $honjinGroup = TaskGroup::factory()->create(['lane_id' => $honjinMaster->id]);
-        $chochinGroup = TaskGroup::factory()->create(['lane_id' => $chochinMaster->id]);
-        $coneGroup = TaskGroup::factory()->create(['lane_id' => $coneMaster->id]);
-        $soloGroup = TaskGroup::factory()->create(['lane_id' => $soloTsMaster->id]);
+        $honjinGroup = TaskGroup::factory()->create(['section_id' => $honjinMaster->id]);
+        $chochinGroup = TaskGroup::factory()->create(['section_id' => $chochinMaster->id]);
+        $coneGroup = TaskGroup::factory()->create(['section_id' => $coneMaster->id]);
+        $soloGroup = TaskGroup::factory()->create(['section_id' => $soloTsMaster->id]);
         $dateStr = $timetable->target_date->format('Y-m-d');
 
         Task::factory()->create([
@@ -608,7 +608,7 @@ class TimetableMatrixTest extends TestCase
     /**
      * 当日のタスクに担当班未割当グループのタスクがある場合、警告バナーが表示されること
      */
-    public function test_matrix_displays_warning_banner_for_unassigned_lane_tasks(): void
+    public function test_matrix_displays_warning_banner_for_unassigned_section_tasks(): void
     {
         $this->actingAs($this->operator);
 

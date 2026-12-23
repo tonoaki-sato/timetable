@@ -4,15 +4,15 @@ namespace App\Services;
 
 use App\DTOs\Task\CreateCommonTaskDTO;
 use App\DTOs\Task\TaskFilterDTO;
-use App\DTOs\Task\TaskLaneFilterOptionDTO;
-use App\DTOs\Task\TaskLaneSectionDTO;
+use App\DTOs\Task\TaskSectionFilterOptionDTO;
+use App\DTOs\Task\TaskSectionGroupDTO;
 use App\DTOs\WorkspaceContextDTO;
 use App\Enums\TaskType;
-use App\Models\Lane;
+use App\Models\Section;
 use App\Models\Task;
 use App\Models\TaskGroup;
-use App\Presenters\LanePresenter;
-use App\Repositories\Contracts\LaneRepositoryInterface;
+use App\Presenters\SectionPresenter;
+use App\Repositories\Contracts\SectionRepositoryInterface;
 use App\Repositories\Contracts\TaskGroupRepositoryInterface;
 use App\Repositories\Contracts\TaskRepositoryInterface;
 use Carbon\Carbon;
@@ -24,7 +24,7 @@ class TaskService
     public function __construct(
         protected TaskRepositoryInterface $taskRepository,
         protected TaskGroupRepositoryInterface $taskGroupRepository,
-        protected LaneRepositoryInterface $laneRepository,
+        protected SectionRepositoryInterface $sectionRepository,
     ) {}
 
     /**
@@ -34,41 +34,41 @@ class TaskService
      */
     public function getTasksIndexViewData(TaskFilterDTO $filter, WorkspaceContextDTO $workspaceContext): array
     {
-        $allGroups = $this->taskGroupRepository->getAllOrderedWithLaneAndCounts();
-        $activeLanes = $this->laneRepository->getActiveOrdered();
+        $allGroups = $this->taskGroupRepository->getAllOrderedWithSectionAndCounts();
+        $activeSections = $this->sectionRepository->getActiveOrdered();
 
         // 担当班フィルター適用前のタスクを取得して、トグルOFF時でも各班の件数が表示できるようにする
-        $filterWithoutLanes = new TaskFilterDTO(
+        $filterWithoutSections = new TaskFilterDTO(
             dateFrom: $filter->dateFrom,
             dateTo: $filter->dateTo,
             taskGroupId: $filter->taskGroupId,
-            selectedLaneTokens: null,
+            selectedSectionTokens: null,
             keyword: $filter->keyword,
         );
-        $tasksWithoutLaneFilter = $this->taskRepository->getFiltered($filterWithoutLanes);
+        $tasksWithoutSectionFilter = $this->taskRepository->getFiltered($filterWithoutSections);
 
         // 実際に表示するタスク集合（全選択時はクエリを再実行せず再利用）
-        $tasks = $filter->isAllLanesSelected()
-            ? $tasksWithoutLaneFilter
+        $tasks = $filter->isAllSectionsSelected()
+            ? $tasksWithoutSectionFilter
             : $this->taskRepository->getFiltered($filter);
 
         // 担当班トークン別のタスク件数・グループ一覧を集計
-        $laneTokenTaskCounts = [];
-        foreach ($tasksWithoutLaneFilter as $taskItem) {
-            $token = $this->resolveLaneTokenForLaneId($taskItem->taskGroup?->lane_id);
-            $laneTokenTaskCounts[$token] = ($laneTokenTaskCounts[$token] ?? 0) + 1;
+        $sectionTokenTaskCounts = [];
+        foreach ($tasksWithoutSectionFilter as $taskItem) {
+            $token = $this->resolveSectionTokenForSectionId($taskItem->taskGroup?->section_id);
+            $sectionTokenTaskCounts[$token] = ($sectionTokenTaskCounts[$token] ?? 0) + 1;
         }
 
-        $allGroupsByLaneToken = $allGroups->groupBy(
-            fn (TaskGroup $group): string => $this->resolveLaneTokenForLaneId($group->lane_id)
+        $allGroupsBySectionToken = $allGroups->groupBy(
+            fn (TaskGroup $group): string => $this->resolveSectionTokenForSectionId($group->section_id)
         );
 
         // 担当班トグルチップ一覧（未割当あり時は先頭、以降は表示順）
-        $laneFilterOptions = $this->buildLaneFilterOptions(
+        $sectionFilterOptions = $this->buildSectionFilterOptions(
             $filter,
-            $activeLanes,
-            $allGroupsByLaneToken,
-            $laneTokenTaskCounts,
+            $activeSections,
+            $allGroupsBySectionToken,
+            $sectionTokenTaskCounts,
         );
 
         // グループ別タスクマップ（空グループも保持してカード表示できるようにする）
@@ -79,11 +79,11 @@ class TaskService
             if ($filter->taskGroupId !== null && (int) $group->id !== $filter->taskGroupId) {
                 return false;
             }
-            if ($filter->isNoLanesSelected()) {
+            if ($filter->isNoSectionsSelected()) {
                 return false;
             }
-            $groupToken = $this->resolveLaneTokenForLaneId($group->lane_id);
-            if (! $filter->isLaneTokenSelected($groupToken)) {
+            $groupToken = $this->resolveSectionTokenForSectionId($group->section_id);
+            if (! $filter->isSectionTokenSelected($groupToken)) {
                 return false;
             }
 
@@ -96,17 +96,17 @@ class TaskService
             $visibleGroups = $visibleGroups->filter(function (TaskGroup $group) use ($tasksByGroup, $kw): bool {
                 $hasMatchingTasks = ($tasksByGroup->get($group->id)?->isNotEmpty() ?? false);
                 $matchesGroupName = str_contains(mb_strtolower($group->name), $kw);
-                $matchesLaneName = $group->lane !== null && str_contains(mb_strtolower($group->lane->name), $kw);
+                $matchesSectionName = $group->section !== null && str_contains(mb_strtolower($group->section->name), $kw);
 
-                return $hasMatchingTasks || $matchesGroupName || $matchesLaneName;
+                return $hasMatchingTasks || $matchesGroupName || $matchesSectionName;
             })->values();
         }
 
         // 担当班別セクションを構築
-        $laneSections = $this->buildLaneSections($visibleGroups, $activeLanes, $tasksByGroup);
+        $sectionGroups = $this->buildSectionGroups($visibleGroups, $activeSections, $tasksByGroup);
 
         // グループ選択セレクト用（担当班別 <optgroup>）
-        $groupsByLaneForSelect = $this->buildGroupsByLaneForSelect($allGroups, $activeLanes);
+        $groupsBySectionForSelect = $this->buildGroupsBySectionForSelect($allGroups, $activeSections);
 
         $groupOrderMap = [];
         $suggestedStartByGroup = [];
@@ -136,14 +136,14 @@ class TaskService
         $totalGroupsCount = $allGroups->count();
         $unassignedGroupsCount = $allGroups->filter(fn (TaskGroup $g): bool => $g->isUnassigned())->count();
         $totalTasksCount = $tasks->count();
-        $totalLaneOptionsCount = count($laneFilterOptions);
-        $selectedLaneOptionsCount = count(array_filter(
-            $laneFilterOptions,
-            fn (TaskLaneFilterOptionDTO $opt): bool => $opt->isSelected
+        $totalSectionOptionsCount = count($sectionFilterOptions);
+        $selectedSectionOptionsCount = count(array_filter(
+            $sectionFilterOptions,
+            fn (TaskSectionFilterOptionDTO $opt): bool => $opt->isSelected
         ));
-        $totalLanesWithGroupsCount = count(array_filter(
-            $laneFilterOptions,
-            fn (TaskLaneFilterOptionDTO $opt): bool => ! $opt->isUnassigned && $opt->groupCount > 0
+        $totalSectionsWithGroupsCount = count(array_filter(
+            $sectionFilterOptions,
+            fn (TaskSectionFilterOptionDTO $opt): bool => ! $opt->isUnassigned && $opt->groupCount > 0
         ));
 
         $defaultTaskDate = $filter->dateFrom?->toDateString()
@@ -155,25 +155,25 @@ class TaskService
             'workspaceContext' => $workspaceContext,
             'allGroups' => $allGroups,
             'visibleGroups' => $visibleGroups,
-            'laneFilterOptions' => $laneFilterOptions,
-            'laneSections' => $laneSections,
-            'groupsByLaneForSelect' => $groupsByLaneForSelect,
+            'sectionFilterOptions' => $sectionFilterOptions,
+            'sectionGroups' => $sectionGroups,
+            'groupsBySectionForSelect' => $groupsBySectionForSelect,
             'tasks' => $tasks,
             'tasksByGroup' => $tasksByGroup,
-            'activeLanes' => $activeLanes,
+            'activeSections' => $activeSections,
             'groupOrderMap' => $groupOrderMap,
             'suggestedStartByGroup' => $suggestedStartByGroup,
             'dbRoutineCounts' => $dbRoutineCounts,
-            'totalLanesWithGroupsCount' => $totalLanesWithGroupsCount,
-            'totalLaneOptionsCount' => $totalLaneOptionsCount,
-            'selectedLaneOptionsCount' => $selectedLaneOptionsCount,
+            'totalSectionsWithGroupsCount' => $totalSectionsWithGroupsCount,
+            'totalSectionOptionsCount' => $totalSectionOptionsCount,
+            'selectedSectionOptionsCount' => $selectedSectionOptionsCount,
             'totalGroupsCount' => $totalGroupsCount,
             'unassignedGroupsCount' => $unassignedGroupsCount,
             'totalTasksCount' => $totalTasksCount,
             'defaultTaskDate' => $defaultTaskDate,
-            'colorOptions' => LanePresenter::COLOR_OPTIONS,
-            'colorPaletteMap' => LanePresenter::COLOR_PALETTE_MAP,
-            'emojiPresets' => LanePresenter::EMOJI_PRESETS,
+            'colorOptions' => SectionPresenter::COLOR_OPTIONS,
+            'colorPaletteMap' => SectionPresenter::COLOR_PALETTE_MAP,
+            'emojiPresets' => SectionPresenter::EMOJI_PRESETS,
         ];
     }
 
@@ -188,7 +188,7 @@ class TaskService
             $attributes = $this->normalizeTaskAttributesForGroup($data);
             $task = $this->taskRepository->create($attributes);
 
-            return $task->fresh(['taskGroup.lane']) ?? $task;
+            return $task->fresh(['taskGroup.section']) ?? $task;
         });
     }
 
@@ -204,7 +204,7 @@ class TaskService
             $attributes = $this->normalizeTaskAttributesForGroup($data, $targetGroupId);
             $this->taskRepository->update($task, $attributes);
 
-            return $task->fresh(['taskGroup.lane']) ?? $task;
+            return $task->fresh(['taskGroup.section']) ?? $task;
         });
     }
 
@@ -217,7 +217,7 @@ class TaskService
     {
         return DB::transaction(function () use ($dto): Collection {
             $groups = TaskGroup::query()
-                ->with('lane')
+                ->with('section')
                 ->whereIn('id', $dto->taskGroupIds)
                 ->ordered()
                 ->get();
@@ -229,7 +229,7 @@ class TaskService
             $baseAttributes = $dto->toTaskAttributes();
             $attributesList = [];
             foreach ($groups as $group) {
-                $groupTaskType = $group->isTimeSlotLane()
+                $groupTaskType = $group->isTimeSlotSection()
                     ? TaskType::Spot->value
                     : $dto->taskType;
 
@@ -264,7 +264,7 @@ class TaskService
 
         if ($groupId > 0) {
             $group = $this->taskGroupRepository->findById($groupId);
-            if ($group !== null && $group->isTimeSlotLane()) {
+            if ($group !== null && $group->isTimeSlotSection()) {
                 $attributes['task_type'] = TaskType::Spot->value;
             }
         }
@@ -275,87 +275,87 @@ class TaskService
     /**
      * 担当班IDをトグルフィルター用トークン文字列へ変換
      */
-    protected function resolveLaneTokenForLaneId(?int $laneId): string
+    protected function resolveSectionTokenForSectionId(?int $sectionId): string
     {
-        return $laneId !== null ? (string) $laneId : 'unassigned';
+        return $sectionId !== null ? (string) $sectionId : 'unassigned';
     }
 
     /**
      * 担当班複数選択トグルチップ一覧を構築
      *
-     * @param  Collection<int, Lane>  $activeLanes
-     * @param  \Illuminate\Support\Collection<string, \Illuminate\Support\Collection<int, TaskGroup>>  $allGroupsByLaneToken
-     * @param  array<string, int>  $laneTokenTaskCounts
-     * @return list<TaskLaneFilterOptionDTO>
+     * @param  Collection<int, Section>  $activeSections
+     * @param  \Illuminate\Support\Collection<string, \Illuminate\Support\Collection<int, TaskGroup>>  $allGroupsBySectionToken
+     * @param  array<string, int>  $sectionTokenTaskCounts
+     * @return list<TaskSectionFilterOptionDTO>
      */
-    protected function buildLaneFilterOptions(
+    protected function buildSectionFilterOptions(
         TaskFilterDTO $filter,
-        Collection $activeLanes,
-        \Illuminate\Support\Collection $allGroupsByLaneToken,
-        array $laneTokenTaskCounts,
+        Collection $activeSections,
+        \Illuminate\Support\Collection $allGroupsBySectionToken,
+        array $sectionTokenTaskCounts,
     ): array {
         $options = [];
-        $explicitTokens = $filter->selectedLaneTokens ?? [];
+        $explicitTokens = $filter->selectedSectionTokens ?? [];
 
-        $unassignedGroups = $allGroupsByLaneToken->get('unassigned', collect());
+        $unassignedGroups = $allGroupsBySectionToken->get('unassigned', collect());
         if ($unassignedGroups->isNotEmpty() || in_array('unassigned', $explicitTokens, true)) {
-            $options[] = new TaskLaneFilterOptionDTO(
+            $options[] = new TaskSectionFilterOptionDTO(
                 token: 'unassigned',
-                laneId: null,
+                sectionId: null,
                 name: '担当班未設定',
                 icon: '⚠️',
                 color: 'amber',
                 isUnassigned: true,
-                isSelected: $filter->isLaneTokenSelected('unassigned'),
+                isSelected: $filter->isSectionTokenSelected('unassigned'),
                 groupCount: $unassignedGroups->count(),
-                taskCount: (int) ($laneTokenTaskCounts['unassigned'] ?? 0),
+                taskCount: (int) ($sectionTokenTaskCounts['unassigned'] ?? 0),
             );
         }
 
         $handledTokens = ['unassigned' => true];
-        foreach ($activeLanes as $lane) {
-            $token = (string) $lane->id;
+        foreach ($activeSections as $section) {
+            $token = (string) $section->id;
             $handledTokens[$token] = true;
-            $laneGroups = $allGroupsByLaneToken->get($token, collect());
+            $sectionGroups = $allGroupsBySectionToken->get($token, collect());
 
-            if ($laneGroups->isEmpty() && ! in_array($token, $explicitTokens, true)) {
+            if ($sectionGroups->isEmpty() && ! in_array($token, $explicitTokens, true)) {
                 continue;
             }
 
-            $options[] = new TaskLaneFilterOptionDTO(
+            $options[] = new TaskSectionFilterOptionDTO(
                 token: $token,
-                laneId: (int) $lane->id,
-                name: (string) $lane->name,
-                icon: $lane->presenter()->iconLabel(),
-                color: (string) $lane->color,
+                sectionId: (int) $section->id,
+                name: (string) $section->name,
+                icon: $section->presenter()->iconLabel(),
+                color: (string) $section->color,
                 isUnassigned: false,
-                isSelected: $filter->isLaneTokenSelected($token),
-                groupCount: $laneGroups->count(),
-                taskCount: (int) ($laneTokenTaskCounts[$token] ?? 0),
+                isSelected: $filter->isSectionTokenSelected($token),
+                groupCount: $sectionGroups->count(),
+                taskCount: (int) ($sectionTokenTaskCounts[$token] ?? 0),
             );
         }
 
         // 無効化された担当班に属するタスクグループがある場合もチップに表示して取りこぼしを防止
-        foreach ($allGroupsByLaneToken as $token => $laneGroups) {
+        foreach ($allGroupsBySectionToken as $token => $sectionGroups) {
             $tokenStr = (string) $token;
-            if (isset($handledTokens[$tokenStr]) || $laneGroups->isEmpty()) {
+            if (isset($handledTokens[$tokenStr]) || $sectionGroups->isEmpty()) {
                 continue;
             }
-            $lane = $laneGroups->first()?->lane;
-            if ($lane === null) {
+            $section = $sectionGroups->first()?->section;
+            if ($section === null) {
                 continue;
             }
 
-            $options[] = new TaskLaneFilterOptionDTO(
+            $options[] = new TaskSectionFilterOptionDTO(
                 token: $tokenStr,
-                laneId: (int) $lane->id,
-                name: (string) $lane->name,
-                icon: $lane->presenter()->iconLabel(),
-                color: (string) $lane->color,
+                sectionId: (int) $section->id,
+                name: (string) $section->name,
+                icon: $section->presenter()->iconLabel(),
+                color: (string) $section->color,
                 isUnassigned: false,
-                isSelected: $filter->isLaneTokenSelected($tokenStr),
-                groupCount: $laneGroups->count(),
-                taskCount: (int) ($laneTokenTaskCounts[$tokenStr] ?? 0),
+                isSelected: $filter->isSectionTokenSelected($tokenStr),
+                groupCount: $sectionGroups->count(),
+                taskCount: (int) ($sectionTokenTaskCounts[$tokenStr] ?? 0),
             );
         }
 
@@ -366,18 +366,18 @@ class TaskService
      * 担当班別のメイン一覧セクション DTO 配列を構築
      *
      * @param  \Illuminate\Support\Collection<int, TaskGroup>  $visibleGroups
-     * @param  Collection<int, Lane>  $activeLanes
+     * @param  Collection<int, Section>  $activeSections
      * @param  \Illuminate\Support\Collection<int, \Illuminate\Support\Collection<int, Task>>  $tasksByGroup
-     * @return list<TaskLaneSectionDTO>
+     * @return list<TaskSectionGroupDTO>
      */
-    protected function buildLaneSections(
+    protected function buildSectionGroups(
         \Illuminate\Support\Collection $visibleGroups,
-        Collection $activeLanes,
+        Collection $activeSections,
         \Illuminate\Support\Collection $tasksByGroup,
     ): array {
         $sections = [];
         $groupsByToken = $visibleGroups->groupBy(
-            fn (TaskGroup $group): string => $this->resolveLaneTokenForLaneId($group->lane_id)
+            fn (TaskGroup $group): string => $this->resolveSectionTokenForSectionId($group->section_id)
         );
 
         $countSectionTasks = static fn (\Illuminate\Support\Collection $groups): int => (int) $groups->sum(
@@ -386,15 +386,15 @@ class TaskService
 
         $unassignedGroups = $groupsByToken->get('unassigned', collect())->values();
         if ($unassignedGroups->isNotEmpty()) {
-            $sections[] = new TaskLaneSectionDTO(
+            $sections[] = new TaskSectionGroupDTO(
                 token: 'unassigned',
-                lane: null,
+                section: null,
                 title: '担当班未設定',
                 icon: '⚠️',
                 color: 'amber',
-                laneTypeShortLabel: '未割当',
-                laneTypeIcon: '⚠️',
-                laneTypeBadgeClasses: 'bg-amber-50 text-amber-800 border-amber-300 border-dashed',
+                sectionTypeShortLabel: '未割当',
+                sectionTypeIcon: '⚠️',
+                sectionTypeBadgeClasses: 'bg-amber-50 text-amber-800 border-amber-300 border-dashed',
                 description: '各グループの「担当班未設定（割当）」ボタンから担当班を割り当てられます。',
                 isUnassigned: true,
                 groups: $unassignedGroups,
@@ -404,28 +404,28 @@ class TaskService
         }
 
         $handledTokens = ['unassigned' => true];
-        foreach ($activeLanes as $lane) {
-            $token = (string) $lane->id;
+        foreach ($activeSections as $section) {
+            $token = (string) $section->id;
             $handledTokens[$token] = true;
-            $laneGroups = $groupsByToken->get($token, collect())->values();
-            if ($laneGroups->isEmpty()) {
+            $sectionGroups = $groupsByToken->get($token, collect())->values();
+            if ($sectionGroups->isEmpty()) {
                 continue;
             }
 
-            $sections[] = $this->makeAssignedLaneSection($lane, $laneGroups, $countSectionTasks($laneGroups));
+            $sections[] = $this->makeAssignedSectionGroup($section, $sectionGroups, $countSectionTasks($sectionGroups));
         }
 
-        foreach ($groupsByToken as $token => $laneGroups) {
+        foreach ($groupsByToken as $token => $sectionGroups) {
             $tokenStr = (string) $token;
-            if (isset($handledTokens[$tokenStr]) || $laneGroups->isEmpty()) {
+            if (isset($handledTokens[$tokenStr]) || $sectionGroups->isEmpty()) {
                 continue;
             }
-            $lane = $laneGroups->first()?->lane;
-            if ($lane === null) {
+            $section = $sectionGroups->first()?->section;
+            if ($section === null) {
                 continue;
             }
 
-            $sections[] = $this->makeAssignedLaneSection($lane, $laneGroups->values(), $countSectionTasks($laneGroups));
+            $sections[] = $this->makeAssignedSectionGroup($section, $sectionGroups->values(), $countSectionTasks($sectionGroups));
         }
 
         return $sections;
@@ -434,28 +434,28 @@ class TaskService
     /**
      * 担当班割当済みセクション DTO を生成
      *
-     * @param  \Illuminate\Support\Collection<int, TaskGroup>  $laneGroups
+     * @param  \Illuminate\Support\Collection<int, TaskGroup>  $sectionGroups
      */
-    protected function makeAssignedLaneSection(
-        Lane $lane,
-        \Illuminate\Support\Collection $laneGroups,
+    protected function makeAssignedSectionGroup(
+        Section $section,
+        \Illuminate\Support\Collection $sectionGroups,
         int $taskCount,
-    ): TaskLaneSectionDTO {
-        $presenter = $lane->presenter();
-        $isSingleSameName = $laneGroups->count() === 1 && $laneGroups->first()?->name === $lane->name;
+    ): TaskSectionGroupDTO {
+        $presenter = $section->presenter();
+        $isSingleSameName = $sectionGroups->count() === 1 && $sectionGroups->first()?->name === $section->name;
 
-        return new TaskLaneSectionDTO(
-            token: (string) $lane->id,
-            lane: $lane,
-            title: (string) $lane->name,
+        return new TaskSectionGroupDTO(
+            token: (string) $section->id,
+            section: $section,
+            title: (string) $section->name,
             icon: $presenter->iconLabel(),
-            color: (string) $lane->color,
-            laneTypeShortLabel: $presenter->laneTypeShortLabel(),
-            laneTypeIcon: $presenter->laneTypeIcon(),
-            laneTypeBadgeClasses: $presenter->laneTypeBadgeClasses(),
-            description: $lane->description,
+            color: (string) $section->color,
+            sectionTypeShortLabel: $presenter->sectionTypeShortLabel(),
+            sectionTypeIcon: $presenter->sectionTypeIcon(),
+            sectionTypeBadgeClasses: $presenter->sectionTypeBadgeClasses(),
+            description: $section->description,
             isUnassigned: false,
-            groups: $laneGroups,
+            groups: $sectionGroups,
             taskCount: $taskCount,
             isSingleSameNameGroup: $isSingleSameName,
         );
@@ -465,14 +465,14 @@ class TaskService
      * グループ絞り込みセレクト用に担当班別でグルーピングした選択肢配列を生成
      *
      * @param  Collection<int, TaskGroup>  $allGroups
-     * @param  Collection<int, Lane>  $activeLanes
+     * @param  Collection<int, Section>  $activeSections
      * @return list<array{label: string, groups: \Illuminate\Support\Collection<int, TaskGroup>}>
      */
-    protected function buildGroupsByLaneForSelect(Collection $allGroups, Collection $activeLanes): array
+    protected function buildGroupsBySectionForSelect(Collection $allGroups, Collection $activeSections): array
     {
         $result = [];
         $grouped = $allGroups->groupBy(
-            fn (TaskGroup $group): string => $this->resolveLaneTokenForLaneId($group->lane_id)
+            fn (TaskGroup $group): string => $this->resolveSectionTokenForSectionId($group->section_id)
         );
 
         $unassigned = $grouped->get('unassigned', collect());
@@ -484,31 +484,31 @@ class TaskService
         }
 
         $handled = ['unassigned' => true];
-        foreach ($activeLanes as $lane) {
-            $token = (string) $lane->id;
+        foreach ($activeSections as $section) {
+            $token = (string) $section->id;
             $handled[$token] = true;
-            $laneGroups = $grouped->get($token, collect());
-            if ($laneGroups->isEmpty()) {
+            $sectionGroups = $grouped->get($token, collect());
+            if ($sectionGroups->isEmpty()) {
                 continue;
             }
             $result[] = [
-                'label' => $lane->presenter()->iconLabel().' '.$lane->name,
-                'groups' => $laneGroups->values(),
+                'label' => $section->presenter()->iconLabel().' '.$section->name,
+                'groups' => $sectionGroups->values(),
             ];
         }
 
-        foreach ($grouped as $token => $laneGroups) {
+        foreach ($grouped as $token => $sectionGroups) {
             $tokenStr = (string) $token;
-            if (isset($handled[$tokenStr]) || $laneGroups->isEmpty()) {
+            if (isset($handled[$tokenStr]) || $sectionGroups->isEmpty()) {
                 continue;
             }
-            $lane = $laneGroups->first()?->lane;
-            if ($lane === null) {
+            $section = $sectionGroups->first()?->section;
+            if ($section === null) {
                 continue;
             }
             $result[] = [
-                'label' => $lane->presenter()->iconLabel().' '.$lane->name,
-                'groups' => $laneGroups->values(),
+                'label' => $section->presenter()->iconLabel().' '.$section->name,
+                'groups' => $sectionGroups->values(),
             ];
         }
 

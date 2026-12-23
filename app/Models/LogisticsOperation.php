@@ -28,7 +28,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'to_location_id',
     'to_location',
     'operator_type',
-    'lane_id',
+    'section_id',
     'witness_required',
     'witness_staff_id',
     'status',
@@ -64,7 +64,7 @@ class LogisticsOperation extends Model
             'target_date' => 'date',
             'from_location_id' => 'integer',
             'to_location_id' => 'integer',
-            'lane_id' => 'integer',
+            'section_id' => 'integer',
             'witness_required' => 'boolean',
             'witness_staff_id' => 'integer',
             'display_order' => 'integer',
@@ -147,9 +147,9 @@ class LogisticsOperation extends Model
     /**
      * 主担当班とのリレーション
      */
-    public function lane(): BelongsTo
+    public function section(): BelongsTo
     {
-        return $this->belongsTo(Lane::class, 'lane_id');
+        return $this->belongsTo(Section::class, 'section_id');
     }
 
     /**

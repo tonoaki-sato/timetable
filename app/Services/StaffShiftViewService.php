@@ -2,18 +2,18 @@
 
 namespace App\Services;
 
-use App\DTOs\Staff\MyShiftLaneFilterOptionDTO;
+use App\DTOs\Staff\MyShiftSectionFilterOptionDTO;
 use App\DTOs\Staff\MyShiftTimetableOptionDTO;
 use App\DTOs\Staff\MyShiftViewDataDTO;
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use App\Models\FestivalEdition;
-use App\Models\LaneDispatch;
+use App\Models\SectionDispatch;
 use App\Models\Staff;
 use App\Models\Task;
 use App\Models\Timetable;
-use App\Repositories\Contracts\EditionLaneRepositoryInterface;
-use App\Repositories\Contracts\LaneDispatchRepositoryInterface;
-use App\Repositories\Contracts\LaneRequestRepositoryInterface;
+use App\Repositories\Contracts\EditionSectionRepositoryInterface;
+use App\Repositories\Contracts\SectionDispatchRepositoryInterface;
+use App\Repositories\Contracts\SectionRequestRepositoryInterface;
 use App\Repositories\Contracts\StaffRepositoryInterface;
 use App\Repositories\Contracts\TaskRepositoryInterface;
 use Carbon\Carbon;
@@ -21,23 +21,23 @@ use Illuminate\Support\Collection as SupportCollection;
 
 class StaffShiftViewService
 {
-    protected EditionLaneRepositoryInterface $editionLaneRepository;
+    protected EditionSectionRepositoryInterface $editionSectionRepository;
 
-    protected LaneDispatchRepositoryInterface $dispatchRepository;
+    protected SectionDispatchRepositoryInterface $dispatchRepository;
 
-    protected LaneRequestRepositoryInterface $laneRequestRepository;
+    protected SectionRequestRepositoryInterface $sectionRequestRepository;
 
     public function __construct(
         protected StaffRepositoryInterface $staffRepository,
         protected ?TaskRepositoryInterface $taskRepository = null,
-        ?EditionLaneRepositoryInterface $editionLaneRepository = null,
-        ?LaneDispatchRepositoryInterface $dispatchRepository = null,
-        ?LaneRequestRepositoryInterface $laneRequestRepository = null,
+        ?EditionSectionRepositoryInterface $editionSectionRepository = null,
+        ?SectionDispatchRepositoryInterface $dispatchRepository = null,
+        ?SectionRequestRepositoryInterface $sectionRequestRepository = null,
     ) {
         $this->taskRepository ??= app(TaskRepositoryInterface::class);
-        $this->editionLaneRepository = $editionLaneRepository ?? app(EditionLaneRepositoryInterface::class);
-        $this->dispatchRepository = $dispatchRepository ?? app(LaneDispatchRepositoryInterface::class);
-        $this->laneRequestRepository = $laneRequestRepository ?? app(LaneRequestRepositoryInterface::class);
+        $this->editionSectionRepository = $editionSectionRepository ?? app(EditionSectionRepositoryInterface::class);
+        $this->dispatchRepository = $dispatchRepository ?? app(SectionDispatchRepositoryInterface::class);
+        $this->sectionRequestRepository = $sectionRequestRepository ?? app(SectionRequestRepositoryInterface::class);
     }
 
     /**
@@ -45,14 +45,14 @@ class StaffShiftViewService
      */
     public function getMyShiftViewData(Staff $staff, ?string $timetableFilter = null): MyShiftViewDataDTO
     {
-        $allLedEditionLanes = $this->staffRepository->loadShiftRelationsAndGetLedEditionLanes($staff);
-        $allLaneAssignments = $staff->editionLaneAssignments;
+        $allLedEditionSections = $this->staffRepository->loadShiftRelationsAndGetLedEditionSections($staff);
+        $allSectionAssignments = $staff->editionSectionAssignments;
         $allTgAssignments = $staff->editionTaskGroupAssignments;
-        $allActiveDispatches = $staff->laneDispatches->filter(fn (LaneDispatch $d): bool => $d->isDispatched())->values();
+        $allActiveDispatches = $staff->sectionDispatches->filter(fn (SectionDispatch $d): bool => $d->isDispatched())->values();
 
         // 所属する開催回次ID群（班長・班メンバー・タスクグループ担当）および応援派遣対象日から、未完了の運行日（Timetable）を収集
-        $editionIds = $allLedEditionLanes->pluck('festival_edition_id')
-            ->concat($allLaneAssignments->map(static fn ($a): ?int => $a->editionLane?->festival_edition_id))
+        $editionIds = $allLedEditionSections->pluck('festival_edition_id')
+            ->concat($allSectionAssignments->map(static fn ($a): ?int => $a->editionSection?->festival_edition_id))
             ->concat($allTgAssignments->pluck('festival_edition_id'))
             ->filter()
             ->map(static fn ($id): int => (int) $id)
@@ -61,7 +61,7 @@ class StaffShiftViewService
             ->all();
 
         $dispatchDates = $allActiveDispatches
-            ->map(static fn (LaneDispatch $d): ?string => $d->target_date?->toDateString())
+            ->map(static fn (SectionDispatch $d): ?string => $d->target_date?->toDateString())
             ->filter()
             ->unique()
             ->values()
@@ -87,79 +87,79 @@ class StaffShiftViewService
 
         // 所属班（回次別）のユニーク集合
         $allAffiliatedByKey = collect();
-        $allMemberEditionLanes = $allLaneAssignments
-            ->map(static fn ($a): ?EditionLane => $a->editionLane)
+        $allMemberEditionSections = $allSectionAssignments
+            ->map(static fn ($a): ?EditionSection => $a->editionSection)
             ->filter();
-        foreach ($allLedEditionLanes->concat($allMemberEditionLanes) as $el) {
-            $key = "{$el->festival_edition_id}-{$el->lane_id}";
+        foreach ($allLedEditionSections->concat($allMemberEditionSections) as $el) {
+            $key = "{$el->festival_edition_id}-{$el->section_id}";
             if (! $allAffiliatedByKey->has($key)) {
                 $allAffiliatedByKey->put($key, $el);
             }
         }
-        $allAffiliatedEditionLanes = $allAffiliatedByKey->values();
+        $allAffiliatedEditionSections = $allAffiliatedByKey->values();
 
         // 回次別全班マップ（班長コンソールでの親班・子班解決用）
-        $editionLanesByEditionAndLane = [];
-        $childEditionLanesByEditionAndParent = [];
+        $editionSectionsByEditionAndSection = [];
+        $childEditionSectionsByEditionAndParent = [];
         foreach ($timetables->pluck('festival_edition_id')->filter()->unique() as $edId) {
-            $edition = $allAffiliatedEditionLanes->firstWhere('festival_edition_id', (int) $edId)?->festivalEdition
+            $edition = $allAffiliatedEditionSections->firstWhere('festival_edition_id', (int) $edId)?->festivalEdition
                 ?? FestivalEdition::find((int) $edId);
             if ($edition === null) {
                 continue;
             }
-            $edLanes = $this->editionLaneRepository->getForEdition($edition);
-            foreach ($edLanes as $el) {
-                $editionLanesByEditionAndLane[(int) $edId][(int) $el->lane_id] = $el;
-                if ($el->lane?->parent_lane_id !== null) {
-                    $childEditionLanesByEditionAndParent[(int) $edId][(int) $el->lane->parent_lane_id][] = $el;
+            $edSections = $this->editionSectionRepository->getForEdition($edition);
+            foreach ($edSections as $el) {
+                $editionSectionsByEditionAndSection[(int) $edId][(int) $el->section_id] = $el;
+                if ($el->section?->parent_section_id !== null) {
+                    $childEditionSectionsByEditionAndParent[(int) $edId][(int) $el->section->parent_section_id][] = $el;
                 }
             }
         }
 
-        // 各運行日における対象 lane_id 集合（所属班＋当日応援先班＋班長管轄子班）
-        $taskLaneIds = [];
-        foreach ($allAffiliatedEditionLanes as $el) {
-            $taskLaneIds[(int) $el->lane_id] = (int) $el->lane_id;
+        // 各運行日における対象 section_id 集合（所属班＋当日応援先班＋班長管轄子班）
+        $taskSectionIds = [];
+        foreach ($allAffiliatedEditionSections as $el) {
+            $taskSectionIds[(int) $el->section_id] = (int) $el->section_id;
         }
         foreach ($allActiveDispatches as $d) {
-            $taskLaneIds[(int) $d->target_lane_id] = (int) $d->target_lane_id;
+            $taskSectionIds[(int) $d->target_section_id] = (int) $d->target_section_id;
         }
-        foreach ($allLedEditionLanes as $ledEl) {
-            foreach ($childEditionLanesByEditionAndParent[(int) $ledEl->festival_edition_id][(int) $ledEl->lane_id] ?? [] as $childEl) {
-                $taskLaneIds[(int) $childEl->lane_id] = (int) $childEl->lane_id;
+        foreach ($allLedEditionSections as $ledEl) {
+            foreach ($childEditionSectionsByEditionAndParent[(int) $ledEl->festival_edition_id][(int) $ledEl->section_id] ?? [] as $childEl) {
+                $taskSectionIds[(int) $childEl->section_id] = (int) $childEl->section_id;
             }
         }
         // タスクグループ年次担当として紐づく task_group_id 群（班未所属・班未割当タスクグループにも対応）
         $assignedTaskGroupIds = $allTgAssignments->pluck('task_group_id')->map(static fn ($id): int => (int) $id)->unique()->values()->all();
 
         $allCandidates = collect();
-        if ($timetables->isNotEmpty() && ($taskLaneIds !== [] || $assignedTaskGroupIds !== [])) {
+        if ($timetables->isNotEmpty() && ($taskSectionIds !== [] || $assignedTaskGroupIds !== [])) {
             $minDate = $timetables->min(static fn (Timetable $t): string => $t->target_date->toDateString());
             $maxDate = $timetables->max(static fn (Timetable $t): string => $t->target_date->toDateString());
             $rangeFrom = Carbon::parse((string) $minDate)->startOfDay();
             $rangeTo = Carbon::parse((string) $maxDate)->addDay()->startOfDay();
 
-            $laneCandidates = $taskLaneIds !== []
-                ? $this->taskRepository->getOverlappingDateRange($rangeFrom, $rangeTo, array_values($taskLaneIds))
+            $sectionCandidates = $taskSectionIds !== []
+                ? $this->taskRepository->getOverlappingDateRange($rangeFrom, $rangeTo, array_values($taskSectionIds))
                 : collect();
 
             $tgCandidates = $assignedTaskGroupIds !== []
                 ? Task::query()
-                    ->with(['taskGroup.lane'])
+                    ->with(['taskGroup.section'])
                     ->whereIn('task_group_id', $assignedTaskGroupIds)
                     ->overlappingRange($rangeFrom, $rangeTo)
                     ->orderedBySchedule()
                     ->get()
                 : collect();
 
-            $allCandidates = $laneCandidates->concat($tgCandidates)->unique('id')->values();
+            $allCandidates = $sectionCandidates->concat($tgCandidates)->unique('id')->values();
         }
 
         // 運行日ごとのタスク・所属班展開
         $allTasksEntries = collect();
-        $tasksByTimetableAndLane = [];
-        $affiliatedLanesByTimetableId = [];
-        $ledLanesByTimetableId = [];
+        $tasksByTimetableAndSection = [];
+        $affiliatedSectionsByTimetableId = [];
+        $ledSectionsByTimetableId = [];
 
         foreach ($timetables as $timetable) {
             $edId = (int) $timetable->festival_edition_id;
@@ -168,22 +168,22 @@ class StaffShiftViewService
             $dStr = $dStart->toDateString();
 
             $dayDispatches = $allActiveDispatches->filter(
-                static fn (LaneDispatch $d): bool => $d->target_date?->toDateString() === $dStr
+                static fn (SectionDispatch $d): bool => $d->target_date?->toDateString() === $dStr
             );
 
             $dayAffiliatedByKey = collect();
-            foreach ($allLedEditionLanes->filter(static fn (EditionLane $el): bool => (int) $el->festival_edition_id === $edId) as $ledEl) {
-                $dayAffiliatedByKey->put((int) $ledEl->lane_id, $ledEl);
+            foreach ($allLedEditionSections->filter(static fn (EditionSection $el): bool => (int) $el->festival_edition_id === $edId) as $ledEl) {
+                $dayAffiliatedByKey->put((int) $ledEl->section_id, $ledEl);
             }
-            foreach ($allLaneAssignments as $la) {
-                $el = $la->editionLane;
+            foreach ($allSectionAssignments as $la) {
+                $el = $la->editionSection;
                 if ($el === null || (int) $el->festival_edition_id !== $edId) {
                     continue;
                 }
                 if (! $la->appliesToDate($dStr)) {
                     continue;
                 }
-                $dayAffiliatedByKey->put((int) $el->lane_id, $el);
+                $dayAffiliatedByKey->put((int) $el->section_id, $el);
             }
             $dayAffiliated = $dayAffiliatedByKey->values();
 
@@ -196,38 +196,38 @@ class StaffShiftViewService
                 $dayTgRoleByGroupId[(int) $tga->task_group_id] = $tga->role_enum->shortLabel();
             }
 
-            // 応援先班が所属班リストに無ければ EditionLane を追加
+            // 応援先班が所属班リストに無ければ EditionSection を追加
             foreach ($dayDispatches as $dispatch) {
-                $targetLaneId = (int) $dispatch->target_lane_id;
-                if (! $dayAffiliated->contains('lane_id', $targetLaneId)) {
-                    $targetEl = $editionLanesByEditionAndLane[$edId][$targetLaneId] ?? null;
+                $targetSectionId = (int) $dispatch->target_section_id;
+                if (! $dayAffiliated->contains('section_id', $targetSectionId)) {
+                    $targetEl = $editionSectionsByEditionAndSection[$edId][$targetSectionId] ?? null;
                     if ($targetEl !== null) {
                         $dayAffiliated->push($targetEl);
                     }
                 }
             }
-            $dayAffiliated = $dayAffiliated->sortBy(static fn (EditionLane $el): array => [$el->display_order, (int) $el->lane_id])->values();
-            $affiliatedLanesByTimetableId[$timetable->id] = $dayAffiliated;
+            $dayAffiliated = $dayAffiliated->sortBy(static fn (EditionSection $el): array => [$el->display_order, (int) $el->section_id])->values();
+            $affiliatedSectionsByTimetableId[$timetable->id] = $dayAffiliated;
 
-            $dayLed = $allLedEditionLanes
-                ->filter(static fn (EditionLane $el): bool => (int) $el->festival_edition_id === $edId)
+            $dayLed = $allLedEditionSections
+                ->filter(static fn (EditionSection $el): bool => (int) $el->festival_edition_id === $edId)
                 ->values();
-            $ledLanesByTimetableId[$timetable->id] = $dayLed;
+            $ledSectionsByTimetableId[$timetable->id] = $dayLed;
 
-            $dayLaneLookup = $dayAffiliated->keyBy('lane_id');
+            $daySectionLookup = $dayAffiliated->keyBy('section_id');
             foreach ($dayLed as $ledEl) {
-                foreach ($childEditionLanesByEditionAndParent[$edId][(int) $ledEl->lane_id] ?? [] as $childEl) {
-                    $dayLaneLookup->put($childEl->lane_id, $childEl);
+                foreach ($childEditionSectionsByEditionAndParent[$edId][(int) $ledEl->section_id] ?? [] as $childEl) {
+                    $daySectionLookup->put($childEl->section_id, $childEl);
                 }
             }
 
             foreach ($allCandidates as $task) {
-                $laneId = $task->taskGroup?->lane_id;
+                $sectionId = $task->taskGroup?->section_id;
                 $groupId = (int) $task->task_group_id;
                 $isAssignedGroup = isset($dayTgRoleByGroupId[$groupId]);
-                $inDayLane = $laneId !== null && $dayLaneLookup->has((int) $laneId);
+                $inDaySection = $sectionId !== null && $daySectionLookup->has((int) $sectionId);
 
-                if (! $inDayLane && ! $isAssignedGroup) {
+                if (! $inDaySection && ! $isAssignedGroup) {
                     continue;
                 }
                 if (! $task->start_at || ! $task->end_at) {
@@ -241,20 +241,20 @@ class StaffShiftViewService
                     continue;
                 }
 
-                if ($inDayLane) {
-                    $tasksByTimetableAndLane[$timetable->id][(int) $laneId] ??= collect();
-                    $tasksByTimetableAndLane[$timetable->id][(int) $laneId]->push($task);
+                if ($inDaySection) {
+                    $tasksByTimetableAndSection[$timetable->id][(int) $sectionId] ??= collect();
+                    $tasksByTimetableAndSection[$timetable->id][(int) $sectionId]->push($task);
                 }
 
                 // マイシフトタイムラインには所属・応援先班のタスク、および自分の年次担当タスクグループのタスクを追加
-                if (($laneId !== null && $dayAffiliated->contains('lane_id', (int) $laneId)) || $isAssignedGroup) {
+                if (($sectionId !== null && $dayAffiliated->contains('section_id', (int) $sectionId)) || $isAssignedGroup) {
                     $key = "{$timetable->id}-{$task->id}";
                     if (! $allTasksEntries->has($key)) {
                         $cloned = clone $task;
                         $cloned->setAttribute('context_timetable_id', (int) $timetable->id);
                         $cloned->setAttribute('context_timetable', $timetable);
-                        $cloned->setAttribute('context_lane_id', $laneId !== null ? (int) $laneId : 0);
-                        $cloned->setAttribute('context_edition_lane', $laneId !== null ? $dayAffiliated->firstWhere('lane_id', (int) $laneId) : null);
+                        $cloned->setAttribute('context_section_id', $sectionId !== null ? (int) $sectionId : 0);
+                        $cloned->setAttribute('context_edition_section', $sectionId !== null ? $dayAffiliated->firstWhere('section_id', (int) $sectionId) : null);
                         $cloned->setAttribute('is_assigned_task_group', $isAssignedGroup);
                         $cloned->setAttribute('assigned_task_group_role_label', $dayTgRoleByGroupId[$groupId] ?? null);
                         $allTasksEntries->put($key, $cloned);
@@ -290,23 +290,23 @@ class StaffShiftViewService
         $timetableOptions = $this->buildTimetableOptions(
             $timetables,
             $allTasks,
-            $ledLanesByTimetableId,
+            $ledSectionsByTimetableId,
             $activeTimetable?->id
         );
 
-        $affiliatedLanes = $showAllTimetables
-            ? $allAffiliatedEditionLanes
-            : ($activeTimetable ? ($affiliatedLanesByTimetableId[$activeTimetable->id] ?? collect()) : collect());
+        $affiliatedSections = $showAllTimetables
+            ? $allAffiliatedEditionSections
+            : ($activeTimetable ? ($affiliatedSectionsByTimetableId[$activeTimetable->id] ?? collect()) : collect());
 
-        $ledLanes = $showAllTimetables
-            ? $allLedEditionLanes
-            : ($activeTimetable ? ($ledLanesByTimetableId[$activeTimetable->id] ?? collect()) : collect());
+        $ledSections = $showAllTimetables
+            ? $allLedEditionSections
+            : ($activeTimetable ? ($ledSectionsByTimetableId[$activeTimetable->id] ?? collect()) : collect());
 
         $activeDispatches = $showAllTimetables
             ? $allActiveDispatches
             : ($activeTimetable?->target_date
                 ? $allActiveDispatches->filter(
-                    static fn (LaneDispatch $d): bool => $d->target_date?->toDateString() === $activeTimetable->target_date->toDateString()
+                    static fn (SectionDispatch $d): bool => $d->target_date?->toDateString() === $activeTimetable->target_date->toDateString()
                 )->values()
                 : collect());
 
@@ -317,64 +317,64 @@ class StaffShiftViewService
                 : collect());
 
         // 班長コンソール用データ（選択運行日ベース）
-        $tasksByLaneId = [];
-        $childEditionLanesByParentLaneId = [];
-        $parentEditionLaneByLaneId = [];
-        $incomingDispatchesByLaneId = [];
-        $requestsByLaneId = [];
+        $tasksBySectionId = [];
+        $childEditionSectionsByParentSectionId = [];
+        $parentEditionSectionBySectionId = [];
+        $incomingDispatchesBySectionId = [];
+        $requestsBySectionId = [];
 
         $consoleDate = $activeTimetable?->target_date ?? $timetables->first()?->target_date;
         if ($activeTimetable !== null) {
-            foreach ($tasksByTimetableAndLane[$activeTimetable->id] ?? [] as $laneId => $laneTasks) {
-                $tasksByLaneId[(int) $laneId] = $laneTasks->sortBy([
+            foreach ($tasksByTimetableAndSection[$activeTimetable->id] ?? [] as $sectionId => $sectionTasks) {
+                $tasksBySectionId[(int) $sectionId] = $sectionTasks->sortBy([
                     static fn (Task $a, Task $b): int => ($a->start_at?->getTimestamp() ?? 0) <=> ($b->start_at?->getTimestamp() ?? 0),
                     static fn (Task $a, Task $b): int => $a->id <=> $b->id,
                 ])->values();
             }
         }
 
-        $relevantLaneIdsForConsole = [];
-        foreach ($ledLanes as $ledEl) {
+        $relevantSectionIdsForConsole = [];
+        foreach ($ledSections as $ledEl) {
             $edId = (int) $ledEl->festival_edition_id;
-            $laneId = (int) $ledEl->lane_id;
-            $relevantLaneIdsForConsole[$laneId] = $laneId;
+            $sectionId = (int) $ledEl->section_id;
+            $relevantSectionIdsForConsole[$sectionId] = $sectionId;
 
-            $parentId = $ledEl->lane?->parent_lane_id;
-            if ($parentId !== null && isset($editionLanesByEditionAndLane[$edId][(int) $parentId])) {
-                $parentEditionLaneByLaneId[$laneId] = $editionLanesByEditionAndLane[$edId][(int) $parentId];
+            $parentId = $ledEl->section?->parent_section_id;
+            if ($parentId !== null && isset($editionSectionsByEditionAndSection[$edId][(int) $parentId])) {
+                $parentEditionSectionBySectionId[$sectionId] = $editionSectionsByEditionAndSection[$edId][(int) $parentId];
             }
 
-            $children = collect($childEditionLanesByEditionAndParent[$edId][$laneId] ?? []);
+            $children = collect($childEditionSectionsByEditionAndParent[$edId][$sectionId] ?? []);
             if ($children->isNotEmpty()) {
-                $childEditionLanesByParentLaneId[$laneId] = $children;
+                $childEditionSectionsByParentSectionId[$sectionId] = $children;
                 foreach ($children as $childEl) {
-                    $relevantLaneIdsForConsole[(int) $childEl->lane_id] = (int) $childEl->lane_id;
+                    $relevantSectionIdsForConsole[(int) $childEl->section_id] = (int) $childEl->section_id;
                 }
             }
         }
 
-        if ($consoleDate !== null && $relevantLaneIdsForConsole !== []) {
-            $dayRequests = $this->laneRequestRepository->getForDateAndLaneIds($consoleDate, array_values($relevantLaneIdsForConsole));
+        if ($consoleDate !== null && $relevantSectionIdsForConsole !== []) {
+            $dayRequests = $this->sectionRequestRepository->getForDateAndSectionIds($consoleDate, array_values($relevantSectionIdsForConsole));
             foreach ($dayRequests as $req) {
-                $requestsByLaneId[(int) $req->lane_id] ??= collect();
-                $requestsByLaneId[(int) $req->lane_id]->push($req);
+                $requestsBySectionId[(int) $req->section_id] ??= collect();
+                $requestsBySectionId[(int) $req->section_id]->push($req);
             }
 
             $dayIncoming = $this->dispatchRepository->getActiveForDate($consoleDate);
             foreach ($dayIncoming as $d) {
-                $incomingDispatchesByLaneId[(int) $d->target_lane_id] ??= collect();
-                $incomingDispatchesByLaneId[(int) $d->target_lane_id]->push($d);
+                $incomingDispatchesBySectionId[(int) $d->target_section_id] ??= collect();
+                $incomingDispatchesBySectionId[(int) $d->target_section_id]->push($d);
             }
         }
 
         $pendingRequestIds = [];
-        foreach ($ledLanes as $ledEl) {
-            $laneId = (int) $ledEl->lane_id;
-            foreach (($requestsByLaneId[$laneId] ?? collect())->where('status', 'pending') as $r) {
+        foreach ($ledSections as $ledEl) {
+            $sectionId = (int) $ledEl->section_id;
+            foreach (($requestsBySectionId[$sectionId] ?? collect())->where('status', 'pending') as $r) {
                 $pendingRequestIds[(int) $r->id] = true;
             }
-            foreach ($childEditionLanesByParentLaneId[$laneId] ?? [] as $childEl) {
-                foreach (($requestsByLaneId[(int) $childEl->lane_id] ?? collect())->where('status', 'pending') as $cr) {
+            foreach ($childEditionSectionsByParentSectionId[$sectionId] ?? [] as $childEl) {
+                foreach (($requestsBySectionId[(int) $childEl->section_id] ?? collect())->where('status', 'pending') as $cr) {
                     $pendingRequestIds[(int) $cr->id] = true;
                 }
             }
@@ -391,7 +391,7 @@ class StaffShiftViewService
 
             return $task->start_at ? $task->presenter()->dateLabel() : '日付未設定';
         });
-        $laneFilters = $this->buildLaneFilters($tasks, $affiliatedLanes);
+        $sectionFilters = $this->buildSectionFilters($tasks, $affiliatedSections);
 
         return new MyShiftViewDataDTO(
             staff: $staff,
@@ -402,21 +402,21 @@ class StaffShiftViewService
             allTimetablesReadOnly: $allTimetablesReadOnly,
             showAllTimetables: $showAllTimetables,
             timetableFilterValue: $timetableFilterValue,
-            affiliatedLanes: $affiliatedLanes,
+            affiliatedSections: $affiliatedSections,
             activeDispatches: $activeDispatches,
             tasks: $tasks,
             groupedTasks: $groupedTasks,
-            laneFilters: $laneFilters,
+            sectionFilters: $sectionFilters,
             currentTask: $resolvedTasks['current_task'],
             nextTask: $resolvedTasks['next_task'],
-            ledLanes: $ledLanes,
+            ledSections: $ledSections,
             totalTaskCount: $tasks->count(),
             pendingLeaderRequestCount: count($pendingRequestIds),
-            tasksByLaneId: $tasksByLaneId,
-            childEditionLanesByParentLaneId: $childEditionLanesByParentLaneId,
-            parentEditionLaneByLaneId: $parentEditionLaneByLaneId,
-            incomingDispatchesByLaneId: $incomingDispatchesByLaneId,
-            requestsByLaneId: $requestsByLaneId,
+            tasksBySectionId: $tasksBySectionId,
+            childEditionSectionsByParentSectionId: $childEditionSectionsByParentSectionId,
+            parentEditionSectionBySectionId: $parentEditionSectionBySectionId,
+            incomingDispatchesBySectionId: $incomingDispatchesBySectionId,
+            requestsBySectionId: $requestsBySectionId,
         );
     }
 
@@ -499,13 +499,13 @@ class StaffShiftViewService
     /**
      * @param  SupportCollection<int, Timetable>  $timetables
      * @param  SupportCollection<int, Task>  $allTasks
-     * @param  array<int, SupportCollection<int, EditionLane>>  $ledLanesByTimetableId
+     * @param  array<int, SupportCollection<int, EditionSection>>  $ledSectionsByTimetableId
      * @return SupportCollection<int, MyShiftTimetableOptionDTO>
      */
     protected function buildTimetableOptions(
         SupportCollection $timetables,
         SupportCollection $allTasks,
-        array $ledLanesByTimetableId,
+        array $ledSectionsByTimetableId,
         ?int $selectedTimetableId
     ): SupportCollection {
         $todayDate = now()->format('Y-m-d');
@@ -517,7 +517,7 @@ class StaffShiftViewService
         return $timetables->map(function (Timetable $timetable) use (
             $todayDate,
             $taskCounts,
-            $ledLanesByTimetableId,
+            $ledSectionsByTimetableId,
             $selectedTimetableId
         ): MyShiftTimetableOptionDTO {
             $dateStr = $timetable->target_date?->format('Y-m-d');
@@ -545,7 +545,7 @@ class StaffShiftViewService
                 temporalStatus: $temporalStatus,
                 temporalLabel: $temporalLabel,
                 taskCount: (int) ($taskCounts->get($timetable->id) ?? 0),
-                ledLaneCount: ($ledLanesByTimetableId[$timetable->id] ?? collect())->count(),
+                ledSectionCount: ($ledSectionsByTimetableId[$timetable->id] ?? collect())->count(),
                 isSelected: $selectedTimetableId === $timetable->id,
             );
         })->values();
@@ -553,36 +553,36 @@ class StaffShiftViewService
 
     /**
      * @param  SupportCollection<int, Task>  $tasks
-     * @param  SupportCollection<int, EditionLane>  $affiliatedLanes
-     * @return SupportCollection<int, MyShiftLaneFilterOptionDTO>
+     * @param  SupportCollection<int, EditionSection>  $affiliatedSections
+     * @return SupportCollection<int, MyShiftSectionFilterOptionDTO>
      */
-    protected function buildLaneFilters(SupportCollection $tasks, SupportCollection $affiliatedLanes): SupportCollection
+    protected function buildSectionFilters(SupportCollection $tasks, SupportCollection $affiliatedSections): SupportCollection
     {
-        $laneMeta = [];
-        $laneLookup = $affiliatedLanes->keyBy('lane_id');
+        $sectionMeta = [];
+        $sectionLookup = $affiliatedSections->keyBy('section_id');
 
         foreach ($tasks as $task) {
-            $laneId = (int) ($task->getAttribute('context_lane_id') ?? 0);
-            $lane = $task->getAttribute('context_edition_lane') ?? $laneLookup->get($laneId);
-            if (! $lane instanceof EditionLane) {
+            $sectionId = (int) ($task->getAttribute('context_section_id') ?? 0);
+            $section = $task->getAttribute('context_edition_section') ?? $sectionLookup->get($sectionId);
+            if (! $section instanceof EditionSection) {
                 continue;
             }
 
-            if (! isset($laneMeta[$laneId])) {
-                $laneMeta[$laneId] = [
-                    'lane' => $lane,
+            if (! isset($sectionMeta[$sectionId])) {
+                $sectionMeta[$sectionId] = [
+                    'section' => $section,
                     'count' => 0,
                 ];
             }
-            $laneMeta[$laneId]['count']++;
+            $sectionMeta[$sectionId]['count']++;
         }
 
-        return collect($laneMeta)
-            ->sortBy(static fn (array $item): int => $item['lane']->display_order)
-            ->map(static fn (array $item): MyShiftLaneFilterOptionDTO => new MyShiftLaneFilterOptionDTO(
-                id: (int) $item['lane']->lane_id,
-                name: $item['lane']->name,
-                icon: $item['lane']->icon ?: '📋',
+        return collect($sectionMeta)
+            ->sortBy(static fn (array $item): int => $item['section']->display_order)
+            ->map(static fn (array $item): MyShiftSectionFilterOptionDTO => new MyShiftSectionFilterOptionDTO(
+                id: (int) $item['section']->section_id,
+                name: $item['section']->name,
+                icon: $item['section']->icon ?: '📋',
                 taskCount: $item['count'],
             ))
             ->values();

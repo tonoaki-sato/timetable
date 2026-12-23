@@ -3,7 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\TaskGroup;
-use App\Presenters\LanePresenter;
+use App\Presenters\SectionPresenter;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -17,9 +17,9 @@ class StoreTaskGroupRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $laneId = $this->input('lane_id');
+        $sectionId = $this->input('section_id');
         $this->merge([
-            'lane_id' => ($laneId === '' || $laneId === null) ? null : (int) $laneId,
+            'section_id' => ($sectionId === '' || $sectionId === null) ? null : (int) $sectionId,
             'color' => $this->input('color') ?: 'slate',
             'is_active' => $this->has('_form') ? $this->boolean('is_active', true) : $this->boolean('is_active', true),
         ]);
@@ -32,9 +32,9 @@ class StoreTaskGroupRequest extends FormRequest
     {
         return [
             '_form' => ['nullable', 'string', 'max:50'],
-            'lane_id' => ['nullable', 'integer', 'exists:lanes,id'],
+            'section_id' => ['nullable', 'integer', 'exists:sections,id'],
             'name' => ['required', 'string', 'max:100', 'unique:task_groups,name'],
-            'color' => ['required', 'string', Rule::in(array_keys(LanePresenter::COLOR_OPTIONS))],
+            'color' => ['required', 'string', Rule::in(array_keys(SectionPresenter::COLOR_OPTIONS))],
             'icon' => ['nullable', 'string', 'max:50'],
             'description' => ['nullable', 'string', 'max:2000'],
             'is_active' => ['boolean'],
@@ -47,7 +47,7 @@ class StoreTaskGroupRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'lane_id' => '担当班',
+            'section_id' => '担当班',
             'name' => 'タスクグループ名',
             'color' => '識別カラー',
             'icon' => 'アイコン',

@@ -7,13 +7,13 @@ use Carbon\Carbon;
 readonly class TaskFilterDTO
 {
     /**
-     * @param  list<string>|null  $selectedLaneTokens  null=全選択, []=全解除, ['1','2','unassigned']=指定班のみ
+     * @param  list<string>|null  $selectedSectionTokens  null=全選択, []=全解除, ['1','2','unassigned']=指定班のみ
      */
     public function __construct(
         public ?Carbon $dateFrom = null,
         public ?Carbon $dateTo = null,
         public ?int $taskGroupId = null,
-        public ?array $selectedLaneTokens = null,
+        public ?array $selectedSectionTokens = null,
         public ?string $keyword = null,
     ) {}
 
@@ -22,37 +22,37 @@ readonly class TaskFilterDTO
         return $this->dateFrom !== null || $this->dateTo !== null;
     }
 
-    public function isAllLanesSelected(): bool
+    public function isAllSectionsSelected(): bool
     {
-        return $this->selectedLaneTokens === null;
+        return $this->selectedSectionTokens === null;
     }
 
-    public function isNoLanesSelected(): bool
+    public function isNoSectionsSelected(): bool
     {
-        return $this->selectedLaneTokens === [];
+        return $this->selectedSectionTokens === [];
     }
 
-    public function isLaneTokenSelected(string $token): bool
+    public function isSectionTokenSelected(string $token): bool
     {
-        return $this->selectedLaneTokens === null || in_array($token, $this->selectedLaneTokens, true);
+        return $this->selectedSectionTokens === null || in_array($token, $this->selectedSectionTokens, true);
     }
 
-    public function includesUnassignedLane(): bool
+    public function includesUnassignedSection(): bool
     {
-        return $this->isLaneTokenSelected('unassigned');
+        return $this->isSectionTokenSelected('unassigned');
     }
 
     /**
      * @return list<int>
      */
-    public function selectedLaneIds(): array
+    public function selectedSectionIds(): array
     {
-        if ($this->selectedLaneTokens === null) {
+        if ($this->selectedSectionTokens === null) {
             return [];
         }
 
         $ids = [];
-        foreach ($this->selectedLaneTokens as $token) {
+        foreach ($this->selectedSectionTokens as $token) {
             if (ctype_digit($token) && (int) $token > 0) {
                 $ids[] = (int) $token;
             }
@@ -61,24 +61,24 @@ readonly class TaskFilterDTO
         return $ids;
     }
 
-    public function lanesQueryValue(): string
+    public function sectionsQueryValue(): string
     {
-        if ($this->selectedLaneTokens === null) {
+        if ($this->selectedSectionTokens === null) {
             return '';
         }
 
-        if ($this->selectedLaneTokens === []) {
+        if ($this->selectedSectionTokens === []) {
             return 'none';
         }
 
-        return implode(',', $this->selectedLaneTokens);
+        return implode(',', $this->selectedSectionTokens);
     }
 
     public function hasActiveFilters(): bool
     {
         return $this->hasDateRange()
             || $this->taskGroupId !== null
-            || $this->selectedLaneTokens !== null
+            || $this->selectedSectionTokens !== null
             || ($this->keyword !== null && trim($this->keyword) !== '');
     }
 }

@@ -3,7 +3,7 @@
 namespace App\DTOs;
 
 use App\Models\GozaIncident;
-use App\Models\LaneRequest;
+use App\Models\SectionRequest;
 use App\Models\Task;
 use App\Models\Timetable;
 use Illuminate\Database\Eloquent\Collection;
@@ -18,7 +18,7 @@ readonly class OperationsDashboardDTO
      * @param  Collection<int, Task>  $nextTasks
      * @param  array{status: string, label: string}  $roadStatus
      * @param  array{status: string, label: string}  $festivalStatus
-     * @param  Collection<int, LaneRequest>  $pendingLaneRequests
+     * @param  Collection<int, SectionRequest>  $pendingSectionRequests
      * @param  array<string, int>  $gozaReceptionSummary
      * @param  Collection<int, GozaIncident>  $recentGozaIncidents
      */
@@ -32,8 +32,8 @@ readonly class OperationsDashboardDTO
         public int $assignedStaffCount,
         public int $totalTasks,
         public int $activeDispatchesCount,
-        public int $pendingLaneRequestsCount,
-        public Collection $pendingLaneRequests,
+        public int $pendingSectionRequestsCount,
+        public Collection $pendingSectionRequests,
         public array $gozaReceptionSummary,
         public Collection $recentGozaIncidents,
     ) {}

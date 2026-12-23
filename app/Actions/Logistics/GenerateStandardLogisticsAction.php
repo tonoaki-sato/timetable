@@ -8,9 +8,9 @@ use App\Enums\LogisticsOperationType;
 use App\Enums\LogisticsOperatorType;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
 use App\Models\Location;
 use App\Models\LogisticsOperation;
+use App\Models\Section;
 use App\Services\LogisticsOperationService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -34,7 +34,7 @@ class GenerateStandardLogisticsAction
         $dates = $this->logisticsService->resolveEditionDates($edition);
 
         $locations = Location::query()->get()->keyBy('name');
-        $lanes = Lane::query()->get()->keyBy('name');
+        $sections = Section::query()->get()->keyBy('name');
         $equipments = Equipment::query()->get()->keyBy('name');
 
         $banshoUnderground = $locations->get('番所地下倉庫');
@@ -42,11 +42,11 @@ class GenerateStandardLogisticsAction
         $taxOfficeParking = $locations->get('税務署前駐車場');
         $communityRoom = $locations->get('コミュニティルーム');
 
-        $coneLane = $lanes->get('カラーコーン');
-        $waterLane = $lanes->get('給水設備');
-        $gozaLane = $lanes->get('ござ市');
-        $honjinLane = $lanes->get('本陣');
-        $kanjiLane = $lanes->get('幹事会');
+        $coneSection = $sections->get('カラーコーン');
+        $waterSection = $sections->get('給水設備');
+        $gozaSection = $sections->get('ござ市');
+        $honjinSection = $sections->get('本陣');
+        $kanjiSection = $sections->get('幹事会');
 
         $definitions = [
             [
@@ -62,7 +62,7 @@ class GenerateStandardLogisticsAction
                 'to_location_id' => $banshoSpace?->id,
                 'to_location' => $banshoSpace?->name ?? '番所前スペース',
                 'operator_type' => LogisticsOperatorType::EventCompany->value,
-                'lane_id' => $kanjiLane?->id,
+                'section_id' => $kanjiSection?->id,
                 'witness_required' => true,
                 'notes' => 'ペダル動作・ポリタンク数・テーブル・イス等を受領検品しサイン（立会必須）',
                 'display_order' => 10,
@@ -88,7 +88,7 @@ class GenerateStandardLogisticsAction
                 'to_location_id' => $banshoSpace?->id,
                 'to_location' => $banshoSpace?->name ?? '番所前スペース',
                 'operator_type' => LogisticsOperatorType::Committee->value,
-                'lane_id' => $kanjiLane?->id,
+                'section_id' => $kanjiSection?->id,
                 'witness_required' => false,
                 'notes' => '地下倉庫から地上スペースへ台車等で一括搬出し員数確認',
                 'display_order' => 20,
@@ -113,7 +113,7 @@ class GenerateStandardLogisticsAction
                 'to_location_id' => $taxOfficeParking?->id,
                 'to_location' => $taxOfficeParking?->name ?? '税務署前駐車場',
                 'operator_type' => LogisticsOperatorType::Committee->value,
-                'lane_id' => $kanjiLane?->id,
+                'section_id' => $kanjiSection?->id,
                 'witness_required' => false,
                 'notes' => '番所前スペースが翌日ブース化するため、駐車場貸切開始後に一括移動',
                 'display_order' => 30,
@@ -139,7 +139,7 @@ class GenerateStandardLogisticsAction
                 'to_location_id' => null,
                 'to_location' => '本陣・各ステージ・本部テント位置',
                 'operator_type' => LogisticsOperatorType::EventCompany->value,
-                'lane_id' => $honjinLane?->id,
+                'section_id' => $honjinSection?->id,
                 'witness_required' => false,
                 'notes' => '1日目早朝にイベント会社が搬入・設営完了。放送設備テストを含む',
                 'display_order' => 40,
@@ -163,7 +163,7 @@ class GenerateStandardLogisticsAction
                 'to_location_id' => null,
                 'to_location' => 'ござ市本陣受渡場所',
                 'operator_type' => LogisticsOperatorType::Committee->value,
-                'lane_id' => $gozaLane?->id,
+                'section_id' => $gozaSection?->id,
                 'witness_required' => false,
                 'notes' => '9:00受付開始前に本陣受渡場所へ展開',
                 'display_order' => 50,
@@ -187,7 +187,7 @@ class GenerateStandardLogisticsAction
                 'to_location_id' => null,
                 'to_location' => '会場各規制ポイント',
                 'operator_type' => LogisticsOperatorType::Committee->value,
-                'lane_id' => $coneLane?->id,
+                'section_id' => $coneSection?->id,
                 'witness_required' => false,
                 'notes' => '10:00通行止め開始前に仮置きし、開始直後に支道出入口から順に本配置',
                 'display_order' => 60,
@@ -208,7 +208,7 @@ class GenerateStandardLogisticsAction
                 'to_location_id' => null,
                 'to_location' => '各給水ポイント',
                 'operator_type' => LogisticsOperatorType::Committee->value,
-                'lane_id' => $waterLane?->id,
+                'section_id' => $waterSection?->id,
                 'witness_required' => false,
                 'notes' => '注水・水漏れ・ペダル動作確認を実施',
                 'display_order' => 70,
@@ -230,7 +230,7 @@ class GenerateStandardLogisticsAction
                 'to_location_id' => $taxOfficeParking?->id,
                 'to_location' => $taxOfficeParking?->name ?? '税務署前駐車場',
                 'operator_type' => LogisticsOperatorType::Committee->value,
-                'lane_id' => $coneLane?->id,
+                'section_id' => $coneSection?->id,
                 'witness_required' => false,
                 'notes' => '支道出入口から速やかに撤去し、2日目再設置に近い駐車場へ夜間保管',
                 'display_order' => 80,
@@ -253,7 +253,7 @@ class GenerateStandardLogisticsAction
                 'to_location_id' => $communityRoom?->id ?? $taxOfficeParking?->id,
                 'to_location' => ($communityRoom ?? $taxOfficeParking)?->name ?? 'コミュニティルーム',
                 'operator_type' => LogisticsOperatorType::Committee->value,
-                'lane_id' => $gozaLane?->id,
+                'section_id' => $gozaSection?->id,
                 'witness_required' => false,
                 'notes' => '1日目終了時の全量返却確認・夜間保管',
                 'display_order' => 90,
@@ -277,7 +277,7 @@ class GenerateStandardLogisticsAction
                 'to_location_id' => null,
                 'to_location' => 'ござ市本陣受渡場所',
                 'operator_type' => LogisticsOperatorType::Committee->value,
-                'lane_id' => $gozaLane?->id,
+                'section_id' => $gozaSection?->id,
                 'witness_required' => false,
                 'notes' => '2日目朝の本陣再貸出準備',
                 'display_order' => 100,
@@ -301,7 +301,7 @@ class GenerateStandardLogisticsAction
                 'to_location_id' => null,
                 'to_location' => '会場各設置ポイント',
                 'operator_type' => LogisticsOperatorType::Committee->value,
-                'lane_id' => $coneLane?->id,
+                'section_id' => $coneSection?->id,
                 'witness_required' => false,
                 'notes' => '通行止め開始に合わせてコーン本設置および給水設備注水稼働',
                 'display_order' => 110,
@@ -324,7 +324,7 @@ class GenerateStandardLogisticsAction
                 'to_location_id' => $banshoUnderground?->id,
                 'to_location' => $banshoUnderground?->name ?? '番所地下倉庫',
                 'operator_type' => LogisticsOperatorType::Committee->value,
-                'lane_id' => $kanjiLane?->id,
+                'section_id' => $kanjiSection?->id,
                 'witness_required' => false,
                 'notes' => '自前資機材は清掃・員数確認のうえ地下倉庫へ格納、レンタル設備は番所前スペースへ集約',
                 'display_order' => 120,
@@ -350,7 +350,7 @@ class GenerateStandardLogisticsAction
                 'to_location_id' => null,
                 'to_location' => '業者トラック回収',
                 'operator_type' => LogisticsOperatorType::Joint->value,
-                'lane_id' => $kanjiLane?->id,
+                'section_id' => $kanjiSection?->id,
                 'witness_required' => true,
                 'notes' => '業者トラック積み込みに立ち会い、員数確認の上で返却サイン（立会必須）',
                 'display_order' => 130,

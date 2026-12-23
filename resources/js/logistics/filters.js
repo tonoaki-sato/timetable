@@ -4,7 +4,7 @@
 export function initLogisticsFilters() {
     const phaseTabs = document.querySelectorAll('[data-phase-tab]');
     const operatorButtons = document.querySelectorAll('[data-operator-filter]');
-    const laneSelect = document.getElementById('logistics-filter-lane');
+    const sectionSelect = document.getElementById('logistics-filter-section');
     const searchInput = document.getElementById('logistics-search-input');
     const witnessCheckbox = document.getElementById('logistics-filter-witness');
     const cards = Array.from(document.querySelectorAll('[data-operation-card]'));
@@ -40,8 +40,8 @@ export function initLogisticsFilters() {
         if (activePhase && activePhase !== 'all') {
             url.searchParams.set('phase', activePhase);
         }
-        if (laneSelect && laneSelect.value) {
-            url.searchParams.set('lane_id', laneSelect.value);
+        if (sectionSelect && sectionSelect.value) {
+            url.searchParams.set('section_id', sectionSelect.value);
         }
         if (activeOperator && activeOperator !== 'all') {
             url.searchParams.set('operator_type', activeOperator);
@@ -54,19 +54,19 @@ export function initLogisticsFilters() {
 
     const applyFilters = () => {
         const keyword = (searchInput?.value || '').trim().toLowerCase();
-        const laneId = laneSelect?.value || '';
+        const sectionId = sectionSelect?.value || '';
         const witnessOnly = Boolean(witnessCheckbox?.checked);
 
         let visibleCount = 0;
 
         cards.forEach((card) => {
             const matchPhase = activePhase === 'all' || card.dataset.phase === activePhase;
-            const matchLane = !laneId || card.dataset.laneId === laneId;
+            const matchSection = !sectionId || card.dataset.sectionId === sectionId;
             const matchOperator = activeOperator === 'all' || card.dataset.operatorType === activeOperator;
             const matchWitness = !witnessOnly || card.dataset.witnessRequired === '1';
             const matchKeyword = !keyword || (card.dataset.searchText || '').includes(keyword);
 
-            const isVisible = matchPhase && matchLane && matchOperator && matchWitness && matchKeyword;
+            const isVisible = matchPhase && matchSection && matchOperator && matchWitness && matchKeyword;
             card.classList.toggle('hidden', !isVisible);
             if (isVisible) {
                 visibleCount++;
@@ -119,7 +119,7 @@ export function initLogisticsFilters() {
         });
     });
 
-    laneSelect?.addEventListener('change', applyFilters);
+    sectionSelect?.addEventListener('change', applyFilters);
     searchInput?.addEventListener('input', applyFilters);
     witnessCheckbox?.addEventListener('change', applyFilters);
 

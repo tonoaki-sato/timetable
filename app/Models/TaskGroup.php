@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
-    'lane_id',
+    'section_id',
     'name',
     'color',
     'icon',
@@ -43,7 +43,7 @@ class TaskGroup extends Model
     protected function casts(): array
     {
         return [
-            'lane_id' => 'integer',
+            'section_id' => 'integer',
             'display_order' => 'integer',
             'is_active' => 'boolean',
             'created_at' => 'datetime',
@@ -54,11 +54,11 @@ class TaskGroup extends Model
     /**
      * 担当班マスターとのリレーション（未割当可）
      *
-     * @return BelongsTo<Lane, $this>
+     * @return BelongsTo<Section, $this>
      */
-    public function lane(): BelongsTo
+    public function section(): BelongsTo
     {
-        return $this->belongsTo(Lane::class, 'lane_id');
+        return $this->belongsTo(Section::class, 'section_id');
     }
 
     /**
@@ -89,9 +89,9 @@ class TaskGroup extends Model
     /**
      * 担当班が割り当てられているか判定
      */
-    public function isAssignedToLane(): bool
+    public function isAssignedToSection(): bool
     {
-        return $this->lane_id !== null;
+        return $this->section_id !== null;
     }
 
     /**
@@ -99,15 +99,15 @@ class TaskGroup extends Model
      */
     public function isUnassigned(): bool
     {
-        return $this->lane_id === null;
+        return $this->section_id === null;
     }
 
     /**
      * 個別時間帯担当班へ割り当てられているか判定
      */
-    public function isTimeSlotLane(): bool
+    public function isTimeSlotSection(): bool
     {
-        return $this->lane?->isTimeSlot() ?? false;
+        return $this->section?->isTimeSlot() ?? false;
     }
 
     /**
@@ -115,7 +115,7 @@ class TaskGroup extends Model
      */
     public function scopeAssigned(Builder $query): Builder
     {
-        return $query->whereNotNull('lane_id');
+        return $query->whereNotNull('section_id');
     }
 
     /**
@@ -123,7 +123,7 @@ class TaskGroup extends Model
      */
     public function scopeUnassigned(Builder $query): Builder
     {
-        return $query->whereNull('lane_id');
+        return $query->whereNull('section_id');
     }
 
     /**

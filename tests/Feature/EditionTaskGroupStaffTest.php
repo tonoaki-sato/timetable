@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Enums\TaskGroupStaffRole;
 use App\Models\EditionTaskGroupStaff;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
+use App\Models\Section;
 use App\Models\Staff;
 use App\Models\TaskGroup;
 use App\Models\User;
@@ -31,11 +31,11 @@ class EditionTaskGroupStaffTest extends TestCase
         $this->edition2027 = FestivalEdition::factory()->create(['year' => 2027, 'name' => '第35回（2027）']);
     }
 
-    public function test_unassigned_task_group_can_have_edition_staff_and_remains_intact_when_lane_changes(): void
+    public function test_unassigned_task_group_can_have_edition_staff_and_remains_intact_when_section_changes(): void
     {
         $staffA = Staff::factory()->create(['name' => '2026年担当', 'is_active' => true]);
         $staffB = Staff::factory()->create(['name' => '2027年担当', 'is_active' => true]);
-        $group = TaskGroup::factory()->create(['name' => '新規企画グループ', 'lane_id' => null]);
+        $group = TaskGroup::factory()->create(['name' => '新規企画グループ', 'section_id' => null]);
 
         // 班未割当のまま2026年担当者を割当（疎結合）
         $this->actingAs($this->admin)->post(route('assignments.task-group-staff.store'), [
@@ -54,10 +54,10 @@ class EditionTaskGroupStaffTest extends TestCase
         ])->assertRedirect();
 
         // タスクグループの担当班を後から設定・変更しても年次担当は破損しない
-        $lane1 = Lane::factory()->create(['name' => '班A']);
-        $lane2 = Lane::factory()->create(['name' => '班B']);
-        $group->update(['lane_id' => $lane1->id]);
-        $group->update(['lane_id' => $lane2->id]);
+        $section1 = Section::factory()->create(['name' => '班A']);
+        $section2 = Section::factory()->create(['name' => '班B']);
+        $group->update(['section_id' => $section1->id]);
+        $group->update(['section_id' => $section2->id]);
 
         $this->assertDatabaseHas('edition_task_group_staff', [
             'festival_edition_id' => $this->edition2026->id,

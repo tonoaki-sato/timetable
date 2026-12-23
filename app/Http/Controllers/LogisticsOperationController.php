@@ -64,13 +64,13 @@ class LogisticsOperationController extends Controller
                 'equipments' => collect(),
                 'quickGroups' => ['warehouse' => [], 'goza' => [], 'rental' => []],
                 'locations' => collect(),
-                'lanes' => collect(),
+                'sections' => collect(),
                 'staffs' => collect(),
                 'sourceEditions' => collect(),
                 'editionDates' => [],
                 'filters' => [
                     'phase' => 'all',
-                    'lane_id' => null,
+                    'section_id' => null,
                     'operator_type' => 'all',
                     'witness_only' => false,
                     'q' => '',
@@ -80,7 +80,7 @@ class LogisticsOperationController extends Controller
 
         $filters = [
             'phase' => $request->query('phase', 'all'),
-            'lane_id' => $request->filled('lane_id') ? $request->integer('lane_id') : null,
+            'section_id' => $request->filled('section_id') ? $request->integer('section_id') : null,
             'operator_type' => $request->query('operator_type', 'all'),
             'witness_only' => $request->boolean('witness_only'),
             'q' => $request->query('q', ''),
@@ -187,7 +187,7 @@ class LogisticsOperationController extends Controller
 
         $checkedInput = $request->has('is_checked') ? $request->boolean('is_checked') : null;
         $updatedItem = $this->logisticsService->toggleItemCheck($item, $checkedInput);
-        $freshOperation = $operation->fresh(['items.equipment', 'fromLocationModel', 'toLocationModel', 'lane', 'witnessStaff']) ?? $operation;
+        $freshOperation = $operation->fresh(['items.equipment', 'fromLocationModel', 'toLocationModel', 'section', 'witnessStaff']) ?? $operation;
         $edition = $freshOperation->festivalEdition;
 
         return response()->json([

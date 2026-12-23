@@ -2,7 +2,7 @@
 
 namespace Tests\Unit;
 
-use App\Models\Lane;
+use App\Models\Section;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -12,22 +12,22 @@ class TaskGroupTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_can_exist_without_assigned_lane(): void
+    public function test_can_exist_without_assigned_section(): void
     {
         $group = TaskGroup::factory()->unassigned()->create([
             'name' => 'ちょうちん',
         ]);
 
         $this->assertTrue($group->isUnassigned());
-        $this->assertFalse($group->isAssignedToLane());
-        $this->assertNull($group->lane);
-        $this->assertSame('担当班未設定', $group->presenter()->laneLabel());
+        $this->assertFalse($group->isAssignedToSection());
+        $this->assertNull($group->section);
+        $this->assertSame('担当班未設定', $group->presenter()->sectionLabel());
     }
 
     public function test_scopes_filter_assigned_and_unassigned_groups(): void
     {
-        $lane = Lane::factory()->create(['name' => 'ちょうちん班']);
-        $assigned = TaskGroup::factory()->forLane($lane)->create(['name' => '割当済']);
+        $section = Section::factory()->create(['name' => 'ちょうちん班']);
+        $assigned = TaskGroup::factory()->forSection($section)->create(['name' => '割当済']);
         $unassigned = TaskGroup::factory()->unassigned()->create(['name' => '未割当']);
 
         $this->assertEquals([$assigned->id], TaskGroup::assigned()->pluck('id')->all());

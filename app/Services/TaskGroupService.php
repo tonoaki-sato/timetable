@@ -2,9 +2,9 @@
 
 namespace App\Services;
 
-use App\Models\Lane;
+use App\Models\Section;
 use App\Models\TaskGroup;
-use App\Repositories\Contracts\LaneRepositoryInterface;
+use App\Repositories\Contracts\SectionRepositoryInterface;
 use App\Repositories\Contracts\TaskGroupRepositoryInterface;
 use App\Repositories\Contracts\TaskRepositoryInterface;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +14,7 @@ class TaskGroupService
     public function __construct(
         protected TaskGroupRepositoryInterface $taskGroupRepository,
         protected TaskRepositoryInterface $taskRepository,
-        protected LaneRepositoryInterface $laneRepository,
+        protected SectionRepositoryInterface $sectionRepository,
     ) {}
 
     /**
@@ -26,7 +26,7 @@ class TaskGroupService
     {
         return DB::transaction(function () use ($data): TaskGroup {
             $payload = [
-                'lane_id' => isset($data['lane_id']) && $data['lane_id'] !== '' ? (int) $data['lane_id'] : null,
+                'section_id' => isset($data['section_id']) && $data['section_id'] !== '' ? (int) $data['section_id'] : null,
                 'name' => (string) $data['name'],
                 'color' => (string) ($data['color'] ?? 'slate'),
                 'icon' => $data['icon'] !== '' ? ($data['icon'] ?? null) : null,
@@ -55,43 +55,43 @@ class TaskGroupService
                 'is_active' => array_key_exists('is_active', $data) ? (bool) $data['is_active'] : (bool) $taskGroup->is_active,
             ];
 
-            $laneChanged = false;
-            $targetLane = null;
-            if (array_key_exists('lane_id', $data)) {
-                $newLaneId = ($data['lane_id'] !== null && $data['lane_id'] !== '') ? (int) $data['lane_id'] : null;
-                $payload['lane_id'] = $newLaneId;
-                $laneChanged = $newLaneId !== $taskGroup->lane_id;
-                $targetLane = $newLaneId !== null ? $this->laneRepository->findById($newLaneId) : null;
+            $sectionChanged = false;
+            $targetSection = null;
+            if (array_key_exists('section_id', $data)) {
+                $newSectionId = ($data['section_id'] !== null && $data['section_id'] !== '') ? (int) $data['section_id'] : null;
+                $payload['section_id'] = $newSectionId;
+                $sectionChanged = $newSectionId !== $taskGroup->section_id;
+                $targetSection = $newSectionId !== null ? $this->sectionRepository->findById($newSectionId) : null;
             }
 
             $this->taskGroupRepository->update($taskGroup, $payload);
 
-            if ($laneChanged && $targetLane !== null && $targetLane->isTimeSlot()) {
+            if ($sectionChanged && $targetSection !== null && $targetSection->isTimeSlot()) {
                 $this->taskRepository->normalizeRoutineToSpotForTaskGroup($taskGroup);
             }
 
-            return $taskGroup->fresh(['lane'])?->loadCount('tasks') ?? $taskGroup;
+            return $taskGroup->fresh(['section'])?->loadCount('tasks') ?? $taskGroup;
         });
     }
 
     /**
      * タスクグループへ担当班を後付け割当・変更・解除する
      */
-    public function assignLane(TaskGroup $taskGroup, ?int $laneId): array
+    public function assignSection(TaskGroup $taskGroup, ?int $sectionId): array
     {
-        return DB::transaction(function () use ($taskGroup, $laneId): array {
-            /** @var Lane|null $lane */
-            $lane = ($laneId !== null && $laneId > 0) ? $this->laneRepository->findById($laneId) : null;
+        return DB::transaction(function () use ($taskGroup, $sectionId): array {
+            /** @var Section|null $section */
+            $section = ($sectionId !== null && $sectionId > 0) ? $this->sectionRepository->findById($sectionId) : null;
 
-            $updated = $this->taskGroupRepository->assignLane($taskGroup, $lane);
+            $updated = $this->taskGroupRepository->assignSection($taskGroup, $section);
 
             $normalizedCount = 0;
-            if ($lane !== null && $lane->isTimeSlot()) {
+            if ($section !== null && $section->isTimeSlot()) {
                 $normalizedCount = $this->taskRepository->normalizeRoutineToSpotForTaskGroup($updated);
             }
 
             return [
-                'task_group' => $updated->fresh(['lane'])?->loadCount('tasks') ?? $updated,
+                'task_group' => $updated->fresh(['section'])?->loadCount('tasks') ?? $updated,
                 'normalized_count' => $normalizedCount,
             ];
         });

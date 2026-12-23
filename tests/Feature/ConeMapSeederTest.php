@@ -13,7 +13,7 @@ use Database\Seeders\ConeMapSeeder;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\EquipmentSeeder;
 use Database\Seeders\FestivalEditionSeeder;
-use Database\Seeders\LaneSeeder;
+use Database\Seeders\SectionSeeder;
 use Database\Seeders\SiteBaseMapSeeder;
 use Database\Seeders\StaffSeeder;
 use Database\Seeders\TimetableSeeder;
@@ -33,7 +33,7 @@ class ConeMapSeederTest extends TestCase
         $this->seed([
             UserSeeder::class,
             StaffSeeder::class,
-            LaneSeeder::class,
+            SectionSeeder::class,
             FestivalEditionSeeder::class,
             TimetableSeeder::class,
             EquipmentSeeder::class,
@@ -120,7 +120,7 @@ class ConeMapSeederTest extends TestCase
         $this->seed([
             UserSeeder::class,
             StaffSeeder::class,
-            LaneSeeder::class,
+            SectionSeeder::class,
             FestivalEditionSeeder::class,
             TimetableSeeder::class,
             EquipmentSeeder::class,

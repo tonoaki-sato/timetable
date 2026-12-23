@@ -104,16 +104,16 @@
             </a>
 
             <!-- 未対応の班長現場要請 -->
-            <div class="bg-white rounded-xl border {{ $operations->pendingLaneRequestsCount > 0 ? 'border-red-300 bg-red-50/20' : 'border-slate-200/90' }} shadow-2xs p-3 flex flex-col justify-between">
+            <div class="bg-white rounded-xl border {{ $operations->pendingSectionRequestsCount > 0 ? 'border-red-300 bg-red-50/20' : 'border-slate-200/90' }} shadow-2xs p-3 flex flex-col justify-between">
                 <div class="flex items-center justify-between text-[11px] font-bold text-slate-500">
                     <span>🔔 未対応 現場要請</span>
-                    <span class="font-mono px-1.5 py-0.2 rounded text-[10px] border {{ $operations->pendingLaneRequestsCount > 0 ? 'bg-red-100 text-red-800 border-red-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200' }}">
-                        {{ $operations->pendingLaneRequestsCount > 0 ? '要対応' : '対応完了' }}
+                    <span class="font-mono px-1.5 py-0.2 rounded text-[10px] border {{ $operations->pendingSectionRequestsCount > 0 ? 'bg-red-100 text-red-800 border-red-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200' }}">
+                        {{ $operations->pendingSectionRequestsCount > 0 ? '要対応' : '対応完了' }}
                     </span>
                 </div>
                 <div class="mt-1 flex items-baseline justify-between">
-                    <div class="text-lg font-black font-mono {{ $operations->pendingLaneRequestsCount > 0 ? 'text-red-700' : 'text-slate-900' }}">
-                        <span id="ops-pending-requests-count" data-lane-request-count="timetable">{{ $operations->pendingLaneRequestsCount }}</span>
+                    <div class="text-lg font-black font-mono {{ $operations->pendingSectionRequestsCount > 0 ? 'text-red-700' : 'text-slate-900' }}">
+                        <span id="ops-pending-requests-count" data-section-request-count="timetable">{{ $operations->pendingSectionRequestsCount }}</span>
                         <span class="text-xs font-normal text-slate-500">件</span>
                     </div>
                     <a href="{{ route('timetables.show', $tt) }}" class="text-[10px] font-bold text-indigo-700 hover:underline">運行詳細 →</a>
@@ -189,7 +189,7 @@
                                         {{ $tt->target_date ? $task->presenter()->timeRangeForDate($tt->target_date) : $task->presenter()->timeRange() }}
                                     </span>
                                     <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 truncate max-w-[130px]">
-                                        {{ $task->presenter()->laneNameLabel() }}
+                                        {{ $task->presenter()->sectionNameLabel() }}
                                     </span>
                                 </div>
                                 <div class="font-bold text-slate-900 truncate">{{ $task->title }}</div>
@@ -226,7 +226,7 @@
                                 class="flex items-center justify-between gap-2 p-2 rounded-lg border border-slate-200 hover:border-indigo-300 bg-slate-50/60 text-xs transition">
                                 <div class="min-w-0">
                                     <div class="font-bold text-slate-800 truncate">{{ $task->title }}</div>
-                                    <div class="text-[10px] text-slate-500 truncate">{{ $task->presenter()->groupNameLabel() }} / {{ $task->presenter()->laneNameLabel() }}</div>
+                                    <div class="text-[10px] text-slate-500 truncate">{{ $task->presenter()->groupNameLabel() }} / {{ $task->presenter()->sectionNameLabel() }}</div>
                                 </div>
                                 <div class="text-right shrink-0 font-mono">
                                     <div class="text-[11px] font-bold text-indigo-700">{{ $task->start_at?->format('H:i') }}〜</div>
@@ -251,18 +251,18 @@
                             <span>📣</span>
                             <span>班長現場要請（即時手配）</span>
                         </h3>
-                        <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold {{ $operations->pendingLaneRequestsCount > 0 ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-slate-100 text-slate-600' }}">
-                            <span data-lane-request-count="timetable">{{ $operations->pendingLaneRequestsCount }}</span>件
+                        <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold {{ $operations->pendingSectionRequestsCount > 0 ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-slate-100 text-slate-600' }}">
+                            <span data-section-request-count="timetable">{{ $operations->pendingSectionRequestsCount }}</span>件
                         </span>
                     </div>
 
-                    <div data-lane-request-list class="{{ $operations->pendingLaneRequests->isNotEmpty() ? '' : 'hidden ' }}space-y-2 max-h-64 overflow-y-auto pr-0.5">
-                        @foreach($operations->pendingLaneRequests as $req)
-                            <div data-lane-request-card="{{ $req->id }}" class="p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5 text-xs">
+                    <div data-section-request-list class="{{ $operations->pendingSectionRequests->isNotEmpty() ? '' : 'hidden ' }}space-y-2 max-h-64 overflow-y-auto pr-0.5">
+                        @foreach($operations->pendingSectionRequests as $req)
+                            <div data-section-request-card="{{ $req->id }}" class="p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5 text-xs">
                                 <div class="flex items-start justify-between gap-2">
                                     <div class="min-w-0">
                                         <div class="font-bold text-slate-900 truncate">
-                                            [{{ $req->lane?->name ?? '班' }}] {{ $req->presenter()->typeLabel() }}
+                                            [{{ $req->section?->name ?? '班' }}] {{ $req->presenter()->typeLabel() }}
                                         </div>
                                         <div class="text-[11px] text-slate-700">
                                             @if($req->request_type === 'equipment')
@@ -272,7 +272,7 @@
                                             @endif
                                         </div>
                                     </div>
-                                    <span data-lane-request-status-badge
+                                    <span data-section-request-status-badge
                                         data-approved-classes="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold border bg-sky-50 text-sky-800 border-sky-200"
                                         class="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold border {{ $req->status === 'pending' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-sky-50 text-sky-800 border-sky-200' }}">
                                         {{ $req->presenter()->statusLabel() }}
@@ -285,15 +285,15 @@
                                     <div class="flex items-center justify-end space-x-1.5 pt-1 border-t border-slate-200/70">
                                         @if($req->status === 'pending')
                                             <button type="button"
-                                                data-lane-request-action="approved"
-                                                data-update-url="{{ route('lane-requests.update-status', $req) }}"
+                                                data-section-request-action="approved"
+                                                data-update-url="{{ route('section-requests.update-status', $req) }}"
                                                 class="px-2 py-0.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-[10px] font-bold cursor-pointer">
                                                 手配中にする
                                             </button>
                                         @endif
                                         <button type="button"
-                                            data-lane-request-action="resolved"
-                                            data-update-url="{{ route('lane-requests.update-status', $req) }}"
+                                            data-section-request-action="resolved"
+                                            data-update-url="{{ route('section-requests.update-status', $req) }}"
                                             class="px-2 py-0.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[10px] font-bold cursor-pointer">
                                             対応完了
                                         </button>
@@ -302,7 +302,7 @@
                             </div>
                         @endforeach
                     </div>
-                    <div data-lane-request-empty class="{{ $operations->pendingLaneRequests->isNotEmpty() ? 'hidden ' : '' }}py-5 text-center text-xs text-slate-400">
+                    <div data-section-request-empty class="{{ $operations->pendingSectionRequests->isNotEmpty() ? 'hidden ' : '' }}py-5 text-center text-xs text-slate-400">
                         現在、未対応の班長現場要請はありません。
                     </div>
                 </div>

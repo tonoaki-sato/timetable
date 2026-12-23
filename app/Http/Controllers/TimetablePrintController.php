@@ -21,14 +21,14 @@ class TimetablePrintController extends Controller
     {
         $this->authorize('view', $timetable);
 
-        $laneIds = $request->laneIds();
+        $sectionIds = $request->sectionIds();
         $timeSlotMode = $request->timeSlotMode();
-        $showAllLanes = $request->showAllLanes();
+        $showAllSections = $request->showAllSections();
 
         if ($request->boolean('preview')) {
-            return $this->downloadMatrixPdfAction->preview($timetable, $laneIds, $timeSlotMode, $showAllLanes);
+            return $this->downloadMatrixPdfAction->preview($timetable, $sectionIds, $timeSlotMode, $showAllSections);
         }
 
-        return $this->downloadMatrixPdfAction->execute($timetable, $laneIds, $timeSlotMode, $showAllLanes);
+        return $this->downloadMatrixPdfAction->execute($timetable, $sectionIds, $timeSlotMode, $showAllSections);
     }
 }

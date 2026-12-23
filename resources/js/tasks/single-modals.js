@@ -10,14 +10,14 @@ function syncRoutineAvailability(formModal) {
     const routineWrap = formModal.querySelector('#task-form-routine-wrap');
     const routineCheckbox = formModal.querySelector('#task-form-is-routine');
     const taskTypeHidden = formModal.querySelector('#task-form-task-type-hidden');
-    const noteEl = formModal.querySelector('#task-form-lane-type-note');
+    const noteEl = formModal.querySelector('#task-form-section-type-note');
 
     if (!groupSelect || !routineCheckbox || !taskTypeHidden) {
         return;
     }
 
     const opt = groupSelect.options[groupSelect.selectedIndex];
-    const isTimeSlot = opt?.dataset?.laneType === 'time_slot';
+    const isTimeSlot = opt?.dataset?.sectionType === 'time_slot';
 
     if (isTimeSlot) {
         routineCheckbox.checked = false;
@@ -258,7 +258,7 @@ export function initSingleTaskModals(ctx) {
     if (detailModal) {
         const openDetailModal = (payload) => {
             const groupBadge = detailModal.querySelector('#detail-modal-group-badge');
-            const laneBadge = detailModal.querySelector('#detail-modal-lane-badge');
+            const sectionBadge = detailModal.querySelector('#detail-modal-section-badge');
             const typeBadge = detailModal.querySelector('#detail-modal-type-badge');
             const criticalBadge = detailModal.querySelector('#detail-modal-critical-badge');
             const titleEl = detailModal.querySelector('#detail-modal-title');
@@ -270,8 +270,8 @@ export function initSingleTaskModals(ctx) {
             if (groupBadge) {
                 groupBadge.textContent = `${payload.group_icon || '📂'} ${payload.group_name || 'グループ'}`.trim();
             }
-            if (laneBadge) {
-                laneBadge.textContent = `${payload.lane_icon || '⚠️'} ${payload.lane_name || '担当班未設定'}`.trim();
+            if (sectionBadge) {
+                sectionBadge.textContent = `${payload.section_icon || '⚠️'} ${payload.section_name || '担当班未設定'}`.trim();
             }
             if (typeBadge) {
                 typeBadge.textContent = `${payload.task_type_icon || ''} ${payload.task_type_short_label || ''}`.trim();

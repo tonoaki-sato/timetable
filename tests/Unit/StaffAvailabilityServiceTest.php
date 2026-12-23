@@ -7,11 +7,11 @@ use App\Enums\StaffAvailabilityStatus;
 use App\Enums\StaffMobilityType;
 use App\Enums\TaskGroupStaffRole;
 use App\Enums\TaskType;
-use App\Models\EditionLane;
-use App\Models\EditionLaneStaff;
+use App\Models\EditionSection;
+use App\Models\EditionSectionStaff;
 use App\Models\EditionTaskGroupStaff;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
+use App\Models\Section;
 use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
@@ -36,13 +36,13 @@ class StaffAvailabilityServiceTest extends TestCase
             'end_time' => '20:00:00',
         ]);
 
-        $hqMaster = Lane::factory()->headquarters()->create(['name' => '本部']);
-        $coneMaster = Lane::factory()->create(['name' => 'カラーコーン']);
-        $boothMaster = Lane::factory()->create(['name' => '受付']);
+        $hqMaster = Section::factory()->headquarters()->create(['name' => '本部']);
+        $coneMaster = Section::factory()->create(['name' => 'カラーコーン']);
+        $boothMaster = Section::factory()->create(['name' => '受付']);
 
-        $hqLane = EditionLane::factory()->create(['festival_edition_id' => $edition->id, 'lane_id' => $hqMaster->id]);
-        $coneLane = EditionLane::factory()->create(['festival_edition_id' => $edition->id, 'lane_id' => $coneMaster->id]);
-        $boothLane = EditionLane::factory()->create(['festival_edition_id' => $edition->id, 'lane_id' => $boothMaster->id]);
+        $hqSection = EditionSection::factory()->create(['festival_edition_id' => $edition->id, 'section_id' => $hqMaster->id]);
+        $coneSection = EditionSection::factory()->create(['festival_edition_id' => $edition->id, 'section_id' => $coneMaster->id]);
+        $boothSection = EditionSection::factory()->create(['festival_edition_id' => $edition->id, 'section_id' => $boothMaster->id]);
 
         $hqStaff = Staff::factory()->create(['name' => '本部待機太郎']);
         $flexStaff = Staff::factory()->create(['name' => '流動花子']);
@@ -50,35 +50,35 @@ class StaffAvailabilityServiceTest extends TestCase
         $conflictStaff = Staff::factory()->create(['name' => '重複三郎']);
         $otherDayStaff = Staff::factory()->create(['name' => '別日四郎']);
 
-        EditionLaneStaff::factory()->create([
-            'edition_lane_id' => $hqLane->id,
+        EditionSectionStaff::factory()->create([
+            'edition_section_id' => $hqSection->id,
             'staff_id' => $hqStaff->id,
             'assignment_phase' => AssignmentPhase::Planned->value,
             'mobility_type' => StaffMobilityType::Flexible->value,
         ]);
-        EditionLaneStaff::factory()->create([
-            'edition_lane_id' => $coneLane->id,
+        EditionSectionStaff::factory()->create([
+            'edition_section_id' => $coneSection->id,
             'staff_id' => $flexStaff->id,
             'assignment_phase' => AssignmentPhase::Planned->value,
             'mobility_type' => StaffMobilityType::Flexible->value,
         ]);
-        EditionLaneStaff::factory()->fixed()->create([
-            'edition_lane_id' => $boothLane->id,
+        EditionSectionStaff::factory()->fixed()->create([
+            'edition_section_id' => $boothSection->id,
             'staff_id' => $fixedStaff->id,
         ]);
-        EditionLaneStaff::factory()->create([
-            'edition_lane_id' => $coneLane->id,
+        EditionSectionStaff::factory()->create([
+            'edition_section_id' => $coneSection->id,
             'staff_id' => $conflictStaff->id,
             'mobility_type' => StaffMobilityType::Flexible->value,
         ]);
-        EditionLaneStaff::factory()->dayOf('2026-10-26')->create([
-            'edition_lane_id' => $hqLane->id,
+        EditionSectionStaff::factory()->dayOf('2026-10-26')->create([
+            'edition_section_id' => $hqSection->id,
             'staff_id' => $otherDayStaff->id,
         ]);
 
-        $morningGroup = TaskGroup::factory()->create(['name' => '朝コーン', 'lane_id' => $coneMaster->id]);
-        $eveningGroup = TaskGroup::factory()->create(['name' => '夕清掃', 'lane_id' => null]);
-        $overlapGroup = TaskGroup::factory()->create(['name' => '重複作業', 'lane_id' => null]);
+        $morningGroup = TaskGroup::factory()->create(['name' => '朝コーン', 'section_id' => $coneMaster->id]);
+        $eveningGroup = TaskGroup::factory()->create(['name' => '夕清掃', 'section_id' => null]);
+        $overlapGroup = TaskGroup::factory()->create(['name' => '重複作業', 'section_id' => null]);
 
         Task::factory()->create([
             'task_group_id' => $morningGroup->id,
@@ -163,7 +163,7 @@ class StaffAvailabilityServiceTest extends TestCase
         // 応援候補: 本部待機 → 他班空き時間あり の順。専任固定は含まれない
         $this->assertCount(1, $report['hqStandbyCandidates']);
         $this->assertSame($hqStaff->id, $report['hqStandbyCandidates'][0]->staff->id);
-        $availableIds = collect($report['availableOtherLaneCandidates'])->pluck('staff.id')->all();
+        $availableIds = collect($report['availableOtherSectionCandidates'])->pluck('staff.id')->all();
         $this->assertContains($flexStaff->id, $availableIds);
         $this->assertNotContains($fixedStaff->id, $availableIds);
 

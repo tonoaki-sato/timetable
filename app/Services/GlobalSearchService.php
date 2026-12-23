@@ -7,17 +7,17 @@ use App\DTOs\WorkspaceContextDTO;
 use App\Enums\WorkspaceMode;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
 use App\Models\GozaFeeMaster;
 use App\Models\GozaIncident;
-use App\Models\Lane;
 use App\Models\Location;
 use App\Models\OrganizationUnit;
 use App\Models\Schedule;
+use App\Models\Section;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
 use App\Models\Staff;
@@ -362,7 +362,7 @@ class GlobalSearchService
                     $subtitle = implode('・', array_filter([
                         $task->presenter()->dateTimeRange(),
                         $task->presenter()->groupNameLabel(),
-                        $task->presenter()->laneNameLabel(),
+                        $task->presenter()->sectionNameLabel(),
                     ]));
                     $url = route('tasks.index', array_filter([
                         'date' => $task->start_at?->toDateString(),
@@ -510,19 +510,19 @@ class GlobalSearchService
                 'url' => route('assignments.index', $edQuery),
                 'badge' => '運行',
                 'keywords' => '人員配置 固定メンバー 本部 応援派遣 応援要請 事前配置',
-                'allowed' => $user->can('viewAny', EditionLane::class),
+                'allowed' => $user->can('viewAny', EditionSection::class),
                 'ops_priority' => 5,
                 'plan_priority' => 2,
             ],
             [
-                'key' => 'lanes',
+                'key' => 'sections',
                 'icon' => '🏷️',
                 'title' => '担当班体制（回次別）',
                 'subtitle' => ($ed ? "{$ed->name} " : '').'班長指名・固定メンバー・年次コピー',
-                'url' => route('edition-lanes.index', $edQuery),
+                'url' => route('edition-sections.index', $edQuery),
                 'badge' => '運行',
                 'keywords' => '担当班 班編成 班体制 班長 レーン',
-                'allowed' => $user->can('viewAny', EditionLane::class),
+                'allowed' => $user->can('viewAny', EditionSection::class),
                 'ops_priority' => 30,
                 'plan_priority' => 11,
             ],
@@ -719,14 +719,14 @@ class GlobalSearchService
                 'plan_priority' => 31,
             ],
             [
-                'key' => 'lanes_master',
+                'key' => 'sections_master',
                 'icon' => '🏷️',
                 'title' => '担当班マスター',
                 'subtitle' => '班名・テーマカラー・標準役割',
-                'url' => route('lanes.index'),
+                'url' => route('sections.index'),
                 'badge' => 'リソース',
                 'keywords' => '担当班 マスター 色 アイコン',
-                'allowed' => $user->can('viewAny', Lane::class),
+                'allowed' => $user->can('viewAny', Section::class),
                 'ops_priority' => 85,
                 'plan_priority' => 32,
             ],

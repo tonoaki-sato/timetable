@@ -1,6 +1,6 @@
 import { getCsrfToken } from '../utils/api.js';
 import {
-    applyLeaderLaneTab,
+    applyLeaderSectionTab,
     applyLeaderReqTab,
     applyMainTab,
     applyTimelineFilters,
@@ -18,31 +18,31 @@ export function initMyShiftActions(state, { fetchRealtimeTimeline }) {
             return;
         }
 
-        const laneFilterBtn = e.target.closest('.myshiftLaneFilterBtn');
-        if (laneFilterBtn) {
-            state.activeLaneFilter = laneFilterBtn.dataset.laneFilter || 'all';
+        const sectionFilterBtn = e.target.closest('.myshiftSectionFilterBtn');
+        if (sectionFilterBtn) {
+            state.activeSectionFilter = sectionFilterBtn.dataset.sectionFilter || 'all';
             applyTimelineFilters(state);
             return;
         }
 
         if (e.target.closest('#myshiftResetFiltersBtn')) {
-            state.activeLaneFilter = 'all';
+            state.activeSectionFilter = 'all';
             applyTimelineFilters(state);
             return;
         }
 
-        const leaderLaneBtn = e.target.closest('.leaderLaneTabBtn');
-        if (leaderLaneBtn) {
-            applyLeaderLaneTab(state, leaderLaneBtn.dataset.leaderLaneTab || null);
+        const leaderSectionBtn = e.target.closest('.leaderSectionTabBtn');
+        if (leaderSectionBtn) {
+            applyLeaderSectionTab(state, leaderSectionBtn.dataset.leaderSectionTab || null);
             return;
         }
 
         const leaderReqBtn = e.target.closest('.leaderReqTabBtn');
         if (leaderReqBtn) {
-            const laneId = leaderReqBtn.dataset.laneId;
+            const sectionId = leaderReqBtn.dataset.sectionId;
             const reqTab = leaderReqBtn.dataset.leaderReqTab;
-            if (laneId && reqTab) {
-                applyLeaderReqTab(state, laneId, reqTab);
+            if (sectionId && reqTab) {
+                applyLeaderReqTab(state, sectionId, reqTab);
             }
             return;
         }
@@ -68,7 +68,7 @@ export function initMyShiftActions(state, { fetchRealtimeTimeline }) {
 
     document.addEventListener('submit', async (e) => {
         const form = e.target;
-        if (!form || !form.matches('form[data-async-lane-request]')) {
+        if (!form || !form.matches('form[data-async-section-request]')) {
             return;
         }
 
@@ -106,7 +106,7 @@ export function initMyShiftActions(state, { fetchRealtimeTimeline }) {
                 }
             }
         } catch (err) {
-            console.error('Lane request error:', err);
+            console.error('Section request error:', err);
             state.showToast('通信エラーが発生しました。電波の良い場所で再度お試しください。', true);
             if (submitBtn) {
                 submitBtn.disabled = false;

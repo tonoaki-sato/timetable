@@ -25,7 +25,7 @@ return new class extends Migration
             $table->foreignId('to_location_id')->nullable()->constrained('locations')->nullOnDelete()->comment('到着拠点ID');
             $table->string('to_location', 120)->nullable()->comment('到着場所テキスト');
             $table->string('operator_type', 30)->default('committee')->comment('作業主体: committee, event_company, joint');
-            $table->foreignId('lane_id')->nullable()->constrained('lanes')->nullOnDelete()->comment('主担当班ID');
+            $table->foreignId('section_id')->nullable()->constrained('sections')->nullOnDelete()->comment('主担当班ID');
             $table->boolean('witness_required')->default(false)->comment('立会必須フラグ');
             $table->foreignId('witness_staff_id')->nullable()->constrained('staff')->nullOnDelete()->comment('立会・責任者スタッフID');
             $table->string('status', 20)->default('planned')->comment('進捗ステータス: planned, in_progress, completed, cancelled');
@@ -37,7 +37,7 @@ return new class extends Migration
 
             $table->unique(['festival_edition_id', 'source_key'], 'logistics_ops_edition_source_key_unique');
             $table->index(['festival_edition_id', 'day_phase', 'target_date', 'start_time'], 'logistics_ops_edition_schedule_idx');
-            $table->index('lane_id');
+            $table->index('section_id');
             $table->index('status');
         });
 

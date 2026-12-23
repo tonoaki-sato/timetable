@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
+use App\Models\Section;
 use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
@@ -54,16 +54,16 @@ class StaffPrintAndCsvTest extends TestCase
             'affiliation' => '防犯部',
             'is_active' => true,
         ]);
-        $master1 = Lane::factory()->create(['name' => '誘導警備班']);
-        $master2 = Lane::factory()->create(['name' => '巡回班']);
-        EditionLane::factory()->create([
+        $master1 = Section::factory()->create(['name' => '誘導警備班']);
+        $master2 = Section::factory()->create(['name' => '巡回班']);
+        EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $master1->id,
+            'section_id' => $master1->id,
             'lead_staff_id' => $leaderStaff->id,
         ]);
-        EditionLane::factory()->create([
+        EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $master2->id,
+            'section_id' => $master2->id,
             'lead_staff_id' => $leaderStaff->id,
         ]);
 
@@ -133,10 +133,10 @@ class StaffPrintAndCsvTest extends TestCase
         Staff::factory()->count(18)->create(['is_active' => true]);
         $edition = FestivalEdition::first() ?? FestivalEdition::factory()->create();
         $leadStaff = Staff::first();
-        $mascotMaster = Lane::factory()->create(['name' => '宿場くん/宿場ちゃん']);
-        $signMaster = Lane::factory()->create(['name' => 'ステカン']);
-        EditionLane::factory()->create(['festival_edition_id' => $edition->id, 'lane_id' => $mascotMaster->id, 'lead_staff_id' => $leadStaff->id]);
-        EditionLane::factory()->create(['festival_edition_id' => $edition->id, 'lane_id' => $signMaster->id, 'lead_staff_id' => $leadStaff->id]);
+        $mascotMaster = Section::factory()->create(['name' => '宿場くん/宿場ちゃん']);
+        $signMaster = Section::factory()->create(['name' => 'ステカン']);
+        EditionSection::factory()->create(['festival_edition_id' => $edition->id, 'section_id' => $mascotMaster->id, 'lead_staff_id' => $leadStaff->id]);
+        EditionSection::factory()->create(['festival_edition_id' => $edition->id, 'section_id' => $signMaster->id, 'lead_staff_id' => $leadStaff->id]);
 
         $response34 = $this->get(route('staff.print-cards'));
         $response34->assertStatus(200);
@@ -183,12 +183,12 @@ class StaffPrintAndCsvTest extends TestCase
 
         $edition = FestivalEdition::factory()->create(['name' => '本祭 昼運行回次']);
         $timetable = Timetable::factory()->create(['festival_edition_id' => $edition->id, 'name' => '本祭 昼運行']);
-        $masterLane = Lane::factory()->create(['name' => '誘導警備班']);
-        $lane = EditionLane::factory()->create([
+        $masterSection = Section::factory()->create(['name' => '誘導警備班']);
+        $section = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $masterLane->id,
+            'section_id' => $masterSection->id,
         ]);
-        $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
+        $group = TaskGroup::factory()->create(['section_id' => $masterSection->id]);
         $dateStr = $timetable->target_date->format('Y-m-d');
         Task::factory()->create([
             'task_group_id' => $group->id,
@@ -197,7 +197,7 @@ class StaffPrintAndCsvTest extends TestCase
             'end_at' => "{$dateStr} 10:00:00",
         ]);
         $staff = Staff::factory()->create(['name' => '警備 隊長']);
-        $lane->members()->attach($staff->id);
+        $section->members()->attach($staff->id);
 
         // 1. デフォルト: PDFダウンロード
         $response = $this->get(route('assignments.print', ['festival_edition_id' => $edition->id, 'date' => $dateStr]));

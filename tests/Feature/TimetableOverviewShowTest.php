@@ -4,13 +4,13 @@ namespace Tests\Feature;
 
 use App\Enums\LogisticsOperationStatus;
 use App\Enums\LogisticsOperationType;
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
-use App\Models\LaneRequest;
 use App\Models\LogisticsOperation;
 use App\Models\LogisticsOperationItem;
+use App\Models\Section;
+use App\Models\SectionRequest;
 use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
@@ -68,16 +68,16 @@ class TimetableOverviewShowTest extends TestCase
         $leader = Staff::factory()->create(['name' => '本部長 太郎']);
         $member = Staff::factory()->create(['name' => '一般スタッフ 花子']);
 
-        $masterLane = Lane::factory()->create([
+        $masterSection = Section::factory()->create([
             'name' => 'カラーコーン班',
         ]);
-        $lane = EditionLane::factory()->create([
+        $section = EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $masterLane->id,
+            'section_id' => $masterSection->id,
             'lead_staff_id' => $leader->id,
         ]);
 
-        $group = TaskGroup::factory()->create(['lane_id' => $masterLane->id]);
+        $group = TaskGroup::factory()->create(['section_id' => $masterSection->id]);
         Task::factory()->create([
             'task_group_id' => $group->id,
             'title' => '通行止め直後の最優先コーン設置',
@@ -86,7 +86,7 @@ class TimetableOverviewShowTest extends TestCase
             'is_critical' => true,
         ]);
 
-        $lane->members()->attach([$leader->id, $member->id]);
+        $section->members()->attach([$leader->id, $member->id]);
 
         $equipment = Equipment::factory()->create(['name' => 'カラーコーンセット']);
         $operation = LogisticsOperation::factory()->create([
@@ -102,9 +102,9 @@ class TimetableOverviewShowTest extends TestCase
             'item_name' => $equipment->name,
         ]);
 
-        LaneRequest::create([
+        SectionRequest::create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $masterLane->id,
+            'section_id' => $masterSection->id,
             'target_date' => '2026-10-11',
             'requested_by_staff_id' => $leader->id,
             'request_type' => 'staffing',
@@ -124,8 +124,8 @@ class TimetableOverviewShowTest extends TestCase
         $response->assertSee('通行止め直後の最優先コーン設置');
         $response->assertSee('当計画の現場要請（人員・機材申請）');
         $response->assertSee('東口コーン設置の補助要請');
-        $response->assertSee('未対応 <span data-lane-request-count="timetable">1</span>件', false);
-        $response->assertSee('data-lane-request-action="approved"', false);
+        $response->assertSee('未対応 <span data-section-request-count="timetable">1</span>件', false);
+        $response->assertSee('data-section-request-action="approved"', false);
         $response->assertSee('車両通行止め中');
         $response->assertSee('data-percent=', false);
         $response->assertDontSee('style="width:', false);

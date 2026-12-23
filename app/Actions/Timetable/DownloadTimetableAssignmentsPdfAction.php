@@ -2,12 +2,12 @@
 
 namespace App\Actions\Timetable;
 
-use App\Models\EditionLane;
-use App\Models\EditionLaneStaff;
+use App\Models\EditionSection;
+use App\Models\EditionSectionStaff;
 use App\Models\FestivalEdition;
-use App\Repositories\Contracts\EditionLaneRepositoryInterface;
-use App\Repositories\Contracts\LaneDispatchRepositoryInterface;
-use App\Services\EditionLaneService;
+use App\Repositories\Contracts\EditionSectionRepositoryInterface;
+use App\Repositories\Contracts\SectionDispatchRepositoryInterface;
+use App\Services\EditionSectionService;
 use App\Services\PdfService;
 use Carbon\Carbon;
 use Illuminate\Http\Response;
@@ -16,8 +16,8 @@ class DownloadTimetableAssignmentsPdfAction
 {
     public function __construct(
         protected PdfService $pdfService,
-        protected EditionLaneRepositoryInterface $editionLaneRepository,
-        protected LaneDispatchRepositoryInterface $dispatchRepository,
+        protected EditionSectionRepositoryInterface $editionSectionRepository,
+        protected SectionDispatchRepositoryInterface $dispatchRepository,
     ) {}
 
     /**
@@ -45,28 +45,28 @@ class DownloadTimetableAssignmentsPdfAction
      */
     public function buildViewData(FestivalEdition $edition, ?Carbon $targetDate = null): array
     {
-        $orderedLanes = EditionLaneService::orderIntoTree(
-            $this->editionLaneRepository->getForEditionPrint($edition)
+        $orderedSections = EditionSectionService::orderIntoTree(
+            $this->editionSectionRepository->getForEditionPrint($edition)
         );
-        $laneIdsInList = $orderedLanes->pluck('lane_id')->map(static fn ($id): int => (int) $id)->all();
+        $sectionIdsInList = $orderedSections->pluck('section_id')->map(static fn ($id): int => (int) $id)->all();
 
         $activeDispatches = $targetDate !== null
             ? $this->dispatchRepository->getActiveForDate($targetDate)
             : collect();
         $activeDispatchedStaffIds = $activeDispatches->pluck('staff_id')->map(fn ($id): int => (int) $id)->unique()->all();
 
-        $incomingByTarget = $activeDispatches->groupBy('target_lane_id');
-        $outgoingBySource = $activeDispatches->groupBy('source_lane_id');
+        $incomingByTarget = $activeDispatches->groupBy('target_section_id');
+        $outgoingBySource = $activeDispatches->groupBy('source_section_id');
 
         $rows = [];
         $parentSeq = 0;
         $childSeqByParent = [];
         $uniqueStaffIds = [];
 
-        /** @var EditionLane $editionLane */
-        foreach ($orderedLanes as $editionLane) {
-            $parentMasterId = $editionLane->lane?->parent_lane_id;
-            $isChild = $parentMasterId !== null && in_array((int) $parentMasterId, $laneIdsInList, true);
+        /** @var EditionSection $editionSection */
+        foreach ($orderedSections as $editionSection) {
+            $parentMasterId = $editionSection->section?->parent_section_id;
+            $isChild = $parentMasterId !== null && in_array((int) $parentMasterId, $sectionIdsInList, true);
 
             if ($isChild) {
                 $pId = (int) $parentMasterId;
@@ -77,12 +77,12 @@ class DownloadTimetableAssignmentsPdfAction
                 $orderLabel = (string) $parentSeq;
             }
 
-            if ($editionLane->lead_staff_id !== null) {
-                $uniqueStaffIds[(int) $editionLane->lead_staff_id] = true;
+            if ($editionSection->lead_staff_id !== null) {
+                $uniqueStaffIds[(int) $editionSection->lead_staff_id] = true;
             }
 
-            $dayAssignments = $editionLane->staffAssignmentsForDate($targetDate)
-                ->reject(static fn (EditionLaneStaff $assignment): bool => $editionLane->lead_staff_id !== null && (int) $assignment->staff_id === (int) $editionLane->lead_staff_id)
+            $dayAssignments = $editionSection->staffAssignmentsForDate($targetDate)
+                ->reject(static fn (EditionSectionStaff $assignment): bool => $editionSection->lead_staff_id !== null && (int) $assignment->staff_id === (int) $editionSection->lead_staff_id)
                 ->values();
 
             foreach ($dayAssignments as $assignment) {
@@ -92,10 +92,10 @@ class DownloadTimetableAssignmentsPdfAction
             $rows[] = [
                 'order_label' => $orderLabel,
                 'is_child' => $isChild,
-                'lane' => $editionLane,
+                'section' => $editionSection,
                 'member_assignments' => $dayAssignments,
-                'incoming_dispatches' => $incomingByTarget->get($editionLane->lane_id, collect()),
-                'outgoing_dispatches' => $outgoingBySource->get($editionLane->lane_id, collect()),
+                'incoming_dispatches' => $incomingByTarget->get($editionSection->section_id, collect()),
+                'outgoing_dispatches' => $outgoingBySource->get($editionSection->section_id, collect()),
             ];
         }
 
@@ -105,7 +105,7 @@ class DownloadTimetableAssignmentsPdfAction
             'edition' => $edition,
             'targetDate' => $targetDate,
             'rows' => $rows,
-            'totalLanesCount' => $orderedLanes->count(),
+            'totalSectionsCount' => $orderedSections->count(),
             'totalUniqueStaffCount' => count($uniqueStaffIds),
             'activeDispatchesCount' => $activeDispatches->count(),
             'activeDispatchedStaffIds' => $activeDispatchedStaffIds,

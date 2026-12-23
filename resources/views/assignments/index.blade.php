@@ -1,7 +1,7 @@
 <x-layouts.app :title="$edition ? $edition->name . ' - 人員割り当て・応援派遣' : '人員割り当て・応援派遣'">
     <div id="assignments-workspace"
          class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-4"
-         data-initial-tab="{{ $initialTab ?? 'lanes' }}">
+         data-initial-tab="{{ $initialTab ?? 'sections' }}">
 
         @if(!$edition)
             <x-page-header
@@ -19,7 +19,7 @@
             icon="👥"
             description="計画/当日の班所属、タスクグループ年次担当、空き時間確認、応援派遣を統合管理します。">
             <x-slot:breadcrumbs>
-                <a href="{{ route('edition-lanes.index', ['festival_edition_id' => $edition->id]) }}" class="hover:text-indigo-600 transition flex items-center space-x-1 shrink-0">
+                <a href="{{ route('edition-sections.index', ['festival_edition_id' => $edition->id]) }}" class="hover:text-indigo-600 transition flex items-center space-x-1 shrink-0">
                     <span>🏷️</span>
                     <span>担当班体制</span>
                 </a>
@@ -28,7 +28,7 @@
             </x-slot:breadcrumbs>
 
             <x-slot:actions>
-                <x-ui.button variant="header-action" :href="route('edition-lanes.index', ['festival_edition_id' => $edition->id])" title="開催回次別 担当班体制へ">
+                <x-ui.button variant="header-action" :href="route('edition-sections.index', ['festival_edition_id' => $edition->id])" title="開催回次別 担当班体制へ">
                     <span>🏷️</span>
                     <span>担当班体制</span>
                 </x-ui.button>
@@ -89,7 +89,7 @@
                 </div>
                 <div class="flex items-center gap-1.5">
                     <span class="text-slate-400">空き応援可</span>
-                    <span class="font-bold text-sky-700 font-mono">{{ $availableOtherLaneCount }}名</span>
+                    <span class="font-bold text-sky-700 font-mono">{{ $availableOtherSectionCount }}名</span>
                 </div>
                 <div class="flex items-center gap-1.5">
                     <span class="text-slate-400">派遣中</span>
@@ -110,7 +110,7 @@
             @if($editionTimetables->isNotEmpty())
                 <form method="GET" action="{{ route('assignments.index') }}" class="flex items-center gap-2">
                     <input type="hidden" name="festival_edition_id" value="{{ $edition->id }}">
-                    <input type="hidden" name="tab" id="assignments-date-tab-input" value="{{ $initialTab ?? 'lanes' }}">
+                    <input type="hidden" name="tab" id="assignments-date-tab-input" value="{{ $initialTab ?? 'sections' }}">
                     <label for="assignments-date-select" class="text-[11px] font-bold text-slate-500 whitespace-nowrap">対象日:</label>
                     <select id="assignments-date-select" name="date"
                             class="js-auto-submit-select rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold text-slate-800">
@@ -135,7 +135,7 @@
                 <span class="rounded-full bg-indigo-50 px-1.5 py-0.5 text-[10px] font-mono text-indigo-700">{{ $taskGroupAssignedUniqueStaffCount }}名</span>
             </button>
             <button type="button"
-                    data-tab-target="lanes"
+                    data-tab-target="sections"
                     class="js-workspace-tab px-3.5 py-2.5 text-xs font-bold border-b-2 transition cursor-pointer flex items-center gap-1.5">
                 <span>👥 班所属配置（計画・当日）</span>
                 @if($unassignedStaffCount > 0)
@@ -155,7 +155,7 @@
                     class="js-workspace-tab px-3.5 py-2.5 text-xs font-bold border-b-2 transition cursor-pointer flex items-center gap-1.5">
                 <span>🚐 当日応援派遣（{{ $targetDate->format('n/j') }}）</span>
                 <span class="rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-mono text-emerald-700">
-                    待機{{ $hqStandbyCount }}+空{{ $availableOtherLaneCount }}
+                    待機{{ $hqStandbyCount }}+空{{ $availableOtherSectionCount }}
                 </span>
             </button>
         </div>
@@ -164,7 +164,7 @@
         @include('assignments.partials.tab-task-groups')
 
         {{-- TAB 2: 班所属配置（計画・当日・流動性） --}}
-        @include('assignments.partials.tab-lanes')
+        @include('assignments.partials.tab-sections')
 
         {{-- TAB 3: 空き時間タイムライン --}}
         @include('assignments.partials.tab-availability')

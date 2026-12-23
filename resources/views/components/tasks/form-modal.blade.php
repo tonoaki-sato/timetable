@@ -78,19 +78,19 @@
                             @foreach($allGroups as $grp)
                                 @php
                                     $suggested = $suggestedStartByGroup[$grp->id] ?? ['date' => $fallbackDate, 'time' => '09:00'];
-                                    $laneType = $grp->lane?->lane_type_enum->value ?? '';
-                                    $laneLabel = $grp->lane ? $grp->lane->name : '担当班未設定';
+                                    $sectionType = $grp->section?->section_type_enum->value ?? '';
+                                    $sectionLabel = $grp->section ? $grp->section->name : '担当班未設定';
                                 @endphp
                                 <option value="{{ $grp->id }}"
-                                        data-lane-type="{{ $laneType }}"
+                                        data-section-type="{{ $sectionType }}"
                                         data-suggested-date="{{ $suggested['date'] }}"
                                         data-suggested-start="{{ $suggested['time'] }}"
                                         @selected($initialGroupId === $grp->id)>
-                                    {{ $grp->presenter()->iconLabel() }} {{ $grp->name }}（{{ $laneLabel }}）
+                                    {{ $grp->presenter()->iconLabel() }} {{ $grp->name }}（{{ $sectionLabel }}）
                                 </option>
                             @endforeach
                         </select>
-                        <p id="task-form-lane-type-note" class="mt-1 hidden text-[11px] text-amber-700">
+                        <p id="task-form-section-type-note" class="mt-1 hidden text-[11px] text-amber-700">
                             ※ 個別時間帯担当の班に割り当てられたグループはスポット業務のみ登録できます。
                         </p>
                     </div>

@@ -7,7 +7,7 @@
             </p>
         </div>
 
-        @can('update', App\Models\EditionLane::class)
+        @can('update', App\Models\EditionSection::class)
             @if(($copySourceEditions ?? collect())->isNotEmpty())
                 <form method="POST" action="{{ route('assignments.task-group-staff.copy-from') }}" class="flex flex-wrap items-center gap-2">
                     @csrf
@@ -36,7 +36,7 @@
                         <th class="px-4 py-2.5 text-left w-52">タスクグループ / 担当班</th>
                         <th class="px-4 py-2.5 text-left w-36">{{ $targetDate->format('n/j') }} 稼働状況</th>
                         <th class="px-4 py-2.5 text-left">年次担当者（主担当 / 担当）</th>
-                        @can('update', App\Models\EditionLane::class)
+                        @can('update', App\Models\EditionSection::class)
                             <th class="px-4 py-2.5 text-left w-80">担当者を追加</th>
                         @endcan
                     </tr>
@@ -55,10 +55,10 @@
                                     <span>{{ $group->name }}</span>
                                 </div>
                                 <div class="mt-1">
-                                    @if($group->lane)
+                                    @if($group->section)
                                         <span class="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
-                                            <span>{{ $group->lane->presenter()->iconLabel() }}</span>
-                                            <span>{{ $group->lane->name }}</span>
+                                            <span>{{ $group->section->presenter()->iconLabel() }}</span>
+                                            <span>{{ $group->section->name }}</span>
                                         </span>
                                     @else
                                         <span class="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
@@ -90,7 +90,7 @@
                                             <span class="text-[10px] font-normal opacity-75">
                                                 ({{ $assignment->role_enum->shortLabel() }}{{ $assignment->target_date ? '・'.$assignment->target_date->format('n/j') : '' }})
                                             </span>
-                                            @can('update', App\Models\EditionLane::class)
+                                            @can('update', App\Models\EditionSection::class)
                                                 <form method="POST"
                                                       action="{{ route('assignments.task-group-staff.destroy', $assignment) }}"
                                                       class="inline js-confirm-submit"
@@ -107,7 +107,7 @@
                                     @endforelse
                                 </div>
                             </td>
-                            @can('update', App\Models\EditionLane::class)
+                            @can('update', App\Models\EditionSection::class)
                                 <td class="px-4 py-3">
                                     <form method="POST" action="{{ route('assignments.task-group-staff.store') }}" class="flex flex-wrap items-center gap-1.5">
                                         @csrf

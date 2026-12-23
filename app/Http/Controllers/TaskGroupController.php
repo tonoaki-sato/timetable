@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\AssignTaskGroupLaneRequest;
+use App\Http\Requests\AssignTaskGroupSectionRequest;
 use App\Http\Requests\DestroyTaskGroupRequest;
 use App\Http\Requests\ReorderTaskGroupsRequest;
 use App\Http\Requests\StoreTaskGroupRequest;
@@ -63,18 +63,18 @@ class TaskGroupController extends Controller
     /**
      * タスクグループへの担当班後付け割当・変更・解除
      */
-    public function assignLane(AssignTaskGroupLaneRequest $request, TaskGroup $taskGroup): RedirectResponse|JsonResponse
+    public function assignSection(AssignTaskGroupSectionRequest $request, TaskGroup $taskGroup): RedirectResponse|JsonResponse
     {
         $this->authorize('update', $taskGroup);
 
-        $laneId = $request->validated('lane_id');
-        $result = $this->taskGroupService->assignLane($taskGroup, $laneId !== null ? (int) $laneId : null);
+        $sectionId = $request->validated('section_id');
+        $result = $this->taskGroupService->assignSection($taskGroup, $sectionId !== null ? (int) $sectionId : null);
         /** @var TaskGroup $updated */
         $updated = $result['task_group'];
         $normalizedCount = (int) $result['normalized_count'];
 
-        $laneText = $updated->lane ? "「{$updated->lane->name}」" : '未割当';
-        $message = "タスクグループ「{$updated->name}」の担当班を{$laneText}に設定しました。";
+        $sectionText = $updated->section ? "「{$updated->section->name}」" : '未割当';
+        $message = "タスクグループ「{$updated->name}」の担当班を{$sectionText}に設定しました。";
         if ($normalizedCount > 0) {
             $message .= "（個別時間帯担当班のため、定常タスク {$normalizedCount} 件をスポットへ変更しました）";
         }

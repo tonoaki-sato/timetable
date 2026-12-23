@@ -120,7 +120,7 @@
             font-weight: bold;
             white-space: nowrap;
         }
-        .col-lane {
+        .col-section {
             width: 22%;
         }
         .col-lead {
@@ -137,7 +137,7 @@
             color: #475569;
             font-size: 8px;
         }
-        .lane-name {
+        .section-name {
             font-weight: bold;
             font-size: 9.5px;
             color: #0f172a;
@@ -216,7 +216,7 @@
                 </div>
             </td>
             <td class="header-stats">
-                <span class="stat-badge">担当班: {{ $totalLanesCount }}班</span>
+                <span class="stat-badge">担当班: {{ $totalSectionsCount }}班</span>
                 <span class="stat-badge">固定配置: {{ $totalUniqueStaffCount }}名</span>
                 <span class="stat-badge">本部応援中: {{ $activeDispatchesCount }}名</span>
             </td>
@@ -232,7 +232,7 @@
             <thead>
                 <tr>
                     <th class="col-no">No.</th>
-                    <th class="col-lane">担当班・区分</th>
+                    <th class="col-section">担当班・区分</th>
                     <th class="col-lead">班長 / 主担当</th>
                     <th class="col-fixed">メンバー（出欠 [ ] / 区分）</th>
                     <th class="col-dispatch">一時応援・派遣</th>
@@ -242,8 +242,8 @@
             <tbody>
                 @foreach($rows as $row)
                     @php
-                        /** @var \App\Models\EditionLane $lane */
-                        $lane = $row['lane'];
+                        /** @var \App\Models\EditionSection $section */
+                        $section = $row['section'];
                         $isChild = $row['is_child'];
                         $memberAssignments = $row['member_assignments'];
                         $incomingDispatches = $row['incoming_dispatches'];
@@ -251,23 +251,23 @@
                     @endphp
                     <tr class="{{ $isChild ? 'row-child' : '' }}">
                         <td class="col-no">{{ $row['order_label'] }}</td>
-                        <td class="col-lane">
-                            <div class="lane-name">
+                        <td class="col-section">
+                            <div class="section-name">
                                 @if($isChild)
                                     <span class="child-prefix">└</span>
                                 @endif
-                                {{ $lane->lane?->name ?? $lane->name }}
-                                @if($lane->isHeadquarters())
+                                {{ $section->section?->name ?? $section->name }}
+                                @if($section->isHeadquarters())
                                     <span class="badge-hq">本部</span>
                                 @endif
                             </div>
                             <div>
-                                <span class="badge-type">{{ $lane->isTimeSlot() ? '時間割班' : '終日班' }}</span>
+                                <span class="badge-type">{{ $section->isTimeSlot() ? '時間割班' : '終日班' }}</span>
                             </div>
                         </td>
                         <td class="col-lead">
-                            <div style="font-size: 7.5px; color: #64748b;">{{ $lane->leadRoleLabel() }}</div>
-                            <strong>{{ $lane->leadStaff?->name ?: '未設定' }}</strong>
+                            <div style="font-size: 7.5px; color: #64748b;">{{ $section->leadRoleLabel() }}</div>
+                            <strong>{{ $section->leadStaff?->name ?: '未設定' }}</strong>
                         </td>
                         <td class="col-fixed">
                             @if($memberAssignments->isEmpty())
@@ -284,7 +284,7 @@
                                         if ($assignment->isDayOf()) {
                                             $roleTags[] = '当日';
                                         }
-                                        if (! $lane->isHeadquarters() && $assignment->isFixed()) {
+                                        if (! $section->isHeadquarters() && $assignment->isFixed()) {
                                             $roleTags[] = '固定';
                                         }
                                         $roleSuffix = $roleTags !== [] ? ' ['.implode('/', $roleTags).']' : '';
@@ -300,7 +300,7 @@
                                 <div style="font-size: 7.5px; color: #4338ca; font-weight: bold; margin-bottom: 1px;">受入応援:</div>
                                 @foreach($incomingDispatches as $dispatch)
                                     <span class="dispatch-tag">
-                                        [ ] {{ $dispatch->staff?->name }}（{{ $dispatch->sourceLane?->name ?? '本部' }}）
+                                        [ ] {{ $dispatch->staff?->name }}（{{ $dispatch->sourceSection?->name ?? '本部' }}）
                                         @if($dispatch->targetTaskGroup)
                                             /{{ $dispatch->targetTaskGroup->name }}
                                         @endif
@@ -311,7 +311,7 @@
                                 <div style="font-size: 7.5px; color: #92400e; font-weight: bold; margin-top: 2px;">派遣中:</div>
                                 @foreach($outgoingDispatches as $dispatch)
                                     <div style="font-size: 7.5px; color: #92400e;">
-                                        ・{{ $dispatch->staff?->name }} → {{ $dispatch->targetLane?->name }}
+                                        ・{{ $dispatch->staff?->name }} → {{ $dispatch->targetSection?->name }}
                                     </div>
                                 @endforeach
                             @endif
@@ -320,7 +320,7 @@
                             @endif
                         </td>
                         <td class="col-notes">
-                            {{ $lane->notes ?: 'ー' }}
+                            {{ $section->notes ?: 'ー' }}
                         </td>
                     </tr>
                 @endforeach

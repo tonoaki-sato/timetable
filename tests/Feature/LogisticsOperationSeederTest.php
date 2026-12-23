@@ -9,10 +9,10 @@ use App\Models\LogisticsOperationItem;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\EquipmentSeeder;
 use Database\Seeders\FestivalEditionSeeder;
-use Database\Seeders\LaneSeeder;
 use Database\Seeders\LocationSeeder;
 use Database\Seeders\LocationTypeSeeder;
 use Database\Seeders\LogisticsOperationSeeder;
+use Database\Seeders\SectionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -26,7 +26,7 @@ class LogisticsOperationSeederTest extends TestCase
             FestivalEditionSeeder::class,
             LocationTypeSeeder::class,
             LocationSeeder::class,
-            LaneSeeder::class,
+            SectionSeeder::class,
             EquipmentSeeder::class,
         ]);
 

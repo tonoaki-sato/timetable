@@ -72,9 +72,9 @@ class User extends Authenticatable
     /**
      * 対応した班長応援・機材申請一覧とのリレーション
      */
-    public function resolvedLaneRequests(): HasMany
+    public function resolvedSectionRequests(): HasMany
     {
-        return $this->hasMany(LaneRequest::class, 'resolved_by_user_id');
+        return $this->hasMany(SectionRequest::class, 'resolved_by_user_id');
     }
 
     /**

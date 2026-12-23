@@ -2,10 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
-use App\Models\LaneDispatch;
+use App\Models\Section;
+use App\Models\SectionDispatch;
 use App\Models\Staff;
 use App\Models\Timetable;
 use App\Models\User;
@@ -103,24 +103,24 @@ class SecurityRemediationTest extends TestCase
         $this->actingAs($operator);
 
         $edition = FestivalEdition::factory()->create();
-        $hqMaster = Lane::factory()->headquarters()->create();
-        $targetMaster = Lane::factory()->create();
+        $hqMaster = Section::factory()->headquarters()->create();
+        $targetMaster = Section::factory()->create();
 
-        EditionLane::factory()->create([
+        EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $hqMaster->id,
+            'section_id' => $hqMaster->id,
         ]);
-        EditionLane::factory()->create([
+        EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $targetMaster->id,
+            'section_id' => $targetMaster->id,
         ]);
 
         $staff = Staff::factory()->create();
-        $returnedDispatch = LaneDispatch::create([
+        $returnedDispatch = SectionDispatch::create([
             'festival_edition_id' => $edition->id,
             'target_date' => '2026-10-18',
-            'source_lane_id' => $hqMaster->id,
-            'target_lane_id' => $targetMaster->id,
+            'source_section_id' => $hqMaster->id,
+            'target_section_id' => $targetMaster->id,
             'staff_id' => $staff->id,
             'status' => 'returned',
             'dispatched_at' => now()->subHour(),

@@ -2,10 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
-use App\Models\LaneDispatch;
+use App\Models\Section;
+use App\Models\SectionDispatch;
 use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
@@ -24,9 +24,9 @@ class TimetableAssignmentWorkspaceTest extends TestCase
 
     protected string $targetDate = '2026-10-25';
 
-    protected EditionLane $hqLane;
+    protected EditionSection $hqSection;
 
-    protected EditionLane $guardLane;
+    protected EditionSection $guardSection;
 
     protected function setUp(): void
     {
@@ -45,20 +45,20 @@ class TimetableAssignmentWorkspaceTest extends TestCase
             'target_date' => $this->targetDate,
         ]);
 
-        $hqMaster = Lane::factory()->headquarters()->create([
+        $hqMaster = Section::factory()->headquarters()->create([
             'name' => '本部',
         ]);
-        $this->hqLane = EditionLane::factory()->create([
+        $this->hqSection = EditionSection::factory()->create([
             'festival_edition_id' => $this->edition->id,
-            'lane_id' => $hqMaster->id,
+            'section_id' => $hqMaster->id,
         ]);
 
-        $guardMaster = Lane::factory()->create([
+        $guardMaster = Section::factory()->create([
             'name' => '警備誘導班',
         ]);
-        $this->guardLane = EditionLane::factory()->create([
+        $this->guardSection = EditionSection::factory()->create([
             'festival_edition_id' => $this->edition->id,
-            'lane_id' => $guardMaster->id,
+            'section_id' => $guardMaster->id,
         ]);
     }
 
@@ -80,18 +80,18 @@ class TimetableAssignmentWorkspaceTest extends TestCase
         $guardMember = Staff::factory()->create(['name' => '鈴木 一郎', 'is_active' => true]);
         $unassigned = Staff::factory()->create(['name' => '高橋 花子', 'is_active' => true]);
 
-        $this->hqLane->staffAssignments()->create([
+        $this->hqSection->staffAssignments()->create([
             'staff_id' => $hqMember->id,
             'assignment_phase' => 'planned',
             'mobility_type' => 'flexible',
         ]);
-        $this->guardLane->staffAssignments()->create([
+        $this->guardSection->staffAssignments()->create([
             'staff_id' => $guardMember->id,
             'assignment_phase' => 'planned',
             'mobility_type' => 'flexible',
         ]);
 
-        $group = TaskGroup::factory()->create(['lane_id' => $this->guardLane->lane_id]);
+        $group = TaskGroup::factory()->create(['section_id' => $this->guardSection->section_id]);
         Task::factory()->create([
             'task_group_id' => $group->id,
             'title' => '東口警戒巡回',
@@ -99,11 +99,11 @@ class TimetableAssignmentWorkspaceTest extends TestCase
             'end_at' => '2026-10-25 10:00:00',
         ]);
 
-        LaneDispatch::create([
+        SectionDispatch::create([
             'festival_edition_id' => $this->edition->id,
             'target_date' => $this->targetDate,
-            'source_lane_id' => $this->hqLane->lane_id,
-            'target_lane_id' => $this->guardLane->lane_id,
+            'source_section_id' => $this->hqSection->section_id,
+            'target_section_id' => $this->guardSection->section_id,
             'staff_id' => $hqMember->id,
             'status' => 'dispatched',
             'dispatched_at' => now(),
@@ -133,7 +133,7 @@ class TimetableAssignmentWorkspaceTest extends TestCase
         $response->assertSee('timetable-assignments', false);
         $response->assertSee('id="assignments-workspace"', false);
         $response->assertSee('id="tab-panel-task_groups"', false);
-        $response->assertSee('id="tab-panel-lanes"', false);
+        $response->assertSee('id="tab-panel-sections"', false);
         $response->assertSee('id="tab-panel-availability"', false);
         $response->assertSee('id="tab-panel-dispatch"', false);
 
@@ -148,7 +148,7 @@ class TimetableAssignmentWorkspaceTest extends TestCase
      */
     public function test_initial_tab_can_be_specified_via_query_param(): void
     {
-        foreach (['task_groups', 'lanes', 'availability', 'dispatch'] as $tab) {
+        foreach (['task_groups', 'sections', 'availability', 'dispatch'] as $tab) {
             $response = $this->actingAs($this->user)->get(route('assignments.index', [
                 'festival_edition_id' => $this->edition->id,
                 'tab' => $tab,

@@ -23,8 +23,8 @@ class StoreTaskRequest extends FormRequest
         $taskType = $this->input('task_type') ?: TaskType::Spot->value;
         $groupId = $this->integer('task_group_id');
         if ($groupId > 0) {
-            $group = TaskGroup::with('lane')->find($groupId);
-            if ($group !== null && $group->isTimeSlotLane()) {
+            $group = TaskGroup::with('section')->find($groupId);
+            if ($group !== null && $group->isTimeSlotSection()) {
                 $taskType = TaskType::Spot->value;
             }
         }

@@ -1,6 +1,6 @@
 import { createMyShiftState, initCopyUrlButton } from './staff-myshift/state.js';
 import {
-    applyLeaderLaneTab,
+    applyLeaderSectionTab,
     applyLeaderReqTab,
     applyMainTab,
     applyTimelineFilters,
@@ -26,9 +26,9 @@ document.addEventListener('DOMContentLoaded', () => {
         onSynced: () => {
             applyMainTab(state, state.activeMainTab);
             applyTimelineFilters(state);
-            applyLeaderLaneTab(state, state.activeLeaderLaneId);
-            state.activeLeaderReqTabs.forEach((reqType, laneId) => {
-                applyLeaderReqTab(state, laneId, reqType);
+            applyLeaderSectionTab(state, state.activeLeaderSectionId);
+            state.activeLeaderReqTabs.forEach((reqType, sectionId) => {
+                applyLeaderReqTab(state, sectionId, reqType);
             });
         },
     });

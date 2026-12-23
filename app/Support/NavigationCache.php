@@ -4,7 +4,7 @@ namespace App\Support;
 
 use App\Models\FeatureSetting;
 use App\Models\FestivalEdition;
-use App\Models\LaneRequest;
+use App\Models\SectionRequest;
 use App\Models\Timetable;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
@@ -21,13 +21,13 @@ class NavigationCache
 
     public const string KEY_FEATURE_SETTINGS = 'feature.settings';
 
-    public const string KEY_PENDING_LANE_REQUESTS = 'header.pending_lane_requests';
+    public const string KEY_PENDING_SECTION_REQUESTS = 'header.pending_section_requests';
 
     public const int TTL_NAV_TIMETABLES = 600;
 
     public const int TTL_FEATURE_SETTING = 600;
 
-    public const int TTL_PENDING_LANE_REQUESTS = 60;
+    public const int TTL_PENDING_SECTION_REQUESTS = 60;
 
     /** @var Collection<int, Timetable>|null */
     protected ?Collection $memoizedTimetables = null;
@@ -45,8 +45,8 @@ class NavigationCache
     /** @var array<string, FeatureSetting> */
     protected array $memoizedFeatures = [];
 
-    /** @var array{count: int, recent: Collection<int, LaneRequest>}|null */
-    protected ?array $memoizedPendingLaneRequests = null;
+    /** @var array{count: int, recent: Collection<int, SectionRequest>}|null */
+    protected ?array $memoizedPendingSectionRequests = null;
 
     /**
      * ナビゲーション・セレクタ用の未完了タイムテーブル一覧を取得（リクエスト内メモ化 + Cache::remember）
@@ -182,49 +182,49 @@ class NavigationCache
     /**
      * ヘッダー通知ベル用の未処理班長要請サマリー（件数＋直近一覧）を取得
      *
-     * @param  callable(): array{count: int, recent: Collection<int, LaneRequest>}  $loader
-     * @return array{count: int, recent: Collection<int, LaneRequest>}
+     * @param  callable(): array{count: int, recent: Collection<int, SectionRequest>}  $loader
+     * @return array{count: int, recent: Collection<int, SectionRequest>}
      */
-    public function getPendingLaneRequestsSummary(callable $loader): array
+    public function getPendingSectionRequestsSummary(callable $loader): array
     {
-        if ($this->memoizedPendingLaneRequests !== null) {
-            return $this->memoizedPendingLaneRequests;
+        if ($this->memoizedPendingSectionRequests !== null) {
+            return $this->memoizedPendingSectionRequests;
         }
 
-        $cached = Cache::get(self::KEY_PENDING_LANE_REQUESTS);
+        $cached = Cache::get(self::KEY_PENDING_SECTION_REQUESTS);
 
         if (is_array($cached) && isset($cached['count'], $cached['recent']) && is_array($cached['recent'])) {
-            /** @var Collection<int, LaneRequest> $recent */
-            $recent = LaneRequest::hydrate($cached['recent']);
+            /** @var Collection<int, SectionRequest> $recent */
+            $recent = SectionRequest::hydrate($cached['recent']);
             if ($recent->isNotEmpty()) {
-                $recent->load(['festivalEdition', 'lane', 'requestedByStaff']);
+                $recent->load(['festivalEdition', 'section', 'requestedByStaff']);
             }
             $summary = [
                 'count' => (int) $cached['count'],
                 'recent' => $recent,
             ];
-            $this->memoizedPendingLaneRequests = $summary;
+            $this->memoizedPendingSectionRequests = $summary;
 
             return $summary;
         }
 
         if ($cached !== null) {
-            Cache::forget(self::KEY_PENDING_LANE_REQUESTS);
+            Cache::forget(self::KEY_PENDING_SECTION_REQUESTS);
         }
 
-        /** @var array{count: int, recent: Collection<int, LaneRequest>} $summary */
+        /** @var array{count: int, recent: Collection<int, SectionRequest>} $summary */
         $summary = $loader();
 
         $recent = $summary['recent'] instanceof Collection ? $summary['recent'] : new Collection($summary['recent']);
         $cachedPayload = [
             'count' => (int) $summary['count'],
             'recent' => $recent->map(
-                fn (LaneRequest $r): array => $r->getRawOriginal() ?: $r->getAttributes()
+                fn (SectionRequest $r): array => $r->getRawOriginal() ?: $r->getAttributes()
             )->all(),
         ];
 
-        Cache::put(self::KEY_PENDING_LANE_REQUESTS, $cachedPayload, self::TTL_PENDING_LANE_REQUESTS);
-        $this->memoizedPendingLaneRequests = $summary;
+        Cache::put(self::KEY_PENDING_SECTION_REQUESTS, $cachedPayload, self::TTL_PENDING_SECTION_REQUESTS);
+        $this->memoizedPendingSectionRequests = $summary;
 
         return $summary;
     }
@@ -254,10 +254,10 @@ class NavigationCache
         Cache::forget(self::KEY_FEATURE_SETTINGS);
     }
 
-    public function forgetPendingLaneRequests(): void
+    public function forgetPendingSectionRequests(): void
     {
-        $this->memoizedPendingLaneRequests = null;
-        Cache::forget(self::KEY_PENDING_LANE_REQUESTS);
+        $this->memoizedPendingSectionRequests = null;
+        Cache::forget(self::KEY_PENDING_SECTION_REQUESTS);
     }
 
     /**
@@ -316,7 +316,7 @@ class NavigationCache
     {
         if ($model instanceof Timetable) {
             $this->forgetTimetables();
-            $this->forgetPendingLaneRequests();
+            $this->forgetPendingSectionRequests();
 
             return;
         }
@@ -334,8 +334,8 @@ class NavigationCache
             return;
         }
 
-        if ($model instanceof LaneRequest) {
-            $this->forgetPendingLaneRequests();
+        if ($model instanceof SectionRequest) {
+            $this->forgetPendingSectionRequests();
         }
     }
 
@@ -347,6 +347,6 @@ class NavigationCache
         $this->memoizedCompletedTimetablesDate = null;
         $this->memoizedFestivalEditions = null;
         $this->memoizedFeatures = [];
-        $this->memoizedPendingLaneRequests = null;
+        $this->memoizedPendingSectionRequests = null;
     }
 }

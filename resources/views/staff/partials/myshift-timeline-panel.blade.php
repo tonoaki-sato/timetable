@@ -30,7 +30,7 @@
             @foreach($activeDispatches as $dispatch)
                 <div class="p-2.5 rounded-xl bg-slate-950/60 border border-amber-500/30 space-y-0.5">
                     <div class="font-bold text-white">
-                        {{ $dispatch->sourceLane?->name ?? '本部' }} → {{ $dispatch->targetLane?->icon }} {{ $dispatch->targetLane?->name ?? '応援先' }}
+                        {{ $dispatch->sourceSection?->name ?? '本部' }} → {{ $dispatch->targetSection?->icon }} {{ $dispatch->targetSection?->name ?? '応援先' }}
                     </div>
                     <div class="text-[11px] text-amber-200/80">
                         派遣時刻: {{ $dispatch->dispatched_at?->format('H:i') }}
@@ -74,19 +74,19 @@
                     全 <span class="text-indigo-400">{{ $totalTaskCount }}</span> 件
                 </div>
                 <div class="text-[10px] font-mono text-slate-400">
-                    所属 {{ $affiliatedLanes->count() }}班
+                    所属 {{ $affiliatedSections->count() }}班
                 </div>
             </div>
         </div>
 
-        @if($affiliatedLanes->isNotEmpty())
+        @if($affiliatedSections->isNotEmpty())
             <div class="flex flex-wrap gap-1.5 pt-0.5">
-                @foreach($affiliatedLanes as $lane)
+                @foreach($affiliatedSections as $section)
                     <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold bg-indigo-950/70 text-indigo-200 border border-indigo-700/50">
-                        <span>{{ $lane->icon ?: '📋' }}</span>
-                        <span>{{ $lane->name }}</span>
-                        @if($lane->leadStaff)
-                            <span class="text-[10px] text-amber-300/90">（{{ $lane->leadRoleLabel() }}: {{ $lane->leadStaff->name }}）</span>
+                        <span>{{ $section->icon ?: '📋' }}</span>
+                        <span>{{ $section->name }}</span>
+                        @if($section->leadStaff)
+                            <span class="text-[10px] text-amber-300/90">（{{ $section->leadRoleLabel() }}: {{ $section->leadStaff->name }}）</span>
                         @endif
                     </span>
                 @endforeach
@@ -103,18 +103,18 @@
     </div>
 
     <!-- 担当班フィルター -->
-    @if($tasks->isNotEmpty() && $laneFilters->count() > 1)
+    @if($tasks->isNotEmpty() && $sectionFilters->count() > 1)
         <div class="flex items-center gap-1.5 overflow-x-auto py-0.5">
             <button type="button"
-                    data-lane-filter="all"
-                    class="myshiftLaneFilterBtn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer bg-indigo-600 text-white border-indigo-400">
+                    data-section-filter="all"
+                    class="myshiftSectionFilterBtn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer bg-indigo-600 text-white border-indigo-400">
                 すべて ({{ $totalTaskCount }})
             </button>
-            @foreach($laneFilters as $laneFilter)
+            @foreach($sectionFilters as $sectionFilter)
                 <button type="button"
-                        data-lane-filter="{{ $laneFilter->id }}"
-                        class="myshiftLaneFilterBtn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-600">
-                    {{ $laneFilter->icon }} {{ $laneFilter->name }} ({{ $laneFilter->taskCount }})
+                        data-section-filter="{{ $sectionFilter->id }}"
+                        class="myshiftSectionFilterBtn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-600">
+                    {{ $sectionFilter->icon }} {{ $sectionFilter->name }} ({{ $sectionFilter->taskCount }})
                 </button>
             @endforeach
         </div>
@@ -127,7 +127,7 @@
             <p class="text-xs text-slate-500">
                 担当班への固定配置や本部からの応援派遣が行われると、自動でこの画面に表示されます。
             </p>
-            @if($ledLanes->isNotEmpty())
+            @if($ledSections->isNotEmpty())
                 <p class="text-xs text-amber-300 pt-1">
                     ※ 上部の「👑 班長コンソール」タブから担当班全体の状況を確認できます。
                 </p>
@@ -155,19 +155,19 @@
 
                     @foreach($dateTasks as $task)
                         @php
-                            $editionLane = $task->getAttribute('context_edition_lane');
+                            $editionSection = $task->getAttribute('context_edition_section');
                             $contextTimetable = $task->getAttribute('context_timetable');
-                            $laneLead = $editionLane?->leadStaff;
+                            $sectionLead = $editionSection?->leadStaff;
                             $isCurrent = $currentTask !== null && $currentTask->id === $task->id;
                             $isNext = $nextTask !== null && $nextTask->id === $task->id;
                             $isAssignedTaskGroup = (bool) ($task->getAttribute('is_assigned_task_group') ?? false);
                             $assignedTgRoleLabel = $task->getAttribute('assigned_task_group_role_label');
-                            $coMemberAssignments = $editionLane?->staffAssignmentsForDate($contextTimetable?->target_date) ?? collect();
+                            $coMemberAssignments = $editionSection?->staffAssignmentsForDate($contextTimetable?->target_date) ?? collect();
                             $hasDetails = filled($task->content) || $coMemberAssignments->isNotEmpty();
                         @endphp
                         <div data-task-card
                              data-task-id="{{ $task->id }}"
-                             data-lane-id="{{ $editionLane?->lane_id ?? 'none' }}"
+                             data-section-id="{{ $editionSection?->section_id ?? 'none' }}"
                              class="myshift-task-card rounded-xl border transition overflow-hidden {{ $isCurrent ? 'bg-gradient-to-r from-indigo-950/95 via-slate-900 to-indigo-950/85 border-2 border-indigo-400 shadow-lg shadow-indigo-950/60 ring-1 ring-indigo-400/40' : ($isNext ? 'bg-slate-900/95 border-sky-500/60 shadow-sm' : 'bg-slate-900 border-slate-800/90 hover:border-slate-700') }}">
                             <div class="p-3.5 space-y-2">
                                 <!-- 上段: 時間帯・状態バッジ・詳細ボタン -->
@@ -222,17 +222,17 @@
 
                                 <!-- 下段: 担当班・班長・場所 -->
                                 <div class="flex items-center flex-wrap gap-1.5 text-[11px]">
-                                    @if($editionLane)
+                                    @if($editionSection)
                                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold bg-slate-800 text-indigo-300 border border-slate-700">
-                                            @if($editionLane->icon)
-                                                <span>{{ $editionLane->icon }}</span>
+                                            @if($editionSection->icon)
+                                                <span>{{ $editionSection->icon }}</span>
                                             @endif
-                                            <span>{{ $editionLane->name }}</span>
+                                            <span>{{ $editionSection->name }}</span>
                                         </span>
                                     @endif
-                                    @if($laneLead)
+                                    @if($sectionLead)
                                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold bg-amber-950/70 text-amber-300 border border-amber-800/80">
-                                            <span>👑</span><span>{{ $laneLead->name }}</span>
+                                            <span>👑</span><span>{{ $sectionLead->name }}</span>
                                         </span>
                                     @endif
                                     @if($task->location)

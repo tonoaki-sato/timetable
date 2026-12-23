@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\Lane\DownloadLaneRollCallPdfAction;
+use App\Actions\Section\DownloadSectionRollCallPdfAction;
 use App\Actions\Staff\ExportStaffShiftIcsAction;
 use App\Http\Requests\ShowStaffShiftRequest;
-use App\Http\Requests\StoreLaneRequestFromShiftRequest;
-use App\Models\EditionLane;
+use App\Http\Requests\StoreSectionRequestFromShiftRequest;
+use App\Models\EditionSection;
 use App\Models\Staff;
 use App\Services\StaffService;
 use App\Services\StaffShiftService;
@@ -69,45 +69,45 @@ class StaffShiftController extends Controller
      */
     public function downloadRollCallPdf(
         string $token,
-        EditionLane $editionLane,
-        DownloadLaneRollCallPdfAction $downloadRollCallPdfAction
+        EditionSection $editionSection,
+        DownloadSectionRollCallPdfAction $downloadRollCallPdfAction
     ): Response {
         $staff = $this->resolveActiveStaffOrAbort($token);
 
-        if ((int) $editionLane->lead_staff_id !== (int) $staff->id) {
+        if ((int) $editionSection->lead_staff_id !== (int) $staff->id) {
             abort(403, '担当する班の班長のみ点呼表PDFをダウンロードできます。');
         }
 
-        return $downloadRollCallPdfAction->executeForEditionLane($editionLane, includeChildren: true);
+        return $downloadRollCallPdfAction->executeForEditionSection($editionSection, includeChildren: true);
     }
 
     /**
      * 班長による管理者（本部）への人員不足要請・必要機材申請の送信
      */
-    public function storeLaneRequest(
-        StoreLaneRequestFromShiftRequest $request,
+    public function storeSectionRequest(
+        StoreSectionRequestFromShiftRequest $request,
         string $token,
-        EditionLane $editionLane
+        EditionSection $editionSection
     ): JsonResponse|RedirectResponse {
         $staff = $this->resolveActiveStaffOrAbort($token);
 
-        if ((int) $editionLane->lead_staff_id !== (int) $staff->id) {
+        if ((int) $editionSection->lead_staff_id !== (int) $staff->id) {
             abort(403, '担当する班の班長のみ管理者への要請・申請を行えます。');
         }
 
         try {
-            $laneRequest = $this->shiftService->createLaneRequestFromLeader($editionLane, $staff, $request->validated());
+            $sectionRequest = $this->shiftService->createSectionRequestFromLeader($editionSection, $staff, $request->validated());
         } catch (DomainException $e) {
             return $this->domainErrorResponse($request, $e);
         }
 
-        $label = $laneRequest->presenter()->typeLabel();
+        $label = $sectionRequest->presenter()->typeLabel();
 
         if ($request->wantsJson()) {
             return response()->json([
                 'success' => true,
                 'message' => "管理者（本部）へ「{$label}」を送信しました。",
-                'lane_request' => $laneRequest,
+                'section_request' => $sectionRequest,
             ]);
         }
 

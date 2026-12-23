@@ -2,7 +2,7 @@
 
 namespace App\DTOs\Timetable;
 
-use App\Models\Lane;
+use App\Models\Section;
 use App\Models\Task;
 
 /**
@@ -11,8 +11,8 @@ use App\Models\Task;
 readonly class MatrixColumnDTO
 {
     /**
-     * @param  list<int>  $sourceLaneIds
-     * @param  list<Lane>  $mergedLanes
+     * @param  list<int>  $sourceSectionIds
+     * @param  list<Section>  $mergedSections
      */
     public function __construct(
         public string $key,
@@ -29,10 +29,10 @@ readonly class MatrixColumnDTO
         public string $matrixIcon,
         public string $leadShortName,
         public string $pdfLeadSuffix,
-        public Lane $primaryLane,
-        public array $sourceLaneIds,
-        public array $mergedLanes,
-        public ?int $groupParentLaneId = null,
+        public Section $primarySection,
+        public array $sourceSectionIds,
+        public array $mergedSections,
+        public ?int $groupParentSectionId = null,
     ) {}
 
     /**
@@ -46,8 +46,8 @@ readonly class MatrixColumnDTO
     /**
      * タスクカード上部に元の役割バッジを表示すべきか判定
      */
-    public function showsLaneBadgeOnTask(Task $task): bool
+    public function showsSectionBadgeOnTask(Task $task): bool
     {
-        return $this->isAggregateColumn() && $task->taskGroup?->lane !== null;
+        return $this->isAggregateColumn() && $task->taskGroup?->section !== null;
     }
 }

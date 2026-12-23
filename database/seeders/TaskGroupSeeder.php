@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Models\Lane;
+use App\Models\Section;
 use App\Models\TaskGroup;
 use Illuminate\Database\Seeder;
 
@@ -13,8 +13,8 @@ class TaskGroupSeeder extends Seeder
      */
     public function run(): void
     {
-        if (Lane::count() === 0) {
-            $this->call(LaneSeeder::class);
+        if (Section::count() === 0) {
+            $this->call(SectionSeeder::class);
         }
 
         $groupNames = [
@@ -35,23 +35,23 @@ class TaskGroupSeeder extends Seeder
             '企業ブース',
         ];
 
-        $lanesByName = Lane::query()
+        $sectionsByName = Section::query()
             ->whereIn('name', $groupNames)
             ->get()
             ->keyBy('name');
 
         foreach ($groupNames as $index => $name) {
-            /** @var Lane|null $lane */
-            $lane = $lanesByName->get($name);
+            /** @var Section|null $section */
+            $section = $sectionsByName->get($name);
 
             TaskGroup::updateOrCreate(
                 ['name' => $name],
                 [
-                    'lane_id' => $lane?->id,
-                    'color' => $lane?->color ?? 'slate',
-                    'icon' => $lane?->icon,
-                    'description' => $lane?->description,
-                    'display_order' => $lane?->display_order ?? (($index + 1) * 10),
+                    'section_id' => $section?->id,
+                    'color' => $section?->color ?? 'slate',
+                    'icon' => $section?->icon,
+                    'description' => $section?->description,
+                    'display_order' => $section?->display_order ?? (($index + 1) * 10),
                     'is_active' => true,
                 ]
             );

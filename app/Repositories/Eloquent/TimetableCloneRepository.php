@@ -14,7 +14,7 @@ class TimetableCloneRepository implements TimetableCloneRepositoryInterface
     public function getTasksForDate(Carbon|string $date): Collection
     {
         return Task::query()
-            ->with(['taskGroup.lane'])
+            ->with(['taskGroup.section'])
             ->overlappingDate($date)
             ->orderedBySchedule()
             ->get();

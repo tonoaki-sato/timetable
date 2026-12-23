@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Enums\LaneType;
-use App\Models\Lane;
+use App\Enums\SectionType;
+use App\Models\Section;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
@@ -23,18 +23,18 @@ class TaskManagementAndIndexTest extends TestCase
         $this->admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
     }
 
-    public function test_can_view_and_manage_tasks_with_required_people_and_lane_auto_filters(): void
+    public function test_can_view_and_manage_tasks_with_required_people_and_section_auto_filters(): void
     {
         Timetable::factory()->create(['target_date' => '2026-10-11', 'name' => '本祭1日目']);
         Timetable::factory()->create(['target_date' => '2026-10-12', 'name' => '本祭2日目']);
 
-        $laneA = Lane::factory()->create(['name' => '本部', 'display_order' => 10]);
-        $laneB = Lane::factory()->create(['name' => '衛生', 'display_order' => 20]);
+        $sectionA = Section::factory()->create(['name' => '本部', 'display_order' => 10]);
+        $sectionB = Section::factory()->create(['name' => '衛生', 'display_order' => 20]);
 
         $groupUnassigned = TaskGroup::factory()->unassigned()->create(['name' => 'ちょうちん']);
-        $groupA1 = TaskGroup::factory()->forLane($laneA)->create(['name' => '本部']);
-        $groupB1 = TaskGroup::factory()->forLane($laneB)->create(['name' => 'ゴミ箱管理']);
-        $groupB2 = TaskGroup::factory()->forLane($laneB)->create(['name' => 'トイレ確認']);
+        $groupA1 = TaskGroup::factory()->forSection($sectionA)->create(['name' => '本部']);
+        $groupB1 = TaskGroup::factory()->forSection($sectionB)->create(['name' => 'ゴミ箱管理']);
+        $groupB2 = TaskGroup::factory()->forSection($sectionB)->create(['name' => 'トイレ確認']);
 
         $task = Task::factory()->forGroup($groupUnassigned)->forDate('2026-10-10', '22:00', '23:30')->withRequiredPeople(3, true)->create([
             'title' => '前日ちょうちん準備',
@@ -61,13 +61,13 @@ class TaskManagementAndIndexTest extends TestCase
         $res->assertSee('3名以上');
         $res->assertSee('2名');
         $res->assertSee('tasks-');
-        $res->assertSee('id="lane-filter-bar"', false);
-        $res->assertSee('id="task-lane-sections-container"', false);
-        $res->assertSee('id="lane-section-unassigned"', false);
-        $res->assertSee('id="lane-section-'.$laneA->id.'"', false);
-        $res->assertSee('id="lane-section-'.$laneB->id.'"', false);
+        $res->assertSee('id="section-filter-bar"', false);
+        $res->assertSee('id="task-section-groups-container"', false);
+        $res->assertSee('id="section-group-unassigned"', false);
+        $res->assertSee('id="section-group-'.$sectionA->id.'"', false);
+        $res->assertSee('id="section-group-'.$sectionB->id.'"', false);
         $res->assertSee('id="group-form-modal"', false);
-        $res->assertSee('id="assign-lane-modal"', false);
+        $res->assertSee('id="assign-section-modal"', false);
         $res->assertSee('id="task-form-modal"', false);
         $res->assertSee('id="common-create-modal"', false);
         $res->assertSee('id="detail-modal-required-people"', false);
@@ -85,9 +85,9 @@ class TaskManagementAndIndexTest extends TestCase
         $res->assertDontSee('時系列一覧');
         $res->assertDontSee('id="tasks-timeline-table"', false);
 
-        // 2. 複数班トグルフィルター（lanes=ID1,unassigned）
+        // 2. 複数班トグルフィルター（sections=ID1,unassigned）
         $filteredRes = $this->actingAs($this->admin)->get(route('tasks.index', [
-            'lanes' => $laneA->id.',unassigned',
+            'sections' => $sectionA->id.',unassigned',
         ]));
         $filteredRes->assertOk();
         $filteredRes->assertSee('前日ちょうちん準備');
@@ -97,8 +97,8 @@ class TaskManagementAndIndexTest extends TestCase
         // トグルOFFの班チップ上にも件数が保持されること
         $filteredRes->assertSee('(2)');
 
-        // 3. 班全解除（lanes=none）
-        $noneRes = $this->actingAs($this->admin)->get(route('tasks.index', ['lanes' => 'none']));
+        // 3. 班全解除（sections=none）
+        $noneRes = $this->actingAs($this->admin)->get(route('tasks.index', ['sections' => 'none']));
         $noneRes->assertOk();
         $noneRes->assertSee('表示する担当班が選択されていません');
         $noneRes->assertDontSee('本部朝礼対応');
@@ -194,13 +194,13 @@ class TaskManagementAndIndexTest extends TestCase
         $this->assertDatabaseMissing('tasks', ['id' => $task->id]);
     }
 
-    public function test_can_create_common_tasks_across_multiple_groups_with_lane_type_normalization_and_headcount(): void
+    public function test_can_create_common_tasks_across_multiple_groups_with_section_type_normalization_and_headcount(): void
     {
-        $fullDayLane = Lane::factory()->create(['lane_type' => LaneType::FullDay->value]);
-        $timeSlotLane = Lane::factory()->create(['lane_type' => LaneType::TimeSlot->value]);
+        $fullDaySection = Section::factory()->create(['section_type' => SectionType::FullDay->value]);
+        $timeSlotSection = Section::factory()->create(['section_type' => SectionType::TimeSlot->value]);
 
-        $groupFullDay = TaskGroup::factory()->forLane($fullDayLane)->create(['name' => '終日グループ']);
-        $groupTimeSlot = TaskGroup::factory()->forLane($timeSlotLane)->create(['name' => '時間割グループ']);
+        $groupFullDay = TaskGroup::factory()->forSection($fullDaySection)->create(['name' => '終日グループ']);
+        $groupTimeSlot = TaskGroup::factory()->forSection($timeSlotSection)->create(['name' => '時間割グループ']);
         $groupUnassigned = TaskGroup::factory()->unassigned()->create(['name' => '未割当グループ']);
 
         $this->actingAs($this->admin)->post(route('tasks.common.store'), [

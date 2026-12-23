@@ -141,8 +141,8 @@ class StaffRepository implements StaffRepositoryInterface
     {
         return Staff::where('is_active', true)
             ->where(function ($q): void {
-                $q->whereHas('editionLaneAssignments')
-                    ->orWhereHas('ledEditionLanes');
+                $q->whereHas('editionSectionAssignments')
+                    ->orWhereHas('ledEditionSections');
             })
             ->distinct()
             ->count('id');
@@ -218,12 +218,12 @@ class StaffRepository implements StaffRepositoryInterface
     }
 
     #[Override]
-    public function loadShiftRelationsAndGetLedEditionLanes(Staff $staff): Collection
+    public function loadShiftRelationsAndGetLedEditionSections(Staff $staff): Collection
     {
-        $laneRelations = [
+        $sectionRelations = [
             'festivalEdition',
-            'lane.parentLane',
-            'lane.childLanes',
+            'section.parentSection',
+            'section.childSections',
             'leadStaff',
             'staffAssignments.staff',
         ];
@@ -231,13 +231,13 @@ class StaffRepository implements StaffRepositoryInterface
         $today = Carbon::now()->toDateString();
 
         $staff->load([
-            'editionLaneAssignments' => function ($query) use ($laneRelations, $today): void {
-                $query->whereHas('editionLane.festivalEdition.timetables', function ($tq) use ($today): void {
+            'editionSectionAssignments' => function ($query) use ($sectionRelations, $today): void {
+                $query->whereHas('editionSection.festivalEdition.timetables', function ($tq) use ($today): void {
                     $tq->whereDate('target_date', '>=', $today);
                 })
                     ->with([
-                        'editionLane' => static function ($elQuery) use ($laneRelations): void {
-                            $elQuery->with($laneRelations);
+                        'editionSection' => static function ($elQuery) use ($sectionRelations): void {
+                            $elQuery->with($sectionRelations);
                         },
                     ]);
             },
@@ -247,28 +247,28 @@ class StaffRepository implements StaffRepositoryInterface
                 })
                     ->with([
                         'festivalEdition',
-                        'taskGroup.lane',
+                        'taskGroup.section',
                     ]);
             },
-            'laneDispatches' => function ($query) use ($today): void {
+            'sectionDispatches' => function ($query) use ($today): void {
                 $query->whereDate('target_date', '>=', $today)
                     ->active()
                     ->with([
                         'festivalEdition',
-                        'sourceLane',
-                        'targetLane.parentLane',
+                        'sourceSection',
+                        'targetSection.parentSection',
                         'targetTaskGroup',
                     ]);
             },
         ]);
 
-        return $staff->ledEditionLanes()
+        return $staff->ledEditionSections()
             ->whereHas('festivalEdition.timetables', function ($query) use ($today): void {
                 $query->whereDate('target_date', '>=', $today);
             })
-            ->with($laneRelations)
+            ->with($sectionRelations)
             ->get()
-            ->sortBy(static fn ($el): array => [$el->display_order, (int) $el->lane_id])
+            ->sortBy(static fn ($el): array => [$el->display_order, (int) $el->section_id])
             ->values();
     }
 

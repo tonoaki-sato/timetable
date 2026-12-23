@@ -7,16 +7,16 @@
                 @foreach($pendingStaffingRequests as $req)
                     <div class="flex items-center justify-between gap-2 rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs">
                         <div>
-                            <div class="font-bold text-slate-900">{{ $req->lane?->name }}（+{{ $req->requested_count }}名要請）</div>
+                            <div class="font-bold text-slate-900">{{ $req->section?->name }}（+{{ $req->requested_count }}名要請）</div>
                             @if($req->reason)
                                 <div class="text-[11px] text-slate-500">{{ $req->reason }}</div>
                             @endif
                         </div>
                         <button type="button"
                                 class="js-prefill-dispatch shrink-0 rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-rose-700 cursor-pointer"
-                                data-target-lane-id="{{ $req->lane_id }}"
+                                data-target-section-id="{{ $req->section_id }}"
                                 data-request-id="{{ $req->id }}"
-                                data-lane-name="{{ $req->lane?->name }}">
+                                data-section-name="{{ $req->section?->name }}">
                             対応する
                         </button>
                     </div>
@@ -35,31 +35,31 @@
                 </p>
             </div>
 
-            @forelse($candidateLaneGroups as $laneGroup)
+            @forelse($candidateSectionGroups as $sectionGroup)
                 <form method="POST" action="{{ route('assignments.dispatches.store') }}"
-                      class="rounded-xl border {{ $laneGroup['is_headquarters'] ? 'border-emerald-200 bg-white' : 'border-sky-200 bg-white' }} shadow-xs overflow-hidden">
+                      class="rounded-xl border {{ $sectionGroup['is_headquarters'] ? 'border-emerald-200 bg-white' : 'border-sky-200 bg-white' }} shadow-xs overflow-hidden">
                     @csrf
                     <input type="hidden" name="festival_edition_id" value="{{ $edition->id }}">
                     <input type="hidden" name="target_date" value="{{ $targetDateStr }}">
-                    <input type="hidden" name="source_lane_id" value="{{ $laneGroup['lane_id'] }}">
-                    <input type="hidden" name="lane_request_id" class="js-dispatch-lane-request-id" value="">
+                    <input type="hidden" name="source_section_id" value="{{ $sectionGroup['section_id'] }}">
+                    <input type="hidden" name="section_request_id" class="js-dispatch-section-request-id" value="">
 
-                    <div class="flex items-center justify-between gap-2 border-b px-4 py-2.5 {{ $laneGroup['is_headquarters'] ? 'bg-emerald-50/70 border-emerald-100' : 'bg-sky-50/70 border-sky-100' }}">
+                    <div class="flex items-center justify-between gap-2 border-b px-4 py-2.5 {{ $sectionGroup['is_headquarters'] ? 'bg-emerald-50/70 border-emerald-100' : 'bg-sky-50/70 border-sky-100' }}">
                         <div class="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                            <span>{{ $laneGroup['lane_icon'] }}</span>
-                            <span>派遣元: {{ $laneGroup['lane_name'] }}</span>
-                            @if($laneGroup['is_headquarters'])
+                            <span>{{ $sectionGroup['section_icon'] }}</span>
+                            <span>派遣元: {{ $sectionGroup['section_name'] }}</span>
+                            @if($sectionGroup['is_headquarters'])
                                 <span class="rounded bg-emerald-600 px-1.5 py-0.5 text-[9px] text-white">第1候補（本部待機）</span>
                             @else
                                 <span class="rounded bg-sky-600 px-1.5 py-0.5 text-[9px] text-white">第2候補（空き時間）</span>
                             @endif
                         </div>
-                        <span class="text-[10px] font-mono font-bold text-slate-600">{{ count($laneGroup['candidates']) }}名</span>
+                        <span class="text-[10px] font-mono font-bold text-slate-600">{{ count($sectionGroup['candidates']) }}名</span>
                     </div>
 
                     <div class="p-3.5 space-y-3">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            @foreach($laneGroup['candidates'] as $candidate)
+                            @foreach($sectionGroup['candidates'] as $candidate)
                                 <label class="flex items-start gap-2 rounded-lg border border-slate-200 p-2 text-xs hover:bg-slate-50 cursor-pointer">
                                     <input type="checkbox" name="staff_ids[]" value="{{ $candidate->staff->id }}"
                                            class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
@@ -83,12 +83,12 @@
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-100">
-                            <select name="target_lane_id" required
-                                    class="js-dispatch-target-lane rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800">
+                            <select name="target_section_id" required
+                                    class="js-dispatch-target-section rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800">
                                 <option value="">応援先班を選択...</option>
-                                @foreach($targetDispatchLanes as $tl)
-                                    @if((int) $tl->lane_id !== (int) $laneGroup['lane_id'])
-                                        <option value="{{ $tl->lane_id }}">{{ $tl->presenter()->iconLabel() }} {{ $tl->name }}</option>
+                                @foreach($targetDispatchSections as $tl)
+                                    @if((int) $tl->section_id !== (int) $sectionGroup['section_id'])
+                                        <option value="{{ $tl->section_id }}">{{ $tl->presenter()->iconLabel() }} {{ $tl->name }}</option>
                                     @endif
                                 @endforeach
                             </select>
@@ -130,7 +130,7 @@
                             <div class="space-y-0.5 min-w-0">
                                 <div class="font-bold text-slate-900">{{ $dispatch->staff?->name }}</div>
                                 <div class="text-[11px] text-slate-600">
-                                    {{ $dispatch->sourceLane?->name ?? '本部' }} → <strong class="text-indigo-700">{{ $dispatch->targetLane?->name }}</strong>
+                                    {{ $dispatch->sourceSection?->name ?? '本部' }} → <strong class="text-indigo-700">{{ $dispatch->targetSection?->name }}</strong>
                                     @if($dispatch->targetTaskGroup)
                                         <span class="text-slate-500">（{{ $dispatch->targetTaskGroup->name }}）</span>
                                     @endif
@@ -142,7 +142,7 @@
                                     @endif
                                 </div>
                             </div>
-                            @can('update', App\Models\EditionLane::class)
+                            @can('update', App\Models\EditionSection::class)
                                 <form method="POST" action="{{ route('assignments.dispatches.return', $dispatch) }}">
                                     @csrf
                                     @method('PATCH')
@@ -171,7 +171,7 @@
                             <div class="min-w-0">
                                 <span class="font-bold text-slate-800">{{ $log->staff?->name }}</span>
                                 <span class="text-slate-500">
-                                    {{ $log->sourceLane?->name ?? '本部' }} → {{ $log->targetLane?->name }}
+                                    {{ $log->sourceSection?->name ?? '本部' }} → {{ $log->targetSection?->name }}
                                 </span>
                             </div>
                             <span class="shrink-0 font-mono text-[10px] {{ $log->isDispatched() ? 'text-orange-700 font-bold' : 'text-slate-400' }}">

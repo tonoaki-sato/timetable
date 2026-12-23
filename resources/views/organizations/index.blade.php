@@ -34,7 +34,7 @@
             :tabs="[
                 ['key' => 'staff', 'label' => 'スタッフ名簿', 'icon' => '👷', 'url' => route('staff.index')],
                 ['key' => 'organizations', 'label' => '組織管理・組織図', 'icon' => '🏛️', 'url' => route('organizations.index')],
-                ['key' => 'lanes', 'label' => '担当班マスター', 'icon' => '🏷️', 'url' => route('lanes.index')],
+                ['key' => 'sections', 'label' => '担当班マスター', 'icon' => '🏷️', 'url' => route('sections.index')],
             ]" />
 
         <!-- タブナビゲーション -->

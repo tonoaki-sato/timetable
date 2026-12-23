@@ -137,30 +137,30 @@ class TaskController extends Controller
             ? (int) $request->query('task_group_id')
             : null;
 
-        $selectedLaneTokens = $this->parseLaneTokens($request);
+        $selectedSectionTokens = $this->parseSectionTokens($request);
         $keyword = $request->filled('search') ? (string) $request->query('search') : null;
 
         return new TaskFilterDTO(
             dateFrom: $dateFrom,
             dateTo: $dateTo,
             taskGroupId: $taskGroupId,
-            selectedLaneTokens: $selectedLaneTokens,
+            selectedSectionTokens: $selectedSectionTokens,
             keyword: $keyword,
         );
     }
 
     /**
-     * `lanes` クエリパラメータを解析（未指定=null:全選択 / "none"=[]:全解除 / カンマ区切り=選択トークン配列）
+     * `sections` クエリパラメータを解析（未指定=null:全選択 / "none"=[]:全解除 / カンマ区切り=選択トークン配列）
      *
      * @return list<string>|null
      */
-    private function parseLaneTokens(Request $request): ?array
+    private function parseSectionTokens(Request $request): ?array
     {
-        if (! $request->filled('lanes')) {
+        if (! $request->filled('sections')) {
             return null;
         }
 
-        $raw = trim((string) $request->query('lanes'));
+        $raw = trim((string) $request->query('sections'));
         if ($raw === '') {
             return null;
         }

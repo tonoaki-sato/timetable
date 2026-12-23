@@ -134,31 +134,31 @@ class FestivalEdition extends Model
     /**
      * 開催回次別担当班体制一覧とのリレーション
      *
-     * @return HasMany<EditionLane, $this>
+     * @return HasMany<EditionSection, $this>
      */
-    public function editionLanes(): HasMany
+    public function editionSections(): HasMany
     {
-        return $this->hasMany(EditionLane::class, 'festival_edition_id');
+        return $this->hasMany(EditionSection::class, 'festival_edition_id');
     }
 
     /**
      * 開催回次に関連する班長応援・機材申請一覧とのリレーション
      *
-     * @return HasMany<LaneRequest, $this>
+     * @return HasMany<SectionRequest, $this>
      */
-    public function laneRequests(): HasMany
+    public function sectionRequests(): HasMany
     {
-        return $this->hasMany(LaneRequest::class, 'festival_edition_id');
+        return $this->hasMany(SectionRequest::class, 'festival_edition_id');
     }
 
     /**
      * 開催回次に関連する本部一時応援派遣一覧とのリレーション
      *
-     * @return HasMany<LaneDispatch, $this>
+     * @return HasMany<SectionDispatch, $this>
      */
-    public function laneDispatches(): HasMany
+    public function sectionDispatches(): HasMany
     {
-        return $this->hasMany(LaneDispatch::class, 'festival_edition_id');
+        return $this->hasMany(SectionDispatch::class, 'festival_edition_id');
     }
 
     public function scopeOrderedDesc(Builder $query): Builder

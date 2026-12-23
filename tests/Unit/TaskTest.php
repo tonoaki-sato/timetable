@@ -3,7 +3,7 @@
 namespace Tests\Unit;
 
 use App\Enums\TaskType;
-use App\Models\Lane;
+use App\Models\Section;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -13,16 +13,16 @@ class TaskTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_task_resolves_lane_through_task_group(): void
+    public function test_task_resolves_section_through_task_group(): void
     {
-        $lane = Lane::factory()->create(['name' => '衛生']);
-        $group = TaskGroup::factory()->forLane($lane)->create(['name' => 'ゴミ箱管理']);
+        $section = Section::factory()->create(['name' => '衛生']);
+        $group = TaskGroup::factory()->forSection($section)->create(['name' => 'ゴミ箱管理']);
         $task = Task::factory()->forGroup($group)->routine()->create();
 
         $this->assertTrue($task->isRoutine());
         $this->assertFalse($task->isSpot());
         $this->assertSame(TaskType::Routine, $task->task_type_enum);
-        $this->assertSame($lane->id, $task->resolvedLane()?->id);
+        $this->assertSame($section->id, $task->resolvedSection()?->id);
     }
 
     public function test_multi_day_task_overlaps_both_dates_and_clips_time_range(): void

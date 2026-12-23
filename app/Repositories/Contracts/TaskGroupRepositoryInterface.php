@@ -2,7 +2,7 @@
 
 namespace App\Repositories\Contracts;
 
-use App\Models\Lane;
+use App\Models\Section;
 use App\Models\TaskGroup;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -13,14 +13,14 @@ interface TaskGroupRepositoryInterface
      *
      * @return Collection<int, TaskGroup>
      */
-    public function getAllOrderedWithLaneAndCounts(): Collection;
+    public function getAllOrderedWithSectionAndCounts(): Collection;
 
     /**
      * 有効なタスクグループ一覧を担当班付きで表示順に取得
      *
      * @return Collection<int, TaskGroup>
      */
-    public function getActiveOrderedWithLane(): Collection;
+    public function getActiveOrderedWithSection(): Collection;
 
     /**
      * IDによるタスクグループ取得（担当班付き）
@@ -42,12 +42,12 @@ interface TaskGroupRepositoryInterface
     /**
      * 指定担当班マスターに割り当てられているタスクグループ件数を取得
      */
-    public function countByLane(Lane $lane): int;
+    public function countBySection(Section $section): int;
 
     /**
      * タスクグループの担当班割当を設定・変更・解除
      */
-    public function assignLane(TaskGroup $taskGroup, ?Lane $lane): TaskGroup;
+    public function assignSection(TaskGroup $taskGroup, ?Section $section): TaskGroup;
 
     /**
      * 最大表示順を取得

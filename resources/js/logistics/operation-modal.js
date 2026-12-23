@@ -29,7 +29,7 @@ export function initLogisticsOperationModal() {
     const fromText = document.getElementById('op_from_location');
     const toSelect = document.getElementById('op_to_location_id');
     const toText = document.getElementById('op_to_location');
-    const laneSelect = document.getElementById('op_lane_id');
+    const sectionSelect = document.getElementById('op_section_id');
     const operatorSelect = document.getElementById('op_operator_type');
     const statusSelect = document.getElementById('op_status');
     const witnessStaffSelect = document.getElementById('op_witness_staff_id');
@@ -196,8 +196,8 @@ export function initLogisticsOperationModal() {
         if (toText) {
             toText.value = '';
         }
-        if (laneSelect) {
-            laneSelect.value = '';
+        if (sectionSelect) {
+            sectionSelect.value = '';
         }
         if (operatorSelect) {
             operatorSelect.value = 'committee';
@@ -263,8 +263,8 @@ export function initLogisticsOperationModal() {
         if (toText) {
             toText.value = op.to_location || '';
         }
-        if (laneSelect) {
-            laneSelect.value = op.lane_id ? String(op.lane_id) : '';
+        if (sectionSelect) {
+            sectionSelect.value = op.section_id ? String(op.section_id) : '';
         }
         if (operatorSelect) {
             operatorSelect.value = op.operator_type || 'committee';

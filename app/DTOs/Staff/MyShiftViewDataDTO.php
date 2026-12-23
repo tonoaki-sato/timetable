@@ -2,9 +2,9 @@
 
 namespace App\DTOs\Staff;
 
-use App\Models\EditionLane;
-use App\Models\LaneDispatch;
-use App\Models\LaneRequest;
+use App\Models\EditionSection;
+use App\Models\SectionDispatch;
+use App\Models\SectionRequest;
 use App\Models\Staff;
 use App\Models\Task;
 use App\Models\Timetable;
@@ -14,18 +14,18 @@ readonly class MyShiftViewDataDTO
 {
     /**
      * @param  Collection<int, MyShiftTimetableOptionDTO>  $timetableOptions
-     * @param  Collection<int, EditionLane>  $affiliatedLanes
-     * @param  Collection<int, LaneDispatch>  $activeDispatches
+     * @param  Collection<int, EditionSection>  $affiliatedSections
+     * @param  Collection<int, SectionDispatch>  $activeDispatches
      * @param  Collection<int, Task>  $tasks
      * @param  Collection<string, Collection<int, Task>>  $groupedTasks
-     * @param  Collection<int, MyShiftLaneFilterOptionDTO>  $laneFilters
-     * @param  Collection<int, EditionLane>  $ledLanes
-     * @param  array<string, Collection<int, Task>>  $tasksByEditionLaneAndDate
-     * @param  array<int, Collection<int, Task>>  $tasksByLaneId
-     * @param  array<int, Collection<int, EditionLane>>  $childEditionLanesByParentLaneId
-     * @param  array<int, EditionLane>  $parentEditionLaneByLaneId
-     * @param  array<int, Collection<int, LaneDispatch>>  $incomingDispatchesByLaneId
-     * @param  array<int, Collection<int, LaneRequest>>  $requestsByLaneId
+     * @param  Collection<int, MyShiftSectionFilterOptionDTO>  $sectionFilters
+     * @param  Collection<int, EditionSection>  $ledSections
+     * @param  array<string, Collection<int, Task>>  $tasksByEditionSectionAndDate
+     * @param  array<int, Collection<int, Task>>  $tasksBySectionId
+     * @param  array<int, Collection<int, EditionSection>>  $childEditionSectionsByParentSectionId
+     * @param  array<int, EditionSection>  $parentEditionSectionBySectionId
+     * @param  array<int, Collection<int, SectionDispatch>>  $incomingDispatchesBySectionId
+     * @param  array<int, Collection<int, SectionRequest>>  $requestsBySectionId
      */
     public function __construct(
         public Staff $staff,
@@ -36,21 +36,21 @@ readonly class MyShiftViewDataDTO
         public bool $allTimetablesReadOnly,
         public bool $showAllTimetables,
         public string $timetableFilterValue,
-        public Collection $affiliatedLanes,
+        public Collection $affiliatedSections,
         public Collection $activeDispatches,
         public Collection $tasks,
         public Collection $groupedTasks,
-        public Collection $laneFilters,
+        public Collection $sectionFilters,
         public ?Task $currentTask,
         public ?Task $nextTask,
-        public Collection $ledLanes,
+        public Collection $ledSections,
         public int $totalTaskCount,
         public int $pendingLeaderRequestCount,
-        public array $tasksByLaneId = [],
-        public array $childEditionLanesByParentLaneId = [],
-        public array $parentEditionLaneByLaneId = [],
-        public array $incomingDispatchesByLaneId = [],
-        public array $requestsByLaneId = [],
+        public array $tasksBySectionId = [],
+        public array $childEditionSectionsByParentSectionId = [],
+        public array $parentEditionSectionBySectionId = [],
+        public array $incomingDispatchesBySectionId = [],
+        public array $requestsBySectionId = [],
     ) {}
 
     /**
@@ -70,21 +70,21 @@ readonly class MyShiftViewDataDTO
             'allTimetablesReadOnly' => $this->allTimetablesReadOnly,
             'showAllTimetables' => $this->showAllTimetables,
             'timetableFilterValue' => $this->timetableFilterValue,
-            'affiliatedLanes' => $this->affiliatedLanes,
+            'affiliatedSections' => $this->affiliatedSections,
             'activeDispatches' => $this->activeDispatches,
             'tasks' => $this->tasks,
             'groupedTasks' => $this->groupedTasks,
-            'laneFilters' => $this->laneFilters,
+            'sectionFilters' => $this->sectionFilters,
             'currentTask' => $this->currentTask,
             'nextTask' => $this->nextTask,
-            'ledLanes' => $this->ledLanes,
+            'ledSections' => $this->ledSections,
             'totalTaskCount' => $this->totalTaskCount,
             'pendingLeaderRequestCount' => $this->pendingLeaderRequestCount,
-            'tasksByLaneId' => $this->tasksByLaneId,
-            'childEditionLanesByParentLaneId' => $this->childEditionLanesByParentLaneId,
-            'parentEditionLaneByLaneId' => $this->parentEditionLaneByLaneId,
-            'incomingDispatchesByLaneId' => $this->incomingDispatchesByLaneId,
-            'requestsByLaneId' => $this->requestsByLaneId,
+            'tasksBySectionId' => $this->tasksBySectionId,
+            'childEditionSectionsByParentSectionId' => $this->childEditionSectionsByParentSectionId,
+            'parentEditionSectionBySectionId' => $this->parentEditionSectionBySectionId,
+            'incomingDispatchesBySectionId' => $this->incomingDispatchesBySectionId,
+            'requestsBySectionId' => $this->requestsBySectionId,
         ];
     }
 }

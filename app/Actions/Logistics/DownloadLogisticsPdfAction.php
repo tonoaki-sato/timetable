@@ -5,7 +5,7 @@ namespace App\Actions\Logistics;
 use App\Enums\LogisticsDayPhase;
 use App\Enums\LogisticsOperatorType;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
+use App\Models\Section;
 use App\Services\LogisticsOperationService;
 use App\Services\PdfService;
 use Dompdf\Dompdf;
@@ -58,7 +58,7 @@ class DownloadLogisticsPdfAction
     {
         $filters = [
             'phase' => $request->query('phase'),
-            'lane_id' => $request->query('lane_id'),
+            'section_id' => $request->query('section_id'),
             'operator_type' => $request->query('operator_type'),
             'witness_only' => $request->boolean('witness_only'),
         ];
@@ -72,10 +72,10 @@ class DownloadLogisticsPdfAction
                 $filterTags[] = 'フェーズ: '.$phaseEnum->shortLabel();
             }
         }
-        if (! empty($filters['lane_id']) && is_numeric($filters['lane_id'])) {
-            $lane = Lane::find((int) $filters['lane_id']);
-            if ($lane !== null) {
-                $filterTags[] = '担当班: '.$lane->name;
+        if (! empty($filters['section_id']) && is_numeric($filters['section_id'])) {
+            $section = Section::find((int) $filters['section_id']);
+            if ($section !== null) {
+                $filterTags[] = '担当班: '.$section->name;
             }
         }
         if (! empty($filters['operator_type']) && $filters['operator_type'] !== 'all') {

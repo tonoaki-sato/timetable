@@ -5,7 +5,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\BoothFacilityMasterController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\EditionLaneController;
+use App\Http\Controllers\EditionSectionController;
 use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\EquipmentCsvController;
 use App\Http\Controllers\EquipmentRequirementController;
@@ -21,10 +21,6 @@ use App\Http\Controllers\GozaReportController;
 use App\Http\Controllers\GozaRosterController;
 use App\Http\Controllers\GozaSettlementController;
 use App\Http\Controllers\HomeController;
-use App\Http\Controllers\LaneAssignmentWorkspaceController;
-use App\Http\Controllers\LaneController;
-use App\Http\Controllers\LanePrintController;
-use App\Http\Controllers\LaneRequestController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\LocationTypeController;
 use App\Http\Controllers\LogisticsLookupController;
@@ -35,6 +31,10 @@ use App\Http\Controllers\ManualController;
 use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\PresentationController;
 use App\Http\Controllers\ScheduleController;
+use App\Http\Controllers\SectionAssignmentWorkspaceController;
+use App\Http\Controllers\SectionController;
+use App\Http\Controllers\SectionPrintController;
+use App\Http\Controllers\SectionRequestController;
 use App\Http\Controllers\SiteBaseMapController;
 use App\Http\Controllers\SiteMapBoothPlacementController;
 use App\Http\Controllers\SiteMapCalloutController;
@@ -76,8 +76,8 @@ Route::get('/join/completed', [StaffJoinController::class, 'completed'])->name('
 Route::middleware('throttle:60,1')->group(function () {
     Route::get('/my/shift/{token}', [StaffShiftController::class, 'show'])->name('staff.myshift');
     Route::get('/my/shift/{token}/ics', [StaffShiftController::class, 'exportIcs'])->name('staff.myshift.ics');
-    Route::get('/my/shift/{token}/edition-lanes/{editionLane}/roll-call-pdf', [StaffShiftController::class, 'downloadRollCallPdf'])->name('staff.myshift.roll-call-pdf');
-    Route::post('/my/shift/{token}/edition-lanes/{editionLane}/requests', [StaffShiftController::class, 'storeLaneRequest'])->name('staff.myshift.lane-requests.store');
+    Route::get('/my/shift/{token}/edition-sections/{editionSection}/roll-call-pdf', [StaffShiftController::class, 'downloadRollCallPdf'])->name('staff.myshift.roll-call-pdf');
+    Route::post('/my/shift/{token}/edition-sections/{editionSection}/requests', [StaffShiftController::class, 'storeSectionRequest'])->name('staff.myshift.section-requests.store');
 });
 
 // 5. 認証ルート (未ログイン時のみアクセス可)
@@ -136,42 +136,42 @@ Route::middleware('auth')->group(function () {
     Route::get('timetables/{timetable}/print-matrix', [TimetablePrintController::class, 'printMatrix'])->name('timetables.print-matrix');
     Route::resource('timetables', TimetableController::class)->except(['create', 'edit']);
 
-    // 担当班マスター管理 (Lane Master)
-    Route::post('lanes/reorder', [LaneController::class, 'reorder'])->name('lanes.reorder');
-    Route::resource('lanes', LaneController::class)->except(['create', 'show', 'edit']);
+    // 担当班マスター管理 (Section Master)
+    Route::post('sections/reorder', [SectionController::class, 'reorder'])->name('sections.reorder');
+    Route::resource('sections', SectionController::class)->except(['create', 'show', 'edit']);
 
-    // 開催回次別 担当班体制管理 (Edition Lanes)
-    Route::prefix('edition-lanes')->name('edition-lanes.')->group(function () {
-        Route::get('/', [EditionLaneController::class, 'index'])->name('index');
-        Route::get('/print', [LanePrintController::class, 'print'])->name('print');
-        Route::post('/', [EditionLaneController::class, 'store'])->name('store');
-        Route::post('/bulk-store', [EditionLaneController::class, 'bulkStore'])->name('bulk-store');
-        Route::post('/copy-from', [EditionLaneController::class, 'copyFrom'])->name('copy-from');
-        Route::put('/{editionLane}', [EditionLaneController::class, 'update'])->name('update');
-        Route::delete('/{editionLane}', [EditionLaneController::class, 'destroy'])->name('destroy');
+    // 開催回次別 担当班体制管理 (Edition Sections)
+    Route::prefix('edition-sections')->name('edition-sections.')->group(function () {
+        Route::get('/', [EditionSectionController::class, 'index'])->name('index');
+        Route::get('/print', [SectionPrintController::class, 'print'])->name('print');
+        Route::post('/', [EditionSectionController::class, 'store'])->name('store');
+        Route::post('/bulk-store', [EditionSectionController::class, 'bulkStore'])->name('bulk-store');
+        Route::post('/copy-from', [EditionSectionController::class, 'copyFrom'])->name('copy-from');
+        Route::put('/{editionSection}', [EditionSectionController::class, 'update'])->name('update');
+        Route::delete('/{editionSection}', [EditionSectionController::class, 'destroy'])->name('destroy');
     });
 
     // 人員割り当て統合ワークスペース（タスクグループ年次担当・計画/当日班所属・空き時間・応援派遣）
     Route::prefix('assignments')->name('assignments.')->group(function () {
-        Route::get('/', [LaneAssignmentWorkspaceController::class, 'index'])->name('index');
-        Route::post('/lane-staff', [LaneAssignmentWorkspaceController::class, 'attachLaneStaff'])->name('lane-staff.store');
-        Route::patch('/lane-staff/{editionLaneStaff}', [LaneAssignmentWorkspaceController::class, 'updateLaneStaff'])->name('lane-staff.update');
-        Route::delete('/lane-staff/{editionLaneStaff}', [LaneAssignmentWorkspaceController::class, 'detachLaneStaff'])->name('lane-staff.destroy');
-        Route::post('/task-group-staff', [LaneAssignmentWorkspaceController::class, 'storeTaskGroupStaff'])->name('task-group-staff.store');
-        Route::delete('/task-group-staff/{editionTaskGroupStaff}', [LaneAssignmentWorkspaceController::class, 'destroyTaskGroupStaff'])->name('task-group-staff.destroy');
-        Route::post('/task-group-staff/copy-from', [LaneAssignmentWorkspaceController::class, 'copyTaskGroupStaff'])->name('task-group-staff.copy-from');
-        Route::post('/dispatches', [LaneAssignmentWorkspaceController::class, 'storeDispatch'])->name('dispatches.store');
-        Route::patch('/dispatches/{dispatch}/return', [LaneAssignmentWorkspaceController::class, 'returnDispatch'])->name('dispatches.return');
-        Route::get('/print', [LaneAssignmentWorkspaceController::class, 'printAssignments'])->name('print');
-        Route::get('/roll-call-pdf', [LaneAssignmentWorkspaceController::class, 'printRollCall'])->name('roll-call-pdf');
-        Route::get('/edition-lanes/{editionLane}/roll-call-pdf', [LaneAssignmentWorkspaceController::class, 'printLaneRollCall'])->name('lane-roll-call-pdf');
+        Route::get('/', [SectionAssignmentWorkspaceController::class, 'index'])->name('index');
+        Route::post('/section-staff', [SectionAssignmentWorkspaceController::class, 'attachSectionStaff'])->name('section-staff.store');
+        Route::patch('/section-staff/{editionSectionStaff}', [SectionAssignmentWorkspaceController::class, 'updateSectionStaff'])->name('section-staff.update');
+        Route::delete('/section-staff/{editionSectionStaff}', [SectionAssignmentWorkspaceController::class, 'detachSectionStaff'])->name('section-staff.destroy');
+        Route::post('/task-group-staff', [SectionAssignmentWorkspaceController::class, 'storeTaskGroupStaff'])->name('task-group-staff.store');
+        Route::delete('/task-group-staff/{editionTaskGroupStaff}', [SectionAssignmentWorkspaceController::class, 'destroyTaskGroupStaff'])->name('task-group-staff.destroy');
+        Route::post('/task-group-staff/copy-from', [SectionAssignmentWorkspaceController::class, 'copyTaskGroupStaff'])->name('task-group-staff.copy-from');
+        Route::post('/dispatches', [SectionAssignmentWorkspaceController::class, 'storeDispatch'])->name('dispatches.store');
+        Route::patch('/dispatches/{dispatch}/return', [SectionAssignmentWorkspaceController::class, 'returnDispatch'])->name('dispatches.return');
+        Route::get('/print', [SectionAssignmentWorkspaceController::class, 'printAssignments'])->name('print');
+        Route::get('/roll-call-pdf', [SectionAssignmentWorkspaceController::class, 'printRollCall'])->name('roll-call-pdf');
+        Route::get('/edition-sections/{editionSection}/roll-call-pdf', [SectionAssignmentWorkspaceController::class, 'printSectionRollCall'])->name('section-roll-call-pdf');
     });
 
-    Route::patch('lane-requests/{laneRequest}/status', [LaneRequestController::class, 'updateStatus'])->name('lane-requests.update-status');
+    Route::patch('section-requests/{sectionRequest}/status', [SectionRequestController::class, 'updateStatus'])->name('section-requests.update-status');
 
     // タスクグループ＆作業タスクリソースルート（運行日非依存・日時ベース管理）
     Route::post('task-groups/reorder', [TaskGroupController::class, 'reorder'])->name('task-groups.reorder');
-    Route::patch('task-groups/{taskGroup}/assign-lane', [TaskGroupController::class, 'assignLane'])->name('task-groups.assign-lane');
+    Route::patch('task-groups/{taskGroup}/assign-section', [TaskGroupController::class, 'assignSection'])->name('task-groups.assign-section');
     Route::resource('task-groups', TaskGroupController::class)->only(['store', 'update', 'destroy']);
 
     Route::post('tasks/common', [TaskController::class, 'storeCommon'])->name('tasks.common.store');

@@ -29,9 +29,9 @@ class PrintTimetableMatrixRequest extends FormRequest
     {
         return [
             'preview' => ['nullable', 'boolean'],
-            'lane_ids' => ['nullable'],
+            'section_ids' => ['nullable'],
             'time_slot_mode' => ['nullable', 'string', Rule::in(['grouped', 'expanded'])],
-            'show_all_lanes' => ['nullable', 'boolean'],
+            'show_all_sections' => ['nullable', 'boolean'],
         ];
     }
 
@@ -46,9 +46,9 @@ class PrintTimetableMatrixRequest extends FormRequest
     /**
      * 全有効班を表示するかどうか
      */
-    public function showAllLanes(): bool
+    public function showAllSections(): bool
     {
-        return $this->boolean('show_all_lanes');
+        return $this->boolean('show_all_sections');
     }
 
     /**
@@ -56,13 +56,13 @@ class PrintTimetableMatrixRequest extends FormRequest
      *
      * @return array<int, int>|null
      */
-    public function laneIds(): ?array
+    public function sectionIds(): ?array
     {
-        if (! $this->filled('lane_ids')) {
+        if (! $this->filled('section_ids')) {
             return null;
         }
 
-        $input = $this->input('lane_ids');
+        $input = $this->input('section_ids');
         $rawIds = is_array($input) ? $input : explode(',', (string) $input);
 
         return array_values(array_filter(

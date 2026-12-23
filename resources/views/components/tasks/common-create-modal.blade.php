@@ -160,7 +160,7 @@
                         <div class="max-h-48 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/50 p-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
                             @foreach($allGroups as $grp)
                                 @php
-                                    $isTimeSlot = $grp->isTimeSlotLane();
+                                    $isTimeSlot = $grp->isTimeSlotSection();
                                     $isUnassigned = $grp->isUnassigned();
                                     $isChecked = $isCommonFormError
                                         ? in_array($grp->id, $oldSelectedIds, true)
@@ -170,7 +170,7 @@
                                     <input type="checkbox"
                                            name="task_group_ids[]"
                                            value="{{ $grp->id }}"
-                                           data-lane-type="{{ $grp->lane?->lane_type_enum->value ?? 'unassigned' }}"
+                                           data-section-type="{{ $grp->section?->section_type_enum->value ?? 'unassigned' }}"
                                            @checked($isChecked)
                                            class="js-common-group-checkbox h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
                                     <span class="min-w-0 truncate font-semibold text-slate-800">

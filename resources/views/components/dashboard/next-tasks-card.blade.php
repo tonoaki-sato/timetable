@@ -48,8 +48,8 @@
                                     {{ $formatTaskRemainingTime($task) }}
                                 </span>
                             </div>
-                            @if ($laneDisplay = $formatLaneDisplay($task))
-                                <span class="font-bold text-slate-700 truncate">{{ $laneDisplay }}</span>
+                            @if ($sectionDisplay = $formatSectionDisplay($task))
+                                <span class="font-bold text-slate-700 truncate">{{ $sectionDisplay }}</span>
                             @endif
                         </div>
 

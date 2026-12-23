@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\DTOs\NowTasksContext;
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use App\Models\Task;
 use App\Models\Timetable;
 use App\Repositories\Contracts\TaskRepositoryInterface;
@@ -44,14 +44,14 @@ class NowTasksService
         }
 
         // 当日運行日の開催回次体制があれば班長表示用に紐づけマップを作成
-        $laneLeadMap = [];
+        $sectionLeadMap = [];
         if ($timetable?->festival_edition_id !== null) {
-            $editionLanes = EditionLane::query()
+            $editionSections = EditionSection::query()
                 ->where('festival_edition_id', $timetable->festival_edition_id)
-                ->with(['lane', 'leadStaff'])
+                ->with(['section', 'leadStaff'])
                 ->get();
-            foreach ($editionLanes as $el) {
-                $laneLeadMap[(int) $el->lane_id] = $el;
+            foreach ($editionSections as $el) {
+                $sectionLeadMap[(int) $el->section_id] = $el;
             }
         }
 
@@ -77,10 +77,10 @@ class NowTasksService
 
                 return $a->id <=> $b->id;
             })
-            ->each(function (Task $task) use ($laneLeadMap): void {
-                $laneId = $task->taskGroup?->lane_id;
-                if ($laneId !== null && isset($laneLeadMap[(int) $laneId])) {
-                    $task->setAttribute('context_edition_lane', $laneLeadMap[(int) $laneId]);
+            ->each(function (Task $task) use ($sectionLeadMap): void {
+                $sectionId = $task->taskGroup?->section_id;
+                if ($sectionId !== null && isset($sectionLeadMap[(int) $sectionId])) {
+                    $task->setAttribute('context_edition_section', $sectionLeadMap[(int) $sectionId]);
                 }
             })
             ->values();

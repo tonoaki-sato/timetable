@@ -2,7 +2,7 @@
 
 namespace App\Repositories\Eloquent;
 
-use App\Models\Lane;
+use App\Models\Section;
 use App\Models\TaskGroup;
 use App\Repositories\Contracts\TaskGroupRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection;
@@ -12,21 +12,21 @@ use Override;
 class TaskGroupRepository implements TaskGroupRepositoryInterface
 {
     #[Override]
-    public function getAllOrderedWithLaneAndCounts(): Collection
+    public function getAllOrderedWithSectionAndCounts(): Collection
     {
         return TaskGroup::query()
-            ->with(['lane'])
+            ->with(['section'])
             ->withCount('tasks')
             ->ordered()
             ->get();
     }
 
     #[Override]
-    public function getActiveOrderedWithLane(): Collection
+    public function getActiveOrderedWithSection(): Collection
     {
         return TaskGroup::query()
             ->active()
-            ->with(['lane'])
+            ->with(['section'])
             ->withCount('tasks')
             ->ordered()
             ->get();
@@ -35,13 +35,13 @@ class TaskGroupRepository implements TaskGroupRepositoryInterface
     #[Override]
     public function findById(int $id): ?TaskGroup
     {
-        return TaskGroup::with(['lane'])->withCount('tasks')->find($id);
+        return TaskGroup::with(['section'])->withCount('tasks')->find($id);
     }
 
     #[Override]
     public function findWithTasks(int $id): ?TaskGroup
     {
-        return TaskGroup::with(['lane', 'tasks'])->withCount('tasks')->find($id);
+        return TaskGroup::with(['section', 'tasks'])->withCount('tasks')->find($id);
     }
 
     #[Override]
@@ -55,17 +55,17 @@ class TaskGroupRepository implements TaskGroupRepositoryInterface
     }
 
     #[Override]
-    public function countByLane(Lane $lane): int
+    public function countBySection(Section $section): int
     {
-        return $lane->taskGroups()->count();
+        return $section->taskGroups()->count();
     }
 
     #[Override]
-    public function assignLane(TaskGroup $taskGroup, ?Lane $lane): TaskGroup
+    public function assignSection(TaskGroup $taskGroup, ?Section $section): TaskGroup
     {
-        $taskGroup->update(['lane_id' => $lane?->id]);
+        $taskGroup->update(['section_id' => $section?->id]);
 
-        return $taskGroup->fresh(['lane'])?->loadCount('tasks') ?? $taskGroup;
+        return $taskGroup->fresh(['section'])?->loadCount('tasks') ?? $taskGroup;
     }
 
     #[Override]
@@ -102,7 +102,7 @@ class TaskGroupRepository implements TaskGroupRepositoryInterface
     {
         $group = TaskGroup::create($attributes);
 
-        return $group->fresh(['lane'])?->loadCount('tasks') ?? $group;
+        return $group->fresh(['section'])?->loadCount('tasks') ?? $group;
     }
 
     #[Override]

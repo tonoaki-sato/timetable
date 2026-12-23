@@ -2,18 +2,18 @@
 
 namespace App\Services;
 
-use App\Models\EditionLane;
-use App\Models\LaneRequest;
+use App\Models\EditionSection;
+use App\Models\SectionRequest;
 use App\Models\Staff;
 use App\Models\Timetable;
-use App\Repositories\Contracts\LaneRequestRepositoryInterface;
+use App\Repositories\Contracts\SectionRequestRepositoryInterface;
 use Carbon\Carbon;
 use DomainException;
 
 class StaffShiftService
 {
     public function __construct(
-        protected LaneRequestRepositoryInterface $laneRequestRepository,
+        protected SectionRequestRepositoryInterface $sectionRequestRepository,
     ) {}
 
     /**
@@ -21,7 +21,7 @@ class StaffShiftService
      *
      * @param  array<string, mixed>  $validated
      */
-    public function createLaneRequestFromLeader(EditionLane $editionLane, Staff $staff, array $validated): LaneRequest
+    public function createSectionRequestFromLeader(EditionSection $editionSection, Staff $staff, array $validated): SectionRequest
     {
         $targetDate = Carbon::parse((string) $validated['target_date'])->startOfDay();
         $timetable = Timetable::query()
@@ -31,9 +31,9 @@ class StaffShiftService
 
         $this->ensureTimetableOperableOnMyShift($timetable, '管理者への要請・申請');
 
-        return $this->laneRequestRepository->create([
-            'festival_edition_id' => $editionLane->festival_edition_id,
-            'lane_id' => $editionLane->lane_id,
+        return $this->sectionRequestRepository->create([
+            'festival_edition_id' => $editionSection->festival_edition_id,
+            'section_id' => $editionSection->section_id,
             'target_date' => $targetDate->toDateString(),
             'requested_by_staff_id' => $staff->id,
             'request_type' => $validated['request_type'],

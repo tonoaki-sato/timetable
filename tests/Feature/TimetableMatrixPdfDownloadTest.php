@@ -3,9 +3,9 @@
 namespace Tests\Feature;
 
 use App\Actions\Timetable\DownloadTimetableMatrixPdfAction;
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
+use App\Models\Section;
 use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
@@ -58,8 +58,8 @@ class TimetableMatrixPdfDownloadTest extends TestCase
             'end_time' => '19:30:00',
         ]);
 
-        $master = Lane::factory()->create(['name' => '衛生']);
-        $group = TaskGroup::factory()->create(['lane_id' => $master->id]);
+        $master = Section::factory()->create(['name' => '衛生']);
+        $group = TaskGroup::factory()->create(['section_id' => $master->id]);
         Task::factory()->create([
             'task_group_id' => $group->id,
             'title' => 'ゴミ箱配置',
@@ -77,9 +77,9 @@ class TimetableMatrixPdfDownloadTest extends TestCase
     }
 
     /**
-     * 画面で選択された表示班（lane_ids）および show_all_lanes がPDF内に出力反映されること
+     * 画面で選択された表示班（section_ids）および show_all_sections がPDF内に出力反映されること
      */
-    public function test_matrix_pdf_respects_lane_ids_filter(): void
+    public function test_matrix_pdf_respects_section_ids_filter(): void
     {
         $this->actingAs($this->operator);
 
@@ -88,14 +88,14 @@ class TimetableMatrixPdfDownloadTest extends TestCase
             'target_date' => '2026-10-11',
         ]);
 
-        $masterA = Lane::factory()->create(['name' => '衛生', 'display_order' => 10]);
-        $masterB = Lane::factory()->create(['name' => 'カラーコーン', 'display_order' => 20]);
-        Lane::factory()->create(['name' => '除外班テスト', 'display_order' => 30]);
+        $masterA = Section::factory()->create(['name' => '衛生', 'display_order' => 10]);
+        $masterB = Section::factory()->create(['name' => 'カラーコーン', 'display_order' => 20]);
+        Section::factory()->create(['name' => '除外班テスト', 'display_order' => 30]);
 
         $response = $this->get(route('timetables.print-matrix', [
             'timetable' => $timetable,
-            'lane_ids' => "{$masterA->id},{$masterB->id}",
-            'show_all_lanes' => '1',
+            'section_ids' => "{$masterA->id},{$masterB->id}",
+            'show_all_sections' => '1',
             'preview' => 1,
         ]));
 
@@ -164,14 +164,14 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         ]);
 
         $leadStaff = Staff::factory()->create(['name' => '有江 喜一郎']);
-        $master = Lane::factory()->create(['name' => '衛生', 'display_order' => 10]);
-        EditionLane::factory()->create([
+        $master = Section::factory()->create(['name' => '衛生', 'display_order' => 10]);
+        EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $master->id,
+            'section_id' => $master->id,
             'lead_staff_id' => $leadStaff->id,
         ]);
 
-        $group = TaskGroup::factory()->create(['lane_id' => $master->id, 'name' => '衛生']);
+        $group = TaskGroup::factory()->create(['section_id' => $master->id, 'name' => '衛生']);
         Task::factory()->create([
             'task_group_id' => $group->id,
             'title' => '事前準備',
@@ -213,18 +213,18 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         ]);
 
         $leadStaff = Staff::factory()->create(['name' => 'Jouko Karvonen']);
-        $master = Lane::factory()->create([
+        $master = Section::factory()->create([
             'name' => 'カラーコーン',
             'icon' => '▲',
             'display_order' => 10,
         ]);
-        EditionLane::factory()->create([
+        EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $master->id,
+            'section_id' => $master->id,
             'lead_staff_id' => $leadStaff->id,
         ]);
 
-        $group = TaskGroup::factory()->create(['lane_id' => $master->id, 'name' => 'カラーコーン']);
+        $group = TaskGroup::factory()->create(['section_id' => $master->id, 'name' => 'カラーコーン']);
         Task::factory()->create([
             'task_group_id' => $group->id,
             'title' => '全体ミーティング',
@@ -249,7 +249,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         $response->assertDontSee('staff-pill', false);
         $response->assertSee('matrix-wrapper', false);
         $response->assertSee('th-control', false);
-        $response->assertSee('th-lane', false);
+        $response->assertSee('th-section', false);
     }
 
     /**
@@ -393,16 +393,16 @@ class TimetableMatrixPdfDownloadTest extends TestCase
             'end_time' => '20:00:00',
         ]);
 
-        $lanes = [];
+        $sections = [];
         $names = ['カラーコーン', '給水設備', '衛生', '巡回', 'キッズ村'];
         foreach ($names as $idx => $name) {
-            $lanes[] = Lane::factory()->create([
+            $sections[] = Section::factory()->create([
                 'name' => $name,
                 'display_order' => ($idx + 1) * 10,
             ]);
         }
 
-        $waterGroup = TaskGroup::factory()->create(['lane_id' => $lanes[1]->id]);
+        $waterGroup = TaskGroup::factory()->create(['section_id' => $sections[1]->id]);
         Task::factory()->create([
             'task_group_id' => $waterGroup->id,
             'title' => '定期巡回',
@@ -411,8 +411,8 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         ]);
 
         $action = app(DownloadTimetableMatrixPdfAction::class);
-        $laneIds = collect($lanes)->pluck('id')->all();
-        $viewData = $action->buildViewData($timetable, $laneIds, 'grouped', true);
+        $sectionIds = collect($sections)->pluck('id')->all();
+        $viewData = $action->buildViewData($timetable, $sectionIds, 'grouped', true);
         $viewData['japaneseFontPath'] = app(PdfService::class)->getJapaneseFontPath();
 
         $html = view('pdf.timetable_matrix', $viewData)->render();
@@ -482,8 +482,8 @@ class TimetableMatrixPdfDownloadTest extends TestCase
             'end_time' => '11:00:00',
         ]);
 
-        $master = Lane::factory()->create(['name' => 'カラーコーン', 'display_order' => 10]);
-        $group = TaskGroup::factory()->create(['lane_id' => $master->id]);
+        $master = Section::factory()->create(['name' => 'カラーコーン', 'display_order' => 10]);
+        $group = TaskGroup::factory()->create(['section_id' => $master->id]);
         Task::factory()->create([
             'task_group_id' => $group->id,
             'title' => '並行作業Alpha',
@@ -533,19 +533,19 @@ class TimetableMatrixPdfDownloadTest extends TestCase
             'end_time' => '11:00:00',
         ]);
 
-        $hqMaster = Lane::factory()->fullDay()->create(['name' => '本部', 'icon' => '🏛️', 'display_order' => 10]);
-        $honjinMaster = Lane::factory()->fullDay()->create(['name' => '本陣', 'icon' => '🏛️', 'display_order' => 20, 'parent_lane_id' => $hqMaster->id]);
-        $chochinMaster = Lane::factory()->timeSlot()->create(['name' => 'ちょうちん', 'icon' => '🏮', 'display_order' => 30, 'parent_lane_id' => $hqMaster->id]);
+        $hqMaster = Section::factory()->fullDay()->create(['name' => '本部', 'icon' => '🏛️', 'display_order' => 10]);
+        $honjinMaster = Section::factory()->fullDay()->create(['name' => '本陣', 'icon' => '🏛️', 'display_order' => 20, 'parent_section_id' => $hqMaster->id]);
+        $chochinMaster = Section::factory()->timeSlot()->create(['name' => 'ちょうちん', 'icon' => '🏮', 'display_order' => 30, 'parent_section_id' => $hqMaster->id]);
 
         $hqLead = Staff::factory()->create(['name' => '山田 太郎']);
-        EditionLane::factory()->create([
+        EditionSection::factory()->create([
             'festival_edition_id' => $edition->id,
-            'lane_id' => $hqMaster->id,
+            'section_id' => $hqMaster->id,
             'lead_staff_id' => $hqLead->id,
         ]);
 
-        $honjinGroup = TaskGroup::factory()->create(['lane_id' => $honjinMaster->id]);
-        $chochinGroup = TaskGroup::factory()->create(['lane_id' => $chochinMaster->id]);
+        $honjinGroup = TaskGroup::factory()->create(['section_id' => $honjinMaster->id]);
+        $chochinGroup = TaskGroup::factory()->create(['section_id' => $chochinMaster->id]);
         Task::factory()->create([
             'task_group_id' => $honjinGroup->id,
             'title' => '本陣設営',

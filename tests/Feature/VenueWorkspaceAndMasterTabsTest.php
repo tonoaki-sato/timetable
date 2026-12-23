@@ -216,7 +216,7 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
             [
                 ['url' => route('staff.index'), 'label' => 'スタッフ名簿'],
                 ['url' => route('organizations.index'), 'label' => '組織管理・組織図'],
-                ['url' => route('lanes.index'), 'label' => '担当班マスター'],
+                ['url' => route('sections.index'), 'label' => '担当班マスター'],
             ],
             [
                 ['url' => route('equipments.index'), 'label' => '機材・備品'],

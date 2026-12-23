@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\Lane;
+use App\Models\Section;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\User;
@@ -21,11 +21,11 @@ class TaskGroupManagementTest extends TestCase
         $this->admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
     }
 
-    public function test_can_create_update_and_reorder_task_groups_without_timetable_or_lane(): void
+    public function test_can_create_update_and_reorder_task_groups_without_timetable_or_section(): void
     {
         $response = $this->actingAs($this->admin)->post(route('task-groups.store'), [
             'name' => 'ちょうちん',
-            'lane_id' => '',
+            'section_id' => '',
             'color' => 'red',
             'icon' => '🏮',
             'description' => '前日搬入から2日目降納まで',
@@ -35,7 +35,7 @@ class TaskGroupManagementTest extends TestCase
         $response->assertRedirect();
         $this->assertDatabaseHas('task_groups', [
             'name' => 'ちょうちん',
-            'lane_id' => null,
+            'section_id' => null,
             'color' => 'red',
             'icon' => '🏮',
         ]);
@@ -105,15 +105,15 @@ class TaskGroupManagementTest extends TestCase
         $this->assertDatabaseMissing('tasks', ['id' => $task->id]);
     }
 
-    public function test_cannot_delete_lane_master_when_task_group_is_assigned(): void
+    public function test_cannot_delete_section_master_when_task_group_is_assigned(): void
     {
-        $lane = Lane::factory()->create(['name' => '割当先班']);
-        TaskGroup::factory()->forLane($lane)->create(['name' => '割当済グループ']);
+        $section = Section::factory()->create(['name' => '割当先班']);
+        TaskGroup::factory()->forSection($section)->create(['name' => '割当済グループ']);
 
         $this->actingAs($this->admin)
-            ->deleteJson(route('lanes.destroy', $lane))
+            ->deleteJson(route('sections.destroy', $section))
             ->assertStatus(422);
 
-        $this->assertDatabaseHas('lanes', ['id' => $lane->id]);
+        $this->assertDatabaseHas('sections', ['id' => $section->id]);
     }
 }

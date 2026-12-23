@@ -167,27 +167,27 @@
                     </div>
 
                     @php
-                        $fullDayFilterLanes = $lanes->filter(fn ($l): bool => $l->isFullDay());
-                        $timeSlotFilterLanes = $lanes->filter(fn ($l): bool => $l->isTimeSlot());
+                        $fullDayFilterSections = $sections->filter(fn ($l): bool => $l->isFullDay());
+                        $timeSlotFilterSections = $sections->filter(fn ($l): bool => $l->isTimeSlot());
                     @endphp
-                    <select id="logistics-filter-lane"
+                    <select id="logistics-filter-section"
                         aria-label="担当班で絞り込み"
                         class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
                         <option value="">担当班: すべて</option>
-                        @if($fullDayFilterLanes->isNotEmpty())
+                        @if($fullDayFilterSections->isNotEmpty())
                             <optgroup label="🗓️ 終日担当">
-                                @foreach($fullDayFilterLanes as $lane)
-                                    <option value="{{ $lane->id }}" {{ (int) $filters['lane_id'] === (int) $lane->id ? 'selected' : '' }}>
-                                        {{ $lane->icon }} {{ $lane->name }}
+                                @foreach($fullDayFilterSections as $section)
+                                    <option value="{{ $section->id }}" {{ (int) $filters['section_id'] === (int) $section->id ? 'selected' : '' }}>
+                                        {{ $section->icon }} {{ $section->name }}
                                     </option>
                                 @endforeach
                             </optgroup>
                         @endif
-                        @if($timeSlotFilterLanes->isNotEmpty())
+                        @if($timeSlotFilterSections->isNotEmpty())
                             <optgroup label="⏱️ 個別時間帯担当">
-                                @foreach($timeSlotFilterLanes as $lane)
-                                    <option value="{{ $lane->id }}" {{ (int) $filters['lane_id'] === (int) $lane->id ? 'selected' : '' }}>
-                                        {{ $lane->icon }} {{ $lane->name }}
+                                @foreach($timeSlotFilterSections as $section)
+                                    <option value="{{ $section->id }}" {{ (int) $filters['section_id'] === (int) $section->id ? 'selected' : '' }}>
+                                        {{ $section->icon }} {{ $section->name }}
                                     </option>
                                 @endforeach
                             </optgroup>
@@ -279,7 +279,7 @@
                                             $operation->title,
                                             $presenter->resolvedFromLocation(),
                                             $presenter->resolvedToLocation(),
-                                            $operation->lane?->name,
+                                            $operation->section?->name,
                                             $operation->notes,
                                             $itemNamesJoined,
                                         ])));
@@ -292,7 +292,7 @@
                                         data-operation-id="{{ $operation->id }}"
                                         data-operation='@json($presenter->toModalPayload())'
                                         data-phase="{{ $operation->day_phase }}"
-                                        data-lane-id="{{ $operation->lane_id ?? '' }}"
+                                        data-section-id="{{ $operation->section_id ?? '' }}"
                                         data-operator-type="{{ $operation->operator_type }}"
                                         data-witness-required="{{ $operation->witness_required ? '1' : '0' }}"
                                         data-search-text="{{ $searchIndex }}"
@@ -326,10 +326,10 @@
                                                 @endif
 
                                                 <!-- 主担当班 -->
-                                                @if($operation->lane)
+                                                @if($operation->section)
                                                     <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-800 border border-indigo-200 text-[11px] font-bold">
-                                                        <span>{{ $operation->lane->icon }}</span>
-                                                        <span>{{ $operation->lane->name }}</span>
+                                                        <span>{{ $operation->section->icon }}</span>
+                                                        <span>{{ $operation->section->name }}</span>
                                                     </span>
                                                 @endif
 
@@ -509,7 +509,7 @@
             :equipments="$equipments"
             :quick-groups="$quickGroups"
             :locations="$locations"
-            :lanes="$lanes"
+            :sections="$sections"
             :staffs="$staffs"
             :edition-dates="$editionDates" />
 

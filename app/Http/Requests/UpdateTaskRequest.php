@@ -35,8 +35,8 @@ class UpdateTaskRequest extends FormRequest
             : ($task instanceof Task ? (int) $task->task_group_id : 0);
 
         if ($groupId > 0) {
-            $group = TaskGroup::with('lane')->find($groupId);
-            if ($group !== null && $group->isTimeSlotLane()) {
+            $group = TaskGroup::with('section')->find($groupId);
+            if ($group !== null && $group->isTimeSlotSection()) {
                 $taskType = TaskType::Spot->value;
             }
         }

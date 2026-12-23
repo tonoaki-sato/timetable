@@ -17,7 +17,7 @@ abstract class LogisticsOperationFormRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
-        foreach (['from_location_id', 'to_location_id', 'lane_id', 'witness_staff_id', 'target_date', 'start_time', 'end_time'] as $nullableKey) {
+        foreach (['from_location_id', 'to_location_id', 'section_id', 'witness_staff_id', 'target_date', 'start_time', 'end_time'] as $nullableKey) {
             if ($this->has($nullableKey) && $this->input($nullableKey) === '') {
                 $this->merge([$nullableKey => null]);
             }
@@ -65,7 +65,7 @@ abstract class LogisticsOperationFormRequest extends FormRequest
             'to_location_id' => ['nullable', 'integer', 'exists:locations,id'],
             'to_location' => ['nullable', 'string', 'max:120'],
             'operator_type' => ['required', 'string', Rule::in(LogisticsOperatorType::values())],
-            'lane_id' => ['nullable', 'integer', 'exists:lanes,id'],
+            'section_id' => ['nullable', 'integer', 'exists:sections,id'],
             'witness_required' => ['boolean'],
             'witness_staff_id' => ['nullable', 'integer', 'exists:staff,id'],
             'status' => ['required', 'string', Rule::in(LogisticsOperationStatus::values())],
@@ -99,7 +99,7 @@ abstract class LogisticsOperationFormRequest extends FormRequest
             'to_location_id' => '到着拠点',
             'to_location' => '到着場所',
             'operator_type' => '作業主体',
-            'lane_id' => '主担当班',
+            'section_id' => '主担当班',
             'witness_staff_id' => '立会・責任者',
             'status' => '進捗ステータス',
             'notes' => '注意事項・申し送りメモ',

@@ -7,8 +7,8 @@ export function initTaskFilters() {
         return;
     }
 
-    const lanesInput = document.getElementById('task-filter-lanes');
-    const laneBar = document.getElementById('lane-filter-bar');
+    const sectionsInput = document.getElementById('task-filter-sections');
+    const sectionBar = document.getElementById('section-filter-bar');
     const dateFromInput = document.getElementById('task-filter-date-from');
     const dateToInput = document.getElementById('task-filter-date-to');
     const groupSelect = document.getElementById('task-filter-group-id');
@@ -22,35 +22,35 @@ export function initTaskFilters() {
         }
     };
 
-    if (laneBar && lanesInput) {
-        const laneBtns = Array.from(laneBar.querySelectorAll('.js-lane-toggle-btn'));
-        const allTokens = laneBtns
-            .map((btn) => btn.dataset.laneToken || '')
+    if (sectionBar && sectionsInput) {
+        const sectionBtns = Array.from(sectionBar.querySelectorAll('.js-section-toggle-btn'));
+        const allTokens = sectionBtns
+            .map((btn) => btn.dataset.sectionToken || '')
             .filter((token) => token !== '');
 
         const getSelectedSet = () => new Set(
-            laneBtns
+            sectionBtns
                 .filter((btn) => btn.getAttribute('aria-pressed') === 'true')
-                .map((btn) => btn.dataset.laneToken || '')
+                .map((btn) => btn.dataset.sectionToken || '')
                 .filter((token) => token !== '')
         );
 
-        const submitLanes = (selectedSet) => {
+        const submitSections = (selectedSet) => {
             if (selectedSet.size === allTokens.length) {
-                lanesInput.value = '';
+                sectionsInput.value = '';
             } else if (selectedSet.size === 0) {
-                lanesInput.value = 'none';
+                sectionsInput.value = 'none';
             } else {
-                lanesInput.value = allTokens
+                sectionsInput.value = allTokens
                     .filter((token) => selectedSet.has(token))
                     .join(',');
             }
             submitForm();
         };
 
-        laneBtns.forEach((btn) => {
+        sectionBtns.forEach((btn) => {
             btn.addEventListener('click', () => {
-                const token = btn.dataset.laneToken;
+                const token = btn.dataset.sectionToken;
                 if (!token) {
                     return;
                 }
@@ -60,17 +60,17 @@ export function initTaskFilters() {
                 } else {
                     next.add(token);
                 }
-                submitLanes(next);
+                submitSections(next);
             });
         });
 
-        laneBar.querySelector('[data-action="select-all-lanes"]')?.addEventListener('click', () => {
-            lanesInput.value = '';
+        sectionBar.querySelector('[data-action="select-all-sections"]')?.addEventListener('click', () => {
+            sectionsInput.value = '';
             submitForm();
         });
 
-        laneBar.querySelector('[data-action="deselect-all-lanes"]')?.addEventListener('click', () => {
-            lanesInput.value = 'none';
+        sectionBar.querySelector('[data-action="deselect-all-sections"]')?.addEventListener('click', () => {
+            sectionsInput.value = 'none';
             submitForm();
         });
     }

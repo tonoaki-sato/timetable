@@ -57,14 +57,14 @@ export function initCommonCreateModal(ctx) {
 
     modal.querySelector('#common-select-fullday-btn')?.addEventListener('click', () => {
         checkboxes.forEach((cb) => {
-            cb.checked = cb.dataset.laneType === 'full_day';
+            cb.checked = cb.dataset.sectionType === 'full_day';
         });
         updateSelectedCount();
     });
 
     modal.querySelector('#common-select-unassigned-btn')?.addEventListener('click', () => {
         checkboxes.forEach((cb) => {
-            cb.checked = cb.dataset.laneType === 'unassigned';
+            cb.checked = cb.dataset.sectionType === 'unassigned';
         });
         updateSelectedCount();
     });

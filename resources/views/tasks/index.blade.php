@@ -2,7 +2,7 @@
     $overlapSeed = $tasks->map(fn ($t) => [
         'id' => (int) $t->id,
         'task_group_id' => (int) $t->task_group_id,
-        'lane_id' => $t->taskGroup?->lane_id !== null ? (int) $t->taskGroup->lane_id : null,
+        'section_id' => $t->taskGroup?->section_id !== null ? (int) $t->taskGroup->section_id : null,
         'title' => (string) $t->title,
         'start_at' => $t->start_at?->format('Y-m-d\TH:i') ?? '',
         'end_at' => $t->end_at?->format('Y-m-d\TH:i') ?? '',
@@ -63,7 +63,7 @@
         <div class="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600 shadow-2xs">
             <div class="flex items-center gap-1.5">
                 <span class="text-slate-400">担当班</span>
-                <span class="font-bold font-mono text-slate-900">{{ $totalLanesWithGroupsCount }}班</span>
+                <span class="font-bold font-mono text-slate-900">{{ $totalSectionsWithGroupsCount }}班</span>
             </div>
             <span class="text-slate-300">|</span>
             <div class="flex items-center gap-1.5">
@@ -74,7 +74,7 @@
             <div class="flex items-center gap-1.5">
                 <span class="text-slate-400">担当班未割当</span>
                 @if($unassignedGroupsCount > 0)
-                    <a href="{{ route('tasks.index', ['lanes' => 'unassigned']) }}"
+                    <a href="{{ route('tasks.index', ['sections' => 'unassigned']) }}"
                        class="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800 hover:bg-amber-100 transition">
                         <span>⚠️</span>
                         <span class="font-mono">{{ $unassignedGroupsCount }}グループ</span>
@@ -111,11 +111,11 @@
         {{-- 自動反映・班別トグルフィルターバー（ui-list-and-nav-standards 準拠） --}}
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-2xs">
             <form id="task-filter-form" method="GET" action="{{ route('tasks.index') }}" class="space-y-2.5">
-                <input type="hidden" name="lanes" id="task-filter-lanes" value="{{ $filter->lanesQueryValue() }}">
+                <input type="hidden" name="sections" id="task-filter-sections" value="{{ $filter->sectionsQueryValue() }}">
 
                 {{-- 1段目: 担当班 複数選択トグルチップ --}}
-                @if($laneFilterOptions !== [])
-                    <div id="lane-filter-bar" class="space-y-2 border-b border-slate-200/80 pb-2.5">
+                @if($sectionFilterOptions !== [])
+                    <div id="section-filter-bar" class="space-y-2 border-b border-slate-200/80 pb-2.5">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="text-xs font-bold text-slate-700 flex items-center gap-1">
@@ -124,26 +124,26 @@
                                 </span>
                                 <div class="inline-flex rounded border border-slate-300 bg-white p-0.5 shrink-0">
                                     <button type="button"
-                                            data-action="select-all-lanes"
+                                            data-action="select-all-sections"
                                             title="すべての担当班を表示"
                                             class="px-2 py-0.5 text-slate-600 hover:text-indigo-600 hover:bg-slate-100 rounded text-[11px] font-bold transition cursor-pointer">
                                         全選択
                                     </button>
                                     <button type="button"
-                                            data-action="deselect-all-lanes"
+                                            data-action="deselect-all-sections"
                                             title="すべての担当班を非表示"
                                             class="px-2 py-0.5 text-slate-600 hover:text-indigo-600 hover:bg-slate-100 rounded text-[11px] font-bold transition cursor-pointer">
                                         全解除
                                     </button>
                                 </div>
                             </div>
-                            <span id="lane-filter-count-indicator" class="text-[11px] font-mono text-slate-500 shrink-0">
-                                {{ $selectedLaneOptionsCount }} / {{ $totalLaneOptionsCount }} 区分表示中
+                            <span id="section-filter-count-indicator" class="text-[11px] font-mono text-slate-500 shrink-0">
+                                {{ $selectedSectionOptionsCount }} / {{ $totalSectionOptionsCount }} 区分表示中
                             </span>
                         </div>
 
                         <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="担当班で絞り込み">
-                            @foreach($laneFilterOptions as $opt)
+                            @foreach($sectionFilterOptions as $opt)
                                 @php
                                     if ($opt->isSelected) {
                                         $chipClasses = $opt->isUnassigned
@@ -154,9 +154,9 @@
                                     }
                                 @endphp
                                 <button type="button"
-                                        data-lane-token="{{ $opt->token }}"
+                                        data-section-token="{{ $opt->token }}"
                                         aria-pressed="{{ $opt->isSelected ? 'true' : 'false' }}"
-                                        class="js-lane-toggle-btn inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold border transition whitespace-nowrap shrink-0 cursor-pointer {{ $chipClasses }}">
+                                        class="js-section-toggle-btn inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold border transition whitespace-nowrap shrink-0 cursor-pointer {{ $chipClasses }}">
                                     <span class="text-[10px] font-bold {{ $opt->isSelected ? ($opt->isUnassigned ? 'text-amber-600' : 'text-emerald-600') : 'text-slate-400' }}" aria-hidden="true">{{ $opt->isSelected ? '✔' : '✕' }}</span>
                                     <span>{{ $opt->icon }} {{ $opt->name }}</span>
                                     <span class="font-mono text-[10px] {{ $opt->isSelected ? 'text-slate-500' : 'text-slate-400' }}">({{ $opt->taskCount }})</span>
@@ -190,7 +190,7 @@
                                 aria-label="タスクグループで絞り込み"
                                 class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-300">
                             <option value="">すべてのグループ</option>
-                            @foreach($groupsByLaneForSelect as $optGroup)
+                            @foreach($groupsBySectionForSelect as $optGroup)
                                 <optgroup label="{{ $optGroup['label'] }}">
                                     @foreach($optGroup['groups'] as $grp)
                                         <option value="{{ $grp->id }}" @selected($filter->taskGroupId === $grp->id)>
@@ -240,8 +240,8 @@
                     </button>
                 @endcan
             </div>
-        @elseif($filter->isNoLanesSelected())
-            <div id="task-lane-sections-container" class="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center space-y-3">
+        @elseif($filter->isNoSectionsSelected())
+            <div id="task-section-groups-container" class="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center space-y-3">
                 <div class="text-2xl">🏷️</div>
                 <p class="text-sm font-bold text-slate-700">表示する担当班が選択されていません</p>
                 <p class="text-xs text-slate-500">
@@ -253,10 +253,10 @@
                 </a>
             </div>
         @else
-            <div id="task-lane-sections-container" class="space-y-4">
-                @forelse($laneSections as $section)
+            <div id="task-section-groups-container" class="space-y-4">
+                @forelse($sectionGroups as $section)
                     @php
-                        $accentBorder = \App\Presenters\LanePresenter::sectionAccentBorderFor($section->color);
+                        $accentBorder = \App\Presenters\SectionPresenter::groupAccentBorderFor($section->color);
                     @endphp
 
                     @if($section->isSingleSameNameGroup)
@@ -269,9 +269,9 @@
                             );
                         @endphp
                         {{-- 班名と同名の単一グループ: 二重見出しを省いた統合カード --}}
-                        <section id="lane-section-{{ $section->token }}"
+                        <section id="section-group-{{ $section->token }}"
                                  class="js-task-group-card rounded-xl border border-slate-200 border-l-4 {{ $accentBorder }} bg-white shadow-xs overflow-hidden"
-                                 data-lane-token="{{ $section->token }}"
+                                 data-section-token="{{ $section->token }}"
                                  data-group-id="{{ $group->id }}"
                                  data-group-payload='@json($groupPayload, JSON_UNESCAPED_UNICODE)'>
                             <div id="task-group-{{ $group->id }}"
@@ -279,9 +279,9 @@
                                 <div class="flex flex-wrap items-center gap-2 min-w-0">
                                     <span class="text-base shrink-0">{{ $section->icon }}</span>
                                     <h2 class="text-sm font-bold text-slate-900 truncate">{{ $section->title }}</h2>
-                                    <span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold {{ $section->laneTypeBadgeClasses }}">
-                                        <span>{{ $section->laneTypeIcon }}</span>
-                                        <span>{{ $section->laneTypeShortLabel }}</span>
+                                    <span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold {{ $section->sectionTypeBadgeClasses }}">
+                                        <span>{{ $section->sectionTypeIcon }}</span>
+                                        <span>{{ $section->sectionTypeShortLabel }}</span>
                                     </span>
                                     <span class="rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-[10px] font-mono font-bold text-slate-600">
                                         {{ $groupTasks->count() }}件
@@ -294,7 +294,7 @@
                                 <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                                     @can('update', $group)
                                         <button type="button"
-                                                class="js-open-assign-lane inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 transition cursor-pointer"
+                                                class="js-open-assign-section inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 transition cursor-pointer"
                                                 title="クリックして担当班を変更・解除">
                                             <span>🏷️</span>
                                             <span>班変更</span>
@@ -335,18 +335,18 @@
                         </section>
                     @else
                         {{-- 複数グループ・別名グループ・担当班未設定: 班セクション配下にグループサブカードをネスト表示 --}}
-                        <section id="lane-section-{{ $section->token }}"
+                        <section id="section-group-{{ $section->token }}"
                                  class="rounded-xl border {{ $section->isUnassigned ? 'border-amber-300' : 'border-slate-200' }} border-l-4 {{ $accentBorder }} bg-white shadow-xs overflow-hidden"
-                                 data-lane-token="{{ $section->token }}">
+                                 data-section-token="{{ $section->token }}">
                             <div class="border-b border-slate-200/80 {{ $section->isUnassigned ? 'bg-amber-50/70' : 'bg-slate-50/90' }} px-4 py-2.5">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div class="flex flex-wrap items-center gap-2 min-w-0">
                                         <span class="text-base shrink-0">{{ $section->icon }}</span>
                                         <h2 class="text-sm font-bold {{ $section->isUnassigned ? 'text-amber-900' : 'text-slate-900' }} truncate">{{ $section->title }}</h2>
                                         @if(! $section->isUnassigned)
-                                            <span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold {{ $section->laneTypeBadgeClasses }}">
-                                                <span>{{ $section->laneTypeIcon }}</span>
-                                                <span>{{ $section->laneTypeShortLabel }}</span>
+                                            <span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold {{ $section->sectionTypeBadgeClasses }}">
+                                                <span>{{ $section->sectionTypeIcon }}</span>
+                                                <span>{{ $section->sectionTypeShortLabel }}</span>
                                             </span>
                                         @endif
                                         <span class="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-mono font-bold text-slate-600">
@@ -385,7 +385,7 @@
 
                                                 @can('update', $group)
                                                     <button type="button"
-                                                            class="js-open-assign-lane inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold transition cursor-pointer hover:opacity-85 {{ $groupPresenter->laneBadgeClasses() }}"
+                                                            class="js-open-assign-section inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold transition cursor-pointer hover:opacity-85 {{ $groupPresenter->sectionBadgeClasses() }}"
                                                             title="クリックして担当班を割り当て・変更・解除">
                                                         @if($group->isUnassigned())
                                                             <span>⚠️</span>
@@ -397,7 +397,7 @@
                                                     </button>
                                                 @else
                                                     @if($group->isUnassigned())
-                                                        <span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold {{ $groupPresenter->laneBadgeClasses() }}">
+                                                        <span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold {{ $groupPresenter->sectionBadgeClasses() }}">
                                                             <span>⚠️</span>
                                                             <span>担当班未設定</span>
                                                         </span>
@@ -462,13 +462,13 @@
     {{-- モーダル群 --}}
     <x-tasks.detail-modal />
     @can('create', \App\Models\TaskGroup::class)
-        <x-tasks.group-form-modal :active-lanes="$activeLanes"
+        <x-tasks.group-form-modal :active-sections="$activeSections"
                                   :color-options="$colorOptions"
                                   :color-palette-map="$colorPaletteMap"
                                   :emoji-presets="$emojiPresets" />
     @endcan
     @can('update', \App\Models\TaskGroup::class)
-        <x-tasks.assign-lane-modal :active-lanes="$activeLanes" />
+        <x-tasks.assign-section-modal :active-sections="$activeSections" />
     @endcan
     @can('delete', \App\Models\TaskGroup::class)
         <x-tasks.group-delete-modal :all-groups="$allGroups" />

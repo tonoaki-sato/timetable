@@ -29,7 +29,7 @@ class WorkspaceContextService
      * @var array<int, string>
      */
     private const array EDITION_SCOPED_PATHS = [
-        '/edition-lanes',
+        '/edition-sections',
         '/assignments',
         '/booth-facility-masters',
         '/site-maps',

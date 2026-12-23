@@ -6,13 +6,13 @@ use App\Models\FeatureSetting;
 use App\Models\FestivalEdition;
 use App\Models\GozaFeeMaster;
 use App\Models\GozaRentalItem;
-use App\Models\LaneRequest;
 use App\Models\RentalOrder;
+use App\Models\SectionRequest;
 use App\Models\Timetable;
 use App\Policies\GozaPricingMasterPolicy;
 use App\Policies\RentalOrderPolicy;
 use App\Presenters\NavigationPresenter;
-use App\Repositories\Contracts\LaneRequestRepositoryInterface;
+use App\Repositories\Contracts\SectionRequestRepositoryInterface;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
 use App\Services\FeatureSettingService;
 use App\Services\WorkspaceContextService;
@@ -65,11 +65,11 @@ class AppServiceProvider extends ServiceProvider
         FeatureSetting::deleted(static function (FeatureSetting $setting): void {
             app(NavigationCache::class)->forgetForModel($setting);
         });
-        LaneRequest::saved(static function (LaneRequest $laneRequest): void {
-            app(NavigationCache::class)->forgetForModel($laneRequest);
+        SectionRequest::saved(static function (SectionRequest $sectionRequest): void {
+            app(NavigationCache::class)->forgetForModel($sectionRequest);
         });
-        LaneRequest::deleted(static function (LaneRequest $laneRequest): void {
-            app(NavigationCache::class)->forgetForModel($laneRequest);
+        SectionRequest::deleted(static function (SectionRequest $sectionRequest): void {
+            app(NavigationCache::class)->forgetForModel($sectionRequest);
         });
 
         View::composer('components.layouts.app', function ($view): void {
@@ -90,12 +90,12 @@ class AppServiceProvider extends ServiceProvider
             $headerPendingRequestsCount = 0;
             $headerPendingRequests = collect();
             if (Auth::check()) {
-                $pendingSummary = $navigationCache->getPendingLaneRequestsSummary(function (): array {
-                    /** @var LaneRequestRepositoryInterface $laneRequestRepository */
-                    $laneRequestRepository = app(LaneRequestRepositoryInterface::class);
-                    $count = $laneRequestRepository->countPendingGlobal();
+                $pendingSummary = $navigationCache->getPendingSectionRequestsSummary(function (): array {
+                    /** @var SectionRequestRepositoryInterface $sectionRequestRepository */
+                    $sectionRequestRepository = app(SectionRequestRepositoryInterface::class);
+                    $count = $sectionRequestRepository->countPendingGlobal();
                     $recent = $count > 0
-                        ? $laneRequestRepository->getRecentPendingGlobal(8)
+                        ? $sectionRequestRepository->getRecentPendingGlobal(8)
                         : new EloquentCollection;
 
                     return [

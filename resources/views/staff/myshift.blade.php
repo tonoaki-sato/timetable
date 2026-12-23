@@ -19,7 +19,7 @@
                     <h1 class="text-sm font-bold text-white tracking-tight leading-tight">マイタイムテーブル</h1>
                     <div class="flex items-center flex-wrap gap-1.5 mt-0.5" id="headerProfileArea">
                         <span class="text-xs font-bold text-indigo-300 truncate">{{ $staff->name }} さん</span>
-                        @if($ledLanes->isNotEmpty())
+                        @if($ledSections->isNotEmpty())
                             <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0">
                                 👑 班長
                             </span>
@@ -66,7 +66,7 @@
                             </span>
                             <span class="font-mono">{{ $option->shortDateLabel }}</span>
                             <span class="max-w-28 truncate {{ $option->isSelected ? 'text-indigo-100' : 'text-slate-400' }}">{{ $option->name }}</span>
-                            @if($option->taskCount > 0 || $option->ledLaneCount > 0)
+                            @if($option->taskCount > 0 || $option->ledSectionCount > 0)
                                 <span class="text-[10px] font-mono {{ $option->isSelected ? 'text-indigo-200' : 'text-slate-500' }}">
                                     ({{ $option->taskCount }})
                                 </span>
@@ -111,7 +111,7 @@
             <div id="myshiftSyncRoot" class="space-y-4">
 
                 <!-- メインモード切り替えタブ（班長権限あり時のみ表示） -->
-                @if($ledLanes->isNotEmpty())
+                @if($ledSections->isNotEmpty())
                     <div class="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-900 border border-slate-800 shadow-inner" role="tablist" aria-label="表示モード切り替え">
                         <button type="button"
                                 role="tab"
@@ -132,7 +132,7 @@
                             <span>👑</span>
                             <span>班長コンソール</span>
                             <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                                {{ $ledLanes->count() }}班
+                                {{ $ledSections->count() }}班
                             </span>
                             @if($pendingLeaderRequestCount > 0)
                                 <span class="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-red-500 text-white">

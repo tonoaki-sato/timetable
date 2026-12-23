@@ -2,9 +2,9 @@
 
 namespace Tests\Unit\Services;
 
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use App\Models\FestivalEdition;
-use App\Models\Lane;
+use App\Models\Section;
 use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
@@ -67,24 +67,24 @@ class StaffShiftViewServiceTest extends TestCase
         $this->assertSame($firstFutureTask, $resolved['next_task']);
     }
 
-    public function test_get_my_shift_view_data_populates_tasks_by_lane_id_and_context_attributes(): void
+    public function test_get_my_shift_view_data_populates_tasks_by_section_id_and_context_attributes(): void
     {
         Carbon::setTestNow(Carbon::create(2026, 10, 11, 8, 0, 0, 'Asia/Tokyo'));
 
         try {
             $staff = Staff::factory()->create();
             $edition = FestivalEdition::factory()->create(['year' => 2026]);
-            $lane = Lane::factory()->create(['name' => '誘導班']);
+            $section = Section::factory()->create(['name' => '誘導班']);
             $timetable = Timetable::factory()->create([
                 'festival_edition_id' => $edition->id,
                 'target_date' => '2026-10-11',
             ]);
-            $eLane = EditionLane::factory()->create([
+            $eSection = EditionSection::factory()->create([
                 'festival_edition_id' => $edition->id,
-                'lane_id' => $lane->id,
+                'section_id' => $section->id,
                 'lead_staff_id' => $staff->id,
             ]);
-            $group = TaskGroup::factory()->create(['lane_id' => $lane->id]);
+            $group = TaskGroup::factory()->create(['section_id' => $section->id]);
             $task = Task::factory()->create([
                 'task_group_id' => $group->id,
                 'title' => '朝礼・配置確認',
@@ -99,13 +99,13 @@ class StaffShiftViewServiceTest extends TestCase
 
             $dto = $realService->getMyShiftViewData($staff, (string) $timetable->id);
 
-            $this->assertArrayHasKey($lane->id, $dto->tasksByLaneId);
-            $this->assertSame([$task->id], $dto->tasksByLaneId[$lane->id]->pluck('id')->all());
+            $this->assertArrayHasKey($section->id, $dto->tasksBySectionId);
+            $this->assertSame([$task->id], $dto->tasksBySectionId[$section->id]->pluck('id')->all());
             $this->assertCount(1, $dto->tasks);
 
             $resolvedTask = $dto->tasks->first();
             $this->assertSame($timetable->id, $resolvedTask?->getAttribute('context_timetable_id'));
-            $this->assertSame($eLane->id, $resolvedTask?->getAttribute('context_edition_lane')?->id);
+            $this->assertSame($eSection->id, $resolvedTask?->getAttribute('context_edition_section')?->id);
             $this->assertSame($timetable->id, $resolvedTask?->getAttribute('context_timetable')?->id);
         } finally {
             Carbon::setTestNow();

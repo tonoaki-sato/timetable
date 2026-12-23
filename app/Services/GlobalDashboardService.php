@@ -167,7 +167,7 @@ class GlobalDashboardService
 
         if ($context->mode === WorkspaceMode::Operations && $context->timetable !== null) {
             $ops = $this->operationsDashboardService->build($context->timetable, $now);
-            $result['pending_requests_count'] = $ops->pendingLaneRequestsCount;
+            $result['pending_requests_count'] = $ops->pendingSectionRequestsCount;
             $result['hq_standby_count'] = $ops->hqStandbyCount;
             $result['active_dispatches_count'] = $ops->activeDispatchesCount;
             $result['assigned_staff_count'] = $ops->assignedStaffCount;

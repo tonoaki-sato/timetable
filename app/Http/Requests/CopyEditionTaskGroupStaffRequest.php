@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Models\EditionLane;
+use App\Models\EditionSection;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -10,7 +10,7 @@ class CopyEditionTaskGroupStaffRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('update', EditionLane::class) ?? false;
+        return $this->user()?->can('update', EditionSection::class) ?? false;
     }
 
     /**

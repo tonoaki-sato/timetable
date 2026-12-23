@@ -60,7 +60,7 @@ class EditionTaskGroupStaffService
             'notes' => ($notes !== null && trim($notes) !== '') ? trim($notes) : null,
         ]);
 
-        $assignment->load(['taskGroup.lane', 'staff']);
+        $assignment->load(['taskGroup.section', 'staff']);
 
         return [
             'assignment' => $assignment,
