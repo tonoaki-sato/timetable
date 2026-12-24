@@ -9,6 +9,7 @@ use App\Models\ConeMapBarricade;
 use App\Models\ConeMapCone;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
+use App\Models\SiteMapCallout;
 use App\Models\Timetable;
 use App\Models\User;
 use App\Services\SiteMap\ConeMapEquipmentPaletteResolver;
@@ -1255,6 +1256,79 @@ class ConeMapSeeder extends Seeder
             ['pos_x' => 688.54, 'pos_y' => 741.89],
         ];
 
+        $kidsCones2027 = [
+            ['pos_x' => 639.64, 'pos_y' => 656.03],
+            ['pos_x' => 657.06, 'pos_y' => 656.03],
+            ['pos_x' => 675.19, 'pos_y' => 656.03],
+            ['pos_x' => 693.31, 'pos_y' => 658.81],
+            ['pos_x' => 710.04, 'pos_y' => 658.81],
+            ['pos_x' => 728.16, 'pos_y' => 658.81],
+            ['pos_x' => 742.10, 'pos_y' => 660.91],
+            ['pos_x' => 760.92, 'pos_y' => 660.91],
+            ['pos_x' => 778.35, 'pos_y' => 660.91],
+            ['pos_x' => 796.47, 'pos_y' => 665.09],
+            ['pos_x' => 812.50, 'pos_y' => 665.09],
+            ['pos_x' => 668.21, 'pos_y' => 712.49],
+            ['pos_x' => 687.73, 'pos_y' => 712.49],
+        ];
+
+        $cones2027 = [];
+        foreach ($cones as $cone) {
+            if ((int) $cone['id'] === 37) {
+                continue;
+            }
+            if ((int) $cone['id'] === 38) {
+                $cone['pos_x'] = 309.66;
+                $cone['pos_y'] = 308.70;
+            }
+            $cones2027[] = $cone;
+        }
+        $cones2027[] = [
+            'id' => 190,
+            'pos_x' => 677.22,
+            'pos_y' => 176.29,
+            'color' => 'red',
+            'label' => null,
+            'group_key' => '70e47b73-a564-44e7-ab32-23b5e24167b0',
+            'notes' => null,
+        ];
+        $cones2027[] = [
+            'id' => 191,
+            'pos_x' => 677.22,
+            'pos_y' => 190.44,
+            'color' => 'red',
+            'label' => null,
+            'group_key' => '70e47b73-a564-44e7-ab32-23b5e24167b0',
+            'notes' => null,
+        ];
+        $cones2027[] = [
+            'id' => 192,
+            'pos_x' => 677.22,
+            'pos_y' => 204.98,
+            'color' => 'red',
+            'label' => null,
+            'group_key' => '70e47b73-a564-44e7-ab32-23b5e24167b0',
+            'notes' => null,
+        ];
+
+        $bars2027 = array_values(array_filter($bars, static fn (array $bar): bool => (int) $bar['id'] !== 24));
+        $bars2027[] = [
+            'id' => 93,
+            'start_cone_id' => 190,
+            'end_cone_id' => 191,
+            'bar_style' => 'yellow_black',
+            'group_key' => '70e47b73-a564-44e7-ab32-23b5e24167b0',
+            'notes' => null,
+        ];
+        $bars2027[] = [
+            'id' => 94,
+            'start_cone_id' => 191,
+            'end_cone_id' => 192,
+            'bar_style' => 'yellow_black',
+            'group_key' => '70e47b73-a564-44e7-ab32-23b5e24167b0',
+            'notes' => null,
+        ];
+
         foreach ($timetables as $timetable) {
             if ($timetable->festival_edition_id === null) {
                 continue;
@@ -1262,24 +1336,30 @@ class ConeMapSeeder extends Seeder
 
             $edition = $timetable->festivalEdition;
             $isEdition34 = $edition !== null && (int) $edition->year === 2026;
-            $mapTitle = match (true) {
-                $isEdition34 => 'カラーコーン配置図 メイン通り',
-                $edition !== null => 'カラーコーン配置図',
-                default => "{$timetable->name} カラーコーン配置図",
+            $isEdition35 = $edition !== null && (int) $edition->year === 2027;
+            $mapTitle = $edition !== null
+                ? 'カラーコーン配置図 メイン通り'
+                : "{$timetable->name} カラーコーン配置図";
+            $editionCones = $isEdition35 ? $cones2027 : $cones;
+            $editionBars = $isEdition35 ? $bars2027 : $bars;
+            $editionKidsCones = match (true) {
+                $isEdition34 => $kidsCones2026,
+                $isEdition35 => $kidsCones2027,
+                default => null,
             };
 
             DB::transaction(function () use (
                 $timetable,
                 $edition,
-                $isEdition34,
+                $isEdition35,
                 $baseMap,
                 $kidsBaseMap,
                 $adminUserId,
                 $mapTitle,
-                $cones,
-                $bars,
+                $editionCones,
+                $editionBars,
                 $barricades,
-                $kidsCones2026,
+                $editionKidsCones,
                 $coneEquipmentId,
                 $weightEquipmentId,
                 $barEquipmentId,
@@ -1295,16 +1375,17 @@ class ConeMapSeeder extends Seeder
                     ],
                     [
                         'title' => $mapTitle,
-                        'updated_by' => $isEdition34 ? $adminUserId : null,
+                        'updated_by' => $adminUserId,
                     ]
                 );
 
+                SiteMapCallout::where('site_map_id', $siteMap->id)->delete();
                 ConeMapBar::where('site_map_id', $siteMap->id)->delete();
                 ConeMapCone::where('site_map_id', $siteMap->id)->delete();
                 ConeMapBarricade::where('site_map_id', $siteMap->id)->delete();
 
                 $coneIdMap = [];
-                foreach ($cones as $data) {
+                foreach ($editionCones as $data) {
                     $cone = ConeMapCone::create([
                         'site_map_id' => $siteMap->id,
                         'equipment_id' => $coneEquipmentId,
@@ -1319,7 +1400,7 @@ class ConeMapSeeder extends Seeder
                     $coneIdMap[(int) $data['id']] = $cone->id;
                 }
 
-                foreach ($bars as $data) {
+                foreach ($editionBars as $data) {
                     $startConeId = $coneIdMap[(int) $data['start_cone_id']] ?? null;
                     $endConeId = $coneIdMap[(int) $data['end_cone_id']] ?? null;
                     if ($startConeId === null || $endConeId === null) {
@@ -1354,7 +1435,24 @@ class ConeMapSeeder extends Seeder
                     ]);
                 }
 
-                if ($isEdition34 && $kidsBaseMap !== null) {
+                if ($isEdition35) {
+                    SiteMapCallout::create([
+                        'site_map_id' => $siteMap->id,
+                        'show_leader' => false,
+                        'anchor_x' => 104.19,
+                        'anchor_y' => 270.83,
+                        'box_x' => 84.06,
+                        'box_y' => 208.76,
+                        'box_width' => 182.52,
+                        'box_height' => 37.23,
+                        'title' => '注意事項',
+                        'body' => 'マンションや邸宅の出入り口は塞がないこと',
+                        'color_theme' => 'red',
+                        'font_size' => 9,
+                    ]);
+                }
+
+                if ($editionKidsCones !== null && $kidsBaseMap !== null) {
                     $kidsConeMap = SiteMap::updateOrCreate(
                         [
                             'festival_edition_id' => $timetable->festival_edition_id,
@@ -1372,7 +1470,7 @@ class ConeMapSeeder extends Seeder
                     ConeMapCone::where('site_map_id', $kidsConeMap->id)->delete();
                     ConeMapBarricade::where('site_map_id', $kidsConeMap->id)->delete();
 
-                    foreach ($kidsCones2026 as $kCone) {
+                    foreach ($editionKidsCones as $kCone) {
                         ConeMapCone::create([
                             'site_map_id' => $kidsConeMap->id,
                             'equipment_id' => $coneEquipmentId,
@@ -1388,7 +1486,7 @@ class ConeMapSeeder extends Seeder
                 }
 
                 if ($edition !== null) {
-                    $syncService->syncRequiredQuantitiesForEdition($edition, $isEdition34 ? $adminUserId : null);
+                    $syncService->syncRequiredQuantitiesForEdition($edition, $adminUserId);
                 }
             });
         }

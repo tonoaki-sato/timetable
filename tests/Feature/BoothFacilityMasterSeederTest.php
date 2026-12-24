@@ -54,7 +54,7 @@ class BoothFacilityMasterSeederTest extends TestCase
         $this->assertSame(8, $areaCountFirst);
         $this->assertDatabaseHas('areas', ['name' => '税務署ステージ']);
         $this->assertDatabaseHas('areas', ['name' => 'S&S建屋内']);
-        $this->assertSame(164, $masterCountFirst);
+        $this->assertSame(165, $masterCountFirst);
         $this->assertSame(0, BoothFacilityMaster::whereNull('name')->whereNull('vendor_id')->count());
         $this->assertGreaterThan(0, $equipmentCountFirst);
         $this->assertGreaterThan(0, $placementCountFirst);
@@ -66,7 +66,7 @@ class BoothFacilityMasterSeederTest extends TestCase
         // 第34回（2026年）の個別調整（除外・追加・トイレ/授乳室/キッズ村ステージ追加・使用機材変更）および第35回（32件）の検証
         $edition2026 = FestivalEdition::where('year', 2026)->firstOrFail();
         $edition2027 = FestivalEdition::where('year', 2027)->firstOrFail();
-        $this->assertSame(132, BoothFacilityMaster::where('festival_edition_id', $edition2026->id)->count());
+        $this->assertSame(133, BoothFacilityMaster::where('festival_edition_id', $edition2026->id)->count());
         $this->assertSame(32, BoothFacilityMaster::where('festival_edition_id', $edition2027->id)->count());
 
         foreach (['仮設トイレ（無料）', '公衆トイレ（有料）', '授乳室テント', 'スタッフ控室', 'S&Sブース', '保ドック'] as $deletedName) {
@@ -76,7 +76,7 @@ class BoothFacilityMasterSeederTest extends TestCase
             ]);
         }
 
-        foreach (['帷子茶屋', 'わんぱくパーク', 'ミニバス体験', 'ぎんがむら', '村役場', '多目的テント', 'キッズ村ステージ'] as $addedName) {
+        foreach (['帷子茶屋', 'わんぱくパーク', 'ミニバス体験', 'ぎんがむら', '村役場', '多目的テント', 'キッズ村ステージ', 'ステージ'] as $addedName) {
             $this->assertDatabaseHas('booth_facility_masters', [
                 'festival_edition_id' => $edition2026->id,
                 'name' => $addedName,

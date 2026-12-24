@@ -92,10 +92,10 @@ class SiteMapPlacementSeederTest extends TestCase
             ->get()
             ->keyBy(static fn (SiteMapPlacement $p): string => (string) $p->code);
 
-        $this->assertSame(113, $placements2026All->count());
+        $this->assertSame(114, $placements2026All->count());
         $this->assertSame(104, $placements2026->count());
         $this->assertSame(26, $placements2027->count());
-        $this->assertSame(157, SiteMapPlacement::count());
+        $this->assertSame(158, SiteMapPlacement::count());
 
         // キッズ村白地図マスターおよび開催年次ごとのキッズ村統合図面を検証
         $this->assertSame(2, SiteBaseMap::count());
@@ -109,7 +109,7 @@ class SiteMapPlacementSeederTest extends TestCase
 
         foreach (FestivalEdition::all() as $edition) {
             $isEdition34 = (int) $edition->year === 2026;
-            $expectedKidsTitle = $isEdition34 ? 'ブース・設備配置図 キッズ村' : 'ブース・設備配置図キッズ村';
+            $expectedKidsTitle = 'ブース・設備配置図 キッズ村';
             $kidsSiteMap = SiteMap::where('festival_edition_id', $edition->id)
                 ->where('site_base_map_id', $kidsBaseMap->id)
                 ->where('map_type', SiteMapType::BoothFacility->value)
@@ -124,6 +124,24 @@ class SiteMapPlacementSeederTest extends TestCase
         $this->assertNotNull($pA51);
         $this->assertSame(SiteMapShape::BoothWithTent, $pA51->presenter()->effectiveShape());
         $this->assertSame('A51', $pA51->presenter()->displayText());
+
+        $pHq01_2026 = $placements2026->get('HQ-01');
+        $this->assertNotNull($pHq01_2026);
+        $this->assertSame('blue', $pHq01_2026->color_override);
+
+        $pKc01_2026 = $placements2026->get('KC-01');
+        $this->assertNotNull($pKc01_2026);
+        $this->assertSame('orange', $pKc01_2026->color_override);
+
+        $pSp04_2027 = $placements2027->get('SP-04');
+        $this->assertNotNull($pSp04_2027);
+        $this->assertEqualsWithDelta(-57.48, (float) $pSp04_2027->pos_x, 0.01);
+        $this->assertEqualsWithDelta(973.88, (float) $pSp04_2027->pos_y, 0.01);
+
+        $stagePlacement = $placements2026All->first(
+            static fn (SiteMapPlacement $p): bool => $p->boothFacilityMaster?->name === 'ステージ'
+        );
+        $this->assertNotNull($stagePlacement);
 
         $pHq01 = $placements2027->get('HQ-01');
         $this->assertNotNull($pHq01);
@@ -178,7 +196,7 @@ class SiteMapPlacementSeederTest extends TestCase
         ]);
         $firstCount = SiteMapPlacement::count();
         $firstSiteMapCount = SiteMap::count();
-        $this->assertSame(157, $firstCount);
+        $this->assertSame(158, $firstCount);
 
         $this->seed(SiteBaseMapSeeder::class);
         $this->seed(SiteMapPlacementSeeder::class);
@@ -194,15 +212,15 @@ class SiteMapPlacementSeederTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertSame(157, SiteMapPlacement::count());
+        $this->assertSame(158, SiteMapPlacement::count());
         $this->assertSame(0, SiteMapPlacement::whereNull('booth_facility_master_id')->count());
         $this->assertSame(2, SiteBaseMap::count());
-        $this->assertSame(3, SiteMap::whereHas('siteBaseMap', static fn ($q) => $q->where('cad_version', '261216'))->count());
+        $this->assertSame(4, SiteMap::whereHas('siteBaseMap', static fn ($q) => $q->where('cad_version', '261216'))->count());
 
         $timetable2026 = Timetable::where('target_date', '2026-10-11')->firstOrFail();
         $timetable2027 = Timetable::where('target_date', '2027-10-10')->firstOrFail();
 
-        $this->assertSame(131, SiteMapPlacement::whereHas('boothFacilityMaster', static fn ($q) => $q->where('festival_edition_id', $timetable2026->festival_edition_id))->count());
+        $this->assertSame(132, SiteMapPlacement::whereHas('boothFacilityMaster', static fn ($q) => $q->where('festival_edition_id', $timetable2026->festival_edition_id))->count());
         $this->assertSame(26, SiteMapPlacement::whereHas('boothFacilityMaster', static fn ($q) => $q->where('festival_edition_id', $timetable2027->festival_edition_id))->count());
 
         $visitorMap = VisitorMap::firstOrFail();
