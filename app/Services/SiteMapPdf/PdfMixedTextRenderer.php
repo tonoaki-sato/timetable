@@ -7,6 +7,11 @@ use Dompdf\Adapter\CPDF;
 
 class PdfMixedTextRenderer
 {
+    /**
+     * 視覚的垂直中心からベースラインまでのオフセット比率（フォントサイズ比）
+     */
+    protected const float VISUAL_CENTER_BASELINE_RATIO = 0.36;
+
     /** @var array<string, bool> */
     protected array $glyphSupportCache = [];
 
@@ -306,7 +311,7 @@ class PdfMixedTextRenderer
     ): float {
         $w = $this->measureMixedTextWidth($canvas, $text, $japaneseFont, $size, $fallbackFont, $bold, $fallbackBoldFont);
 
-        return $this->drawMixedTextAtBaseline($canvas, $cx - $w / 2.0, $cy + $size * 0.36, $text, $japaneseFont, $size, $color, $fallbackFont, $bold, $fallbackBoldFont);
+        return $this->drawMixedTextAtBaseline($canvas, $cx - $w / 2.0, $cy + $size * self::VISUAL_CENTER_BASELINE_RATIO, $text, $japaneseFont, $size, $color, $fallbackFont, $bold, $fallbackBoldFont);
     }
 
     /**
@@ -433,21 +438,21 @@ class PdfMixedTextRenderer
         // 白抜き背景マスク
         $canvas->filled_rectangle($maskX, $maskY, max(1.0, $maskW), max(1.0, $maskH), [1.0, 1.0, 1.0]);
 
-        // 各行を中央揃えで描画
-        $startY = $y + ($h - $totalTextH) / 2;
-        $baseBaseline = $canvas->get_font_baseline($font, $fontSize);
+        // 各行の視覚的中心をオブジェクト中心 (y + h / 2) 基準で対称配置し、ベースラインY座標から描画位置を算出する
+        $centerY = $y + $h / 2.0;
         $baselines = [
-            $font => $baseBaseline,
-            'Helvetica' => $canvas->get_font_baseline('Helvetica', $fontSize),
+            $font => (float) $canvas->get_font_baseline($font, $fontSize),
+            'Helvetica' => (float) $canvas->get_font_baseline('Helvetica', $fontSize),
         ];
 
         foreach ($measuredLines as $idx => $measuredLine) {
-            $tx = $x + ($w - $measuredLine['width']) / 2;
-            $ty = $startY + $idx * $lineHeight;
+            $tx = $x + ($w - $measuredLine['width']) / 2.0;
+            $lineCenterY = $centerY + ($idx - ($lineCount - 1) / 2.0) * $lineHeight;
+            $baselineY = $lineCenterY + $fontSize * self::VISUAL_CENTER_BASELINE_RATIO;
             $currentX = $tx;
             foreach ($measuredLine['chunks'] as $chunk) {
-                $yOffset = $baseBaseline - $baselines[$chunk['font']];
-                $canvas->text($currentX, $ty + $yOffset, $chunk['text'], $chunk['font'], $fontSize, $rgb);
+                $drawY = $baselineY - $baselines[$chunk['font']];
+                $canvas->text($currentX, $drawY, $chunk['text'], $chunk['font'], $fontSize, $rgb);
                 $currentX += $chunk['width'];
             }
         }
