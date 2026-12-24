@@ -289,19 +289,20 @@ class SiteBaseMapViewerTest extends TestCase
         $this->assertNotContains('パイプ椅子　　　　　48脚', $svgLabels, '不要なパイプ椅子ラベルがSVGに残存してはならない');
         $this->assertNotContains('パイプ椅子　　　　　48脚', $jsonLabels, '不要なパイプ椅子ラベルがJSONに残存してはならない');
 
-        // 旧名称5件がSVG/JSONに残存していないことを検証
-        foreach (['アパート', '旧タカオクリニック', '鈴木邸', 'Hermonia', '斎藤邸'] as $oldLabel) {
+        // 旧名称がSVG/JSONに残存していないことを検証
+        foreach (['アパート', '旧タカオクリニック', '鈴木邸', 'Hermonia', '斎藤邸', 'ｽｰﾌﾟｶﾚｰｻﾆｰ', 'スープカレーサニー'] as $oldLabel) {
             $this->assertNotContains($oldLabel, $svgLabels, "旧ラベル「{$oldLabel}」がSVGに残存してはならない");
             $this->assertNotContains($oldLabel, $jsonLabels, "旧ラベル「{$oldLabel}」がJSONに残存してはならない");
         }
 
-        // 新名称5件が各1件ずつ存在し、SVG/JSONの両方で期待座標と一致することを検証
+        // 新名称6件が各1件ずつ存在し、SVG/JSONの両方で期待座標と一致することを検証
         $expectedUpdatedLabels = [
             '帷子ハウス' => ['x' => 630.18, 'y' => 430.20],
             'SHOKEN Residence' => ['x' => 582.00, 'y' => 216.54],
             'Nステージ保土ヶ谷' => ['x' => 599.18, 'y' => 768.30],
             'Harmonia' => ['x' => 749.70, 'y' => 315.42],
             '更地（旧斎藤邸）' => ['x' => 749.70, 'y' => 363.84],
+            'TSUKIGUI' => ['x' => 378.06, 'y' => 572.64],
         ];
         foreach ($expectedUpdatedLabels as $labelText => $coords) {
             $svgMatches = array_values(array_filter($svgLabelEntries, fn (array $entry): bool => $entry['text'] === $labelText));
