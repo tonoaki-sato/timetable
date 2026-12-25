@@ -8,6 +8,7 @@ use App\Enums\VisitorMap\VisitorMapPaperSize;
 use App\Enums\VisitorMap\VisitorMapStatus;
 use App\Enums\VisitorMap\VisitorMapThemeStyle;
 use App\Presenters\VisitorMapPresenter;
+use App\Support\SvgViewBox;
 use Database\Factories\VisitorMapFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -104,20 +105,13 @@ class VisitorMap extends Model
      */
     public function getViewboxRect(): array
     {
-        $parts = preg_split('/[\s,]+/', trim((string) $this->canvas_viewbox));
-        if (is_array($parts) && count($parts) === 4) {
-            $w = (float) $parts[2];
-            $h = (float) $parts[3];
-            if ($w > 0 && $h > 0) {
-                return [
-                    'minX' => (float) $parts[0],
-                    'minY' => (float) $parts[1],
-                    'width' => $w,
-                    'height' => $h,
-                ];
-            }
-        }
+        $rect = SvgViewBox::parse($this->canvas_viewbox, 960.0, 330.0)->toRect();
 
-        return ['minX' => 0.0, 'minY' => 0.0, 'width' => 960.0, 'height' => 330.0];
+        return [
+            'minX' => $rect['x'],
+            'minY' => $rect['y'],
+            'width' => $rect['width'],
+            'height' => $rect['height'],
+        ];
     }
 }

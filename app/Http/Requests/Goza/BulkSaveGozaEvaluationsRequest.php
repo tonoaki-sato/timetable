@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Goza;
 
-use App\Enums\Goza\GozaEvaluationGrade;
+use App\Enums\Vendor\VendorEvaluationGrade;
 use App\Models\Vendor;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -24,7 +24,7 @@ class BulkSaveGozaEvaluationsRequest extends FormRequest
             'festival_edition_id' => ['required', 'integer', 'exists:festival_editions,id'],
             'evaluations' => ['required', 'array'],
             'evaluations.*.vendor_id' => ['required', 'integer', 'exists:vendors,id'],
-            'evaluations.*.grade' => ['required', Rule::enum(GozaEvaluationGrade::class)],
+            'evaluations.*.grade' => ['required', Rule::enum(VendorEvaluationGrade::class)],
             'evaluations.*.issue_tags' => ['nullable', 'string', 'max:500'],
             'evaluations.*.notes' => ['nullable', 'string', 'max:2000'],
         ];

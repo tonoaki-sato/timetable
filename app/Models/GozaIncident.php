@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\Goza\GozaIncidentCategory;
 use App\Enums\Goza\GozaIncidentSeverity;
+use App\Presenters\GozaIncidentPresenter;
 use Database\Factories\GozaIncidentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -24,6 +25,13 @@ class GozaIncident extends Model
 {
     /** @use HasFactory<GozaIncidentFactory> */
     use HasFactory;
+
+    protected ?GozaIncidentPresenter $presenterInstance = null;
+
+    public function presenter(): GozaIncidentPresenter
+    {
+        return $this->presenterInstance ??= new GozaIncidentPresenter($this);
+    }
 
     /**
      * @return array<string, string>
@@ -47,15 +55,6 @@ class GozaIncident extends Model
     public function getSeverityEnumAttribute(): GozaIncidentSeverity
     {
         return GozaIncidentSeverity::tryFrom((string) $this->severity) ?? GozaIncidentSeverity::Warning;
-    }
-
-    public function getIncidentDayLabelAttribute(): string
-    {
-        return match ($this->incident_day) {
-            1 => '1日目',
-            2 => '2日目',
-            default => 'その他',
-        };
     }
 
     public function festivalEdition(): BelongsTo

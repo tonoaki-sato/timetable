@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\DTOs\WorkspaceContextDTO;
 use App\Enums\BoothFacilityCategory;
-use App\Enums\Goza\FestivalEditionStatus;
+use App\Enums\FestivalEditionStatus;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\SectionStaffRole;
 use App\Enums\WorkspaceMode;

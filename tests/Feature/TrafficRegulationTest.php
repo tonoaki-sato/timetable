@@ -6,10 +6,8 @@ use App\Enums\TrafficRegulationStatus;
 use App\Models\Timetable;
 use App\Models\User;
 use App\Services\TrafficRegulationService;
-use App\View\Components\Dashboard\TrafficRegulationCard;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Blade;
 use Tests\TestCase;
 
 class TrafficRegulationTest extends TestCase
@@ -164,23 +162,5 @@ class TrafficRegulationTest extends TestCase
         $this->assertFalse($context->isRoadClosed);
         $this->assertSame('車両注意・残作業中', $context->headline);
         $this->assertStringContainsString('18:00に通行止め解除済', $context->subStatus);
-    }
-
-    /**
-     * 道路交通規制カードがリンクなしの非対話カードとして正常に描画されること（ダッシュボードには非表示）
-     */
-    public function test_traffic_regulation_card_renders_cleanly_as_non_interactive_component(): void
-    {
-        $response = $this->actingAs($this->operator)->get(route('dashboard'));
-        $response->assertStatus(200);
-        $response->assertDontSee('id="dashboard-card-traffic-regulation"', false);
-
-        $componentHtml = Blade::renderComponent(
-            new TrafficRegulationCard(app(TrafficRegulationService::class))
-        );
-        $this->assertStringStartsWith('<div ', trim($componentHtml));
-        $this->assertStringContainsString('道路交通状況', $componentHtml);
-        $this->assertStringContainsString('通常交通（規制なし）', $componentHtml);
-        $this->assertStringNotContainsString('<a ', $componentHtml);
     }
 }

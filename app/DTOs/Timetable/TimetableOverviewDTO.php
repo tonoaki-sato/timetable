@@ -1,0 +1,39 @@
+<?php
+
+namespace App\DTOs\Timetable;
+
+readonly class TimetableOverviewDTO
+{
+    /**
+     * @param  array<int, mixed>  $criticalTasks
+     * @param  array<int, mixed>  $pendingSectionRequests
+     */
+    public function __construct(
+        // 運行時間関連
+        public string $startFormatted,
+        public string $endFormatted,
+        public string $durationLabel,
+        public string $weekdayLabel,
+        public bool $isWeekend,
+
+        // 作業タスク計画
+        public int $totalTasks,
+        public int $spotTasksCount,
+        public int $routineTasksCount,
+        public int $criticalTasksCount,
+        public array $criticalTasks,
+
+        // 担当班編成・人員配置
+        public int $sectionsCount,
+        public int $leadConfiguredCount,
+        public int $memberStaffCount,
+        public int $activeDispatchesCount,
+
+        // 道路規制・現場要請
+        public int $roadPeriodsCount,
+        public int $festivalPeriodsCount,
+        public int $pendingSectionRequestsCount,
+        public array $pendingSectionRequests,
+        public bool $hasActiveRoadClosure,
+    ) {}
+}

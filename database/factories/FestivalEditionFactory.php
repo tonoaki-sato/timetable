@@ -2,7 +2,7 @@
 
 namespace Database\Factories;
 
-use App\Enums\Goza\FestivalEditionStatus;
+use App\Enums\FestivalEditionStatus;
 use App\Models\FestivalEdition;
 use Illuminate\Database\Eloquent\Factories\Factory;
 

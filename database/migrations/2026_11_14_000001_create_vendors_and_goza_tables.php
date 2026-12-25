@@ -45,9 +45,9 @@ return new class extends Migration
         });
 
         // 3. 随時改定 ござ市貸出品・当日販売品単価マスター（独立単価マスター）
-        Schema::create('goza_rental_items', function (Blueprint $table) {
+        Schema::create('goza_items', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('bundled_rental_item_id')->nullable()->constrained('goza_rental_items')->nullOnDelete()->comment('基本セット付属貸出品ID（例: タープテント→タープテント用三方幕）');
+            $table->foreignId('bundled_item_id')->nullable()->constrained('goza_items')->nullOnDelete()->comment('基本セット付属貸出品ID（例: タープテント→タープテント用三方幕）');
             $table->string('item_role', 30)->default('other')->index()->comment('ござ市業務役割: tarp_tent/screen/weight/table/chair/other/consumable');
             $table->string('name', 100)->comment('貸出品・当日販売品表示名');
             $table->unsignedInteger('unit_price')->comment('現行: 1単位あたり単価（貸出品は2日分込み）');
@@ -107,18 +107,6 @@ return new class extends Migration
             $table->string('recommender_name', 255)->nullable()->comment('紹介者・推薦店名');
             $table->string('items_summary', 255)->nullable()->comment('販売品目');
             $table->text('item_details')->nullable()->comment('詳細説明');
-            $table->string('food_hygiene_type', 30)->default('none')->comment('衛生区分: none/prepackaged/onsite_cooking');
-            $table->string('food_manager_name', 255)->nullable()->comment('食品取扱責任者');
-            $table->string('food_manager_phone', 50)->nullable()->comment('食品取扱当日連絡先');
-            $table->text('cooking_process_notes')->nullable()->comment('下処理・調理方法');
-            $table->boolean('has_in_store_handwash')->default(false)->comment('自店舗内手洗い対応可');
-            $table->boolean('food_labeling_confirmed')->default(false)->comment('食品表示5項目確認済');
-            $table->boolean('ng_food_checked')->default(false)->comment('NG食品非該当確認済');
-            $table->string('fire_usage_type', 30)->default('none')->comment('火気区分: none/electricity_only/fire');
-            $table->boolean('is_own_storefront')->default(false)->comment('自店舗前出店フラグ');
-            $table->text('heating_equipment_details')->nullable()->comment('加熱機器・熱量・台数・燃料');
-            $table->boolean('needs_three_side_screen')->default(false)->comment('三方幕必要フラグ');
-            $table->boolean('brings_own_screen')->default(false)->comment('三方幕自前持込フラグ');
             $table->boolean('agreed_rules')->default(false)->comment('出店規則19項目同意');
             $table->decimal('total_booth_units', 4, 1)->default(1.0)->comment('合計区画数（0.5刻み）');
             $table->unsignedInteger('booth_fee_subtotal')->default(0)->comment('出店料小計');
@@ -140,6 +128,26 @@ return new class extends Migration
             $table->index(['festival_edition_id', 'status']);
         });
 
+        // 7b. ござ市 申込 衛生・保健所・火気プロファイル（1:1分離）
+        Schema::create('goza_application_hygiene_profiles', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('goza_application_id')->unique()->constrained('goza_applications')->cascadeOnDelete();
+            $table->string('food_hygiene_type', 30)->default('none')->comment('衛生区分: none/prepackaged/onsite_cooking');
+            $table->string('food_manager_name', 255)->nullable()->comment('食品取扱責任者');
+            $table->string('food_manager_phone', 50)->nullable()->comment('食品取扱当日連絡先');
+            $table->text('cooking_process_notes')->nullable()->comment('下処理・調理方法');
+            $table->boolean('has_in_store_handwash')->default(false)->comment('自店舗内手洗い対応可');
+            $table->boolean('food_labeling_confirmed')->default(false)->comment('食品表示5項目確認済');
+            $table->boolean('ng_food_checked')->default(false)->comment('NG食品非該当確認済');
+            $table->string('fire_usage_type', 30)->default('none')->comment('火気区分: none/electricity_only/fire');
+            $table->boolean('is_own_storefront')->default(false)->comment('自店舗前出店フラグ');
+            $table->text('heating_equipment_details')->nullable()->comment('加熱機器・熱量・台数・燃料');
+            $table->boolean('needs_three_side_screen')->default(false)->comment('三方幕必要フラグ');
+            $table->boolean('brings_own_screen')->default(false)->comment('三方幕自前持込フラグ');
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
+        });
+
         // 8. ござ市 申込明細行（複数区分混在対応・単価スナップショット）
         Schema::create('goza_application_lines', function (Blueprint $table) {
             $table->id();
@@ -156,7 +164,7 @@ return new class extends Migration
         Schema::create('goza_application_equipments', function (Blueprint $table) {
             $table->id();
             $table->foreignId('goza_application_id')->constrained('goza_applications')->cascadeOnDelete();
-            $table->foreignId('goza_rental_item_id')->constrained('goza_rental_items')->restrictOnDelete();
+            $table->foreignId('goza_item_id')->constrained('goza_items')->restrictOnDelete();
             $table->unsignedSmallInteger('requested_qty')->default(0)->comment('希望数量');
             $table->unsignedSmallInteger('bundled_qty')->default(0)->comment('親品目セット包含無料数量スナップショット');
             $table->unsignedInteger('unit_price')->default(0)->comment('申込時単価（2日分込みスナップショット）');
@@ -166,7 +174,7 @@ return new class extends Migration
             $table->dateTime('created_at')->nullable();
             $table->dateTime('updated_at')->nullable();
 
-            $table->unique(['goza_application_id', 'goza_rental_item_id'], 'goza_app_equip_unique');
+            $table->unique(['goza_application_id', 'goza_item_id'], 'goza_app_equip_unique');
         });
 
         // 9. ござ市 当日受付・集金（開催回次単位・1申込1レコード・事後転記）
@@ -189,7 +197,7 @@ return new class extends Migration
             $table->foreignId('festival_edition_id')->constrained('festival_editions')->cascadeOnDelete();
             $table->unsignedTinyInteger('sale_day')->default(1)->comment('販売日区分: 1=1日目, 2=2日目');
             $table->foreignId('goza_application_id')->nullable()->constrained('goza_applications')->nullOnDelete()->comment('購入出店者申込ID（NULL可: 店舗未指定・日計まとめ）');
-            $table->foreignId('goza_rental_item_id')->constrained('goza_rental_items')->restrictOnDelete()->comment('当日販売品マスターID');
+            $table->foreignId('goza_item_id')->constrained('goza_items')->restrictOnDelete()->comment('当日販売品マスターID');
             $table->unsignedSmallInteger('quantity')->comment('販売数量');
             $table->unsignedInteger('unit_price')->comment('販売時単価スナップショット');
             $table->unsignedInteger('subtotal_amount')->comment('小計金額');
@@ -199,7 +207,7 @@ return new class extends Migration
 
             $table->index(['festival_edition_id', 'sale_day'], 'goza_day_item_sales_ed_day_idx');
             $table->index(['festival_edition_id', 'goza_application_id'], 'goza_day_item_sales_ed_app_idx');
-            $table->index('goza_rental_item_id');
+            $table->index('goza_item_id');
         });
 
         // 11. ござ市 開催中ルール違反・インシデント記録（開催回次単位）
@@ -231,10 +239,11 @@ return new class extends Migration
         Schema::dropIfExists('goza_day_checkins');
         Schema::dropIfExists('goza_application_equipments');
         Schema::dropIfExists('goza_application_lines');
+        Schema::dropIfExists('goza_application_hygiene_profiles');
         Schema::dropIfExists('goza_applications');
         Schema::dropIfExists('vendor_relations');
         Schema::dropIfExists('vendor_evaluations');
-        Schema::dropIfExists('goza_rental_items');
+        Schema::dropIfExists('goza_items');
         Schema::dropIfExists('goza_fee_masters');
         Schema::dropIfExists('vendors');
     }

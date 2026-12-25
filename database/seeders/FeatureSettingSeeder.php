@@ -2,8 +2,8 @@
 
 namespace Database\Seeders;
 
+use App\Models\FeatureSetting;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
 
 class FeatureSettingSeeder extends Seeder
 {
@@ -12,8 +12,8 @@ class FeatureSettingSeeder extends Seeder
      */
     public function run(): void
     {
-        DB::table('feature_settings')->updateOrInsert(
-            ['feature_key' => 'staff_self_registration'],
+        FeatureSetting::updateOrCreate(
+            ['feature_key' => FeatureSetting::FEATURE_STAFF_SELF_REGISTRATION],
             [
                 'name' => 'スタッフセルフ登録',
                 'description' => 'ボランティア・現場スタッフによるWebセルフ登録受付機能',
@@ -21,8 +21,6 @@ class FeatureSettingSeeder extends Seeder
                 'opened_at' => null,
                 'closed_at' => null,
                 'notice_message' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
             ]
         );
     }

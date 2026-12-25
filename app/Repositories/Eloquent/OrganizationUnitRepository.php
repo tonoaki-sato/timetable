@@ -6,12 +6,14 @@ use App\Models\OrganizationUnit;
 use App\Repositories\Contracts\OrganizationUnitRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Override;
 
 class OrganizationUnitRepository implements OrganizationUnitRepositoryInterface
 {
     /**
      * IDによる組織ユニットの取得
      */
+    #[Override]
     public function findById(int $id): ?OrganizationUnit
     {
         return OrganizationUnit::find($id);
@@ -22,6 +24,7 @@ class OrganizationUnitRepository implements OrganizationUnitRepositoryInterface
      *
      * @return Collection<int, OrganizationUnit>
      */
+    #[Override]
     public function getTreeWithStaff(): Collection
     {
         $allUnits = OrganizationUnit::with(['staff', 'parent'])
@@ -48,6 +51,7 @@ class OrganizationUnitRepository implements OrganizationUnitRepositoryInterface
      *
      * @param  array<string, mixed>  $attributes
      */
+    #[Override]
     public function create(array $attributes): OrganizationUnit
     {
         if (! isset($attributes['display_order'])) {
@@ -63,6 +67,7 @@ class OrganizationUnitRepository implements OrganizationUnitRepositoryInterface
      *
      * @param  array<string, mixed>  $attributes
      */
+    #[Override]
     public function update(OrganizationUnit $organizationUnit, array $attributes): bool
     {
         return $organizationUnit->update($attributes);
@@ -71,6 +76,7 @@ class OrganizationUnitRepository implements OrganizationUnitRepositoryInterface
     /**
      * 組織ユニットの削除
      */
+    #[Override]
     public function delete(OrganizationUnit $organizationUnit): bool
     {
         return (bool) $organizationUnit->delete();
@@ -81,6 +87,7 @@ class OrganizationUnitRepository implements OrganizationUnitRepositoryInterface
      *
      * @param  array<int, int>  $orderedIds
      */
+    #[Override]
     public function updateDisplayOrders(array $orderedIds): void
     {
         $cleanIds = array_values(array_unique(array_map('intval', $orderedIds)));
@@ -108,6 +115,7 @@ class OrganizationUnitRepository implements OrganizationUnitRepositoryInterface
      *
      * @param  array<int, int|array{staff_id: int, role?: ?string, display_order?: int}>  $staffAssignments
      */
+    #[Override]
     public function syncStaff(OrganizationUnit $organizationUnit, array $staffAssignments): void
     {
         $syncData = [];

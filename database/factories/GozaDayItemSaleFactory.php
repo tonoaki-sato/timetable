@@ -2,10 +2,10 @@
 
 namespace Database\Factories;
 
-use App\Enums\Goza\GozaRentalItemRole;
+use App\Enums\Goza\GozaItemRole;
 use App\Models\FestivalEdition;
 use App\Models\GozaDayItemSale;
-use App\Models\GozaRentalItem;
+use App\Models\GozaItem;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -27,8 +27,8 @@ class GozaDayItemSaleFactory extends Factory
             'festival_edition_id' => FestivalEdition::factory(),
             'sale_day' => 1,
             'goza_application_id' => null,
-            'goza_rental_item_id' => GozaRentalItem::factory()->state([
-                'item_role' => GozaRentalItemRole::Consumable->value,
+            'goza_item_id' => GozaItem::factory()->state([
+                'item_role' => GozaItemRole::Consumable->value,
                 'name' => '追加ゴミ袋（45L）',
                 'unit_price' => $unitPrice,
                 'unit_pack_size' => 1,

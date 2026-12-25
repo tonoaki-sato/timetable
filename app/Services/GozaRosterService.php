@@ -8,7 +8,7 @@ use App\DTOs\Goza\GozaRosterSummaryDTO;
 use App\Enums\Goza\GozaMemberType;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
-use App\Models\GozaRentalItem;
+use App\Models\GozaItem;
 use App\Repositories\Contracts\BoothFacilityMasterRepositoryInterface;
 use App\Repositories\Contracts\FestivalEditionRepositoryInterface;
 use App\Repositories\Contracts\GozaApplicationRepositoryInterface;
@@ -30,7 +30,7 @@ class GozaRosterService
      * @return array{
      *   rows: list<GozaRosterRowDTO>,
      *   summary: GozaRosterSummaryDTO,
-     *   rentalItems: Collection<int, GozaRentalItem>,
+     *   rentalItems: Collection<int, GozaItem>,
      *   filter: GozaRosterFilterDTO,
      *   editions: Collection<int, FestivalEdition>,
      *   activeEdition: ?FestivalEdition,
@@ -74,14 +74,14 @@ class GozaRosterService
         foreach ($applications as $app) {
             foreach ($app->equipments as $eq) {
                 if ((int) $eq->requested_qty > 0) {
-                    $usedRentalItemIds[(int) $eq->goza_rental_item_id] = true;
+                    $usedRentalItemIds[(int) $eq->goza_item_id] = true;
                 }
             }
         }
 
-        /** @var Collection<int, GozaRentalItem> $rentalItems */
+        /** @var Collection<int, GozaItem> $rentalItems */
         $rentalItems = $allRentalItems
-            ->filter(static fn (GozaRentalItem $item): bool => ! $item->isConsumable() && ($item->is_active || isset($usedRentalItemIds[$item->id])))
+            ->filter(static fn (GozaItem $item): bool => ! $item->isConsumable() && ($item->is_active || isset($usedRentalItemIds[$item->id])))
             ->values();
 
         $rentalItemsById = $allRentalItems->keyBy('id');
@@ -121,7 +121,7 @@ class GozaRosterService
 
             $equipmentQuantities = [];
             foreach ($app->equipments as $eq) {
-                $itemId = (int) $eq->goza_rental_item_id;
+                $itemId = (int) $eq->goza_item_id;
                 $requestedQty = (int) $eq->requested_qty;
                 $bundledQty = (int) $eq->bundled_qty;
 

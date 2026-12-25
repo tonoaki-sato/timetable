@@ -1,3 +1,4 @@
+import { createCalloutApi } from '../../shared/callout-api.js';
 import { requestJsonResult } from '../../../utils/api.js';
 import { confirmDialog } from '../../../utils/ui.js';
 import { itemKey, setSaveStatus, showToast } from './context.js';
@@ -197,123 +198,85 @@ export function createPlacementApi(ctx, deps) {
         }
     }
 
-    async function apiCreateCallout(payload, recordHistory = true) {
-        if (!calloutsStoreUrl) return null;
-        setSaveStatus(ctx, 'saving');
-        try {
-            const { ok, data, message } = await requestJsonResult(calloutsStoreUrl, {
-                method: 'POST',
-                body: payload,
-            });
-            if (!ok) throw new Error(message || '吹き出し・メモの作成に失敗しました');
-            if (data.success && data.callout) {
-                ctx.state.callouts.push(data.callout);
-                deps.renderer.renderCalloutNode(data.callout);
-                deps.inspector.setSingleSelection('callout', data.callout.id);
-                deps.inspector.syncSidebarCallouts?.();
-                if (recordHistory) {
-                    deps.history.pushHistory({ type: 'create_callout', created: { ...data.callout } });
-                }
-                setSaveStatus(ctx, 'saved');
-                return data.callout;
+    const calloutSnapshot = (c) => ({
+        target_placement_id: c.target_placement_id ?? null,
+        show_leader: c.show_leader !== false,
+        anchor_x: c.anchor_x,
+        anchor_y: c.anchor_y,
+        box_x: c.box_x,
+        box_y: c.box_y,
+        box_width: c.box_width,
+        box_height: c.box_height,
+        title: c.title,
+        body: c.body,
+        color_theme: c.color_theme,
+        font_size: c.font_size,
+    });
+
+    const calloutApi = createCalloutApi({
+        getStoreUrl: () => calloutsStoreUrl,
+        getBaseUrl: () => calloutsBaseUrl,
+        request: async (url, method, body) => {
+            setSaveStatus(ctx, 'saving');
+            const { ok, data, message } = await requestJsonResult(url, { method, body });
+            if (!ok) {
+                throw new Error(message || '吹き出しの操作に失敗しました');
             }
-        } catch (err) {
+            return data;
+        },
+        getCallouts: () => ctx.state.callouts,
+        setCallouts: (items) => {
+            ctx.state.callouts = items;
+        },
+        snapshot: calloutSnapshot,
+        clearLeaderTargets: (callout) => {
+            callout.target_placement_id = null;
+        },
+        onCreated: (callout, _data, recordHistory) => {
+            deps.renderer.renderCalloutNode(callout);
+            deps.inspector.setSingleSelection('callout', callout.id);
+            deps.inspector.syncSidebarCallouts?.();
+            if (recordHistory) {
+                deps.history.pushHistory({ type: 'create_callout', created: { ...callout } });
+            }
+            setSaveStatus(ctx, 'saved');
+        },
+        onCreateError: (err) => {
             console.error(err);
             setSaveStatus(ctx, 'error');
             showToast(ctx, err.message || '吹き出し・メモの作成に失敗しました');
-        }
-        return null;
-    }
-
-    async function applyCalloutUpdate(callout, patch, recordHistory = true, beforeOverride = null) {
-        const before = beforeOverride || {
-            target_placement_id: callout.target_placement_id ?? null,
-            show_leader: callout.show_leader !== false,
-            anchor_x: callout.anchor_x,
-            anchor_y: callout.anchor_y,
-            box_x: callout.box_x,
-            box_y: callout.box_y,
-            box_width: callout.box_width,
-            box_height: callout.box_height,
-            title: callout.title,
-            body: callout.body,
-            color_theme: callout.color_theme,
-            font_size: callout.font_size,
-        };
-
-        Object.assign(callout, patch);
-        if (patch.show_leader === false) {
-            callout.target_placement_id = null;
-        }
-        deps.renderer.renderCalloutNode(callout);
-        deps.inspector.updateInspector();
-        deps.inspector.syncSidebarCallouts?.();
-
-        setSaveStatus(ctx, 'saving');
-        try {
-            const { ok, data, message } = await requestJsonResult(`${calloutsBaseUrl}/${callout.id}`, {
-                method: 'PUT',
-                body: patch,
-            });
-            if (!ok) throw new Error(message || '吹き出しの更新に失敗しました');
-            if (data.callout) {
-                Object.assign(callout, data.callout);
-            }
+        },
+        onBeforeUpdate: (callout) => {
+            deps.renderer.renderCalloutNode(callout);
+            deps.inspector.updateInspector();
+            deps.inspector.syncSidebarCallouts?.();
+        },
+        onUpdated: (callout, _data, before, _patch, recordHistory) => {
             if (recordHistory) {
                 deps.history.pushHistory({
                     type: 'update_callout',
                     id: callout.id,
                     before,
-                    after: {
-                        target_placement_id: callout.target_placement_id ?? null,
-                        show_leader: callout.show_leader !== false,
-                        anchor_x: callout.anchor_x,
-                        anchor_y: callout.anchor_y,
-                        box_x: callout.box_x,
-                        box_y: callout.box_y,
-                        box_width: callout.box_width,
-                        box_height: callout.box_height,
-                        title: callout.title,
-                        body: callout.body,
-                        color_theme: callout.color_theme,
-                        font_size: callout.font_size,
-                    },
+                    after: calloutSnapshot(callout),
                 });
             }
             deps.renderer.renderCalloutNode(callout);
             deps.inspector.updateInspector();
             deps.inspector.syncSidebarCallouts?.();
             setSaveStatus(ctx, 'saved');
-            return callout;
-        } catch (err) {
+        },
+        onUpdateError: (callout, _before, err) => {
             console.error(err);
-            Object.assign(callout, before);
             deps.renderer.renderCalloutNode(callout);
             deps.inspector.updateInspector();
             deps.inspector.syncSidebarCallouts?.();
             setSaveStatus(ctx, 'error');
             showToast(ctx, err.message || '吹き出しの更新に失敗しました');
-            return null;
-        }
-    }
-
-    async function apiDeleteCallout(id, recordHistory = true, refreshUi = true) {
-        const target = ctx.state.callouts.find((c) => c.id === id);
-        if (!target) return;
-        const snapshot = { ...target };
-
-        setSaveStatus(ctx, 'saving');
-        try {
-            const { ok, message } = await requestJsonResult(`${calloutsBaseUrl}/${id}`, {
-                method: 'DELETE',
-            });
-            if (!ok) throw new Error(message || '吹き出しの削除に失敗しました');
-
-            ctx.state.callouts = ctx.state.callouts.filter((c) => c.id !== id);
+        },
+        onDeleted: (id, snapshot, _data, recordHistory, refreshUi) => {
             ctx.state.selectedItems.delete(itemKey('callout', id));
             const node = findCalloutNodeElement(ctx, id);
             if (node) node.remove();
-
             if (refreshUi) {
                 deps.inspector.updateInspector();
                 deps.inspector.syncSidebarCallouts?.();
@@ -323,11 +286,16 @@ export function createPlacementApi(ctx, deps) {
                 showToast(ctx, `「${snapshot.title || '吹き出し・メモ'}」を削除しました`, deps.history.performUndo);
             }
             setSaveStatus(ctx, 'saved');
-        } catch (err) {
+        },
+        onDeleteError: (err) => {
             console.error(err);
             setSaveStatus(ctx, 'error');
-        }
-    }
+        },
+    });
+
+    const apiCreateCallout = calloutApi.createCallout;
+    const applyCalloutUpdate = calloutApi.updateCallout;
+    const apiDeleteCallout = calloutApi.deleteCallout;
 
     async function deleteSelectedItems() {
         const items = [...ctx.state.selectedItems.values()];

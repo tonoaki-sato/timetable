@@ -17,20 +17,6 @@ interface EditionSectionRepositoryInterface
     public function getForEdition(FestivalEdition $edition): Collection;
 
     /**
-     * 指定開催回次の担当班体制一覧を詳細リレーション付きで取得
-     *
-     * @return Collection<int, EditionSection>
-     */
-    public function getForEditionWithDetails(FestivalEdition $edition): Collection;
-
-    /**
-     * 指定開催回次の印刷用担当班体制一覧を取得
-     *
-     * @return Collection<int, EditionSection>
-     */
-    public function getForEditionPrint(FestivalEdition $edition): Collection;
-
-    /**
      * 開催回次内の指定IDの編成を取得
      */
     public function findForEditionById(FestivalEdition $edition, int $editionSectionId): ?EditionSection;

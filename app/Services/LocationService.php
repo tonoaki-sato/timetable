@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\DTOs\LocationListItemData;
+use App\DTOs\LocationListItemDTO;
 use App\Models\Location;
 use App\Models\LocationSchedule;
 use App\Models\LocationType;
@@ -26,7 +26,7 @@ class LocationService
      *
      * @return array{
      *     timetable: ?Timetable,
-     *     locationsWithStatus: \Illuminate\Support\Collection<int, LocationListItemData>,
+     *     locationsWithStatus: \Illuminate\Support\Collection<int, LocationListItemDTO>,
      *     now: Carbon
      * }
      */
@@ -42,7 +42,7 @@ class LocationService
 
         $locations = $this->locationRepository->getAllOrdered();
 
-        $locationsWithStatus = $locations->map(function (Location $location) use ($now, $targetDate): LocationListItemData {
+        $locationsWithStatus = $locations->map(function (Location $location) use ($now, $targetDate): LocationListItemDTO {
             $evaluation = $this->availabilityService->evaluateLocationStatus($location, $now);
             $dailyStatus = $this->availabilityService->evaluateDailyAvailability($location, $targetDate);
             $targetSchedules = $location->schedules->filter(function (LocationSchedule $s) use ($targetDate): bool {
@@ -60,7 +60,7 @@ class LocationService
                 ->sortByDesc('start_at')
                 ->values();
 
-            return new LocationListItemData(
+            return new LocationListItemDTO(
                 location: $location,
                 currentEvaluation: $evaluation,
                 dailyStatus: $dailyStatus,

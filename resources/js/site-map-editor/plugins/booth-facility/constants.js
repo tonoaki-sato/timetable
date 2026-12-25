@@ -22,5 +22,4 @@ export function resolvePlacementColor(colorTheme) {
     return COLOR_MAP.black;
 }
 
-// 通り沿い歩道4レールX座標 (A3 1/400 pt)
-export const STREET_RAILS_X = [309.72, 353.94, 681.36, 725.58];
+export { STREET_RAILS_X } from '../../shared/svg-dom.js';

@@ -29,6 +29,14 @@ class StaffService
     }
 
     /**
+     * スタッフ総数を取得
+     */
+    public function getTotalCount(): int
+    {
+        return $this->staffRepository->getTotalCount();
+    }
+
+    /**
      * QRコードモーダル表示・再発行用のデータを構築して取得
      */
     public function getQrModalData(Staff $staff): StaffQrDataDTO

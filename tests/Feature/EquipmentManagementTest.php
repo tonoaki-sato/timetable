@@ -10,7 +10,7 @@ use App\Models\BoothFacilityMasterEquipment;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\FestivalEditionEquipment;
-use App\Models\GozaRentalItem;
+use App\Models\GozaItem;
 use App\Models\Location;
 use App\Models\LocationType;
 use App\Models\Staff;
@@ -38,7 +38,7 @@ class EquipmentManagementTest extends TestCase
         ]);
 
         $this->storageType = LocationType::create([
-            'name' => 'storage',
+            'code' => 'storage',
             'label' => '倉庫・保管庫',
             'color' => 'indigo',
             'display_order' => 1,
@@ -693,7 +693,7 @@ class EquipmentManagementTest extends TestCase
         $this->assertCount(2, $histories);
         $this->assertSame(9500, $histories[0]['unit_price']);
         $this->assertSame(1500, $histories[0]['diff']);
-        $this->assertSame('人件費・燃料費高騰による改定', $histories[0]['note']);
+        $this->assertSame('人件費・燃料費高騰による改定', $histories[0]['notes']);
         $this->assertSame(8000, $histories[1]['unit_price']);
 
         // 3. 単価やメモを変更せず名称のみ更新した場合は重複履歴が作られないこと
@@ -732,7 +732,7 @@ class EquipmentManagementTest extends TestCase
     /**
      * システム固定コード・現場配置使用中・ござ市貸出紐付き・年次管理参照中の資機材は削除が拒否されること
      */
-    public function test_delete_equipment_blocks_system_codes_layout_items_goza_rental_items_and_edition_records(): void
+    public function test_delete_equipment_blocks_system_codes_layout_items_goza_items_and_edition_records(): void
     {
         $this->actingAs($this->operator);
 
@@ -766,8 +766,8 @@ class EquipmentManagementTest extends TestCase
             ->assertSessionHasErrors('equipment');
         $this->assertDatabaseHas('equipments', ['id' => $layoutEq->id]);
 
-        // 3. ござ市貸出品マスタ（goza_rental_items）とは分離されているため、存在しても削除がブロックされないこと
-        GozaRentalItem::factory()->create();
+        // 3. ござ市貸出品マスタ（goza_items）とは分離されているため、存在しても削除がブロックされないこと
+        GozaItem::factory()->create();
         $independentEq = Equipment::factory()->committee()->create([
             'name' => '独立削除可能資材',
         ]);

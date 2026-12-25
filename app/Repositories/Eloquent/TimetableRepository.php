@@ -2,6 +2,7 @@
 
 namespace App\Repositories\Eloquent;
 
+use App\Enums\TimetableStatus;
 use App\Models\Timetable;
 use App\Repositories\Contracts\TimetableRepositoryInterface;
 use App\Support\NavigationCache;
@@ -72,7 +73,7 @@ class TimetableRepository implements TimetableRepositoryInterface
         $startDateTime = Carbon::parse($targetDateStr.' '.$timetable->start_time);
         $endDateTime = Carbon::parse($targetDateStr.' '.$timetable->end_time);
 
-        if ($timetable->status === 'active' || ($now->gte($startDateTime) && $now->lte($endDateTime))) {
+        if ($timetable->status === TimetableStatus::Active->value || ($now->gte($startDateTime) && $now->lte($endDateTime))) {
             return 0;
         }
 
@@ -90,12 +91,6 @@ class TimetableRepository implements TimetableRepositoryInterface
     }
 
     #[Override]
-    public function getForNavigation(): Collection
-    {
-        return $this->getSelectableTimetables();
-    }
-
-    #[Override]
     public function getFiltered(?string $status = null): Collection
     {
         $query = Timetable::query()
@@ -110,7 +105,7 @@ class TimetableRepository implements TimetableRepositoryInterface
     }
 
     #[Override]
-    public function findForDatePrioritizingActive(string $dateStr): ?Timetable
+    public function findEarliestForDate(string $dateStr): ?Timetable
     {
         $nextDayStr = Carbon::parse($dateStr)->addDay()->format('Y-m-d');
 
@@ -142,6 +137,46 @@ class TimetableRepository implements TimetableRepositoryInterface
     }
 
     #[Override]
+    public function getUpcomingForEditionsOrDates(string $fromDate, array $editionIds, array $targetDates): Collection
+    {
+        return Timetable::query()
+            ->whereDate('target_date', '>=', $fromDate)
+            ->where(function ($query) use ($editionIds, $targetDates): void {
+                if ($editionIds !== []) {
+                    $query->orWhereIn('festival_edition_id', $editionIds);
+                }
+                if ($targetDates !== []) {
+                    $query->orWhereIn('target_date', $targetDates);
+                }
+                if ($editionIds === [] && $targetDates === []) {
+                    $query->whereRaw('1 = 0');
+                }
+            })
+            ->orderBy('target_date')
+            ->orderBy('id')
+            ->get();
+    }
+
+    #[Override]
+    public function getEditionDayNumber(Timetable $timetable): ?int
+    {
+        if ($timetable->festival_edition_id === null) {
+            return null;
+        }
+
+        $orderedIds = Timetable::query()
+            ->where('festival_edition_id', $timetable->festival_edition_id)
+            ->orderBy('target_date')
+            ->orderBy('id')
+            ->pluck('id')
+            ->all();
+
+        $index = array_search((int) $timetable->id, array_map('intval', $orderedIds), true);
+
+        return $index === false ? null : ($index + 1);
+    }
+
+    #[Override]
     public function delete(Timetable $timetable): bool
     {
         return DB::transaction(function () use ($timetable): bool {
@@ -153,11 +188,5 @@ class TimetableRepository implements TimetableRepositoryInterface
 
             return $deleted;
         });
-    }
-
-    #[Override]
-    public function findForClone(int $id): ?Timetable
-    {
-        return Timetable::find($id);
     }
 }

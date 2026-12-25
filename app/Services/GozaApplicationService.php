@@ -2,16 +2,16 @@
 
 namespace App\Services;
 
-use App\DTOs\GozaApplicationFilterDTO;
+use App\DTOs\Goza\GozaApplicationFilterDTO;
 use App\Enums\Goza\GozaApplicationSource;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaBoothCategory;
+use App\Enums\Goza\GozaItemRole;
 use App\Enums\Goza\GozaMemberType;
 use App\Enums\Goza\GozaNotificationStatus;
-use App\Enums\Goza\GozaRentalItemRole;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
-use App\Models\GozaRentalItem;
+use App\Models\GozaItem;
 use App\Repositories\Contracts\FestivalEditionRepositoryInterface;
 use App\Repositories\Contracts\GozaApplicationRepositoryInterface;
 use App\Repositories\Contracts\GozaMasterRepositoryInterface;
@@ -61,7 +61,7 @@ class GozaApplicationService
             'editions' => $editions,
             'vendors' => $this->vendorRepository->getAllForSelect(),
             'rentalItems' => $this->gozaMasterRepository->getAllRentalItems()
-                ->filter(static fn (GozaRentalItem $item): bool => $item->is_active && ! $item->isConsumable())
+                ->filter(static fn (GozaItem $item): bool => $item->is_active && ! $item->isConsumable())
                 ->values(),
             'feeMasters' => $this->gozaMasterRepository->getAllFeeMasters(),
             'canViewSensitive' => $includeSensitive,
@@ -76,10 +76,10 @@ class GozaApplicationService
     public function getImportViewData(): array
     {
         $rentalItems = $this->gozaMasterRepository->getAllRentalItems()
-            ->filter(static fn (GozaRentalItem $item): bool => $item->is_active && ! $item->isConsumable())
+            ->filter(static fn (GozaItem $item): bool => $item->is_active && ! $item->isConsumable())
             ->values();
         $weightRentalItems = $rentalItems
-            ->filter(static fn (GozaRentalItem $item): bool => $item->item_role_enum === GozaRentalItemRole::Weight)
+            ->filter(static fn (GozaItem $item): bool => $item->item_role_enum === GozaItemRole::Weight)
             ->values();
 
         return [
@@ -142,18 +142,6 @@ class GozaApplicationService
                 'recommender_name' => $data['recommender_name'] ?? null,
                 'items_summary' => $data['items_summary'] ?? null,
                 'item_details' => $data['item_details'] ?? null,
-                'food_hygiene_type' => $data['food_hygiene_type'],
-                'food_manager_name' => $data['food_manager_name'] ?? null,
-                'food_manager_phone' => $data['food_manager_phone'] ?? null,
-                'cooking_process_notes' => $data['cooking_process_notes'] ?? null,
-                'has_in_store_handwash' => (bool) ($data['has_in_store_handwash'] ?? false),
-                'food_labeling_confirmed' => (bool) ($data['food_labeling_confirmed'] ?? false),
-                'ng_food_checked' => (bool) ($data['ng_food_checked'] ?? false),
-                'fire_usage_type' => $data['fire_usage_type'],
-                'is_own_storefront' => (bool) ($data['is_own_storefront'] ?? false),
-                'heating_equipment_details' => $data['heating_equipment_details'] ?? null,
-                'needs_three_side_screen' => $needsScreen,
-                'brings_own_screen' => (bool) ($data['brings_own_screen'] ?? false),
                 'agreed_rules' => (bool) ($data['agreed_rules'] ?? false),
                 'total_booth_units' => $calc->totalBoothUnits,
                 'booth_fee_subtotal' => $calc->boothFeeSubtotal,
@@ -168,6 +156,21 @@ class GozaApplicationService
                 'applied_at' => $data['applied_at'] ?? now(),
             ]);
 
+            $application->hygieneProfile()->create([
+                'food_hygiene_type' => $data['food_hygiene_type'],
+                'food_manager_name' => $data['food_manager_name'] ?? null,
+                'food_manager_phone' => $data['food_manager_phone'] ?? null,
+                'cooking_process_notes' => $data['cooking_process_notes'] ?? null,
+                'has_in_store_handwash' => (bool) ($data['has_in_store_handwash'] ?? false),
+                'food_labeling_confirmed' => (bool) ($data['food_labeling_confirmed'] ?? false),
+                'ng_food_checked' => (bool) ($data['ng_food_checked'] ?? false),
+                'fire_usage_type' => $data['fire_usage_type'],
+                'is_own_storefront' => (bool) ($data['is_own_storefront'] ?? false),
+                'heating_equipment_details' => $data['heating_equipment_details'] ?? null,
+                'needs_three_side_screen' => $needsScreen,
+                'brings_own_screen' => (bool) ($data['brings_own_screen'] ?? false),
+            ]);
+
             foreach ($calc->lines as $line) {
                 $application->lines()->create($line);
             }
@@ -179,6 +182,7 @@ class GozaApplicationService
             return $application->fresh([
                 'festivalEdition',
                 'vendor',
+                'hygieneProfile',
                 'lines',
                 'equipments.rentalItem',
             ]);
@@ -223,18 +227,6 @@ class GozaApplicationService
                 'recommender_name' => $data['recommender_name'] ?? null,
                 'items_summary' => $data['items_summary'] ?? null,
                 'item_details' => $data['item_details'] ?? null,
-                'food_hygiene_type' => $data['food_hygiene_type'],
-                'food_manager_name' => $data['food_manager_name'] ?? null,
-                'food_manager_phone' => $data['food_manager_phone'] ?? null,
-                'cooking_process_notes' => $data['cooking_process_notes'] ?? null,
-                'has_in_store_handwash' => (bool) ($data['has_in_store_handwash'] ?? false),
-                'food_labeling_confirmed' => (bool) ($data['food_labeling_confirmed'] ?? false),
-                'ng_food_checked' => (bool) ($data['ng_food_checked'] ?? false),
-                'fire_usage_type' => $data['fire_usage_type'],
-                'is_own_storefront' => (bool) ($data['is_own_storefront'] ?? false),
-                'heating_equipment_details' => $data['heating_equipment_details'] ?? null,
-                'needs_three_side_screen' => $needsScreen,
-                'brings_own_screen' => (bool) ($data['brings_own_screen'] ?? false),
                 'agreed_rules' => (bool) ($data['agreed_rules'] ?? false),
                 'total_booth_units' => $calc->totalBoothUnits,
                 'booth_fee_subtotal' => $calc->boothFeeSubtotal,
@@ -245,6 +237,24 @@ class GozaApplicationService
                 'is_confirmed' => (bool) ($data['is_confirmed'] ?? false),
                 'consultation_memo' => $data['consultation_memo'] ?? null,
             ]);
+
+            $application->hygieneProfile()->updateOrCreate(
+                ['goza_application_id' => $application->id],
+                [
+                    'food_hygiene_type' => $data['food_hygiene_type'],
+                    'food_manager_name' => $data['food_manager_name'] ?? null,
+                    'food_manager_phone' => $data['food_manager_phone'] ?? null,
+                    'cooking_process_notes' => $data['cooking_process_notes'] ?? null,
+                    'has_in_store_handwash' => (bool) ($data['has_in_store_handwash'] ?? false),
+                    'food_labeling_confirmed' => (bool) ($data['food_labeling_confirmed'] ?? false),
+                    'ng_food_checked' => (bool) ($data['ng_food_checked'] ?? false),
+                    'fire_usage_type' => $data['fire_usage_type'],
+                    'is_own_storefront' => (bool) ($data['is_own_storefront'] ?? false),
+                    'heating_equipment_details' => $data['heating_equipment_details'] ?? null,
+                    'needs_three_side_screen' => $needsScreen,
+                    'brings_own_screen' => (bool) ($data['brings_own_screen'] ?? false),
+                ]
+            );
 
             $application->lines()->delete();
             foreach ($calc->lines as $line) {
@@ -260,6 +270,7 @@ class GozaApplicationService
                 'festivalEdition',
                 'vendor.evaluations.festivalEdition',
                 'vendor.relations.relatedVendor',
+                'hygieneProfile',
                 'lines',
                 'equipments.rentalItem',
             ]);

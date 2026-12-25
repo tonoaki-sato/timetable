@@ -50,7 +50,7 @@ class DownloadSectionsPdfAction
      */
     public function buildPrintData(FestivalEdition $edition): SectionListPrintDataDTO
     {
-        $rawSections = $this->editionSectionRepository->getForEditionPrint($edition);
+        $rawSections = $this->editionSectionRepository->getForEdition($edition);
         $sections = EditionSectionService::orderIntoTree($rawSections);
         $sectionIdsInList = $sections->pluck('section_id')->map(static fn ($id): int => (int) $id)->all();
 

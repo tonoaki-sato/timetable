@@ -2,6 +2,7 @@
 
 namespace App\Repositories\Eloquent;
 
+use App\Enums\SectionStaffRole;
 use App\Enums\StaffAttribute;
 use App\Models\Staff;
 use App\Repositories\Contracts\StaffRepositoryInterface;
@@ -144,6 +145,12 @@ class StaffRepository implements StaffRepositoryInterface
     }
 
     #[Override]
+    public function getTotalCount(): int
+    {
+        return Staff::count();
+    }
+
+    #[Override]
     public function getActiveCount(): int
     {
         return Staff::where('is_active', true)->count();
@@ -153,7 +160,7 @@ class StaffRepository implements StaffRepositoryInterface
     public function getActiveLeaderCount(): int
     {
         return Staff::where('is_active', true)
-            ->whereHas('editionSectionAssignments')
+            ->whereHas('editionSectionAssignments', static fn (Builder $query): Builder => $query->where('role', SectionStaffRole::Leader->value))
             ->distinct()
             ->count('id');
     }

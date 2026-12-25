@@ -33,7 +33,7 @@ class StoreSiteMapConeLineRequest extends AbstractSiteMapObjectRequest
             'color' => ['nullable', 'string', Rule::in(ConeColor::values())],
             'bar_style' => ['nullable', 'string', Rule::in(ConeBarStyle::values())],
             'pitch_mode' => ['nullable', 'string', Rule::in(['even_max_2m', 'fixed_2m'])],
-            'start_cone_id' => ['nullable', 'integer', 'exists:cone_map_cones,id'],
+            'start_cone_id' => ['nullable', 'integer', 'exists:site_map_cones,id'],
             'label_prefix' => ['nullable', 'string', 'max:30'],
         ];
     }

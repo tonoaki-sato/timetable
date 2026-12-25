@@ -81,10 +81,10 @@ function initEquipmentLineDetailModal() {
             if (specEl) specEl.textContent = payload.specification || '';
             if (qtyEl) {
                 const unit = payload.unit || '個';
-                qtyEl.textContent = `${Number(payload.total_quantity || 0).toLocaleString('ja-JP')}${unit}`;
+                qtyEl.textContent = `${Number(payload.quantity || 0).toLocaleString('ja-JP')}${unit}`;
             }
             if (priceEl) {
-                priceEl.textContent = `¥${Number(payload.unit_price || 0).toLocaleString('ja-JP')} × ${payload.total_quantity || 0} = ¥${Number(payload.subtotal || 0).toLocaleString('ja-JP')}`;
+                priceEl.textContent = `¥${Number(payload.unit_price || 0).toLocaleString('ja-JP')} × ${payload.quantity || 0} = ¥${Number(payload.subtotal || 0).toLocaleString('ja-JP')}`;
             }
             if (notesEl) notesEl.textContent = payload.notes || '—';
             if (masterPriceEl) {
@@ -112,7 +112,7 @@ function initEquipmentLineDetailModal() {
 
                         const right = document.createElement('span');
                         right.className = 'text-slate-500 truncate max-w-xs';
-                        right.textContent = h.note || h.creator_name || '';
+                        right.textContent = h.notes || h.creator_name || '';
 
                         row.appendChild(left);
                         row.appendChild(right);

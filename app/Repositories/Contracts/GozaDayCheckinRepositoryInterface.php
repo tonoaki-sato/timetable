@@ -6,7 +6,7 @@ use App\Models\BoothFacilityMaster;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
 use App\Models\GozaDayItemSale;
-use App\Models\GozaRentalItem;
+use App\Models\GozaItem;
 use Illuminate\Support\Collection;
 
 interface GozaDayCheckinRepositoryInterface
@@ -19,14 +19,7 @@ interface GozaDayCheckinRepositoryInterface
     public function getApprovedApplicationsForEdition(int $editionId): Collection;
 
     /**
-     * 対象開催回次の全ござ市区分ブースマスターを vendor_id キーで取得（日程フィルタなし）
-     *
-     * @return Collection<int, Collection<int, BoothFacilityMaster>>
-     */
-    public function getBoothMastersByVendorForEdition(int $editionId): Collection;
-
-    /**
-     * 対象開催回次・開催日のござ市区分ブースマスターを vendor_id キーで取得
+     * 対象開催回次・開催日のござ市区分ブースマスターを vendor_id キーで取得（$dayNumber=null で全日程）
      *
      * @return Collection<int, Collection<int, BoothFacilityMaster>>
      */
@@ -35,7 +28,7 @@ interface GozaDayCheckinRepositoryInterface
     /**
      * 有効な当日販売消耗品（consumable）マスター一覧を取得
      *
-     * @return Collection<int, GozaRentalItem>
+     * @return Collection<int, GozaItem>
      */
     public function getActiveConsumableItems(): Collection;
 
@@ -54,16 +47,26 @@ interface GozaDayCheckinRepositoryInterface
     public function upsertCheckinForApplication(int $applicationId, array $attributes): GozaDayCheckin;
 
     /**
-     * 指定開催回次の当日追加販売明細を一括同期（既存行の品目不変時は単価スナップショットを維持）
+     * 指定IDの当日販売消耗品（consumable）マスター一覧を取得
+     *
+     * @param  array<int, int>  $itemIds
+     * @return Collection<int, GozaItem>
+     */
+    public function getConsumableItemsByIds(array $itemIds): Collection;
+
+    /**
+     * 指定開催回次の当日追加販売明細を永続化（検証・単価・小計計算済みの配列を同期）
      *
      * @param  array<int, array{
-     *   id?: int|null,
-     *   sale_day?: int|string|null,
-     *   goza_application_id?: int|null,
-     *   goza_rental_item_id: int,
+     *   id: int|null,
+     *   sale_day: int,
+     *   goza_application_id: int|null,
+     *   goza_item_id: int,
      *   quantity: int,
-     *   notes?: string|null
-     * }>  $salesPayloads
+     *   unit_price: int,
+     *   subtotal_amount: int,
+     *   notes: string|null
+     * }>  $preparedRows
      */
-    public function syncItemSalesForEdition(int $editionId, array $salesPayloads): void;
+    public function replaceItemSalesForEdition(int $editionId, array $preparedRows): void;
 }

@@ -40,7 +40,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
     {
         $timetable = Timetable::factory()->create();
 
-        $this->get(route('timetables.print-matrix', $timetable))
+        $this->get(route('timetables.matrix-pdf', $timetable))
             ->assertRedirect(route('login'));
     }
 
@@ -67,7 +67,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
             'end_at' => '2026-10-11 11:00:00',
         ]);
 
-        $response = $this->get(route('timetables.print-matrix', $timetable));
+        $response = $this->get(route('timetables.matrix-pdf', $timetable));
 
         $response->assertStatus(200);
         $response->assertHeader('Content-Type', 'application/pdf');
@@ -92,7 +92,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         $masterB = Section::factory()->create(['name' => 'カラーコーン', 'display_order' => 20]);
         Section::factory()->create(['name' => '除外班テスト', 'display_order' => 30]);
 
-        $response = $this->get(route('timetables.print-matrix', [
+        $response = $this->get(route('timetables.matrix-pdf', [
             'timetable' => $timetable,
             'section_ids' => "{$masterA->id},{$masterB->id}",
             'show_all_sections' => '1',
@@ -135,7 +135,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
             ],
         ]);
 
-        $response = $this->get(route('timetables.print-matrix', [
+        $response = $this->get(route('timetables.matrix-pdf', [
             'timetable' => $timetable,
             'preview' => 1,
         ]));
@@ -183,7 +183,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
             'content' => "① 名札設置\n② 袋設置",
         ]);
 
-        $response = $this->get(route('timetables.print-matrix', [
+        $response = $this->get(route('timetables.matrix-pdf', [
             'timetable' => $timetable,
             'preview' => 1,
         ]));
@@ -239,7 +239,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
             'end_at' => '2026-10-11 07:30:00',
         ]);
 
-        $response = $this->get(route('timetables.print-matrix', [
+        $response = $this->get(route('timetables.matrix-pdf', [
             'timetable' => $timetable,
             'preview' => 1,
         ]));
@@ -273,7 +273,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
             'end_time' => '09:00:00',
         ]);
 
-        $response = $this->get(route('timetables.print-matrix', [
+        $response = $this->get(route('timetables.matrix-pdf', [
             'timetable' => $timetable,
             'preview' => 1,
         ]));
@@ -304,7 +304,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
             'end_time' => '08:00:00',
         ]);
 
-        $response = $this->get(route('timetables.print-matrix', [
+        $response = $this->get(route('timetables.matrix-pdf', [
             'timetable' => $timetable,
             'preview' => 1,
         ]));
@@ -503,7 +503,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
             'end_at' => '2026-10-17 10:30:00',
         ]);
 
-        $previewResponse = $this->get(route('timetables.print-matrix', [
+        $previewResponse = $this->get(route('timetables.matrix-pdf', [
             'timetable' => $timetable,
             'preview' => 1,
         ]));
@@ -517,7 +517,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         $previewResponse->assertSee('09:30〜10:30');
         $previewResponse->assertSee('cell-task-continue', false);
 
-        $pdfResponse = $this->get(route('timetables.print-matrix', $timetable));
+        $pdfResponse = $this->get(route('timetables.matrix-pdf', $timetable));
         $pdfResponse->assertStatus(200);
         $pdfResponse->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $pdfResponse->getContent());
@@ -571,7 +571,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         ]);
 
         // 1. groupedプレビュー
-        $groupedPreview = $this->get(route('timetables.print-matrix', [
+        $groupedPreview = $this->get(route('timetables.matrix-pdf', [
             'timetable' => $timetable,
             'time_slot_mode' => 'grouped',
             'preview' => 1,
@@ -583,7 +583,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         $groupedPreview->assertSee('(3名以上)');
 
         // 2. expandedプレビュー
-        $expandedPreview = $this->get(route('timetables.print-matrix', [
+        $expandedPreview = $this->get(route('timetables.matrix-pdf', [
             'timetable' => $timetable,
             'time_slot_mode' => 'expanded',
             'preview' => 1,
@@ -609,7 +609,7 @@ class TimetableMatrixPdfDownloadTest extends TestCase
         $this->assertGreaterThan(0, (float) $dompdf->getCss()->get_page_styles()['base']->margin_top);
 
         // 4. PDFダウンロード成功
-        $pdfRes = $this->get(route('timetables.print-matrix', [
+        $pdfRes = $this->get(route('timetables.matrix-pdf', [
             'timetable' => $timetable,
             'time_slot_mode' => 'grouped',
         ]));

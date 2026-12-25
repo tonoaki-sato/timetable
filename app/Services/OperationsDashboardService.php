@@ -7,24 +7,24 @@ use App\Models\EditionSection;
 use App\Models\GozaIncident;
 use App\Models\Task;
 use App\Models\Timetable;
+use App\Repositories\Contracts\GozaIncidentRepositoryInterface;
 use App\Repositories\Contracts\SectionDispatchRepositoryInterface;
 use App\Repositories\Contracts\SectionRequestRepositoryInterface;
 use App\Repositories\Contracts\TaskRepositoryInterface;
+use App\Repositories\Contracts\TimetableRepositoryInterface;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 
 class OperationsDashboardService
 {
-    protected SectionDispatchRepositoryInterface $dispatchRepository;
-
     public function __construct(
         protected TaskRepositoryInterface $taskRepository,
         protected SectionRequestRepositoryInterface $sectionRequestRepository,
         protected GozaCheckinService $gozaCheckinService,
-        ?SectionDispatchRepositoryInterface $dispatchRepository = null,
-    ) {
-        $this->dispatchRepository = $dispatchRepository ?? app(SectionDispatchRepositoryInterface::class);
-    }
+        protected SectionDispatchRepositoryInterface $dispatchRepository,
+        protected TimetableRepositoryInterface $timetableRepository,
+        protected GozaIncidentRepositoryInterface $incidentRepository,
+    ) {}
 
     /**
      * 当日モード（司令塔コックピット）表示用のリアルタイム集約データを取得
@@ -147,21 +147,15 @@ class OperationsDashboardService
 
         $edition = $timetable->festivalEdition;
         if ($edition !== null) {
-            $dayNumber = $timetable->resolveEditionDayNumber() === 2 ? 2 : 1;
+            $dayNumber = $this->timetableRepository->getEditionDayNumber($timetable) === 2 ? 2 : 1;
             $gozaReceptionData = $this->gozaCheckinService->getReceptionData($edition);
             $gozaReceptionSummary = $gozaReceptionData['summary']->forDay($dayNumber);
 
-            $recentGozaIncidents = GozaIncident::query()
-                ->with(['application.vendor', 'reporter'])
-                ->where('festival_edition_id', $edition->id)
-                ->where(static function ($q) use ($dayNumber): void {
-                    $q->where('incident_day', $dayNumber)
-                        ->orWhereNull('incident_day');
-                })
-                ->orderByDesc('occurred_at')
-                ->orderByDesc('id')
-                ->limit(5)
-                ->get();
+            $recentGozaIncidents = $this->incidentRepository
+                ->getForEdition((int) $edition->id)
+                ->filter(static fn (GozaIncident $i): bool => $i->incident_day === $dayNumber || $i->incident_day === null)
+                ->take(5)
+                ->values();
         }
 
         return new OperationsDashboardDTO(

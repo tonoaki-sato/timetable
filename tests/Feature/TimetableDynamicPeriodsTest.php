@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\FestivalEdition;
 use App\Models\Timetable;
 use App\Models\User;
 use App\Services\TrafficRegulationService;
@@ -93,7 +94,9 @@ class TimetableDynamicPeriodsTest extends TestCase
     {
         $this->actingAs($this->admin);
 
+        $edition = FestivalEdition::factory()->create(['year' => 2026]);
         $payload = [
+            'festival_edition_id' => $edition->id,
             'target_date' => '2026-10-20',
             'name' => '新規登録テスト運行日',
             'start_time' => '08:00',
@@ -156,6 +159,7 @@ class TimetableDynamicPeriodsTest extends TestCase
         ]);
 
         $payload = [
+            'festival_edition_id' => $timetable->festival_edition_id,
             'target_date' => '2026-10-21',
             'name' => '更新後運行日',
             'start_time' => '08:00',

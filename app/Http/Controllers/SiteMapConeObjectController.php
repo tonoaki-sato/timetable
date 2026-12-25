@@ -11,12 +11,11 @@ use App\Http\Requests\SiteMap\StoreSiteMapConeRequest;
 use App\Http\Requests\SiteMap\UpdateSiteMapConeBarRequest;
 use App\Http\Requests\SiteMap\UpdateSiteMapConeBarricadeRequest;
 use App\Http\Requests\SiteMap\UpdateSiteMapConeRequest;
-use App\Models\ConeMapBar;
-use App\Models\ConeMapBarricade;
-use App\Models\ConeMapCone;
 use App\Models\SiteMap;
+use App\Models\SiteMapBarricade;
+use App\Models\SiteMapCone;
+use App\Models\SiteMapConeBar;
 use App\Services\SiteMap\SiteMapConeObjectService;
-use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -30,235 +29,179 @@ class SiteMapConeObjectController extends Controller
     {
         $this->authorize('view', $siteMap);
 
-        try {
-            return response()->json([
-                'success' => true,
-                ...$this->coneService->getMapData($siteMap),
-            ]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json([
+            'success' => true,
+            ...$this->coneService->getMapData($siteMap),
+        ]);
     }
 
     public function clear(Request $request, SiteMap $siteMap): JsonResponse
     {
         $this->authorize('update', $siteMap);
 
-        try {
-            $this->coneService->clearAll($siteMap, $request->user()?->id);
+        $this->coneService->clearAll($siteMap, $request->user()?->id);
 
-            return response()->json([
-                'success' => true,
-                'summary' => $this->coneService->getSummaryArray($siteMap),
-            ]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json([
+            'success' => true,
+            'summary' => $this->coneService->getSummaryArray($siteMap),
+        ]);
     }
 
     public function storeCone(StoreSiteMapConeRequest $request, SiteMap $siteMap): JsonResponse
     {
         $this->authorize('update', $siteMap);
 
-        try {
-            $cone = $this->coneService->createCone($siteMap, $request->validated(), $request->user()?->id);
+        $cone = $this->coneService->createCone($siteMap, $request->validated(), $request->user()?->id);
 
-            return response()->json([
-                'success' => true,
-                'cone' => $cone,
-                'summary' => $this->coneService->getSummaryArray($siteMap),
-            ], 201);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json([
+            'success' => true,
+            'cone' => $cone,
+            'summary' => $this->coneService->getSummaryArray($siteMap),
+        ], 201);
     }
 
-    public function updateCone(UpdateSiteMapConeRequest $request, SiteMap $siteMap, ConeMapCone $coneMapCone): JsonResponse
+    public function updateCone(UpdateSiteMapConeRequest $request, SiteMap $siteMap, SiteMapCone $siteMapCone): JsonResponse
     {
         $this->authorize('update', $siteMap);
 
-        try {
-            $cone = $this->coneService->updateCone($siteMap, $coneMapCone, $request->validated(), $request->user()?->id);
+        $cone = $this->coneService->updateCone($siteMap, $siteMapCone, $request->validated(), $request->user()?->id);
 
-            return response()->json([
-                'success' => true,
-                'cone' => $cone,
-                'summary' => $this->coneService->getSummaryArray($siteMap),
-            ]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json([
+            'success' => true,
+            'cone' => $cone,
+            'summary' => $this->coneService->getSummaryArray($siteMap),
+        ]);
     }
 
     public function bulkUpdateCones(BulkUpdateSiteMapConesRequest $request, SiteMap $siteMap): JsonResponse
     {
         $this->authorize('update', $siteMap);
 
-        try {
-            $cones = $this->coneService->bulkUpdateCones($siteMap, $request->validated('items'), $request->user()?->id);
+        $cones = $this->coneService->bulkUpdateCones($siteMap, $request->validated('items'), $request->user()?->id);
 
-            return response()->json([
-                'success' => true,
-                'cones' => $cones->values()->all(),
-                'summary' => $this->coneService->getSummaryArray($siteMap),
-            ]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json([
+            'success' => true,
+            'cones' => $cones->values()->all(),
+            'summary' => $this->coneService->getSummaryArray($siteMap),
+        ]);
     }
 
-    public function destroyCone(Request $request, SiteMap $siteMap, ConeMapCone $coneMapCone): JsonResponse
+    public function destroyCone(Request $request, SiteMap $siteMap, SiteMapCone $siteMapCone): JsonResponse
     {
         $this->authorize('update', $siteMap);
 
-        try {
-            $result = $this->coneService->deleteCone($siteMap, $coneMapCone, $request->user()?->id);
+        $result = $this->coneService->deleteCone($siteMap, $siteMapCone, $request->user()?->id);
 
-            return response()->json([
-                'success' => true,
-                'deleted_bar_ids' => $result['deleted_bar_ids'],
-                'summary' => $this->coneService->getSummaryArray($siteMap),
-            ]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json([
+            'success' => true,
+            'deleted_bar_ids' => $result['deleted_bar_ids'],
+            'summary' => $this->coneService->getSummaryArray($siteMap),
+        ]);
     }
 
     public function storeConeLine(StoreSiteMapConeLineRequest $request, SiteMap $siteMap): JsonResponse
     {
         $this->authorize('update', $siteMap);
 
-        try {
-            $result = $this->coneService->createConeLine($siteMap, $request->validated(), $request->user()?->id);
+        $result = $this->coneService->createConeLine($siteMap, $request->validated(), $request->user()?->id);
 
-            return response()->json([
-                'success' => true,
-                'cones' => $result['cones'],
-                'bars' => $result['bars'],
-                'summary' => $this->coneService->getSummaryArray($siteMap),
-            ], 201);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json([
+            'success' => true,
+            'cones' => $result['cones'],
+            'bars' => $result['bars'],
+            'summary' => $this->coneService->getSummaryArray($siteMap),
+        ], 201);
     }
 
     public function storeBar(StoreSiteMapConeBarRequest $request, SiteMap $siteMap): JsonResponse
     {
         $this->authorize('update', $siteMap);
 
-        try {
-            $bar = $this->coneService->createBar($siteMap, $request->validated(), $request->user()?->id);
+        $bar = $this->coneService->createBar($siteMap, $request->validated(), $request->user()?->id);
 
-            return response()->json([
-                'success' => true,
-                'bar' => $bar,
-                'summary' => $this->coneService->getSummaryArray($siteMap),
-            ], 201);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json([
+            'success' => true,
+            'bar' => $bar,
+            'summary' => $this->coneService->getSummaryArray($siteMap),
+        ], 201);
     }
 
-    public function updateBar(UpdateSiteMapConeBarRequest $request, SiteMap $siteMap, ConeMapBar $coneMapBar): JsonResponse
+    public function updateBar(UpdateSiteMapConeBarRequest $request, SiteMap $siteMap, SiteMapConeBar $siteMapConeBar): JsonResponse
     {
         $this->authorize('update', $siteMap);
 
-        try {
-            $bar = $this->coneService->updateBar($siteMap, $coneMapBar, $request->validated(), $request->user()?->id);
+        $bar = $this->coneService->updateBar($siteMap, $siteMapConeBar, $request->validated(), $request->user()?->id);
 
-            return response()->json([
-                'success' => true,
-                'bar' => $bar,
-                'summary' => $this->coneService->getSummaryArray($siteMap),
-            ]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json([
+            'success' => true,
+            'bar' => $bar,
+            'summary' => $this->coneService->getSummaryArray($siteMap),
+        ]);
     }
 
-    public function destroyBar(Request $request, SiteMap $siteMap, ConeMapBar $coneMapBar): JsonResponse
+    public function destroyBar(Request $request, SiteMap $siteMap, SiteMapConeBar $siteMapConeBar): JsonResponse
     {
         $this->authorize('update', $siteMap);
 
-        try {
-            $this->coneService->deleteBar($siteMap, $coneMapBar, $request->user()?->id);
+        $this->coneService->deleteBar($siteMap, $siteMapConeBar, $request->user()?->id);
 
-            return response()->json([
-                'success' => true,
-                'summary' => $this->coneService->getSummaryArray($siteMap),
-            ]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json([
+            'success' => true,
+            'summary' => $this->coneService->getSummaryArray($siteMap),
+        ]);
     }
 
     public function storeBarricade(StoreSiteMapConeBarricadeRequest $request, SiteMap $siteMap): JsonResponse
     {
         $this->authorize('update', $siteMap);
 
-        try {
-            $barricade = $this->coneService->createBarricade($siteMap, $request->validated(), $request->user()?->id);
+        $barricade = $this->coneService->createBarricade($siteMap, $request->validated(), $request->user()?->id);
 
-            return response()->json([
-                'success' => true,
-                'barricade' => $barricade,
-                'summary' => $this->coneService->getSummaryArray($siteMap),
-            ], 201);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json([
+            'success' => true,
+            'barricade' => $barricade,
+            'summary' => $this->coneService->getSummaryArray($siteMap),
+        ], 201);
     }
 
     public function updateBarricade(
         UpdateSiteMapConeBarricadeRequest $request,
         SiteMap $siteMap,
-        ConeMapBarricade $coneMapBarricade
+        SiteMapBarricade $siteMapBarricade
     ): JsonResponse {
         $this->authorize('update', $siteMap);
 
-        try {
-            $barricade = $this->coneService->updateBarricade($siteMap, $coneMapBarricade, $request->validated(), $request->user()?->id);
+        $barricade = $this->coneService->updateBarricade($siteMap, $siteMapBarricade, $request->validated(), $request->user()?->id);
 
-            return response()->json([
-                'success' => true,
-                'barricade' => $barricade,
-                'summary' => $this->coneService->getSummaryArray($siteMap),
-            ]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json([
+            'success' => true,
+            'barricade' => $barricade,
+            'summary' => $this->coneService->getSummaryArray($siteMap),
+        ]);
     }
 
     public function bulkUpdateBarricades(BulkUpdateSiteMapBarricadesRequest $request, SiteMap $siteMap): JsonResponse
     {
         $this->authorize('update', $siteMap);
 
-        try {
-            $barricades = $this->coneService->bulkUpdateBarricades($siteMap, $request->validated('items'), $request->user()?->id);
+        $barricades = $this->coneService->bulkUpdateBarricades($siteMap, $request->validated('items'), $request->user()?->id);
 
-            return response()->json([
-                'success' => true,
-                'barricades' => $barricades->values()->all(),
-                'summary' => $this->coneService->getSummaryArray($siteMap),
-            ]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json([
+            'success' => true,
+            'barricades' => $barricades->values()->all(),
+            'summary' => $this->coneService->getSummaryArray($siteMap),
+        ]);
     }
 
-    public function destroyBarricade(Request $request, SiteMap $siteMap, ConeMapBarricade $coneMapBarricade): JsonResponse
+    public function destroyBarricade(Request $request, SiteMap $siteMap, SiteMapBarricade $siteMapBarricade): JsonResponse
     {
         $this->authorize('update', $siteMap);
 
-        try {
-            $this->coneService->deleteBarricade($siteMap, $coneMapBarricade, $request->user()?->id);
+        $this->coneService->deleteBarricade($siteMap, $siteMapBarricade, $request->user()?->id);
 
-            return response()->json([
-                'success' => true,
-                'summary' => $this->coneService->getSummaryArray($siteMap),
-            ]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json([
+            'success' => true,
+            'summary' => $this->coneService->getSummaryArray($siteMap),
+        ]);
     }
 }

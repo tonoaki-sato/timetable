@@ -23,7 +23,7 @@ class EquipmentRentalPriceFactory extends Factory
             'equipment_id' => Equipment::factory()->rental(),
             'unit_price' => fake()->randomElement([500, 1000, 2000, 5000, 8000, 12000]),
             'revised_at' => now()->toDateString(),
-            'note' => fake()->optional()->sentence(),
+            'notes' => fake()->optional()->sentence(),
             'created_by' => User::factory(),
         ];
     }

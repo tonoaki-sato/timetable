@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Enums\Goza\FestivalEditionStatus;
+use App\Enums\FestivalEditionStatus;
 use App\Models\FestivalEdition;
 use App\Models\Timetable;
 use App\Models\User;
@@ -158,7 +158,9 @@ class TimetableSelectorDefaultTest extends TestCase
         Carbon::setTestNow('2026-10-11 11:00:00');
         $this->actingAs($this->operator);
 
+        $edition = FestivalEdition::factory()->create(['year' => 2026]);
         $d1 = Timetable::factory()->create([
+            'festival_edition_id' => $edition->id,
             'name' => '事前準備日',
             'target_date' => '2026-10-10',
             'start_time' => '09:00:00',
@@ -166,6 +168,7 @@ class TimetableSelectorDefaultTest extends TestCase
         ]);
 
         $d2 = Timetable::factory()->create([
+            'festival_edition_id' => $edition->id,
             'name' => '本祭1日目',
             'target_date' => '2026-10-11',
             'start_time' => '08:00:00',
@@ -173,6 +176,7 @@ class TimetableSelectorDefaultTest extends TestCase
         ]);
 
         $d3 = Timetable::factory()->create([
+            'festival_edition_id' => $edition->id,
             'name' => '本祭2日目',
             'target_date' => '2026-10-12',
             'start_time' => '08:00:00',

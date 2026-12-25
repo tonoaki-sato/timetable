@@ -2,7 +2,7 @@
 
 namespace Database\Factories;
 
-use App\Enums\Goza\GozaVendorRelationType;
+use App\Enums\Vendor\VendorRelationType;
 use App\Models\Vendor;
 use App\Models\VendorRelation;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -22,7 +22,7 @@ class VendorRelationFactory extends Factory
         return [
             'vendor_id' => Vendor::factory(),
             'related_vendor_id' => Vendor::factory(),
-            'relation_type' => GozaVendorRelationType::Avoid->value,
+            'relation_type' => VendorRelationType::Avoid->value,
             'reason' => '配置分離が必要',
         ];
     }

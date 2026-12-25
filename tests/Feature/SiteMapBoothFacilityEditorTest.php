@@ -8,12 +8,12 @@ use App\Enums\ParticipationDay;
 use App\Enums\SiteMapShape;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
-use App\Models\ConeMapCone;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
 use App\Models\SiteMapCallout;
+use App\Models\SiteMapCone;
 use App\Models\SiteMapPlacement;
 use App\Models\Timetable;
 use App\Models\User;
@@ -530,7 +530,7 @@ class SiteMapBoothFacilityEditorTest extends TestCase
             'code' => Equipment::CODE_SAFETY_CONE,
             'name' => 'カラーコーン',
         ]);
-        $cone = ConeMapCone::create([
+        $cone = SiteMapCone::create([
             'site_map_id' => $coneMap->id,
             'equipment_id' => $coneEq->id,
             'pos_x' => 100.0,

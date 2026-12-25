@@ -31,12 +31,12 @@ class UpdateLocationTypeRequest extends FormRequest
         $type = $this->route('location_type');
 
         return [
-            'name' => [
+            'code' => [
                 'required',
                 'string',
                 'max:50',
                 'alpha_dash',
-                Rule::unique('location_types', 'name')->ignore($type),
+                Rule::unique('location_types', 'code')->ignore($type),
             ],
             'label' => ['required', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:500'],

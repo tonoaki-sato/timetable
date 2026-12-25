@@ -43,7 +43,7 @@
         @endif
 
         <x-slot:actions>
-            <x-ui.button variant="header-action" :href="route('goza.applications.export-pdf', $pdfExportQuery)" target="_blank">
+            <x-ui.button variant="header-action" :href="route('goza.applications.pdf', $pdfExportQuery)" target="_blank">
                 <span>🖨️</span>
                 <span>申込一覧PDF</span>
             </x-ui.button>
@@ -305,7 +305,7 @@
                             <td class="px-3 py-2.5">
                                 <div class="font-bold text-slate-800">{{ $presenter->boothSummaryText() }}</div>
                                 <div class="text-[10px] text-slate-500 mt-0.5">
-                                    衛生: {{ $app->food_hygiene_type_enum->shortLabel() }} ／ 火気: {{ $app->fire_usage_type_enum->shortLabel() }}
+                                    衛生: {{ ($app->hygieneProfile?->food_hygiene_type_enum ?? \App\Enums\Goza\GozaFoodHygieneType::None)->shortLabel() }} ／ 火気: {{ ($app->hygieneProfile?->fire_usage_type_enum ?? \App\Enums\Goza\GozaFireUsageType::None)->shortLabel() }}
                                 </div>
                             </td>
                             <td class="px-3 py-2.5 text-slate-700">
@@ -540,11 +540,11 @@
                                             <div class="text-[10px] text-indigo-700 font-medium">※現地調理は{{ $item->bundledRentalItem->name }}同数セット込(0円)</div>
                                         @endif
                                     </div>
-                                    <input type="hidden" name="equipments[{{ $idx }}][goza_rental_item_id]" value="{{ $item->id }}">
+                                    <input type="hidden" name="equipments[{{ $idx }}][goza_item_id]" value="{{ $item->id }}">
                                     <input type="number"
                                         name="equipments[{{ $idx }}][requested_qty]"
                                         data-rental-item-id="{{ $item->id }}"
-                                        data-bundled-rental-item-id="{{ $item->bundled_rental_item_id ?? '' }}"
+                                        data-bundled-rental-item-id="{{ $item->bundled_item_id ?? '' }}"
                                         value="0" min="0" max="100"
                                         class="app-equip-qty w-16 px-2 py-1 bg-white border border-slate-300 rounded text-xs font-mono text-right">
                                 </div>

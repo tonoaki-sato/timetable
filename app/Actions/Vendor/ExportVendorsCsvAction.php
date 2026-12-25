@@ -3,7 +3,7 @@
 namespace App\Actions\Vendor;
 
 use App\Repositories\Contracts\VendorRepositoryInterface;
-use App\Support\CsvSanitizer;
+use App\Support\Csv\CsvCellSanitizer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ExportVendorsCsvAction
@@ -46,10 +46,10 @@ class ExportVendorsCsvAction
             foreach ($vendors as $vendor) {
                 fputcsv($handle, [
                     $vendor->id,
-                    CsvSanitizer::sanitizeForExport($vendor->name),
-                    CsvSanitizer::sanitizeForExport($vendor->contact_person),
-                    CsvSanitizer::sanitizeForExport($vendor->contact),
-                    CsvSanitizer::sanitizeForExport($vendor->notes),
+                    CsvCellSanitizer::sanitizeForExport($vendor->name),
+                    CsvCellSanitizer::sanitizeForExport($vendor->contact_person),
+                    CsvCellSanitizer::sanitizeForExport($vendor->contact),
+                    CsvCellSanitizer::sanitizeForExport($vendor->notes),
                 ]);
             }
 

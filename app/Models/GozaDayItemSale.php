@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'festival_edition_id',
     'sale_day',
     'goza_application_id',
-    'goza_rental_item_id',
+    'goza_item_id',
     'quantity',
     'unit_price',
     'subtotal_amount',
@@ -32,7 +32,7 @@ class GozaDayItemSale extends Model
             'festival_edition_id' => 'integer',
             'sale_day' => 'integer',
             'goza_application_id' => 'integer',
-            'goza_rental_item_id' => 'integer',
+            'goza_item_id' => 'integer',
             'quantity' => 'integer',
             'unit_price' => 'integer',
             'subtotal_amount' => 'integer',
@@ -51,6 +51,6 @@ class GozaDayItemSale extends Model
 
     public function rentalItem(): BelongsTo
     {
-        return $this->belongsTo(GozaRentalItem::class, 'goza_rental_item_id');
+        return $this->belongsTo(GozaItem::class, 'goza_item_id');
     }
 }

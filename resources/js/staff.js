@@ -41,16 +41,6 @@ function initEscapeModalClose() {
             }
         });
     });
-
-    // data-close-target クリック後に body の overflow-hidden をクリーンアップ
-    document.addEventListener('click', (e) => {
-        if (e.target.closest('[data-close-target]')) {
-            const visibleModals = document.querySelectorAll('[role="dialog"]:not(.hidden)');
-            if (visibleModals.length === 0) {
-                document.body.classList.remove('overflow-hidden');
-            }
-        }
-    });
 }
 
 function initInviteCopyButton() {

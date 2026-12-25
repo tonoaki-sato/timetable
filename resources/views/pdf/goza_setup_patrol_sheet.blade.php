@@ -149,8 +149,8 @@
                             <strong>{{ $app->vendor?->name ?? '(名称未設定)' }}</strong>
                             <div class="sub-note">
                                 {{ $app->application_code }}
-                                @if($app->fire_usage_type_enum->value !== 'none')
-                                    ／ 火気: {{ $app->fire_usage_type_enum->label() }}
+                                @if(($app->hygieneProfile?->fire_usage_type_enum?->value ?? 'none') !== 'none')
+                                    ／ 火気: {{ $app->hygieneProfile->fire_usage_type_enum->label() }}
                                 @endif
                             </div>
                         </td>

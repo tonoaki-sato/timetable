@@ -3,9 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Goza\ImportGozaWebCsvAction;
-use App\Http\Requests\CommitGozaWebCsvRequest;
-use App\Http\Requests\PreviewGozaWebCsvRequest;
-use App\Models\FestivalEdition;
+use App\Http\Requests\Goza\CommitGozaWebCsvRequest;
+use App\Http\Requests\Goza\PreviewGozaWebCsvRequest;
 use App\Models\GozaApplication;
 use App\Services\GozaApplicationService;
 use App\Services\WorkspaceContextService;
@@ -47,7 +46,7 @@ class GozaApplicationImportController extends Controller
     {
         $this->authorize('import', GozaApplication::class);
 
-        $edition = FestivalEdition::findOrFail((int) $request->validated('festival_edition_id'));
+        $edition = $this->workspaceContextService->resolveEditionForRequestOrFail($request, (int) $request->validated('festival_edition_id'));
         $previewRows = $this->importAction->preview($edition, $request->file('csv_file'));
 
         $token = Str::uuid()->toString();
@@ -73,7 +72,7 @@ class GozaApplicationImportController extends Controller
                 ->withErrors(['csv_file' => 'プレビューデータの有効期限が切れているか存在しません。再度CSVをアップロードしてください。']);
         }
 
-        $edition = FestivalEdition::findOrFail((int) $previewPayload['edition_id']);
+        $edition = $this->workspaceContextService->resolveEditionForRequestOrFail($request, (int) $previewPayload['edition_id']);
         $result = $this->importAction->commit(
             $edition,
             $previewPayload['rows'],

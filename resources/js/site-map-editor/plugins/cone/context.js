@@ -61,7 +61,7 @@ export function createConeEditorContext(appEl) {
         palettePitchMode: document.getElementById('palette-pitch-mode'),
         paletteCalloutColorBtns: document.querySelectorAll('.palette-callout-color-btn'),
         paletteItems: document.querySelectorAll('.cone-palette-item'),
-        btnClearAll: document.getElementById('btn-clear-cone-map'),
+        btnClearAll: document.getElementById('btn-clear-site-map-cones'),
 
         // 右インスペクタ
         inspBadge: document.getElementById('cone-insp-badge'),

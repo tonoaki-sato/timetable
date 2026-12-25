@@ -159,7 +159,7 @@ class Phase2And3ArchitectureTest extends TestCase
         ]);
 
         $locType = LocationType::create([
-            'name' => 'cascade_test_type',
+            'code' => 'cascade_test_type',
             'label' => 'カスケード検証',
             'color' => 'indigo',
             'display_order' => 1,
@@ -414,7 +414,7 @@ class Phase2And3ArchitectureTest extends TestCase
         $matrixRequest = PrintTimetableMatrixRequest::create('/print-matrix', 'GET', ['section_ids' => '12,0,-1,34']);
         $this->assertSame([12, 34], $matrixRequest->sectionIds());
         $section = Section::factory()->create();
-        $this->get(route('timetables.print-matrix', [
+        $this->get(route('timetables.matrix-pdf', [
             'timetable' => $activeTimetable,
             'section_ids' => (string) $section->id,
             'show_all_sections' => '1',

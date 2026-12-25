@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\SectionRequestStatus;
 use App\Models\SectionRequest;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateSectionRequestStatusRequest extends FormRequest
 {
@@ -28,7 +30,7 @@ class UpdateSectionRequestStatusRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'status' => ['required', 'string', 'in:pending,approved,resolved,rejected'],
+            'status' => ['required', 'string', Rule::enum(SectionRequestStatus::class)],
         ];
     }
 }

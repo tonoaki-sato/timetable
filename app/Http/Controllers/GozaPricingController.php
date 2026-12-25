@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\StoreGozaRentalItemRequest;
-use App\Http\Requests\UpdateGozaFeeMasterRequest;
-use App\Http\Requests\UpdateGozaRentalItemRequest;
+use App\Http\Requests\Goza\StoreGozaItemRequest;
+use App\Http\Requests\Goza\UpdateGozaFeeMasterRequest;
+use App\Http\Requests\Goza\UpdateGozaItemRequest;
 use App\Models\GozaFeeMaster;
-use App\Models\GozaRentalItem;
+use App\Models\GozaItem;
 use App\Services\GozaPricingMasterService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
@@ -34,9 +34,9 @@ class GozaPricingController extends Controller
             ->with('success', "出店料「{$updated->display_label}」を改定しました。");
     }
 
-    public function storeRentalItem(StoreGozaRentalItemRequest $request): RedirectResponse
+    public function storeRentalItem(StoreGozaItemRequest $request): RedirectResponse
     {
-        $this->authorize('manage', GozaRentalItem::class);
+        $this->authorize('manage', GozaItem::class);
 
         $item = $this->pricingService->createRentalItem($request->validated());
 
@@ -44,9 +44,9 @@ class GozaPricingController extends Controller
             ->with('success', "ござ市貸出品「{$item->name}」を登録しました。");
     }
 
-    public function updateRentalItem(UpdateGozaRentalItemRequest $request, GozaRentalItem $rentalItem): RedirectResponse
+    public function updateRentalItem(UpdateGozaItemRequest $request, GozaItem $rentalItem): RedirectResponse
     {
-        $this->authorize('manage', GozaRentalItem::class);
+        $this->authorize('manage', GozaItem::class);
 
         $updated = $this->pricingService->updateRentalItem($rentalItem, $request->validated());
 
@@ -54,9 +54,9 @@ class GozaPricingController extends Controller
             ->with('success', "ござ市貸出品「{$updated->name}」を更新しました。");
     }
 
-    public function destroyRentalItem(GozaRentalItem $rentalItem): RedirectResponse
+    public function destroyRentalItem(GozaItem $rentalItem): RedirectResponse
     {
-        $this->authorize('manage', GozaRentalItem::class);
+        $this->authorize('manage', GozaItem::class);
 
         $name = $rentalItem->name;
         $this->pricingService->deleteRentalItem($rentalItem);

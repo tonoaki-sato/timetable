@@ -133,31 +133,31 @@ class SiteMap extends Model
     /**
      * カラーコーン配置一覧
      *
-     * @return HasMany<ConeMapCone, $this>
+     * @return HasMany<SiteMapCone, $this>
      */
-    public function coneMapCones(): HasMany
+    public function siteMapCones(): HasMany
     {
-        return $this->hasMany(ConeMapCone::class, 'site_map_id');
+        return $this->hasMany(SiteMapCone::class, 'site_map_id');
     }
 
     /**
      * コーンバー配置一覧
      *
-     * @return HasMany<ConeMapBar, $this>
+     * @return HasMany<SiteMapConeBar, $this>
      */
-    public function coneMapBars(): HasMany
+    public function siteMapConeBars(): HasMany
     {
-        return $this->hasMany(ConeMapBar::class, 'site_map_id');
+        return $this->hasMany(SiteMapConeBar::class, 'site_map_id');
     }
 
     /**
      * バリケード配置一覧
      *
-     * @return HasMany<ConeMapBarricade, $this>
+     * @return HasMany<SiteMapBarricade, $this>
      */
-    public function coneMapBarricades(): HasMany
+    public function siteMapBarricades(): HasMany
     {
-        return $this->hasMany(ConeMapBarricade::class, 'site_map_id');
+        return $this->hasMany(SiteMapBarricade::class, 'site_map_id');
     }
 
     /**

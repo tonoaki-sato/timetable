@@ -3,6 +3,7 @@
 namespace App\Repositories\Eloquent;
 
 use App\Enums\ScheduleCategory;
+use App\Enums\ScheduleStatus;
 use App\Models\Schedule;
 use App\Repositories\Contracts\ScheduleRepositoryInterface;
 use App\Support\TableQueryOptions;
@@ -184,7 +185,7 @@ class ScheduleRepository implements ScheduleRepositoryInterface
     public function findNextUpcomingTask(string $todayStr): ?Schedule
     {
         return Schedule::where('start_date', '>=', $todayStr)
-            ->where('status', '!=', 'completed')
+            ->where('status', '!=', ScheduleStatus::Completed->value)
             ->orderBy('start_date', 'asc')
             ->first();
     }
@@ -212,7 +213,7 @@ class ScheduleRepository implements ScheduleRepositoryInterface
                 });
             }
         })
-            ->where('status', '!=', 'completed')
+            ->where('status', '!=', ScheduleStatus::Completed->value)
             ->count();
     }
 
@@ -224,9 +225,9 @@ class ScheduleRepository implements ScheduleRepositoryInterface
             ->groupBy('status')
             ->pluck('aggregate_count', 'status');
 
-        $planned = (int) ($counts['planned'] ?? 0);
-        $inProgress = (int) ($counts['in_progress'] ?? 0);
-        $completed = (int) ($counts['completed'] ?? 0);
+        $planned = (int) ($counts[ScheduleStatus::Planned->value] ?? 0);
+        $inProgress = (int) ($counts[ScheduleStatus::InProgress->value] ?? 0);
+        $completed = (int) ($counts[ScheduleStatus::Completed->value] ?? 0);
 
         return [
             'total' => (int) $counts->sum(),

@@ -70,14 +70,7 @@
         </x-slot:actions>
     </x-page-header>
 
-    <x-section-tabs
-        label="人員・組織セクション"
-        active="staff"
-        :tabs="[
-            ['key' => 'staff', 'label' => 'スタッフ名簿', 'icon' => '👷', 'url' => route('staff.index')],
-            ['key' => 'organizations', 'label' => '組織管理・組織図', 'icon' => '🏛️', 'url' => route('organizations.index')],
-            ['key' => 'sections', 'label' => '担当班マスター', 'icon' => '🏷️', 'url' => route('sections.index')],
-        ]" />
+    <x-section-tabs label="人員・組織セクション" active="staff" :tabs="\App\Presenters\NavigationPresenter::staffMasterTabs()" />
 
     <x-ui.validation-errors title="入力内容を確認してください" />
 

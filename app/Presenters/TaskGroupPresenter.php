@@ -3,10 +3,16 @@
 namespace App\Presenters;
 
 use App\Enums\SectionType;
+use App\Enums\TaskType;
 use App\Models\TaskGroup;
 
 class TaskGroupPresenter
 {
+    public static function unassignedSectionBadgeClasses(): string
+    {
+        return 'bg-amber-50 text-amber-800 border-amber-300 border-dashed';
+    }
+
     public function __construct(
         protected TaskGroup $taskGroup
     ) {}
@@ -81,7 +87,7 @@ class TaskGroupPresenter
         $resolvedRoutineCount = $routineTasksCount
             ?? ($this->taskGroup->relationLoaded('tasks')
                 ? $this->taskGroup->tasks->filter(fn ($t): bool => $t->isRoutine())->count()
-                : $this->taskGroup->tasks()->where('task_type', 'routine')->count());
+                : $this->taskGroup->tasks()->where('task_type', TaskType::Routine->value)->count());
 
         return [
             'id' => (int) $this->taskGroup->id,

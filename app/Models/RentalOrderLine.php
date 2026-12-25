@@ -46,19 +46,11 @@ class RentalOrderLine extends Model
     }
 
     /**
-     * 確定合計数量
-     */
-    public function getTotalQuantityAttribute(): int
-    {
-        return (int) $this->quantity;
-    }
-
-    /**
-     * 行税抜小計（確定合計数量 × 適用単価）
+     * 行税抜小計（確定数量 × 適用単価）
      */
     public function getSubtotalAttribute(): int
     {
-        return $this->total_quantity * (int) $this->unit_price;
+        return (int) $this->quantity * (int) $this->unit_price;
     }
 
     public function isEquipment(): bool

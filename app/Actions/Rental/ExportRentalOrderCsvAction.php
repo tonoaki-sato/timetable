@@ -6,7 +6,7 @@ use App\Models\FestivalEdition;
 use App\Models\RentalOrderLine;
 use App\Repositories\Contracts\RentalOrderRepositoryInterface;
 use App\Services\RentalOrderService;
-use App\Support\CsvSanitizer;
+use App\Support\Csv\CsvCellSanitizer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ExportRentalOrderCsvAction
@@ -26,7 +26,7 @@ class ExportRentalOrderCsvAction
         $lines = $order?->lines ?? collect();
 
         $equipmentLines = $lines->filter(
-            static fn (RentalOrderLine $line): bool => $line->isEquipment() && $line->total_quantity > 0
+            static fn (RentalOrderLine $line): bool => $line->isEquipment() && (int) $line->quantity > 0
         );
         $expenseLines = $lines->filter(
             static fn (RentalOrderLine $line): bool => ! $line->isEquipment()
@@ -59,27 +59,27 @@ class ExportRentalOrderCsvAction
 
             foreach ($equipmentLines as $line) {
                 fputcsv($handle, [
-                    CsvSanitizer::sanitizeForExport($line->line_type_enum->label()),
-                    CsvSanitizer::sanitizeForExport($line->name),
-                    CsvSanitizer::sanitizeForExport((string) ($line->equipment?->specification ?? '')),
+                    CsvCellSanitizer::sanitizeForExport($line->line_type_enum->label()),
+                    CsvCellSanitizer::sanitizeForExport($line->name),
+                    CsvCellSanitizer::sanitizeForExport((string) ($line->equipment?->specification ?? '')),
                     (int) $line->quantity,
-                    CsvSanitizer::sanitizeForExport($line->unit),
+                    CsvCellSanitizer::sanitizeForExport($line->unit),
                     (int) $line->unit_price,
                     $line->subtotal,
-                    CsvSanitizer::sanitizeForExport((string) ($line->notes ?? '')),
+                    CsvCellSanitizer::sanitizeForExport((string) ($line->notes ?? '')),
                 ]);
             }
 
             foreach ($expenseLines as $line) {
                 fputcsv($handle, [
-                    CsvSanitizer::sanitizeForExport($line->line_type_enum->label()),
-                    CsvSanitizer::sanitizeForExport($line->name),
+                    CsvCellSanitizer::sanitizeForExport($line->line_type_enum->label()),
+                    CsvCellSanitizer::sanitizeForExport($line->name),
                     '',
                     (int) $line->quantity,
-                    CsvSanitizer::sanitizeForExport($line->unit),
+                    CsvCellSanitizer::sanitizeForExport($line->unit),
                     (int) $line->unit_price,
                     $line->subtotal,
-                    CsvSanitizer::sanitizeForExport((string) ($line->notes ?? '')),
+                    CsvCellSanitizer::sanitizeForExport((string) ($line->notes ?? '')),
                 ]);
             }
 

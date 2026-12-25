@@ -33,11 +33,6 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read SiteMap $siteMap
- * @property-read SiteMapPlacement|null $targetPlacement
- * @property-read ConeMapCone|null $targetCone
- * @property-read ConeMapBarricade|null $targetBarricade
- * @property-read SiteMapLogisticsRoute|null $targetRoute
- * @property-read SiteMapLogisticsPoint|null $targetPoint
  */
 #[Fillable([
     'site_map_id',
@@ -116,55 +111,5 @@ class SiteMapCallout extends Model
     public function siteMap(): BelongsTo
     {
         return $this->belongsTo(SiteMap::class, 'site_map_id');
-    }
-
-    /**
-     * 紐づくブース・設備配置
-     *
-     * @return BelongsTo<SiteMapPlacement, $this>
-     */
-    public function targetPlacement(): BelongsTo
-    {
-        return $this->belongsTo(SiteMapPlacement::class, 'target_placement_id');
-    }
-
-    /**
-     * 紐づくカラーコーン
-     *
-     * @return BelongsTo<ConeMapCone, $this>
-     */
-    public function targetCone(): BelongsTo
-    {
-        return $this->belongsTo(ConeMapCone::class, 'target_cone_id');
-    }
-
-    /**
-     * 紐づくバリケード
-     *
-     * @return BelongsTo<ConeMapBarricade, $this>
-     */
-    public function targetBarricade(): BelongsTo
-    {
-        return $this->belongsTo(ConeMapBarricade::class, 'target_barricade_id');
-    }
-
-    /**
-     * 紐づく搬入・搬出経路
-     *
-     * @return BelongsTo<SiteMapLogisticsRoute, $this>
-     */
-    public function targetRoute(): BelongsTo
-    {
-        return $this->belongsTo(SiteMapLogisticsRoute::class, 'target_route_id');
-    }
-
-    /**
-     * 紐づく搬入・搬出拠点ポイント
-     *
-     * @return BelongsTo<SiteMapLogisticsPoint, $this>
-     */
-    public function targetPoint(): BelongsTo
-    {
-        return $this->belongsTo(SiteMapLogisticsPoint::class, 'target_point_id');
     }
 }

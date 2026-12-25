@@ -305,6 +305,7 @@ class TimetableCloneTest extends TestCase
         $source = $dataset['sourceTimetable'];
 
         $this->actingAs($this->operator)->post(route('timetables.store'), [
+            'festival_edition_id' => $dataset['edition']->id,
             'source_timetable_id' => $source->id,
             'target_date' => '2026-10-19',
             'name' => '2026年 タスクなし複製',

@@ -24,6 +24,8 @@ class OrganizationUnit extends Model
     /** @use HasFactory<OrganizationUnitFactory> */
     use HasFactory;
 
+    protected ?OrganizationUnitPresenter $presenterInstance = null;
+
     /**
      * Get the attributes that should be cast.
      *
@@ -85,7 +87,7 @@ class OrganizationUnit extends Model
      */
     public function presenter(): OrganizationUnitPresenter
     {
-        return new OrganizationUnitPresenter($this);
+        return $this->presenterInstance ??= new OrganizationUnitPresenter($this);
     }
 
     /**

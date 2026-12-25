@@ -10,7 +10,6 @@ use App\Http\Requests\UpdateTaskRequest;
 use App\Models\Task;
 use App\Services\TaskService;
 use App\Services\WorkspaceContextService;
-use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,7 +30,7 @@ class TaskController extends Controller
         $this->authorize('viewAny', Task::class);
 
         $workspaceContext = $this->workspaceContextService->resolve($request);
-        $filter = $this->buildFilterFromRequest($request);
+        $filter = TaskFilterDTO::fromRequest($request);
 
         return view('tasks.index', $this->taskService->getTasksIndexViewData($filter, $workspaceContext));
     }
@@ -114,66 +113,5 @@ class TaskController extends Controller
 
         return redirect()->back()
             ->with('success', "作業タスク「{$title}」を削除しました。");
-    }
-
-    /**
-     * クエリパラメータから TaskFilterDTO を構築
-     */
-    private function buildFilterFromRequest(Request $request): TaskFilterDTO
-    {
-        $dateFrom = null;
-        $dateTo = null;
-
-        if ($request->filled('date')) {
-            $parsed = $this->safeParseDate((string) $request->query('date'));
-            $dateFrom = $parsed;
-            $dateTo = $parsed?->copy();
-        } elseif ($request->has('date_from') || $request->has('date_to')) {
-            $dateFrom = $request->filled('date_from') ? $this->safeParseDate((string) $request->query('date_from')) : null;
-            $dateTo = $request->filled('date_to') ? $this->safeParseDate((string) $request->query('date_to')) : null;
-        } else {
-            $dateFrom = Carbon::today();
-            $dateTo = null;
-        }
-
-        $sectionToken = $this->parseSectionToken($request);
-        $keyword = $request->filled('search') ? (string) $request->query('search') : null;
-
-        return new TaskFilterDTO(
-            dateFrom: $dateFrom,
-            dateTo: $dateTo,
-            sectionToken: $sectionToken,
-            keyword: $keyword,
-        );
-    }
-
-    /**
-     * `section` クエリパラメータを解析（未指定=null:すべて / "unassigned" / 正の担当班ID文字列）
-     */
-    private function parseSectionToken(Request $request): ?string
-    {
-        if (! $request->filled('section')) {
-            return null;
-        }
-
-        $token = trim((string) $request->query('section'));
-        if ($token === 'unassigned') {
-            return 'unassigned';
-        }
-
-        if (ctype_digit($token) && (int) $token > 0) {
-            return (string) (int) $token;
-        }
-
-        return null;
-    }
-
-    private function safeParseDate(string $value): ?Carbon
-    {
-        try {
-            return Carbon::createFromFormat('Y-m-d', substr($value, 0, 10))?->startOfDay();
-        } catch (\Throwable) {
-            return null;
-        }
     }
 }

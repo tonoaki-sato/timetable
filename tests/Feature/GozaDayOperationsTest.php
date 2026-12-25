@@ -6,7 +6,7 @@ use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaAttendanceStatus;
-use App\Enums\Goza\GozaRentalItemRole;
+use App\Enums\Goza\GozaItemRole;
 use App\Enums\ParticipationDay;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
@@ -14,7 +14,7 @@ use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
 use App\Models\GozaDayItemSale;
-use App\Models\GozaRentalItem;
+use App\Models\GozaItem;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
@@ -46,11 +46,11 @@ class GozaDayOperationsTest extends TestCase
 
     protected GozaApplication $appUnplaced;
 
-    protected GozaRentalItem $tarpRental;
+    protected GozaItem $tarpRental;
 
-    protected GozaRentalItem $bag45;
+    protected GozaItem $bag45;
 
-    protected GozaRentalItem $bag70;
+    protected GozaItem $bag70;
 
     protected function setUp(): void
     {
@@ -78,22 +78,22 @@ class GozaDayOperationsTest extends TestCase
             'site_base_map_id' => $baseMap->id,
         ]);
 
-        $this->tarpRental = GozaRentalItem::factory()->create([
-            'item_role' => GozaRentalItemRole::TarpTent->value,
+        $this->tarpRental = GozaItem::factory()->create([
+            'item_role' => GozaItemRole::TarpTent->value,
             'name' => 'タープテント',
             'unit_price' => 5000,
             'unit_pack_size' => 1,
             'unit_label' => '張',
         ]);
-        $this->bag45 = GozaRentalItem::factory()->create([
-            'item_role' => GozaRentalItemRole::Consumable->value,
+        $this->bag45 = GozaItem::factory()->create([
+            'item_role' => GozaItemRole::Consumable->value,
             'name' => '追加ゴミ袋（45L）',
             'unit_price' => 100,
             'unit_pack_size' => 1,
             'unit_label' => '枚',
         ]);
-        $this->bag70 = GozaRentalItem::factory()->create([
-            'item_role' => GozaRentalItemRole::Consumable->value,
+        $this->bag70 = GozaItem::factory()->create([
+            'item_role' => GozaItemRole::Consumable->value,
             'name' => '追加ゴミ袋（70L）',
             'unit_price' => 150,
             'unit_pack_size' => 1,
@@ -101,7 +101,9 @@ class GozaDayOperationsTest extends TestCase
         ]);
 
         $vendorNormal = Vendor::factory()->create(['name' => '通常テスト商店', 'name_kana' => 'ツウジョウテストショウテン']);
-        $this->appNormal = GozaApplication::factory()->create([
+        $this->appNormal = GozaApplication::factory()->withHygieneProfile([
+            'needs_three_side_screen' => true,
+        ])->create([
             'festival_edition_id' => $this->edition->id,
             'vendor_id' => $vendorNormal->id,
             'application_code' => 'GZ-2026-001',
@@ -109,10 +111,9 @@ class GozaDayOperationsTest extends TestCase
             'booth_fee_subtotal' => 9000,
             'rental_fee_subtotal' => 5000,
             'total_fee' => 14000,
-            'needs_three_side_screen' => true,
         ]);
         $this->appNormal->equipments()->create([
-            'goza_rental_item_id' => $this->tarpRental->id,
+            'goza_item_id' => $this->tarpRental->id,
             'requested_qty' => 1,
             'bundled_qty' => 0,
             'unit_price' => 5000,
@@ -163,7 +164,7 @@ class GozaDayOperationsTest extends TestCase
             'festival_edition_id' => $this->edition->id,
             'sale_day' => 1,
             'goza_application_id' => $this->appNormal->id,
-            'goza_rental_item_id' => $this->bag45->id,
+            'goza_item_id' => $this->bag45->id,
             'quantity' => 2,
             'unit_price' => 100,
             'subtotal_amount' => 200,
@@ -222,14 +223,14 @@ class GozaDayOperationsTest extends TestCase
                     [
                         'sale_day' => '1',
                         'goza_application_id' => $this->appNormal->id,
-                        'goza_rental_item_id' => $this->bag45->id,
+                        'goza_item_id' => $this->bag45->id,
                         'quantity' => 2,
                         'notes' => '1日目午後に2枚販売',
                     ],
                     [
                         'sale_day' => '2',
                         'goza_application_id' => '',
-                        'goza_rental_item_id' => $this->bag70->id,
+                        'goza_item_id' => $this->bag70->id,
                         'quantity' => 1,
                         'notes' => '2日目店名控え忘れ日計分',
                     ],
@@ -278,7 +279,7 @@ class GozaDayOperationsTest extends TestCase
                         'id' => $saleNormal->id,
                         'sale_day' => '1',
                         'goza_application_id' => $this->appNormal->id,
-                        'goza_rental_item_id' => $this->bag45->id,
+                        'goza_item_id' => $this->bag45->id,
                         'quantity' => 3,
                         'notes' => '1枚追加',
                     ],
@@ -302,13 +303,13 @@ class GozaDayOperationsTest extends TestCase
                     [
                         'sale_day' => '1',
                         'goza_application_id' => $this->appNormal->id,
-                        'goza_rental_item_id' => $this->tarpRental->id,
+                        'goza_item_id' => $this->tarpRental->id,
                         'quantity' => 1,
                     ],
                 ],
             ]);
 
-        $response->assertSessionHasErrors('item_sales.0.goza_rental_item_id');
+        $response->assertSessionHasErrors('item_sales.0.goza_item_id');
     }
 
     public function test_single_day_vendors_both_appear_in_unified_view_and_zero_timetables_works(): void

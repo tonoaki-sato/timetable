@@ -26,6 +26,12 @@ class FestivalEditionRepository implements FestivalEditionRepositoryInterface
     }
 
     #[Override]
+    public function findByIdOrFail(int $id): FestivalEdition
+    {
+        return FestivalEdition::with(['timetables'])->findOrFail($id);
+    }
+
+    #[Override]
     public function create(array $data): FestivalEdition
     {
         return FestivalEdition::create($data);

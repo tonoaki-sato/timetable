@@ -126,6 +126,12 @@ class EquipmentRepository implements EquipmentRepositoryInterface
     }
 
     #[Override]
+    public function findByIdWithLatestRentalPrice(int $id): ?Equipment
+    {
+        return Equipment::with('latestRentalPrice')->find($id);
+    }
+
+    #[Override]
     public function create(array $attributes): Equipment
     {
         return Equipment::create($attributes);

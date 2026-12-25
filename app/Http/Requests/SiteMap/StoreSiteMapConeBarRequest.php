@@ -23,8 +23,8 @@ class StoreSiteMapConeBarRequest extends AbstractSiteMapObjectRequest
     {
         return [
             'equipment_id' => ['nullable', 'integer', 'exists:equipments,id'],
-            'start_cone_id' => ['required', 'integer', 'exists:cone_map_cones,id'],
-            'end_cone_id' => ['required', 'integer', 'exists:cone_map_cones,id', 'different:start_cone_id'],
+            'start_cone_id' => ['required', 'integer', 'exists:site_map_cones,id'],
+            'end_cone_id' => ['required', 'integer', 'exists:site_map_cones,id', 'different:start_cone_id'],
             'bar_style' => ['nullable', 'string', Rule::in(ConeBarStyle::values())],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];

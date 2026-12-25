@@ -2,10 +2,10 @@
 
 namespace App\Repositories\Contracts;
 
-use App\Models\ConeMapBarricade;
-use App\Models\ConeMapCone;
 use App\Models\SiteMap;
+use App\Models\SiteMapBarricade;
 use App\Models\SiteMapCallout;
+use App\Models\SiteMapCone;
 use App\Models\SiteMapLogisticsPoint;
 use App\Models\SiteMapLogisticsRoute;
 use App\Models\SiteMapPlacement;
@@ -30,9 +30,9 @@ interface SiteMapCalloutRepositoryInterface
 
     public function syncAnchorByTargetPlacement(SiteMapPlacement $placement): void;
 
-    public function syncAnchorByTargetCone(ConeMapCone $cone): void;
+    public function syncAnchorByTargetCone(SiteMapCone $cone): void;
 
-    public function syncAnchorByTargetBarricade(ConeMapBarricade $barricade): void;
+    public function syncAnchorByTargetBarricade(SiteMapBarricade $barricade): void;
 
     public function syncAnchorByTargetPoint(SiteMapLogisticsPoint $point): void;
 

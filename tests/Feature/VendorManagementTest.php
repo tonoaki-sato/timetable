@@ -4,10 +4,10 @@ namespace Tests\Feature;
 
 use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
-use App\Enums\Goza\GozaContactMethod;
-use App\Enums\Goza\GozaEvaluationGrade;
 use App\Enums\Goza\GozaMemberType;
-use App\Enums\Goza\GozaVendorRelationType;
+use App\Enums\Vendor\VendorContactMethod;
+use App\Enums\Vendor\VendorEvaluationGrade;
+use App\Enums\Vendor\VendorRelationType;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
@@ -214,7 +214,7 @@ class VendorManagementTest extends TestCase
             'contact_person' => '山田 花子',
             'contact' => '045-123-9999',
             'email' => 'cafe@example.com',
-            'contact_method' => GozaContactMethod::PhoneOnly->value,
+            'contact_method' => VendorContactMethod::PhoneOnly->value,
             'address' => '横浜市保土ケ谷区岩井町99',
             'is_watchlisted' => '1',
         ])->assertRedirect(route('vendors.index'));
@@ -230,7 +230,7 @@ class VendorManagementTest extends TestCase
         $this->actingAs($this->user)->put(route('vendors.update', $vendor), [
             'name' => '宿場商店街カフェ',
             'member_type' => GozaMemberType::Member->value,
-            'contact_method' => GozaContactMethod::PhoneOnly->value,
+            'contact_method' => VendorContactMethod::PhoneOnly->value,
             'is_watchlisted' => '1',
         ])->assertRedirect(route('vendors.index'));
         $this->assertTrue($vendor->fresh()->is_watchlisted);
@@ -238,7 +238,7 @@ class VendorManagementTest extends TestCase
         // 評価・相性NGの登録＆削除
         $this->actingAs($operator)->post(route('vendors.evaluations.store', $vendor), [
             'festival_edition_id' => $edition->id,
-            'grade' => GozaEvaluationGrade::Caution->value,
+            'grade' => VendorEvaluationGrade::Caution->value,
             'issue_tags' => '越境,ゴミルール違反',
             'notes' => '要声掛け対象',
         ])->assertRedirect(route('vendors.index'));
@@ -246,25 +246,25 @@ class VendorManagementTest extends TestCase
         $this->assertDatabaseHas('vendor_evaluations', [
             'vendor_id' => $vendor->id,
             'festival_edition_id' => $edition->id,
-            'grade' => GozaEvaluationGrade::Caution->value,
+            'grade' => VendorEvaluationGrade::Caution->value,
         ]);
 
         // 自分自身への相性設定は拒否される
         $this->actingAs($operator)->post(route('vendors.relations.store', $vendor), [
             'related_vendor_id' => $vendor->id,
-            'relation_type' => GozaVendorRelationType::Avoid->value,
+            'relation_type' => VendorRelationType::Avoid->value,
         ])->assertSessionHasErrors('related_vendor_id');
 
         $this->actingAs($operator)->post(route('vendors.relations.store', $vendor), [
             'related_vendor_id' => $otherVendor->id,
-            'relation_type' => GozaVendorRelationType::Avoid->value,
+            'relation_type' => VendorRelationType::Avoid->value,
             'reason' => '過去にトラブルあり',
         ])->assertRedirect(route('vendors.index'));
 
         $this->assertDatabaseHas('vendor_relations', [
             'vendor_id' => $vendor->id,
             'related_vendor_id' => $otherVendor->id,
-            'relation_type' => GozaVendorRelationType::Avoid->value,
+            'relation_type' => VendorRelationType::Avoid->value,
         ]);
 
         // viewerは個人情報・評価詳細・要注意フラグを閲覧できないこと
@@ -285,7 +285,7 @@ class VendorManagementTest extends TestCase
         Vendor::factory()->create([
             'name' => 'メール連絡出店者',
             'member_type' => GozaMemberType::Member->value,
-            'contact_method' => GozaContactMethod::Email->value,
+            'contact_method' => VendorContactMethod::Email->value,
             'email' => 'contact-email@example.com',
             'contact' => '090-1111-0001',
         ]);
@@ -293,7 +293,7 @@ class VendorManagementTest extends TestCase
         Vendor::factory()->create([
             'name' => '電話連絡出店者',
             'member_type' => GozaMemberType::General->value,
-            'contact_method' => GozaContactMethod::PhoneOnly->value,
+            'contact_method' => VendorContactMethod::PhoneOnly->value,
             'email' => 'hidden-phone@example.com',
             'contact' => '090-2222-0002',
         ]);

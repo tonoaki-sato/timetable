@@ -6,7 +6,7 @@ use App\Actions\Organization\CreateOrganizationUnitAction;
 use App\Actions\Organization\DownloadOrganizationPdfAction;
 use App\Actions\Organization\DownloadOrganizationStaffListPdfAction;
 use App\Actions\Organization\UpdateOrganizationUnitAction;
-use App\DTOs\Organization\OrganizationUnitData;
+use App\DTOs\Organization\OrganizationUnitDTO;
 use App\Http\Requests\ReorderOrganizationUnitsRequest;
 use App\Http\Requests\StoreOrganizationUnitRequest;
 use App\Http\Requests\UpdateOrganizationUnitRequest;
@@ -59,7 +59,7 @@ class OrganizationController extends Controller
     {
         $this->authorize('create', OrganizationUnit::class);
 
-        $dto = OrganizationUnitData::fromArray($request->validated());
+        $dto = OrganizationUnitDTO::fromArray($request->validated());
         $unit = $this->createOrganizationUnitAction->execute($dto);
 
         if ($request->wantsJson()) {
@@ -93,7 +93,7 @@ class OrganizationController extends Controller
     {
         $this->authorize('update', $organization);
 
-        $dto = OrganizationUnitData::fromArray($request->validated());
+        $dto = OrganizationUnitDTO::fromArray($request->validated());
         $unit = $this->updateOrganizationUnitAction->execute($organization, $dto);
 
         if ($request->wantsJson()) {

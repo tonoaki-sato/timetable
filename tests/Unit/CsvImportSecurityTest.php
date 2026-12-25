@@ -5,7 +5,6 @@ namespace Tests\Unit;
 use App\Support\Csv\CsvCellSanitizer;
 use App\Support\Csv\CsvImportOptions;
 use App\Support\Csv\CsvImportReader;
-use App\Support\CsvSanitizer;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
@@ -14,18 +13,18 @@ class CsvImportSecurityTest extends TestCase
 {
     public function test_export_sanitization_neutralizes_all_formula_injection_vectors(): void
     {
-        $this->assertSame('', CsvSanitizer::sanitizeForExport(null));
-        $this->assertSame('', CsvSanitizer::sanitizeForExport(''));
-        $this->assertSame('=1+1', ltrim(CsvSanitizer::sanitizeForExport('=1+1'), "'"));
-        $this->assertSame("'=CMD|' /C calc'!A0", CsvSanitizer::sanitizeForExport("=CMD|' /C calc'!A0"));
-        $this->assertSame("'+1+1", CsvSanitizer::sanitizeForExport('+1+1'));
-        $this->assertSame("'-1+1", CsvSanitizer::sanitizeForExport('-1+1'));
-        $this->assertSame("'@SUM(A1:A10)", CsvSanitizer::sanitizeForExport('@SUM(A1:A10)'));
-        $this->assertSame("'\t=1+1", CsvSanitizer::sanitizeForExport("\t=1+1"));
-        $this->assertSame("'\r=1+1", CsvSanitizer::sanitizeForExport("\r=1+1"));
-        $this->assertSame("'\n=1+1", CsvSanitizer::sanitizeForExport("\n=1+1"));
-        $this->assertSame("' =1+1", CsvSanitizer::sanitizeForExport(' =1+1'));
-        $this->assertSame('通常の店舗名', CsvSanitizer::sanitizeForExport('通常の店舗名'));
+        $this->assertSame('', CsvCellSanitizer::sanitizeForExport(null));
+        $this->assertSame('', CsvCellSanitizer::sanitizeForExport(''));
+        $this->assertSame('=1+1', ltrim(CsvCellSanitizer::sanitizeForExport('=1+1'), "'"));
+        $this->assertSame("'=CMD|' /C calc'!A0", CsvCellSanitizer::sanitizeForExport("=CMD|' /C calc'!A0"));
+        $this->assertSame("'+1+1", CsvCellSanitizer::sanitizeForExport('+1+1'));
+        $this->assertSame("'-1+1", CsvCellSanitizer::sanitizeForExport('-1+1'));
+        $this->assertSame("'@SUM(A1:A10)", CsvCellSanitizer::sanitizeForExport('@SUM(A1:A10)'));
+        $this->assertSame("'\t=1+1", CsvCellSanitizer::sanitizeForExport("\t=1+1"));
+        $this->assertSame("'\r=1+1", CsvCellSanitizer::sanitizeForExport("\r=1+1"));
+        $this->assertSame("'\n=1+1", CsvCellSanitizer::sanitizeForExport("\n=1+1"));
+        $this->assertSame("' =1+1", CsvCellSanitizer::sanitizeForExport(' =1+1'));
+        $this->assertSame('通常の店舗名', CsvCellSanitizer::sanitizeForExport('通常の店舗名'));
     }
 
     public function test_import_reader_parses_rfc4180_multiline_cells_and_shift_jis(): void

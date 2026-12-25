@@ -20,8 +20,8 @@ use App\Repositories\Contracts\SiteMapPlacementRepositoryInterface;
 use App\Repositories\Contracts\SiteMapRepositoryInterface;
 use App\Services\SiteMap\Contracts\SiteMapTypeHandlerInterface;
 use App\Services\SiteMapPdf\CalloutSymbolRenderer;
-use App\Services\SiteMapPdf\ConeMapSymbolRenderer;
 use App\Services\SiteMapPdf\LogisticsRouteSymbolRenderer;
+use App\Services\SiteMapPdf\SiteMapConeSymbolRenderer;
 use Dompdf\Adapter\CPDF;
 use Illuminate\Database\Eloquent\Collection;
 use Override;
@@ -34,7 +34,7 @@ class LogisticsRouteMapHandler implements SiteMapTypeHandlerInterface
         protected SiteMapRepositoryInterface $siteMapRepository,
         protected SiteMapPlacementRepositoryInterface $placementRepository,
         protected LogisticsRouteSymbolRenderer $symbolRenderer,
-        protected ConeMapSymbolRenderer $coneSymbolRenderer,
+        protected SiteMapConeSymbolRenderer $coneSymbolRenderer,
         protected CalloutSymbolRenderer $calloutSymbolRenderer,
     ) {}
 

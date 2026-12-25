@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\Goza\GozaContactMethod;
 use App\Enums\Goza\GozaMemberType;
+use App\Enums\Vendor\VendorContactMethod;
 use App\Models\Vendor;
 use App\Support\Validation\VendorValidationRules;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -34,7 +34,7 @@ class UpdateVendorRequest extends FormRequest
     {
         $merged = [
             'member_type' => $this->input('member_type') ?: GozaMemberType::General->value,
-            'contact_method' => $this->input('contact_method') ?: GozaContactMethod::Email->value,
+            'contact_method' => $this->input('contact_method') ?: VendorContactMethod::Email->value,
             'is_roadside' => $this->boolean('is_roadside'),
         ];
 

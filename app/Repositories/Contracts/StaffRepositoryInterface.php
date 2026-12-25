@@ -70,6 +70,11 @@ interface StaffRepositoryInterface
     public function getActiveByIds(?array $ids = null, ?int $festivalEditionId = null): Collection;
 
     /**
+     * スタッフ総数を取得（無効含む）
+     */
+    public function getTotalCount(): int;
+
+    /**
      * 有効なスタッフ総数を取得
      */
     public function getActiveCount(): int;

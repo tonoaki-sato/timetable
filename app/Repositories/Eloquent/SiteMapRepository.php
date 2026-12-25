@@ -19,9 +19,9 @@ class SiteMapRepository implements SiteMapRepositoryInterface
             ->with(['festivalEdition', 'siteBaseMap', 'createdBy', 'updatedBy'])
             ->withCount([
                 'placements',
-                'coneMapCones',
-                'coneMapBars',
-                'coneMapBarricades',
+                'siteMapCones',
+                'siteMapConeBars',
+                'siteMapBarricades',
                 'logisticsRoutes',
                 'logisticsPoints',
                 'callouts',

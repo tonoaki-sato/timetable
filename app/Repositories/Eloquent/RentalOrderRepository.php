@@ -32,7 +32,7 @@ class RentalOrderRepository implements RentalOrderRepositoryInterface
         $order = RentalOrder::query()->firstOrCreate(
             ['festival_edition_id' => $edition->id],
             [
-                'vendor_name' => '株式会社オーバーカム',
+                'vendor_name' => (string) config('festival.default_rental_vendor', ''),
                 'status' => RentalOrderStatus::Draft->value,
                 'tax_rate' => 10.0,
                 'updated_by' => $userId,

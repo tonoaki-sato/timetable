@@ -44,7 +44,7 @@
                         <span>🖨️</span>
                         <span>体制PDF</span>
                     </x-ui.button>
-                    <x-ui.button variant="header-action" :href="route('assignments.print', ['festival_edition_id' => $edition->id, 'date' => $targetDateStr])" title="班別人員配置・応援一覧PDFをダウンロード">
+                    <x-ui.button variant="header-action" :href="route('assignments.assignments-pdf', ['festival_edition_id' => $edition->id, 'date' => $targetDateStr])" title="班別人員配置・応援一覧PDFをダウンロード">
                         <span>📄</span>
                         <span>配置表PDF</span>
                     </x-ui.button>
@@ -69,19 +69,7 @@
 
             <x-ui.validation-errors title="入力内容を確認してください" />
 
-            @if(session('success'))
-                <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
-                    {{ session('success') }}
-                </div>
-            @endif
-            @if(session('error'))
-                <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800">
-                    {{ session('error') }}
-                </div>
-            @endif
-
             {{-- 非同期操作用トースト --}}
-            <div id="assignments-toast" class="hidden rounded-xl border px-4 py-2.5 text-xs font-bold shadow-xs"></div>
 
             {{-- コンパクトKPIサマリーバー & 対象日切替 --}}
             <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs shadow-2xs">

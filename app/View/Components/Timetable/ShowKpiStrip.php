@@ -2,7 +2,7 @@
 
 namespace App\View\Components\Timetable;
 
-use App\DTOs\TimetableOverviewDTO;
+use App\DTOs\Timetable\TimetableOverviewDTO;
 use Illuminate\Contracts\View\View;
 use Illuminate\View\Component;
 

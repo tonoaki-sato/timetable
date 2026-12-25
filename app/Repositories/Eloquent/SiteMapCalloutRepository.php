@@ -2,10 +2,10 @@
 
 namespace App\Repositories\Eloquent;
 
-use App\Models\ConeMapBarricade;
-use App\Models\ConeMapCone;
 use App\Models\SiteMap;
+use App\Models\SiteMapBarricade;
 use App\Models\SiteMapCallout;
+use App\Models\SiteMapCone;
 use App\Models\SiteMapLogisticsPoint;
 use App\Models\SiteMapLogisticsRoute;
 use App\Models\SiteMapPlacement;
@@ -67,7 +67,7 @@ class SiteMapCalloutRepository implements SiteMapCalloutRepositoryInterface
     }
 
     #[Override]
-    public function syncAnchorByTargetCone(ConeMapCone $cone): void
+    public function syncAnchorByTargetCone(SiteMapCone $cone): void
     {
         SiteMapCallout::query()
             ->where('target_cone_id', $cone->id)
@@ -79,7 +79,7 @@ class SiteMapCalloutRepository implements SiteMapCalloutRepositoryInterface
     }
 
     #[Override]
-    public function syncAnchorByTargetBarricade(ConeMapBarricade $barricade): void
+    public function syncAnchorByTargetBarricade(SiteMapBarricade $barricade): void
     {
         SiteMapCallout::query()
             ->where('target_barricade_id', $barricade->id)

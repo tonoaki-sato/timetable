@@ -1,17 +1,9 @@
-import { CAD_FONT_FAMILY } from '../../../shared/svg-map-viewport.js';
+import { CAD_FONT_FAMILY, createSvgEl } from '../../shared/svg-dom.js';
 import { populateCalloutGroup } from '../../shared/callout-renderer.js';
 import { COLOR_MAP, resolvePlacementColor } from './constants.js';
 import { itemKey } from './context.js';
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
-export function createSvgEl(tag, attrs = {}) {
-    const el = document.createElementNS(SVG_NS, tag);
-    for (const [k, v] of Object.entries(attrs)) {
-        if (v !== null && v !== undefined) el.setAttribute(k, String(v));
-    }
-    return el;
-}
+export { createSvgEl };
 
 function getTargetLayerFor(placement, layers) {
     if (placement.shape === 'free_area') return layers.areas;

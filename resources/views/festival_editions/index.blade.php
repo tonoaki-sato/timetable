@@ -22,16 +22,7 @@
         </x-slot:actions>
     </x-page-header>
 
-    @php
-        $systemMasterTabs = [
-            ['key' => 'festival-editions', 'label' => '開催回次', 'icon' => '🗓️', 'url' => route('festival-editions.index')],
-            ['key' => 'timetables', 'label' => '運行日程', 'icon' => '📆', 'url' => route('timetables.index')],
-        ];
-        if (auth()->user()?->can('viewAny', App\Models\User::class)) {
-            $systemMasterTabs[] = ['key' => 'users', 'label' => 'ユーザー管理', 'icon' => '🔐', 'url' => route('users.index')];
-        }
-    @endphp
-    <x-section-tabs label="開催・システム管理セクション" active="festival-editions" :tabs="$systemMasterTabs" />
+    <x-section-tabs label="開催・システム管理セクション" active="festival-editions" :tabs="\App\Presenters\NavigationPresenter::systemMasterTabs(auth()->user())" />
 
     <x-ui.validation-errors title="開催回次の入力内容にエラーがあります。" />
 
@@ -219,7 +210,7 @@
                         <label for="edition_status" class="block font-bold text-slate-700 mb-1">ステータス <span class="text-red-500">*</span></label>
                         <select id="edition_status" name="status" required
                             class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                            @foreach(\App\Enums\Goza\FestivalEditionStatus::cases() as $statusCase)
+                            @foreach(\App\Enums\FestivalEditionStatus::cases() as $statusCase)
                                 <option value="{{ $statusCase->value }}" {{ old('status', 'planning') === $statusCase->value ? 'selected' : '' }}>
                                     {{ $statusCase->label() }}
                                 </option>

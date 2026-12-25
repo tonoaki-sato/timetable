@@ -11,7 +11,11 @@ class UpdateEquipmentRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        $equipment = $this->route('equipment');
+
+        return $equipment instanceof Equipment
+            ? ($this->user()?->can('update', $equipment) ?? false)
+            : ($this->user()?->can('update', Equipment::class) ?? false);
     }
 
     /**

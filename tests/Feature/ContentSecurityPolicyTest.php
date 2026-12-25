@@ -9,9 +9,6 @@ use App\Enums\SiteMapShape;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
 use App\Models\BoothFacilityMasterEquipment;
-use App\Models\ConeMapBar;
-use App\Models\ConeMapBarricade;
-use App\Models\ConeMapCone;
 use App\Models\EditionPdfSnapshot;
 use App\Models\EditionSection;
 use App\Models\Equipment;
@@ -22,7 +19,7 @@ use App\Models\GozaDayCheckin;
 use App\Models\GozaDayItemSale;
 use App\Models\GozaFeeMaster;
 use App\Models\GozaIncident;
-use App\Models\GozaRentalItem;
+use App\Models\GozaItem;
 use App\Models\Location;
 use App\Models\LocationSchedule;
 use App\Models\OrganizationUnit;
@@ -33,7 +30,10 @@ use App\Models\SectionDispatch;
 use App\Models\SectionRequest;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
+use App\Models\SiteMapBarricade;
 use App\Models\SiteMapCallout;
+use App\Models\SiteMapCone;
+use App\Models\SiteMapConeBar;
 use App\Models\SiteMapPlacement;
 use App\Models\Staff;
 use App\Models\Task;
@@ -222,25 +222,25 @@ class ContentSecurityPolicyTest extends TestCase
             'site_base_map_id' => $baseMap->id,
             'title' => 'CSP検証搬入搬出経路図',
         ]);
-        $coneA = ConeMapCone::create([
+        $coneA = SiteMapCone::create([
             'site_map_id' => $coneSiteMap->id,
             'equipment_id' => $cspRentalEquip->id,
             'pos_x' => 300.0,
             'pos_y' => 300.0,
         ]);
-        $coneB = ConeMapCone::create([
+        $coneB = SiteMapCone::create([
             'site_map_id' => $coneSiteMap->id,
             'equipment_id' => $cspRentalEquip->id,
             'pos_x' => 314.17,
             'pos_y' => 300.0,
         ]);
-        ConeMapBar::create([
+        SiteMapConeBar::create([
             'site_map_id' => $coneSiteMap->id,
             'equipment_id' => $cspRentalEquip->id,
             'start_cone_id' => $coneA->id,
             'end_cone_id' => $coneB->id,
         ]);
-        ConeMapBarricade::create([
+        SiteMapBarricade::create([
             'site_map_id' => $coneSiteMap->id,
             'equipment_id' => $cspRentalEquip->id,
             'barricade_type' => 'type_a',
@@ -319,8 +319,8 @@ class ContentSecurityPolicyTest extends TestCase
             'display_order' => 30,
         ]);
         GozaFeeMaster::factory()->create(['booth_category' => 'general']);
-        $cspRentalItem = GozaRentalItem::factory()->create();
-        $cspConsumableItem = GozaRentalItem::factory()->create([
+        $cspRentalItem = GozaItem::factory()->create();
+        $cspConsumableItem = GozaItem::factory()->create([
             'item_role' => 'consumable',
             'name' => '追加ゴミ袋（45L）',
             'unit_price' => 100,
@@ -339,7 +339,7 @@ class ContentSecurityPolicyTest extends TestCase
             'subtotal_fee' => 5000,
         ]);
         $cspGozaApp->equipments()->create([
-            'goza_rental_item_id' => $cspRentalItem->id,
+            'goza_item_id' => $cspRentalItem->id,
             'requested_qty' => 2,
             'unit_price' => 500,
             'unit_pack_size' => 1,
@@ -362,7 +362,7 @@ class ContentSecurityPolicyTest extends TestCase
             'festival_edition_id' => $edition->id,
             'sale_day' => 1,
             'goza_application_id' => $cspGozaApp->id,
-            'goza_rental_item_id' => $cspConsumableItem->id,
+            'goza_item_id' => $cspConsumableItem->id,
             'quantity' => 2,
             'unit_price' => 100,
             'subtotal_amount' => 200,
@@ -371,7 +371,7 @@ class ContentSecurityPolicyTest extends TestCase
             'festival_edition_id' => $edition->id,
             'sale_day' => 2,
             'goza_application_id' => null,
-            'goza_rental_item_id' => $cspConsumableItem->id,
+            'goza_item_id' => $cspConsumableItem->id,
             'quantity' => 3,
             'unit_price' => 100,
             'subtotal_amount' => 300,

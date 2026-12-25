@@ -1,4 +1,6 @@
-import { confirmDialog } from './utils/ui.js';
+import { confirmDialog, showToast } from './utils/ui.js';
+import { initSortableRows } from './utils/sortable-rows.js';
+import { requestJsonResult } from './utils/api.js';
 
 /**
  * 組織管理 (Organization Management) JavaScript モジュール
@@ -11,11 +13,18 @@ import { confirmDialog } from './utils/ui.js';
  */
 
 document.addEventListener('DOMContentLoaded', () => {
+    const appEl = document.getElementById('organizations-app');
+    const endpoints = {
+        storeUrl: appEl?.dataset.storeUrl || '',
+        baseUrl: (appEl?.dataset.baseUrl || '').replace(/\/$/, ''),
+        reorderUrl: appEl?.dataset.reorderUrl || '',
+    };
+
     initOrganizationTabs();
-    initOrganizationTableReorder();
-    initDetailModal();
-    initFormModal();
-    initDeleteAction();
+    initOrganizationTableReorder(endpoints.reorderUrl);
+    initDetailModal(endpoints.baseUrl);
+    initFormModal(endpoints);
+    initDeleteAction(endpoints.baseUrl);
 });
 
 /**
@@ -25,21 +34,19 @@ function initOrganizationTabs() {
     const tabButtons = document.querySelectorAll('.tab-button');
     const tabContents = document.querySelectorAll('.tab-content');
 
-    tabButtons.forEach(button => {
+    tabButtons.forEach((button) => {
         button.addEventListener('click', () => {
             const targetId = button.dataset.tabTarget;
             if (!targetId) return;
 
-            // ボタン状態の切り替え
-            tabButtons.forEach(btn => {
+            tabButtons.forEach((btn) => {
                 btn.classList.remove('border-indigo-600', 'text-indigo-600');
                 btn.classList.add('border-transparent', 'text-slate-500');
             });
             button.classList.add('border-indigo-600', 'text-indigo-600');
             button.classList.remove('border-transparent', 'text-slate-500');
 
-            // コンテンツ表示の切り替え
-            tabContents.forEach(content => {
+            tabContents.forEach((content) => {
                 content.classList.add('hidden');
             });
             const targetContent = document.getElementById(targetId);
@@ -53,86 +60,45 @@ function initOrganizationTabs() {
 /**
  * 2. 組織一覧テーブルのドラッグ＆ドロップ並び替え
  */
-function initOrganizationTableReorder() {
+function initOrganizationTableReorder(reorderUrl) {
     const tableBody = document.getElementById('organizations-table-body');
-    if (!tableBody) return;
+    if (!tableBody || !reorderUrl) return;
 
-    let draggedRow = null;
+    initSortableRows(tableBody, {
+        itemSelector: 'tr[data-unit-id]',
+        idDataKey: 'unitId',
+        setDraggable: true,
+        onReorder: async (rows) => {
+            const ids = rows
+                .map((r) => parseInt(r.dataset.unitId || '', 10))
+                .filter((id) => !Number.isNaN(id) && id > 0);
 
-    tableBody.addEventListener('dragstart', (e) => {
-        const row = e.target.closest('[data-unit-id]');
-        if (!row) return;
+            try {
+                const { ok, message } = await requestJsonResult(reorderUrl, {
+                    method: 'POST',
+                    body: { ids },
+                });
 
-        draggedRow = row;
-        row.classList.add('opacity-40', 'bg-indigo-50/70');
-        e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('text/plain', row.dataset.unitId || '');
-    });
-
-    tableBody.addEventListener('dragend', () => {
-        if (draggedRow) {
-            draggedRow.classList.remove('opacity-40', 'bg-indigo-50/70');
-        }
-        draggedRow = null;
-    });
-
-    tableBody.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        e.dataTransfer.dropEffect = 'move';
-
-        const targetRow = e.target.closest('[data-unit-id]');
-        if (!targetRow || targetRow === draggedRow) return;
-
-        const rect = targetRow.getBoundingClientRect();
-        const next = (e.clientY - rect.top) / (rect.bottom - rect.top) > 0.5;
-        tableBody.insertBefore(draggedRow, next ? targetRow.nextSibling : targetRow);
-    });
-
-    tableBody.addEventListener('drop', async (e) => {
-        e.preventDefault();
-        if (!draggedRow) return;
-
-        const rows = Array.from(tableBody.querySelectorAll('[data-unit-id]'));
-        const ids = rows.map(r => parseInt(r.dataset.unitId, 10)).filter(id => !isNaN(id));
-
-        const tokenMeta = document.querySelector('meta[name="csrf-token"]');
-        const csrfToken = tokenMeta ? tokenMeta.getAttribute('content') : '';
-
-        try {
-            const response = await fetch('/organizations/reorder', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken,
-                },
-                body: JSON.stringify({ ids }),
-            });
-
-            if (response.ok) {
-                showToast('並び順を更新しました');
-            } else {
-                console.error('並び順の更新に失敗しました');
+                if (ok) {
+                    showToast('並び順を更新しました', 'success');
+                } else {
+                    showToast(message || '並び順の更新に失敗しました', 'error');
+                }
+            } catch (error) {
+                console.error('並び順更新通信エラー:', error);
+                showToast('並び順の更新中に通信エラーが発生しました', 'error');
             }
-        } catch (error) {
-            console.error('並び順更新通信エラー:', error);
-        }
-    });
-
-    // 各行にドラッグ属性付与
-    tableBody.querySelectorAll('tr[data-unit-id]').forEach(row => {
-        row.setAttribute('draggable', 'true');
+        },
     });
 }
 
 /**
  * 3. 詳細モーダル（閲覧専用）
  */
-function initDetailModal() {
+function initDetailModal(baseUrl) {
     const modal = document.getElementById('organization-detail-modal');
-    if (!modal) return;
+    if (!modal || !baseUrl) return;
 
-    // 開くトリガー
     document.addEventListener('click', async (e) => {
         const trigger = e.target.closest('[data-open-detail-modal]');
         if (!trigger) return;
@@ -141,8 +107,8 @@ function initDetailModal() {
         if (!unitId) return;
 
         try {
-            const response = await fetch(`/organizations/${unitId}`, {
-                headers: { 'Accept': 'application/json' },
+            const response = await fetch(`${baseUrl}/${unitId}`, {
+                headers: { Accept: 'application/json' },
             });
             if (!response.ok) return;
 
@@ -157,7 +123,7 @@ function initDetailModal() {
             const staffContainer = document.getElementById('detail-modal-staff-container');
             staffContainer.innerHTML = '';
             if (data.staff && data.staff.length > 0) {
-                data.staff.forEach(staff => {
+                data.staff.forEach((staff) => {
                     const badge = document.createElement('span');
                     badge.className = 'px-2.5 py-1 bg-white text-slate-800 border border-slate-200 rounded-lg text-xs font-medium shadow-xs';
                     badge.textContent = staff.display_name || staff.name;
@@ -170,17 +136,16 @@ function initDetailModal() {
             modal.classList.remove('hidden');
         } catch (err) {
             console.error('詳細データの取得に失敗しました:', err);
+            showToast('詳細データの取得に失敗しました', 'error');
         }
     });
 
-    // 閉じるトリガー
-    modal.querySelectorAll('[data-close-detail-modal]').forEach(el => {
+    modal.querySelectorAll('[data-close-detail-modal]').forEach((el) => {
         el.addEventListener('click', () => {
             modal.classList.add('hidden');
         });
     });
 
-    // 背景クリックで閉じる
     modal.addEventListener('click', (e) => {
         if (e.target === modal) {
             modal.classList.add('hidden');
@@ -189,9 +154,9 @@ function initDetailModal() {
 }
 
 /**
- * 4. 登録・編集モーダル（スタッフDnD並び替え対応）
+ * 4. 登録・編集モーダル
  */
-function initFormModal() {
+function initFormModal(endpoints) {
     const modal = document.getElementById('organization-form-modal');
     const form = document.getElementById('organization-form');
     if (!modal || !form) return;
@@ -201,7 +166,6 @@ function initFormModal() {
     const btnAddStaffRow = document.getElementById('btn-add-staff-row');
     const errorAlert = document.getElementById('form-error-alert');
 
-    // 新規登録モーダルを開く
     if (btnOpenCreate) {
         btnOpenCreate.addEventListener('click', () => {
             form.reset();
@@ -209,13 +173,13 @@ function initFormModal() {
             document.getElementById('form-method-override').value = 'POST';
             document.getElementById('form-modal-title').textContent = '組織・係の登録';
             document.getElementById('btn-submit-text').textContent = '登録する';
-            form.action = '/organizations';
+            form.action = endpoints.storeUrl;
             errorAlert.classList.add('hidden');
             staffListContainer.innerHTML = '';
 
             const parentSelect = document.getElementById('form-parent-id');
             if (parentSelect) {
-                Array.from(parentSelect.options).forEach(opt => {
+                Array.from(parentSelect.options).forEach((opt) => {
                     opt.disabled = false;
                 });
             }
@@ -224,17 +188,16 @@ function initFormModal() {
         });
     }
 
-    // 編集モーダルを開く
     document.addEventListener('click', async (e) => {
         const trigger = e.target.closest('[data-open-edit-modal]');
         if (!trigger) return;
 
         const unitId = trigger.dataset.openEditModal;
-        if (!unitId) return;
+        if (!unitId || !endpoints.baseUrl) return;
 
         try {
-            const response = await fetch(`/organizations/${unitId}/edit`, {
-                headers: { 'Accept': 'application/json' },
+            const response = await fetch(`${endpoints.baseUrl}/${unitId}/edit`, {
+                headers: { Accept: 'application/json' },
             });
             if (!response.ok) return;
 
@@ -246,14 +209,14 @@ function initFormModal() {
             document.getElementById('form-method-override').value = 'PUT';
             document.getElementById('form-modal-title').textContent = '組織・係の編集';
             document.getElementById('btn-submit-text').textContent = '更新する';
-            form.action = `/organizations/${unit.id}`;
+            form.action = `${endpoints.baseUrl}/${unit.id}`;
             errorAlert.classList.add('hidden');
 
-            document.getElementById('form-parent-id').value = unit.parent_id || '';
             const parentSelect = document.getElementById('form-parent-id');
             if (parentSelect) {
-                Array.from(parentSelect.options).forEach(opt => {
-                    opt.disabled = (opt.value === String(unit.id));
+                parentSelect.value = unit.parent_id || '';
+                Array.from(parentSelect.options).forEach((opt) => {
+                    opt.disabled = opt.value === String(unit.id);
                 });
             }
 
@@ -261,10 +224,9 @@ function initFormModal() {
             document.getElementById('form-short-description').value = unit.short_description || '';
             document.getElementById('form-description').value = unit.description || '';
 
-            // 担当スタッフ行の生成
             staffListContainer.innerHTML = '';
             if (data.staff && data.staff.length > 0) {
-                data.staff.forEach(staff => {
+                data.staff.forEach((staff) => {
                     addStaffRow(staff.id);
                 });
             }
@@ -272,17 +234,16 @@ function initFormModal() {
             modal.classList.remove('hidden');
         } catch (err) {
             console.error('編集データの取得に失敗しました:', err);
+            showToast('編集データの取得に失敗しました', 'error');
         }
     });
 
-    // スタッフ行の追加
     if (btnAddStaffRow) {
         btnAddStaffRow.addEventListener('click', () => {
             addStaffRow();
         });
     }
 
-    // スタッフ行追加関数
     function addStaffRow(selectedStaffId = '') {
         const template = document.getElementById('staff-options-template');
         if (!template) return;
@@ -310,7 +271,6 @@ function initFormModal() {
             }
         }
 
-        // 削除ボタンイベント
         row.querySelector('.btn-remove-staff').addEventListener('click', () => {
             row.remove();
         });
@@ -318,39 +278,12 @@ function initFormModal() {
         staffListContainer.appendChild(row);
     }
 
-    // モーダル内スタッフリストのDnD並び替え
-    let draggedStaffRow = null;
-
-    staffListContainer.addEventListener('dragstart', (e) => {
-        const row = e.target.closest('.staff-row-item');
-        if (!row) return;
-
-        draggedStaffRow = row;
-        row.classList.add('opacity-40', 'bg-indigo-50');
-        e.dataTransfer.effectAllowed = 'move';
+    initSortableRows(staffListContainer, {
+        itemSelector: '.staff-row-item',
+        dragClass: 'opacity-40 bg-indigo-50',
     });
 
-    staffListContainer.addEventListener('dragend', () => {
-        if (draggedStaffRow) {
-            draggedStaffRow.classList.remove('opacity-40', 'bg-indigo-50');
-        }
-        draggedStaffRow = null;
-    });
-
-    staffListContainer.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        e.dataTransfer.dropEffect = 'move';
-
-        const targetRow = e.target.closest('.staff-row-item');
-        if (!targetRow || targetRow === draggedStaffRow) return;
-
-        const rect = targetRow.getBoundingClientRect();
-        const next = (e.clientY - rect.top) / (rect.bottom - rect.top) > 0.5;
-        staffListContainer.insertBefore(draggedStaffRow, next ? targetRow.nextSibling : targetRow);
-    });
-
-    // 閉じるトリガー
-    modal.querySelectorAll('[data-close-form-modal]').forEach(el => {
+    modal.querySelectorAll('[data-close-form-modal]').forEach((el) => {
         el.addEventListener('click', () => {
             modal.classList.add('hidden');
         });
@@ -362,7 +295,6 @@ function initFormModal() {
         }
     });
 
-    // ESCキーでモーダルを閉じる共通処理
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
             modal.classList.add('hidden');
@@ -375,9 +307,9 @@ function initFormModal() {
 /**
  * 5. 削除確認・実行
  */
-function initDeleteAction() {
+function initDeleteAction(baseUrl) {
     const deleteForm = document.getElementById('delete-organization-form');
-    if (!deleteForm) return;
+    if (!deleteForm || !baseUrl) return;
 
     document.addEventListener('click', async (e) => {
         const trigger = e.target.closest('[data-delete-unit]');
@@ -393,23 +325,7 @@ function initDeleteAction() {
         );
         if (!confirmed) return;
 
-        deleteForm.action = `/organizations/${unitId}`;
+        deleteForm.action = `${baseUrl}/${unitId}`;
         deleteForm.submit();
     });
-}
-
-/**
- * トースト通知の表示
- */
-function showToast(message) {
-    const toast = document.getElementById('reorder-toast');
-    const toastMessage = document.getElementById('reorder-toast-message');
-    if (!toast) return;
-
-    if (toastMessage) toastMessage.textContent = message;
-    toast.classList.remove('hidden');
-
-    setTimeout(() => {
-        toast.classList.add('hidden');
-    }, 2500);
 }

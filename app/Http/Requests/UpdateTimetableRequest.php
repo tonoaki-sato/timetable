@@ -51,7 +51,7 @@ class UpdateTimetableRequest extends FormRequest
         $timetable = $this->route('timetable');
 
         return [
-            'festival_edition_id' => ['nullable', 'integer', 'exists:festival_editions,id'],
+            'festival_edition_id' => ['required', 'integer', 'exists:festival_editions,id'],
             'target_date' => [
                 'required',
                 'date',

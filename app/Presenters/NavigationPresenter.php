@@ -3,9 +3,12 @@
 namespace App\Presenters;
 
 use App\DTOs\WorkspaceContextDTO;
+use App\Enums\TimetableStatus;
 use App\Enums\WorkspaceMode;
 use App\Models\FestivalEdition;
+use App\Models\GozaFeeMaster;
 use App\Models\Timetable;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
@@ -152,6 +155,102 @@ class NavigationPresenter
     }
 
     /**
+     * 人員・組織セクションタブ定義
+     *
+     * @return list<array{key: string, label: string, icon: string, url: string}>
+     */
+    public static function staffMasterTabs(): array
+    {
+        return [
+            ['key' => 'staff', 'label' => 'スタッフ名簿', 'icon' => '👷', 'url' => route('staff.index')],
+            ['key' => 'organizations', 'label' => '組織管理・組織図', 'icon' => '🏛️', 'url' => route('organizations.index')],
+            ['key' => 'sections', 'label' => '担当班マスター', 'icon' => '🏷️', 'url' => route('sections.index')],
+        ];
+    }
+
+    /**
+     * 出店者・料金設定セクションタブ定義
+     *
+     * @return list<array{key: string, label: string, icon: string, url: string}>
+     */
+    public static function vendorMasterTabs(?User $user = null): array
+    {
+        $tabs = [
+            ['key' => 'vendors', 'label' => '出展・出店者マスター', 'icon' => '🏪', 'url' => route('vendors.index')],
+        ];
+        if ($user?->can('viewAny', GozaFeeMaster::class)) {
+            $tabs[] = ['key' => 'goza-pricing', 'label' => '料金・貸出単価設定', 'icon' => '💴', 'url' => route('goza.pricing.index')];
+        }
+
+        return $tabs;
+    }
+
+    /**
+     * 開催・システム管理セクションタブ定義
+     *
+     * @return list<array{key: string, label: string, icon: string, url: string}>
+     */
+    public static function systemMasterTabs(?User $user = null): array
+    {
+        $tabs = [
+            ['key' => 'festival-editions', 'label' => '開催回次', 'icon' => '🗓️', 'url' => route('festival-editions.index')],
+            ['key' => 'timetables', 'label' => '運行日程', 'icon' => '📆', 'url' => route('timetables.index')],
+        ];
+        if ($user?->can('viewAny', User::class)) {
+            $tabs[] = ['key' => 'users', 'label' => 'ユーザー管理', 'icon' => '🔐', 'url' => route('users.index')];
+        }
+
+        return $tabs;
+    }
+
+    /**
+     * 機材・拠点・会場セクションタブ定義
+     *
+     * @return list<array{key: string, label: string, icon: string, url: string}>
+     */
+    public static function assetMasterTabs(?int $editionId = null): array
+    {
+        $editionQuery = $editionId !== null ? ['festival_edition_id' => $editionId] : [];
+
+        return [
+            ['key' => 'requirements', 'label' => '年次必要数・在庫', 'icon' => '🧮', 'url' => route('equipments.requirements.index', $editionQuery)],
+            ['key' => 'rentals', 'label' => 'レンタル数量・料金', 'icon' => '💴', 'url' => route('equipments.rentals.index', $editionQuery)],
+            ['key' => 'equipments', 'label' => '機材・備品', 'icon' => '📦', 'url' => route('equipments.index')],
+            ['key' => 'locations', 'label' => '拠点マスター', 'icon' => '📍', 'url' => route('locations.index')],
+            ['key' => 'areas', 'label' => 'エリアマスター', 'icon' => '📐', 'url' => route('areas.index')],
+            ['key' => 'site-base-maps', 'label' => '白地図マスター', 'icon' => '🗾', 'url' => route('site-base-maps.index')],
+        ];
+    }
+
+    /**
+     * 予定・カレンダーセクションタブ定義
+     *
+     * @return list<array{key: string, label: string, icon: string, url: string}>
+     */
+    public static function scheduleTabs(): array
+    {
+        return [
+            ['key' => 'calendar', 'label' => '総合カレンダー', 'icon' => '📅', 'url' => route('calendar.index')],
+            ['key' => 'schedules', 'label' => 'スケジュール管理', 'icon' => '📋', 'url' => route('schedules.index')],
+        ];
+    }
+
+    /**
+     * ござ市 当日運営セクションタブ定義
+     *
+     * @return list<array{key: string, label: string, icon: string, url: string}>
+     */
+    public static function gozaOpsTabs(?int $editionId = null): array
+    {
+        $editionQuery = $editionId !== null ? ['festival_edition_id' => $editionId] : [];
+
+        return [
+            ['key' => 'goza-checkin', 'label' => '当日受付・集金', 'icon' => '🧾', 'url' => route('goza.checkin.index', $editionQuery)],
+            ['key' => 'goza-incidents', 'label' => 'インシデント記録', 'icon' => '🚨', 'url' => route('goza.incidents.index', $editionQuery)],
+        ];
+    }
+
+    /**
      * 選択中またはデフォルト運行計画を取得
      */
     public function targetPrintTimetable(): ?Timetable
@@ -164,7 +263,7 @@ class NavigationPresenter
             return $this->workspaceContext->timetable;
         }
 
-        $active = $this->navTimetables->firstWhere('status', 'active');
+        $active = $this->navTimetables->firstWhere('status', TimetableStatus::Active->value);
         if ($active) {
             return $active;
         }
@@ -180,7 +279,7 @@ class NavigationPresenter
             $startDateTime = Carbon::parse($targetDateStr.' '.$t->start_time);
             $endDateTime = Carbon::parse($targetDateStr.' '.$t->end_time);
 
-            if ($t->status === 'active' || ($now->gte($startDateTime) && $now->lte($endDateTime))) {
+            if ($t->status === TimetableStatus::Active->value || ($now->gte($startDateTime) && $now->lte($endDateTime))) {
                 return 0;
             }
 

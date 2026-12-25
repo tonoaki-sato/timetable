@@ -2,9 +2,9 @@
 
 namespace App\Services;
 
-use App\Enums\Goza\GozaRentalItemRole;
+use App\Enums\Goza\GozaItemRole;
 use App\Models\GozaFeeMaster;
-use App\Models\GozaRentalItem;
+use App\Models\GozaItem;
 use App\Repositories\Contracts\GozaMasterRepositoryInterface;
 use Illuminate\Validation\ValidationException;
 
@@ -42,14 +42,14 @@ class GozaPricingMasterService
      *
      * @param  array<string, mixed>  $data
      */
-    public function createRentalItem(array $data): GozaRentalItem
+    public function createRentalItem(array $data): GozaItem
     {
-        $isConsumable = ($data['item_role'] ?? '') === GozaRentalItemRole::Consumable->value;
-        $bundledId = ! $isConsumable && isset($data['bundled_rental_item_id']) && $data['bundled_rental_item_id'] !== ''
-            ? (int) $data['bundled_rental_item_id']
+        $isConsumable = ($data['item_role'] ?? '') === GozaItemRole::Consumable->value;
+        $bundledId = ! $isConsumable && isset($data['bundled_item_id']) && $data['bundled_item_id'] !== ''
+            ? (int) $data['bundled_item_id']
             : null;
         $this->assertValidBundledRentalItem($bundledId);
-        $data['bundled_rental_item_id'] = $bundledId;
+        $data['bundled_item_id'] = $bundledId;
 
         if (! isset($data['display_order'])) {
             $maxOrder = (int) $this->gozaMasterRepository->getAllRentalItems()->max('display_order');
@@ -64,14 +64,14 @@ class GozaPricingMasterService
      *
      * @param  array<string, mixed>  $data
      */
-    public function updateRentalItem(GozaRentalItem $rentalItem, array $data): GozaRentalItem
+    public function updateRentalItem(GozaItem $rentalItem, array $data): GozaItem
     {
-        $isConsumable = ($data['item_role'] ?? '') === GozaRentalItemRole::Consumable->value;
-        $bundledId = ! $isConsumable && isset($data['bundled_rental_item_id']) && $data['bundled_rental_item_id'] !== ''
-            ? (int) $data['bundled_rental_item_id']
+        $isConsumable = ($data['item_role'] ?? '') === GozaItemRole::Consumable->value;
+        $bundledId = ! $isConsumable && isset($data['bundled_item_id']) && $data['bundled_item_id'] !== ''
+            ? (int) $data['bundled_item_id']
             : null;
         $this->assertValidBundledRentalItem($bundledId, $rentalItem->id);
-        $data['bundled_rental_item_id'] = $bundledId;
+        $data['bundled_item_id'] = $bundledId;
 
         return $this->gozaMasterRepository->updateRentalItem($rentalItem, $data);
     }
@@ -79,7 +79,7 @@ class GozaPricingMasterService
     /**
      * ござ市貸出品・当日販売品を削除（申込明細・当日販売履歴から参照されている場合は拒否）
      */
-    public function deleteRentalItem(GozaRentalItem $rentalItem): bool
+    public function deleteRentalItem(GozaItem $rentalItem): bool
     {
         if ($rentalItem->applicationEquipments()->exists() || $rentalItem->dayItemSales()->exists()) {
             throw ValidationException::withMessages([
@@ -103,26 +103,26 @@ class GozaPricingMasterService
 
         if ($selfId !== null && $bundledRentalItemId === $selfId) {
             throw ValidationException::withMessages([
-                'bundled_rental_item_id' => ['基本セット付属貸出品に自分自身は指定できません。'],
+                'bundled_item_id' => ['基本セット付属貸出品に自分自身は指定できません。'],
             ]);
         }
 
-        $target = GozaRentalItem::find($bundledRentalItemId);
+        $target = GozaItem::find($bundledRentalItemId);
         if ($target === null) {
             throw ValidationException::withMessages([
-                'bundled_rental_item_id' => ['指定された基本セット付属貸出品が見つかりません。'],
+                'bundled_item_id' => ['指定された基本セット付属貸出品が見つかりません。'],
             ]);
         }
 
         if ($target->isConsumable()) {
             throw ValidationException::withMessages([
-                'bundled_rental_item_id' => ['当日販売消耗品は基本セット付属貸出品に指定できません。'],
+                'bundled_item_id' => ['当日販売消耗品は基本セット付属貸出品に指定できません。'],
             ]);
         }
 
-        if ($selfId !== null && $target->bundled_rental_item_id === $selfId) {
+        if ($selfId !== null && $target->bundled_item_id === $selfId) {
             throw ValidationException::withMessages([
-                'bundled_rental_item_id' => ['基本セット付属貸出品の循環参照となるため指定できません。'],
+                'bundled_item_id' => ['基本セット付属貸出品の循環参照となるため指定できません。'],
             ]);
         }
     }

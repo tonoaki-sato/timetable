@@ -7,24 +7,24 @@ use App\DTOs\WorkspaceContextDTO;
 use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
 use App\Enums\Goza\GozaApplicationStatus;
-use App\Enums\Goza\GozaRentalItemRole;
+use App\Enums\Goza\GozaItemRole;
 use App\Enums\ParticipationDay;
 use App\Enums\WorkspaceMode;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
 use App\Models\BoothFacilityMasterEquipment;
-use App\Models\ConeMapBar;
-use App\Models\ConeMapBarricade;
-use App\Models\ConeMapCone;
 use App\Models\Equipment;
 use App\Models\EquipmentRentalPrice;
 use App\Models\FestivalEdition;
 use App\Models\FestivalEditionEquipment;
 use App\Models\GozaApplication;
-use App\Models\GozaRentalItem;
+use App\Models\GozaItem;
 use App\Models\Location;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
+use App\Models\SiteMapBarricade;
+use App\Models\SiteMapCone;
+use App\Models\SiteMapConeBar;
 use App\Models\Staff;
 use App\Models\Timetable;
 use App\Models\User;
@@ -176,13 +176,13 @@ class EquipmentRequirementSummaryTest extends TestCase
         ]);
 
         // ござ市貸出マスタ（資機材マスターとは独立）
-        $rentalTableItem = GozaRentalItem::factory()->create([
-            'item_role' => GozaRentalItemRole::Table->value,
+        $rentalTableItem = GozaItem::factory()->create([
+            'item_role' => GozaItemRole::Table->value,
             'name' => '長机',
             'unit_pack_size' => 1,
         ]);
-        $rentalWeightItem = GozaRentalItem::factory()->create([
-            'item_role' => GozaRentalItemRole::Weight->value,
+        $rentalWeightItem = GozaItem::factory()->create([
+            'item_role' => GozaItemRole::Weight->value,
             'name' => 'ウエイト',
             'unit_pack_size' => 1,
         ]);
@@ -196,7 +196,7 @@ class EquipmentRequirementSummaryTest extends TestCase
             'status' => GozaApplicationStatus::Approved->value,
         ]);
         $approvedApp->equipments()->create([
-            'goza_rental_item_id' => $rentalTableItem->id,
+            'goza_item_id' => $rentalTableItem->id,
             'requested_qty' => 99,
             'unit_price' => 1000,
             'unit_pack_size' => 1,
@@ -211,7 +211,7 @@ class EquipmentRequirementSummaryTest extends TestCase
             'status' => GozaApplicationStatus::Approved->value,
         ]);
         $app2027->equipments()->create([
-            'goza_rental_item_id' => $rentalTableItem->id,
+            'goza_item_id' => $rentalTableItem->id,
             'requested_qty' => 15,
             'unit_price' => 1000,
             'unit_pack_size' => 1,
@@ -281,16 +281,16 @@ class EquipmentRequirementSummaryTest extends TestCase
         ]);
 
         // 図面1（コーン3・ウエイト3 + バー2 + A型バリケード1）
-        $d1c1 = ConeMapCone::create(['site_map_id' => $coneMap1->id, 'equipment_id' => $this->cone->id, 'weight_equipment_id' => $this->coneWeight->id, 'pos_x' => 100, 'pos_y' => 100]);
-        $d1c2 = ConeMapCone::create(['site_map_id' => $coneMap1->id, 'equipment_id' => $this->cone->id, 'weight_equipment_id' => $this->coneWeight->id, 'pos_x' => 120, 'pos_y' => 100]);
-        $d1c3 = ConeMapCone::create(['site_map_id' => $coneMap1->id, 'equipment_id' => $this->cone->id, 'weight_equipment_id' => $this->coneWeight->id, 'pos_x' => 140, 'pos_y' => 100]);
-        ConeMapBar::create(['site_map_id' => $coneMap1->id, 'equipment_id' => $this->coneBar->id, 'start_cone_id' => $d1c1->id, 'end_cone_id' => $d1c2->id]);
-        ConeMapBar::create(['site_map_id' => $coneMap1->id, 'equipment_id' => $this->coneBar->id, 'start_cone_id' => $d1c2->id, 'end_cone_id' => $d1c3->id]);
-        ConeMapBarricade::create(['site_map_id' => $coneMap1->id, 'equipment_id' => $this->barricadeA->id, 'barricade_type' => 'type_a', 'pos_x' => 200, 'pos_y' => 200]);
+        $d1c1 = SiteMapCone::create(['site_map_id' => $coneMap1->id, 'equipment_id' => $this->cone->id, 'weight_equipment_id' => $this->coneWeight->id, 'pos_x' => 100, 'pos_y' => 100]);
+        $d1c2 = SiteMapCone::create(['site_map_id' => $coneMap1->id, 'equipment_id' => $this->cone->id, 'weight_equipment_id' => $this->coneWeight->id, 'pos_x' => 120, 'pos_y' => 100]);
+        $d1c3 = SiteMapCone::create(['site_map_id' => $coneMap1->id, 'equipment_id' => $this->cone->id, 'weight_equipment_id' => $this->coneWeight->id, 'pos_x' => 140, 'pos_y' => 100]);
+        SiteMapConeBar::create(['site_map_id' => $coneMap1->id, 'equipment_id' => $this->coneBar->id, 'start_cone_id' => $d1c1->id, 'end_cone_id' => $d1c2->id]);
+        SiteMapConeBar::create(['site_map_id' => $coneMap1->id, 'equipment_id' => $this->coneBar->id, 'start_cone_id' => $d1c2->id, 'end_cone_id' => $d1c3->id]);
+        SiteMapBarricade::create(['site_map_id' => $coneMap1->id, 'equipment_id' => $this->barricadeA->id, 'barricade_type' => 'type_a', 'pos_x' => 200, 'pos_y' => 200]);
 
         // 図面2（コーン6・ウエイト6）=> 全カラーコーン配置図合算: コーン=3+6=9, ウエイト=3+6=9
         for ($i = 0; $i < 6; $i++) {
-            ConeMapCone::create(['site_map_id' => $coneMap2->id, 'equipment_id' => $this->cone->id, 'weight_equipment_id' => $this->coneWeight->id, 'pos_x' => 100 + $i * 10, 'pos_y' => 200]);
+            SiteMapCone::create(['site_map_id' => $coneMap2->id, 'equipment_id' => $this->cone->id, 'weight_equipment_id' => $this->coneWeight->id, 'pos_x' => 100 + $i * 10, 'pos_y' => 200]);
         }
     }
 
@@ -548,7 +548,7 @@ class EquipmentRequirementSummaryTest extends TestCase
 
         // PDF エクスポート検証
         $pdfRes = $this->actingAs($this->admin)
-            ->get(route('equipments.requirements.export-pdf', ['festival_edition_id' => $this->edition2026->id]));
+            ->get(route('equipments.requirements.pdf', ['festival_edition_id' => $this->edition2026->id]));
         $pdfRes->assertStatus(200);
         $this->assertSame('application/pdf', $pdfRes->headers->get('Content-Type'));
         $this->assertStringStartsWith('%PDF-', (string) $pdfRes->getContent());
@@ -604,7 +604,7 @@ class EquipmentRequirementSummaryTest extends TestCase
     {
         $this->get(route('equipments.requirements.index'))->assertRedirect(route('login'));
         $this->get(route('equipments.requirements.export-csv', ['festival_edition_id' => $this->edition2026->id]))->assertRedirect(route('login'));
-        $this->get(route('equipments.requirements.export-pdf', ['festival_edition_id' => $this->edition2026->id]))->assertRedirect(route('login'));
+        $this->get(route('equipments.requirements.pdf', ['festival_edition_id' => $this->edition2026->id]))->assertRedirect(route('login'));
         $this->post(route('equipments.requirements.bulk-save'))->assertRedirect(route('login'));
         $this->post(route('equipments.requirements.sync-auto'))->assertRedirect(route('login'));
         $this->post(route('equipments.requirements.clone-edition'))->assertRedirect(route('login'));

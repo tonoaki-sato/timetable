@@ -9,12 +9,14 @@ use App\Support\TableQueryOptions;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Override;
 
 class VendorRepository implements VendorRepositoryInterface
 {
     /**
      * 全出展・出店者一覧を取得
      */
+    #[Override]
     public function getAll(): Collection
     {
         return Vendor::with(['evaluations.festivalEdition', 'relations.relatedVendor'])
@@ -22,6 +24,7 @@ class VendorRepository implements VendorRepositoryInterface
             ->get();
     }
 
+    #[Override]
     public function getAllForSelect(): Collection
     {
         return Vendor::query()
@@ -31,6 +34,7 @@ class VendorRepository implements VendorRepositoryInterface
             ->get();
     }
 
+    #[Override]
     public function getAllBasic(): Collection
     {
         return Vendor::orderBy('id', 'asc')->get();
@@ -39,6 +43,7 @@ class VendorRepository implements VendorRepositoryInterface
     /**
      * 出展・出店者一覧をページネーション取得
      */
+    #[Override]
     public function paginate(VendorFilterDTO $filter): LengthAwarePaginator
     {
         $query = Vendor::with([
@@ -86,6 +91,7 @@ class VendorRepository implements VendorRepositoryInterface
      *
      * @return array{all: int, member: int, general: int}
      */
+    #[Override]
     public function getCountsByMemberType(): array
     {
         $counts = Vendor::query()
@@ -106,6 +112,7 @@ class VendorRepository implements VendorRepositoryInterface
     /**
      * グローバル検索用のクイック検索
      */
+    #[Override]
     public function searchQuick(string $keyword, int $limit = 5): Collection
     {
         return Vendor::query()
@@ -118,6 +125,7 @@ class VendorRepository implements VendorRepositoryInterface
     /**
      * IDで出展・出店者を取得
      */
+    #[Override]
     public function findById(int $id): ?Vendor
     {
         return Vendor::with(['evaluations.festivalEdition', 'relations.relatedVendor'])->find($id);
@@ -126,6 +134,7 @@ class VendorRepository implements VendorRepositoryInterface
     /**
      * 出展・出店者を登録
      */
+    #[Override]
     public function create(array $data): Vendor
     {
         return Vendor::create($data);
@@ -134,6 +143,7 @@ class VendorRepository implements VendorRepositoryInterface
     /**
      * 出展・出店者を更新
      */
+    #[Override]
     public function update(Vendor $vendor, array $data): Vendor
     {
         $vendor->update($data);
@@ -141,6 +151,7 @@ class VendorRepository implements VendorRepositoryInterface
         return $vendor->fresh(['evaluations.festivalEdition', 'relations.relatedVendor']);
     }
 
+    #[Override]
     public function updateWithoutReload(Vendor $vendor, array $data): Vendor
     {
         $vendor->update($data);
@@ -151,6 +162,7 @@ class VendorRepository implements VendorRepositoryInterface
     /**
      * 出展・出店者を削除
      */
+    #[Override]
     public function delete(Vendor $vendor): bool
     {
         return (bool) $vendor->delete();

@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\DTOs\LocationStatusEvaluation;
+use App\DTOs\LocationStatusEvaluationDTO;
 use App\Enums\LocationCurrentStatus;
 use App\Enums\LocationDailyAvailabilityStatus;
 use App\Models\Location;
@@ -13,32 +13,28 @@ use DateTimeInterface;
 
 class LocationAvailabilityService
 {
-    protected LocationScheduleRepositoryInterface $scheduleRepository;
-
     public function __construct(
-        ?LocationScheduleRepositoryInterface $scheduleRepository = null
-    ) {
-        $this->scheduleRepository = $scheduleRepository ?? app(LocationScheduleRepositoryInterface::class);
-    }
+        protected LocationScheduleRepositoryInterface $scheduleRepository,
+    ) {}
 
     /**
      * 指定された日時における拠点の状態を評価
      */
-    public function evaluateLocationStatus(Location $location, ?DateTimeInterface $dateTime = null): LocationStatusEvaluation
+    public function evaluateLocationStatus(Location $location, ?DateTimeInterface $dateTime = null): LocationStatusEvaluationDTO
     {
         $dateTime = $dateTime
             ? Carbon::parse($dateTime)->timezone('Asia/Tokyo')
             : Carbon::now('Asia/Tokyo');
 
         if (! $location->is_active) {
-            return new LocationStatusEvaluation(
+            return new LocationStatusEvaluationDTO(
                 status: LocationCurrentStatus::Inactive,
                 detail: '拠点は現在無効（非稼働）に設定されています。'
             );
         }
 
         if ($location->is_all_day) {
-            return new LocationStatusEvaluation(
+            return new LocationStatusEvaluationDTO(
                 status: LocationCurrentStatus::Available,
                 detail: '終日利用可能です。'
             );
@@ -49,7 +45,7 @@ class LocationAvailabilityService
             : $this->scheduleRepository->getForLocationOrdered($location);
 
         if ($schedules->isEmpty()) {
-            return new LocationStatusEvaluation(
+            return new LocationStatusEvaluationDTO(
                 status: LocationCurrentStatus::NoSchedule,
                 detail: '利用可能時間帯がまだ登録されていません。'
             );
@@ -64,13 +60,13 @@ class LocationAvailabilityService
             $slotRange = $matched->start_at->format('H:i').'〜'.$matched->end_at->format('H:i');
 
             if ($matched->isAvailable()) {
-                return new LocationStatusEvaluation(
+                return new LocationStatusEvaluationDTO(
                     status: LocationCurrentStatus::Available,
                     detail: "{$slotRange}で利用可能です（{$matched->end_at->format('H:i')}まで）。",
                 );
             }
 
-            return new LocationStatusEvaluation(
+            return new LocationStatusEvaluationDTO(
                 status: LocationCurrentStatus::UnavailablePending,
                 detail: "{$slotRange}は未確保（調整中）のため利用できません。",
             );
@@ -79,7 +75,7 @@ class LocationAvailabilityService
         // 枠外の場合
         $latestEnd = $schedules->max('end_at');
         if ($latestEnd && $dateTime > $latestEnd) {
-            return new LocationStatusEvaluation(
+            return new LocationStatusEvaluationDTO(
                 status: LocationCurrentStatus::NoSchedule,
                 detail: 'すべての利用可能期間が終了しました。'
             );
@@ -94,7 +90,7 @@ class LocationAvailabilityService
             ? '次回利用可能枠: '.$next->start_at->format('n/j H:i').'〜'.$next->end_at->format('H:i')
             : '現在利用時間外です。';
 
-        return new LocationStatusEvaluation(
+        return new LocationStatusEvaluationDTO(
             status: LocationCurrentStatus::UnavailableOutOfHours,
             detail: $nextDetail,
         );

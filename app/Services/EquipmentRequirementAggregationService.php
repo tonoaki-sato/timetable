@@ -12,13 +12,13 @@ use App\Models\FestivalEditionEquipment;
 use App\Models\SiteMap;
 use App\Models\Timetable;
 use App\Repositories\Contracts\FestivalEditionEquipmentRepositoryInterface;
-use App\Services\SiteMap\ConeMapEquipmentAggregationService;
+use App\Services\SiteMap\SiteMapConeEquipmentAggregationService;
 use Illuminate\Database\Eloquent\Collection;
 
 class EquipmentRequirementAggregationService
 {
     public function __construct(
-        protected ConeMapEquipmentAggregationService $coneMapAggregationService,
+        protected SiteMapConeEquipmentAggregationService $coneMapAggregationService,
         protected FestivalEditionEquipmentRepositoryInterface $editionEquipmentRepository,
     ) {}
 

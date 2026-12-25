@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -38,7 +39,7 @@ class UpdateUserRequest extends FormRequest
 
         // 管理者による他ユーザー編集時のみ権限ロールと有効状態の変更をバリデーション
         if ($this->user()?->isAdmin() && $targetUser->id !== $this->user()?->id) {
-            $rules['role'] = ['required', 'string', 'in:admin,operator'];
+            $rules['role'] = ['required', 'string', Rule::enum(UserRole::class)];
             $rules['is_active'] = ['nullable', 'boolean'];
         }
 

@@ -3,11 +3,8 @@
 namespace App\Services;
 
 use App\DTOs\Goza\GozaDayItemSaleRowDTO;
-use App\DTOs\Goza\GozaEquipmentHandoverSheetRowDTO;
 use App\DTOs\Goza\GozaReceptionRowDTO;
 use App\DTOs\Goza\GozaReceptionSummaryDTO;
-use App\DTOs\Goza\GozaSetupPatrolSheetRowDTO;
-use App\Enums\BoothFacilityCategory;
 use App\Enums\Goza\GozaAttendanceStatus;
 use App\Enums\Goza\GozaBoothCategory;
 use App\Enums\ParticipationDay;
@@ -16,16 +13,20 @@ use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
 use App\Models\GozaDayItemSale;
-use App\Models\GozaRentalItem;
-use App\Models\Timetable;
+use App\Models\GozaItem;
 use App\Repositories\Contracts\GozaDayCheckinRepositoryInterface;
+use App\Services\Goza\GozaCheckSheetDataService;
+use App\Services\Goza\GozaEditionScheduleResolver;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class GozaCheckinService
 {
     public function __construct(
         protected GozaDayCheckinRepositoryInterface $checkinRepository,
+        protected GozaEditionScheduleResolver $scheduleResolver,
+        protected GozaCheckSheetDataService $checkSheetDataService,
     ) {}
 
     /**
@@ -35,88 +36,28 @@ class GozaCheckinService
      */
     public function resolveBoothMastersByVendorForEdition(int $editionId): Collection
     {
-        return $this->checkinRepository->getBoothMastersByVendorForEdition($editionId);
+        return $this->checkinRepository->getBoothMastersByVendorForDay($editionId, null);
     }
 
     /**
-     * 開催回次の1日目・2日目ラベルおよび開催期間文字列を解決（運行日程未登録でも動作）
-     *
      * @return array{1: string, 2: string}
      */
     public function resolveDayLabels(FestivalEdition $edition): array
     {
-        $edition->loadMissing('timetables');
-        $timetables = $edition->timetables->values();
-
-        $labels = [1 => '1日目', 2 => '2日目'];
-        foreach ([1, 2] as $dayNumber) {
-            /** @var Timetable|null $tt */
-            $tt = $timetables->get($dayNumber - 1);
-            if ($tt?->target_date !== null) {
-                $labels[$dayNumber] = "{$dayNumber}日目（{$tt->target_date->format('m/d')}）";
-            }
-        }
-
-        return $labels;
+        return $this->scheduleResolver->resolveDayLabels($edition);
     }
 
-    /**
-     * 開催回次の開催期間表記を解決（帳票ヘッダー用）
-     */
     public function resolvePeriodLabel(FestivalEdition $edition): string
     {
-        $edition->loadMissing('timetables');
-        $dates = $edition->timetables
-            ->pluck('target_date')
-            ->filter()
-            ->map(static fn ($d): string => $d->format('Y年m月d日'))
-            ->values()
-            ->all();
-
-        if ($dates === []) {
-            return "{$edition->year}年開催";
-        }
-        if (count($dates) === 1) {
-            return $dates[0];
-        }
-
-        return $dates[0].' 〜 '.$dates[count($dates) - 1];
+        return $this->scheduleResolver->resolvePeriodLabel($edition);
     }
 
     /**
-     * ブースマスター一覧から参加日程 Enum を統合解決（未配置は両日扱い）
-     *
      * @param  Collection<int, BoothFacilityMaster>  $vendorBooths
      */
     public function resolveParticipationDay(Collection $vendorBooths): ParticipationDay
     {
-        if ($vendorBooths->isEmpty()) {
-            return ParticipationDay::Both;
-        }
-
-        $hasDay1 = false;
-        $hasDay2 = false;
-        foreach ($vendorBooths as $booth) {
-            $pd = $booth->participationDayEnum();
-            if ($pd->appliesToDayNumber(1)) {
-                $hasDay1 = true;
-            }
-            if ($pd->appliesToDayNumber(2)) {
-                $hasDay2 = true;
-            }
-        }
-
-        if ($hasDay1 && $hasDay2) {
-            return ParticipationDay::Both;
-        }
-        if ($hasDay1) {
-            return ParticipationDay::Day1;
-        }
-        if ($hasDay2) {
-            return ParticipationDay::Day2;
-        }
-
-        return ParticipationDay::Both;
+        return $this->scheduleResolver->resolveParticipationDay($vendorBooths);
     }
 
     /**
@@ -128,18 +69,18 @@ class GozaCheckinService
      *   period_label: string,
      *   rows: list<GozaReceptionRowDTO>,
      *   item_sales: list<GozaDayItemSaleRowDTO>,
-     *   consumable_items: Collection<int, GozaRentalItem>,
+     *   consumable_items: Collection<int, GozaItem>,
      *   summary: GozaReceptionSummaryDTO
      * }
      */
     public function getReceptionData(FestivalEdition $edition): array
     {
         $consumableItems = $this->checkinRepository->getActiveConsumableItems();
-        $dayLabels = $this->resolveDayLabels($edition);
-        $periodLabel = $this->resolvePeriodLabel($edition);
+        $dayLabels = $this->scheduleResolver->resolveDayLabels($edition);
+        $periodLabel = $this->scheduleResolver->resolvePeriodLabel($edition);
 
         $applications = $this->checkinRepository->getApprovedApplicationsForEdition((int) $edition->id);
-        $boothMastersByVendor = $this->checkinRepository->getBoothMastersByVendorForEdition((int) $edition->id);
+        $boothMastersByVendor = $this->checkinRepository->getBoothMastersByVendorForDay((int) $edition->id, null);
         $itemSaleModels = $this->checkinRepository->getItemSalesForEdition((int) $edition->id);
 
         $itemSalesByAppId = [];
@@ -156,7 +97,7 @@ class GozaCheckinService
                 id: (int) $sale->id,
                 saleDay: $saleDay,
                 gozaApplicationId: $appId,
-                gozaRentalItemId: (int) $sale->goza_rental_item_id,
+                gozaRentalItemId: (int) $sale->goza_item_id,
                 itemName: (string) ($sale->rentalItem?->name ?? '当日販売品'),
                 unitLabel: (string) ($sale->rentalItem?->unit_label ?? '点'),
                 quantity: (int) $sale->quantity,
@@ -202,7 +143,7 @@ class GozaCheckinService
                 ? ($boothMastersByVendor->get($app->vendor_id) ?? collect())
                 : collect();
 
-            $participationDays = $this->resolveParticipationDay($vendorBooths);
+            $participationDays = $this->scheduleResolver->resolveParticipationDay($vendorBooths);
             $participatesDay1 = $participationDays->appliesToDayNumber(1);
             $participatesDay2 = $participationDays->appliesToDayNumber(2);
 
@@ -380,7 +321,7 @@ class GozaCheckinService
                 ->getApprovedApplicationsForEdition((int) $edition->id)
                 ->keyBy('id');
             $boothMastersByVendor = $this->checkinRepository
-                ->getBoothMastersByVendorForEdition((int) $edition->id);
+                ->getBoothMastersByVendorForDay((int) $edition->id, null);
 
             $savedCount = 0;
 
@@ -395,7 +336,7 @@ class GozaCheckinService
                 $vendorBooths = $application->vendor_id !== null
                     ? ($boothMastersByVendor->get($application->vendor_id) ?? collect())
                     : collect();
-                $participationDays = $this->resolveParticipationDay($vendorBooths);
+                $participationDays = $this->scheduleResolver->resolveParticipationDay($vendorBooths);
 
                 $day1Status = $participationDays->appliesToDayNumber(1)
                     ? (string) ($record['day1_attendance_status'] ?? GozaAttendanceStatus::Expected->value)
@@ -438,207 +379,93 @@ class GozaCheckinService
                 $savedCount++;
             }
 
-            $this->checkinRepository->syncItemSalesForEdition((int) $edition->id, $itemSales);
+            $preparedSales = $this->prepareItemSalesForEdition((int) $edition->id, $itemSales);
+            $this->checkinRepository->replaceItemSalesForEdition((int) $edition->id, $preparedSales);
 
             return $savedCount;
         });
     }
 
     /**
-     * ② 備品貸出・返却チェックシートPDF用データを構築（1日目・2日目セクションを1PDFでセット出力）
-     *
-     * @return array{
-     *   day_sections: list<array{
-     *     day_number: int,
-     *     day_label: string,
-     *     rows: list<GozaEquipmentHandoverSheetRowDTO>,
-     *     item_totals: list<array{
-     *       name: string,
-     *       unit_label: string,
-     *       unit_pack_size: int,
-     *       vendor_count: int,
-     *       requested_qty_total: int,
-     *       physical_qty_total: int
-     *     }>
-     *   }>
-     * }
+     * @param  array<int, array<string, mixed>>  $salesPayloads
+     * @return array<int, array{id: int|null, sale_day: int, goza_application_id: int|null, goza_item_id: int, quantity: int, unit_price: int, subtotal_amount: int, notes: string|null}>
+     */
+    protected function prepareItemSalesForEdition(int $editionId, array $salesPayloads): array
+    {
+        $existingSales = $this->checkinRepository->getItemSalesForEdition($editionId)->keyBy('id');
+        $itemIds = collect($salesPayloads)
+            ->pluck('goza_item_id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $consumableItemsById = $this->checkinRepository->getConsumableItemsByIds($itemIds);
+        $prepared = [];
+
+        foreach ($salesPayloads as $payload) {
+            $itemId = (int) $payload['goza_item_id'];
+            $item = $consumableItemsById->get($itemId);
+
+            if ($item === null) {
+                throw ValidationException::withMessages([
+                    'item_sales' => ['当日追加販売の品目には「当日販売消耗品」マスターのみ指定できます。'],
+                ]);
+            }
+
+            $saleDay = (int) ($payload['sale_day'] ?? 1);
+            if (! in_array($saleDay, [1, 2], true)) {
+                $saleDay = 1;
+            }
+
+            $qty = max(1, (int) $payload['quantity']);
+            $rawAppId = $payload['goza_application_id'] ?? null;
+            $appId = $rawAppId !== null && $rawAppId !== '' ? (int) $rawAppId : null;
+            $rawNotes = $payload['notes'] ?? null;
+            $notes = $rawNotes !== null && trim((string) $rawNotes) !== '' ? trim((string) $rawNotes) : null;
+            $saleId = isset($payload['id']) && $payload['id'] !== '' ? (int) $payload['id'] : null;
+
+            $existing = $saleId !== null ? $existingSales->get($saleId) : null;
+            $unitPrice = ($existing !== null && (int) $existing->goza_item_id === $itemId)
+                ? (int) $existing->unit_price
+                : (int) $item->unit_price;
+
+            $prepared[] = [
+                'id' => $existing?->id,
+                'sale_day' => $saleDay,
+                'goza_application_id' => $appId,
+                'goza_item_id' => $itemId,
+                'quantity' => $qty,
+                'unit_price' => $unitPrice,
+                'subtotal_amount' => $qty * $unitPrice,
+                'notes' => $notes,
+            ];
+        }
+
+        return $prepared;
+    }
+
+    /**
+     * @return array<string, mixed>
      */
     public function getEquipmentHandoverSheetData(FestivalEdition $edition): array
     {
-        $reception = $this->getReceptionData($edition);
-        $dayLabels = $reception['day_labels'];
-        $sections = [];
-
-        foreach ([1, 2] as $dayNumber) {
-            $boothMastersForDay = $this->checkinRepository->getBoothMastersByVendorForDay((int) $edition->id, $dayNumber);
-            $rows = [];
-            $totalsMap = [];
-
-            foreach ($reception['rows'] as $row) {
-                if ($row->rentalEquipments === []) {
-                    continue;
-                }
-                $participates = $dayNumber === 2 ? $row->participatesDay2 : $row->participatesDay1;
-                if (! $participates) {
-                    continue;
-                }
-
-                $app = $row->application;
-                $vendorBooths = $app->vendor_id !== null
-                    ? ($boothMastersForDay->get($app->vendor_id) ?? collect())
-                    : collect();
-                $dayCodes = $vendorBooths
-                    ->map(static fn (BoothFacilityMaster $m): ?string => $m->presenter()->primaryPlacementCode())
-                    ->filter()
-                    ->values()
-                    ->all();
-                $boothCodes = $dayCodes !== [] ? $dayCodes : $row->boothCodes;
-                $primaryCode = $boothCodes[0] ?? $row->primaryCode;
-
-                $items = [];
-                $seenKeys = [];
-
-                foreach ($row->rentalEquipments as $eq) {
-                    $items[] = [
-                        'name' => $eq['name'],
-                        'unit_label' => $eq['unit_label'],
-                        'requested_qty' => $eq['requested_qty'],
-                        'bundled_qty' => $eq['bundled_qty'],
-                        'unit_pack_size' => $eq['unit_pack_size'],
-                        'physical_qty' => $eq['physical_qty'],
-                    ];
-
-                    $key = $eq['name'].'|'.$eq['unit_label'].'|'.$eq['unit_pack_size'];
-                    if (! isset($totalsMap[$key])) {
-                        $totalsMap[$key] = [
-                            'name' => $eq['name'],
-                            'unit_label' => $eq['unit_label'],
-                            'unit_pack_size' => $eq['unit_pack_size'],
-                            'vendor_count' => 0,
-                            'requested_qty_total' => 0,
-                            'physical_qty_total' => 0,
-                        ];
-                    }
-                    if (! isset($seenKeys[$key])) {
-                        $totalsMap[$key]['vendor_count']++;
-                        $seenKeys[$key] = true;
-                    }
-                    $totalsMap[$key]['requested_qty_total'] += $eq['requested_qty'];
-                    $totalsMap[$key]['physical_qty_total'] += $eq['physical_qty'];
-                }
-
-                $rows[] = new GozaEquipmentHandoverSheetRowDTO(
-                    application: $app,
-                    primaryCode: $primaryCode,
-                    boothCodes: $boothCodes,
-                    items: $items,
-                );
-            }
-
-            usort($rows, static function (GozaEquipmentHandoverSheetRowDTO $a, GozaEquipmentHandoverSheetRowDTO $b): int {
-                $codeA = $a->primaryCode === '未配置' ? 'ZZZZ' : $a->primaryCode;
-                $codeB = $b->primaryCode === '未配置' ? 'ZZZZ' : $b->primaryCode;
-
-                return strcmp($codeA, $codeB)
-                    ?: strcmp($a->application->application_code, $b->application->application_code);
-            });
-
-            $sections[] = [
-                'day_number' => $dayNumber,
-                'day_label' => $dayLabels[$dayNumber],
-                'rows' => $rows,
-                'item_totals' => array_values($totalsMap),
-            ];
-        }
-
-        return ['day_sections' => $sections];
+        return $this->checkSheetDataService->getEquipmentHandoverSheetData($edition);
     }
 
     /**
-     * ③ 設営確認巡回チェックシートPDF用データを構築（1日目・2日目セクションを1PDFでセット出力）
-     *
-     * @return array{
-     *   day_sections: list<array{
-     *     day_number: int,
-     *     day_label: string,
-     *     rows: list<GozaSetupPatrolSheetRowDTO>
-     *   }>
-     * }
+     * @return array<string, mixed>
      */
     public function getSetupPatrolSheetData(FestivalEdition $edition): array
     {
-        $reception = $this->getReceptionData($edition);
-        $dayLabels = $reception['day_labels'];
-        $sections = [];
-
-        foreach ([1, 2] as $dayNumber) {
-            $boothMastersForDay = $this->checkinRepository->getBoothMastersByVendorForDay((int) $edition->id, $dayNumber);
-            $rows = [];
-
-            foreach ($reception['rows'] as $row) {
-                $participates = $dayNumber === 2 ? $row->participatesDay2 : $row->participatesDay1;
-                if (! $participates) {
-                    continue;
-                }
-
-                $app = $row->application;
-                $vendorBooths = $app->vendor_id !== null
-                    ? ($boothMastersForDay->get($app->vendor_id) ?? collect())
-                    : collect();
-                /** @var BoothFacilityMaster|null $primary */
-                $primary = $vendorBooths->first();
-                $dayCodes = $vendorBooths
-                    ->map(static fn (BoothFacilityMaster $m): ?string => $m->presenter()->primaryPlacementCode())
-                    ->filter()
-                    ->values()
-                    ->all();
-                $boothCodes = $dayCodes !== [] ? $dayCodes : $row->boothCodes;
-                $primaryCode = $boothCodes[0] ?? $row->primaryCode;
-
-                $needsScreen = (bool) $app->needs_three_side_screen
-                    || $app->lines->contains('booth_category', GozaBoothCategory::FoodOnsiteCooking->value)
-                    || $primary?->categoryEnum() === BoothFacilityCategory::GozaOutdoorCooking;
-
-                $rows[] = new GozaSetupPatrolSheetRowDTO(
-                    application: $app,
-                    primaryCode: $primaryCode,
-                    boothCodes: $boothCodes,
-                    areaName: (string) ($primary?->area?->name ?? '通り'),
-                    needsScreen: $needsScreen,
-                );
-            }
-
-            usort($rows, static function (GozaSetupPatrolSheetRowDTO $a, GozaSetupPatrolSheetRowDTO $b): int {
-                $codeA = $a->primaryCode === '未配置' ? 'ZZZZ' : $a->primaryCode;
-                $codeB = $b->primaryCode === '未配置' ? 'ZZZZ' : $b->primaryCode;
-
-                return strcmp($codeA, $codeB)
-                    ?: strcmp($a->application->application_code, $b->application->application_code);
-            });
-
-            $sections[] = [
-                'day_number' => $dayNumber,
-                'day_label' => $dayLabels[$dayNumber],
-                'rows' => $rows,
-            ];
-        }
-
-        return ['day_sections' => $sections];
+        return $this->checkSheetDataService->getSetupPatrolSheetData($edition);
     }
 
     /**
-     * ④ 追加ゴミ袋販売・現金受領チェックシートPDF用データを構築（開催回次共通）
-     *
-     * @return array{
-     *   consumable_items: Collection<int, GozaRentalItem>,
-     *   blank_row_count: int
-     * }
+     * @return array{consumable_items: Collection<int, GozaItem>, blank_row_count: int}
      */
     public function getExtraBagSalesSheetData(): array
     {
-        return [
-            'consumable_items' => $this->checkinRepository->getActiveConsumableItems(),
-            'blank_row_count' => 20,
-        ];
+        return $this->checkSheetDataService->getExtraBagSalesSheetData();
     }
 }

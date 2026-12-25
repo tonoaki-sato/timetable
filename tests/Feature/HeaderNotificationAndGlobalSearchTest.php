@@ -13,6 +13,7 @@ use App\Models\TaskGroup;
 use App\Models\Timetable;
 use App\Models\User;
 use App\Models\Vendor;
+use App\Services\GlobalSearchService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -164,5 +165,14 @@ class HeaderNotificationAndGlobalSearchTest extends TestCase
 
         $groups = collect($searchRes->json('groups'))->pluck('key')->all();
         $this->assertEqualsCanonicalizing(['staff', 'vendors', 'equipments', 'schedules', 'tasks'], $groups);
+    }
+
+    public function test_global_search_hides_logistics_screen_when_user_cannot_view_site_maps(): void
+    {
+        $inactiveUser = User::factory()->create(['role' => 'viewer', 'is_active' => false]);
+        $result = app(GlobalSearchService::class)->search('搬出入', $inactiveUser);
+        $screenKeys = collect($result['groups'])
+            ->firstWhere('key', 'screens')['items'] ?? [];
+        $this->assertNotContains('搬入・搬出経路図（白地図）', collect($screenKeys)->pluck('title')->all());
     }
 }

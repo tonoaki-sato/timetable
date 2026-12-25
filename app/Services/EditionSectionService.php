@@ -29,7 +29,7 @@ class EditionSectionService
      */
     public function getEditionSectionsForEdition(FestivalEdition $edition): Collection
     {
-        return self::orderIntoTree($this->editionSectionRepository->getForEditionWithDetails($edition));
+        return self::orderIntoTree($this->editionSectionRepository->getForEdition($edition));
     }
 
     /**

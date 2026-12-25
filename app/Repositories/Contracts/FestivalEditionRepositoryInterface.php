@@ -20,6 +20,11 @@ interface FestivalEditionRepositoryInterface
     public function findById(int $id): ?FestivalEdition;
 
     /**
+     * IDで開催回次を取得（存在しない場合は例外）
+     */
+    public function findByIdOrFail(int $id): FestivalEdition;
+
+    /**
      * 新規開催回次を登録
      *
      * @param  array<string, mixed>  $data

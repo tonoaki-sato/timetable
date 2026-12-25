@@ -22,7 +22,7 @@ class NextTasksServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->service = new NextTasksService;
+        $this->service = app(NextTasksService::class);
     }
 
     public function test_returns_non_main_event_day_context_when_no_timetable_and_no_tasks_for_today(): void

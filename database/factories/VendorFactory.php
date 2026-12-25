@@ -2,8 +2,8 @@
 
 namespace Database\Factories;
 
-use App\Enums\Goza\GozaContactMethod;
 use App\Enums\Goza\GozaMemberType;
+use App\Enums\Vendor\VendorContactMethod;
 use App\Models\Vendor;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -28,7 +28,7 @@ class VendorFactory extends Factory
             'contact_person' => fake()->name(),
             'contact' => '045-'.fake()->numerify('###-####'),
             'email' => fake()->safeEmail(),
-            'contact_method' => GozaContactMethod::Email->value,
+            'contact_method' => VendorContactMethod::Email->value,
             'address' => '横浜市保土ケ谷区岩井町'.fake()->buildingNumber(),
             'is_watchlisted' => false,
             'notes' => null,

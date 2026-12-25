@@ -3,7 +3,7 @@
 namespace App\Repositories\Contracts;
 
 use App\Models\GozaFeeMaster;
-use App\Models\GozaRentalItem;
+use App\Models\GozaItem;
 use Illuminate\Database\Eloquent\Collection;
 
 interface GozaMasterRepositoryInterface
@@ -25,7 +25,7 @@ interface GozaMasterRepositoryInterface
     /**
      * 現行ござ市貸出品マスター一覧を取得
      *
-     * @return Collection<int, GozaRentalItem>
+     * @return Collection<int, GozaItem>
      */
     public function getAllRentalItems(): Collection;
 
@@ -34,17 +34,17 @@ interface GozaMasterRepositoryInterface
      *
      * @param  array<string, mixed>  $data
      */
-    public function createRentalItem(array $data): GozaRentalItem;
+    public function createRentalItem(array $data): GozaItem;
 
     /**
      * 貸出品を更新
      *
      * @param  array<string, mixed>  $data
      */
-    public function updateRentalItem(GozaRentalItem $rentalItem, array $data): GozaRentalItem;
+    public function updateRentalItem(GozaItem $rentalItem, array $data): GozaItem;
 
     /**
      * 貸出品を削除
      */
-    public function deleteRentalItem(GozaRentalItem $rentalItem): bool;
+    public function deleteRentalItem(GozaItem $rentalItem): bool;
 }

@@ -3,15 +3,15 @@
 namespace Tests\Feature;
 
 use App\Actions\Goza\DownloadGozaApplicationsPdfAction;
-use App\DTOs\GozaApplicationFilterDTO;
+use App\DTOs\Goza\GozaApplicationFilterDTO;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaBoothCategory;
 use App\Enums\Goza\GozaFireUsageType;
 use App\Enums\Goza\GozaFoodHygieneType;
-use App\Enums\Goza\GozaRentalItemRole;
+use App\Enums\Goza\GozaItemRole;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
-use App\Models\GozaRentalItem;
+use App\Models\GozaItem;
 use App\Models\User;
 use App\Models\Vendor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -29,11 +29,11 @@ class GozaApplicationsPdfTest extends TestCase
 
     protected FestivalEdition $edition;
 
-    protected GozaRentalItem $tarpRental;
+    protected GozaItem $tarpRental;
 
-    protected GozaRentalItem $screenRental;
+    protected GozaItem $screenRental;
 
-    protected GozaRentalItem $weightSetRental;
+    protected GozaItem $weightSetRental;
 
     protected function setUp(): void
     {
@@ -50,8 +50,8 @@ class GozaApplicationsPdfTest extends TestCase
             'status' => 'open',
         ]);
 
-        $this->screenRental = GozaRentalItem::factory()->create([
-            'item_role' => GozaRentalItemRole::Screen->value,
+        $this->screenRental = GozaItem::factory()->create([
+            'item_role' => GozaItemRole::Screen->value,
             'name' => 'タープテント用三方幕',
             'unit_price' => 1000,
             'unit_pack_size' => 1,
@@ -59,9 +59,9 @@ class GozaApplicationsPdfTest extends TestCase
             'display_order' => 20,
         ]);
 
-        $this->tarpRental = GozaRentalItem::factory()->create([
-            'item_role' => GozaRentalItemRole::TarpTent->value,
-            'bundled_rental_item_id' => $this->screenRental->id,
+        $this->tarpRental = GozaItem::factory()->create([
+            'item_role' => GozaItemRole::TarpTent->value,
+            'bundled_item_id' => $this->screenRental->id,
             'name' => 'タープテント',
             'unit_price' => 5000,
             'unit_pack_size' => 1,
@@ -69,8 +69,8 @@ class GozaApplicationsPdfTest extends TestCase
             'display_order' => 10,
         ]);
 
-        $this->weightSetRental = GozaRentalItem::factory()->create([
-            'item_role' => GozaRentalItemRole::Weight->value,
+        $this->weightSetRental = GozaItem::factory()->create([
+            'item_role' => GozaItemRole::Weight->value,
             'name' => 'ウエイト（4個セット）',
             'unit_price' => 1000,
             'unit_pack_size' => 4,
@@ -81,7 +81,7 @@ class GozaApplicationsPdfTest extends TestCase
 
     public function test_guest_is_redirected_and_authenticated_roles_can_download_pdf(): void
     {
-        $url = route('goza.applications.export-pdf', ['festival_edition_id' => $this->edition->id]);
+        $url = route('goza.applications.pdf', ['festival_edition_id' => $this->edition->id]);
 
         $this->get($url)->assertRedirect(route('login'));
 
@@ -107,14 +107,15 @@ class GozaApplicationsPdfTest extends TestCase
         ]);
 
         // 1. 出店決定・現地調理（タープ2張＋三方幕セット込2枚＋ウエイト2セット=実数8個）
-        $appA = GozaApplication::factory()->create([
+        $appA = GozaApplication::factory()->withHygieneProfile([
+            'food_hygiene_type' => GozaFoodHygieneType::OnsiteCooking->value,
+            'fire_usage_type' => GozaFireUsageType::Fire->value,
+            'needs_three_side_screen' => true,
+        ])->create([
             'festival_edition_id' => $this->edition->id,
             'vendor_id' => $vendorA->id,
             'application_code' => 'GZ-2026-0001',
             'status' => GozaApplicationStatus::Approved->value,
-            'food_hygiene_type' => GozaFoodHygieneType::OnsiteCooking->value,
-            'fire_usage_type' => GozaFireUsageType::Fire->value,
-            'needs_three_side_screen' => true,
             'total_booth_units' => 1.5,
             'total_fee' => 22000,
             'consultation_memo' => '水道近く希望',
@@ -127,7 +128,7 @@ class GozaApplicationsPdfTest extends TestCase
         ]);
         $appA->equipments()->createMany([
             [
-                'goza_rental_item_id' => $this->tarpRental->id,
+                'goza_item_id' => $this->tarpRental->id,
                 'requested_qty' => 2,
                 'bundled_qty' => 0,
                 'unit_price' => 5000,
@@ -136,7 +137,7 @@ class GozaApplicationsPdfTest extends TestCase
                 'subtotal_fee' => 10000,
             ],
             [
-                'goza_rental_item_id' => $this->screenRental->id,
+                'goza_item_id' => $this->screenRental->id,
                 'requested_qty' => 2,
                 'bundled_qty' => 2,
                 'unit_price' => 1000,
@@ -145,7 +146,7 @@ class GozaApplicationsPdfTest extends TestCase
                 'subtotal_fee' => 0,
             ],
             [
-                'goza_rental_item_id' => $this->weightSetRental->id,
+                'goza_item_id' => $this->weightSetRental->id,
                 'requested_qty' => 2,
                 'bundled_qty' => 0,
                 'unit_price' => 1000,
@@ -156,13 +157,14 @@ class GozaApplicationsPdfTest extends TestCase
         ]);
 
         // 2. 出店決定・一般雑貨（ウエイト1セット=実数4個）
-        $appB = GozaApplication::factory()->create([
+        $appB = GozaApplication::factory()->withHygieneProfile([
+            'food_hygiene_type' => GozaFoodHygieneType::None->value,
+            'fire_usage_type' => GozaFireUsageType::None->value,
+        ])->create([
             'festival_edition_id' => $this->edition->id,
             'vendor_id' => $vendorB->id,
             'application_code' => 'GZ-2026-0002',
             'status' => GozaApplicationStatus::Approved->value,
-            'food_hygiene_type' => GozaFoodHygieneType::None->value,
-            'fire_usage_type' => GozaFireUsageType::None->value,
             'total_booth_units' => 1.0,
             'total_fee' => 6000,
             'consultation_memo' => '日陰希望',
@@ -174,7 +176,7 @@ class GozaApplicationsPdfTest extends TestCase
             'subtotal_fee' => 5000,
         ]);
         $appB->equipments()->create([
-            'goza_rental_item_id' => $this->weightSetRental->id,
+            'goza_item_id' => $this->weightSetRental->id,
             'requested_qty' => 1,
             'bundled_qty' => 0,
             'unit_price' => 1000,
@@ -193,7 +195,7 @@ class GozaApplicationsPdfTest extends TestCase
             'total_fee' => 10000,
         ]);
         $appC->equipments()->create([
-            'goza_rental_item_id' => $this->tarpRental->id,
+            'goza_item_id' => $this->tarpRental->id,
             'requested_qty' => 5,
             'bundled_qty' => 0,
             'unit_price' => 5000,
@@ -218,7 +220,7 @@ class GozaApplicationsPdfTest extends TestCase
         $this->assertSame(28000, $viewData['summary']['total_fee_sum']);
         $this->assertContains('審査状況: 出店決定', $viewData['filterLabels']);
 
-        $equipSummaries = collect($viewData['equipmentSummaries'])->keyBy('goza_rental_item_id');
+        $equipSummaries = collect($viewData['equipmentSummaries'])->keyBy('goza_item_id');
         // タープテント: appA の 2張のみ（appCの5張は除外）
         $this->assertSame(1, $equipSummaries->get($this->tarpRental->id)['application_count']);
         $this->assertSame(2, $equipSummaries->get($this->tarpRental->id)['total_requested_qty']);
@@ -266,7 +268,7 @@ class GozaApplicationsPdfTest extends TestCase
 
         $res->assertStatus(200);
         $res->assertSee('申込一覧PDF');
-        $expectedPdfUrl = route('goza.applications.export-pdf', [
+        $expectedPdfUrl = route('goza.applications.pdf', [
             'festival_edition_id' => $this->edition->id,
             'status' => GozaApplicationStatus::Approved->value,
             'search' => 'テスト',

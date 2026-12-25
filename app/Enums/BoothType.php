@@ -55,4 +55,12 @@ enum BoothType: string
             self::FreeArea => 'bg-slate-100 text-slate-700 border-slate-200',
         };
     }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function values(): array
+    {
+        return array_column(self::cases(), 'value');
+    }
 }

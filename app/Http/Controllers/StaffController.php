@@ -45,11 +45,11 @@ class StaffController extends Controller
                 sort: $sort,
                 direction: $direction,
             );
-            $allData = $this->staffService->getIndexViewData();
+            $totalCount = $this->staffService->getTotalCount();
 
             return response()->json([
                 'success' => true,
-                'total_count' => $allData['staffMembers']->count(),
+                'total_count' => $totalCount,
                 'filtered_count' => $filtered->count(),
                 'staff' => $filtered->map(
                     static fn (Staff $staff): array => $staff->presenter()->toModalPayload(

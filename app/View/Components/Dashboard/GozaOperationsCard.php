@@ -2,10 +2,8 @@
 
 namespace App\View\Components\Dashboard;
 
-use App\Enums\Goza\GozaApplicationStatus;
-use App\Enums\Goza\GozaNotificationStatus;
 use App\Models\FestivalEdition;
-use App\Models\GozaApplication;
+use App\Repositories\Contracts\GozaApplicationRepositoryInterface;
 use App\Services\WorkspaceContextService;
 use Illuminate\Contracts\View\View;
 use Illuminate\View\Component;
@@ -26,36 +24,17 @@ class GozaOperationsCard extends Component
 
     public function __construct(
         protected WorkspaceContextService $workspaceContextService,
+        protected GozaApplicationRepositoryInterface $applicationRepository,
     ) {
         $this->edition = $this->workspaceContextService->getSelectedEdition();
 
-        if ($this->edition) {
-            $counts = GozaApplication::query()
-                ->where('festival_edition_id', $this->edition->id)
-                ->selectRaw('status, COUNT(*) as aggregate_count')
-                ->groupBy('status')
-                ->pluck('aggregate_count', 'status');
-
-            $this->totalApplications = (int) $counts->sum();
-            $this->approvedApplications = (int) ($counts->get(GozaApplicationStatus::Approved->value) ?? 0);
-            $this->pendingReviewApplications = (int) ($counts->get(GozaApplicationStatus::Received->value) ?? 0)
-                + (int) ($counts->get(GozaApplicationStatus::Reviewing->value) ?? 0);
-
-            $this->unconfirmedApplications = GozaApplication::query()
-                ->where('festival_edition_id', $this->edition->id)
-                ->where('is_confirmed', false)
-                ->whereNotIn('status', [GozaApplicationStatus::TestExcluded->value, GozaApplicationStatus::Cancelled->value])
-                ->count();
-
-            $this->pendingNotificationApplications = GozaApplication::query()
-                ->where('festival_edition_id', $this->edition->id)
-                ->where('notification_status', GozaNotificationStatus::Pending->value)
-                ->whereIn('status', [
-                    GozaApplicationStatus::Approved->value,
-                    GozaApplicationStatus::Waitlisted->value,
-                    GozaApplicationStatus::Rejected->value,
-                ])
-                ->count();
+        if ($this->edition !== null) {
+            $counts = $this->applicationRepository->getOperationsCardCounts((int) $this->edition->id);
+            $this->totalApplications = $counts['total'];
+            $this->approvedApplications = $counts['approved'];
+            $this->pendingReviewApplications = $counts['pending_review'];
+            $this->unconfirmedApplications = $counts['unconfirmed'];
+            $this->pendingNotificationApplications = $counts['pending_notification'];
         }
     }
 

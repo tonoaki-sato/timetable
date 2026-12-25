@@ -326,7 +326,7 @@ class FeatureSettingTest extends TestCase
         ]);
         $this->assertTrue($openSetting->isOpen());
         $this->assertSame('open', $openSetting->getStatus());
-        $this->assertSame('受付中', $openSetting->getStatusLabel());
+        $this->assertSame('受付中', $openSetting->presenter()->statusLabel());
 
         // 2. 開始前（明日）: 開始前
         $upcomingSetting = FeatureSetting::create([
@@ -338,7 +338,7 @@ class FeatureSettingTest extends TestCase
         ]);
         $this->assertFalse($upcomingSetting->isOpen());
         $this->assertSame('upcoming', $upcomingSetting->getStatus());
-        $this->assertStringContainsString('開始前', $upcomingSetting->getStatusLabel());
+        $this->assertStringContainsString('開始前', $upcomingSetting->presenter()->statusLabel());
 
         // 3. 受付終了（昨日終了）: 受付終了
         $closedSetting = FeatureSetting::create([
@@ -350,7 +350,7 @@ class FeatureSettingTest extends TestCase
         ]);
         $this->assertFalse($closedSetting->isOpen());
         $this->assertSame('closed', $closedSetting->getStatus());
-        $this->assertStringContainsString('受付終了', $closedSetting->getStatusLabel());
+        $this->assertStringContainsString('受付終了', $closedSetting->presenter()->statusLabel());
     }
 
     /**

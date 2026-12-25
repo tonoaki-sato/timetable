@@ -4,12 +4,11 @@ namespace Database\Factories;
 
 use App\Enums\Goza\GozaApplicationSource;
 use App\Enums\Goza\GozaApplicationStatus;
-use App\Enums\Goza\GozaFireUsageType;
-use App\Enums\Goza\GozaFoodHygieneType;
 use App\Enums\Goza\GozaMemberType;
 use App\Enums\Goza\GozaNotificationStatus;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
+use App\Models\GozaApplicationHygieneProfile;
 use App\Models\Vendor;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -19,6 +18,27 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class GozaApplicationFactory extends Factory
 {
     protected $model = GozaApplication::class;
+
+    public function withHygieneProfile(array $attributes = []): static
+    {
+        return $this->afterCreating(function (GozaApplication $application) use ($attributes): void {
+            $application->hygieneProfile()->updateOrCreate(
+                ['goza_application_id' => $application->id],
+                array_merge(GozaApplicationHygieneProfile::factory()->raw(['goza_application_id' => $application->id]), $attributes)
+            );
+        });
+    }
+
+    public function configure(): static
+    {
+        return $this->afterCreating(function (GozaApplication $application): void {
+            if (! $application->hygieneProfile()->exists()) {
+                GozaApplicationHygieneProfile::factory()->create([
+                    'goza_application_id' => $application->id,
+                ]);
+            }
+        });
+    }
 
     /**
      * @return array<string, mixed>
@@ -39,18 +59,6 @@ class GozaApplicationFactory extends Factory
             'recommender_name' => null,
             'items_summary' => '物販テスト品目',
             'item_details' => null,
-            'food_hygiene_type' => GozaFoodHygieneType::None->value,
-            'food_manager_name' => null,
-            'food_manager_phone' => null,
-            'cooking_process_notes' => null,
-            'has_in_store_handwash' => false,
-            'food_labeling_confirmed' => false,
-            'ng_food_checked' => false,
-            'fire_usage_type' => GozaFireUsageType::None->value,
-            'is_own_storefront' => false,
-            'heating_equipment_details' => null,
-            'needs_three_side_screen' => false,
-            'brings_own_screen' => false,
             'agreed_rules' => true,
             'total_booth_units' => 1.0,
             'booth_fee_subtotal' => 5000,

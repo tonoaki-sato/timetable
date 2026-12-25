@@ -1,7 +1,7 @@
 /**
  * Undo / Redo ヒストリー管理
  */
-export function createConeMapHistory(ctx, deps) {
+export function createSiteMapConeHistory(ctx, deps) {
     function pushHistory(action) {
         ctx.state.undoStack.push(action);
         if (ctx.state.undoStack.length > 30) ctx.state.undoStack.shift();

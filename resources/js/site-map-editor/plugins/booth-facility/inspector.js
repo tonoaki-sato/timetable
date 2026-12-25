@@ -35,9 +35,7 @@ export function createInspector(ctx, deps) {
         });
     }
 
-    function setSingleSelection(kindOrId, maybeId = undefined) {
-        const kind = maybeId === undefined ? 'placement' : kindOrId;
-        const id = maybeId === undefined ? kindOrId : maybeId;
+    function setSingleSelection(kind, id) {
         ctx.state.inspLabelBefore = null;
         const prev = new Map(ctx.state.selectedItems);
         ctx.state.selectedItems.clear();
@@ -49,9 +47,7 @@ export function createInspector(ctx, deps) {
         syncSidebarCallouts();
     }
 
-    function toggleSelection(kindOrId, maybeId = undefined) {
-        const kind = maybeId === undefined ? 'placement' : kindOrId;
-        const id = maybeId === undefined ? kindOrId : maybeId;
+    function toggleSelection(kind, id) {
         ctx.state.inspLabelBefore = null;
         const prev = new Map(ctx.state.selectedItems);
         const k = itemKey(kind, id);

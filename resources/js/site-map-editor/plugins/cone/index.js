@@ -1,21 +1,21 @@
 import { loadSvgMap } from '../../../shared/svg-map-viewport.js';
-import { createConeMapApi } from './api.js';
+import { createSiteMapConeApi } from './api.js';
 import { createConeEditorContext } from './context.js';
-import { createConeMapHistory } from './history.js';
-import { createConeMapInspector } from './inspector.js';
-import { createConeMapInteractions } from './interactions.js';
-import { createConeMapRenderer } from './svg-renderer.js';
+import { createSiteMapConeHistory } from './history.js';
+import { createSiteMapConeInspector } from './inspector.js';
+import { createSiteMapConeInteractions } from './interactions.js';
+import { createSiteMapConeRenderer } from './svg-renderer.js';
 
 export function initConePlugin(appEl) {
     const ctx = createConeEditorContext(appEl);
     const deps = {};
 
-    deps.inspector = createConeMapInspector(ctx, deps);
-    deps.history = createConeMapHistory(ctx, deps);
-    deps.api = createConeMapApi(ctx, deps);
-    deps.interactions = createConeMapInteractions(ctx, deps);
+    deps.inspector = createSiteMapConeInspector(ctx, deps);
+    deps.history = createSiteMapConeHistory(ctx, deps);
+    deps.api = createSiteMapConeApi(ctx, deps);
+    deps.interactions = createSiteMapConeInteractions(ctx, deps);
 
-    deps.renderer = createConeMapRenderer(ctx, {
+    deps.renderer = createSiteMapConeRenderer(ctx, {
         onNodeMouseDown: (e, kind, entity) => deps.interactions.handleNodeMouseDown(e, kind, entity),
         onNodeDblClick: (e, kind, entity) => deps.interactions.handleNodeDblClick(e, kind, entity),
         onCalloutAnchorMouseDown: (e, callout) => deps.interactions.handleCalloutAnchorMouseDown(e, callout),

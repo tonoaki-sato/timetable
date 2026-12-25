@@ -50,7 +50,7 @@ class StoreTimetableRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'festival_edition_id' => ['nullable', 'integer', 'exists:festival_editions,id'],
+            'festival_edition_id' => ['required', 'integer', 'exists:festival_editions,id'],
             'target_date' => ['required', 'date', 'unique:timetables,target_date'],
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:5000'],

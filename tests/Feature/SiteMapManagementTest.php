@@ -4,11 +4,11 @@ namespace Tests\Feature;
 
 use App\Enums\SiteMapType;
 use App\Models\BoothFacilityMaster;
-use App\Models\ConeMapCone;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
+use App\Models\SiteMapCone;
 use App\Models\SiteMapLogisticsPoint;
 use App\Models\SiteMapLogisticsRoute;
 use App\Models\SiteMapPlacement;
@@ -223,7 +223,7 @@ class SiteMapManagementTest extends TestCase
             'festival_edition_id' => $this->editionA->id,
             'site_base_map_id' => $this->activeBaseMap->id,
         ]);
-        ConeMapCone::create([
+        SiteMapCone::create([
             'site_map_id' => $coneMap->id,
             'equipment_id' => $coneEq->id,
             'pos_x' => 150.0,

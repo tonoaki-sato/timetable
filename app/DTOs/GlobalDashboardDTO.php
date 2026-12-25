@@ -34,7 +34,7 @@ readonly class GlobalDashboardDTO
         public Collection $timetables,
         public ?int $daysUntilMainEvent,
         public ?string $nextEventName,
-        public PhaseContext $phaseContext,
+        public PhaseContextDTO $phaseContext,
         public WorkspaceMode $mode = WorkspaceMode::Planning,
         public array $readinessItems = [],
         public int $readinessScorePercent = 100,

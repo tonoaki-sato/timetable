@@ -187,7 +187,7 @@ class DownloadSectionRollCallPdfAction
     protected function resolveSectionsForEdition(FestivalEdition $edition): Collection
     {
         return EditionSectionService::orderIntoTree(
-            $this->editionSectionRepository->getForEditionPrint($edition)
+            $this->editionSectionRepository->getForEdition($edition)
         );
     }
 

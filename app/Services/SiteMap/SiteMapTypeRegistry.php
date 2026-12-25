@@ -5,8 +5,8 @@ namespace App\Services\SiteMap;
 use App\Enums\SiteMapType;
 use App\Services\SiteMap\Contracts\SiteMapTypeHandlerInterface;
 use App\Services\SiteMap\Handlers\BoothFacilityMapHandler;
-use App\Services\SiteMap\Handlers\ConeMapHandler;
 use App\Services\SiteMap\Handlers\LogisticsRouteMapHandler;
+use App\Services\SiteMap\Handlers\SiteMapConeHandler;
 use InvalidArgumentException;
 
 class SiteMapTypeRegistry
@@ -18,7 +18,7 @@ class SiteMapTypeRegistry
 
     public function __construct(
         BoothFacilityMapHandler $boothFacilityHandler,
-        ConeMapHandler $coneHandler,
+        SiteMapConeHandler $coneHandler,
         LogisticsRouteMapHandler $logisticsRouteHandler,
     ) {
         $this->register($boothFacilityHandler);

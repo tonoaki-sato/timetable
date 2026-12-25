@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\DTOs\TimetableOverviewDTO;
+use App\DTOs\Timetable\TimetableOverviewDTO;
 use App\Models\Task;
 use App\Models\Timetable;
 use App\Repositories\Contracts\EditionSectionRepositoryInterface;
@@ -13,25 +13,12 @@ use Carbon\Carbon;
 
 class TimetableOverviewService
 {
-    protected SectionRequestRepositoryInterface $sectionRequestRepository;
-
-    protected SectionDispatchRepositoryInterface $dispatchRepository;
-
-    protected EditionSectionRepositoryInterface $editionSectionRepository;
-
-    protected TaskRepositoryInterface $taskRepository;
-
     public function __construct(
-        ?SectionRequestRepositoryInterface $sectionRequestRepository = null,
-        ?SectionDispatchRepositoryInterface $dispatchRepository = null,
-        ?TaskRepositoryInterface $taskRepository = null,
-        ?EditionSectionRepositoryInterface $editionSectionRepository = null,
-    ) {
-        $this->sectionRequestRepository = $sectionRequestRepository ?? app(SectionRequestRepositoryInterface::class);
-        $this->dispatchRepository = $dispatchRepository ?? app(SectionDispatchRepositoryInterface::class);
-        $this->taskRepository = $taskRepository ?? app(TaskRepositoryInterface::class);
-        $this->editionSectionRepository = $editionSectionRepository ?? app(EditionSectionRepositoryInterface::class);
-    }
+        protected SectionRequestRepositoryInterface $sectionRequestRepository,
+        protected SectionDispatchRepositoryInterface $dispatchRepository,
+        protected TaskRepositoryInterface $taskRepository,
+        protected EditionSectionRepositoryInterface $editionSectionRepository,
+    ) {}
 
     /**
      * 運行計画に紐づく全体集計コンテキストを生成

@@ -10,8 +10,13 @@ use App\Models\Staff;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Models\Timetable;
+use App\Repositories\Contracts\EditionSectionRepositoryInterface;
+use App\Repositories\Contracts\FestivalEditionRepositoryInterface;
 use App\Repositories\Contracts\StaffRepositoryInterface;
 use App\Repositories\Contracts\TaskRepositoryInterface;
+use App\Repositories\Contracts\TimetableRepositoryInterface;
+use App\Repositories\Eloquent\StaffRepository;
+use App\Services\Staff\LeaderConsoleDataBuilder;
 use App\Services\StaffShiftViewService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -30,7 +35,8 @@ class StaffShiftViewServiceTest extends TestCase
 
         /** @var StaffRepositoryInterface&Stub $staffRepository */
         $staffRepository = $this->createStub(StaffRepositoryInterface::class);
-        $this->service = new StaffShiftViewService($staffRepository);
+        $this->app->instance(StaffRepositoryInterface::class, $staffRepository);
+        $this->service = app(StaffShiftViewService::class);
     }
 
     public function test_resolve_now_and_next_tasks_identifies_current_and_next_for_today(): void
@@ -97,8 +103,12 @@ class StaffShiftViewServiceTest extends TestCase
             ]);
 
             $realService = new StaffShiftViewService(
-                app(StaffRepositoryInterface::class),
+                app(StaffRepository::class),
                 app(TaskRepositoryInterface::class),
+                app(EditionSectionRepositoryInterface::class),
+                app(TimetableRepositoryInterface::class),
+                app(FestivalEditionRepositoryInterface::class),
+                app(LeaderConsoleDataBuilder::class),
             );
 
             $dto = $realService->getMyShiftViewData($staff, (string) $timetable->id);

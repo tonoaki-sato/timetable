@@ -239,18 +239,6 @@ class EquipmentRentalController extends Controller
      */
     protected function resolveEdition(?int $requestedEditionId, Request $request): ?FestivalEdition
     {
-        if ($requestedEditionId !== null && $requestedEditionId > 0) {
-            $found = FestivalEdition::find($requestedEditionId);
-            if ($found !== null) {
-                return $found;
-            }
-        }
-
-        $contextEdition = $this->workspaceContextService->resolve($request)->edition;
-        if ($contextEdition !== null) {
-            return $contextEdition;
-        }
-
-        return FestivalEdition::orderedDesc()->first();
+        return $this->workspaceContextService->resolveEditionForRequest($request, $requestedEditionId);
     }
 }

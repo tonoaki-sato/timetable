@@ -13,8 +13,8 @@
         </x-slot:breadcrumbs>
 
         <x-slot:actions>
-            @can('manage', App\Models\GozaRentalItem::class)
-                <x-ui.button variant="header-action" id="btn-open-create-rental-item" data-store-url="{{ route('goza.pricing.rentals.store') }}">
+            @can('manage', App\Models\GozaItem::class)
+                <x-ui.button variant="header-action" id="btn-open-create-rental-item" data-store-url="{{ route('goza.pricing.items.store') }}">
                     <span>➕</span>
                     <span>貸出品・販売品を追加</span>
                 </x-ui.button>
@@ -22,15 +22,7 @@
         </x-slot:actions>
     </x-page-header>
 
-    @php
-        $vendorMasterTabs = [
-            ['key' => 'vendors', 'label' => '出展・出店者マスター', 'icon' => '🏪', 'url' => route('vendors.index')],
-        ];
-        if (auth()->user()?->can('viewAny', App\Models\GozaFeeMaster::class)) {
-            $vendorMasterTabs[] = ['key' => 'goza-pricing', 'label' => '料金・貸出単価設定', 'icon' => '💴', 'url' => route('goza.pricing.index')];
-        }
-    @endphp
-    <x-section-tabs label="出店者・料金設定セクション" active="goza-pricing" :tabs="$vendorMasterTabs" />
+    <x-section-tabs label="出店者・料金設定セクション" active="goza-pricing" :tabs="\App\Presenters\NavigationPresenter::vendorMasterTabs(auth()->user())" />
 
     <x-ui.validation-errors title="料金・貸出品の入力内容にエラーがあります。" />
 
@@ -166,7 +158,7 @@
                                             <span>✏️</span>
                                             <span>編集</span>
                                         </button>
-                                        <form method="POST" action="{{ route('goza.pricing.rentals.destroy', $rentalItem) }}" class="inline"
+                                        <form method="POST" action="{{ route('goza.pricing.items.destroy', $rentalItem) }}" class="inline"
                                             data-confirm="品目「{{ $rentalItem->name }}」を削除しますか？&#10;※ 申込明細または当日販売履歴で使用中の場合は削除できず、停止中へ切り替える必要があります。">
                                             @csrf
                                             @method('DELETE')
@@ -254,7 +246,7 @@
     <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity modal-backdrop"></div>
     <div class="flex min-h-full items-center justify-center p-4">
         <div class="relative w-full sm:max-w-xl rounded-2xl bg-white shadow-xl border border-slate-200 overflow-hidden">
-            <form id="form-rental-item-mutation" method="POST" action="{{ route('goza.pricing.rentals.store') }}">
+            <form id="form-rental-item-mutation" method="POST" action="{{ route('goza.pricing.items.store') }}">
                 @csrf
                 <input type="hidden" id="rental-form-method" name="_method" value="POST">
                 <div class="px-5 py-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
@@ -266,14 +258,14 @@
                         <label for="rental_item_role" class="block font-bold text-slate-700 mb-1">ござ市品目役割 <span class="text-red-500">*</span></label>
                         <select id="rental_item_role" name="item_role" required
                             class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900">
-                            @foreach(\App\Enums\Goza\GozaRentalItemRole::cases() as $roleCase)
+                            @foreach(\App\Enums\Goza\GozaItemRole::cases() as $roleCase)
                                 <option value="{{ $roleCase->value }}">{{ $roleCase->label() }}</option>
                             @endforeach
                         </select>
                     </div>
                     <div>
-                        <label for="rental_bundled_rental_item_id" class="block font-bold text-slate-700 mb-1">基本セット付属貸出品（任意・現地調理で同数まで0円連動）</label>
-                        <select id="rental_bundled_rental_item_id" name="bundled_rental_item_id"
+                        <label for="rental_bundled_item_id" class="block font-bold text-slate-700 mb-1">基本セット付属貸出品（任意・現地調理で同数まで0円連動）</label>
+                        <select id="rental_bundled_item_id" name="bundled_item_id"
                             class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 disabled:bg-slate-100 disabled:text-slate-400">
                             <option value="">（なし・単独品目）</option>
                             @foreach($rentalItems->reject(static fn ($item): bool => $item->isConsumable()) as $candidateItem)

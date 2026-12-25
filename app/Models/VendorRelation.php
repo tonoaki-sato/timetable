@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Enums\Goza\GozaVendorRelationType;
+use App\Enums\Vendor\VendorRelationType;
 use Database\Factories\VendorRelationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -31,9 +31,9 @@ class VendorRelation extends Model
         ];
     }
 
-    public function getRelationTypeEnumAttribute(): GozaVendorRelationType
+    public function getRelationTypeEnumAttribute(): VendorRelationType
     {
-        return GozaVendorRelationType::tryFrom((string) $this->relation_type) ?? GozaVendorRelationType::Avoid;
+        return VendorRelationType::tryFrom((string) $this->relation_type) ?? VendorRelationType::Avoid;
     }
 
     public function vendor(): BelongsTo

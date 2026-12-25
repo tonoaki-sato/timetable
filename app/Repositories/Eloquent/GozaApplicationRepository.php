@@ -2,8 +2,8 @@
 
 namespace App\Repositories\Eloquent;
 
+use App\DTOs\Goza\GozaApplicationFilterDTO;
 use App\DTOs\Goza\GozaRosterFilterDTO;
-use App\DTOs\GozaApplicationFilterDTO;
 use App\Enums\BoothFacilityCategory;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaNotificationStatus;
@@ -29,6 +29,16 @@ class GozaApplicationRepository implements GozaApplicationRepositoryInterface
     }
 
     #[Override]
+    public function getForEdition(int $editionId): Collection
+    {
+        return GozaApplication::query()
+            ->where('festival_edition_id', $editionId)
+            ->with(['vendor'])
+            ->orderBy('application_code')
+            ->get();
+    }
+
+    #[Override]
     public function getForPdfExport(GozaApplicationFilterDTO $filter): Collection
     {
         return $this->buildFilteredQuery($filter)->get();
@@ -44,6 +54,7 @@ class GozaApplicationRepository implements GozaApplicationRepositoryInterface
                 'festivalEdition',
                 'vendor.evaluations.festivalEdition',
                 'vendor.relations.relatedVendor',
+                'hygieneProfile',
                 'lines',
                 'equipments.rentalItem',
             ])
@@ -88,6 +99,7 @@ class GozaApplicationRepository implements GozaApplicationRepositoryInterface
                 'festivalEdition',
                 'vendor.evaluations.festivalEdition',
                 'vendor.relations.relatedVendor',
+                'hygieneProfile',
                 'lines',
                 'equipments.rentalItem',
             ])
@@ -161,6 +173,41 @@ class GozaApplicationRepository implements GozaApplicationRepositoryInterface
             'rejected' => (int) ($statusCounts[GozaApplicationStatus::Rejected->value] ?? 0),
             'unconfirmed' => $unconfirmedCount,
             'pending_notification' => $pendingNotificationCount,
+        ];
+    }
+
+    #[Override]
+    public function getOperationsCardCounts(int $festivalEditionId): array
+    {
+        $counts = GozaApplication::query()
+            ->where('festival_edition_id', $festivalEditionId)
+            ->selectRaw('status, COUNT(*) as aggregate_count')
+            ->groupBy('status')
+            ->pluck('aggregate_count', 'status');
+
+        $unconfirmed = GozaApplication::query()
+            ->where('festival_edition_id', $festivalEditionId)
+            ->where('is_confirmed', false)
+            ->whereNotIn('status', [GozaApplicationStatus::TestExcluded->value, GozaApplicationStatus::Cancelled->value])
+            ->count();
+
+        $pendingNotification = GozaApplication::query()
+            ->where('festival_edition_id', $festivalEditionId)
+            ->where('notification_status', GozaNotificationStatus::Pending->value)
+            ->whereIn('status', [
+                GozaApplicationStatus::Approved->value,
+                GozaApplicationStatus::Waitlisted->value,
+                GozaApplicationStatus::Rejected->value,
+            ])
+            ->count();
+
+        return [
+            'total' => (int) $counts->sum(),
+            'approved' => (int) ($counts->get(GozaApplicationStatus::Approved->value) ?? 0),
+            'pending_review' => (int) ($counts->get(GozaApplicationStatus::Received->value) ?? 0)
+                + (int) ($counts->get(GozaApplicationStatus::Reviewing->value) ?? 0),
+            'unconfirmed' => $unconfirmed,
+            'pending_notification' => $pendingNotification,
         ];
     }
 

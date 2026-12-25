@@ -9,9 +9,11 @@ use App\Models\VisitorMapSpot;
 use App\Repositories\Contracts\VisitorMapRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Override;
 
 class VisitorMapRepository implements VisitorMapRepositoryInterface
 {
+    #[Override]
     public function getFilteredWithCounts(?int $festivalEditionId = null, ?string $status = null): Collection
     {
         $query = VisitorMap::query()
@@ -31,6 +33,13 @@ class VisitorMapRepository implements VisitorMapRepositoryInterface
         return $query->get();
     }
 
+    #[Override]
+    public function findById(int $id): ?VisitorMap
+    {
+        return VisitorMap::find($id);
+    }
+
+    #[Override]
     public function loadEditorAggregate(VisitorMap $visitorMap): VisitorMap
     {
         return $visitorMap->load([
@@ -41,11 +50,13 @@ class VisitorMapRepository implements VisitorMapRepositoryInterface
         ]);
     }
 
+    #[Override]
     public function createMap(array $attributes): VisitorMap
     {
         return VisitorMap::create($attributes);
     }
 
+    #[Override]
     public function updateMap(VisitorMap $visitorMap, array $attributes): VisitorMap
     {
         $visitorMap->update($attributes);
@@ -53,11 +64,13 @@ class VisitorMapRepository implements VisitorMapRepositoryInterface
         return $visitorMap->refresh();
     }
 
+    #[Override]
     public function deleteMap(VisitorMap $visitorMap): void
     {
         $visitorMap->delete();
     }
 
+    #[Override]
     public function createCategory(VisitorMap $visitorMap, array $attributes): VisitorMapCategory
     {
         $attributes['visitor_map_id'] = $visitorMap->id;
@@ -65,6 +78,7 @@ class VisitorMapRepository implements VisitorMapRepositoryInterface
         return VisitorMapCategory::create($attributes);
     }
 
+    #[Override]
     public function updateCategory(VisitorMapCategory $category, array $attributes): VisitorMapCategory
     {
         $category->update($attributes);
@@ -72,11 +86,13 @@ class VisitorMapRepository implements VisitorMapRepositoryInterface
         return $category->refresh();
     }
 
+    #[Override]
     public function deleteCategory(VisitorMapCategory $category): void
     {
         $category->delete();
     }
 
+    #[Override]
     public function createSpot(VisitorMap $visitorMap, array $attributes): VisitorMapSpot
     {
         $attributes['visitor_map_id'] = $visitorMap->id;
@@ -84,6 +100,7 @@ class VisitorMapRepository implements VisitorMapRepositoryInterface
         return VisitorMapSpot::create($attributes);
     }
 
+    #[Override]
     public function updateSpot(VisitorMapSpot $spot, array $attributes): VisitorMapSpot
     {
         $spot->update($attributes);
@@ -91,11 +108,13 @@ class VisitorMapRepository implements VisitorMapRepositoryInterface
         return $spot->refresh();
     }
 
+    #[Override]
     public function deleteSpot(VisitorMapSpot $spot): void
     {
         $spot->delete();
     }
 
+    #[Override]
     public function swapSpotPositions(VisitorMapSpot $first, VisitorMapSpot $second): void
     {
         DB::transaction(function () use ($first, $second): void {
@@ -123,6 +142,7 @@ class VisitorMapRepository implements VisitorMapRepositoryInterface
         });
     }
 
+    #[Override]
     public function reorderAndRenumberSpots(VisitorMap $visitorMap, array $orderedSpotIds, bool $renumber): void
     {
         DB::transaction(function () use ($visitorMap, $orderedSpotIds, $renumber): void {
@@ -148,6 +168,7 @@ class VisitorMapRepository implements VisitorMapRepositoryInterface
         });
     }
 
+    #[Override]
     public function getNextPinNumber(VisitorMap $visitorMap): int
     {
         $max = $visitorMap->spots()->max('pin_number');
@@ -155,6 +176,7 @@ class VisitorMapRepository implements VisitorMapRepositoryInterface
         return is_numeric($max) ? ((int) $max + 1) : 1;
     }
 
+    #[Override]
     public function createFacility(VisitorMap $visitorMap, array $attributes): VisitorMapFacility
     {
         $attributes['visitor_map_id'] = $visitorMap->id;
@@ -162,6 +184,7 @@ class VisitorMapRepository implements VisitorMapRepositoryInterface
         return VisitorMapFacility::create($attributes);
     }
 
+    #[Override]
     public function updateFacility(VisitorMapFacility $facility, array $attributes): VisitorMapFacility
     {
         $facility->update($attributes);
@@ -169,11 +192,13 @@ class VisitorMapRepository implements VisitorMapRepositoryInterface
         return $facility->refresh();
     }
 
+    #[Override]
     public function deleteFacility(VisitorMapFacility $facility): void
     {
         $facility->delete();
     }
 
+    #[Override]
     public function isAssetPathUsed(string $relativePath, ?int $ignoreMapId = null): bool
     {
         $query = VisitorMap::query()->where(function ($q) use ($relativePath): void {

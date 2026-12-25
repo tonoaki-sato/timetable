@@ -1,23 +1,6 @@
-export const SVG_NS = 'http://www.w3.org/2000/svg';
+import { CAD_FONT_FAMILY, CALLOUT_COLORS, SVG_NS, createSvgEl } from './svg-dom.js';
 
-export const CAD_FONT_FAMILY = "'Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif";
-
-export const CALLOUT_COLORS = {
-    amber: { border: '#d97706', bg: '#fffbeb', text: '#78350f', label: '注意 (黄)' },
-    red: { border: '#dc2626', bg: '#fef2f2', text: '#7f1d1d', label: '重要 (赤)' },
-    blue: { border: '#2563eb', bg: '#eff6ff', text: '#1e3a8a', label: '案内 (青)' },
-    slate: { border: '#475569', bg: '#f8fafc', text: '#0f172a', label: 'メモ (灰)' },
-};
-
-export function createSvgEl(tag, attrs = {}) {
-    const el = document.createElementNS(SVG_NS, tag);
-    Object.entries(attrs).forEach(([k, v]) => {
-        if (v !== undefined && v !== null) {
-            el.setAttribute(k, String(v));
-        }
-    });
-    return el;
-}
+export { CAD_FONT_FAMILY, CALLOUT_COLORS, SVG_NS, createSvgEl };
 
 function wrapSvgLines(text, maxWidth, fontSize) {
     if (!text) return [];

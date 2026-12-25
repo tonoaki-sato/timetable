@@ -92,7 +92,7 @@ class GozaIncidentController extends Controller
     {
         $this->authorize('delete', $gozaIncident);
 
-        $edition = FestivalEdition::find($gozaIncident->festival_edition_id);
+        $edition = $this->workspaceContext->resolveEditionForRequest(explicitId: (int) $gozaIncident->festival_edition_id);
         $deletedId = $gozaIncident->id;
         $this->incidentService->delete($gozaIncident);
 
@@ -105,23 +105,11 @@ class GozaIncidentController extends Controller
 
     protected function resolveEdition(Request $request): ?FestivalEdition
     {
-        $editionId = $request->integer('festival_edition_id');
-        if ($editionId > 0) {
-            return FestivalEdition::find($editionId);
-        }
-
-        return $this->workspaceContext->getSelectedEdition($request)
-            ?? FestivalEdition::orderedDesc()->first();
+        return $this->workspaceContext->resolveEditionForRequest($request);
     }
 
     protected function resolveEditionOrFail(Request $request): FestivalEdition
     {
-        $editionId = $request->integer('festival_edition_id');
-        if ($editionId > 0) {
-            return FestivalEdition::findOrFail($editionId);
-        }
-
-        return $this->workspaceContext->getSelectedEdition($request)
-            ?? FestivalEdition::orderedDesc()->firstOrFail();
+        return $this->workspaceContext->resolveEditionForRequestOrFail($request);
     }
 }

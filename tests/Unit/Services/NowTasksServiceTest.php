@@ -22,7 +22,7 @@ class NowTasksServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->service = new NowTasksService;
+        $this->service = app(NowTasksService::class);
     }
 
     public function test_returns_non_main_event_day_context_when_no_timetable_and_no_tasks_for_today(): void

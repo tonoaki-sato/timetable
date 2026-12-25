@@ -3,8 +3,8 @@
 namespace App\Models;
 
 use App\Enums\BoothFacilityCategory;
-use App\Enums\Goza\GozaContactMethod;
 use App\Enums\Goza\GozaMemberType;
+use App\Enums\Vendor\VendorContactMethod;
 use App\Presenters\VendorPresenter;
 use Database\Factories\VendorFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -62,9 +62,9 @@ class Vendor extends Model
         return GozaMemberType::tryFrom((string) $this->member_type) ?? GozaMemberType::General;
     }
 
-    public function getContactMethodEnumAttribute(): GozaContactMethod
+    public function getContactMethodEnumAttribute(): VendorContactMethod
     {
-        return GozaContactMethod::tryFrom((string) $this->contact_method) ?? GozaContactMethod::Email;
+        return VendorContactMethod::tryFrom((string) $this->contact_method) ?? VendorContactMethod::Email;
     }
 
     /**

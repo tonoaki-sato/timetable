@@ -402,6 +402,16 @@ export function createLogisticsInteractions(ctx, deps) {
             { passive: false },
         );
 
+        let renderRafId = null;
+        const scheduleRender = (afterRender = null) => {
+            if (renderRafId !== null) return;
+            renderRafId = window.requestAnimationFrame(() => {
+                renderRafId = null;
+                deps.renderer.renderAll();
+                if (typeof afterRender === 'function') afterRender();
+            });
+        };
+
         window.addEventListener('mousemove', (e) => {
             if (state.isPanning) {
                 hideTooltip();
@@ -442,15 +452,12 @@ export function createLogisticsInteractions(ctx, deps) {
                     });
                 }
                 drag.moved = true;
-                deps.renderer.renderAll();
-                if (snap) {
-                    deps.renderer.renderDraftOverlay(null, snap.point);
-                }
+                scheduleRender(snap ? () => deps.renderer.renderDraftOverlay(null, snap.point) : null);
             } else if (drag.kind === 'route_label') {
                 drag.route.label_pos_x = Math.round((sc.x - drag.offsetX) * 100) / 100;
                 drag.route.label_pos_y = Math.round((sc.y - drag.offsetY) * 100) / 100;
                 drag.moved = true;
-                deps.renderer.renderAll();
+                scheduleRender();
             } else if (drag.kind === 'point') {
                 const nx = Math.round((sc.x - drag.offsetX) * 100) / 100;
                 const ny = Math.round((sc.y - drag.offsetY) * 100) / 100;
@@ -473,7 +480,7 @@ export function createLogisticsInteractions(ctx, deps) {
                     }
                 });
                 drag.moved = true;
-                deps.renderer.renderAll();
+                scheduleRender();
             } else if (drag.kind === 'callout_box') {
                 drag.callout.box_x = Math.round((sc.x - drag.offsetX) * 100) / 100;
                 drag.callout.box_y = Math.round((sc.y - drag.offsetY) * 100) / 100;
@@ -482,17 +489,17 @@ export function createLogisticsInteractions(ctx, deps) {
                     drag.callout.anchor_y = drag.callout.box_y;
                 }
                 drag.moved = true;
-                deps.renderer.renderAll();
+                scheduleRender();
             } else if (drag.kind === 'callout_anchor') {
                 drag.callout.anchor_x = rawPt.x;
                 drag.callout.anchor_y = rawPt.y;
                 drag.moved = true;
-                deps.renderer.renderAll();
+                scheduleRender();
             } else if (drag.kind === 'callout_resize') {
                 drag.callout.box_width = Math.round(Math.max(24, drag.origW + (sc.x - drag.startX)) * 100) / 100;
                 drag.callout.box_height = Math.round(Math.max(14, drag.origH + (sc.y - drag.startY)) * 100) / 100;
                 drag.moved = true;
-                deps.renderer.renderAll();
+                scheduleRender();
             }
         });
 

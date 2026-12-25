@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Enums\Goza\FestivalEditionStatus;
+use App\Enums\FestivalEditionStatus;
 use App\Models\FestivalEdition;
 use App\Models\Timetable;
 use App\Models\User;

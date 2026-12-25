@@ -228,6 +228,6 @@ class Schedule extends Model
      */
     public function scopeMeetings(Builder $query): Builder
     {
-        return $query->where('category', 'committee');
+        return $query->where('category', ScheduleCategory::Committee->value);
     }
 }

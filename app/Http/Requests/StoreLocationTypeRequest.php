@@ -24,7 +24,7 @@ class StoreLocationTypeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:50', 'alpha_dash', 'unique:location_types,name'],
+            'code' => ['required', 'string', 'max:50', 'alpha_dash', 'unique:location_types,code'],
             'label' => ['required', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:500'],
             'color' => ['nullable', 'string', 'max:30'],

@@ -203,7 +203,7 @@
     </div>
 
     <div class="pt-2 border-t border-slate-100 shrink-0">
-        <button type="button" id="btn-clear-cone-map"
+        <button type="button" id="btn-clear-site-map-cones"
             class="w-full py-1.5 px-2 bg-slate-100 hover:bg-red-50 hover:text-red-700 hover:border-red-300 text-slate-600 border border-slate-200 rounded-lg text-[11px] font-bold transition cursor-pointer"
             title="この図面上のカラーコーン・バー・バリケード・吹き出しをすべて削除します">
             🗑️ 全配置をクリア

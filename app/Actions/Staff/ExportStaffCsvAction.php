@@ -3,7 +3,7 @@
 namespace App\Actions\Staff;
 
 use App\Repositories\Contracts\StaffRepositoryInterface;
-use App\Support\CsvSanitizer;
+use App\Support\Csv\CsvCellSanitizer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ExportStaffCsvAction
@@ -51,10 +51,10 @@ class ExportStaffCsvAction
 
                     fputcsv($handle, [
                         $staff->id,
-                        CsvSanitizer::sanitizeForExport($staff->name),
-                        CsvSanitizer::sanitizeForExport($staff->kana),
-                        CsvSanitizer::sanitizeForExport($staff->presenter()->attributeLabel()),
-                        CsvSanitizer::sanitizeForExport($staff->affiliation),
+                        CsvCellSanitizer::sanitizeForExport($staff->name),
+                        CsvCellSanitizer::sanitizeForExport($staff->kana),
+                        CsvCellSanitizer::sanitizeForExport($staff->presenter()->attributeLabel()),
+                        CsvCellSanitizer::sanitizeForExport($staff->affiliation),
                         $staff->registered_via === 'self' ? 'セルフ登録' : '本部登録',
                         $staff->is_active ? '稼働可能' : '停止中',
                         $shiftUrl,

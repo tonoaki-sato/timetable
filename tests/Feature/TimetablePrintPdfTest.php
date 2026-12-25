@@ -75,7 +75,7 @@ class TimetablePrintPdfTest extends TestCase
             'dispatched_at' => now(),
         ]);
 
-        $response = $this->get(route('assignments.print', [
+        $response = $this->get(route('assignments.assignments-pdf', [
             'festival_edition_id' => $edition->id,
             'date' => $targetDate->toDateString(),
         ]));
@@ -116,7 +116,7 @@ class TimetablePrintPdfTest extends TestCase
         $staff = Staff::factory()->create(['name' => '待機 メンバー']);
         $hqSection->members()->attach($staff->id);
 
-        $response = $this->get(route('assignments.print', [
+        $response = $this->get(route('assignments.assignments-pdf', [
             'festival_edition_id' => $edition->id,
             'preview' => 1,
         ]));
@@ -134,7 +134,7 @@ class TimetablePrintPdfTest extends TestCase
     {
         $edition = FestivalEdition::factory()->create();
 
-        $this->get(route('assignments.print', ['festival_edition_id' => $edition->id]))
+        $this->get(route('assignments.assignments-pdf', ['festival_edition_id' => $edition->id]))
             ->assertRedirect(route('login'));
         $this->get(route('assignments.roll-call-pdf', ['festival_edition_id' => $edition->id]))
             ->assertRedirect(route('login'));

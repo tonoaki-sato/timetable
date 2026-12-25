@@ -200,7 +200,7 @@
                     </td>
                     <td>
                         <div>{{ $presenter->boothSummaryText() }}</div>
-                        <div class="muted">計 {{ number_format((float) $app->total_booth_units, 1) }}区画 / {{ $app->food_hygiene_type_enum->label() }}</div>
+                        <div class="muted">計 {{ number_format((float) $app->total_booth_units, 1) }}区画 / {{ ($app->hygieneProfile?->food_hygiene_type_enum ?? \App\Enums\Goza\GozaFoodHygieneType::None)->label() }}</div>
                     </td>
                     <td>
                         <div>{{ $app->items_summary ?: '—' }}</div>
@@ -210,19 +210,19 @@
                     </td>
                     <td>
                         <div>
-                            <span class="badge {{ $app->fire_usage_type === 'fire' ? 'badge-fire' : '' }}">{{ $app->fire_usage_type_enum->shortLabel() }}</span>
-                            @if($app->is_own_storefront)
+                            <span class="badge {{ $app->hygieneProfile?->fire_usage_type === 'fire' ? 'badge-fire' : '' }}">{{ ($app->hygieneProfile?->fire_usage_type_enum ?? \App\Enums\Goza\GozaFireUsageType::None)->shortLabel() }}</span>
+                            @if($app->hygieneProfile?->is_own_storefront)
                                 <span class="badge">自店前</span>
                             @endif
-                            @if($app->has_in_store_handwash)
+                            @if($app->hygieneProfile?->has_in_store_handwash)
                                 <span class="badge">店内手洗い</span>
                             @endif
                         </div>
-                        @if($app->heating_equipment_details)
-                            <div class="muted">{{ $app->heating_equipment_details }}</div>
+                        @if($app->hygieneProfile?->heating_equipment_details)
+                            <div class="muted">{{ $app->hygieneProfile->heating_equipment_details }}</div>
                         @endif
-                        @if($app->needs_three_side_screen)
-                            <div class="muted">三方幕: {{ $app->brings_own_screen ? '自前持込' : '要確保' }}</div>
+                        @if($app->hygieneProfile?->needs_three_side_screen)
+                            <div class="muted">三方幕: {{ $app->hygieneProfile->brings_own_screen ? '自前持込' : '要確保' }}</div>
                         @endif
                     </td>
                     <td>

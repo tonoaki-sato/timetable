@@ -20,13 +20,7 @@
             </x-slot:actions>
         </x-page-header>
 
-        <x-section-tabs
-            label="予定・カレンダーセクション"
-            active="calendar"
-            :tabs="[
-            ['key' => 'calendar', 'label' => '総合カレンダー', 'icon' => '📅', 'url' => route('calendar.index')],
-            ['key' => 'schedules', 'label' => 'スケジュール管理', 'icon' => '📋', 'url' => route('schedules.index')],
-        ]" />
+        <x-section-tabs label="予定・カレンダーセクション" active="calendar" :tabs="\App\Presenters\NavigationPresenter::scheduleTabs()" />
 
         <!-- 2. 検索・絞り込みフォーム -->
         <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 shadow-2xs">
@@ -317,14 +311,6 @@
                 </div>
             </div>
         </div>
-    </div>
-
-    <!-- ========================================== -->
-    <!-- 8. フローティング トースト通知            -->
-    <!-- ========================================== -->
-    <div id="toastNotification" class="hidden fixed bottom-6 right-6 z-50 px-4 py-3 bg-slate-900 text-white text-xs font-bold rounded-xl shadow-2xl border border-slate-700 flex items-center space-x-2 transition transform translate-y-2">
-        <span id="toastIcon">✔</span>
-        <span id="toastMessage">完了しました</span>
     </div>
 
     @vite(['resources/js/calendar.js'])

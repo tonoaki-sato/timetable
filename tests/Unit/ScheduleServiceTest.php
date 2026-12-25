@@ -146,7 +146,7 @@ class ScheduleServiceTest extends TestCase
         $mockRepo = Mockery::mock(ScheduleRepositoryInterface::class);
         $mockRepo->shouldReceive('getFilteredForPdf')
             ->once()
-            ->with(['committee'], 'planned', '検索語', 5, 'upcoming')
+            ->with(['committee'], 'planned', '検索語', 5, 'upcoming', null)
             ->andReturn($mockCollection);
 
         $service = new ScheduleService($mockRepo, Mockery::mock(StaffRepositoryInterface::class));

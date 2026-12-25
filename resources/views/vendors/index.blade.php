@@ -32,15 +32,7 @@
             </x-slot:actions>
         </x-page-header>
 
-        @php
-            $vendorMasterTabs = [
-                ['key' => 'vendors', 'label' => '出展・出店者マスター', 'icon' => '🏪', 'url' => route('vendors.index')],
-            ];
-            if (auth()->user()?->can('viewAny', App\Models\GozaFeeMaster::class)) {
-                $vendorMasterTabs[] = ['key' => 'goza-pricing', 'label' => '料金・貸出単価設定', 'icon' => '💴', 'url' => route('goza.pricing.index')];
-            }
-        @endphp
-        <x-section-tabs label="出店者・料金設定セクション" active="vendors" :tabs="$vendorMasterTabs" />
+        <x-section-tabs label="出店者・料金設定セクション" active="vendors" :tabs="\App\Presenters\NavigationPresenter::vendorMasterTabs(auth()->user())" />
 
         <x-ui.validation-errors title="CSV取り込みまたは入力内容にエラーがあります。" />
 
@@ -164,11 +156,11 @@
                                 <!-- 連絡先 -->
                                 <td class="py-2.5 px-3 whitespace-nowrap text-slate-700">
                                     @if($canViewSensitive)
-                                        @if($vendor->contact_method_enum === \App\Enums\Goza\GozaContactMethod::Email && filled($vendor->email))
+                                        @if($vendor->contact_method_enum === \App\Enums\Vendor\VendorContactMethod::Email && filled($vendor->email))
                                             <span class="font-mono inline-block max-w-[220px] truncate align-middle" title="{{ $vendor->email }}{{ $vendor->contact ? ' / '.$vendor->contact : '' }}">✉️ {{ $vendor->email }}</span>
-                                        @elseif($vendor->contact_method_enum === \App\Enums\Goza\GozaContactMethod::PhoneOnly)
+                                        @elseif($vendor->contact_method_enum === \App\Enums\Vendor\VendorContactMethod::PhoneOnly)
                                             <span class="font-mono">📞 {{ $vendor->contact ?: '—' }}</span>
-                                        @elseif($vendor->contact_method_enum === \App\Enums\Goza\GozaContactMethod::Fax)
+                                        @elseif($vendor->contact_method_enum === \App\Enums\Vendor\VendorContactMethod::Fax)
                                             <span class="font-mono">📠 {{ $vendor->contact ?: '—' }}</span>
                                         @else
                                             <span class="font-mono">{{ $vendor->contact ?: '—' }}</span>
@@ -320,7 +312,7 @@
                                     @endforeach
                                 </select>
                                 <select name="grade" required class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs">
-                                    @foreach(\App\Enums\Goza\GozaEvaluationGrade::cases() as $gradeCase)
+                                    @foreach(\App\Enums\Vendor\VendorEvaluationGrade::cases() as $gradeCase)
                                         <option value="{{ $gradeCase->value }}">{{ $gradeCase->label() }}</option>
                                     @endforeach
                                 </select>
@@ -344,7 +336,7 @@
                                     @endforeach
                                 </select>
                                 <select name="relation_type" required class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs">
-                                    @foreach(\App\Enums\Goza\GozaVendorRelationType::cases() as $relCase)
+                                    @foreach(\App\Enums\Vendor\VendorRelationType::cases() as $relCase)
                                         <option value="{{ $relCase->value }}">{{ $relCase->label() }}</option>
                                     @endforeach
                                 </select>
@@ -412,7 +404,7 @@
                             <div>
                                 <label for="vendor_contact_method" class="block font-bold text-slate-700 mb-1">優先連絡手段</label>
                                 <select name="contact_method" id="vendor_contact_method" class="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800">
-                                    @foreach(\App\Enums\Goza\GozaContactMethod::cases() as $cCase)
+                                    @foreach(\App\Enums\Vendor\VendorContactMethod::cases() as $cCase)
                                         <option value="{{ $cCase->value }}">{{ $cCase->label() }}</option>
                                     @endforeach
                                 </select>

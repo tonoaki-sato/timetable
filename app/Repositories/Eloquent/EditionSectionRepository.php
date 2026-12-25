@@ -34,18 +34,6 @@ class EditionSectionRepository implements EditionSectionRepositoryInterface
     }
 
     #[Override]
-    public function getForEditionWithDetails(FestivalEdition $edition): Collection
-    {
-        return $this->getForEdition($edition);
-    }
-
-    #[Override]
-    public function getForEditionPrint(FestivalEdition $edition): Collection
-    {
-        return $this->getForEdition($edition);
-    }
-
-    #[Override]
     public function findForEditionById(FestivalEdition $edition, int $editionSectionId): ?EditionSection
     {
         return EditionSection::query()

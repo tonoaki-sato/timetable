@@ -1,4 +1,6 @@
 import { escapeHtml } from './utils/html.js';
+import { initSortableRows as bindSortableRows } from './utils/sortable-rows.js';
+import { requestJsonResult } from './utils/api.js';
 
 /**
  * 担当班マスター管理画面スクリプト (CSP完全準拠・バニラJS)
@@ -17,7 +19,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initDetailModal(editionSectionsUrlTemplate);
     initFormModal(storeUrl, csrfToken);
     initDeleteModal();
-    initSortableRows(reorderUrl, csrfToken);
+    initSortableRows(reorderUrl);
 });
 
 function initSectionTypeFilters() {
@@ -80,15 +82,6 @@ function parseJsonDataset(value) {
 }
 
 function initModalCloseHandlers() {
-    document.addEventListener('click', (e) => {
-        const closeTrigger = e.target.closest('[data-close-target]');
-        if (closeTrigger) {
-            const targetSelector = closeTrigger.getAttribute('data-close-target');
-            const targetModal = targetSelector ? document.querySelector(targetSelector) : null;
-            closeModal(targetModal);
-        }
-    });
-
     document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
         document.querySelectorAll('[role="dialog"]:not(.hidden)').forEach((modal) => {
@@ -483,12 +476,10 @@ function initDeleteModal() {
     });
 }
 
-function initSortableRows(reorderUrl, csrfToken) {
+function initSortableRows(reorderUrl) {
     const tbody = document.getElementById('sections-sortable-body');
     const feedback = document.getElementById('section-reorder-feedback');
     if (!tbody || !reorderUrl) return;
-
-    let draggedRow = null;
 
     const showFeedback = (message, isError = false) => {
         if (!feedback) return;
@@ -509,63 +500,34 @@ function initSortableRows(reorderUrl, csrfToken) {
         });
     };
 
-    tbody.addEventListener('dragstart', (e) => {
-        const row = e.target.closest('tr.section-master-row');
-        if (!row) return;
-        draggedRow = row;
-        row.classList.add('opacity-50');
-        if (e.dataTransfer) {
-            e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/plain', row.dataset.sectionId || '');
-        }
-    });
+    bindSortableRows(tbody, {
+        itemSelector: 'tr.section-master-row',
+        dragClass: 'opacity-50',
+        idDataKey: 'sectionId',
+        onReorder: async (rows) => {
+            renumberRows();
 
-    tbody.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        const targetRow = e.target.closest('tr.section-master-row');
-        if (!targetRow || !draggedRow || targetRow === draggedRow) return;
+            const sectionIds = rows
+                .map((row) => parseInt(row.dataset.sectionId || '0', 10))
+                .filter((id) => id > 0);
 
-        const rect = targetRow.getBoundingClientRect();
-        const after = e.clientY > rect.top + rect.height / 2;
-        if (after) {
-            targetRow.after(draggedRow);
-        } else {
-            targetRow.before(draggedRow);
-        }
-    });
+            if (sectionIds.length === 0) return;
 
-    tbody.addEventListener('dragend', async () => {
-        if (!draggedRow) return;
-        draggedRow.classList.remove('opacity-50');
-        draggedRow = null;
+            try {
+                const { ok } = await requestJsonResult(reorderUrl, {
+                    method: 'POST',
+                    body: { section_ids: sectionIds },
+                });
 
-        renumberRows();
-
-        const sectionIds = Array.from(tbody.querySelectorAll('tr.section-master-row'))
-            .map((row) => parseInt(row.dataset.sectionId || '0', 10))
-            .filter((id) => id > 0);
-
-        if (sectionIds.length === 0) return;
-
-        try {
-            const response = await fetch(reorderUrl, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Accept: 'application/json',
-                    'X-CSRF-TOKEN': csrfToken,
-                },
-                body: JSON.stringify({ section_ids: sectionIds }),
-            });
-
-            if (response.ok) {
-                showFeedback('担当班マスターの表示順を更新しました。');
-            } else {
-                showFeedback('表示順の保存に失敗しました。', true);
+                if (ok) {
+                    showFeedback('担当班マスターの表示順を更新しました。');
+                } else {
+                    showFeedback('表示順の保存に失敗しました。', true);
+                }
+            } catch (err) {
+                console.error('Section reorder error:', err);
+                showFeedback('通信エラーにより表示順を保存できませんでした。', true);
             }
-        } catch (err) {
-            console.error('Section reorder error:', err);
-            showFeedback('通信エラーにより表示順を保存できませんでした。', true);
-        }
+        },
     });
 }

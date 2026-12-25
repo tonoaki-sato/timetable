@@ -112,13 +112,13 @@ class EquipmentPresenter
             ? $this->equipment->latestRentalPrice
             : $this->equipment->latestRentalPrice()->first();
 
-        return $latest?->note;
+        return $latest?->notes;
     }
 
     /**
      * 単価改定履歴の配列を取得（改定日降順）
      *
-     * @return array<int, array{unit_price: int, formatted_price: string, diff: ?int, revised_at: string, note: string, creator_name: string}>
+     * @return array<int, array{unit_price: int, formatted_price: string, diff: ?int, revised_at: string, notes: string, creator_name: string}>
      */
     public function rentalPriceHistoryPayloads(): array
     {
@@ -142,7 +142,7 @@ class EquipmentPresenter
                 'formatted_price' => '¥'.number_format((int) $history->unit_price),
                 'diff' => $diff,
                 'revised_at' => $history->revised_at?->format('Y-m-d') ?? '—',
-                'note' => (string) ($history->note ?? ''),
+                'notes' => (string) ($history->notes ?? ''),
                 'creator_name' => (string) ($history->creator?->name ?? '—'),
             ];
         }

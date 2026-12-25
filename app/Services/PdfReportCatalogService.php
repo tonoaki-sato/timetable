@@ -5,18 +5,15 @@ namespace App\Services;
 use App\DTOs\PdfReport\PdfReportCatalogItemDTO;
 use App\DTOs\PdfReport\PdfReportCenterDataDTO;
 use App\DTOs\PdfReport\PdfReportGroupDTO;
-use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\PdfReportCategory;
 use App\Enums\PdfReportKey;
 use App\Models\EditionPdfSnapshot;
 use App\Models\EditionSection;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
-use App\Models\FestivalEditionEquipment;
 use App\Models\GozaApplication;
 use App\Models\OrganizationUnit;
 use App\Models\RentalOrder;
-use App\Models\RentalOrderLine;
 use App\Models\Schedule;
 use App\Models\SiteMap;
 use App\Models\Staff;
@@ -24,13 +21,14 @@ use App\Models\Timetable;
 use App\Models\User;
 use App\Models\VisitorMap;
 use App\Repositories\Contracts\EditionPdfSnapshotRepositoryInterface;
-use App\Repositories\Eloquent\EditionPdfSnapshotRepository;
+use App\Repositories\Contracts\PdfReportMetricsRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 
 class PdfReportCatalogService
 {
     public function __construct(
         protected EditionPdfSnapshotRepositoryInterface $snapshotRepository,
+        protected PdfReportMetricsRepositoryInterface $metricsRepository,
     ) {}
 
     /**
@@ -62,47 +60,20 @@ class PdfReportCatalogService
             : null;
 
         // 当該回次の関連データを一括取得（N+1防止）
-        $timetables = Timetable::where('festival_edition_id', $edition->id)
-            ->orderBy('target_date')
-            ->orderBy('id')
-            ->get();
+        $timetables = $this->metricsRepository->getTimetablesForEdition($edition->id);
+        $siteMaps = $this->metricsRepository->getSiteMapsForEdition($edition->id);
+        $visitorMaps = $this->metricsRepository->getVisitorMapsForEdition($edition->id);
+        $counts = $this->metricsRepository->getEditionCounts($edition);
 
-        $siteMaps = SiteMap::with('siteBaseMap')
-            ->where('festival_edition_id', $edition->id)
-            ->orderBy('map_type')
-            ->orderBy('id')
-            ->get();
-
-        $visitorMaps = VisitorMap::where('festival_edition_id', $edition->id)
-            ->orderBy('id')
-            ->get();
-
-        $editionYearStart = sprintf('%04d-01-01', (int) $edition->year);
-        $editionYearEnd = sprintf('%04d-12-31', (int) $edition->year);
-        $scheduleCount = Schedule::query()
-            ->whereDate('start_date', '<=', $editionYearEnd)
-            ->whereRaw('COALESCE(end_date, start_date) >= ?', [$editionYearStart])
-            ->count();
-
-        $organizationCount = OrganizationUnit::count();
-        $activeStaffCount = Staff::where('is_active', true)->count();
-        $editionStaffCount = Staff::where('is_active', true)
-            ->whereHas('editionSections', static function ($q) use ($edition): void {
-                $q->where('festival_edition_id', $edition->id);
-            })
-            ->count();
-
-        $editionSectionCount = EditionSection::where('festival_edition_id', $edition->id)->count();
-        $equipmentRequirementCount = FestivalEditionEquipment::where('festival_edition_id', $edition->id)->count();
-        $rentalOrder = RentalOrder::where('festival_edition_id', $edition->id)->first();
-        $rentalLineCount = $rentalOrder !== null
-            ? RentalOrderLine::where('rental_order_id', $rentalOrder->id)->count()
-            : 0;
-
-        $gozaTotalCount = GozaApplication::where('festival_edition_id', $edition->id)->count();
-        $gozaApprovedCount = GozaApplication::where('festival_edition_id', $edition->id)
-            ->where('status', GozaApplicationStatus::Approved->value)
-            ->count();
+        $scheduleCount = $counts['schedule_count'];
+        $organizationCount = $counts['organization_count'];
+        $activeStaffCount = $counts['active_staff_count'];
+        $editionStaffCount = $counts['edition_staff_count'];
+        $editionSectionCount = $counts['edition_section_count'];
+        $equipmentRequirementCount = $counts['equipment_requirement_count'];
+        $rentalLineCount = $counts['rental_line_count'];
+        $gozaTotalCount = $counts['goza_total_count'];
+        $gozaApprovedCount = $counts['goza_approved_count'];
 
         $latestMap = $this->snapshotRepository->getLatestByReportAndTargetForEdition($edition->id);
         $countMap = $this->snapshotRepository->countByReportAndTargetForEdition($edition->id);
@@ -138,7 +109,7 @@ class PdfReportCatalogService
         };
 
         $makeSnapshotMeta = static function (PdfReportKey $key, ?int $targetId = null) use ($latestMap, $countMap): array {
-            $lookup = EditionPdfSnapshotRepository::lookupKey($key->value, $key->targetType(), $targetId);
+            $lookup = EditionPdfSnapshot::lookupKey($key->value, $key->targetType(), $targetId);
 
             return [
                 'latest' => $latestMap->get($lookup),
@@ -184,7 +155,7 @@ class PdfReportCatalogService
                 purpose: PdfReportKey::OrganizationChart->purpose(),
                 specSummary: PdfReportKey::OrganizationChart->specSummary(),
                 scope: PdfReportKey::OrganizationChart->scope(),
-                downloadUrl: route('organizations.print'),
+                downloadUrl: route('organizations.pdf'),
                 previewUrl: null,
                 recordCount: $organizationCount,
                 countLabel: "{$organizationCount}組織",
@@ -287,8 +258,8 @@ class PdfReportCatalogService
                     purpose: PdfReportKey::TimetableMatrix->purpose(),
                     specSummary: PdfReportKey::TimetableMatrix->specSummary(),
                     scope: PdfReportKey::TimetableMatrix->scope(),
-                    downloadUrl: route('timetables.print-matrix', $timetable),
-                    previewUrl: route('timetables.print-matrix', ['timetable' => $timetable->id, 'preview' => 1]),
+                    downloadUrl: route('timetables.matrix-pdf', $timetable),
+                    previewUrl: route('timetables.matrix-pdf', ['timetable' => $timetable->id, 'preview' => 1]),
                     recordCount: null,
                     countLabel: $dateLabel,
                     isAvailable: true,
@@ -361,8 +332,8 @@ class PdfReportCatalogService
                 purpose: PdfReportKey::TimetableAssignments->purpose(),
                 specSummary: PdfReportKey::TimetableAssignments->specSummary(),
                 scope: PdfReportKey::TimetableAssignments->scope(),
-                downloadUrl: route('assignments.print', $assignQuery),
-                previewUrl: route('assignments.print', array_merge($assignQuery, ['preview' => 1])),
+                downloadUrl: route('assignments.assignments-pdf', $assignQuery),
+                previewUrl: route('assignments.assignments-pdf', array_merge($assignQuery, ['preview' => 1])),
                 recordCount: $editionSectionCount,
                 countLabel: "{$editionSectionCount}班",
                 isAvailable: true,
@@ -410,7 +381,7 @@ class PdfReportCatalogService
                 purpose: PdfReportKey::EquipmentRequirements->purpose(),
                 specSummary: PdfReportKey::EquipmentRequirements->specSummary(),
                 scope: PdfReportKey::EquipmentRequirements->scope(),
-                downloadUrl: route('equipments.requirements.export-pdf', $editionQuery),
+                downloadUrl: route('equipments.requirements.pdf', $editionQuery),
                 previewUrl: null,
                 recordCount: $equipmentRequirementCount,
                 countLabel: "{$equipmentRequirementCount}登録",
@@ -435,7 +406,7 @@ class PdfReportCatalogService
                 purpose: PdfReportKey::RentalOrder->purpose(),
                 specSummary: PdfReportKey::RentalOrder->specSummary(),
                 scope: PdfReportKey::RentalOrder->scope(),
-                downloadUrl: route('equipments.rentals.export-pdf', $editionQuery),
+                downloadUrl: route('equipments.rentals.pdf', $editionQuery),
                 previewUrl: null,
                 recordCount: $rentalLineCount,
                 countLabel: "{$rentalLineCount}明細",
@@ -451,8 +422,8 @@ class PdfReportCatalogService
         // 4. ござ市運営・届出
         if ($user->can('viewAny', GozaApplication::class)) {
             $gozaConfigs = [
-                [PdfReportKey::GozaApplications, 'goza.applications.export-pdf', 'goza.applications.index', $gozaTotalCount, "全{$gozaTotalCount}件"],
-                [PdfReportKey::GozaRoster, 'goza.roster.export-pdf', 'goza.roster.index', $gozaApprovedCount, "決定{$gozaApprovedCount}件"],
+                [PdfReportKey::GozaApplications, 'goza.applications.pdf', 'goza.applications.index', $gozaTotalCount, "全{$gozaTotalCount}件"],
+                [PdfReportKey::GozaRoster, 'goza.roster.pdf', 'goza.roster.index', $gozaApprovedCount, "決定{$gozaApprovedCount}件"],
                 [PdfReportKey::GozaPermits, 'goza.reports.permits-pdf', 'goza.checkin.index', $gozaApprovedCount, "決定{$gozaApprovedCount}件"],
                 [PdfReportKey::GozaHealthCenter, 'goza.reports.health-center-pdf', 'goza.checkin.index', $gozaApprovedCount, "決定{$gozaApprovedCount}件対象"],
                 [PdfReportKey::GozaReceptionLedger, 'goza.reports.reception-ledger-pdf', 'goza.checkin.index', $gozaApprovedCount, "決定{$gozaApprovedCount}件"],
@@ -619,8 +590,8 @@ class PdfReportCatalogService
             activeTab: $activeTab,
             canCreateSnapshot: $user->can('create', EditionPdfSnapshot::class),
             canViewSensitive: $user->can('viewSensitive', GozaApplication::class),
-            canLockSnapshot: $user->is_active && $user->isAdmin(),
-            canDeleteSnapshot: $user->is_active && $user->isAdmin(),
+            canLockSnapshot: $user->can('lock', new EditionPdfSnapshot),
+            canDeleteSnapshot: $user->can('delete', new EditionPdfSnapshot(['is_locked' => false])),
         );
     }
 }

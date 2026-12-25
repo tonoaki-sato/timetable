@@ -11,7 +11,6 @@ use App\Models\Staff;
 use App\Services\StaffService;
 use App\Services\StaffShiftService;
 use App\Services\StaffShiftViewService;
-use App\Services\TimetableService;
 use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -26,7 +25,6 @@ class StaffShiftController extends Controller
         protected StaffService $staffService,
         protected StaffShiftViewService $shiftViewService,
         protected StaffShiftService $shiftService,
-        protected TimetableService $timetableService,
     ) {}
 
     /**

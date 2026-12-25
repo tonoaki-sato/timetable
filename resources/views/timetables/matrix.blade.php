@@ -26,7 +26,7 @@
             @if($selectedTimetable)
             <x-slot:actions>
                 <!-- A4横 人員配置表PDFダウンロードボタン -->
-                <x-ui.button variant="header-action" :href="route('assignments.print', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id, 'date' => $selectedTimetable->target_date?->toDateString()]))" title="選択中開催回次の人員配置一覧表をA4横PDFでダウンロード">
+                <x-ui.button variant="header-action" :href="route('assignments.assignments-pdf', array_filter(['festival_edition_id' => $selectedTimetable->festival_edition_id, 'date' => $selectedTimetable->target_date?->toDateString()]))" title="選択中開催回次の人員配置一覧表をA4横PDFでダウンロード">
                     <span>📄</span>
                     <span>A4横 人員配置表PDF</span>
                 </x-ui.button>

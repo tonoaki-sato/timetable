@@ -22,7 +22,7 @@ class RentalOrderFactory extends Factory
     {
         return [
             'festival_edition_id' => FestivalEdition::factory(),
-            'vendor_name' => '株式会社オーバーカム',
+            'vendor_name' => (string) config('festival.default_rental_vendor', ''),
             'status' => RentalOrderStatus::Draft->value,
             'tax_rate' => 10.0,
             'notes' => null,

@@ -5,10 +5,17 @@ namespace App\Services;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaIncident;
+use App\Repositories\Contracts\GozaApplicationRepositoryInterface;
+use App\Repositories\Contracts\GozaIncidentRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection;
 
 class GozaIncidentService
 {
+    public function __construct(
+        protected GozaIncidentRepositoryInterface $incidentRepository,
+        protected GozaApplicationRepositoryInterface $applicationRepository,
+    ) {}
+
     /**
      * 指定開催回次のインシデント記録一覧および選択用申込一覧を取得
      *
@@ -19,22 +26,9 @@ class GozaIncidentService
      */
     public function getScreenData(FestivalEdition $edition): array
     {
-        $incidents = GozaIncident::query()
-            ->where('festival_edition_id', $edition->id)
-            ->with(['application.vendor', 'reporter'])
-            ->orderByDesc('occurred_at')
-            ->orderByDesc('id')
-            ->get();
-
-        $applications = GozaApplication::query()
-            ->where('festival_edition_id', $edition->id)
-            ->with(['vendor'])
-            ->orderBy('application_code')
-            ->get();
-
         return [
-            'incidents' => $incidents,
-            'applications' => $applications,
+            'incidents' => $this->incidentRepository->getForEdition((int) $edition->id),
+            'applications' => $this->applicationRepository->getForEdition((int) $edition->id),
         ];
     }
 
@@ -49,7 +43,7 @@ class GozaIncidentService
             ? (int) $data['incident_day']
             : null;
 
-        $incident = GozaIncident::create([
+        $incident = $this->incidentRepository->create([
             'festival_edition_id' => $edition->id,
             'incident_day' => $incidentDay,
             'goza_application_id' => $data['goza_application_id'] ?? null,
@@ -68,14 +62,12 @@ class GozaIncidentService
      */
     public function delete(GozaIncident $incident): void
     {
-        $incident->delete();
+        $this->incidentRepository->delete($incident);
     }
 
     public function countForEdition(FestivalEdition $edition): int
     {
-        return GozaIncident::query()
-            ->where('festival_edition_id', $edition->id)
-            ->count();
+        return $this->incidentRepository->countForEdition((int) $edition->id);
     }
 
     /**
@@ -88,7 +80,7 @@ class GozaIncidentService
         return [
             'id' => $incident->id,
             'incident_day' => $incident->incident_day,
-            'incident_day_label' => $incident->incident_day_label,
+            'incident_day_label' => $incident->presenter()->incidentDayLabel(),
             'occurred_at_label' => $incident->occurred_at?->format('m/d H:i') ?? '—',
             'severity' => (string) $incident->severity,
             'severity_label' => $incident->severity_enum->label(),

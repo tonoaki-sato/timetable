@@ -19,10 +19,10 @@ class LocationSeeder extends Seeder
         $admin = User::where('role', 'admin')->first() ?? User::first();
         $adminId = $admin?->id;
 
-        $storageType = LocationType::where('name', 'storage')->first();
-        $openSpaceType = LocationType::where('name', 'open_space')->first();
-        $communityType = LocationType::where('name', 'community_space')->first();
-        $parkingType = LocationType::where('name', 'parking')->first();
+        $storageType = LocationType::where('code', 'storage')->first();
+        $openSpaceType = LocationType::where('code', 'open_space')->first();
+        $communityType = LocationType::where('code', 'community_space')->first();
+        $parkingType = LocationType::where('code', 'parking')->first();
 
         $locations = [
             [

@@ -15,7 +15,7 @@
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
         <!-- 1. 運行タイムテーブル (実装済み) -->
-        <a href="{{ route('timetables.print-matrix', $timetable) }}" target="_blank"
+        <a href="{{ route('timetables.matrix-pdf', $timetable) }}" target="_blank"
             class="flex items-start space-x-2 p-2.5 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group">
             <span class="text-base shrink-0">⏱️</span>
             <div class="min-w-0 flex-1">
@@ -54,7 +54,7 @@
         </a>
 
         <!-- 4. 班別人員配置・応援一覧表 -->
-        <a href="{{ route('assignments.print', array_filter(['festival_edition_id' => $timetable->festival_edition_id, 'date' => $timetable->target_date?->toDateString()])) }}" target="_blank"
+        <a href="{{ route('assignments.assignments-pdf', array_filter(['festival_edition_id' => $timetable->festival_edition_id, 'date' => $timetable->target_date?->toDateString()])) }}" target="_blank"
             class="flex items-start space-x-2 p-2.5 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition group">
             <span class="text-base shrink-0">📋</span>
             <div class="min-w-0 flex-1">

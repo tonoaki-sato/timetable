@@ -83,23 +83,11 @@ class GozaCheckinController extends Controller
 
     protected function resolveEdition(Request $request): ?FestivalEdition
     {
-        $editionId = $request->integer('festival_edition_id');
-        if ($editionId > 0) {
-            return FestivalEdition::find($editionId);
-        }
-
-        return $this->workspaceContext->getSelectedEdition($request)
-            ?? FestivalEdition::orderedDesc()->first();
+        return $this->workspaceContext->resolveEditionForRequest($request);
     }
 
     protected function resolveEditionOrFail(Request $request): FestivalEdition
     {
-        $editionId = $request->integer('festival_edition_id');
-        if ($editionId > 0) {
-            return FestivalEdition::findOrFail($editionId);
-        }
-
-        return $this->workspaceContext->getSelectedEdition($request)
-            ?? FestivalEdition::orderedDesc()->firstOrFail();
+        return $this->workspaceContext->resolveEditionForRequestOrFail($request);
     }
 }

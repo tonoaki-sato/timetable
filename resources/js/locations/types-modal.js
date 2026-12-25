@@ -76,13 +76,13 @@ export function initLocationTypesModals() {
                     try {
                         const type = JSON.parse(btn.dataset.type || '{}');
                         const labelInput = document.getElementById('type_label');
-                        const nameInput = document.getElementById('type_name');
+                        const codeInput = document.getElementById('type_code');
                         const descInput = document.getElementById('type_description');
                         const orderInput = document.getElementById('type_display_order');
                         const activeInput = document.getElementById('type_is_active');
 
                         if (labelInput) labelInput.value = type.label || '';
-                        if (nameInput) nameInput.value = type.name || '';
+                        if (codeInput) codeInput.value = type.code || '';
                         if (descInput) descInput.value = type.description || '';
                         if (orderInput) orderInput.value = type.display_order ?? 10;
                         if (activeInput) activeInput.checked = Boolean(type.is_active);

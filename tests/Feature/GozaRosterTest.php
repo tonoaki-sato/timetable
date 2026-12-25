@@ -7,13 +7,13 @@ use App\DTOs\Goza\GozaRosterFilterDTO;
 use App\Enums\BoothFacilityCategory;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaBoothCategory;
+use App\Enums\Goza\GozaItemRole;
 use App\Enums\Goza\GozaMemberType;
-use App\Enums\Goza\GozaRentalItemRole;
 use App\Enums\SiteMapType;
 use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
-use App\Models\GozaRentalItem;
+use App\Models\GozaItem;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
@@ -36,15 +36,15 @@ class GozaRosterTest extends TestCase
 
     protected FestivalEdition $edition;
 
-    protected GozaRentalItem $tarpRental;
+    protected GozaItem $tarpRental;
 
-    protected GozaRentalItem $screenRental;
+    protected GozaItem $screenRental;
 
-    protected GozaRentalItem $weightSetRental;
+    protected GozaItem $weightSetRental;
 
-    protected GozaRentalItem $inactiveUnusedRental;
+    protected GozaItem $inactiveUnusedRental;
 
-    protected GozaRentalItem $inactiveUsedRental;
+    protected GozaItem $inactiveUsedRental;
 
     protected function setUp(): void
     {
@@ -62,8 +62,8 @@ class GozaRosterTest extends TestCase
             'status' => 'open',
         ]);
 
-        $this->screenRental = GozaRentalItem::factory()->create([
-            'item_role' => GozaRentalItemRole::Screen->value,
+        $this->screenRental = GozaItem::factory()->create([
+            'item_role' => GozaItemRole::Screen->value,
             'name' => '三方幕',
             'unit_price' => 1000,
             'unit_pack_size' => 1,
@@ -72,9 +72,9 @@ class GozaRosterTest extends TestCase
             'display_order' => 20,
         ]);
 
-        $this->tarpRental = GozaRentalItem::factory()->create([
-            'item_role' => GozaRentalItemRole::TarpTent->value,
-            'bundled_rental_item_id' => $this->screenRental->id,
+        $this->tarpRental = GozaItem::factory()->create([
+            'item_role' => GozaItemRole::TarpTent->value,
+            'bundled_item_id' => $this->screenRental->id,
             'name' => 'タープテント',
             'unit_price' => 5000,
             'unit_pack_size' => 1,
@@ -83,8 +83,8 @@ class GozaRosterTest extends TestCase
             'display_order' => 10,
         ]);
 
-        $this->weightSetRental = GozaRentalItem::factory()->create([
-            'item_role' => GozaRentalItemRole::Weight->value,
+        $this->weightSetRental = GozaItem::factory()->create([
+            'item_role' => GozaItemRole::Weight->value,
             'name' => 'ウエイト4個セット',
             'unit_price' => 1000,
             'unit_pack_size' => 4,
@@ -93,8 +93,8 @@ class GozaRosterTest extends TestCase
             'display_order' => 30,
         ]);
 
-        $this->inactiveUnusedRental = GozaRentalItem::factory()->create([
-            'item_role' => GozaRentalItemRole::Other->value,
+        $this->inactiveUnusedRental = GozaItem::factory()->create([
+            'item_role' => GozaItemRole::Other->value,
             'name' => '旧貸出品未使用',
             'unit_price' => 500,
             'unit_pack_size' => 1,
@@ -103,8 +103,8 @@ class GozaRosterTest extends TestCase
             'display_order' => 40,
         ]);
 
-        $this->inactiveUsedRental = GozaRentalItem::factory()->create([
-            'item_role' => GozaRentalItemRole::Other->value,
+        $this->inactiveUsedRental = GozaItem::factory()->create([
+            'item_role' => GozaItemRole::Other->value,
             'name' => '旧貸出品使用済',
             'unit_price' => 800,
             'unit_pack_size' => 1,
@@ -117,7 +117,7 @@ class GozaRosterTest extends TestCase
     public function test_auth_and_role_access_for_web_and_pdf(): void
     {
         $indexUrl = route('goza.roster.index', ['festival_edition_id' => $this->edition->id]);
-        $pdfUrl = route('goza.roster.export-pdf', ['festival_edition_id' => $this->edition->id]);
+        $pdfUrl = route('goza.roster.pdf', ['festival_edition_id' => $this->edition->id]);
 
         $this->get($indexUrl)->assertRedirect(route('login'));
         $this->get($pdfUrl)->assertRedirect(route('login'));
@@ -267,7 +267,7 @@ class GozaRosterTest extends TestCase
         ]);
         $appA->equipments()->createMany([
             [
-                'goza_rental_item_id' => $this->tarpRental->id,
+                'goza_item_id' => $this->tarpRental->id,
                 'requested_qty' => 2,
                 'bundled_qty' => 0,
                 'unit_price' => 5000,
@@ -276,7 +276,7 @@ class GozaRosterTest extends TestCase
                 'subtotal_fee' => 10000,
             ],
             [
-                'goza_rental_item_id' => $this->screenRental->id,
+                'goza_item_id' => $this->screenRental->id,
                 'requested_qty' => 2,
                 'bundled_qty' => 2,
                 'unit_price' => 1000,
@@ -285,7 +285,7 @@ class GozaRosterTest extends TestCase
                 'subtotal_fee' => 0,
             ],
             [
-                'goza_rental_item_id' => $this->weightSetRental->id,
+                'goza_item_id' => $this->weightSetRental->id,
                 'requested_qty' => 2,
                 'bundled_qty' => 0,
                 'unit_price' => 1000,
@@ -315,7 +315,7 @@ class GozaRosterTest extends TestCase
         ]);
         $appB->equipments()->createMany([
             [
-                'goza_rental_item_id' => $this->weightSetRental->id,
+                'goza_item_id' => $this->weightSetRental->id,
                 'requested_qty' => 1,
                 'bundled_qty' => 0,
                 'unit_price' => 1000,
@@ -324,7 +324,7 @@ class GozaRosterTest extends TestCase
                 'subtotal_fee' => 1000,
             ],
             [
-                'goza_rental_item_id' => $this->inactiveUsedRental->id,
+                'goza_item_id' => $this->inactiveUsedRental->id,
                 'requested_qty' => 1,
                 'bundled_qty' => 0,
                 'unit_price' => 800,
@@ -542,7 +542,7 @@ class GozaRosterTest extends TestCase
             'total_fee' => 10000,
         ]);
         $app->equipments()->create([
-            'goza_rental_item_id' => $this->tarpRental->id,
+            'goza_item_id' => $this->tarpRental->id,
             'requested_qty' => 1,
             'bundled_qty' => 0,
             'unit_price' => 5000,

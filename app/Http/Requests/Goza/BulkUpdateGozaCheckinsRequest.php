@@ -3,7 +3,7 @@
 namespace App\Http\Requests\Goza;
 
 use App\Enums\Goza\GozaAttendanceStatus;
-use App\Enums\Goza\GozaRentalItemRole;
+use App\Enums\Goza\GozaItemRole;
 use App\Models\GozaDayCheckin;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -39,7 +39,7 @@ class BulkUpdateGozaCheckinsRequest extends FormRequest
                 if (! is_array($sale)) {
                     continue;
                 }
-                $itemId = $sale['goza_rental_item_id'] ?? null;
+                $itemId = $sale['goza_item_id'] ?? null;
                 $qty = $sale['quantity'] ?? null;
                 if (($itemId === null || $itemId === '') && ($qty === null || $qty === '')) {
                     continue;
@@ -77,10 +77,10 @@ class BulkUpdateGozaCheckinsRequest extends FormRequest
             'item_sales.*.id' => ['nullable', 'integer', 'exists:goza_day_item_sales,id'],
             'item_sales.*.sale_day' => ['required', 'integer', Rule::in([1, 2])],
             'item_sales.*.goza_application_id' => ['nullable', 'integer', 'exists:goza_applications,id'],
-            'item_sales.*.goza_rental_item_id' => [
+            'item_sales.*.goza_item_id' => [
                 'required',
                 'integer',
-                Rule::exists('goza_rental_items', 'id')->where('item_role', GozaRentalItemRole::Consumable->value),
+                Rule::exists('goza_items', 'id')->where('item_role', GozaItemRole::Consumable->value),
             ],
             'item_sales.*.quantity' => ['required', 'integer', 'min:1', 'max:500'],
             'item_sales.*.notes' => ['nullable', 'string', 'max:255'],
@@ -103,7 +103,7 @@ class BulkUpdateGozaCheckinsRequest extends FormRequest
             'records.*.notes' => '備考',
             'item_sales.*.sale_day' => '販売日',
             'item_sales.*.goza_application_id' => '購入出店者',
-            'item_sales.*.goza_rental_item_id' => '当日販売品目',
+            'item_sales.*.goza_item_id' => '当日販売品目',
             'item_sales.*.quantity' => '販売数量',
             'item_sales.*.notes' => '販売備考',
         ];

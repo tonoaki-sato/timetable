@@ -111,6 +111,9 @@ export function initGlobalEventHandlers() {
         if (closeBtn) {
             const selector = closeBtn.getAttribute('data-close-target');
             if (selector) document.querySelector(selector)?.classList.add('hidden');
+            if (document.querySelectorAll('[role="dialog"]:not(.hidden)').length === 0) {
+                document.body.classList.remove('overflow-hidden');
+            }
             return;
         }
 

@@ -2,7 +2,7 @@
 
 namespace Database\Factories;
 
-use App\Enums\Goza\GozaEvaluationGrade;
+use App\Enums\Vendor\VendorEvaluationGrade;
 use App\Models\FestivalEdition;
 use App\Models\Vendor;
 use App\Models\VendorEvaluation;
@@ -23,7 +23,7 @@ class VendorEvaluationFactory extends Factory
         return [
             'vendor_id' => Vendor::factory(),
             'festival_edition_id' => FestivalEdition::factory(),
-            'grade' => GozaEvaluationGrade::Good->value,
+            'grade' => VendorEvaluationGrade::Good->value,
             'issue_tags' => [],
             'notes' => null,
         ];

@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\DTOs\PhaseContext;
+use App\DTOs\PhaseContextDTO;
 use App\Enums\AnnualPhase;
 use App\Models\Schedule;
 use App\Models\Timetable;
@@ -12,29 +12,22 @@ use Carbon\Carbon;
 
 class PhaseService
 {
-    protected TimetableRepositoryInterface $timetableRepository;
-
-    protected ScheduleRepositoryInterface $scheduleRepository;
-
     public function __construct(
-        ?TimetableRepositoryInterface $timetableRepository = null,
-        ?ScheduleRepositoryInterface $scheduleRepository = null
-    ) {
-        $this->timetableRepository = $timetableRepository ?? app(TimetableRepositoryInterface::class);
-        $this->scheduleRepository = $scheduleRepository ?? app(ScheduleRepositoryInterface::class);
-    }
+        protected TimetableRepositoryInterface $timetableRepository,
+        protected ScheduleRepositoryInterface $scheduleRepository,
+    ) {}
 
     /**
      * 現在（または指定日時）のフェーズ状況を一括取得
      */
-    public function getCurrentContext(?Carbon $now = null): PhaseContext
+    public function getCurrentContext(?Carbon $now = null): PhaseContextDTO
     {
         $now = $now ?? Carbon::now('Asia/Tokyo');
 
         // 1. 本番運行日（実行フェーズ）の判定
         $timetable = $this->getTodaysTimetable($now);
         if ($timetable !== null) {
-            return new PhaseContext(
+            return new PhaseContextDTO(
                 phase: AnnualPhase::Execution,
                 isMainEventDay: true,
                 activeTimetable: $timetable,
@@ -49,7 +42,7 @@ class PhaseService
         $nextTask = $this->getNextUpcomingTask($now->toDateString());
         $pendingCount = $this->countPendingTasksInPhase($phase, $now);
 
-        return new PhaseContext(
+        return new PhaseContextDTO(
             phase: $phase,
             isMainEventDay: false,
             activeTimetable: null,
@@ -64,7 +57,7 @@ class PhaseService
      */
     private function getTodaysTimetable(Carbon $now): ?Timetable
     {
-        return $this->timetableRepository->findForDatePrioritizingActive($now->toDateString());
+        return $this->timetableRepository->findEarliestForDate($now->toDateString());
     }
 
     /**

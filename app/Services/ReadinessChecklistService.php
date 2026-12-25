@@ -8,24 +8,25 @@ use App\Enums\SiteMapType;
 use App\Models\BoothFacilityMaster;
 use App\Models\EditionSection;
 use App\Models\FestivalEdition;
-use App\Models\SiteMap;
 use App\Models\Timetable;
+use App\Repositories\Contracts\BoothFacilityMasterRepositoryInterface;
+use App\Repositories\Contracts\EditionSectionRepositoryInterface;
 use App\Repositories\Contracts\GozaApplicationRepositoryInterface;
+use App\Repositories\Contracts\SiteMapRepositoryInterface;
 use App\Repositories\Contracts\TaskRepositoryInterface;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
 class ReadinessChecklistService
 {
-    protected TaskRepositoryInterface $taskRepository;
-
     public function __construct(
         protected GozaApplicationRepositoryInterface $gozaApplicationRepository,
         protected EquipmentRequirementAggregationService $equipmentRequirementService,
-        ?TaskRepositoryInterface $taskRepository = null,
-    ) {
-        $this->taskRepository = $taskRepository ?? app(TaskRepositoryInterface::class);
-    }
+        protected TaskRepositoryInterface $taskRepository,
+        protected EditionSectionRepositoryInterface $editionSectionRepository,
+        protected BoothFacilityMasterRepositoryInterface $boothFacilityMasterRepository,
+        protected SiteMapRepositoryInterface $siteMapRepository,
+    ) {}
 
     /**
      * 準備モード用の完了度チェックリストと達成率を算出
@@ -72,10 +73,7 @@ class ReadinessChecklistService
             );
         }
 
-        $sections = EditionSection::query()
-            ->where('festival_edition_id', $edition->id)
-            ->with(['section:id,section_type', 'staffAssignments'])
-            ->get(['id', 'festival_edition_id', 'section_id']);
+        $sections = $this->editionSectionRepository->getForEdition($edition);
 
         $sectionCount = $sections->count();
         $actionUrl = route('assignments.index', ['festival_edition_id' => $edition->id, 'tab' => 'planning']);
@@ -321,9 +319,8 @@ class ReadinessChecklistService
             );
         }
 
-        $mastersCount = BoothFacilityMaster::query()
-            ->where('festival_edition_id', $edition->id)
-            ->count();
+        $masters = $this->boothFacilityMasterRepository->getForFestivalEdition((int) $edition->id);
+        $mastersCount = $masters->count();
 
         $mastersUrl = route('booth-facility-masters.index', ['festival_edition_id' => $edition->id]);
 
@@ -341,18 +338,16 @@ class ReadinessChecklistService
             );
         }
 
-        $activeMap = SiteMap::query()
-            ->where('festival_edition_id', $edition->id)
-            ->where('map_type', SiteMapType::BoothFacility->value)
-            ->orderByDesc('id')
-            ->first();
+        $activeMap = $this->siteMapRepository->findLatestForEditionAndType((int) $edition->id, SiteMapType::BoothFacility);
 
-        $unplacedCount = BoothFacilityMaster::query()
-            ->where('festival_edition_id', $edition->id)
-            ->whereDoesntHave('siteMapPlacements', function ($q) use ($activeMap): void {
+        $unplacedCount = $masters
+            ->filter(static function (BoothFacilityMaster $m) use ($activeMap): bool {
+                $placements = $m->siteMapPlacements;
                 if ($activeMap !== null) {
-                    $q->where('site_map_id', $activeMap->id);
+                    return $placements->where('site_map_id', $activeMap->id)->isEmpty();
                 }
+
+                return $placements->isEmpty();
             })
             ->count();
 

@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\LocationScheduleAvailabilityStatus;
 use App\Models\Location;
-use App\Models\LocationSchedule;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -34,7 +34,7 @@ class StoreLocationRequest extends FormRequest
             'schedules' => ['nullable', 'array'],
             'schedules.*.start_at' => ['required_with:schedules', 'date'],
             'schedules.*.end_at' => ['required_with:schedules', 'date', 'after:schedules.*.start_at'],
-            'schedules.*.availability_status' => ['required_with:schedules', Rule::in(array_keys(LocationSchedule::AVAILABILITY_STATUSES))],
+            'schedules.*.availability_status' => ['required_with:schedules', Rule::enum(LocationScheduleAvailabilityStatus::class)],
         ];
     }
 

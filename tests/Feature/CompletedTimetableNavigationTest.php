@@ -4,14 +4,11 @@ namespace Tests\Feature;
 
 use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
-use App\Enums\Goza\FestivalEditionStatus;
+use App\Enums\FestivalEditionStatus;
 use App\Enums\SectionStaffRole;
 use App\Enums\SiteMapShape;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
-use App\Models\ConeMapBar;
-use App\Models\ConeMapBarricade;
-use App\Models\ConeMapCone;
 use App\Models\EditionSection;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
@@ -22,7 +19,10 @@ use App\Models\Location;
 use App\Models\Section;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
+use App\Models\SiteMapBarricade;
 use App\Models\SiteMapCallout;
+use App\Models\SiteMapCone;
+use App\Models\SiteMapConeBar;
 use App\Models\SiteMapPlacement;
 use App\Models\Staff;
 use App\Models\Task;
@@ -128,12 +128,13 @@ class CompletedTimetableNavigationTest extends TestCase
         $area = Area::factory()->forLocation($location)->create(['name' => '本陣エリア']);
 
         $vendor = Vendor::factory()->create(['name' => 'テスト商店']);
-        $gozaApp = GozaApplication::factory()->create([
+        $gozaApp = GozaApplication::factory()->withHygieneProfile([
+            'fire_usage_type' => 'none',
+            'has_in_store_handwash' => false,
+        ])->create([
             'festival_edition_id' => $this->edition->id,
             'vendor_id' => $vendor->id,
             'status' => 'approved',
-            'fire_usage_type' => 'none',
-            'has_in_store_handwash' => false,
         ]);
 
         GozaDayCheckin::factory()->create([
@@ -165,25 +166,25 @@ class CompletedTimetableNavigationTest extends TestCase
             'label_override' => 'Z01',
         ]);
 
-        $coneA = ConeMapCone::create([
+        $coneA = SiteMapCone::create([
             'site_map_id' => $completedConeMap->id,
             'equipment_id' => $equipment->id,
             'pos_x' => 120.0,
             'pos_y' => 120.0,
         ]);
-        $coneB = ConeMapCone::create([
+        $coneB = SiteMapCone::create([
             'site_map_id' => $completedConeMap->id,
             'equipment_id' => $equipment->id,
             'pos_x' => 135.0,
             'pos_y' => 120.0,
         ]);
-        ConeMapBar::create([
+        SiteMapConeBar::create([
             'site_map_id' => $completedConeMap->id,
             'equipment_id' => $equipment->id,
             'start_cone_id' => $coneA->id,
             'end_cone_id' => $coneB->id,
         ]);
-        ConeMapBarricade::create([
+        SiteMapBarricade::create([
             'site_map_id' => $completedConeMap->id,
             'equipment_id' => $equipment->id,
             'barricade_type' => 'type_a',
@@ -220,10 +221,10 @@ class CompletedTimetableNavigationTest extends TestCase
 
         // 全帳票PDF/CSVリンク（運行4種 + 白地図一覧 + ござ市4種）
         $expectedReportLinks = [
-            route('timetables.print-matrix', $this->completedTimetable),
+            route('timetables.matrix-pdf', $this->completedTimetable),
             route('assignments.sections-pdf', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
             route('site-maps.index', ['festival_edition_id' => $this->completedTimetable->festival_edition_id, 'map_type' => 'logistics_route']),
-            route('assignments.print', ['festival_edition_id' => $this->completedTimetable->festival_edition_id, 'date' => $this->completedTimetable->target_date->toDateString()]),
+            route('assignments.assignments-pdf', ['festival_edition_id' => $this->completedTimetable->festival_edition_id, 'date' => $this->completedTimetable->target_date->toDateString()]),
             route('site-maps.index', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
             route('goza.reports.permits-pdf', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),
             route('goza.reports.reception-ledger-pdf', ['festival_edition_id' => $this->completedTimetable->festival_edition_id]),

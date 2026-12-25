@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\Goza\GozaVendorRelationType;
+use App\Enums\Vendor\VendorRelationType;
 use App\Models\Vendor;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -30,7 +30,7 @@ class StoreVendorRelationRequest extends FormRequest
                 'exists:vendors,id',
                 Rule::notIn([$vendorId]),
             ],
-            'relation_type' => ['required', Rule::enum(GozaVendorRelationType::class)],
+            'relation_type' => ['required', Rule::enum(VendorRelationType::class)],
             'reason' => ['nullable', 'string', 'max:1000'],
         ];
     }

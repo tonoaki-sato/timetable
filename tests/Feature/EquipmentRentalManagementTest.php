@@ -52,7 +52,7 @@ class EquipmentRentalManagementTest extends TestCase
             'equipment_id' => $this->tent->id,
             'unit_price' => 8000,
             'revised_at' => '2026-06-01',
-            'note' => '2026年基準見積単価',
+            'notes' => '2026年基準見積単価',
             'created_by' => $this->operator->id,
         ]);
 
@@ -66,7 +66,7 @@ class EquipmentRentalManagementTest extends TestCase
             'equipment_id' => $this->table->id,
             'unit_price' => 1500,
             'revised_at' => '2026-06-01',
-            'note' => '2026年基準見積単価',
+            'notes' => '2026年基準見積単価',
             'created_by' => $this->operator->id,
         ]);
 
@@ -335,7 +335,7 @@ class EquipmentRentalManagementTest extends TestCase
         $this->assertStringContainsString('40700', $csv);
 
         // PDF 出力
-        $pdfRes = $this->get(route('equipments.rentals.export-pdf', ['festival_edition_id' => $this->edition->id]));
+        $pdfRes = $this->get(route('equipments.rentals.pdf', ['festival_edition_id' => $this->edition->id]));
         $pdfRes->assertStatus(200);
         $this->assertStringContainsString('application/pdf', (string) $pdfRes->headers->get('Content-Type'));
         $this->assertStringStartsWith('%PDF-', (string) $pdfRes->getContent());

@@ -7,7 +7,7 @@ use App\Enums\Goza\GozaMemberType;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaFeeMaster;
-use App\Models\GozaRentalItem;
+use App\Models\GozaItem;
 use App\Services\GozaFeeCalculatorService;
 use Database\Seeders\EquipmentSeeder;
 use Database\Seeders\GozaMasterSeeder;
@@ -85,17 +85,17 @@ class GozaFeeCalculatorServiceTest extends TestCase
 
     public function test_rental_equipments_two_day_inclusive_pricing_adjustment_and_snapshot_immutability(): void
     {
-        $tarp = GozaRentalItem::where('name', 'タープテント')->firstOrFail();
-        $weightSet = GozaRentalItem::where('name', 'ウエイト（4個セット）')->firstOrFail();
-        $weightSingle = GozaRentalItem::where('name', 'ウエイト（単品）')->firstOrFail();
+        $tarp = GozaItem::where('name', 'タープテント')->firstOrFail();
+        $weightSet = GozaItem::where('name', 'ウエイト（4個セット）')->firstOrFail();
+        $weightSingle = GozaItem::where('name', 'ウエイト（単品）')->firstOrFail();
 
         $res = $this->calculator->calculate(
             GozaMemberType::General,
             [['booth_category' => GozaBoothCategory::FoodOnsiteCooking->value, 'booth_units' => 1.0]],
             [
-                ['goza_rental_item_id' => $tarp->id, 'requested_qty' => 1],
-                ['goza_rental_item_id' => $weightSet->id, 'requested_qty' => 1],
-                ['goza_rental_item_id' => $weightSingle->id, 'requested_qty' => 2],
+                ['goza_item_id' => $tarp->id, 'requested_qty' => 1],
+                ['goza_item_id' => $weightSet->id, 'requested_qty' => 1],
+                ['goza_item_id' => $weightSingle->id, 'requested_qty' => 2],
             ],
             feeAdjustment: -1000
         );
@@ -137,18 +137,18 @@ class GozaFeeCalculatorServiceTest extends TestCase
 
     public function test_bundled_rental_item_is_free_up_to_parent_qty_and_charged_for_standalone_or_excess(): void
     {
-        $tarp = GozaRentalItem::where('name', 'タープテント')->firstOrFail();
-        $screen = GozaRentalItem::where('name', 'タープテント用三方幕')->firstOrFail();
+        $tarp = GozaItem::where('name', 'タープテント')->firstOrFail();
+        $screen = GozaItem::where('name', 'タープテント用三方幕')->firstOrFail();
 
-        $this->assertSame($screen->id, $tarp->bundled_rental_item_id);
+        $this->assertSame($screen->id, $tarp->bundled_item_id);
 
         // 1. テント1 + 三方幕1（セット包含0円）
         $resBundled = $this->calculator->calculate(
             GozaMemberType::General,
             [['booth_category' => GozaBoothCategory::FoodOnsiteCooking->value, 'booth_units' => 1.0]],
             [
-                ['goza_rental_item_id' => $tarp->id, 'requested_qty' => 1],
-                ['goza_rental_item_id' => $screen->id, 'requested_qty' => 1],
+                ['goza_item_id' => $tarp->id, 'requested_qty' => 1],
+                ['goza_item_id' => $screen->id, 'requested_qty' => 1],
             ]
         );
         $this->assertSame(5000, $resBundled->rentalFeeSubtotal);
@@ -161,7 +161,7 @@ class GozaFeeCalculatorServiceTest extends TestCase
             GozaMemberType::General,
             [['booth_category' => GozaBoothCategory::FoodOnsiteCooking->value, 'booth_units' => 1.0]],
             [
-                ['goza_rental_item_id' => $screen->id, 'requested_qty' => 1],
+                ['goza_item_id' => $screen->id, 'requested_qty' => 1],
             ]
         );
         $this->assertSame(1000, $resStandalone->rentalFeeSubtotal);
@@ -173,8 +173,8 @@ class GozaFeeCalculatorServiceTest extends TestCase
             GozaMemberType::General,
             [['booth_category' => GozaBoothCategory::FoodOnsiteCooking->value, 'booth_units' => 1.0]],
             [
-                ['goza_rental_item_id' => $tarp->id, 'requested_qty' => 1],
-                ['goza_rental_item_id' => $screen->id, 'requested_qty' => 2],
+                ['goza_item_id' => $tarp->id, 'requested_qty' => 1],
+                ['goza_item_id' => $screen->id, 'requested_qty' => 2],
             ]
         );
         $this->assertSame(6000, $resExcess->rentalFeeSubtotal);
@@ -187,7 +187,7 @@ class GozaFeeCalculatorServiceTest extends TestCase
             GozaMemberType::General,
             [['booth_category' => GozaBoothCategory::FoodOnsiteCooking->value, 'booth_units' => 1.0]],
             [
-                ['goza_rental_item_id' => $tarp->id, 'requested_qty' => 1],
+                ['goza_item_id' => $tarp->id, 'requested_qty' => 1],
             ]
         );
         $this->assertSame(5000, $resTentOnly->rentalFeeSubtotal);
@@ -196,13 +196,13 @@ class GozaFeeCalculatorServiceTest extends TestCase
 
     public function test_consumable_item_is_rejected_by_fee_calculator(): void
     {
-        $bag45 = GozaRentalItem::where('name', '追加ゴミ袋（45L）')->firstOrFail();
+        $bag45 = GozaItem::where('name', '追加ゴミ袋（45L）')->firstOrFail();
 
         $this->expectException(ValidationException::class);
         $this->calculator->calculate(
             GozaMemberType::General,
             [['booth_category' => GozaBoothCategory::General->value, 'booth_units' => 1.0]],
-            [['goza_rental_item_id' => $bag45->id, 'requested_qty' => 2]]
+            [['goza_item_id' => $bag45->id, 'requested_qty' => 2]]
         );
     }
 }

@@ -1,20 +1,6 @@
 import { requestJson } from './api.js';
 import { PIN_RADIUS, computeSnappedPosition } from './snapping.js';
-
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
-function svgEl(tag, attrs = {}, text = null) {
-    const node = document.createElementNS(SVG_NS, tag);
-    Object.entries(attrs).forEach(([k, v]) => {
-        if (v !== null && v !== undefined) {
-            node.setAttribute(k, String(v));
-        }
-    });
-    if (text !== null) {
-        node.textContent = String(text);
-    }
-    return node;
-}
+import { createSvgEl as svgEl } from '../site-map-editor/shared/svg-dom.js';
 
 /**
  * ネイティブSVGベクターキャンバス

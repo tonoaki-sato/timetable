@@ -22,16 +22,7 @@
             @endcan
         </x-page-header>
 
-        @php
-            $systemMasterTabs = [
-                ['key' => 'festival-editions', 'label' => '開催回次', 'icon' => '🗓️', 'url' => route('festival-editions.index')],
-                ['key' => 'timetables', 'label' => '運行日程', 'icon' => '📆', 'url' => route('timetables.index')],
-            ];
-            if (auth()->user()?->can('viewAny', App\Models\User::class)) {
-                $systemMasterTabs[] = ['key' => 'users', 'label' => 'ユーザー管理', 'icon' => '🔐', 'url' => route('users.index')];
-            }
-        @endphp
-        <x-section-tabs label="開催・システム管理セクション" active="timetables" :tabs="$systemMasterTabs" />
+        <x-section-tabs label="開催・システム管理セクション" active="timetables" :tabs="\App\Presenters\NavigationPresenter::systemMasterTabs(auth()->user())" />
 
         <!-- ステータス絞り込みトグルフィルターバー -->
         @php

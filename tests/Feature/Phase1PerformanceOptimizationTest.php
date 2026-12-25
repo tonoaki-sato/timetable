@@ -85,7 +85,7 @@ class Phase1PerformanceOptimizationTest extends TestCase
             'end_at' => "{$dateStr} 10:00:00",
         ]);
         $locationType = LocationType::create([
-            'name' => 'test_type',
+            'code' => 'test_type',
             'label' => 'テスト拠点種別',
             'color' => 'indigo',
             'display_order' => 1,
@@ -146,13 +146,14 @@ class Phase1PerformanceOptimizationTest extends TestCase
         // 1. ナビゲーション・機能設定のキャッシュヒット＆自動無効化確認
         $timetableRepo = app(TimetableRepositoryInterface::class);
         $featureService = app(FeatureSettingService::class);
+        $featureService->getFeature(FeatureSetting::FEATURE_STAFF_SELF_REGISTRATION);
 
-        $firstNav = $timetableRepo->getForNavigation();
+        $firstNav = $timetableRepo->getSelectableTimetables();
         $this->assertCount(1, $firstNav);
 
         DB::flushQueryLog();
         DB::enableQueryLog();
-        $secondNav = $timetableRepo->getForNavigation();
+        $secondNav = $timetableRepo->getSelectableTimetables();
         $featureService->getFeatureStatus(FeatureSetting::FEATURE_STAFF_SELF_REGISTRATION);
         $featureService->getFeatureStatus(FeatureSetting::FEATURE_STAFF_SELF_REGISTRATION);
         $cachedQueries = DB::getQueryLog();
@@ -163,7 +164,7 @@ class Phase1PerformanceOptimizationTest extends TestCase
 
         // 運行日の追加で自動無効化されること
         Timetable::factory()->draft()->create(['name' => '第2運行日']);
-        $afterAdd = $timetableRepo->getForNavigation();
+        $afterAdd = $timetableRepo->getSelectableTimetables();
         $this->assertCount(2, $afterAdd);
 
         // 機能設定の更新で自動無効化されること
@@ -195,17 +196,17 @@ class Phase1PerformanceOptimizationTest extends TestCase
         $this->actingAs($admin)->get(route('dashboard'))->assertDontSee('通知テスト');
 
         // TimetableRepository::delete() 経由の削除でも nav.timetables が無効化されること
-        $this->assertCount(2, $timetableRepo->getForNavigation());
+        $this->assertCount(2, $timetableRepo->getSelectableTimetables());
         $timetableRepo->delete($timetable);
-        $this->assertCount(1, $timetableRepo->getForNavigation());
+        $this->assertCount(1, $timetableRepo->getSelectableTimetables());
         Timetable::query()->delete();
-        $this->assertCount(0, $timetableRepo->getForNavigation());
+        $this->assertCount(0, $timetableRepo->getSelectableTimetables());
 
         // 3. キャッシュ値に破損データや __PHP_Incomplete_Class が混入しても自己修復すること
         $timetableNew = Timetable::factory()->active()->create(['name' => '復旧テスト運行']);
         app(NavigationCache::class)->clearRequestCache();
         Cache::put(NavigationCache::KEY_NAV_TIMETABLES.'.'.now()->toDateString(), 'corrupted-non-array-payload');
-        $recovered = $timetableRepo->getForNavigation();
+        $recovered = $timetableRepo->getSelectableTimetables();
         $this->assertCount(1, $recovered);
         $this->assertSame('復旧テスト運行', $recovered->first()?->name);
     }
@@ -274,7 +275,7 @@ class Phase1PerformanceOptimizationTest extends TestCase
             'end_at' => '2026-10-17 10:00:00',
         ]);
         $locType = LocationType::create([
-            'name' => 'clone_loc',
+            'code' => 'clone_loc',
             'label' => '複製拠点',
             'color' => 'sky',
             'display_order' => 1,
@@ -349,7 +350,7 @@ class Phase1PerformanceOptimizationTest extends TestCase
         $staff = Staff::factory()->create(['is_active' => true, 'name' => '最適化 太郎']);
         $cardsAction = app(DownloadStaffCardsPdfAction::class);
 
-        $cardsPngOnly = $cardsAction->buildCardsData(collect([$staff]), 100, includeSvg: false, includePng: true);
+        $cardsPngOnly = $cardsAction->buildCardsData(collect([$staff]), 100, includePng: true);
         $this->assertSame('', $cardsPngOnly->first()['qr_svg']);
         $this->assertStringStartsWith('data:image/png;base64,', $cardsPngOnly->first()['qr_data_uri']);
 

@@ -2,15 +2,14 @@
 
 namespace App\Services;
 
-use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaAttendanceStatus;
-use App\Enums\Goza\GozaEvaluationGrade;
+use App\Enums\Vendor\VendorEvaluationGrade;
 use App\Models\FestivalEdition;
-use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
 use App\Models\GozaDayItemSale;
 use App\Models\Timetable;
 use App\Models\VendorEvaluation;
+use App\Repositories\Contracts\GozaDayCheckinRepositoryInterface;
 use App\Repositories\Contracts\VendorEvaluationRepositoryInterface;
 use Illuminate\Support\Facades\DB;
 
@@ -18,6 +17,7 @@ class GozaSettlementService
 {
     public function __construct(
         protected VendorEvaluationRepositoryInterface $evaluationRepository,
+        protected GozaDayCheckinRepositoryInterface $checkinRepository,
     ) {}
 
     /**
@@ -57,32 +57,17 @@ class GozaSettlementService
 
         $timetables = $edition->timetables()->get()->values();
 
-        $applications = GozaApplication::query()
-            ->where('festival_edition_id', $edition->id)
-            ->where('status', GozaApplicationStatus::Approved->value)
-            ->with([
-                'vendor',
-                'dayCheckin',
-                'incidents',
-            ])
-            ->orderBy('application_code')
-            ->get();
+        $applications = $this->checkinRepository
+            ->getApprovedApplicationsForEdition((int) $edition->id)
+            ->loadMissing('incidents');
 
-        $allItemSales = GozaDayItemSale::query()
-            ->where('festival_edition_id', $edition->id)
-            ->with('rentalItem')
-            ->orderBy('sale_day')
-            ->orderBy('id')
-            ->get();
+        $allItemSales = $this->checkinRepository->getItemSalesForEdition((int) $edition->id);
 
         $itemSalesByAppId = [];
         $unassignedTotalAmount = 0;
         $unassignedItems = [];
 
-        $evaluationsByVendorId = VendorEvaluation::query()
-            ->where('festival_edition_id', $edition->id)
-            ->get()
-            ->keyBy('vendor_id');
+        $evaluationsByVendorId = $this->evaluationRepository->getForEditionKeyedByVendor((int) $edition->id);
 
         $summary = $this->emptySummary();
         $summary['approved_count'] = $applications->count();
@@ -185,11 +170,11 @@ class GozaSettlementService
             /** @var VendorEvaluation|null $evaluation */
             $evaluation = $app->vendor_id ? $evaluationsByVendorId->get($app->vendor_id) : null;
 
-            $suggestedGrade = GozaEvaluationGrade::Good->value;
+            $suggestedGrade = VendorEvaluationGrade::Good->value;
             if ($app->incidents->contains(static fn ($inc): bool => $inc->severity === 'critical')) {
-                $suggestedGrade = GozaEvaluationGrade::Caution->value;
+                $suggestedGrade = VendorEvaluationGrade::Caution->value;
             } elseif ($incidentCount > 0 || $absentDays > 0) {
-                $suggestedGrade = GozaEvaluationGrade::Normal->value;
+                $suggestedGrade = VendorEvaluationGrade::Normal->value;
             }
 
             $rows[] = [

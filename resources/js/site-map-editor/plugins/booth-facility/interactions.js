@@ -1,5 +1,6 @@
 import { fitToScreen, getSvgCoords, updateTransform, zoomAround } from '../../../shared/svg-map-viewport.js';
 import {
+    bindZoomButtons,
     finishCanvasPan,
     isInteractiveControlTarget,
     moveCanvasPan,
@@ -139,9 +140,7 @@ export function createInteractions(ctx, deps) {
         deps.inspector.syncSidebarMasters();
     }
 
-    function handleNodeMouseDown(e, kindOrPlacement, maybeEntity = undefined) {
-        const kind = maybeEntity === undefined ? 'placement' : kindOrPlacement;
-        const entity = maybeEntity === undefined ? kindOrPlacement : maybeEntity;
+    function handleNodeMouseDown(e, kind, entity) {
         const { state } = ctx;
         if (e.button !== 0 || state.spacePressed || state.pendingMasterId || state.toolMode !== 'select') return;
         e.stopPropagation();
@@ -1067,22 +1066,7 @@ export function createInteractions(ctx, deps) {
                 : 'px-2.5 py-1 bg-white text-slate-600 border border-slate-300 rounded-lg font-bold shadow-2xs transition cursor-pointer';
         });
 
-        btnZoomIn?.addEventListener('click', () => {
-            const r = canvasContainer.getBoundingClientRect();
-            zoomAround(ctx, 1.25, r.left + r.width / 2, r.top + r.height / 2);
-        });
-        btnZoomOut?.addEventListener('click', () => {
-            const r = canvasContainer.getBoundingClientRect();
-            zoomAround(ctx, 0.8, r.left + r.width / 2, r.top + r.height / 2);
-        });
-        btnZoom100?.addEventListener('click', () => {
-            const r = canvasContainer.getBoundingClientRect();
-            state.scale = 1.0;
-            state.x = (r.width - state.svgWidth) / 2;
-            state.y = (r.height - state.svgHeight) / 2;
-            updateTransform(ctx);
-        });
-        btnZoomFit?.addEventListener('click', () => fitToScreen(ctx));
+        bindZoomButtons(ctx);
 
         paletteStatusTabs.forEach((btn) => {
             btn.addEventListener('click', () => {

@@ -2,7 +2,7 @@
 
 namespace App\View\Components\Dashboard;
 
-use App\DTOs\PhaseContext;
+use App\DTOs\PhaseContextDTO;
 use App\Services\PhaseService;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
@@ -10,7 +10,7 @@ use Illuminate\View\Component;
 
 class PhaseCard extends Component
 {
-    public readonly PhaseContext $context;
+    public readonly PhaseContextDTO $context;
 
     public readonly Carbon $now;
 
@@ -20,7 +20,7 @@ class PhaseCard extends Component
     public function __construct(
         protected PhaseService $phaseService,
         ?Carbon $now = null,
-        ?PhaseContext $phaseContext = null
+        ?PhaseContextDTO $phaseContext = null
     ) {
         $this->now = $now ?? Carbon::now('Asia/Tokyo');
         $this->context = $phaseContext ?? $this->phaseService->getCurrentContext($this->now);

@@ -233,10 +233,10 @@ class NavigationMenuStructureTest extends TestCase
         $timetableResponse = $this->actingAs($this->admin)->get(route('timetables.show', $this->timetable));
         $timetableResponse->assertStatus(200);
         $timetableResponse->assertSee('運行日別・現場帳票（PDF印刷）');
-        $timetableResponse->assertSee(route('timetables.print-matrix', $this->timetable));
+        $timetableResponse->assertSee(route('timetables.matrix-pdf', $this->timetable));
         $timetableResponse->assertSee(route('assignments.sections-pdf', ['festival_edition_id' => $this->timetable->festival_edition_id]));
         $timetableResponse->assertSee(route('site-maps.index', ['festival_edition_id' => $this->timetable->festival_edition_id, 'map_type' => 'logistics_route']));
-        $timetableResponse->assertSee(route('assignments.print', ['festival_edition_id' => $this->timetable->festival_edition_id, 'date' => $this->timetable->target_date->toDateString()]));
+        $timetableResponse->assertSee(route('assignments.assignments-pdf', ['festival_edition_id' => $this->timetable->festival_edition_id, 'date' => $this->timetable->target_date->toDateString()]));
         $timetableResponse->assertDontSee('スタッフ別タスク一覧');
     }
 
@@ -295,7 +295,7 @@ class NavigationMenuStructureTest extends TestCase
             route('locations.index'),
             route('site-base-maps.index'),
             route('areas.index'),
-            route('assignments.print', ['festival_edition_id' => $this->timetable->festival_edition_id]),
+            route('assignments.assignments-pdf', ['festival_edition_id' => $this->timetable->festival_edition_id]),
             route('site-maps.index'),
             route('goza.roster.index'),
             route('goza.checkin.index', ['festival_edition_id' => $this->timetable->festival_edition_id]),

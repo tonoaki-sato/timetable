@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('timetables', function (Blueprint $table) {
             $table->id()->comment('ID');
-            $table->foreignId('festival_edition_id')->nullable()->constrained('festival_editions')->nullOnDelete()->comment('開催回次ID');
+            $table->foreignId('festival_edition_id')->constrained('festival_editions')->cascadeOnDelete()->comment('開催回次ID');
             $table->date('target_date')->unique()->comment('対象日');
             $table->string('name')->comment('タイムテーブル名');
             $table->text('description')->nullable()->comment('説明');

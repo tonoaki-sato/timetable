@@ -2,8 +2,8 @@
 
 namespace App\Repositories\Contracts;
 
+use App\DTOs\Goza\GozaApplicationFilterDTO;
 use App\DTOs\Goza\GozaRosterFilterDTO;
-use App\DTOs\GozaApplicationFilterDTO;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -12,6 +12,13 @@ use Illuminate\Database\Eloquent\Collection;
 interface GozaApplicationRepositoryInterface
 {
     public function paginate(GozaApplicationFilterDTO $filter): LengthAwarePaginator;
+
+    /**
+     * 指定開催回次の申込一覧（出店者付き）を取得
+     *
+     * @return Collection<int, GozaApplication>
+     */
+    public function getForEdition(int $editionId): Collection;
 
     /**
      * 絞り込み条件・ソート順を反映した PDF 出力用全件取得
@@ -38,6 +45,13 @@ interface GozaApplicationRepositoryInterface
      * @return array<string, int>
      */
     public function getSummaryCounts(?int $festivalEditionId = null): array;
+
+    /**
+     * ダッシュボードのござ市運営カード集計値を取得
+     *
+     * @return array{total: int, approved: int, pending_review: int, unconfirmed: int, pending_notification: int}
+     */
+    public function getOperationsCardCounts(int $festivalEditionId): array;
 
     public function findById(int $id): ?GozaApplication;
 

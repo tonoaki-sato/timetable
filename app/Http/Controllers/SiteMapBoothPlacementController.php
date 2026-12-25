@@ -8,7 +8,6 @@ use App\Http\Requests\SiteMap\UpdateSiteMapBoothPlacementRequest;
 use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
 use App\Services\SiteMap\SiteMapBoothPlacementService;
-use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -22,29 +21,21 @@ class SiteMapBoothPlacementController extends Controller
     {
         $this->authorize('view', $siteMap);
 
-        try {
-            $data = $this->placementService->getPlacements($siteMap);
+        $data = $this->placementService->getPlacements($siteMap);
 
-            return response()->json(['success' => true, ...$data]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json(['success' => true, ...$data]);
     }
 
     public function store(StoreSiteMapBoothPlacementRequest $request, SiteMap $siteMap): JsonResponse
     {
         $this->authorize('update', $siteMap);
 
-        try {
-            $placement = $this->placementService->place($siteMap, $request->validated(), $request->user()?->id);
+        $placement = $this->placementService->place($siteMap, $request->validated(), $request->user()?->id);
 
-            return response()->json([
-                'success' => true,
-                'placement' => $placement->presenter()->toApiArray(),
-            ], 201);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json([
+            'success' => true,
+            'placement' => $placement->presenter()->toApiArray(),
+        ], 201);
     }
 
     public function update(
@@ -54,59 +45,43 @@ class SiteMapBoothPlacementController extends Controller
     ): JsonResponse {
         $this->authorize('update', $siteMap);
 
-        try {
-            $updated = $this->placementService->update($siteMap, $placement, $request->validated(), $request->user()?->id);
+        $updated = $this->placementService->update($siteMap, $placement, $request->validated(), $request->user()?->id);
 
-            return response()->json([
-                'success' => true,
-                'placement' => $updated->presenter()->toApiArray(),
-                'callouts' => $this->placementService->getSerializedCallouts($siteMap),
-            ]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json([
+            'success' => true,
+            'placement' => $updated->presenter()->toApiArray(),
+            'callouts' => $this->placementService->getSerializedCallouts($siteMap),
+        ]);
     }
 
     public function bulkUpdate(BulkUpdateSiteMapBoothPlacementsRequest $request, SiteMap $siteMap): JsonResponse
     {
         $this->authorize('update', $siteMap);
 
-        try {
-            $updated = $this->placementService->bulkUpdate($siteMap, $request->validated('items'), $request->user()?->id);
+        $updated = $this->placementService->bulkUpdate($siteMap, $request->validated('items'), $request->user()?->id);
 
-            return response()->json([
-                'success' => true,
-                'updated_count' => $updated->count(),
-                'callouts' => $this->placementService->getSerializedCallouts($siteMap),
-            ]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json([
+            'success' => true,
+            'updated_count' => $updated->count(),
+            'callouts' => $this->placementService->getSerializedCallouts($siteMap),
+        ]);
     }
 
     public function destroy(Request $request, SiteMap $siteMap, SiteMapPlacement $placement): JsonResponse
     {
         $this->authorize('update', $siteMap);
 
-        try {
-            $this->placementService->remove($siteMap, $placement, $request->user()?->id);
+        $this->placementService->remove($siteMap, $placement, $request->user()?->id);
 
-            return response()->json(['success' => true]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json(['success' => true]);
     }
 
     public function clear(Request $request, SiteMap $siteMap): JsonResponse
     {
         $this->authorize('update', $siteMap);
 
-        try {
-            $this->placementService->clear($siteMap, $request->user()?->id);
+        $this->placementService->clear($siteMap, $request->user()?->id);
 
-            return response()->json(['success' => true]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json(['success' => true]);
     }
 }

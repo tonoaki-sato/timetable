@@ -2,7 +2,6 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -24,19 +23,6 @@ return new class extends Migration
             $table->dateTime('created_at')->nullable()->comment('作成日時');
             $table->dateTime('updated_at')->nullable()->comment('更新日時');
         });
-
-        // 初期データとして「スタッフセルフ登録」を登録
-        DB::table('feature_settings')->insert([
-            'feature_key' => 'staff_self_registration',
-            'name' => 'スタッフセルフ登録',
-            'description' => 'ボランティア・現場スタッフによるWebセルフ登録受付機能',
-            'is_enabled' => true,
-            'opened_at' => null,
-            'closed_at' => null,
-            'notice_message' => null,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
     }
 
     /**

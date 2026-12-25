@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('location_types', function (Blueprint $table) {
             $table->id();
-            $table->string('name')->unique()->comment('内部処理用文字列（slug用途）');
+            $table->string('code')->unique()->comment('内部処理用識別コード（slug用途）');
             $table->string('label')->comment('画面表示用名称');
             $table->text('description')->nullable()->comment('説明');
             $table->string('color', 30)->default('indigo')->comment('バッジ色');

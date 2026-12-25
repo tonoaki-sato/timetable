@@ -5,6 +5,7 @@ namespace App\Repositories\Eloquent;
 use App\Models\FeatureSetting;
 use App\Repositories\Contracts\FeatureSettingRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection;
+use Override;
 
 class FeatureSettingRepository implements FeatureSettingRepositoryInterface
 {
@@ -13,6 +14,7 @@ class FeatureSettingRepository implements FeatureSettingRepositoryInterface
      *
      * @param  array<string, mixed>  $defaultAttributes
      */
+    #[Override]
     public function getOrCreate(string $featureKey, array $defaultAttributes = []): FeatureSetting
     {
         return FeatureSetting::firstOrCreate(
@@ -29,6 +31,7 @@ class FeatureSettingRepository implements FeatureSettingRepositoryInterface
      *
      * @param  array<string, mixed>  $attributes
      */
+    #[Override]
     public function updateByKey(string $featureKey, array $attributes): FeatureSetting
     {
         $setting = $this->getOrCreate($featureKey);
@@ -42,6 +45,7 @@ class FeatureSettingRepository implements FeatureSettingRepositoryInterface
      *
      * @return Collection<int, FeatureSetting>
      */
+    #[Override]
     public function getAll(): Collection
     {
         return FeatureSetting::orderBy('name', 'asc')->get();

@@ -6,11 +6,11 @@ use App\Enums\Goza\GozaApplicationSource;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaBoothCategory;
 use App\Enums\Goza\GozaFireUsageType;
+use App\Enums\Goza\GozaItemRole;
 use App\Enums\Goza\GozaMemberType;
-use App\Enums\Goza\GozaRentalItemRole;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
-use App\Models\GozaRentalItem;
+use App\Models\GozaItem;
 use App\Models\User;
 use App\Models\Vendor;
 use Database\Seeders\EquipmentSeeder;
@@ -137,7 +137,7 @@ class GozaWebCsvImportTest extends TestCase
         $this->assertSame(6500, $app9002->booth_fee_subtotal);
         $this->assertSame(7000, $app9002->rental_fee_subtotal);
         $this->assertSame(13500, $app9002->total_fee);
-        $this->assertFalse($app9002->equipments->contains(fn ($eq) => $eq->rentalItem?->item_role === GozaRentalItemRole::Screen->value));
+        $this->assertFalse($app9002->equipments->contains(fn ($eq) => $eq->rentalItem?->item_role === GozaItemRole::Screen->value));
 
         // 9003 はテスト除外
         $app9003 = GozaApplication::where('external_csv_id', '9003')->firstOrFail();
@@ -147,10 +147,10 @@ class GozaWebCsvImportTest extends TestCase
         $app9004 = GozaApplication::with(['lines', 'equipments.rentalItem'])->where('external_csv_id', '9004')->firstOrFail();
         $this->assertSame(GozaApplicationSource::ExternalManual->value, $app9004->source);
         $this->assertSame(GozaBoothCategory::FoodOnsiteCooking->value, $app9004->lines->first()?->booth_category);
-        $this->assertSame(GozaFireUsageType::ElectricityOnly->value, $app9004->fire_usage_type);
+        $this->assertSame(GozaFireUsageType::ElectricityOnly->value, $app9004->hygieneProfile->fire_usage_type);
         $this->assertSame(9000, $app9004->rental_fee_subtotal);
         $this->assertSame(21000, $app9004->total_fee);
-        $screen9004 = $app9004->equipments->first(fn ($eq) => $eq->rentalItem?->item_role === GozaRentalItemRole::Screen->value);
+        $screen9004 = $app9004->equipments->first(fn ($eq) => $eq->rentalItem?->item_role === GozaItemRole::Screen->value);
         $this->assertNotNull($screen9004);
         $this->assertSame(1, $screen9004->requested_qty);
         $this->assertSame(1, $screen9004->bundled_qty);
@@ -159,8 +159,8 @@ class GozaWebCsvImportTest extends TestCase
 
     public function test_2026_rental_tariff_weight_set_misentry_warning_override_and_test_detection(): void
     {
-        $weightSingle = GozaRentalItem::where('name', 'ウエイト（単品）')->firstOrFail();
-        $weightSet = GozaRentalItem::where('name', 'ウエイト（4個セット）')->firstOrFail();
+        $weightSingle = GozaItem::where('name', 'ウエイト（単品）')->firstOrFail();
+        $weightSet = GozaItem::where('name', 'ウエイト（4個セット）')->firstOrFail();
 
         $header = implode(',', [
             'ID', '申込日時', '種別', '区分', '出店責任者', '屋号', '住所', '電話', 'メール', '代理者',
@@ -224,12 +224,12 @@ class GozaWebCsvImportTest extends TestCase
         $app9101 = GozaApplication::with('equipments.rentalItem')->where('external_csv_id', '9101')->firstOrFail();
         $this->assertSame(8000, $app9101->rental_fee_subtotal);
         $this->assertSame(10000, $app9101->total_fee);
-        $weightLine9101 = $app9101->equipments->firstWhere('goza_rental_item_id', $weightSingle->id);
+        $weightLine9101 = $app9101->equipments->firstWhere('goza_item_id', $weightSingle->id);
         $this->assertNotNull($weightLine9101);
         $this->assertSame(4, $weightLine9101->requested_qty);
         $this->assertSame(1, $weightLine9101->unit_pack_size);
         $this->assertSame(1000, $weightLine9101->subtotal_fee);
-        $screenLine9101 = $app9101->equipments->first(fn ($eq) => $eq->rentalItem?->item_role === GozaRentalItemRole::Screen->value);
+        $screenLine9101 = $app9101->equipments->first(fn ($eq) => $eq->rentalItem?->item_role === GozaItemRole::Screen->value);
         $this->assertNotNull($screenLine9101);
         $this->assertSame(1, $screenLine9101->requested_qty);
         $this->assertSame(1, $screenLine9101->bundled_qty);
@@ -237,7 +237,7 @@ class GozaWebCsvImportTest extends TestCase
 
         $app9102 = GozaApplication::with('equipments')->where('external_csv_id', '9102')->firstOrFail();
         $this->assertSame(6000, $app9102->rental_fee_subtotal);
-        $weightLine9102 = $app9102->equipments->firstWhere('goza_rental_item_id', $weightSet->id);
+        $weightLine9102 = $app9102->equipments->firstWhere('goza_item_id', $weightSet->id);
         $this->assertNotNull($weightLine9102);
         $this->assertSame(2, $weightLine9102->requested_qty);
         $this->assertSame(4, $weightLine9102->unit_pack_size);

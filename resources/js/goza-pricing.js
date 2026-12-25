@@ -8,7 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const rentalModal = document.getElementById('modal-rental-item-form');
     const rentalForm = document.getElementById('form-rental-item-mutation');
     const roleSelect = document.getElementById('rental_item_role');
-    const bundledSelect = document.getElementById('rental_bundled_rental_item_id');
+    const bundledSelect = document.getElementById('rental_bundled_item_id');
     const unitPriceLabel = document.getElementById('rental_unit_price_label');
     const isActiveLabel = document.getElementById('rental_is_active_label');
 
@@ -98,7 +98,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (el) el.value = val;
             };
             resetVal('rental_item_role', 'other');
-            resetVal('rental_bundled_rental_item_id', '');
+            resetVal('rental_bundled_item_id', '');
             if (bundledSelect) {
                 Array.from(bundledSelect.options).forEach((opt) => {
                     opt.disabled = false;
@@ -148,7 +148,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     opt.disabled = opt.value !== '' && String(opt.value) === String(payload.id ?? '');
                 });
             }
-            setVal('rental_bundled_rental_item_id', payload.bundled_rental_item_id ?? '');
+            setVal('rental_bundled_item_id', payload.bundled_item_id ?? '');
             setVal('rental_name', payload.name || '');
             setVal('rental_unit_price', payload.unit_price ?? 0);
             setVal('rental_unit_label', payload.unit_label || '個');

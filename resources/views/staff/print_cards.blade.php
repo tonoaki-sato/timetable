@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $title }}</title>
     <link rel="stylesheet" href="{{ asset('css/print-cards.css') }}">
-    <script src="{{ asset('js/print-helper.js') }}" defer></script>
+    @vite(['resources/js/app.js'])
 </head>
 <body>
 

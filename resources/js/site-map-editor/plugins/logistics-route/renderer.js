@@ -1,13 +1,7 @@
-import { CAD_FONT_FAMILY } from '../../../shared/svg-map-viewport.js';
+import { CAD_FONT_FAMILY, createSvgEl, renderBoothReferenceLayer } from '../../shared/svg-dom.js';
 import { populateCalloutGroup } from '../../shared/callout-renderer.js';
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
-export function createSvgEl(tag, attrs = {}) {
-    const el = document.createElementNS(SVG_NS, tag);
-    Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, String(v)));
-    return el;
-}
+export { createSvgEl };
 
 function getRouteLabelAnchor(route) {
     if (route.label_pos_x !== null && route.label_pos_x !== undefined && route.label_pos_y !== null && route.label_pos_y !== undefined) {
@@ -51,32 +45,10 @@ export function createLogisticsRenderer(ctx, hooks) {
     }
 
     function renderBoothReference(layer) {
-        layer.replaceChildren();
-        if (!ctx.state.showBooths) return;
-
-        ctx.state.boothPlacements.forEach((p) => {
-            const x = parseFloat(p.pos_x) || 0;
-            const y = parseFloat(p.pos_y) || 0;
-            const w = parseFloat(p.width) || 13.86;
-            const h = parseFloat(p.height) || 13.86;
-            const rot = parseInt(p.rotation, 10) || 0;
-
-            const g = createSvgEl('g', { 'pointer-events': 'none', opacity: '0.45' });
-            if (rot !== 0) g.setAttribute('transform', `rotate(${rot} ${x + w / 2} ${y + h / 2})`);
-            g.appendChild(createSvgEl('rect', { x, y, width: w, height: h, fill: '#e2e8f0', stroke: '#94a3b8', 'stroke-width': '0.4' }));
-            if (p.display_text) {
-                const t = createSvgEl('text', {
-                    x: x + w / 2,
-                    y: y + h / 2 + 1.5,
-                    'text-anchor': 'middle',
-                    'font-family': CAD_FONT_FAMILY,
-                    'font-size': '4',
-                    fill: '#64748b',
-                });
-                t.textContent = p.display_text;
-                g.appendChild(t);
-            }
-            layer.appendChild(g);
+        renderBoothReferenceLayer(layer, ctx.state.boothPlacements, {
+            visible: ctx.state.showBooths,
+            opacity: '0.45',
+            fontSize: '4',
         });
     }
 

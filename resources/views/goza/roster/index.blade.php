@@ -26,7 +26,7 @@
             @endif
 
             <x-slot:actions>
-                <x-ui.button variant="header-action" :href="route('goza.roster.export-pdf', $pdfExportQuery)" target="_blank">
+                <x-ui.button variant="header-action" :href="route('goza.roster.pdf', $pdfExportQuery)" target="_blank">
                     <span>🖨️</span>
                     <span>一覧PDF出力</span>
                 </x-ui.button>

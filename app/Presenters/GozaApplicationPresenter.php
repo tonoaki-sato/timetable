@@ -2,6 +2,8 @@
 
 namespace App\Presenters;
 
+use App\Enums\Goza\GozaFireUsageType;
+use App\Enums\Goza\GozaFoodHygieneType;
 use App\Models\GozaApplication;
 use App\Models\GozaApplicationEquipment;
 use App\Models\GozaApplicationLine;
@@ -61,6 +63,7 @@ class GozaApplicationPresenter
     public function toModalPayload(bool $includeSensitive = false): array
     {
         $vendor = $this->application->vendor;
+        $hygiene = $this->application->hygieneProfile;
         $latestEval = $includeSensitive ? $this->latestVendorEvaluation() : null;
 
         $evaluations = $includeSensitive && $vendor !== null
@@ -110,20 +113,20 @@ class GozaApplicationPresenter
             'recommender_name' => $this->application->recommender_name ?? '',
             'items_summary' => $this->application->items_summary ?? '',
             'item_details' => $this->application->item_details ?? '',
-            'food_hygiene_type' => $this->application->food_hygiene_type,
-            'food_hygiene_label' => $this->application->food_hygiene_type_enum->label(),
-            'food_manager_name' => $includeSensitive ? ($this->application->food_manager_name ?? '') : '非公開',
-            'food_manager_phone' => $includeSensitive ? ($this->application->food_manager_phone ?? '') : '非公開',
-            'cooking_process_notes' => $this->application->cooking_process_notes ?? '',
-            'has_in_store_handwash' => (bool) $this->application->has_in_store_handwash,
-            'food_labeling_confirmed' => (bool) $this->application->food_labeling_confirmed,
-            'ng_food_checked' => (bool) $this->application->ng_food_checked,
-            'fire_usage_type' => $this->application->fire_usage_type,
-            'fire_usage_label' => $this->application->fire_usage_type_enum->label(),
-            'is_own_storefront' => (bool) $this->application->is_own_storefront,
-            'heating_equipment_details' => $this->application->heating_equipment_details ?? '',
-            'needs_three_side_screen' => (bool) $this->application->needs_three_side_screen,
-            'brings_own_screen' => (bool) $this->application->brings_own_screen,
+            'food_hygiene_type' => $hygiene?->food_hygiene_type ?? 'none',
+            'food_hygiene_label' => ($hygiene?->food_hygiene_type_enum ?? GozaFoodHygieneType::None)->label(),
+            'food_manager_name' => $includeSensitive ? ($hygiene?->food_manager_name ?? '') : '非公開',
+            'food_manager_phone' => $includeSensitive ? ($hygiene?->food_manager_phone ?? '') : '非公開',
+            'cooking_process_notes' => $hygiene?->cooking_process_notes ?? '',
+            'has_in_store_handwash' => (bool) ($hygiene?->has_in_store_handwash ?? false),
+            'food_labeling_confirmed' => (bool) ($hygiene?->food_labeling_confirmed ?? false),
+            'ng_food_checked' => (bool) ($hygiene?->ng_food_checked ?? false),
+            'fire_usage_type' => $hygiene?->fire_usage_type ?? 'none',
+            'fire_usage_label' => ($hygiene?->fire_usage_type_enum ?? GozaFireUsageType::None)->label(),
+            'is_own_storefront' => (bool) ($hygiene?->is_own_storefront ?? false),
+            'heating_equipment_details' => $hygiene?->heating_equipment_details ?? '',
+            'needs_three_side_screen' => (bool) ($hygiene?->needs_three_side_screen ?? false),
+            'brings_own_screen' => (bool) ($hygiene?->brings_own_screen ?? false),
             'agreed_rules' => (bool) $this->application->agreed_rules,
             'total_booth_units' => (float) $this->application->total_booth_units,
             'booth_fee_subtotal' => $this->application->booth_fee_subtotal,
@@ -150,7 +153,7 @@ class GozaApplicationPresenter
                 'subtotal_fee' => $line->subtotal_fee,
             ])->values()->all(),
             'equipments' => $this->application->equipments->map(static fn (GozaApplicationEquipment $eq): array => [
-                'goza_rental_item_id' => $eq->goza_rental_item_id,
+                'goza_item_id' => $eq->goza_item_id,
                 'name' => $eq->rentalItem?->name ?? '備品',
                 'requested_qty' => $eq->requested_qty,
                 'bundled_qty' => (int) $eq->bundled_qty,

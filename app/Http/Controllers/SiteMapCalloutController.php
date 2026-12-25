@@ -9,7 +9,6 @@ use App\Models\SiteMap;
 use App\Models\SiteMapCallout;
 use App\Services\SiteMap\SiteMapCalloutService;
 use App\Services\SiteMap\SiteMapConeObjectService;
-use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -24,20 +23,16 @@ class SiteMapCalloutController extends Controller
     {
         $this->authorize('update', $siteMap);
 
-        try {
-            $callout = $this->calloutService->create($siteMap, $request->validated(), $request->user()?->id);
-            $payload = [
-                'success' => true,
-                'callout' => $callout->presenter()->toApiArray(),
-            ];
-            if ($siteMap->mapTypeEnum() === SiteMapType::Cone) {
-                $payload['summary'] = $this->coneService->getSummaryArray($siteMap);
-            }
-
-            return response()->json($payload, 201);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        $callout = $this->calloutService->create($siteMap, $request->validated(), $request->user()?->id);
+        $payload = [
+            'success' => true,
+            'callout' => $callout->presenter()->toApiArray(),
+        ];
+        if ($siteMap->mapTypeEnum() === SiteMapType::Cone) {
+            $payload['summary'] = $this->coneService->getSummaryArray($siteMap);
         }
+
+        return response()->json($payload, 201);
     }
 
     public function update(
@@ -47,36 +42,28 @@ class SiteMapCalloutController extends Controller
     ): JsonResponse {
         $this->authorize('update', $siteMap);
 
-        try {
-            $updated = $this->calloutService->update($siteMap, $callout, $request->validated(), $request->user()?->id);
-            $payload = [
-                'success' => true,
-                'callout' => $updated->presenter()->toApiArray(),
-            ];
-            if ($siteMap->mapTypeEnum() === SiteMapType::Cone) {
-                $payload['summary'] = $this->coneService->getSummaryArray($siteMap);
-            }
-
-            return response()->json($payload);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        $updated = $this->calloutService->update($siteMap, $callout, $request->validated(), $request->user()?->id);
+        $payload = [
+            'success' => true,
+            'callout' => $updated->presenter()->toApiArray(),
+        ];
+        if ($siteMap->mapTypeEnum() === SiteMapType::Cone) {
+            $payload['summary'] = $this->coneService->getSummaryArray($siteMap);
         }
+
+        return response()->json($payload);
     }
 
     public function destroy(Request $request, SiteMap $siteMap, SiteMapCallout $callout): JsonResponse
     {
         $this->authorize('update', $siteMap);
 
-        try {
-            $this->calloutService->delete($siteMap, $callout, $request->user()?->id);
-            $payload = ['success' => true];
-            if ($siteMap->mapTypeEnum() === SiteMapType::Cone) {
-                $payload['summary'] = $this->coneService->getSummaryArray($siteMap);
-            }
-
-            return response()->json($payload);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        $this->calloutService->delete($siteMap, $callout, $request->user()?->id);
+        $payload = ['success' => true];
+        if ($siteMap->mapTypeEnum() === SiteMapType::Cone) {
+            $payload['summary'] = $this->coneService->getSummaryArray($siteMap);
         }
+
+        return response()->json($payload);
     }
 }

@@ -5,7 +5,7 @@ namespace App\Actions\Goza;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaBoothCategory;
 use App\Enums\Goza\GozaFoodHygieneType;
-use App\Enums\Goza\GozaRentalItemRole;
+use App\Enums\Goza\GozaItemRole;
 use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
@@ -48,7 +48,7 @@ class DownloadGozaHealthCenterPdfAction
         $applications = GozaApplication::query()
             ->where('festival_edition_id', $edition->id)
             ->where('status', GozaApplicationStatus::Approved->value)
-            ->with(['vendor', 'lines', 'equipments.rentalItem'])
+            ->with(['vendor', 'hygieneProfile', 'lines', 'equipments.rentalItem'])
             ->orderBy('application_code')
             ->get();
 
@@ -56,7 +56,8 @@ class DownloadGozaHealthCenterPdfAction
 
         $rows = [];
         foreach ($applications as $app) {
-            $isFood = $app->food_hygiene_type !== GozaFoodHygieneType::None->value
+            $hygiene = $app->hygieneProfile;
+            $isFood = ($hygiene?->food_hygiene_type ?? GozaFoodHygieneType::None->value) !== GozaFoodHygieneType::None->value
                 || $app->lines->contains(fn ($l): bool => in_array($l->booth_category, [
                     GozaBoothCategory::FoodPrepackaged->value,
                     GozaBoothCategory::FoodOnsiteCooking->value,
@@ -83,9 +84,9 @@ class DownloadGozaHealthCenterPdfAction
 
             $rentedScreen = $app->equipments->contains(
                 fn ($eq): bool => (int) $eq->requested_qty > 0
-                    && $eq->rentalItem?->item_role_enum === GozaRentalItemRole::Screen
+                    && $eq->rentalItem?->item_role_enum === GozaItemRole::Screen
             );
-            $boothNeedsScreen = (bool) $app->needs_three_side_screen
+            $boothNeedsScreen = (bool) ($hygiene?->needs_three_side_screen ?? false)
                 || $app->lines->contains('booth_category', GozaBoothCategory::FoodOnsiteCooking->value);
 
             $rows[] = [
@@ -95,16 +96,16 @@ class DownloadGozaHealthCenterPdfAction
                 'participation_label' => $participationDay->shortLabel(),
                 'area' => $primary?->area?->name ?? '通り',
                 'vendor_name' => $app->vendor?->name ?? '(名称未設定)',
-                'hygiene_label' => $app->food_hygiene_type_enum->label(),
+                'hygiene_label' => ($hygiene?->food_hygiene_type_enum ?? GozaFoodHygieneType::None)->label(),
                 'items_summary' => $app->items_summary ?: '—',
-                'cooking_notes' => $app->cooking_process_notes ?: '—',
+                'cooking_notes' => $hygiene?->cooking_process_notes ?: '—',
                 'food_manager' => $includeSensitive
-                    ? trim(($app->food_manager_name ?: '—').($app->food_manager_phone ? ' ('.$app->food_manager_phone.')' : ''))
+                    ? trim(($hygiene?->food_manager_name ?: '—').($hygiene?->food_manager_phone ? ' ('.$hygiene->food_manager_phone.')' : ''))
                     : '非公開（要管理者権限）',
-                'handwash_status' => ((bool) $app->has_in_store_handwash)
+                'handwash_status' => ((bool) ($hygiene?->has_in_store_handwash ?? false))
                     ? '店内手洗い設備使用'
                     : '会場手洗い設備(20m圏内)',
-                'screen_status' => $app->brings_own_screen
+                'screen_status' => ($hygiene?->brings_own_screen ?? false)
                     ? '自前持参'
                     : ($rentedScreen ? '委員会三方幕貸出' : ($boothNeedsScreen ? '要三方幕確認' : '不要')),
             ];

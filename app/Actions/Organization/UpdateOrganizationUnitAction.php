@@ -2,7 +2,7 @@
 
 namespace App\Actions\Organization;
 
-use App\DTOs\Organization\OrganizationUnitData;
+use App\DTOs\Organization\OrganizationUnitDTO;
 use App\Models\OrganizationUnit;
 use App\Repositories\Contracts\OrganizationUnitRepositoryInterface;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +16,7 @@ class UpdateOrganizationUnitAction
     /**
      * 組織ユニットの更新および担当スタッフの同期
      */
-    public function execute(OrganizationUnit $unit, OrganizationUnitData $data): OrganizationUnit
+    public function execute(OrganizationUnit $unit, OrganizationUnitDTO $data): OrganizationUnit
     {
         return DB::transaction(function () use ($unit, $data) {
             $this->repository->update($unit, $data->toModelAttributes());

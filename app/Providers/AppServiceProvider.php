@@ -6,7 +6,7 @@ use App\Models\EditionPdfSnapshot;
 use App\Models\FeatureSetting;
 use App\Models\FestivalEdition;
 use App\Models\GozaFeeMaster;
-use App\Models\GozaRentalItem;
+use App\Models\GozaItem;
 use App\Models\RentalOrder;
 use App\Models\SectionRequest;
 use App\Models\Timetable;
@@ -45,7 +45,7 @@ class AppServiceProvider extends ServiceProvider
     {
         Gate::policy(EditionPdfSnapshot::class, EditionPdfSnapshotPolicy::class);
         Gate::policy(GozaFeeMaster::class, GozaPricingMasterPolicy::class);
-        Gate::policy(GozaRentalItem::class, GozaPricingMasterPolicy::class);
+        Gate::policy(GozaItem::class, GozaPricingMasterPolicy::class);
         Gate::policy(RentalOrder::class, RentalOrderPolicy::class);
 
         Timetable::saved(static function (Timetable $timetable): void {
@@ -92,7 +92,7 @@ class AppServiceProvider extends ServiceProvider
 
             /** @var TimetableRepositoryInterface $timetableRepository */
             $timetableRepository = app(TimetableRepositoryInterface::class);
-            $navTimetables = $timetableRepository->getForNavigation();
+            $navTimetables = $timetableRepository->getSelectableTimetables();
 
             /** @var FeatureSettingService $featureService */
             $featureService = app(FeatureSettingService::class);

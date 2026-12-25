@@ -14,7 +14,7 @@ class LocationTypeSeeder extends Seeder
     {
         $types = [
             [
-                'name' => 'community_space',
+                'code' => 'community_space',
                 'label' => 'コミュニティスペース',
                 'description' => '地域住民・実行委員会の打合せや待機、休憩等に使用する屋内スペース。',
                 'color' => 'indigo',
@@ -22,7 +22,7 @@ class LocationTypeSeeder extends Seeder
                 'is_active' => true,
             ],
             [
-                'name' => 'parking',
+                'code' => 'parking',
                 'label' => '駐車場',
                 'description' => '搬出入車両の一時駐車や機材中継、夜間保管等に利用する屋外駐車場。',
                 'color' => 'amber',
@@ -30,7 +30,7 @@ class LocationTypeSeeder extends Seeder
                 'is_active' => true,
             ],
             [
-                'name' => 'storage',
+                'code' => 'storage',
                 'label' => '倉庫',
                 'description' => '常設の番所事務室や常備機材の保管倉庫。',
                 'color' => 'emerald',
@@ -38,7 +38,7 @@ class LocationTypeSeeder extends Seeder
                 'is_active' => true,
             ],
             [
-                'name' => 'open_space',
+                'code' => 'open_space',
                 'label' => '空きスペース・広場',
                 'description' => '屋外の軒下や広場スペース。一時待機場所等。',
                 'color' => 'sky',
@@ -49,7 +49,7 @@ class LocationTypeSeeder extends Seeder
 
         foreach ($types as $type) {
             LocationType::updateOrCreate(
-                ['name' => $type['name']],
+                ['code' => $type['code']],
                 $type
             );
         }

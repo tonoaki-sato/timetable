@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\Goza\GozaEvaluationGrade;
+use App\Enums\Vendor\VendorEvaluationGrade;
 use App\Models\Vendor;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -22,7 +22,7 @@ class StoreVendorEvaluationRequest extends FormRequest
     {
         return [
             'festival_edition_id' => ['required', 'integer', 'exists:festival_editions,id'],
-            'grade' => ['required', Rule::enum(GozaEvaluationGrade::class)],
+            'grade' => ['required', Rule::enum(VendorEvaluationGrade::class)],
             'issue_tags' => ['nullable', 'array', 'max:10'],
             'issue_tags.*' => ['string', 'max:50'],
             'notes' => ['nullable', 'string', 'max:2000'],

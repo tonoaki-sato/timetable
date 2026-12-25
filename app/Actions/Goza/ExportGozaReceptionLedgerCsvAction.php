@@ -5,7 +5,7 @@ namespace App\Actions\Goza;
 use App\DTOs\Goza\GozaReceptionRowDTO;
 use App\Models\FestivalEdition;
 use App\Services\GozaCheckinService;
-use App\Support\CsvSanitizer;
+use App\Support\Csv\CsvCellSanitizer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ExportGozaReceptionLedgerCsvAction
@@ -65,16 +65,16 @@ class ExportGozaReceptionLedgerCsvAction
                     ->implode(' / ');
 
                 fputcsv($handle, [
-                    CsvSanitizer::sanitizeForExport($edition->name),
-                    CsvSanitizer::sanitizeForExport($row->participationDays->label()),
-                    CsvSanitizer::sanitizeForExport(implode(', ', $row->boothCodes) ?: '未配置'),
-                    CsvSanitizer::sanitizeForExport($app->application_code),
-                    CsvSanitizer::sanitizeForExport($app->vendor?->name ?? ''),
-                    CsvSanitizer::sanitizeForExport($includeSensitive ? ($app->vendor?->contact_person ?? '') : '非公開'),
-                    CsvSanitizer::sanitizeForExport($includeSensitive ? ($app->vendor?->contact ?? '') : '非公開'),
-                    CsvSanitizer::sanitizeForExport($app->member_type_enum->shortLabel()),
-                    CsvSanitizer::sanitizeForExport($row->participatesDay1 ? $row->day1AttendanceEnum->label() : '対象外'),
-                    CsvSanitizer::sanitizeForExport($row->participatesDay2 ? $row->day2AttendanceEnum->label() : '対象外'),
+                    CsvCellSanitizer::sanitizeForExport($edition->name),
+                    CsvCellSanitizer::sanitizeForExport($row->participationDays->label()),
+                    CsvCellSanitizer::sanitizeForExport(implode(', ', $row->boothCodes) ?: '未配置'),
+                    CsvCellSanitizer::sanitizeForExport($app->application_code),
+                    CsvCellSanitizer::sanitizeForExport($app->vendor?->name ?? ''),
+                    CsvCellSanitizer::sanitizeForExport($includeSensitive ? ($app->vendor?->contact_person ?? '') : '非公開'),
+                    CsvCellSanitizer::sanitizeForExport($includeSensitive ? ($app->vendor?->contact ?? '') : '非公開'),
+                    CsvCellSanitizer::sanitizeForExport($app->member_type_enum->shortLabel()),
+                    CsvCellSanitizer::sanitizeForExport($row->participatesDay1 ? $row->day1AttendanceEnum->label() : '対象外'),
+                    CsvCellSanitizer::sanitizeForExport($row->participatesDay2 ? $row->day2AttendanceEnum->label() : '対象外'),
                     (int) $app->booth_fee_subtotal,
                     (int) $app->rental_fee_subtotal,
                     (int) $app->fee_adjustment,
@@ -83,8 +83,8 @@ class ExportGozaReceptionLedgerCsvAction
                     (int) $row->collectedAmount,
                     $row->collectedDay !== null ? "{$row->collectedDay}日目" : '',
                     (int) $row->itemSalesAmount,
-                    CsvSanitizer::sanitizeForExport($equipText),
-                    CsvSanitizer::sanitizeForExport($ci?->notes ?? ($app->adjustment_reason ?? '')),
+                    CsvCellSanitizer::sanitizeForExport($equipText),
+                    CsvCellSanitizer::sanitizeForExport($ci?->notes ?? ($app->adjustment_reason ?? '')),
                 ]);
             }
 

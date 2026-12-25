@@ -1,5 +1,9 @@
 <x-layouts.app :title="'🏛️ 組織管理'">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 space-y-3.5">
+    <div id="organizations-app"
+        class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 space-y-3.5"
+        data-store-url="{{ route('organizations.store') }}"
+        data-base-url="{{ url('/organizations') }}"
+        data-reorder-url="{{ route('organizations.reorder') }}">
         <!-- ページヘッダー -->
         <x-page-header
             title="組織管理"
@@ -13,7 +17,7 @@
             </x-slot:breadcrumbs>
 
             <x-slot:actions>
-                <x-ui.button variant="header-action" :href="route('organizations.print')" title="組織図をA4縦PDFでダウンロード">
+                <x-ui.button variant="header-action" :href="route('organizations.pdf')" title="組織図をA4縦PDFでダウンロード">
                     <span>📄</span>
                     <span>組織図PDF</span>
                 </x-ui.button>
@@ -28,14 +32,7 @@
             </x-slot:actions>
         </x-page-header>
 
-        <x-section-tabs
-            label="人員・組織セクション"
-            active="organizations"
-            :tabs="[
-                ['key' => 'staff', 'label' => 'スタッフ名簿', 'icon' => '👷', 'url' => route('staff.index')],
-                ['key' => 'organizations', 'label' => '組織管理・組織図', 'icon' => '🏛️', 'url' => route('organizations.index')],
-                ['key' => 'sections', 'label' => '担当班マスター', 'icon' => '🏷️', 'url' => route('sections.index')],
-            ]" />
+        <x-section-tabs label="人員・組織セクション" active="organizations" :tabs="\App\Presenters\NavigationPresenter::staffMasterTabs()" />
 
         <!-- タブナビゲーション -->
         <div class="flex items-center space-x-1 border-b border-slate-200">
@@ -45,11 +42,6 @@
             <button type="button" class="tab-button px-4 py-2 text-xs font-bold border-b-2 transition cursor-pointer border-transparent text-slate-500 hover:text-slate-800" data-tab-target="tab-tree">
                 🗺️ 組織図ビュー
             </button>
-        </div>
-
-        <div id="reorder-toast" class="hidden fixed bottom-5 right-5 z-50 p-3 bg-slate-900 text-white rounded-xl shadow-2xl text-xs font-medium flex items-center space-x-2 transition-all">
-            <span>✅</span>
-            <span id="reorder-toast-message">並び順を更新しました</span>
         </div>
 
         <!-- 1. 組織一覧テーブル (デフォルト表示) -->

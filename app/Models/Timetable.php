@@ -289,25 +289,4 @@ class Timetable extends Model
     {
         return $this->belongsTo(FestivalEdition::class, 'festival_edition_id');
     }
-
-    /**
-     * 所属開催回次における開催日番号（1=1日目, 2=2日目）を解決
-     */
-    public function resolveEditionDayNumber(): ?int
-    {
-        if ($this->festival_edition_id === null) {
-            return null;
-        }
-
-        $orderedIds = self::query()
-            ->where('festival_edition_id', $this->festival_edition_id)
-            ->orderBy('target_date')
-            ->orderBy('id')
-            ->pluck('id')
-            ->all();
-
-        $index = array_search((int) $this->id, array_map('intval', $orderedIds), true);
-
-        return $index === false ? null : ($index + 1);
-    }
 }

@@ -1,4 +1,5 @@
 import { apiRequest as shellApiRequest, showEditorToast } from '../../core/shell.js';
+import { createCalloutApi } from '../../shared/callout-api.js';
 import { confirmDialog } from '../../../utils/ui.js';
 
 export function createLogisticsApi(ctx, deps) {
@@ -290,69 +291,69 @@ export function createLogisticsApi(ctx, deps) {
         refreshAll();
     }
 
-    async function createCallout(payload, recordHistory = true) {
-        const data = await shellApiRequest(ctx, endpoints.callouts_store, 'POST', payload);
-        if (data.callout) {
-            ctx.state.callouts.push(data.callout);
-            ctx.state.selected = { kind: 'callout', id: data.callout.id };
+    const calloutApi = createCalloutApi({
+        getStoreUrl: () => endpoints.callouts_store,
+        getBaseUrl: () => endpoints.callouts_base,
+        request: (url, method, body) => shellApiRequest(ctx, url, method, body),
+        getCallouts: () => ctx.state.callouts,
+        setCallouts: (items) => {
+            ctx.state.callouts = items;
+        },
+        snapshot: (c) => deps.history.calloutSnapshot(c),
+        clearLeaderTargets: (callout) => {
+            callout.target_route_id = null;
+            callout.target_point_id = null;
+        },
+        onCreated: (callout, _data, recordHistory) => {
+            ctx.state.selected = { kind: 'callout', id: callout.id };
             if (recordHistory) {
                 deps.history.pushHistory({
                     type: 'create_callout',
-                    snapshot: deps.history.calloutSnapshot(data.callout),
+                    snapshot: deps.history.calloutSnapshot(callout),
                 });
             }
             refreshAll();
-            return data.callout;
-        }
-        return null;
-    }
+        },
+        onBeforeUpdate: () => {
+            deps.renderer.renderAll();
+        },
+        onUpdated: (callout, _data, before, patch, recordHistory) => {
+            if (recordHistory) {
+                const after = {};
+                const beforePatch = {};
+                Object.keys(patch).forEach((k) => {
+                    beforePatch[k] = before[k];
+                    after[k] = callout[k] ?? null;
+                });
+                deps.history.pushHistory({
+                    type: 'update_callout',
+                    id: callout.id,
+                    before: beforePatch,
+                    after,
+                });
+            }
+            refreshAll();
+        },
+        onUpdateError: () => {
+            refreshAll();
+        },
+        onDeleted: (calloutId, snapshot, _data, recordHistory) => {
+            if (ctx.state.selected?.kind === 'callout' && ctx.state.selected.id === calloutId) {
+                ctx.state.selected = null;
+            }
+            if (recordHistory && snapshot) {
+                deps.history.pushHistory({
+                    type: 'delete_callout',
+                    snapshot,
+                });
+            }
+            refreshAll();
+        },
+    });
 
-    async function updateCallout(callout, patch, recordHistory = true, beforeOverride = null) {
-        const before = beforeOverride || deps.history.calloutSnapshot(callout);
-        Object.assign(callout, patch);
-        if (patch.show_leader === false) {
-            callout.target_route_id = null;
-            callout.target_point_id = null;
-        }
-        deps.renderer.renderAll();
-
-        const data = await shellApiRequest(ctx, `${endpoints.callouts_base}/${callout.id}`, 'PUT', patch);
-        if (data.callout) Object.assign(callout, data.callout);
-        if (recordHistory) {
-            const after = {};
-            const beforePatch = {};
-            Object.keys(patch).forEach((k) => {
-                beforePatch[k] = before[k];
-                after[k] = callout[k] ?? null;
-            });
-            deps.history.pushHistory({
-                type: 'update_callout',
-                id: callout.id,
-                before: beforePatch,
-                after,
-            });
-        }
-        refreshAll();
-        return callout;
-    }
-
-    async function deleteCallout(calloutId, recordHistory = true) {
-        const existing = ctx.state.callouts.find((c) => c.id === calloutId);
-        const snapshot = existing ? deps.history.calloutSnapshot(existing) : null;
-
-        await shellApiRequest(ctx, `${endpoints.callouts_base}/${calloutId}`, 'DELETE');
-        ctx.state.callouts = ctx.state.callouts.filter((c) => c.id !== calloutId);
-        if (ctx.state.selected?.kind === 'callout' && ctx.state.selected.id === calloutId) {
-            ctx.state.selected = null;
-        }
-        if (recordHistory && snapshot) {
-            deps.history.pushHistory({
-                type: 'delete_callout',
-                snapshot,
-            });
-        }
-        refreshAll();
-    }
+    const createCallout = calloutApi.createCallout;
+    const updateCallout = calloutApi.updateCallout;
+    const deleteCallout = calloutApi.deleteCallout;
 
     async function deleteSelected() {
         const sel = ctx.state.selected;

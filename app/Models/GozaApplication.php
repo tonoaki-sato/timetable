@@ -4,8 +4,6 @@ namespace App\Models;
 
 use App\Enums\Goza\GozaApplicationSource;
 use App\Enums\Goza\GozaApplicationStatus;
-use App\Enums\Goza\GozaFireUsageType;
-use App\Enums\Goza\GozaFoodHygieneType;
 use App\Enums\Goza\GozaMemberType;
 use App\Enums\Goza\GozaNotificationStatus;
 use App\Presenters\GozaApplicationPresenter;
@@ -31,18 +29,6 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'recommender_name',
     'items_summary',
     'item_details',
-    'food_hygiene_type',
-    'food_manager_name',
-    'food_manager_phone',
-    'cooking_process_notes',
-    'has_in_store_handwash',
-    'food_labeling_confirmed',
-    'ng_food_checked',
-    'fire_usage_type',
-    'is_own_storefront',
-    'heating_equipment_details',
-    'needs_three_side_screen',
-    'brings_own_screen',
     'agreed_rules',
     'total_booth_units',
     'booth_fee_subtotal',
@@ -80,12 +66,6 @@ class GozaApplication extends Model
             'vendor_id' => 'integer',
             'expected_staff_count' => 'integer',
             'participant_list_submitted' => 'boolean',
-            'has_in_store_handwash' => 'boolean',
-            'food_labeling_confirmed' => 'boolean',
-            'ng_food_checked' => 'boolean',
-            'is_own_storefront' => 'boolean',
-            'needs_three_side_screen' => 'boolean',
-            'brings_own_screen' => 'boolean',
             'agreed_rules' => 'boolean',
             'total_booth_units' => 'decimal:1',
             'booth_fee_subtotal' => 'integer',
@@ -119,14 +99,12 @@ class GozaApplication extends Model
         return GozaNotificationStatus::tryFrom((string) $this->notification_status) ?? GozaNotificationStatus::Pending;
     }
 
-    public function getFoodHygieneTypeEnumAttribute(): GozaFoodHygieneType
+    /**
+     * @return HasOne<GozaApplicationHygieneProfile, $this>
+     */
+    public function hygieneProfile(): HasOne
     {
-        return GozaFoodHygieneType::tryFrom((string) $this->food_hygiene_type) ?? GozaFoodHygieneType::None;
-    }
-
-    public function getFireUsageTypeEnumAttribute(): GozaFireUsageType
-    {
-        return GozaFireUsageType::tryFrom((string) $this->fire_usage_type) ?? GozaFireUsageType::None;
+        return $this->hasOne(GozaApplicationHygieneProfile::class, 'goza_application_id');
     }
 
     public function festivalEdition(): BelongsTo

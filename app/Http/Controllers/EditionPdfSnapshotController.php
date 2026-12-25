@@ -11,8 +11,8 @@ use App\Http\Requests\PdfReport\BulkStoreEditionPdfSnapshotsRequest;
 use App\Http\Requests\PdfReport\StoreEditionPdfSnapshotRequest;
 use App\Http\Requests\PdfReport\UpdateEditionPdfSnapshotRequest;
 use App\Models\EditionPdfSnapshot;
-use App\Models\FestivalEdition;
 use App\Repositories\Contracts\EditionPdfSnapshotRepositoryInterface;
+use App\Services\WorkspaceContextService;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,6 +27,7 @@ class EditionPdfSnapshotController extends Controller
         protected BulkCreateEditionPdfSnapshotsAction $bulkCreateAction,
         protected DownloadEditionPdfSnapshotAction $downloadAction,
         protected DeleteEditionPdfSnapshotAction $deleteAction,
+        protected WorkspaceContextService $workspaceContextService,
     ) {}
 
     /**
@@ -35,7 +36,7 @@ class EditionPdfSnapshotController extends Controller
     public function store(StoreEditionPdfSnapshotRequest $request): RedirectResponse
     {
         $validated = $request->validated();
-        $edition = FestivalEdition::findOrFail((int) $validated['festival_edition_id']);
+        $edition = $this->workspaceContextService->resolveEditionForRequestOrFail($request, (int) $validated['festival_edition_id']);
         $reportKey = PdfReportKey::from((string) $validated['report_key']);
         $targetId = isset($validated['target_id']) ? (int) $validated['target_id'] : null;
         $options = [
@@ -72,7 +73,7 @@ class EditionPdfSnapshotController extends Controller
     public function bulkStore(BulkStoreEditionPdfSnapshotsRequest $request): RedirectResponse
     {
         $validated = $request->validated();
-        $edition = FestivalEdition::findOrFail((int) $validated['festival_edition_id']);
+        $edition = $this->workspaceContextService->resolveEditionForRequestOrFail($request, (int) $validated['festival_edition_id']);
         $options = [
             'staff_scope' => $validated['staff_scope'] ?? 'edition',
             'target_date' => $validated['target_date'] ?? null,

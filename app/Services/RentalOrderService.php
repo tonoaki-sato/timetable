@@ -11,6 +11,7 @@ use App\Models\RentalOrder;
 use App\Models\RentalOrderLine;
 use App\Repositories\Contracts\EquipmentRepositoryInterface;
 use App\Repositories\Contracts\RentalOrderRepositoryInterface;
+use App\Services\Rental\RentalOrderCalculator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -20,6 +21,7 @@ class RentalOrderService
     public function __construct(
         protected RentalOrderRepositoryInterface $rentalOrderRepository,
         protected EquipmentRepositoryInterface $equipmentRepository,
+        protected RentalOrderCalculator $calculator,
     ) {}
 
     /**
@@ -39,7 +41,7 @@ class RentalOrderService
             ->filter(static fn (RentalOrderLine $line): bool => ! $line->isEquipment())
             ->values();
 
-        $totals = $this->calculateTotals($order);
+        $totals = $this->calculator->calculateTotals($order);
         $rentalEquipments = $this->equipmentRepository->getRentalOrdered();
 
         $registeredEquipmentIds = $equipmentLines
@@ -69,45 +71,12 @@ class RentalOrderService
         ];
     }
 
-    /**
-     * 発注プランの税抜小計・消費税（円未満切り捨て）・税込合計を算出
-     */
     public function calculateTotals(?RentalOrder $order): RentalOrderTotalsDTO
     {
-        $lines = $order?->lines ?? collect();
-
-        $equipmentLines = $lines->filter(static fn (RentalOrderLine $line): bool => $line->isEquipment());
-        $expenseLines = $lines->filter(static fn (RentalOrderLine $line): bool => ! $line->isEquipment());
-
-        $equipmentSubtotal = (int) $equipmentLines->sum(static fn (RentalOrderLine $line): int => $line->subtotal);
-        $expenseSubtotal = (int) $expenseLines->sum(static fn (RentalOrderLine $line): int => $line->subtotal);
-        $subtotalExclTax = max(0, $equipmentSubtotal + $expenseSubtotal);
-
-        $taxRate = $order !== null ? (float) $order->tax_rate : 10.0;
-        $taxAmount = (int) floor($subtotalExclTax * ($taxRate / 100));
-        $totalInclTax = $subtotalExclTax + $taxAmount;
-
-        $orderedEquipmentItemCount = $equipmentLines
-            ->filter(static fn (RentalOrderLine $line): bool => $line->total_quantity > 0)
-            ->count();
-        $totalEquipmentQuantity = (int) $equipmentLines->sum(static fn (RentalOrderLine $line): int => $line->total_quantity);
-
-        return new RentalOrderTotalsDTO(
-            equipmentSubtotal: $equipmentSubtotal,
-            expenseSubtotal: $expenseSubtotal,
-            subtotalExclTax: $subtotalExclTax,
-            taxRate: $taxRate,
-            taxAmount: $taxAmount,
-            totalInclTax: $totalInclTax,
-            orderedEquipmentItemCount: $orderedEquipmentItemCount,
-            totalEquipmentQuantity: $totalEquipmentQuantity,
-            expenseLineCount: $expenseLines->count(),
-        );
+        return $this->calculator->calculateTotals($order);
     }
 
     /**
-     * 発注基本情報・ステータス・消費税率の更新
-     *
      * @param  array<string, mixed>  $validated
      */
     public function updateOrder(FestivalEdition $edition, array $validated, ?int $userId = null): RentalOrder
@@ -127,9 +96,6 @@ class RentalOrderService
         return $order->fresh() ?? $order;
     }
 
-    /**
-     * 資機材マスターのレンタル区分品目のうち未登録分を一括展開
-     */
     public function initializeMissingMasterLines(FestivalEdition $edition, ?int $userId = null): int
     {
         return DB::transaction(function () use ($edition, $userId): int {
@@ -173,8 +139,6 @@ class RentalOrderService
     }
 
     /**
-     * 明細行（資機材／諸経費／値引き）の新規追加
-     *
      * @param  array<string, mixed>  $validated
      */
     public function storeLine(FestivalEdition $edition, array $validated, ?int $userId = null): RentalOrderLine
@@ -196,8 +160,7 @@ class RentalOrderService
                     : null;
 
                 if ($rawEquipId !== null) {
-                    /** @var Equipment|null $equipment */
-                    $equipment = Equipment::with('latestRentalPrice')->find($rawEquipId);
+                    $equipment = $this->equipmentRepository->findByIdWithLatestRentalPrice($rawEquipId);
                     if ($equipment === null || $equipment->type !== EquipmentType::Rental->value) {
                         throw ValidationException::withMessages([
                             'equipment_id' => ['選択された資機材はレンタル区分ではありません。'],
@@ -229,7 +192,6 @@ class RentalOrderService
             } elseif ($lineType === RentalLineType::Expense) {
                 $unitPrice = abs((int) ($unitPrice ?? 0));
             } else {
-                // 値引き・調整行は常に負単価へ正規化
                 $unitPrice = -abs((int) ($unitPrice ?? 0));
             }
 
@@ -259,8 +221,6 @@ class RentalOrderService
     }
 
     /**
-     * 明細行の個別更新
-     *
      * @param  array<string, mixed>  $validated
      */
     public function updateLine(RentalOrderLine $line, array $validated, ?int $userId = null): RentalOrderLine
@@ -301,9 +261,6 @@ class RentalOrderService
         });
     }
 
-    /**
-     * 明細行の削除
-     */
     public function deleteLine(RentalOrderLine $line, ?int $userId = null): bool
     {
         return DB::transaction(function () use ($line, $userId): bool {
@@ -319,8 +276,6 @@ class RentalOrderService
     }
 
     /**
-     * 資機材明細の数量・適用単価を一括保存
-     *
      * @param  array<int, array<string, mixed>>  $linesInput
      */
     public function bulkSaveEquipmentLines(FestivalEdition $edition, array $linesInput, ?int $userId = null): int
@@ -360,9 +315,6 @@ class RentalOrderService
         });
     }
 
-    /**
-     * 現行マスター単価を回次明細へ一括反映
-     */
     public function applyCurrentMasterPrices(FestivalEdition $edition, ?int $userId = null): int
     {
         return DB::transaction(function () use ($edition, $userId): int {

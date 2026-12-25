@@ -12,18 +12,18 @@ use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaAttendanceStatus;
-use App\Enums\Goza\GozaEvaluationGrade;
 use App\Enums\Goza\GozaFireUsageType;
 use App\Enums\Goza\GozaFoodHygieneType;
-use App\Enums\Goza\GozaRentalItemRole;
+use App\Enums\Goza\GozaItemRole;
 use App\Enums\ParticipationDay;
+use App\Enums\Vendor\VendorEvaluationGrade;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Models\GozaDayCheckin;
 use App\Models\GozaDayItemSale;
-use App\Models\GozaRentalItem;
+use App\Models\GozaItem;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
@@ -69,8 +69,8 @@ class GozaReportsAndDashboardTest extends TestCase
             'site_base_map_id' => $baseMap->id,
         ]);
 
-        $tarpRental = GozaRentalItem::factory()->create([
-            'item_role' => GozaRentalItemRole::TarpTent->value,
+        $tarpRental = GozaItem::factory()->create([
+            'item_role' => GozaItemRole::TarpTent->value,
             'name' => 'タープ',
             'unit_pack_size' => 1,
         ]);
@@ -82,19 +82,20 @@ class GozaReportsAndDashboardTest extends TestCase
             'contact' => '090-1234-5678',
         ]);
 
-        $app = GozaApplication::factory()->create([
-            'festival_edition_id' => $this->edition->id,
-            'vendor_id' => $vendor->id,
-            'application_code' => 'GZ-2026-101',
-            'status' => GozaApplicationStatus::Approved->value,
+        $app = GozaApplication::factory()->withHygieneProfile([
             'food_hygiene_type' => GozaFoodHygieneType::OnsiteCooking->value,
             'food_manager_name' => '食品 責任者',
             'food_manager_phone' => '080-9999-0000',
             'cooking_process_notes' => '鉄板加熱調理',
-            'items_summary' => 'やきそば',
             'fire_usage_type' => GozaFireUsageType::Fire->value,
             'heating_equipment_details' => 'LPガスコンロ2口',
             'needs_three_side_screen' => true,
+        ])->create([
+            'festival_edition_id' => $this->edition->id,
+            'vendor_id' => $vendor->id,
+            'application_code' => 'GZ-2026-101',
+            'status' => GozaApplicationStatus::Approved->value,
+            'items_summary' => 'やきそば',
             'total_fee' => 14000,
         ]);
         $app->lines()->create([
@@ -104,7 +105,7 @@ class GozaReportsAndDashboardTest extends TestCase
             'subtotal_fee' => 12000,
         ]);
         $app->equipments()->create([
-            'goza_rental_item_id' => $tarpRental->id,
+            'goza_item_id' => $tarpRental->id,
             'requested_qty' => 2,
             'unit_price' => 2000,
             'unit_pack_size' => 1,
@@ -137,8 +138,8 @@ class GozaReportsAndDashboardTest extends TestCase
             'collected_day' => 1,
         ]);
 
-        $bag45 = GozaRentalItem::factory()->create([
-            'item_role' => GozaRentalItemRole::Consumable->value,
+        $bag45 = GozaItem::factory()->create([
+            'item_role' => GozaItemRole::Consumable->value,
             'name' => '追加ゴミ袋（45L）',
             'unit_price' => 100,
             'unit_pack_size' => 1,
@@ -148,7 +149,7 @@ class GozaReportsAndDashboardTest extends TestCase
             'festival_edition_id' => $this->edition->id,
             'sale_day' => 1,
             'goza_application_id' => $app->id,
-            'goza_rental_item_id' => $bag45->id,
+            'goza_item_id' => $bag45->id,
             'quantity' => 1,
             'unit_price' => 100,
             'subtotal_amount' => 100,
@@ -157,7 +158,7 @@ class GozaReportsAndDashboardTest extends TestCase
             'festival_edition_id' => $this->edition->id,
             'sale_day' => 2,
             'goza_application_id' => null,
-            'goza_rental_item_id' => $bag45->id,
+            'goza_item_id' => $bag45->id,
             'quantity' => 3,
             'unit_price' => 100,
             'subtotal_amount' => 300,
@@ -167,7 +168,7 @@ class GozaReportsAndDashboardTest extends TestCase
         VendorEvaluation::create([
             'vendor_id' => $vendor->id,
             'festival_edition_id' => $this->edition->id,
-            'grade' => GozaEvaluationGrade::Good->value,
+            'grade' => VendorEvaluationGrade::Good->value,
             'issue_tags' => ['模範出店'],
             'notes' => '=HYPERLINK("http://bad","eval")',
         ]);
@@ -306,12 +307,13 @@ class GozaReportsAndDashboardTest extends TestCase
     {
         $area = Area::firstOrFail();
         $nonFoodVendor = Vendor::factory()->create(['name' => '雑貨工房テスト']);
-        $nonFoodApp = GozaApplication::factory()->create([
+        $nonFoodApp = GozaApplication::factory()->withHygieneProfile([
+            'food_hygiene_type' => GozaFoodHygieneType::None->value,
+        ])->create([
             'festival_edition_id' => $this->edition->id,
             'vendor_id' => $nonFoodVendor->id,
             'application_code' => 'GZ-2026-103',
             'status' => GozaApplicationStatus::Approved->value,
-            'food_hygiene_type' => GozaFoodHygieneType::None->value,
         ]);
         $nonFoodApp->lines()->create([
             'booth_category' => 'general_goods',
@@ -346,12 +348,13 @@ class GozaReportsAndDashboardTest extends TestCase
     {
         $area = Area::firstOrFail();
         $vD1 = Vendor::factory()->create(['name' => '1日限定店']);
-        $appD1 = GozaApplication::factory()->create([
+        $appD1 = GozaApplication::factory()->withHygieneProfile([
+            'food_hygiene_type' => GozaFoodHygieneType::Prepackaged->value,
+        ])->create([
             'festival_edition_id' => $this->edition->id,
             'vendor_id' => $vD1->id,
             'application_code' => 'GZ-2026-D1',
             'status' => GozaApplicationStatus::Approved->value,
-            'food_hygiene_type' => GozaFoodHygieneType::Prepackaged->value,
         ]);
         $mD1 = BoothFacilityMaster::create([
             'festival_edition_id' => $this->edition->id,
@@ -370,12 +373,13 @@ class GozaReportsAndDashboardTest extends TestCase
         ]);
 
         $vD2 = Vendor::factory()->create(['name' => '2日限定店']);
-        $appD2 = GozaApplication::factory()->create([
+        $appD2 = GozaApplication::factory()->withHygieneProfile([
+            'food_hygiene_type' => GozaFoodHygieneType::Prepackaged->value,
+        ])->create([
             'festival_edition_id' => $this->edition->id,
             'vendor_id' => $vD2->id,
             'application_code' => 'GZ-2026-D2',
             'status' => GozaApplicationStatus::Approved->value,
-            'food_hygiene_type' => GozaFoodHygieneType::Prepackaged->value,
         ]);
         $mD2 = BoothFacilityMaster::create([
             'festival_edition_id' => $this->edition->id,

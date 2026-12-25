@@ -2,7 +2,7 @@
 
 namespace App\Actions\Goza;
 
-use App\DTOs\GozaApplicationFilterDTO;
+use App\DTOs\Goza\GozaApplicationFilterDTO;
 use App\Enums\Goza\GozaApplicationSource;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaBoothCategory;
@@ -86,14 +86,14 @@ class DownloadGozaApplicationsPdfAction
                 }
 
                 $rentalItem = $eqLine->rentalItem;
-                $rentalItemId = (int) $eqLine->goza_rental_item_id;
+                $rentalItemId = (int) $eqLine->goza_item_id;
                 $packSize = max(1, (int) ($eqLine->unit_pack_size ?: ($rentalItem?->unit_pack_size ?? 1)));
                 $physicalQty = $requestedQty * $packSize;
                 $unitLabel = (string) ($eqLine->unit_label ?: ($rentalItem?->unit_label ?? '個'));
 
                 if (! isset($equipmentBuckets[$rentalItemId])) {
                     $equipmentBuckets[$rentalItemId] = [
-                        'goza_rental_item_id' => $rentalItemId,
+                        'goza_item_id' => $rentalItemId,
                         'name' => (string) ($rentalItem?->name ?? '貸出品'),
                         'role_label' => $rentalItem?->item_role_enum->shortLabel() ?? 'その他',
                         'unit_label' => $unitLabel,
@@ -116,7 +116,7 @@ class DownloadGozaApplicationsPdfAction
         $equipmentSummaries = array_values($equipmentBuckets);
         usort($equipmentSummaries, static function (array $a, array $b): int {
             return ($a['display_order'] <=> $b['display_order'])
-                ?: ($a['goza_rental_item_id'] <=> $b['goza_rental_item_id']);
+                ?: ($a['goza_item_id'] <=> $b['goza_item_id']);
         });
 
         return [

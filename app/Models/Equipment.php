@@ -163,7 +163,7 @@ class Equipment extends Model
      */
     public function scopeCommittee(Builder $query): Builder
     {
-        return $query->where('type', 'committee');
+        return $query->where('type', EquipmentType::Committee->value);
     }
 
     /**
@@ -171,7 +171,7 @@ class Equipment extends Model
      */
     public function scopeRental(Builder $query): Builder
     {
-        return $query->where('type', 'rental');
+        return $query->where('type', EquipmentType::Rental->value);
     }
 
     /**
@@ -179,7 +179,7 @@ class Equipment extends Model
      */
     public function scopePersonal(Builder $query): Builder
     {
-        return $query->where('type', 'personal');
+        return $query->where('type', EquipmentType::Personal->value);
     }
 
     /**

@@ -1,0 +1,484 @@
+<?php
+
+namespace App\Services\GlobalSearch;
+
+use App\DTOs\GlobalSearchResultDTO;
+use App\DTOs\WorkspaceContextDTO;
+use App\Enums\WorkspaceMode;
+use App\Models\Area;
+use App\Models\BoothFacilityMaster;
+use App\Models\EditionSection;
+use App\Models\Equipment;
+use App\Models\FestivalEdition;
+use App\Models\GozaApplication;
+use App\Models\GozaDayCheckin;
+use App\Models\GozaFeeMaster;
+use App\Models\GozaIncident;
+use App\Models\Location;
+use App\Models\OrganizationUnit;
+use App\Models\Schedule;
+use App\Models\Section;
+use App\Models\SiteBaseMap;
+use App\Models\SiteMap;
+use App\Models\Staff;
+use App\Models\Task;
+use App\Models\Timetable;
+use App\Models\User;
+use App\Models\Vendor;
+
+class CommandPaletteScreenCatalog
+{
+    /**
+     * コンテキストと権限に応じた画面ショートカット定義を構築
+     *
+     * @return array<int, array{
+     *     key: string,
+     *     icon: string,
+     *     title: string,
+     *     subtitle: string,
+     *     url: string,
+     *     badge: string,
+     *     keywords: string,
+     *     ops_priority: int,
+     *     plan_priority: int
+     * }>
+     */
+    public function buildScreenCatalog(User $user, WorkspaceContextDTO $context): array
+    {
+        $tt = $context->timetable;
+        $ed = $context->edition;
+        $edQuery = $ed ? ['festival_edition_id' => $ed->id] : [];
+
+        $catalog = [
+            [
+                'key' => 'dashboard',
+                'icon' => '📊',
+                'title' => '本部ダッシュボード',
+                'subtitle' => '準備チェックリスト・当日司令塔コックピット',
+                'url' => route('dashboard'),
+                'badge' => 'ホーム',
+                'keywords' => 'ダッシュボード ホーム 司令塔 コックピット トップ',
+                'allowed' => true,
+                'ops_priority' => 1,
+                'plan_priority' => 1,
+            ],
+            [
+                'key' => 'calendar',
+                'icon' => '📅',
+                'title' => '総合カレンダー',
+                'subtitle' => '月間予定・会議・許認可の俯瞰',
+                'url' => route('calendar.index'),
+                'badge' => 'ホーム',
+                'keywords' => 'カレンダー 年間 会議 予定 月間',
+                'allowed' => $user->can('viewAny', Schedule::class),
+                'ops_priority' => 50,
+                'plan_priority' => 6,
+            ],
+            [
+                'key' => 'schedules',
+                'icon' => '📋',
+                'title' => 'スケジュール管理',
+                'subtitle' => '定例会議・行政・LINE招集文・iCal出力',
+                'url' => route('schedules.index'),
+                'badge' => 'ホーム',
+                'keywords' => 'スケジュール 定例会議 会議 行政 許認可 line 招集 告知 ics',
+                'allowed' => $user->can('viewAny', Schedule::class),
+                'ops_priority' => 60,
+                'plan_priority' => 7,
+            ],
+            [
+                'key' => 'timetables',
+                'icon' => '📆',
+                'title' => '運行日程管理',
+                'subtitle' => '運行日一覧・新規登録・複製',
+                'url' => route('timetables.index'),
+                'badge' => '運行',
+                'keywords' => '運行日程 タイムテーブル 一覧 複製 規制',
+                'allowed' => $user->can('viewAny', Timetable::class),
+                'ops_priority' => 40,
+                'plan_priority' => 8,
+            ],
+            [
+                'key' => 'tasks',
+                'icon' => '📋',
+                'title' => 'タスク管理',
+                'subtitle' => 'タスクグループ管理・日時ベース作業計画・担当班割当',
+                'url' => route('tasks.index'),
+                'badge' => '運行',
+                'keywords' => 'タスク グループ 作業 計画 共通タスク タスク管理',
+                'allowed' => $user->can('viewAny', Task::class),
+                'ops_priority' => 25,
+                'plan_priority' => 10,
+            ],
+        ];
+
+        if ($tt !== null) {
+            $catalog = array_merge($catalog, [
+                [
+                    'key' => 'matrix',
+                    'icon' => '⏱️',
+                    'title' => '当日進行表マトリクス',
+                    'subtitle' => "{$tt->name} 時間軸×班軸グリッド・進行表PDF",
+                    'url' => route('timetable.index', ['timetable_id' => $tt->id]),
+                    'badge' => '運行',
+                    'keywords' => '進行表 タイムテーブル マトリクス 当日 pdf',
+                    'allowed' => $user->can('viewAny', Timetable::class),
+                    'ops_priority' => 2,
+                    'plan_priority' => 9,
+                ],
+            ]);
+        }
+
+        $catalog = array_merge($catalog, [
+            [
+                'key' => 'assignments',
+                'icon' => '👥',
+                'title' => '人員配置（編成・当日受付・応援派遣）',
+                'subtitle' => ($ed ? "{$ed->name} " : '').'班編成・計画配置・当日受付・飛び込み登録・応援派遣',
+                'url' => route('assignments.index', $edQuery),
+                'badge' => '運行',
+                'keywords' => '人員配置 担当班 班編成 班体制 班長 固定メンバー 本部 応援派遣 応援要請 当日受付 飛び込み',
+                'allowed' => $user->can('viewAny', EditionSection::class),
+                'ops_priority' => 5,
+                'plan_priority' => 2,
+            ],
+            [
+                'key' => 'goza_checkin',
+                'icon' => '🧾',
+                'title' => '当日受付・集金（チェックシート・事後転記）',
+                'subtitle' => ($ed ? "{$ed->name} " : '').'両日統合チェックシート印刷・一括転記・追加販売',
+                'url' => route('goza.checkin.index', $edQuery),
+                'badge' => '当日ござ市',
+                'keywords' => '受付 集金 現金 チェックイン チェックシート 印刷 巡回 備品 貸出 返却 ゴミ袋 転記',
+                'allowed' => $user->can('viewAny', GozaDayCheckin::class),
+                'ops_priority' => 3,
+                'plan_priority' => 25,
+            ],
+            [
+                'key' => 'goza_incidents',
+                'icon' => '🚨',
+                'title' => '現場インシデント記録',
+                'subtitle' => ($ed ? "{$ed->name} " : '').'越境・ゴミ違反・破損等の記録',
+                'url' => route('goza.incidents.index', $edQuery),
+                'badge' => '当日ござ市',
+                'keywords' => 'インシデント 違反 トラブル 越境 破損',
+                'allowed' => $user->can('viewAny', GozaIncident::class),
+                'ops_priority' => 6,
+                'plan_priority' => 27,
+            ],
+            [
+                'key' => 'booth_facility_masters',
+                'icon' => '🗂️',
+                'title' => 'ブース・設備マスター',
+                'subtitle' => ($ed ? "{$ed->name} " : '').'出店ブース・資機材・設備台帳',
+                'url' => route('booth-facility-masters.index', $edQuery),
+                'badge' => '台帳',
+                'keywords' => 'ブース 設備 マスター 台帳 資機材 参加日程',
+                'allowed' => $user->can('viewAny', BoothFacilityMaster::class),
+                'ops_priority' => 18,
+                'plan_priority' => 4,
+            ],
+            [
+                'key' => 'site_maps',
+                'icon' => '🗺️',
+                'title' => '白地図一覧・エディタ (A3 1/400)',
+                'subtitle' => 'ブース配置図・カラーコーン配置図・搬入搬出経路図の管理・編集',
+                'url' => route('site-maps.index', $edQuery),
+                'badge' => '会場',
+                'keywords' => '白地図 図面 cad svg pdf カラーコーン 搬入 搬出 経路 衛生圏',
+                'allowed' => $user->can('viewAny', SiteMap::class),
+                'ops_priority' => 22,
+                'plan_priority' => 5,
+            ],
+            [
+                'key' => 'goza_applications',
+                'icon' => '📝',
+                'title' => 'ござ市 申込一覧・審査・抽選',
+                'subtitle' => 'Web申込/紙FAX登録・審査ランク・通知',
+                'url' => route('goza.applications.index', $edQuery),
+                'badge' => 'ござ市',
+                'keywords' => 'ござ市 申込 審査 当落 抽選 通知',
+                'allowed' => $user->can('viewAny', GozaApplication::class),
+                'ops_priority' => 32,
+                'plan_priority' => 3,
+            ],
+            [
+                'key' => 'goza_roster',
+                'icon' => '📋',
+                'title' => 'ござ市 出店・機材・料金一覧',
+                'subtitle' => '出店者・区分・ブース名・連絡先・貸出機材数量・料金一覧とPDF出力',
+                'url' => route('goza.roster.index', $edQuery),
+                'badge' => 'ござ市',
+                'keywords' => 'ござ市 出店 機材 料金 名簿 リスト レンタル pdf',
+                'allowed' => $user->can('viewAny', GozaApplication::class),
+                'ops_priority' => 33,
+                'plan_priority' => 4,
+            ],
+            [
+                'key' => 'goza_import',
+                'icon' => '📤',
+                'title' => 'Web申込 28項目CSVインポート',
+                'subtitle' => '外部申込CSVのクレンジング＆取込',
+                'url' => route('goza.applications.import'),
+                'badge' => 'ござ市',
+                'keywords' => 'csv インポート 取込 28項目 申込',
+                'allowed' => $user->can('import', GozaApplication::class),
+                'ops_priority' => 70,
+                'plan_priority' => 15,
+            ],
+            [
+                'key' => 'goza_settlement',
+                'icon' => '💹',
+                'title' => '事後精算＆年度評価確定',
+                'subtitle' => '実収支集計・次回審査向け評価(○●★)',
+                'url' => route('goza.settlement.index', $edQuery),
+                'badge' => 'ござ市',
+                'keywords' => '精算 収支 年度評価 振り返り',
+                'allowed' => $user->can('viewAny', Vendor::class),
+                'ops_priority' => 55,
+                'plan_priority' => 28,
+            ],
+            [
+                'key' => 'goza_pricing',
+                'icon' => '💴',
+                'title' => '料金・貸出単価設定',
+                'subtitle' => '出店料・貸出備品・当日販売品単価マスター',
+                'url' => route('goza.pricing.index'),
+                'badge' => '設定',
+                'keywords' => '料金 単価 出店料 当日販売 ゴミ袋 マスター',
+                'allowed' => $user->can('viewAny', GozaFeeMaster::class),
+                'ops_priority' => 80,
+                'plan_priority' => 30,
+            ],
+            [
+                'key' => 'staff',
+                'icon' => '👷',
+                'title' => 'スタッフ名簿・QR名札',
+                'subtitle' => 'スタッフ管理・CSV・QR名札一括印刷',
+                'url' => route('staff.index'),
+                'badge' => 'リソース',
+                'keywords' => 'スタッフ 名簿 qr 名札 ボランティア',
+                'allowed' => $user->can('viewAny', Staff::class),
+                'ops_priority' => 28,
+                'plan_priority' => 17,
+            ],
+            [
+                'key' => 'organizations',
+                'icon' => '🏛️',
+                'title' => '組織管理・組織図',
+                'subtitle' => '実行委員会の部門・係・役職・PDF出力',
+                'url' => route('organizations.index'),
+                'badge' => 'リソース',
+                'keywords' => '組織 組織図 実行委員会 部門 役職',
+                'allowed' => $user->can('viewAny', OrganizationUnit::class),
+                'ops_priority' => 75,
+                'plan_priority' => 29,
+            ],
+            [
+                'key' => 'vendors',
+                'icon' => '🏪',
+                'title' => '出展・出店者マスター',
+                'subtitle' => '屋号・連絡先・過去評価・相性NG管理',
+                'url' => route('vendors.index'),
+                'badge' => 'リソース',
+                'keywords' => '出店者 出展者 屋台 相性ng 評価',
+                'allowed' => $user->can('viewAny', Vendor::class),
+                'ops_priority' => 38,
+                'plan_priority' => 18,
+            ],
+            [
+                'key' => 'logistics',
+                'icon' => '🚚',
+                'title' => '搬入・搬出経路図（白地図）',
+                'subtitle' => '機材・拠点・タイミング・注意点のA3図面作成とPDF出力',
+                'url' => route('site-maps.index', array_merge($edQuery, ['map_type' => 'logistics_route'])),
+                'badge' => '会場図面',
+                'keywords' => '搬出入 搬入出 物流 経路図 動線 図面 pdf',
+                'allowed' => $user->can('viewAny', SiteMap::class),
+                'ops_priority' => 35,
+                'plan_priority' => 12,
+            ],
+            [
+                'key' => 'equipment_rentals',
+                'icon' => '💴',
+                'title' => 'レンタル数量・料金',
+                'subtitle' => '開催回次別のレンタル手配数量・単価・諸経費・見積書PDF',
+                'url' => route('equipments.rentals.index', $edQuery),
+                'badge' => 'リソース',
+                'keywords' => 'レンタル 見積 発注 単価 料金 諸経費',
+                'allowed' => $user->can('viewAny', Equipment::class),
+                'ops_priority' => 60,
+                'plan_priority' => 17,
+            ],
+            [
+                'key' => 'equipment_requirements',
+                'icon' => '🧮',
+                'title' => '年次 資機材必要数一覧',
+                'subtitle' => '開催回次別の資機材必要数・自動集計',
+                'url' => route('equipments.requirements.index', $edQuery),
+                'badge' => 'リソース',
+                'keywords' => '年次 必要数 資機材 機材 備品 集計',
+                'allowed' => $user->can('viewAny', Equipment::class),
+                'ops_priority' => 61,
+                'plan_priority' => 18,
+            ],
+            [
+                'key' => 'equipments',
+                'icon' => '📦',
+                'title' => '機材・備品一覧',
+                'subtitle' => '資機材マスター・レンタル参考単価・三方幕規格管理',
+                'url' => route('equipments.index'),
+                'badge' => 'リソース',
+                'keywords' => '機材 備品 マスター テント 三方幕',
+                'allowed' => $user->can('viewAny', Equipment::class),
+                'ops_priority' => 62,
+                'plan_priority' => 19,
+            ],
+            [
+                'key' => 'locations',
+                'icon' => '📍',
+                'title' => '拠点マスター',
+                'subtitle' => '倉庫・駐車場・詰所台帳・拠点タイプ管理',
+                'url' => route('locations.index'),
+                'badge' => 'リソース',
+                'keywords' => '拠点 倉庫 駐車場 詰所 拠点タイプ 拠点区分 分類',
+                'allowed' => $user->can('viewAny', Location::class),
+                'ops_priority' => 65,
+                'plan_priority' => 31,
+            ],
+            [
+                'key' => 'sections_master',
+                'icon' => '🏷️',
+                'title' => '担当班マスター',
+                'subtitle' => '班名・テーマカラー・標準役割',
+                'url' => route('sections.index'),
+                'badge' => 'リソース',
+                'keywords' => '担当班 マスター 色 アイコン',
+                'allowed' => $user->can('viewAny', Section::class),
+                'ops_priority' => 85,
+                'plan_priority' => 32,
+            ],
+            [
+                'key' => 'festival_editions',
+                'icon' => '🗓️',
+                'title' => '開催回次管理',
+                'subtitle' => '年度別開催回次・1日目/2日目統括',
+                'url' => route('festival-editions.index'),
+                'badge' => '設定',
+                'keywords' => '開催回次 年度 第回 エディション',
+                'allowed' => $user->can('viewAny', FestivalEdition::class),
+                'ops_priority' => 90,
+                'plan_priority' => 33,
+            ],
+            [
+                'key' => 'areas',
+                'icon' => '📐',
+                'title' => 'エリアマスター',
+                'subtitle' => 'ブース・設備マスターで共有するエリア定義',
+                'url' => route('areas.index'),
+                'badge' => 'リソース',
+                'keywords' => 'エリア マスター ゾーン',
+                'allowed' => $user->can('viewAny', Area::class),
+                'ops_priority' => 91,
+                'plan_priority' => 34,
+            ],
+            [
+                'key' => 'site_base_maps',
+                'icon' => '🗾',
+                'title' => '白地図マスター',
+                'subtitle' => 'CAD白地図SVG・縮尺台帳',
+                'url' => route('site-base-maps.index'),
+                'badge' => 'リソース',
+                'keywords' => '白地図 マスター cad svg',
+                'allowed' => $user->can('viewAny', SiteBaseMap::class),
+                'ops_priority' => 92,
+                'plan_priority' => 35,
+            ],
+            [
+                'key' => 'users',
+                'icon' => '🔐',
+                'title' => 'ユーザー管理',
+                'subtitle' => '本部アカウント・管理者/オペレーター/閲覧者権限',
+                'url' => route('users.index'),
+                'badge' => '設定',
+                'keywords' => 'ユーザー アカウント 権限 管理者',
+                'allowed' => $user->can('viewAny', User::class),
+                'ops_priority' => 95,
+                'plan_priority' => 36,
+            ],
+            [
+                'key' => 'manual',
+                'icon' => '📖',
+                'title' => '操作マニュアル',
+                'subtitle' => '全機能カタログ・シナリオ別操作手順',
+                'url' => route('manual.index'),
+                'badge' => 'ガイド',
+                'keywords' => 'マニュアル ヘルプ 使い方 ガイド',
+                'allowed' => true,
+                'ops_priority' => 70,
+                'plan_priority' => 22,
+            ],
+        ]);
+
+        return array_values(array_filter($catalog, static fn (array $item): bool => (bool) $item['allowed']));
+    }
+
+    /**
+     * キーワード未入力時のおすすめ画面ショートカットを取得
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getRecommendedScreens(User $user, WorkspaceContextDTO $context, int $limit): array
+    {
+        $catalog = $this->buildScreenCatalog($user, $context);
+        $priorityKey = $context->mode === WorkspaceMode::Operations ? 'ops_priority' : 'plan_priority';
+
+        usort($catalog, static fn (array $a, array $b): int => $a[$priorityKey] <=> $b[$priorityKey]);
+
+        return array_map(
+            static fn (array $item): array => (new GlobalSearchResultDTO(
+                category: 'screens',
+                categoryLabel: '画面ジャンプ',
+                icon: $item['icon'],
+                title: $item['title'],
+                subtitle: $item['subtitle'],
+                url: $item['url'],
+                badge: $item['badge'],
+            ))->toArray(),
+            array_slice($catalog, 0, $limit)
+        );
+    }
+
+    /**
+     * 画面カタログのキーワード検索
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function searchScreens(string $keyword, User $user, WorkspaceContextDTO $context, int $limit): array
+    {
+        $needle = mb_strtolower($keyword);
+        $catalog = $this->buildScreenCatalog($user, $context);
+        $matched = [];
+
+        foreach ($catalog as $item) {
+            $haystack = mb_strtolower($item['title'].' '.$item['subtitle'].' '.$item['keywords'].' '.$item['badge']);
+            if (str_contains($haystack, $needle)) {
+                $matched[] = (new GlobalSearchResultDTO(
+                    category: 'screens',
+                    categoryLabel: '画面ジャンプ',
+                    icon: $item['icon'],
+                    title: $item['title'],
+                    subtitle: $item['subtitle'],
+                    url: $item['url'],
+                    badge: $item['badge'],
+                ))->toArray();
+            }
+
+            if (count($matched) >= $limit) {
+                break;
+            }
+        }
+
+        return $matched;
+    }
+}

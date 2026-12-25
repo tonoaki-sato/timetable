@@ -45,7 +45,7 @@ class DownloadTimetableAssignmentsPdfAction
     public function buildViewData(FestivalEdition $edition, ?Carbon $targetDate = null): array
     {
         $orderedSections = EditionSectionService::orderIntoTree(
-            $this->editionSectionRepository->getForEditionPrint($edition)
+            $this->editionSectionRepository->getForEdition($edition)
         );
         $sectionIdsInList = $orderedSections->pluck('section_id')->map(static fn ($id): int => (int) $id)->all();
 

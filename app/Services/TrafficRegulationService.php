@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\DTOs\TrafficRegulationContext;
+use App\DTOs\TrafficRegulationContextDTO;
 use App\Enums\TrafficRegulationStatus;
 use App\Models\Timetable;
 use Carbon\Carbon;
@@ -24,7 +24,7 @@ class TrafficRegulationService
     /**
      * 現在（または指定日時）の道路交通規制状況を一括取得
      */
-    public function getCurrentContext(?Carbon $now = null): TrafficRegulationContext
+    public function getCurrentContext(?Carbon $now = null): TrafficRegulationContextDTO
     {
         $now = $now ?? Carbon::now('Asia/Tokyo');
         $todayStr = $now->toDateString();
@@ -35,7 +35,7 @@ class TrafficRegulationService
         if ($timetable === null || ! $timetable->hasRoadClosure()) {
             $status = TrafficRegulationStatus::Inactive;
 
-            return new TrafficRegulationContext(
+            return new TrafficRegulationContextDTO(
                 status: $status,
                 badgeText: $status->badgeLabel(),
                 headline: $status->headline(),
@@ -52,7 +52,7 @@ class TrafficRegulationService
         if ($currentTime < self::TIME_PRE_SETUP) {
             $status = TrafficRegulationStatus::PreRegulation;
 
-            return new TrafficRegulationContext(
+            return new TrafficRegulationContextDTO(
                 status: $status,
                 badgeText: '⚠️ 通行止め前（早朝待機）',
                 headline: '早朝待機中',
@@ -69,7 +69,7 @@ class TrafficRegulationService
             $diffMinutes = (int) $now->diffInMinutes($target, false);
             $remaining = $diffMinutes > 0 ? "あと{$diffMinutes}分" : '直前';
 
-            return new TrafficRegulationContext(
+            return new TrafficRegulationContextDTO(
                 status: $status,
                 badgeText: $status->badgeLabel(),
                 headline: $status->headline(),
@@ -86,7 +86,7 @@ class TrafficRegulationService
             $diffMinutes = (int) $now->diffInMinutes($target, false);
             $remaining = $diffMinutes > 0 ? "あと{$diffMinutes}分" : '直前';
 
-            return new TrafficRegulationContext(
+            return new TrafficRegulationContextDTO(
                 status: $status,
                 badgeText: $status->badgeLabel(),
                 headline: $status->headline(),
@@ -106,7 +106,7 @@ class TrafficRegulationService
 
             $clearingNote = $currentTime >= self::TIME_EARLY_CLEARING ? '一部先行仮撤収中 / ' : '';
 
-            return new TrafficRegulationContext(
+            return new TrafficRegulationContextDTO(
                 status: $status,
                 badgeText: $status->badgeLabel(),
                 headline: $status->headline(),
@@ -123,7 +123,7 @@ class TrafficRegulationService
             $diffMinutes = (int) $now->diffInMinutes($target, false);
             $remaining = $diffMinutes > 0 ? "あと{$diffMinutes}分" : '直前';
 
-            return new TrafficRegulationContext(
+            return new TrafficRegulationContextDTO(
                 status: $status,
                 badgeText: $status->badgeLabel(),
                 headline: $status->headline(),
@@ -136,7 +136,7 @@ class TrafficRegulationService
         // 18:00以降（通行止め解除済・残作業中）
         $status = TrafficRegulationStatus::PostRegulation;
 
-        return new TrafficRegulationContext(
+        return new TrafficRegulationContextDTO(
             status: $status,
             badgeText: $status->badgeLabel(),
             headline: $status->headline(),

@@ -10,7 +10,8 @@ use Carbon\CarbonInterface;
 class FeatureSettingService
 {
     public function __construct(
-        protected FeatureSettingRepositoryInterface $featureSettingRepository
+        protected FeatureSettingRepositoryInterface $featureSettingRepository,
+        protected NavigationCache $navigationCache,
     ) {}
 
     /**
@@ -24,7 +25,7 @@ class FeatureSettingService
             return $this->featureSettingRepository->getOrCreate($featureKey, $defaultAttributes);
         }
 
-        return app(NavigationCache::class)->getFeatureSetting(
+        return $this->navigationCache->getFeatureSetting(
             $featureKey,
             fn (): FeatureSetting => $this->featureSettingRepository->getOrCreate($featureKey)
         );
@@ -58,8 +59,8 @@ class FeatureSettingService
         return [
             'isOpen' => $feature->isOpen($now),
             'status' => $feature->getStatus($now),
-            'label' => $feature->getStatusLabel($now),
-            'message' => $feature->getClosedMessage($now),
+            'label' => $feature->presenter()->statusLabel($now),
+            'message' => $feature->presenter()->closedMessage($now),
             'feature' => $feature,
         ];
     }

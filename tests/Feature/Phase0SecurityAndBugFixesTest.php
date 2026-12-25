@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\DTOs\LocationListItemData;
-use App\DTOs\LocationStatusEvaluation;
+use App\DTOs\LocationListItemDTO;
+use App\DTOs\LocationStatusEvaluationDTO;
 use App\Enums\BoothFacilityCategory;
 use App\Enums\BoothType;
 use App\Enums\LocationCurrentStatus;
@@ -70,9 +70,9 @@ class Phase0SecurityAndBugFixesTest extends TestCase
         ]);
 
         $location->load('schedules');
-        $item = new LocationListItemData(
+        $item = new LocationListItemDTO(
             location: $location,
-            currentEvaluation: new LocationStatusEvaluation(LocationCurrentStatus::UnavailablePending, '調整中'),
+            currentEvaluation: new LocationStatusEvaluationDTO(LocationCurrentStatus::UnavailablePending, '調整中'),
             dailyStatus: LocationDailyAvailabilityStatus::PartiallyUnavailable,
             todaySchedules: $location->schedules,
         );

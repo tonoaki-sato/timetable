@@ -10,11 +10,6 @@ use Override;
 
 class EditionPdfSnapshotRepository implements EditionPdfSnapshotRepositoryInterface
 {
-    public static function lookupKey(string $reportKey, ?string $targetType, ?int $targetId): string
-    {
-        return $reportKey.'|'.($targetType ?? '').'|'.($targetId ?? '');
-    }
-
     #[Override]
     public function getForEdition(
         int $festivalEditionId,
@@ -59,7 +54,7 @@ class EditionPdfSnapshotRepository implements EditionPdfSnapshotRepositoryInterf
         $seen = [];
 
         foreach ($all as $snapshot) {
-            $key = self::lookupKey($snapshot->report_key, $snapshot->target_type, $snapshot->target_id);
+            $key = EditionPdfSnapshot::lookupKey($snapshot->report_key, $snapshot->target_type, $snapshot->target_id);
             if (isset($seen[$key])) {
                 continue;
             }
@@ -81,7 +76,7 @@ class EditionPdfSnapshotRepository implements EditionPdfSnapshotRepositoryInterf
 
         $counts = [];
         foreach ($rows as $row) {
-            $key = self::lookupKey(
+            $key = EditionPdfSnapshot::lookupKey(
                 (string) $row->report_key,
                 $row->target_type !== null ? (string) $row->target_type : null,
                 $row->target_id !== null ? (int) $row->target_id : null,

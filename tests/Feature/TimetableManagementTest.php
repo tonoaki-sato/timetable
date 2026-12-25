@@ -180,7 +180,9 @@ class TimetableManagementTest extends TestCase
         Carbon::setTestNow($now);
 
         try {
+            $edition = FestivalEdition::factory()->create(['year' => 2026]);
             $response = $this->post(route('timetables.store'), [
+                'festival_edition_id' => $edition->id,
                 'target_date' => '2026-10-17',
                 'name' => '1日目 (Day 1) 本祭運行',
                 'description' => 'パレード及びメインステージ周辺の交通規制含む',
@@ -305,6 +307,7 @@ class TimetableManagementTest extends TestCase
             $this->assertSame('draft', $timetable->status);
 
             $response = $this->put(route('timetables.update', $timetable), [
+                'festival_edition_id' => $timetable->festival_edition_id,
                 'target_date' => '2026-10-17',
                 'name' => '更新後運行名称',
                 'description' => '更新された説明文',
@@ -406,7 +409,9 @@ class TimetableManagementTest extends TestCase
     {
         $this->actingAs($this->operator);
 
+        $edition = FestivalEdition::factory()->create(['year' => 2026]);
         $response = $this->post(route('timetables.store'), [
+            'festival_edition_id' => $edition->id,
             'target_date' => '2026-10-20',
             'name' => 'Day 1 本番運行スケジュール',
             'description' => '宿場まつり本番運行の全体タイムライン',
@@ -436,7 +441,9 @@ class TimetableManagementTest extends TestCase
             'start_date' => '2026-10-21',
         ]);
 
+        $edition = FestivalEdition::factory()->create(['year' => 2026]);
         $this->post(route('timetables.store'), [
+            'festival_edition_id' => $edition->id,
             'target_date' => '2026-10-21',
             'name' => '独立運行計画',
             'start_time' => '08:00',
@@ -446,6 +453,7 @@ class TimetableManagementTest extends TestCase
         $timetable = Timetable::where('name', '独立運行計画')->firstOrFail();
 
         $this->put(route('timetables.update', $timetable), [
+            'festival_edition_id' => $edition->id,
             'target_date' => '2026-10-22',
             'name' => '独立運行計画_更新後',
             'description' => '更新後の説明',

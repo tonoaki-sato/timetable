@@ -6,8 +6,8 @@ use App\Enums\SiteMapCalloutColor;
 use App\Enums\SiteMapType;
 use App\Models\SiteMap;
 use App\Models\SiteMapCallout;
-use App\Repositories\Contracts\ConeMapRepositoryInterface;
 use App\Repositories\Contracts\SiteMapCalloutRepositoryInterface;
+use App\Repositories\Contracts\SiteMapConeRepositoryInterface;
 use App\Repositories\Contracts\SiteMapLogisticsRepositoryInterface;
 use App\Repositories\Contracts\SiteMapPlacementRepositoryInterface;
 use DomainException;
@@ -26,7 +26,7 @@ class SiteMapCalloutService
     public function __construct(
         protected SiteMapCalloutRepositoryInterface $calloutRepository,
         protected SiteMapPlacementRepositoryInterface $placementRepository,
-        protected ConeMapRepositoryInterface $coneRepository,
+        protected SiteMapConeRepositoryInterface $coneRepository,
         protected SiteMapLogisticsRepositoryInterface $logisticsRepository,
     ) {}
 

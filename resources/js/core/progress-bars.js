@@ -9,5 +9,3 @@ export function initProgressBars(root = document) {
         bar.style.width = `${clampedPercent}%`;
     });
 }
-
-window.initProgressBars = initProgressBars;

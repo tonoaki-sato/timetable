@@ -2,6 +2,7 @@
 
 namespace App\Presenters;
 
+use App\Enums\LocationScheduleAvailabilityStatus;
 use App\Models\LocationSchedule;
 
 class LocationSchedulePresenter
@@ -15,8 +16,9 @@ class LocationSchedulePresenter
      */
     public function availabilityStatusLabel(): string
     {
-        return LocationSchedule::AVAILABILITY_STATUSES[$this->locationSchedule->availability_status]
-            ?? (string) $this->locationSchedule->availability_status;
+        $status = LocationScheduleAvailabilityStatus::tryFrom((string) $this->locationSchedule->availability_status);
+
+        return $status?->label() ?? (string) $this->locationSchedule->availability_status;
     }
 
     /**

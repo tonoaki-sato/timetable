@@ -14,18 +14,11 @@ use Illuminate\Support\Facades\DB;
 
 class SectionService
 {
-    protected TaskRepositoryInterface $taskRepository;
-
-    protected TaskGroupRepositoryInterface $taskGroupRepository;
-
     public function __construct(
         protected SectionRepositoryInterface $sectionRepository,
-        ?TaskRepositoryInterface $taskRepository = null,
-        ?TaskGroupRepositoryInterface $taskGroupRepository = null,
-    ) {
-        $this->taskRepository = $taskRepository ?? app(TaskRepositoryInterface::class);
-        $this->taskGroupRepository = $taskGroupRepository ?? app(TaskGroupRepositoryInterface::class);
-    }
+        protected TaskRepositoryInterface $taskRepository,
+        protected TaskGroupRepositoryInterface $taskGroupRepository,
+    ) {}
 
     /**
      * 担当班マスターコレクションを親班→直下子班の2階層ツリー順に整列

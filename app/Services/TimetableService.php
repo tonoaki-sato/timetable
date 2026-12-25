@@ -99,7 +99,7 @@ class TimetableService
      */
     public function findForClone(int $id): ?Timetable
     {
-        return $this->timetableRepository->findForClone($id);
+        return $this->timetableRepository->findById($id);
     }
 
     /**

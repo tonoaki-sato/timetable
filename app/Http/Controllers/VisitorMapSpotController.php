@@ -37,7 +37,6 @@ class VisitorMapSpotController extends Controller
     public function update(UpdateVisitorMapSpotRequest $request, VisitorMap $visitorMap, VisitorMapSpot $spot): JsonResponse
     {
         $this->authorize('update', $visitorMap);
-        abort_unless($spot->visitor_map_id === $visitorMap->id, 404);
 
         $this->spotService->updateSpot($spot, $request->validated());
         $loaded = $this->repository->loadEditorAggregate($visitorMap);
@@ -51,7 +50,6 @@ class VisitorMapSpotController extends Controller
     public function destroy(VisitorMap $visitorMap, VisitorMapSpot $spot): JsonResponse
     {
         $this->authorize('update', $visitorMap);
-        abort_unless($spot->visitor_map_id === $visitorMap->id, 404);
 
         $this->spotService->deleteSpot($spot);
         $loaded = $this->repository->loadEditorAggregate($visitorMap);

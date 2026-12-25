@@ -4,10 +4,6 @@
     $consumableHint = $consumableItems
         ->map(static fn ($item): string => $item->name.' ¥'.number_format((int) $item->unit_price))
         ->implode(' / ');
-    $sectionTabs = [
-        ['key' => 'goza-checkin', 'label' => '当日受付・集金', 'icon' => '🧾', 'url' => route('goza.checkin.index', $editionQuery)],
-        ['key' => 'goza-incidents', 'label' => 'インシデント記録', 'icon' => '🚨', 'url' => route('goza.incidents.index', $editionQuery)],
-    ];
     $day1Label = $dayLabels[1] ?? '1日目';
     $day2Label = $dayLabels[2] ?? '2日目';
 @endphp
@@ -42,7 +38,7 @@
         </x-page-header>
 
         <!-- 2. セクションタブ（運行日切替なし） -->
-        <x-section-tabs :tabs="$sectionTabs" active="goza-checkin" label="当日運営セクション切り替え" :meta="$periodLabel" />
+        <x-section-tabs :tabs="\App\Presenters\NavigationPresenter::gozaOpsTabs($edition?->id)" active="goza-checkin" label="当日運営セクション切り替え" :meta="$periodLabel" />
 
         <x-ui.validation-errors title="転記内容の入力エラーがあります。" />
 
@@ -489,7 +485,7 @@
                                                 </select>
                                             </td>
                                             <td class="py-2 px-2 min-w-[180px]">
-                                                <select name="item_sales[{{ $sIdx }}][goza_rental_item_id]"
+                                                <select name="item_sales[{{ $sIdx }}][goza_item_id]"
                                                     data-role="sale-item"
                                                     data-original-item-id="{{ $sale->gozaRentalItemId }}"
                                                     data-original-unit-price="{{ $sale->unitPrice }}"
@@ -574,7 +570,7 @@
                 </select>
             </td>
             <td class="py-2 px-2 min-w-[180px]">
-                <select data-name-field="goza_rental_item_id"
+                <select data-name-field="goza_item_id"
                     data-role="sale-item"
                     required
                     class="w-full px-2 py-1 bg-white border border-slate-300 rounded-lg text-xs text-slate-900">

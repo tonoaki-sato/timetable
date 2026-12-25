@@ -212,7 +212,7 @@ function renderPriceHistories(container, histories) {
 
         const right = document.createElement('div');
         right.className = 'text-slate-500 truncate max-w-xs';
-        right.textContent = h.note ? `${h.note}${h.creator_name && h.creator_name !== '—' ? ` (${h.creator_name})` : ''}` : (h.creator_name && h.creator_name !== '—' ? `記録: ${h.creator_name}` : '');
+        right.textContent = h.notes ? `${h.notes}${h.creator_name && h.creator_name !== '—' ? ` (${h.creator_name})` : ''}` : (h.creator_name && h.creator_name !== '—' ? `記録: ${h.creator_name}` : '');
 
         row.appendChild(left);
         row.appendChild(right);

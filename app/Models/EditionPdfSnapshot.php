@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Enums\PdfReportCategory;
-use App\Enums\PdfReportKey;
 use App\Presenters\EditionPdfSnapshotPresenter;
 use Database\Factories\EditionPdfSnapshotFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -60,9 +59,9 @@ class EditionPdfSnapshot extends Model
         ];
     }
 
-    public function reportKeyEnum(): ?PdfReportKey
+    public static function lookupKey(string $reportKey, ?string $targetType, ?int $targetId): string
     {
-        return PdfReportKey::tryFrom((string) $this->report_key);
+        return $reportKey.'|'.($targetType ?? '').'|'.($targetId ?? '');
     }
 
     public function categoryEnum(): ?PdfReportCategory

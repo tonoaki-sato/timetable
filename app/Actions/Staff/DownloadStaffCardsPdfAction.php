@@ -37,7 +37,7 @@ class DownloadStaffCardsPdfAction
     public function executeForCriteria(?array $ids = null, ?int $festivalEditionId = null): Response
     {
         $staffList = $this->staffRepository->getActiveByIds($ids, $festivalEditionId);
-        $cards = $this->buildCardsData($staffList, 100, includeSvg: false, includePng: true);
+        $cards = $this->buildCardsData($staffList, 100, includePng: true);
 
         $editionSegment = $festivalEditionId !== null ? "edition{$festivalEditionId}_" : '';
         $filename = "staff_cards_{$editionSegment}".now()->format('Ymd_His').'.pdf';
@@ -58,7 +58,7 @@ class DownloadStaffCardsPdfAction
      */
     public function executeForSingle(Staff $staff): Response
     {
-        $cards = $this->buildCardsData(collect([$staff]), 120, includeSvg: false, includePng: true);
+        $cards = $this->buildCardsData(collect([$staff]), 120, includePng: true);
 
         $sanitizedName = preg_replace('/[^\p{L}\p{N}_-]+/u', '_', $staff->name);
         $filename = "staff_card_{$sanitizedName}_".now()->format('Ymd').'.pdf';
@@ -79,13 +79,13 @@ class DownloadStaffCardsPdfAction
      *
      * @return Collection<int, array{staff: Staff, shift_url: string, qr_svg: string, qr_data_uri: string}>
      */
-    public function buildCardsForRequest(Request $request, bool $includeSvg = true, bool $includePng = true): Collection
+    public function buildCardsForRequest(Request $request, bool $includePng = true): Collection
     {
         $ids = $this->extractIdsFromRequest($request);
         $festivalEditionId = $this->extractFestivalEditionIdFromRequest($request);
         $staffList = $this->staffRepository->getActiveByIds($ids, $festivalEditionId);
 
-        return $this->buildCardsData($staffList, 100, $includeSvg, $includePng);
+        return $this->buildCardsData($staffList, 100, $includePng);
     }
 
     /**
@@ -123,18 +123,16 @@ class DownloadStaffCardsPdfAction
     public function buildCardsData(
         Collection $staffList,
         int $qrSize = 100,
-        bool $includeSvg = true,
         bool $includePng = true
     ): Collection {
-        return $staffList->map(function (Staff $staff) use ($qrSize, $includeSvg, $includePng): array {
+        return $staffList->map(function (Staff $staff) use ($qrSize, $includePng): array {
             $shiftUrl = route('staff.myshift', ['token' => $staff->access_token]);
-            $qrSvg = $includeSvg ? $this->qrCodeService->generateSvg($shiftUrl, $qrSize) : '';
             $qrDataUri = $includePng ? $this->qrCodeService->generatePngDataUri($shiftUrl, $qrSize * 2) : '';
 
             return [
                 'staff' => $staff,
                 'shift_url' => $shiftUrl,
-                'qr_svg' => $qrSvg,
+                'qr_svg' => '',
                 'qr_data_uri' => $qrDataUri,
             ];
         });

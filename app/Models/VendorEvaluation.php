@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Enums\Goza\GozaEvaluationGrade;
+use App\Enums\Vendor\VendorEvaluationGrade;
 use Database\Factories\VendorEvaluationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -33,9 +33,9 @@ class VendorEvaluation extends Model
         ];
     }
 
-    public function getGradeEnumAttribute(): GozaEvaluationGrade
+    public function getGradeEnumAttribute(): VendorEvaluationGrade
     {
-        return GozaEvaluationGrade::tryFrom((string) $this->grade) ?? GozaEvaluationGrade::Normal;
+        return VendorEvaluationGrade::tryFrom((string) $this->grade) ?? VendorEvaluationGrade::Normal;
     }
 
     public function vendor(): BelongsTo

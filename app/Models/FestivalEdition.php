@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Enums\Goza\FestivalEditionStatus;
+use App\Enums\FestivalEditionStatus;
 use App\Presenters\FestivalEditionPresenter;
 use Database\Factories\FestivalEditionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -113,16 +113,6 @@ class FestivalEdition extends Model
     public function sectionDispatches(): HasMany
     {
         return $this->hasMany(SectionDispatch::class, 'festival_edition_id');
-    }
-
-    /**
-     * 開催回次のPDF確定版スナップショット一覧とのリレーション
-     *
-     * @return HasMany<EditionPdfSnapshot, $this>
-     */
-    public function pdfSnapshots(): HasMany
-    {
-        return $this->hasMany(EditionPdfSnapshot::class, 'festival_edition_id');
     }
 
     public function scopeOrderedDesc(Builder $query): Builder

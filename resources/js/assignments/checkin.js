@@ -1,4 +1,5 @@
-import { getCsrfToken, openModal, showToast } from './dom.js';
+import { showToast } from '../utils/ui.js';
+import { getCsrfToken, openModal } from './dom.js';
 
 export function initCheckin(workspace) {
     const editionId = workspace.dataset.editionId || '';
@@ -143,9 +144,9 @@ export function initCheckin(workspace) {
                 row.classList.toggle('opacity-80', newStatus === 'absent');
                 recalcSummary();
                 applyFilter();
-                showToast(data.message || '更新しました。');
+                showToast(data.message || '更新しました。', 'success');
             } catch (err) {
-                showToast(err instanceof Error ? err.message : '更新に失敗しました。', true);
+                showToast(err instanceof Error ? err.message : '更新に失敗しました。', 'error');
             }
         });
     });
@@ -170,10 +171,10 @@ export function initCheckin(workspace) {
                 label?.classList.toggle('border-slate-200', !checked);
                 label?.classList.toggle('bg-white', !checked);
                 label?.classList.toggle('text-slate-600', !checked);
-                showToast(data.message || '配布状況を更新しました。');
+                showToast(data.message || '配布状況を更新しました。', 'success');
             } catch (err) {
                 checkbox.checked = !checked;
-                showToast(err instanceof Error ? err.message : '更新に失敗しました。', true);
+                showToast(err instanceof Error ? err.message : '更新に失敗しました。', 'error');
             }
         });
     });
@@ -229,9 +230,9 @@ export function initCheckin(workspace) {
         }
         try {
             await navigator.clipboard.writeText(currentQrUrl);
-            showToast('マイシフトURLをコピーしました。');
+            showToast('マイシフトURLをコピーしました。', 'success');
         } catch {
-            showToast('URLのコピーに失敗しました。', true);
+            showToast('URLのコピーに失敗しました。', 'error');
         }
     });
 
@@ -321,9 +322,9 @@ export function initCheckin(workspace) {
         }
         try {
             await navigator.clipboard.writeText(lastWalkInUrl);
-            showToast('マイシフトURLをコピーしました。');
+            showToast('マイシフトURLをコピーしました。', 'success');
         } catch {
-            showToast('URLのコピーに失敗しました。', true);
+            showToast('URLのコピーに失敗しました。', 'error');
         }
     });
 

@@ -9,7 +9,6 @@ use App\Actions\Goza\DownloadGozaPermitsPdfAction;
 use App\Actions\Goza\DownloadGozaReceptionLedgerPdfAction;
 use App\Actions\Goza\DownloadGozaSetupPatrolSheetPdfAction;
 use App\Actions\Goza\ExportGozaReceptionLedgerCsvAction;
-use App\Actions\Goza\ExportGozaSettlementCsvAction;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Services\WorkspaceContextService;
@@ -27,7 +26,6 @@ class GozaReportController extends Controller
         protected DownloadGozaSetupPatrolSheetPdfAction $setupPatrolSheetPdfAction,
         protected DownloadGozaExtraBagSalesSheetPdfAction $extraBagSalesSheetPdfAction,
         protected ExportGozaReceptionLedgerCsvAction $receptionLedgerCsvAction,
-        protected ExportGozaSettlementCsvAction $settlementCsvAction,
         protected WorkspaceContextService $workspaceContext,
     ) {}
 
@@ -84,21 +82,8 @@ class GozaReportController extends Controller
         return $this->receptionLedgerCsvAction->execute($this->resolveEditionOrFail($request), $includeSensitive);
     }
 
-    public function settlementCsv(Request $request): StreamedResponse
-    {
-        $this->authorize('viewAny', GozaApplication::class);
-
-        return $this->settlementCsvAction->execute($this->resolveEditionOrFail($request));
-    }
-
     protected function resolveEditionOrFail(Request $request): FestivalEdition
     {
-        $editionId = $request->integer('festival_edition_id');
-        if ($editionId > 0) {
-            return FestivalEdition::findOrFail($editionId);
-        }
-
-        return $this->workspaceContext->getSelectedEdition($request)
-            ?? FestivalEdition::orderedDesc()->firstOrFail();
+        return $this->workspaceContext->resolveEditionForRequestOrFail($request);
     }
 }

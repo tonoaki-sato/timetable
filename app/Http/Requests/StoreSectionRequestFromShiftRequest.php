@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\SectionRequestType;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -25,7 +26,7 @@ class StoreSectionRequestFromShiftRequest extends FormRequest
     {
         return [
             'target_date' => ['required', 'date'],
-            'request_type' => ['required', 'string', Rule::in(['staffing', 'equipment'])],
+            'request_type' => ['required', 'string', Rule::enum(SectionRequestType::class)],
             'requested_count' => ['required', 'integer', 'min:1', 'max:100'],
             'equipment_name' => ['required_if:request_type,equipment', 'nullable', 'string', 'max:255'],
             'reason' => ['nullable', 'string', 'max:1000'],

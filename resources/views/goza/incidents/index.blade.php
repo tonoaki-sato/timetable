@@ -1,9 +1,5 @@
 @php
     $editionQuery = $edition ? ['festival_edition_id' => $edition->id] : [];
-    $sectionTabs = [
-        ['key' => 'goza-checkin', 'label' => '当日受付・集金', 'icon' => '🧾', 'url' => route('goza.checkin.index', $editionQuery)],
-        ['key' => 'goza-incidents', 'label' => 'インシデント記録', 'icon' => '🚨', 'url' => route('goza.incidents.index', $editionQuery)],
-    ];
     $day1Label = $dayLabels[1] ?? '1日目';
     $day2Label = $dayLabels[2] ?? '2日目';
 @endphp
@@ -37,7 +33,7 @@
             </x-slot:actions>
         </x-page-header>
 
-        <x-section-tabs :tabs="$sectionTabs" active="goza-incidents" label="当日運営セクション切り替え" />
+        <x-section-tabs :tabs="\App\Presenters\NavigationPresenter::gozaOpsTabs($edition?->id)" active="goza-incidents" label="当日運営セクション切り替え" />
 
         <x-ui.validation-errors title="入力内容をご確認ください" />
 
@@ -175,7 +171,7 @@
                             <tr data-incident-row data-incident-id="{{ $incident->id }}" data-incident-day="{{ $incident->incident_day ?? '' }}" class="hover:bg-slate-50/60 transition">
                                 <td class="py-2.5 px-3 whitespace-nowrap">
                                     <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border border-slate-200 bg-slate-50 text-slate-700">
-                                        {{ $incident->incident_day_label }}
+                                        {{ $incident->presenter()->incidentDayLabel() }}
                                     </span>
                                 </td>
                                 <td class="py-2.5 px-3 font-mono text-[11px] text-slate-600 whitespace-nowrap">

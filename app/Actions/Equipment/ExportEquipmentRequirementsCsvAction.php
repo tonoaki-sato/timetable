@@ -5,7 +5,7 @@ namespace App\Actions\Equipment;
 use App\DTOs\EquipmentRequirementItemDTO;
 use App\Models\FestivalEdition;
 use App\Services\EquipmentRequirementAggregationService;
-use App\Support\CsvSanitizer;
+use App\Support\Csv\CsvCellSanitizer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ExportEquipmentRequirementsCsvAction
@@ -65,19 +65,19 @@ class ExportEquipmentRequirementsCsvAction
                 $supplyQty = $item->stockQuantity ?? $item->bringInQuantity;
 
                 fputcsv($handle, [
-                    CsvSanitizer::sanitizeForExport($item->equipment->type_enum->shortLabel()),
-                    CsvSanitizer::sanitizeForExport($item->code),
-                    CsvSanitizer::sanitizeForExport($item->name),
-                    CsvSanitizer::sanitizeForExport($item->specification),
-                    CsvSanitizer::sanitizeForExport($item->storageLocationName),
-                    CsvSanitizer::sanitizeForExport($item->ownerStaffName),
+                    CsvCellSanitizer::sanitizeForExport($item->equipment->type_enum->shortLabel()),
+                    CsvCellSanitizer::sanitizeForExport($item->code),
+                    CsvCellSanitizer::sanitizeForExport($item->name),
+                    CsvCellSanitizer::sanitizeForExport($item->specification),
+                    CsvCellSanitizer::sanitizeForExport($item->storageLocationName),
+                    CsvCellSanitizer::sanitizeForExport($item->ownerStaffName),
                     $item->autoRequiredQuantity,
                     $item->totalRequiredQuantity,
                     $supplyQty !== null ? $supplyQty : '',
                     $item->shortageOrSurplus !== null ? $item->shortageOrSurplus : '',
-                    CsvSanitizer::sanitizeForExport($item->unit),
-                    CsvSanitizer::sanitizeForExport($item->editionNotes),
-                    CsvSanitizer::sanitizeForExport($breakdownText),
+                    CsvCellSanitizer::sanitizeForExport($item->unit),
+                    CsvCellSanitizer::sanitizeForExport($item->editionNotes),
+                    CsvCellSanitizer::sanitizeForExport($breakdownText),
                 ]);
             }
 

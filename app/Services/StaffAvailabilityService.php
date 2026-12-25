@@ -20,6 +20,7 @@ use App\Repositories\Contracts\EditionSectionRepositoryInterface;
 use App\Repositories\Contracts\SectionDispatchRepositoryInterface;
 use App\Repositories\Contracts\StaffDayCheckinRepositoryInterface;
 use App\Repositories\Contracts\TaskRepositoryInterface;
+use App\Support\TimeRangeHelper;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
@@ -583,26 +584,12 @@ class StaffAvailabilityService
      */
     protected function mergeRanges(array $busyIntervals, int $min, int $max): array
     {
-        $ranges = [];
-        foreach ($busyIntervals as $busy) {
-            $s = max($min, $busy->startMinutes);
-            $e = min($max, $busy->endMinutes);
-            if ($e > $s) {
-                $ranges[] = [$s, $e];
-            }
-        }
-        usort($ranges, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
+        $ranges = array_map(
+            static fn (StaffBusyIntervalDTO $busy): array => [$busy->startMinutes, $busy->endMinutes],
+            $busyIntervals
+        );
 
-        $merged = [];
-        foreach ($ranges as [$s, $e]) {
-            if ($merged === [] || $s > $merged[count($merged) - 1][1]) {
-                $merged[] = [$s, $e];
-            } else {
-                $merged[count($merged) - 1][1] = max($merged[count($merged) - 1][1], $e);
-            }
-        }
-
-        return $merged;
+        return TimeRangeHelper::mergeRanges($ranges, $min, $max);
     }
 
     /**
@@ -610,13 +597,12 @@ class StaffAvailabilityService
      */
     protected function calculateMergedDuration(array $busyIntervals): int
     {
-        $merged = $this->mergeRanges($busyIntervals, 0, 24 * 60);
-        $total = 0;
-        foreach ($merged as [$s, $e]) {
-            $total += ($e - $s);
-        }
+        $ranges = array_map(
+            static fn (StaffBusyIntervalDTO $busy): array => [$busy->startMinutes, $busy->endMinutes],
+            $busyIntervals
+        );
 
-        return $total;
+        return TimeRangeHelper::totalMergedMinutes($ranges);
     }
 
     /**
@@ -666,37 +652,21 @@ class StaffAvailabilityService
 
     protected function normalizeHi(?string $value, string $default): string
     {
-        if ($value === null || trim($value) === '') {
-            return $default;
-        }
-
-        return substr(trim($value), 0, 5);
+        return TimeRangeHelper::normalizeHi($value, $default);
     }
 
     protected function normalizeOptionalHi(?string $value): ?string
     {
-        if ($value === null) {
-            return null;
-        }
-        $trimmed = trim($value);
-        if (preg_match('/^\d{1,2}:\d{2}/', $trimmed) !== 1) {
-            return null;
-        }
-
-        return sprintf('%02d:%02d', (int) substr($trimmed, 0, strpos($trimmed, ':')), (int) substr($trimmed, strpos($trimmed, ':') + 1, 2));
+        return TimeRangeHelper::normalizeOptionalHi($value);
     }
 
     protected function hiToMinutes(string $hi): int
     {
-        [$h, $m] = explode(':', $hi);
-
-        return ((int) $h) * 60 + ((int) $m);
+        return TimeRangeHelper::hiToMinutes($hi);
     }
 
     protected function minutesToHi(int $minutes): string
     {
-        $clamped = max(0, min(24 * 60, $minutes));
-
-        return sprintf('%02d:%02d', intdiv($clamped, 60), $clamped % 60);
+        return TimeRangeHelper::minutesToHi($minutes);
     }
 }

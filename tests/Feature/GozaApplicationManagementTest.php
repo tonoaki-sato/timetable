@@ -5,14 +5,14 @@ namespace Tests\Feature;
 use App\Enums\Goza\GozaApplicationSource;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaBoothCategory;
-use App\Enums\Goza\GozaEvaluationGrade;
 use App\Enums\Goza\GozaFireUsageType;
 use App\Enums\Goza\GozaFoodHygieneType;
 use App\Enums\Goza\GozaMemberType;
 use App\Enums\Goza\GozaNotificationStatus;
+use App\Enums\Vendor\VendorEvaluationGrade;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
-use App\Models\GozaRentalItem;
+use App\Models\GozaItem;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorEvaluation;
@@ -67,17 +67,18 @@ class GozaApplicationManagementTest extends TestCase
         VendorEvaluation::factory()->create([
             'vendor_id' => $vendor->id,
             'festival_edition_id' => $this->edition->id,
-            'grade' => GozaEvaluationGrade::Caution->value,
+            'grade' => VendorEvaluationGrade::Caution->value,
             'notes' => '評価詳細メモ非公開テスト',
         ]);
 
-        $app = GozaApplication::factory()->create([
+        $app = GozaApplication::factory()->withHygieneProfile([
+            'food_hygiene_type' => GozaFoodHygieneType::OnsiteCooking->value,
+            'fire_usage_type' => GozaFireUsageType::ElectricityOnly->value,
+        ])->create([
             'festival_edition_id' => $this->edition->id,
             'vendor_id' => $vendor->id,
             'application_code' => 'GZ-2026-0001',
             'source' => GozaApplicationSource::Manual->value,
-            'food_hygiene_type' => GozaFoodHygieneType::OnsiteCooking->value,
-            'fire_usage_type' => GozaFireUsageType::ElectricityOnly->value,
             'consultation_memo' => '非公開相談メモ',
         ]);
         $app->lines()->create([
@@ -204,8 +205,8 @@ class GozaApplicationManagementTest extends TestCase
 
     public function test_manual_registration_mixed_categories_update_review_and_fee_adjustment_rules(): void
     {
-        $tarp = GozaRentalItem::where('name', 'タープテント')->firstOrFail();
-        $weight = GozaRentalItem::where('name', 'ウエイト（単品）')->firstOrFail();
+        $tarp = GozaItem::where('name', 'タープテント')->firstOrFail();
+        $weight = GozaItem::where('name', 'ウエイト（単品）')->firstOrFail();
 
         // 1. operator が手動登録（特例調整額を送っても無視され0円となる、電動かき氷=food_onsite_cooking + electricity_only）
         $this->actingAs($this->operator)->post(route('goza.applications.store'), [
@@ -225,8 +226,8 @@ class GozaApplicationManagementTest extends TestCase
                 ['booth_category' => GozaBoothCategory::FoodOnsiteCooking->value, 'booth_units' => 0.5],
             ],
             'equipments' => [
-                ['goza_rental_item_id' => $tarp->id, 'requested_qty' => 1],
-                ['goza_rental_item_id' => $weight->id, 'requested_qty' => 2],
+                ['goza_item_id' => $tarp->id, 'requested_qty' => 1],
+                ['goza_item_id' => $weight->id, 'requested_qty' => 2],
             ],
         ])->assertRedirect();
 
@@ -237,8 +238,8 @@ class GozaApplicationManagementTest extends TestCase
         $this->assertSame(5000, $app->booth_fee_subtotal);
         $this->assertSame(5500, $app->rental_fee_subtotal);
         $this->assertSame(10500, $app->total_fee);
-        $this->assertTrue($app->needs_three_side_screen);
-        $this->assertSame(GozaFireUsageType::ElectricityOnly->value, $app->fire_usage_type);
+        $this->assertTrue($app->hygieneProfile->needs_three_side_screen);
+        $this->assertSame(GozaFireUsageType::ElectricityOnly->value, $app->hygieneProfile->fire_usage_type);
 
         // 2. admin が特例調整額を理由付きで更新できること（理由なし時はエラー）
         $this->actingAs($this->admin)->put(route('goza.applications.update', $app), [
@@ -267,7 +268,7 @@ class GozaApplicationManagementTest extends TestCase
                 ['booth_category' => GozaBoothCategory::FoodOnsiteCooking->value, 'booth_units' => 0.5],
             ],
             'equipments' => [
-                ['goza_rental_item_id' => $tarp->id, 'requested_qty' => 1],
+                ['goza_item_id' => $tarp->id, 'requested_qty' => 1],
             ],
         ])->assertRedirect();
 

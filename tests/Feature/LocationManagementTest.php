@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\DTOs\LocationListItemData;
+use App\DTOs\LocationListItemDTO;
 use App\Enums\LocationCurrentStatus;
 use App\Models\Location;
 use App\Models\LocationSchedule;
@@ -33,7 +33,7 @@ class LocationManagementTest extends TestCase
         ]);
 
         $this->type = LocationType::create([
-            'name' => 'community_space',
+            'code' => 'community_space',
             'label' => 'コミュニティスペース',
             'description' => '地域交流・待機スペース',
             'color' => 'indigo',
@@ -143,7 +143,7 @@ class LocationManagementTest extends TestCase
         ]);
 
         $viewData = app(LocationService::class)->getIndexViewData();
-        /** @var LocationListItemData $item */
+        /** @var LocationListItemDTO $item */
         $item = $viewData['locationsWithStatus']->firstWhere('location.id', $location->id);
         $this->assertNotNull($item);
 
@@ -246,7 +246,7 @@ class LocationManagementTest extends TestCase
     {
         // 1. タイプ追加
         $response = $this->actingAs($this->admin)->post(route('location-types.store'), [
-            'name' => 'parking',
+            'code' => 'parking',
             'label' => '駐車場',
             'description' => '搬出入・中継用駐車場',
             'color' => 'amber',
@@ -255,13 +255,13 @@ class LocationManagementTest extends TestCase
         ]);
 
         $response->assertRedirect(route('locations.index', ['open_types' => 1]));
-        $parkingType = LocationType::where('name', 'parking')->first();
+        $parkingType = LocationType::where('code', 'parking')->first();
         $this->assertNotNull($parkingType);
         $this->assertEquals('駐車場', $parkingType->label);
 
         // 2. タイプ更新
         $updateResponse = $this->actingAs($this->admin)->put(route('location-types.update', $parkingType), [
-            'name' => 'parking',
+            'code' => 'parking',
             'label' => '専用駐車場',
             'description' => '更新された説明',
             'color' => 'amber',

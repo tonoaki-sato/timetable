@@ -5,71 +5,37 @@ namespace App\Actions\Goza;
 use App\Enums\Goza\GozaApplicationSource;
 use App\Enums\Goza\GozaApplicationStatus;
 use App\Enums\Goza\GozaBoothCategory;
-use App\Enums\Goza\GozaContactMethod;
-use App\Enums\Goza\GozaFireUsageType;
-use App\Enums\Goza\GozaFoodHygieneType;
+use App\Enums\Goza\GozaItemRole;
 use App\Enums\Goza\GozaMemberType;
 use App\Enums\Goza\GozaNotificationStatus;
-use App\Enums\Goza\GozaRentalItemRole;
+use App\Enums\Vendor\VendorContactMethod;
 use App\Models\FestivalEdition;
-use App\Models\GozaRentalItem;
-use App\Models\Vendor;
+use App\Models\GozaItem;
 use App\Repositories\Contracts\GozaApplicationRepositoryInterface;
 use App\Repositories\Contracts\GozaMasterRepositoryInterface;
 use App\Repositories\Contracts\VendorRepositoryInterface;
+use App\Services\Goza\Csv\GozaCsvRowClassifier;
+use App\Services\Goza\Csv\GozaVendorMatcher;
+use App\Services\Goza\Csv\GozaWebCsvParser;
 use App\Services\GozaFeeCalculatorService;
-use App\Support\Csv\CsvCellSanitizer;
 use App\Support\Csv\CsvImportOptions;
 use App\Support\Csv\CsvImportReader;
-use Carbon\Carbon;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class ImportGozaWebCsvAction
 {
-    /**
-     * 外部Web申込フォーム28項目CSVの必須ヘッダー定義
-     *
-     * @var array<int, string>
-     */
-    public const array EXPECTED_HEADERS = [
-        'ID',
-        '申込日時',
-        '種別',
-        '区分',
-        '出店責任者',
-        '屋号',
-        '住所',
-        '電話',
-        'メール',
-        '代理者',
-        '出店予定人数',
-        '参加者名簿提出済み',
-        '参加者氏名',
-        '紹介者',
-        '店舗種類',
-        '品目',
-        '詳細説明',
-        '加熱機器',
-        '区画数',
-        'タープテント',
-        'ウエイト',
-        '机',
-        '椅子',
-        '出店料小計',
-        'レンタル小計',
-        '合計金額',
-        'ご相談メモ',
-        '確認済み',
-    ];
+    public const array EXPECTED_HEADERS = GozaWebCsvParser::EXPECTED_HEADERS;
 
     public function __construct(
         protected GozaApplicationRepositoryInterface $applicationRepository,
         protected GozaMasterRepositoryInterface $gozaMasterRepository,
         protected VendorRepositoryInterface $vendorRepository,
         protected GozaFeeCalculatorService $feeCalculator,
+        protected GozaWebCsvParser $parser,
+        protected GozaCsvRowClassifier $classifier,
+        protected GozaVendorMatcher $vendorMatcher,
     ) {}
 
     /**
@@ -96,13 +62,13 @@ class ImportGozaWebCsvAction
         }
 
         $headerRow = array_map(static fn (string $h): string => trim($h), $rows[0]);
-        $columnIndexMap = $this->resolveHeaderMap($headerRow);
+        $columnIndexMap = $this->parser->resolveHeaderMap($headerRow);
 
         $existingExternalIds = array_flip($this->applicationRepository->findExistingExternalCsvIds($edition->id));
-        $allVendors = Vendor::with(['evaluations'])->orderBy('id')->get();
+        $allVendors = $this->vendorRepository->getAllBasic();
         $rentalItemsByRole = $this->mapRentalItemsByRole();
         $weightRentalItems = $this->getActiveWeightRentalItems();
-        $singleWeightItem = collect($weightRentalItems)->first(static fn (GozaRentalItem $item): bool => (int) $item->unit_pack_size === 1);
+        $singleWeightItem = collect($weightRentalItems)->first(static fn (GozaItem $item): bool => (int) $item->unit_pack_size === 1);
 
         $seenIdsInFile = [];
         $previewRows = [];
@@ -110,37 +76,9 @@ class ImportGozaWebCsvAction
 
         foreach (array_slice($rows, 1) as $index => $rawRow) {
             $rowNumber = $index + 2;
-            $get = static fn (string $col) => (string) ($rawRow[$columnIndexMap[$col]] ?? '');
 
             try {
-                $externalCsvId = CsvCellSanitizer::sanitizeTextForImport($get('ID'), 'ID', $rowNumber);
-                $appliedAtRaw = CsvCellSanitizer::sanitizeTextForImport($get('申込日時'), '申込日時', $rowNumber);
-                $sourceRaw = CsvCellSanitizer::sanitizeTextForImport($get('種別'), '種別', $rowNumber);
-                $memberRaw = CsvCellSanitizer::sanitizeTextForImport($get('区分'), '区分', $rowNumber);
-                $contactPerson = CsvCellSanitizer::sanitizeTextForImport($get('出店責任者'), '出店責任者', $rowNumber);
-                $vendorName = CsvCellSanitizer::sanitizeTextForImport($get('屋号'), '屋号', $rowNumber);
-                $address = CsvCellSanitizer::sanitizeTextForImport($get('住所'), '住所', $rowNumber);
-                $phone = CsvCellSanitizer::sanitizePhoneForImport($get('電話'), '電話', $rowNumber);
-                $email = CsvCellSanitizer::sanitizeTextForImport($get('メール'), 'メール', $rowNumber);
-                $proxyName = CsvCellSanitizer::sanitizeTextForImport($get('代理者'), '代理者', $rowNumber);
-                $staffCountRaw = CsvCellSanitizer::sanitizeNumericForImport($get('出店予定人数'), '出店予定人数', $rowNumber);
-                $rosterSubmittedRaw = CsvCellSanitizer::sanitizeTextForImport($get('参加者名簿提出済み'), '参加者名簿提出済み', $rowNumber);
-                $participantNames = CsvCellSanitizer::sanitizeTextForImport($get('参加者氏名'), '参加者氏名', $rowNumber);
-                $recommenderName = CsvCellSanitizer::sanitizeTextForImport($get('紹介者'), '紹介者', $rowNumber);
-                $categoryRaw = CsvCellSanitizer::sanitizeTextForImport($get('店舗種類'), '店舗種類', $rowNumber);
-                $itemsSummary = CsvCellSanitizer::sanitizeTextForImport($get('品目'), '品目', $rowNumber);
-                $itemDetails = CsvCellSanitizer::sanitizeTextForImport($get('詳細説明'), '詳細説明', $rowNumber);
-                $heatingRaw = CsvCellSanitizer::sanitizeTextForImport($get('加熱機器'), '加熱機器', $rowNumber);
-                $boothUnitsRaw = CsvCellSanitizer::sanitizeNumericForImport($get('区画数'), '区画数', $rowNumber, allowDecimal: true);
-                $tarpQtyRaw = CsvCellSanitizer::sanitizeNumericForImport($get('タープテント'), 'タープテント', $rowNumber);
-                $weightQtyRaw = CsvCellSanitizer::sanitizeNumericForImport($get('ウエイト'), 'ウエイト', $rowNumber);
-                $tableQtyRaw = CsvCellSanitizer::sanitizeNumericForImport($get('机'), '机', $rowNumber);
-                $chairQtyRaw = CsvCellSanitizer::sanitizeNumericForImport($get('椅子'), '椅子', $rowNumber);
-                $csvBoothFeeRaw = CsvCellSanitizer::sanitizeNumericForImport($get('出店料小計'), '出店料小計', $rowNumber);
-                $csvRentalFeeRaw = CsvCellSanitizer::sanitizeNumericForImport($get('レンタル小計'), 'レンタル小計', $rowNumber);
-                $csvTotalFeeRaw = CsvCellSanitizer::sanitizeNumericForImport($get('合計金額'), '合計金額', $rowNumber);
-                $memo = CsvCellSanitizer::sanitizeTextForImport($get('ご相談メモ'), 'ご相談メモ', $rowNumber);
-                $confirmedRaw = CsvCellSanitizer::sanitizeTextForImport($get('確認済み'), '確認済み', $rowNumber);
+                $sanitized = $this->parser->sanitizeRow($rawRow, $columnIndexMap, $rowNumber);
             } catch (ValidationException $e) {
                 foreach ($e->errors()['csv_file'] ?? [$e->getMessage()] as $msg) {
                     $errors[] = $msg;
@@ -149,6 +87,35 @@ class ImportGozaWebCsvAction
                 continue;
             }
 
+            $externalCsvId = (string) ($sanitized['external_csv_id'] ?? '');
+            $appliedAtRaw = (string) ($sanitized['applied_at_raw'] ?? '');
+            $sourceRaw = (string) ($sanitized['source_raw'] ?? '');
+            $memberRaw = (string) ($sanitized['member_raw'] ?? '');
+            $contactPerson = (string) ($sanitized['contact_person'] ?? '');
+            $vendorName = (string) ($sanitized['vendor_name'] ?? '');
+            $address = (string) ($sanitized['address'] ?? '');
+            $phone = $sanitized['phone'];
+            $email = (string) ($sanitized['email'] ?? '');
+            $proxyName = (string) ($sanitized['proxy_name'] ?? '');
+            $staffCountRaw = $sanitized['staff_count_raw'];
+            $rosterSubmittedRaw = (string) ($sanitized['roster_submitted_raw'] ?? '');
+            $participantNames = (string) ($sanitized['participant_names'] ?? '');
+            $recommenderName = (string) ($sanitized['recommender_name'] ?? '');
+            $categoryRaw = (string) ($sanitized['category_raw'] ?? '');
+            $itemsSummary = (string) ($sanitized['items_summary'] ?? '');
+            $itemDetails = (string) ($sanitized['item_details'] ?? '');
+            $heatingRaw = (string) ($sanitized['heating_raw'] ?? '');
+            $boothUnitsRaw = $sanitized['booth_units_raw'];
+            $tarpQty = (int) ($sanitized['tarp_qty_raw'] ?? 0);
+            $weightQty = (int) ($sanitized['weight_qty_raw'] ?? 0);
+            $tableQty = (int) ($sanitized['table_qty_raw'] ?? 0);
+            $chairQty = (int) ($sanitized['chair_qty_raw'] ?? 0);
+            $csvBoothFee = $sanitized['csv_booth_fee_raw'] !== null ? (int) $sanitized['csv_booth_fee_raw'] : null;
+            $csvRentalFee = $sanitized['csv_rental_fee_raw'] !== null ? (int) $sanitized['csv_rental_fee_raw'] : null;
+            $csvTotalFee = $sanitized['csv_total_fee_raw'] !== null ? (int) $sanitized['csv_total_fee_raw'] : null;
+            $memo = (string) ($sanitized['memo'] ?? '');
+            $confirmedRaw = (string) ($sanitized['confirmed_raw'] ?? '');
+
             $source = $sourceRaw === '手動'
                 ? GozaApplicationSource::ExternalManual
                 : GozaApplicationSource::ExternalWeb;
@@ -156,22 +123,13 @@ class ImportGozaWebCsvAction
                 ? GozaMemberType::Member
                 : GozaMemberType::General;
 
-            [$boothCategory, $foodHygieneType] = $this->resolveBoothCategoryAndHygiene($categoryRaw);
-            $fireUsageType = $this->resolveFireUsageType($heatingRaw);
+            [$boothCategory, $foodHygieneType] = $this->classifier->resolveBoothCategoryAndHygiene($categoryRaw);
+            $fireUsageType = $this->classifier->resolveFireUsageType($heatingRaw);
             $boothUnits = $boothUnitsRaw !== null && (float) $boothUnitsRaw > 0
                 ? round((float) $boothUnitsRaw, 1)
                 : 1.0;
 
-            $tarpQty = (int) ($tarpQtyRaw ?? 0);
-            $weightQty = (int) ($weightQtyRaw ?? 0);
-            $tableQty = (int) ($tableQtyRaw ?? 0);
-            $chairQty = (int) ($chairQtyRaw ?? 0);
-
-            $csvBoothFee = $csvBoothFeeRaw !== null ? (int) $csvBoothFeeRaw : null;
-            $csvRentalFee = $csvRentalFeeRaw !== null ? (int) $csvRentalFeeRaw : null;
-            $csvTotalFee = $csvTotalFeeRaw !== null ? (int) $csvTotalFeeRaw : null;
-
-            $weightItem = $this->resolveWeightRentalItemForCsvRow(
+            $weightItem = $this->classifier->resolveWeightRentalItemForCsvRow(
                 $weightRentalItems,
                 $weightQty,
                 $tarpQty,
@@ -183,33 +141,33 @@ class ImportGozaWebCsvAction
 
             $equipmentRequests = [];
             foreach ([
-                GozaRentalItemRole::TarpTent->value => $tarpQty,
-                GozaRentalItemRole::Table->value => $tableQty,
-                GozaRentalItemRole::Chair->value => $chairQty,
+                GozaItemRole::TarpTent->value => $tarpQty,
+                GozaItemRole::Table->value => $tableQty,
+                GozaItemRole::Chair->value => $chairQty,
             ] as $role => $qty) {
                 if ($qty > 0 && isset($rentalItemsByRole[$role])) {
                     $equipmentRequests[] = [
-                        'goza_rental_item_id' => $rentalItemsByRole[$role]->id,
+                        'goza_item_id' => $rentalItemsByRole[$role]->id,
                         'requested_qty' => $qty,
                     ];
                 }
             }
             if ($weightQty > 0 && $weightItem !== null) {
                 $equipmentRequests[] = [
-                    'goza_rental_item_id' => $weightItem->id,
+                    'goza_item_id' => $weightItem->id,
                     'requested_qty' => $weightQty,
                 ];
             }
 
             $bundledScreenQty = 0;
-            $tarpRentalItem = $rentalItemsByRole[GozaRentalItemRole::TarpTent->value] ?? null;
+            $tarpRentalItem = $rentalItemsByRole[GozaItemRole::TarpTent->value] ?? null;
             if (
                 $boothCategory === GozaBoothCategory::FoodOnsiteCooking
                 && $tarpQty > 0
-                && $tarpRentalItem?->bundled_rental_item_id !== null
+                && $tarpRentalItem?->bundled_item_id !== null
             ) {
                 $equipmentRequests[] = [
-                    'goza_rental_item_id' => $tarpRentalItem->bundled_rental_item_id,
+                    'goza_item_id' => $tarpRentalItem->bundled_item_id,
                     'requested_qty' => $tarpQty,
                 ];
                 $bundledScreenQty = $tarpQty;
@@ -228,8 +186,8 @@ class ImportGozaWebCsvAction
             }
             $isDuplicate = $isDuplicateInDb || $isDuplicateInFile;
 
-            $isTestCandidate = $this->detectTestCandidate($vendorName, $contactPerson, $itemsSummary, $memo, $email);
-            $warnings = $this->buildRowWarnings(
+            $isTestCandidate = $this->classifier->detectTestCandidate($vendorName, $contactPerson, $itemsSummary, $memo, $email);
+            $warnings = $this->classifier->buildRowWarnings(
                 $phone,
                 $proxyName,
                 $tarpQty,
@@ -247,7 +205,7 @@ class ImportGozaWebCsvAction
                 $isDuplicateInFile,
             );
 
-            $matchedVendor = $this->findBestVendorMatch($allVendors, $vendorName, $phone, $email, $contactPerson);
+            $matchedVendor = $this->vendorMatcher->findBestMatch($allVendors, $vendorName, $phone, $email, $contactPerson);
             if ($matchedVendor !== null && $matchedVendor->is_watchlisted) {
                 $warnings[] = '⚠️ 既存出店者に「要注意・出禁フラグ」が設定されています';
             }
@@ -263,7 +221,7 @@ class ImportGozaWebCsvAction
                 'row_index' => $index,
                 'line_number' => $rowNumber,
                 'external_csv_id' => $externalCsvId !== '' ? $externalCsvId : null,
-                'applied_at' => $this->parseAppliedAt($appliedAtRaw),
+                'applied_at' => $this->parser->parseAppliedAt($appliedAtRaw),
                 'source' => $source->value,
                 'source_label' => $source->shortLabel(),
                 'member_type' => $memberType->value,
@@ -275,7 +233,7 @@ class ImportGozaWebCsvAction
                 'email' => $email,
                 'proxy_name' => $proxyName,
                 'expected_staff_count' => $staffCountRaw !== null ? (int) $staffCountRaw : null,
-                'participant_list_submitted' => $this->parseBool($rosterSubmittedRaw),
+                'participant_list_submitted' => $this->parser->parseBool($rosterSubmittedRaw),
                 'participant_names' => $participantNames,
                 'recommender_name' => $recommenderName,
                 'booth_category' => $boothCategory->value,
@@ -304,7 +262,7 @@ class ImportGozaWebCsvAction
                 'fee_lines' => $feeCalc->lines,
                 'fee_equipments' => $feeCalc->equipments,
                 'consultation_memo' => $memo,
-                'is_confirmed' => $this->parseBool($confirmedRaw),
+                'is_confirmed' => $this->parser->parseBool($confirmedRaw),
                 'is_duplicate' => $isDuplicate,
                 'is_test_candidate' => $isTestCandidate,
                 'warnings' => $warnings,
@@ -372,7 +330,7 @@ class ImportGozaWebCsvAction
 
                 $isTest = $action === 'test_excluded';
                 if (! $isTest) {
-                    $vendor = $vendorId !== null ? Vendor::find($vendorId) : null;
+                    $vendor = $vendorId !== null ? $this->vendorRepository->findById((int) $vendorId) : null;
                     if ($vendor === null) {
                         $vendor = $this->vendorRepository->create([
                             'name' => $row['vendor_name'],
@@ -381,8 +339,8 @@ class ImportGozaWebCsvAction
                             'contact' => $row['phone'],
                             'email' => $row['email'] !== '' ? $row['email'] : null,
                             'contact_method' => $row['email'] !== ''
-                                ? GozaContactMethod::Email->value
-                                : GozaContactMethod::PhoneOnly->value,
+                                ? VendorContactMethod::Email->value
+                                : VendorContactMethod::PhoneOnly->value,
                             'address' => $row['address'] !== '' ? $row['address'] : null,
                         ]);
                     }
@@ -416,11 +374,11 @@ class ImportGozaWebCsvAction
                     $updatedEquipmentRequests = [];
                     $replacedWeight = false;
                     foreach ($row['equipment_requests'] ?? [] as $eqReq) {
-                        $reqId = (int) ($eqReq['goza_rental_item_id'] ?? 0);
+                        $reqId = (int) ($eqReq['goza_item_id'] ?? 0);
                         if (in_array($reqId, $weightItemIds, true)) {
                             if (! $replacedWeight) {
                                 $updatedEquipmentRequests[] = [
-                                    'goza_rental_item_id' => $overrideWeightItemId,
+                                    'goza_item_id' => $overrideWeightItemId,
                                     'requested_qty' => $weightQty,
                                 ];
                                 $replacedWeight = true;
@@ -432,7 +390,7 @@ class ImportGozaWebCsvAction
                     }
                     if (! $replacedWeight) {
                         $updatedEquipmentRequests[] = [
-                            'goza_rental_item_id' => $overrideWeightItemId,
+                            'goza_item_id' => $overrideWeightItemId,
                             'requested_qty' => $weightQty,
                         ];
                     }
@@ -464,10 +422,6 @@ class ImportGozaWebCsvAction
                     'recommender_name' => $row['recommender_name'] !== '' ? $row['recommender_name'] : null,
                     'items_summary' => $row['items_summary'] !== '' ? $row['items_summary'] : null,
                     'item_details' => $row['item_details'] !== '' ? $row['item_details'] : null,
-                    'food_hygiene_type' => $row['food_hygiene_type'],
-                    'fire_usage_type' => $row['fire_usage_type'],
-                    'heating_equipment_details' => $row['heating_equipment_details'] !== '' ? $row['heating_equipment_details'] : null,
-                    'needs_three_side_screen' => $row['booth_category'] === GozaBoothCategory::FoodOnsiteCooking->value,
                     'agreed_rules' => true,
                     'total_booth_units' => $row['booth_units'],
                     'booth_fee_subtotal' => $boothFeeSubtotal,
@@ -479,6 +433,13 @@ class ImportGozaWebCsvAction
                     'notification_status' => GozaNotificationStatus::Pending->value,
                     'consultation_memo' => $row['consultation_memo'] !== '' ? $row['consultation_memo'] : null,
                     'applied_at' => $row['applied_at'],
+                ]);
+
+                $application->hygieneProfile()->create([
+                    'food_hygiene_type' => $row['food_hygiene_type'],
+                    'fire_usage_type' => $row['fire_usage_type'],
+                    'heating_equipment_details' => $row['heating_equipment_details'] !== '' ? $row['heating_equipment_details'] : null,
+                    'needs_three_side_screen' => $row['booth_category'] === GozaBoothCategory::FoodOnsiteCooking->value,
                 ]);
 
                 foreach ($feeLines as $line) {
@@ -505,220 +466,13 @@ class ImportGozaWebCsvAction
     }
 
     /**
-     * @param  array<int, string>  $headerRow
-     * @return array<string, int>
-     */
-    protected function resolveHeaderMap(array $headerRow): array
-    {
-        $flipped = [];
-        foreach ($headerRow as $idx => $name) {
-            if ($name !== '' && ! isset($flipped[$name])) {
-                $flipped[$name] = $idx;
-            }
-        }
-
-        $missing = [];
-        foreach (self::EXPECTED_HEADERS as $expected) {
-            if (! array_key_exists($expected, $flipped)) {
-                $missing[] = $expected;
-            }
-        }
-
-        if ($missing !== []) {
-            throw ValidationException::withMessages([
-                'csv_file' => ['外部Web申込28項目CSVの必須列が不足しています: '.implode(', ', $missing)],
-            ]);
-        }
-
-        return $flipped;
-    }
-
-    /**
-     * @return array{0: GozaBoothCategory, 1: GozaFoodHygieneType}
-     */
-    protected function resolveBoothCategoryAndHygiene(string $raw): array
-    {
-        if (str_contains($raw, 'C') || str_contains($raw, '現地') || str_contains($raw, '調理') || str_contains($raw, '区分B')) {
-            return [GozaBoothCategory::FoodOnsiteCooking, GozaFoodHygieneType::OnsiteCooking];
-        }
-
-        if (str_contains($raw, 'B') || str_contains($raw, '仕入') || str_contains($raw, '食品') || str_contains($raw, '区分A')) {
-            return [GozaBoothCategory::FoodPrepackaged, GozaFoodHygieneType::Prepackaged];
-        }
-
-        return [GozaBoothCategory::General, GozaFoodHygieneType::None];
-    }
-
-    protected function resolveFireUsageType(string $heatingRaw): GozaFireUsageType
-    {
-        $trimmed = trim($heatingRaw);
-        if ($trimmed === '' || preg_match('/^(なし|無し|無|使用しない|なし（.*）)$/u', $trimmed) === 1) {
-            return GozaFireUsageType::None;
-        }
-
-        $hasFireKeywords = preg_match('/ガス|コンロ|プロパン|LP|カセット|炭|七輪|火気|バーナー|フライヤー|発電機/u', $trimmed) === 1;
-        $hasElectricKeywords = preg_match('/電気|IH|かき氷|ホットプレート|電子レンジ|保温器|コーヒー/u', $trimmed) === 1;
-
-        if ($hasElectricKeywords && ! $hasFireKeywords) {
-            return GozaFireUsageType::ElectricityOnly;
-        }
-
-        return GozaFireUsageType::Fire;
-    }
-
-    protected function detectTestCandidate(string ...$values): bool
-    {
-        foreach ($values as $value) {
-            if ($value === '') {
-                continue;
-            }
-            $lower = mb_strtolower($value, 'UTF-8');
-            $cleaned = preg_replace('/テスト(?:申込|申し込み|送信)?では(?:あり|ござい)ません|テストではない/u', '', $lower) ?? $lower;
-
-            if (preg_match('/テスト|てすと|test|ダミー|dummy|動作確認/u', $cleaned) === 1) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    protected function buildRowWarnings(
-        ?string $phone,
-        string $proxyName,
-        int $tarpQty,
-        int $weightQty,
-        ?GozaRentalItem $weightItem,
-        ?GozaRentalItem $singleWeightItem,
-        string $memo,
-        ?int $csvBoothFee,
-        int $calculatedBoothFee,
-        ?int $csvRentalFee,
-        int $calculatedRentalFee,
-        ?int $csvTotalFee,
-        int $calculatedTotalFee,
-        bool $isDuplicateInDb,
-        bool $isDuplicateInFile,
-    ): array {
-        $warnings = [];
-
-        if ($isDuplicateInDb) {
-            $warnings[] = '同一外部IDが既に取り込み済みのため重複スキップ対象です';
-        } elseif ($isDuplicateInFile) {
-            $warnings[] = '同じCSVファイル内に同一外部IDが重複しています';
-        }
-
-        if ($phone === null) {
-            $warnings[] = '電話番号が空欄です';
-        }
-
-        $digitsInProxy = preg_replace('/\D/', '', $proxyName) ?? '';
-        if ($proxyName !== '' && strlen($digitsInProxy) >= 8) {
-            $warnings[] = '代理者欄に電話番号らしき数値が入力されています（要確認）';
-        }
-
-        if ($tarpQty > 0 && $weightQty === 0) {
-            $unitHint = $weightItem !== null
-                ? "（現行単位: {$weightItem->unit_label} / 1{$weightItem->unit_label}=実数{$weightItem->unit_pack_size}）"
-                : '';
-            $warnings[] = "タープテント希望ありですがウエイト数量が0です{$unitHint}";
-        } elseif (
-            $weightQty > 0
-            && $weightItem !== null
-            && $weightItem->unit_pack_size > 1
-            && ($weightQty >= 20 || ($weightQty >= 4 && ($tarpQty === 0 || $weightQty > $tarpQty * 2)))
-        ) {
-            $actualCount = $weightQty * $weightItem->unit_pack_size;
-            $weightSubtotal = number_format($weightQty * (int) $weightItem->unit_price);
-            $singleHint = $singleWeightItem !== null
-                ? "単品（{$weightQty}{$singleWeightItem->unit_label}＝".number_format($weightQty * (int) $singleWeightItem->unit_price).'円）'
-                : "単品（{$weightQty}個）";
-            $warnings[] = "ウエイト申込 {$weightQty}{$weightItem->unit_label}（実数換算 {$actualCount}個 / {$weightSubtotal}円）— {$singleHint}のつもりで誤入力していないか確認してください";
-        }
-
-        if ($memo !== '' && preg_match('/混在|複数|2区分|半区画|0\.5|テーブル|キャンセル/u', $memo) === 1) {
-            $warnings[] = 'ご相談メモに区分混在・区画調整等の要望があります（取込後に明細補完推奨）';
-        }
-
-        $hasSubtotalDiff = false;
-        if ($csvBoothFee !== null && $csvBoothFee !== $calculatedBoothFee) {
-            $diff = $calculatedBoothFee - $csvBoothFee;
-            $sign = $diff > 0 ? '+' : '';
-            $warnings[] = "出店料再計算差異あり（CSV: {$csvBoothFee}円 vs 計算: {$calculatedBoothFee}円 / {$sign}{$diff}円）";
-            $hasSubtotalDiff = true;
-        }
-        if ($csvRentalFee !== null && $csvRentalFee !== $calculatedRentalFee) {
-            $diff = $calculatedRentalFee - $csvRentalFee;
-            $sign = $diff > 0 ? '+' : '';
-            $warnings[] = "レンタル料再計算差異あり（CSV: {$csvRentalFee}円 vs 計算: {$calculatedRentalFee}円 / {$sign}{$diff}円）";
-            $hasSubtotalDiff = true;
-        }
-        if (! $hasSubtotalDiff && $csvTotalFee !== null && $csvTotalFee !== $calculatedTotalFee) {
-            $diff = $calculatedTotalFee - $csvTotalFee;
-            $sign = $diff > 0 ? '+' : '';
-            $warnings[] = "合計金額再計算差異あり（CSV: {$csvTotalFee}円 vs 計算: {$calculatedTotalFee}円 / {$sign}{$diff}円）";
-        }
-
-        return $warnings;
-    }
-
-    /**
-     * @param  Collection<int, Vendor>  $vendors
-     */
-    protected function findBestVendorMatch(
-        Collection $vendors,
-        string $vendorName,
-        ?string $phone,
-        string $email,
-        string $contactPerson,
-    ): ?Vendor {
-        $normalizedPhone = $phone !== null ? preg_replace('/\D/', '', $phone) : '';
-        $normalizedEmail = mb_strtolower(trim($email), 'UTF-8');
-        $normalizedName = mb_strtolower(preg_replace('/\s+/u', '', $vendorName) ?? '', 'UTF-8');
-
-        foreach ($vendors as $vendor) {
-            $vEmail = mb_strtolower(trim((string) $vendor->email), 'UTF-8');
-            if ($normalizedEmail !== '' && $vEmail !== '' && $normalizedEmail === $vEmail) {
-                return $vendor;
-            }
-        }
-
-        foreach ($vendors as $vendor) {
-            $vPhone = preg_replace('/\D/', '', (string) $vendor->contact) ?? '';
-            if ($normalizedPhone !== '' && strlen($normalizedPhone) >= 8 && $normalizedPhone === $vPhone) {
-                return $vendor;
-            }
-        }
-
-        foreach ($vendors as $vendor) {
-            $vName = mb_strtolower(preg_replace('/\s+/u', '', $vendor->name) ?? '', 'UTF-8');
-            if ($normalizedName !== '' && $vName !== '' && $normalizedName === $vName) {
-                return $vendor;
-            }
-        }
-
-        if ($contactPerson !== '') {
-            foreach ($vendors as $vendor) {
-                if (trim((string) $vendor->contact_person) === $contactPerson && $vendorName !== '' && str_contains($vendor->name, $vendorName)) {
-                    return $vendor;
-                }
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * @return array<int, GozaRentalItem>
+     * @return array<int, GozaItem>
      */
     protected function getActiveWeightRentalItems(): array
     {
         $items = [];
         foreach ($this->gozaMasterRepository->getAllRentalItems() as $item) {
-            if ($item->is_active && $item->item_role_enum === GozaRentalItemRole::Weight) {
+            if ($item->is_active && $item->item_role_enum === GozaItemRole::Weight) {
                 $items[] = $item;
             }
         }
@@ -727,65 +481,14 @@ class ImportGozaWebCsvAction
     }
 
     /**
-     * CSV行のレンタル小計から最も整合するウエイト貸出単価品目を自動判定する（4個セット 1,000円 / 単品 250円 等）
-     *
-     * @param  array<int, GozaRentalItem>  $weightItems
-     * @param  array<string, GozaRentalItem>  $rentalItemsByRole
-     */
-    protected function resolveWeightRentalItemForCsvRow(
-        array $weightItems,
-        int $weightQty,
-        int $tarpQty,
-        int $tableQty,
-        int $chairQty,
-        array $rentalItemsByRole,
-        ?int $csvRentalFee,
-    ): ?GozaRentalItem {
-        if ($weightItems === []) {
-            return null;
-        }
-
-        if ($weightQty > 0 && $csvRentalFee !== null) {
-            $otherRentalSubtotal =
-                ($tarpQty * (int) ($rentalItemsByRole[GozaRentalItemRole::TarpTent->value]->unit_price ?? 0))
-                + ($tableQty * (int) ($rentalItemsByRole[GozaRentalItemRole::Table->value]->unit_price ?? 0))
-                + ($chairQty * (int) ($rentalItemsByRole[GozaRentalItemRole::Chair->value]->unit_price ?? 0));
-
-            $impliedWeightFee = $csvRentalFee - $otherRentalSubtotal;
-            $matched = array_values(array_filter(
-                $weightItems,
-                static fn (GozaRentalItem $item): bool => ($weightQty * (int) $item->unit_price) === $impliedWeightFee
-            ));
-
-            if ($matched !== []) {
-                foreach ($matched as $item) {
-                    if ((int) $item->unit_pack_size === 4) {
-                        return $item;
-                    }
-                }
-
-                return $matched[0];
-            }
-        }
-
-        foreach ($weightItems as $item) {
-            if ((int) $item->unit_pack_size === 4) {
-                return $item;
-            }
-        }
-
-        return $weightItems[0];
-    }
-
-    /**
-     * @return array<string, GozaRentalItem>
+     * @return array<string, GozaItem>
      */
     protected function mapRentalItemsByRole(): array
     {
         $map = [];
         foreach ($this->gozaMasterRepository->getAllRentalItems() as $item) {
             $role = $item->item_role_enum->value;
-            if ($role !== GozaRentalItemRole::Other->value && ! isset($map[$role]) && $item->is_active) {
+            if ($role !== GozaItemRole::Other->value && ! isset($map[$role]) && $item->is_active) {
                 $map[$role] = $item;
             }
         }
@@ -799,26 +502,5 @@ class ImportGozaWebCsvAction
         $prefix = "GZ-{$edition->year}-";
 
         return (int) substr($code, strlen($prefix));
-    }
-
-    protected function parseBool(string $raw): bool
-    {
-        $v = mb_strtolower(trim($raw), 'UTF-8');
-
-        return in_array($v, ['1', 'true', 'yes', 'はい', '済', '提出済み', '確認済み', '○'], true);
-    }
-
-    protected function parseAppliedAt(string $raw): ?Carbon
-    {
-        $trimmed = trim($raw);
-        if ($trimmed === '') {
-            return null;
-        }
-
-        try {
-            return Carbon::parse($trimmed);
-        } catch (\Throwable) {
-            return null;
-        }
     }
 }

@@ -4,7 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\Goza\GozaBoothCategory;
 use App\Models\GozaFeeMaster;
-use App\Models\GozaRentalItem;
+use App\Models\GozaItem;
 use Illuminate\Database\Seeder;
 
 class GozaMasterSeeder extends Seeder
@@ -155,7 +155,7 @@ class GozaMasterSeeder extends Seeder
         ];
 
         foreach ($rentalDefinitions as $item) {
-            GozaRentalItem::updateOrCreate(
+            GozaItem::updateOrCreate(
                 [
                     'name' => $item['name'],
                 ],
@@ -174,10 +174,10 @@ class GozaMasterSeeder extends Seeder
         }
 
         // 基本セット付属連携（タープテント → タープテント用三方幕、マスターは別レコードとして維持）
-        $tarpRental = GozaRentalItem::where('name', 'タープテント')->first();
-        $screenRental = GozaRentalItem::where('name', 'タープテント用三方幕')->first();
-        if ($tarpRental && $screenRental && $tarpRental->bundled_rental_item_id !== $screenRental->id) {
-            $tarpRental->update(['bundled_rental_item_id' => $screenRental->id]);
+        $tarpRental = GozaItem::where('name', 'タープテント')->first();
+        $screenRental = GozaItem::where('name', 'タープテント用三方幕')->first();
+        if ($tarpRental && $screenRental && $tarpRental->bundled_item_id !== $screenRental->id) {
+            $tarpRental->update(['bundled_item_id' => $screenRental->id]);
         }
     }
 }

@@ -23,7 +23,7 @@ enum LocationDailyAvailabilityStatus: string
     /**
      * バッジのTailwind CSSクラス
      */
-    public function badgeClass(): string
+    public function badgeClasses(): string
     {
         return match ($this) {
             self::Available => 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -42,5 +42,13 @@ enum LocationDailyAvailabilityStatus: string
             self::PartiallyUnavailable => '⚠️',
             self::NoSchedule => 'ー',
         };
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function values(): array
+    {
+        return array_column(self::cases(), 'value');
     }
 }

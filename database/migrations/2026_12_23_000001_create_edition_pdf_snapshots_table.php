@@ -32,7 +32,8 @@ return new class extends Migration
             $table->boolean('is_locked')->default(false);
             $table->text('notes')->nullable();
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
-            $table->timestamps();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
 
             $table->index(['festival_edition_id', 'report_key', 'created_at'], 'idx_edition_pdf_snap_edition_key_created');
             $table->index(['festival_edition_id', 'category', 'created_at'], 'idx_edition_pdf_snap_edition_cat_created');

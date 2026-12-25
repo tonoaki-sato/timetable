@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'equipment_id',
     'unit_price',
     'revised_at',
-    'note',
+    'notes',
     'created_by',
 ])]
 class EquipmentRentalPrice extends Model

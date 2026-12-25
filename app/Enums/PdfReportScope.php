@@ -31,4 +31,12 @@ enum PdfReportScope: string
             self::GlobalMaster => 'bg-slate-100 text-slate-600 border-slate-200',
         };
     }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function values(): array
+    {
+        return array_column(self::cases(), 'value');
+    }
 }

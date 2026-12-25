@@ -29,8 +29,8 @@ class UpdateSiteMapCalloutRequest extends FormRequest
         return [
             'show_leader' => ['nullable', 'boolean'],
             'target_placement_id' => ['nullable', 'integer', 'exists:site_map_placements,id'],
-            'target_cone_id' => ['nullable', 'integer', 'exists:cone_map_cones,id'],
-            'target_barricade_id' => ['nullable', 'integer', 'exists:cone_map_barricades,id'],
+            'target_cone_id' => ['nullable', 'integer', 'exists:site_map_cones,id'],
+            'target_barricade_id' => ['nullable', 'integer', 'exists:site_map_barricades,id'],
             'target_route_id' => ['nullable', 'integer', 'exists:site_map_logistics_routes,id'],
             'target_point_id' => ['nullable', 'integer', 'exists:site_map_logistics_points,id'],
             'anchor_x' => ['nullable', 'numeric'],

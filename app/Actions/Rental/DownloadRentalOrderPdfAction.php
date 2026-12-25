@@ -51,7 +51,7 @@ class DownloadRentalOrderPdfAction
         $lines = $order?->lines ?? collect();
 
         $equipmentLines = $lines->filter(
-            static fn (RentalOrderLine $line): bool => $line->isEquipment() && $line->total_quantity > 0
+            static fn (RentalOrderLine $line): bool => $line->isEquipment() && (int) $line->quantity > 0
         )->values();
         $expenseLines = $lines->filter(
             static fn (RentalOrderLine $line): bool => ! $line->isEquipment()
@@ -60,7 +60,7 @@ class DownloadRentalOrderPdfAction
         return [
             'edition' => $edition,
             'order' => $order,
-            'vendorName' => $order?->vendor_name ?? '株式会社オーバーカム',
+            'vendorName' => ($order?->vendor_name !== null && $order->vendor_name !== '') ? $order->vendor_name : (string) config('festival.default_rental_vendor', ''),
             'statusLabel' => ($order?->status_enum ?? RentalOrderStatus::Draft)->label(),
             'equipmentLines' => $equipmentLines,
             'expenseLines' => $expenseLines,

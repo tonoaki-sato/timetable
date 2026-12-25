@@ -27,7 +27,7 @@ enum LocationCurrentStatus: string
     /**
      * バッジのCSSクラス
      */
-    public function badgeClass(): string
+    public function badgeClasses(): string
     {
         return match ($this) {
             self::Available => 'bg-emerald-100 text-emerald-800 border-emerald-300',
@@ -50,5 +50,13 @@ enum LocationCurrentStatus: string
             self::Inactive => '💤',
             self::NoSchedule => '📋',
         };
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function values(): array
+    {
+        return array_column(self::cases(), 'value');
     }
 }

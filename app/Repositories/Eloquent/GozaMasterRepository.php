@@ -3,7 +3,7 @@
 namespace App\Repositories\Eloquent;
 
 use App\Models\GozaFeeMaster;
-use App\Models\GozaRentalItem;
+use App\Models\GozaItem;
 use App\Repositories\Contracts\GozaMasterRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Override;
@@ -29,7 +29,7 @@ class GozaMasterRepository implements GozaMasterRepositoryInterface
     #[Override]
     public function getAllRentalItems(): Collection
     {
-        return GozaRentalItem::query()
+        return GozaItem::query()
             ->with(['bundledRentalItem'])
             ->withCount(['applicationEquipments', 'dayItemSales'])
             ->ordered()
@@ -37,13 +37,13 @@ class GozaMasterRepository implements GozaMasterRepositoryInterface
     }
 
     #[Override]
-    public function createRentalItem(array $data): GozaRentalItem
+    public function createRentalItem(array $data): GozaItem
     {
-        return GozaRentalItem::create($data)->load(['bundledRentalItem']);
+        return GozaItem::create($data)->load(['bundledRentalItem']);
     }
 
     #[Override]
-    public function updateRentalItem(GozaRentalItem $rentalItem, array $data): GozaRentalItem
+    public function updateRentalItem(GozaItem $rentalItem, array $data): GozaItem
     {
         $rentalItem->update($data);
 
@@ -51,7 +51,7 @@ class GozaMasterRepository implements GozaMasterRepositoryInterface
     }
 
     #[Override]
-    public function deleteRentalItem(GozaRentalItem $rentalItem): bool
+    public function deleteRentalItem(GozaItem $rentalItem): bool
     {
         return (bool) $rentalItem->delete();
     }

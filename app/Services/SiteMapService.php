@@ -79,7 +79,7 @@ class SiteMapService
     public function delete(SiteMap $siteMap, ?int $userId = null): void
     {
         DB::transaction(function () use ($siteMap, $userId): void {
-            $siteMap->loadMissing(['festivalEdition', 'coneMapCones', 'coneMapBars', 'coneMapBarricades']);
+            $siteMap->loadMissing(['festivalEdition', 'siteMapCones', 'siteMapConeBars', 'siteMapBarricades']);
             $handler = $this->typeRegistry->resolve($siteMap->mapTypeEnum());
 
             $this->siteMapRepository->delete($siteMap);

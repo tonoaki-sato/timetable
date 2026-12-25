@@ -104,12 +104,12 @@ class EquipmentService
         return [
             'unit_price' => $unitPrice,
             'revised_at' => $revisedAt,
-            'note' => $note,
+            'notes' => $note,
         ];
     }
 
     /**
-     * @param  array{unit_price: ?int, revised_at: ?string, note: ?string}  $pricePayload
+     * @param  array{unit_price: ?int, revised_at: ?string, notes: ?string}  $pricePayload
      */
     protected function recordRentalPriceIfChanged(
         Equipment $equipment,
@@ -123,7 +123,7 @@ class EquipmentService
 
         $unitPrice = $pricePayload['unit_price'];
         $revisedAt = $pricePayload['revised_at'] ?? now()->toDateString();
-        $note = $pricePayload['note'];
+        $notes = $pricePayload['notes'];
 
         if (! $isNew) {
             /** @var EquipmentRentalPrice|null $latest */
@@ -131,7 +131,7 @@ class EquipmentService
             if ($latest !== null) {
                 $samePrice = (int) $latest->unit_price === $unitPrice;
                 $sameDate = $latest->revised_at?->format('Y-m-d') === $revisedAt;
-                $sameNote = ($latest->note ?? null) === $note;
+                $sameNote = ($latest->notes ?? null) === $notes;
 
                 if ($samePrice && $sameDate && $sameNote) {
                     return;
@@ -142,7 +142,7 @@ class EquipmentService
         $equipment->rentalPrices()->create([
             'unit_price' => $unitPrice,
             'revised_at' => $revisedAt,
-            'note' => $note,
+            'notes' => $notes,
             'created_by' => $userId,
         ]);
     }

@@ -1,4 +1,5 @@
 import { apiRequest as shellApiRequest } from '../../core/shell.js';
+import { createCalloutApi } from '../../shared/callout-api.js';
 import { confirmDialog } from '../../../utils/ui.js';
 import { selectionKey, showToast } from './context.js';
 import { findNodeElement } from './svg-renderer.js';
@@ -6,7 +7,7 @@ import { findNodeElement } from './svg-renderer.js';
 /**
  * カラーコーン・バー・バリケード・吹き出し API 通信層
  */
-export function createConeMapApi(ctx, deps) {
+export function createSiteMapConeApi(ctx, deps) {
     const {
         clearUrl,
         conesUrl,
@@ -314,86 +315,71 @@ export function createConeMapApi(ctx, deps) {
     }
 
     // --- 吹き出し ---
-    async function createCallout(payload, recordHistory = true) {
-        const data = await apiRequest(calloutsUrl, 'POST', payload);
-        if (data.callout) {
-            ctx.state.callouts.push(data.callout);
-            deps.renderer.renderNode('callout', data.callout);
-            deps.inspector.setSingleSelection('callout', data.callout.id);
-            applySummary(data);
-            if (recordHistory) deps.history.pushHistory({ type: 'create_callout', snapshot: { ...data.callout } });
-            return data.callout;
-        }
-        return null;
-    }
+    const calloutSnapshot = (c) => ({
+        id: c.id,
+        target_cone_id: c.target_cone_id,
+        target_barricade_id: c.target_barricade_id,
+        show_leader: c.show_leader !== false,
+        anchor_x: c.anchor_x,
+        anchor_y: c.anchor_y,
+        box_x: c.box_x,
+        box_y: c.box_y,
+        box_width: c.box_width,
+        box_height: c.box_height,
+        title: c.title,
+        body: c.body,
+        color_theme: c.color_theme,
+        font_size: c.font_size,
+    });
 
-    async function updateCallout(callout, patch, recordHistory = true, beforeOverride = null) {
-        const before = beforeOverride || {
-            id: callout.id,
-            target_cone_id: callout.target_cone_id,
-            target_barricade_id: callout.target_barricade_id,
-            show_leader: callout.show_leader !== false,
-            anchor_x: callout.anchor_x,
-            anchor_y: callout.anchor_y,
-            box_x: callout.box_x,
-            box_y: callout.box_y,
-            box_width: callout.box_width,
-            box_height: callout.box_height,
-            title: callout.title,
-            body: callout.body,
-            color_theme: callout.color_theme,
-            font_size: callout.font_size,
-        };
-        Object.assign(callout, patch);
-        if (patch.show_leader === false) {
+    const calloutApi = createCalloutApi({
+        getStoreUrl: () => calloutsUrl,
+        getBaseUrl: () => calloutsBaseUrl,
+        request: apiRequest,
+        getCallouts: () => ctx.state.callouts,
+        setCallouts: (items) => {
+            ctx.state.callouts = items;
+        },
+        snapshot: calloutSnapshot,
+        clearLeaderTargets: (callout) => {
             callout.target_cone_id = null;
             callout.target_barricade_id = null;
-        }
-        deps.renderer.renderNode('callout', callout);
+        },
+        onCreated: (callout, data, recordHistory) => {
+            deps.renderer.renderNode('callout', callout);
+            deps.inspector.setSingleSelection('callout', callout.id);
+            applySummary(data);
+            if (recordHistory) deps.history.pushHistory({ type: 'create_callout', snapshot: { ...callout } });
+        },
+        onBeforeUpdate: (callout) => {
+            deps.renderer.renderNode('callout', callout);
+        },
+        onUpdated: (callout, data, before, _patch, recordHistory) => {
+            deps.renderer.renderNode('callout', callout);
+            applySummary(data);
+            if (recordHistory) {
+                deps.history.pushHistory({
+                    type: 'update_callout',
+                    before,
+                    after: calloutSnapshot(callout),
+                });
+            }
+        },
+        onUpdateError: (callout) => {
+            deps.renderer.renderNode('callout', callout);
+        },
+        onDeleted: (id, snapshot, data, recordHistory, refresh) => {
+            ctx.state.selectedItems.delete(selectionKey('callout', id));
+            const node = findNodeElement(ctx, 'callout', id);
+            if (node) node.remove();
+            if (refresh) applySummary(data);
+            if (recordHistory) deps.history.pushHistory({ type: 'delete_callout', snapshot });
+        },
+    });
 
-        const data = await apiRequest(`${calloutsBaseUrl}/${callout.id}`, 'PUT', patch);
-        if (data.callout) Object.assign(callout, data.callout);
-        deps.renderer.renderNode('callout', callout);
-        applySummary(data);
-
-        if (recordHistory) {
-            deps.history.pushHistory({
-                type: 'update_callout',
-                before,
-                after: {
-                    id: callout.id,
-                    target_cone_id: callout.target_cone_id,
-                    target_barricade_id: callout.target_barricade_id,
-                    show_leader: callout.show_leader !== false,
-                    anchor_x: callout.anchor_x,
-                    anchor_y: callout.anchor_y,
-                    box_x: callout.box_x,
-                    box_y: callout.box_y,
-                    box_width: callout.box_width,
-                    box_height: callout.box_height,
-                    title: callout.title,
-                    body: callout.body,
-                    color_theme: callout.color_theme,
-                    font_size: callout.font_size,
-                },
-            });
-        }
-        return callout;
-    }
-
-    async function deleteCallout(id, recordHistory = true, refresh = true) {
-        const target = ctx.state.callouts.find((c) => c.id === id);
-        if (!target) return;
-        const snapshot = { ...target };
-
-        const data = await apiRequest(`${calloutsBaseUrl}/${id}`, 'DELETE');
-        ctx.state.callouts = ctx.state.callouts.filter((c) => c.id !== id);
-        ctx.state.selectedItems.delete(selectionKey('callout', id));
-        const node = findNodeElement(ctx, 'callout', id);
-        if (node) node.remove();
-        if (refresh) applySummary(data);
-        if (recordHistory) deps.history.pushHistory({ type: 'delete_callout', snapshot });
-    }
+    const createCallout = calloutApi.createCallout;
+    const updateCallout = calloutApi.updateCallout;
+    const deleteCallout = calloutApi.deleteCallout;
 
     async function deleteSelectedItems() {
         const items = [...ctx.state.selectedItems.values()];

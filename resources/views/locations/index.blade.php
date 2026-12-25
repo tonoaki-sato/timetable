@@ -34,17 +34,7 @@
             </x-slot:actions>
         </x-page-header>
 
-        <x-section-tabs
-            label="機材・拠点・会場セクション"
-            active="locations"
-            :tabs="[
-                ['key' => 'requirements', 'label' => '年次必要数・在庫', 'icon' => '🧮', 'url' => route('equipments.requirements.index')],
-                ['key' => 'rentals', 'label' => 'レンタル数量・料金', 'icon' => '💴', 'url' => route('equipments.rentals.index')],
-                ['key' => 'equipments', 'label' => '機材・備品', 'icon' => '📦', 'url' => route('equipments.index')],
-                ['key' => 'locations', 'label' => '拠点マスター', 'icon' => '📍', 'url' => route('locations.index')],
-                ['key' => 'areas', 'label' => 'エリアマスター', 'icon' => '📐', 'url' => route('areas.index')],
-                ['key' => 'site-base-maps', 'label' => '白地図マスター', 'icon' => '🗾', 'url' => route('site-base-maps.index')],
-            ]" />
+        <x-section-tabs label="機材・拠点・会場セクション" active="locations" :tabs="\App\Presenters\NavigationPresenter::assetMasterTabs()" />
 
         <x-ui.validation-errors title="入力内容を確認してください" />
 
@@ -128,7 +118,7 @@
                                             data-schedules-count="{{ $item->location->schedules->count() }}"
                                             data-daily-status-label="{{ $item->dailyStatus->label() }}"
                                             data-daily-status-icon="{{ $item->dailyStatus->icon() }}"
-                                            data-daily-status-class="{{ $item->dailyStatus->badgeClass() }}"
+                                            data-daily-status-class="{{ $item->dailyStatus->badgeClasses() }}"
                                             data-detail-schedules="{{ json_encode($item->toDetailSchedulesPayload($now), JSON_UNESCAPED_UNICODE) }}">
                                             {{ $item->location->name }}
                                         </button>
@@ -162,7 +152,7 @@
 
                                 <!-- 本日の状況 -->
                                 <td class="px-4 py-2.5 whitespace-nowrap">
-                                    <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[11px] font-bold border {{ $item->dailyStatus->badgeClass() }}">
+                                    <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[11px] font-bold border {{ $item->dailyStatus->badgeClasses() }}">
                                         <span>{{ $item->dailyStatus->icon() }}</span>
                                         <span>{{ $item->dailyStatus->label() }}</span>
                                     </span>
@@ -350,7 +340,7 @@
                                         class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition">
                                         @foreach($types as $type)
                                             <option value="{{ $type->id }}">
-                                                {{ $type->label ?? $type->name }} ({{ $type->name }})
+                                                {{ $type->label ?? $type->code }} ({{ $type->code }})
                                             </option>
                                         @endforeach
                                     </select>
@@ -492,7 +482,7 @@
                                         </span>
                                     </td>
                                     <td class="py-2.5 px-4 font-mono text-slate-600 whitespace-nowrap">
-                                        <code>{{ $type->name }}</code>
+                                        <code>{{ $type->code }}</code>
                                     </td>
                                     <td class="py-2.5 px-4 text-center font-bold text-slate-700 whitespace-nowrap">
                                         <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px]">{{ $type->locations_count }} 件</span>
@@ -574,10 +564,10 @@
                     </div>
 
                     <div>
-                        <label for="type_name" class="block text-[11px] sm:text-xs font-bold text-slate-700 mb-1">
+                        <label for="type_code" class="block text-[11px] sm:text-xs font-bold text-slate-700 mb-1">
                             識別キー <span class="text-red-500">*</span>
                         </label>
-                        <input type="text" name="name" id="type_name" required placeholder="例: parking, community_space, plaza"
+                        <input type="text" name="code" id="type_code" required placeholder="例: parking, community_space, plaza"
                             class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono">
                         <p class="text-[11px] text-slate-400 mt-0.5">※半角英数字とハイフン・アンダースコア（重複不可）</p>
                     </div>

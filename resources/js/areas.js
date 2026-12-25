@@ -1,4 +1,6 @@
-import { confirmDialog } from './utils/ui.js';
+import { confirmDialog, showToast } from './utils/ui.js';
+import { initSortableRows } from './utils/sortable-rows.js';
+import { requestJsonResult } from './utils/api.js';
 
 /**
  * エリアマスター管理スクリプト (CSP準拠・外部JavaScriptモジュール)
@@ -16,72 +18,32 @@ function initDragAndDropReorder() {
     const container = document.getElementById('areas-container');
     if (!container || container.dataset.canReorder !== '1') return;
 
-    let draggedItem = null;
+    initSortableRows(container, {
+        itemSelector: '[data-area-id]',
+        idDataKey: 'areaId',
+        onReorder: async (items) => {
+            const areaIds = items
+                .map((el) => parseInt(el.dataset.areaId || '', 10))
+                .filter(Boolean);
+            const reorderUrl = container.dataset.reorderUrl;
+            if (!reorderUrl) return;
 
-    container.addEventListener('dragstart', (e) => {
-        const item = e.target.closest('[data-area-id]');
-        if (!item) return;
+            try {
+                const { ok, data, message } = await requestJsonResult(reorderUrl, {
+                    method: 'POST',
+                    body: { area_ids: areaIds },
+                });
 
-        draggedItem = item;
-        item.classList.add('opacity-40', 'bg-indigo-50/70');
-        e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('text/plain', item.dataset.areaId || '');
-    });
-
-    container.addEventListener('dragend', (e) => {
-        const item = e.target.closest('[data-area-id]');
-        if (item) {
-            item.classList.remove('opacity-40', 'bg-indigo-50/70');
-        }
-        draggedItem = null;
-    });
-
-    container.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        e.dataTransfer.dropEffect = 'move';
-
-        const targetItem = e.target.closest('[data-area-id]');
-        if (!targetItem || targetItem === draggedItem) return;
-
-        const rect = targetItem.getBoundingClientRect();
-        const next = (e.clientY - rect.top) / (rect.bottom - rect.top) > 0.5;
-        container.insertBefore(draggedItem, next ? targetItem.nextSibling : targetItem);
-    });
-
-    container.addEventListener('drop', async (e) => {
-        e.preventDefault();
-        if (!draggedItem) return;
-
-        const items = Array.from(container.querySelectorAll('[data-area-id]'));
-        const areaIds = items
-            .map((el) => parseInt(el.dataset.areaId || '', 10))
-            .filter(Boolean);
-        const reorderUrl = container.dataset.reorderUrl;
-        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-
-        if (!reorderUrl || !csrfToken) return;
-
-        try {
-            const res = await fetch(reorderUrl, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken,
-                    Accept: 'application/json',
-                },
-                body: JSON.stringify({ area_ids: areaIds }),
-            });
-
-            const data = await res.json();
-            if (res.ok && data.success) {
-                showToast(data.message || 'エリアの表示順を更新しました。', 'success');
-            } else {
-                showToast(data.message || '並び順の更新に失敗しました。', 'error');
+                if (ok && data.success) {
+                    showToast(data.message || 'エリアの表示順を更新しました。', 'success');
+                } else {
+                    showToast(message || '並び順の更新に失敗しました。', 'error');
+                }
+            } catch (err) {
+                console.error('Area reorder error:', err);
+                showToast('通信エラーが発生しました。', 'error');
             }
-        } catch (err) {
-            console.error('Area reorder error:', err);
-            showToast('通信エラーが発生しました。', 'error');
-        }
+        },
     });
 }
 
@@ -302,38 +264,4 @@ function initAreaFormModal() {
 
         openModal();
     }
-}
-
-/**
- * トースト通知の表示 (XSS安全)
- */
-function showToast(message, type = 'success') {
-    let container = document.getElementById('toast-container');
-    if (!container) {
-        container = document.createElement('div');
-        container.id = 'toast-container';
-        container.className = 'fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none';
-        document.body.appendChild(container);
-    }
-
-    const toast = document.createElement('div');
-    const bgColor = type === 'success' ? 'bg-emerald-800' : 'bg-red-800';
-    toast.className = `${bgColor} text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-lg transition-all transform translate-y-2 opacity-0 pointer-events-auto flex items-center space-x-2`;
-
-    const iconSpan = document.createElement('span');
-    iconSpan.textContent = type === 'success' ? '✅' : '⚠️';
-    const textSpan = document.createElement('span');
-    textSpan.textContent = String(message || '');
-    toast.append(iconSpan, textSpan);
-
-    container.appendChild(toast);
-
-    requestAnimationFrame(() => {
-        toast.classList.remove('translate-y-2', 'opacity-0');
-    });
-
-    setTimeout(() => {
-        toast.classList.add('opacity-0', 'translate-y-2');
-        setTimeout(() => toast.remove(), 300);
-    }, 3000);
 }

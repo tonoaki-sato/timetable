@@ -209,13 +209,13 @@ class StaffPrintAndCsvTest extends TestCase
         $section->members()->attach($staff->id);
 
         // 1. デフォルト: PDFダウンロード
-        $response = $this->get(route('assignments.print', ['festival_edition_id' => $edition->id, 'date' => $dateStr]));
+        $response = $this->get(route('assignments.assignments-pdf', ['festival_edition_id' => $edition->id, 'date' => $dateStr]));
         $response->assertStatus(200);
         $response->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringContainsString('assignments_', (string) $response->headers->get('Content-Disposition'));
 
         // 2. プレビュー指定時: HTML表示
-        $previewResponse = $this->get(route('assignments.print', ['festival_edition_id' => $edition->id, 'date' => $dateStr, 'preview' => 1]));
+        $previewResponse = $this->get(route('assignments.assignments-pdf', ['festival_edition_id' => $edition->id, 'date' => $dateStr, 'preview' => 1]));
         $previewResponse->assertStatus(200);
         $previewResponse->assertSee('本祭 昼運行回次');
         $previewResponse->assertSee('誘導警備班');
@@ -301,7 +301,7 @@ class StaffPrintAndCsvTest extends TestCase
 
         $this->get(route('staff.print-cards'))->assertRedirect(route('login'));
         $this->get(route('staff.print-card', $staff))->assertRedirect(route('login'));
-        $this->get(route('assignments.print', ['festival_edition_id' => $edition->id]))->assertRedirect(route('login'));
+        $this->get(route('assignments.assignments-pdf', ['festival_edition_id' => $edition->id]))->assertRedirect(route('login'));
         $this->get(route('staff.export-csv'))->assertRedirect(route('login'));
     }
 }

@@ -7,7 +7,7 @@ import { focusOnSvgPoint } from '../../../shared/svg-map-viewport.js';
 /**
  * 選択管理・右インスペクタ・サマリー＆機材在庫比較・注意事項一覧同期
  */
-export function createConeMapInspector(ctx, deps) {
+export function createSiteMapConeInspector(ctx, deps) {
     const { scaleRatio } = ctx.config;
 
     function findEntity(kind, id) {

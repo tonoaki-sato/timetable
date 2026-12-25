@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\FeatureSettingStatus;
+use App\Presenters\FeatureSettingPresenter;
 use App\Support\NavigationCacheInvalidatingBuilder;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
@@ -30,6 +32,13 @@ class FeatureSetting extends Model
      * スタッフセルフ登録機能のキー定数
      */
     public const string FEATURE_STAFF_SELF_REGISTRATION = 'staff_self_registration';
+
+    protected ?FeatureSettingPresenter $presenterInstance = null;
+
+    public function presenter(): FeatureSettingPresenter
+    {
+        return $this->presenterInstance ??= new FeatureSettingPresenter($this);
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -71,13 +80,10 @@ class FeatureSetting extends Model
         return true;
     }
 
-    /**
-     * 機能のステータス識別文字列を取得 ('open', 'upcoming', 'closed', 'disabled')
-     */
-    public function getStatus(?CarbonInterface $now = null): string
+    public function statusEnum(?CarbonInterface $now = null): FeatureSettingStatus
     {
         if (! $this->is_enabled) {
-            return 'disabled';
+            return FeatureSettingStatus::Disabled;
         }
 
         $now = $now ? Carbon::parse($now)->timezone('Asia/Tokyo') : Carbon::now('Asia/Tokyo');
@@ -85,50 +91,21 @@ class FeatureSetting extends Model
         $closedAt = $this->closed_at?->timezone('Asia/Tokyo');
 
         if ($openedAt && $now->lt($openedAt)) {
-            return 'upcoming';
+            return FeatureSettingStatus::Upcoming;
         }
 
         if ($closedAt && $now->gt($closedAt)) {
-            return 'closed';
+            return FeatureSettingStatus::Closed;
         }
 
-        return 'open';
+        return FeatureSettingStatus::Open;
     }
 
     /**
-     * 機能の日本語ステータスラベルを取得
+     * 機能のステータス識別文字列を取得 ('open', 'upcoming', 'closed', 'disabled')
      */
-    public function getStatusLabel(?CarbonInterface $now = null): string
+    public function getStatus(?CarbonInterface $now = null): string
     {
-        $status = $this->getStatus($now);
-        $openedAt = $this->opened_at?->timezone('Asia/Tokyo');
-        $closedAt = $this->closed_at?->timezone('Asia/Tokyo');
-
-        return match ($status) {
-            'disabled' => '停止中（手動）',
-            'upcoming' => '開始前（'.($openedAt?->format('Y/m/d H:i') ?? '').' 開始）',
-            'closed' => '受付終了（'.($closedAt?->format('Y/m/d H:i') ?? '').' 終了）',
-            default => '受付中',
-        };
-    }
-
-    /**
-     * 停止中・期間外の案内メッセージを取得
-     */
-    public function getClosedMessage(?CarbonInterface $now = null): string
-    {
-        if (! empty($this->notice_message)) {
-            return $this->notice_message;
-        }
-
-        $status = $this->getStatus($now);
-        $openedAt = $this->opened_at?->timezone('Asia/Tokyo');
-        $closedAt = $this->closed_at?->timezone('Asia/Tokyo');
-
-        return match ($status) {
-            'upcoming' => "「{$this->name}」は、".($openedAt?->format('Y年n月j日 H:i') ?? '').' より開始いたします。',
-            'closed' => "「{$this->name}」は、".($closedAt?->format('Y年n月j日 H:i') ?? '').' をもって終了いたしました。',
-            default => "現在、「{$this->name}」の受付を停止しております。本部スタッフまで直接お問い合わせください。",
-        };
+        return $this->statusEnum($now)->value;
     }
 }

@@ -4,7 +4,7 @@ namespace Database\Factories;
 
 use App\Models\GozaApplication;
 use App\Models\GozaApplicationEquipment;
-use App\Models\GozaRentalItem;
+use App\Models\GozaItem;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -21,7 +21,7 @@ class GozaApplicationEquipmentFactory extends Factory
     {
         return [
             'goza_application_id' => GozaApplication::factory(),
-            'goza_rental_item_id' => GozaRentalItem::factory(),
+            'goza_item_id' => GozaItem::factory(),
             'requested_qty' => 1,
             'unit_price' => 500,
             'unit_pack_size' => 1,

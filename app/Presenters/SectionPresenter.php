@@ -128,7 +128,7 @@ class SectionPresenter
      */
     public function leadRoleLabel(): string
     {
-        return $this->section->leadRoleLabel();
+        return $this->section->isTopLevelFullDay() ? '班長' : '主担当';
     }
 
     /**

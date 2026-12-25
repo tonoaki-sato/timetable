@@ -17,6 +17,8 @@ interface VisitorMapRepositoryInterface
      */
     public function getFilteredWithCounts(?int $festivalEditionId = null, ?string $status = null): Collection;
 
+    public function findById(int $id): ?VisitorMap;
+
     /**
      * エディタ・プレビュー・PDF用にカテゴリ/スポット/設備を一括ロードして取得
      */

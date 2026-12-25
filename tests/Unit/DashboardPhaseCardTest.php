@@ -2,7 +2,7 @@
 
 namespace Tests\Unit;
 
-use App\DTOs\PhaseContext;
+use App\DTOs\PhaseContextDTO;
 use App\Enums\AnnualPhase;
 use App\Models\Schedule;
 use App\Models\Timetable;
@@ -25,7 +25,7 @@ class DashboardPhaseCardTest extends TestCase
         $component = app(PhaseCard::class);
 
         $this->assertInstanceOf(PhaseCard::class, $component);
-        $this->assertInstanceOf(PhaseContext::class, $component->context);
+        $this->assertInstanceOf(PhaseContextDTO::class, $component->context);
         $this->assertNotEmpty($component->displayName());
         $this->assertNotEmpty($component->subStatus());
         $this->assertTrue(is_null($component->actionUrl()) || is_string($component->actionUrl()));
@@ -41,7 +41,7 @@ class DashboardPhaseCardTest extends TestCase
             'name' => '1日目 (Day 1) 本祭運行',
         ]);
 
-        $context = new PhaseContext(
+        $context = new PhaseContextDTO(
             phase: AnnualPhase::Execution,
             isMainEventDay: true,
             activeTimetable: $timetable,
@@ -72,7 +72,7 @@ class DashboardPhaseCardTest extends TestCase
             'start_date' => Carbon::parse('2026-05-15', 'Asia/Tokyo'),
         ]);
 
-        $context = new PhaseContext(
+        $context = new PhaseContextDTO(
             phase: AnnualPhase::Planning,
             isMainEventDay: false,
             nextTask: $task,
@@ -101,7 +101,7 @@ class DashboardPhaseCardTest extends TestCase
             'start_date' => Carbon::parse('2026-05-20', 'Asia/Tokyo'),
         ]);
 
-        $context = new PhaseContext(
+        $context = new PhaseContextDTO(
             phase: AnnualPhase::Planning,
             isMainEventDay: false,
             nextTask: $task,
@@ -124,7 +124,7 @@ class DashboardPhaseCardTest extends TestCase
      */
     public function test_preparation_phase_empty_tasks_formatting(): void
     {
-        $context = new PhaseContext(
+        $context = new PhaseContextDTO(
             phase: AnnualPhase::Arrangement,
             isMainEventDay: false,
             nextTask: null,
@@ -145,7 +145,7 @@ class DashboardPhaseCardTest extends TestCase
      */
     public function test_explicit_context_strings_override_dynamic_formatting(): void
     {
-        $context = new PhaseContext(
+        $context = new PhaseContextDTO(
             phase: AnnualPhase::Execution,
             isMainEventDay: true,
             displayName: 'カスタム表示名',
@@ -165,7 +165,7 @@ class DashboardPhaseCardTest extends TestCase
     public function test_component_delegates_to_phase_service_with_custom_now(): void
     {
         $simulatedNow = Carbon::parse('2026-08-10 10:00:00', 'Asia/Tokyo');
-        $expectedContext = new PhaseContext(
+        $expectedContext = new PhaseContextDTO(
             phase: AnnualPhase::Arrangement,
             isMainEventDay: false
         );
@@ -192,7 +192,7 @@ class DashboardPhaseCardTest extends TestCase
             'start_date' => Carbon::parse('2026-06-10', 'Asia/Tokyo'),
         ]);
 
-        $context = new PhaseContext(
+        $context = new PhaseContextDTO(
             phase: AnnualPhase::Arrangement,
             isMainEventDay: false,
             nextTask: $task,

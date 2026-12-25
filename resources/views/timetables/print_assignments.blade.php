@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $title }}</title>
     <link rel="stylesheet" href="{{ asset('css/print-assignments.css') }}">
-    <script src="{{ asset('js/print-helper.js') }}" defer></script>
+    @vite(['resources/js/app.js'])
 </head>
 <body>
     <div class="no-print">
@@ -14,7 +14,7 @@
             <h2 class="page-title">{{ $title }}</h2>
         </div>
         <div class="action-buttons">
-            <a href="{{ route('assignments.print', array_filter(['festival_edition_id' => $edition->id, 'date' => $targetDate?->toDateString()])) }}" class="btn-print btn-download">
+            <a href="{{ route('assignments.assignments-pdf', array_filter(['festival_edition_id' => $edition->id, 'date' => $targetDate?->toDateString()])) }}" class="btn-print btn-download">
                 📄 PDFをダウンロード (A4横)
             </a>
             <button type="button" data-action="print" class="btn-print btn-browser-print">

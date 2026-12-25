@@ -57,6 +57,12 @@ class SectionRequestRepository implements SectionRequestRepositoryInterface
     }
 
     #[Override]
+    public function findById(int $id): ?SectionRequest
+    {
+        return SectionRequest::find($id);
+    }
+
+    #[Override]
     public function create(array $attributes): SectionRequest
     {
         return SectionRequest::create($attributes);

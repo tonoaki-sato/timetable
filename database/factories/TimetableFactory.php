@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\FestivalEdition;
 use App\Models\Timetable;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -19,7 +20,7 @@ class TimetableFactory extends Factory
     public function definition(): array
     {
         return [
-            'festival_edition_id' => null,
+            'festival_edition_id' => FestivalEdition::factory(),
             'target_date' => now()->addDays(fake()->unique()->numberBetween(1, 3650))->format('Y-m-d'),
             'name' => fake()->randomElement([
                 '前日設営・交通予告看板配置',

@@ -28,13 +28,7 @@
         </x-slot:actions>
     </x-page-header>
 
-    <x-section-tabs
-        label="予定・カレンダーセクション"
-        active="schedules"
-        :tabs="[
-            ['key' => 'calendar', 'label' => '総合カレンダー', 'icon' => '📅', 'url' => route('calendar.index')],
-            ['key' => 'schedules', 'label' => 'スケジュール管理', 'icon' => '📋', 'url' => route('schedules.index')],
-        ]" />
+    <x-section-tabs label="予定・カレンダーセクション" active="schedules" :tabs="\App\Presenters\NavigationPresenter::scheduleTabs()" />
 
     <!-- 2. タブ切り替え（今後の予定 / 過去ログ / すべての期間） -->
     <div class="flex items-center space-x-1.5 border-b border-slate-200 pb-1.5 overflow-x-auto scrollbar-none flex-nowrap">

@@ -23,15 +23,19 @@ use App\Actions\Staff\DownloadStaffListPdfAction;
 use App\Actions\Timetable\DownloadTimetableAssignmentsPdfAction;
 use App\Actions\Timetable\DownloadTimetableMatrixPdfAction;
 use App\Actions\VisitorMap\DownloadVisitorMapPdfAction;
+use App\DTOs\Goza\GozaApplicationFilterDTO;
 use App\DTOs\Goza\GozaRosterFilterDTO;
-use App\DTOs\GozaApplicationFilterDTO;
 use App\DTOs\PdfReport\PdfBinaryResultDTO;
 use App\Enums\PdfReportKey;
 use App\Models\FestivalEdition;
 use App\Models\SiteMap;
 use App\Models\Timetable;
 use App\Models\VisitorMap;
+use App\Repositories\Contracts\SiteMapRepositoryInterface;
+use App\Repositories\Contracts\TimetableRepositoryInterface;
+use App\Repositories\Contracts\VisitorMapRepositoryInterface;
 use Carbon\Carbon;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Http\Response;
 use InvalidArgumentException;
 use RuntimeException;
@@ -39,31 +43,14 @@ use RuntimeException;
 class PdfReportGeneratorService
 {
     public function __construct(
-        protected DownloadSchedulesPdfAction $schedulesPdfAction,
-        protected DownloadOrganizationPdfAction $organizationPdfAction,
-        protected DownloadOrganizationStaffListPdfAction $organizationStaffListPdfAction,
-        protected DownloadStaffListPdfAction $staffListPdfAction,
-        protected DownloadStaffCardsPdfAction $staffCardsPdfAction,
-        protected DownloadTimetableMatrixPdfAction $timetableMatrixPdfAction,
-        protected DownloadSectionsPdfAction $sectionsPdfAction,
-        protected DownloadTimetableAssignmentsPdfAction $timetableAssignmentsPdfAction,
-        protected DownloadSectionRollCallPdfAction $sectionRollCallPdfAction,
-        protected DownloadEquipmentRequirementsPdfAction $equipmentRequirementsPdfAction,
-        protected DownloadRentalOrderPdfAction $rentalOrderPdfAction,
-        protected DownloadGozaApplicationsPdfAction $gozaApplicationsPdfAction,
-        protected DownloadGozaRosterPdfAction $gozaRosterPdfAction,
-        protected DownloadGozaPermitsPdfAction $gozaPermitsPdfAction,
-        protected DownloadGozaHealthCenterPdfAction $gozaHealthCenterPdfAction,
-        protected DownloadGozaReceptionLedgerPdfAction $gozaReceptionLedgerPdfAction,
-        protected DownloadGozaEquipmentHandoverSheetPdfAction $gozaEquipmentHandoverSheetPdfAction,
-        protected DownloadGozaSetupPatrolSheetPdfAction $gozaSetupPatrolSheetPdfAction,
-        protected DownloadGozaExtraBagSalesSheetPdfAction $gozaExtraBagSalesSheetPdfAction,
-        protected DownloadSiteMapPdfAction $siteMapPdfAction,
-        protected DownloadVisitorMapPdfAction $visitorMapPdfAction,
+        protected Container $container,
+        protected TimetableRepositoryInterface $timetableRepository,
+        protected SiteMapRepositoryInterface $siteMapRepository,
+        protected VisitorMapRepositoryInterface $visitorMapRepository,
     ) {}
 
     /**
-     * 指定帳票のPDFバイナリを既存Action/Serviceへ委譲して生成する
+     * 指定帳票のPDFバイナリを必要な Action のみ遅延解決して生成する
      *
      * @param  array<string, mixed>  $options
      */
@@ -85,31 +72,31 @@ class PdfReportGeneratorService
             case PdfReportKey::Schedules:
                 $year = (int) $edition->year;
                 $recordedOptions = ['year' => $year, 'tab' => 'all'];
-                $response = $this->schedulesPdfAction->execute(tab: 'all', year: $year);
+                $response = $this->resolve(DownloadSchedulesPdfAction::class)->execute(tab: 'all', year: $year);
                 [$binary, $filename] = $this->extractFromResponse($response, "schedules_{$year}.pdf");
                 break;
 
             case PdfReportKey::OrganizationChart:
-                $response = $this->organizationPdfAction->execute();
+                $response = $this->resolve(DownloadOrganizationPdfAction::class)->execute();
                 [$binary, $filename] = $this->extractFromResponse($response, 'organization_chart.pdf');
                 break;
 
             case PdfReportKey::OrganizationStaffList:
-                $response = $this->organizationStaffListPdfAction->execute();
+                $response = $this->resolve(DownloadOrganizationStaffListPdfAction::class)->execute();
                 [$binary, $filename] = $this->extractFromResponse($response, 'organization_staff_list.pdf');
                 break;
 
             case PdfReportKey::StaffList:
                 $editionId = $staffScope === 'edition' ? $edition->id : null;
                 $recordedOptions = ['staff_scope' => $staffScope];
-                $response = $this->staffListPdfAction->execute(festivalEditionId: $editionId);
+                $response = $this->resolve(DownloadStaffListPdfAction::class)->execute(festivalEditionId: $editionId);
                 [$binary, $filename] = $this->extractFromResponse($response, "staff_list_{$edition->year}.pdf");
                 break;
 
             case PdfReportKey::StaffCards:
                 $editionId = $staffScope === 'edition' ? $edition->id : null;
                 $recordedOptions = ['staff_scope' => $staffScope];
-                $response = $this->staffCardsPdfAction->executeForCriteria(null, $editionId);
+                $response = $this->resolve(DownloadStaffCardsPdfAction::class)->executeForCriteria(null, $editionId);
                 [$binary, $filename] = $this->extractFromResponse($response, "staff_cards_{$edition->year}.pdf");
                 break;
 
@@ -117,12 +104,12 @@ class PdfReportGeneratorService
                 $timetable = $this->resolveEditionTimetable($edition, $targetId);
                 $targetLabel = $timetable->name;
                 $recordedOptions = ['time_slot_mode' => $timeSlotMode];
-                $response = $this->timetableMatrixPdfAction->execute($timetable, timeSlotMode: $timeSlotMode);
+                $response = $this->resolve(DownloadTimetableMatrixPdfAction::class)->execute($timetable, timeSlotMode: $timeSlotMode);
                 [$binary, $filename] = $this->extractFromResponse($response, "timetable_matrix_{$timetable->id}.pdf");
                 break;
 
             case PdfReportKey::Sections:
-                $response = $this->sectionsPdfAction->execute($edition);
+                $response = $this->resolve(DownloadSectionsPdfAction::class)->execute($edition);
                 [$binary, $filename] = $this->extractFromResponse($response, "sections_{$edition->year}.pdf");
                 break;
 
@@ -130,7 +117,7 @@ class PdfReportGeneratorService
                 if ($targetDate !== null) {
                     $recordedOptions = ['target_date' => $targetDate->toDateString()];
                 }
-                $response = $this->timetableAssignmentsPdfAction->execute($edition, $targetDate);
+                $response = $this->resolve(DownloadTimetableAssignmentsPdfAction::class)->execute($edition, $targetDate);
                 [$binary, $filename] = $this->extractFromResponse($response, "timetable_assignments_{$edition->year}.pdf");
                 break;
 
@@ -138,59 +125,59 @@ class PdfReportGeneratorService
                 if ($targetDate !== null) {
                     $recordedOptions = ['target_date' => $targetDate->toDateString()];
                 }
-                $response = $this->sectionRollCallPdfAction->executeForEdition($edition, $targetDate);
+                $response = $this->resolve(DownloadSectionRollCallPdfAction::class)->executeForEdition($edition, $targetDate);
                 [$binary, $filename] = $this->extractFromResponse($response, "roll_call_{$edition->year}.pdf");
                 break;
 
             case PdfReportKey::EquipmentRequirements:
-                $response = $this->equipmentRequirementsPdfAction->execute($edition);
+                $response = $this->resolve(DownloadEquipmentRequirementsPdfAction::class)->execute($edition);
                 [$binary, $filename] = $this->extractFromResponse($response, "equipment_requirements_{$edition->year}.pdf");
                 break;
 
             case PdfReportKey::RentalOrder:
-                $response = $this->rentalOrderPdfAction->execute($edition);
+                $response = $this->resolve(DownloadRentalOrderPdfAction::class)->execute($edition);
                 [$binary, $filename] = $this->extractFromResponse($response, "rental_order_{$edition->year}.pdf");
                 break;
 
             case PdfReportKey::GozaApplications:
                 $filter = new GozaApplicationFilterDTO(festivalEditionId: $edition->id);
-                $response = $this->gozaApplicationsPdfAction->execute($filter, $effectiveSensitive);
+                $response = $this->resolve(DownloadGozaApplicationsPdfAction::class)->execute($filter, $effectiveSensitive);
                 [$binary, $filename] = $this->extractFromResponse($response, "goza_applications_{$edition->year}.pdf");
                 break;
 
             case PdfReportKey::GozaRoster:
                 $filter = new GozaRosterFilterDTO(festivalEditionId: $edition->id);
-                $response = $this->gozaRosterPdfAction->execute($filter, $effectiveSensitive);
+                $response = $this->resolve(DownloadGozaRosterPdfAction::class)->execute($filter, $effectiveSensitive);
                 [$binary, $filename] = $this->extractFromResponse($response, "goza_roster_{$edition->year}.pdf");
                 break;
 
             case PdfReportKey::GozaPermits:
-                $response = $this->gozaPermitsPdfAction->execute($edition);
+                $response = $this->resolve(DownloadGozaPermitsPdfAction::class)->execute($edition);
                 [$binary, $filename] = $this->extractFromResponse($response, "goza_permits_{$edition->year}.pdf");
                 break;
 
             case PdfReportKey::GozaHealthCenter:
-                $response = $this->gozaHealthCenterPdfAction->execute($edition, $effectiveSensitive);
+                $response = $this->resolve(DownloadGozaHealthCenterPdfAction::class)->execute($edition, $effectiveSensitive);
                 [$binary, $filename] = $this->extractFromResponse($response, "goza_health_center_{$edition->year}.pdf");
                 break;
 
             case PdfReportKey::GozaReceptionLedger:
-                $response = $this->gozaReceptionLedgerPdfAction->execute($edition, $effectiveSensitive);
+                $response = $this->resolve(DownloadGozaReceptionLedgerPdfAction::class)->execute($edition, $effectiveSensitive);
                 [$binary, $filename] = $this->extractFromResponse($response, "goza_reception_ledger_{$edition->year}.pdf");
                 break;
 
             case PdfReportKey::GozaEquipmentHandover:
-                $response = $this->gozaEquipmentHandoverSheetPdfAction->execute($edition, $effectiveSensitive);
+                $response = $this->resolve(DownloadGozaEquipmentHandoverSheetPdfAction::class)->execute($edition, $effectiveSensitive);
                 [$binary, $filename] = $this->extractFromResponse($response, "goza_equipment_handover_{$edition->year}.pdf");
                 break;
 
             case PdfReportKey::GozaSetupPatrol:
-                $response = $this->gozaSetupPatrolSheetPdfAction->execute($edition);
+                $response = $this->resolve(DownloadGozaSetupPatrolSheetPdfAction::class)->execute($edition);
                 [$binary, $filename] = $this->extractFromResponse($response, "goza_setup_patrol_{$edition->year}.pdf");
                 break;
 
             case PdfReportKey::GozaExtraBagSales:
-                $response = $this->gozaExtraBagSalesSheetPdfAction->execute($edition);
+                $response = $this->resolve(DownloadGozaExtraBagSalesSheetPdfAction::class)->execute($edition);
                 [$binary, $filename] = $this->extractFromResponse($response, "goza_extra_bag_sales_{$edition->year}.pdf");
                 break;
 
@@ -202,14 +189,14 @@ class PdfReportGeneratorService
                     'show_booths' => false,
                     'show_eq_badges' => true,
                 ];
-                $response = $this->siteMapPdfAction->execute($siteMap, $mapOptions);
+                $response = $this->resolve(DownloadSiteMapPdfAction::class)->execute($siteMap, $mapOptions);
                 [$binary, $filename] = $this->extractFromResponse($response, "site_map_{$siteMap->id}.pdf");
                 break;
 
             case PdfReportKey::VisitorMap:
                 $visitorMap = $this->resolveEditionVisitorMap($edition, $targetId);
                 $targetLabel = $visitorMap->title;
-                $result = $this->visitorMapPdfAction->execute($visitorMap);
+                $result = $this->resolve(DownloadVisitorMapPdfAction::class)->execute($visitorMap);
                 $binary = $result['binary'];
                 $filename = $result['filename'];
                 break;
@@ -229,17 +216,26 @@ class PdfReportGeneratorService
         );
     }
 
+    /**
+     * @template T of object
+     *
+     * @param  class-string<T>  $actionClass
+     * @return T
+     */
+    private function resolve(string $actionClass): object
+    {
+        return $this->container->make($actionClass);
+    }
+
     private function resolveEditionTimetable(FestivalEdition $edition, ?int $targetId): Timetable
     {
         if ($targetId === null || $targetId <= 0) {
             throw new InvalidArgumentException('進行表マトリクスは対象運行日の指定が必須です。');
         }
 
-        $timetable = Timetable::where('id', $targetId)
-            ->where('festival_edition_id', $edition->id)
-            ->first();
+        $timetable = $this->timetableRepository->findById($targetId);
 
-        if ($timetable === null) {
+        if ($timetable === null || (int) $timetable->festival_edition_id !== (int) $edition->id) {
             throw new InvalidArgumentException('指定された運行日はこの開催回次に属していません。');
         }
 
@@ -252,11 +248,9 @@ class PdfReportGeneratorService
             throw new InvalidArgumentException('白地図図面PDFは対象図面の指定が必須です。');
         }
 
-        $siteMap = SiteMap::where('id', $targetId)
-            ->where('festival_edition_id', $edition->id)
-            ->first();
+        $siteMap = $this->siteMapRepository->findWithRelations($targetId);
 
-        if ($siteMap === null) {
+        if ($siteMap === null || (int) $siteMap->festival_edition_id !== (int) $edition->id) {
             throw new InvalidArgumentException('指定された白地図はこの開催回次に属していません。');
         }
 
@@ -269,11 +263,9 @@ class PdfReportGeneratorService
             throw new InvalidArgumentException('来場者向けマップPDFは対象マップの指定が必須です。');
         }
 
-        $visitorMap = VisitorMap::where('id', $targetId)
-            ->where('festival_edition_id', $edition->id)
-            ->first();
+        $visitorMap = $this->visitorMapRepository->findById($targetId);
 
-        if ($visitorMap === null) {
+        if ($visitorMap === null || (int) $visitorMap->festival_edition_id !== (int) $edition->id) {
             throw new InvalidArgumentException('指定された来場者マップはこの開催回次に属していません。');
         }
 

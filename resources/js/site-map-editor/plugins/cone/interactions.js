@@ -2,6 +2,7 @@ import { BARRICADE_SPECS, STREET_RAILS_X } from './constants.js';
 import { selectionKey, showToast } from './context.js';
 import { fitToScreen, getSvgCoords, updateTransform, zoomAround } from '../../../shared/svg-map-viewport.js';
 import {
+    bindZoomButtons,
     finishCanvasPan,
     isInteractiveControlTarget,
     moveCanvasPan,
@@ -12,7 +13,7 @@ import {
 /**
  * キャンバス操作・スナップ・連結プレビュー・D&D・ショートカット管理
  */
-export function createConeMapInteractions(ctx, deps) {
+export function createSiteMapConeInteractions(ctx, deps) {
     const { scaleRatio } = ctx.config;
 
     function computeSnapPoint(rawX, rawY, excludeIds = new Set()) {
@@ -963,23 +964,7 @@ export function createConeMapInteractions(ctx, deps) {
                 : 'px-2.5 py-1 bg-white text-slate-600 border border-slate-300 rounded-lg font-bold shadow-2xs transition cursor-pointer';
         });
 
-        // ズーム
-        ctx.dom.btnZoomIn?.addEventListener('click', () => {
-            const r = canvasContainer.getBoundingClientRect();
-            zoomAround(ctx, 1.25, r.left + r.width / 2, r.top + r.height / 2);
-        });
-        ctx.dom.btnZoomOut?.addEventListener('click', () => {
-            const r = canvasContainer.getBoundingClientRect();
-            zoomAround(ctx, 0.8, r.left + r.width / 2, r.top + r.height / 2);
-        });
-        ctx.dom.btnZoom100?.addEventListener('click', () => {
-            const r = canvasContainer.getBoundingClientRect();
-            state.scale = 1.0;
-            state.x = (r.width - state.svgWidth) / 2;
-            state.y = (r.height - state.svgHeight) / 2;
-            updateTransform(ctx);
-        });
-        ctx.dom.btnZoomFit?.addEventListener('click', () => fitToScreen(ctx));
+        bindZoomButtons(ctx);
 
         // 左ペインタブ＆パレット設定
         ctx.dom.tabBtnPalette?.addEventListener('click', () => {

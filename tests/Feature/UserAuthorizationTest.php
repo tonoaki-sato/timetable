@@ -151,4 +151,29 @@ class UserAuthorizationTest extends TestCase
             ->assertRedirect(route('users.index'));
         $this->assertDatabaseMissing('users', ['id' => $created->id]);
     }
+
+    public function test_admin_can_create_and_update_viewer_role(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+
+        $this->actingAs($admin)->post(route('users.store'), [
+            'name' => '閲覧ユーザー',
+            'email' => 'viewer-new@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'role' => 'viewer',
+            'is_active' => '1',
+        ])->assertRedirect(route('users.index'));
+
+        $viewer = User::where('email', 'viewer-new@example.com')->firstOrFail();
+        $this->assertSame('viewer', $viewer->role);
+
+        $this->actingAs($admin)->put(route('users.update', $viewer), [
+            'name' => '閲覧ユーザー更新',
+            'email' => 'viewer-new@example.com',
+            'role' => 'viewer',
+            'is_active' => '1',
+        ])->assertRedirect(route('users.index'));
+        $this->assertSame('viewer', $viewer->fresh()->role);
+    }
 }

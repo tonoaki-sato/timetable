@@ -10,15 +10,15 @@ use App\Enums\ParticipationDay;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
 use App\Models\BoothFacilityMasterEquipment;
-use App\Models\ConeMapBar;
-use App\Models\ConeMapBarricade;
-use App\Models\ConeMapCone;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Models\FestivalEditionEquipment;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
+use App\Models\SiteMapBarricade;
 use App\Models\SiteMapCallout;
+use App\Models\SiteMapCone;
+use App\Models\SiteMapConeBar;
 use App\Models\Timetable;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -82,7 +82,7 @@ class SiteMapConeEditorAndSyncTest extends TestCase
             'title' => 'カラーコーン配置図 CSP検証',
         ]);
 
-        $c1 = ConeMapCone::create([
+        $c1 = SiteMapCone::create([
             'site_map_id' => $siteMap->id,
             'equipment_id' => $this->coneEq->id,
             'weight_equipment_id' => $this->weightEq->id,
@@ -90,7 +90,7 @@ class SiteMapConeEditorAndSyncTest extends TestCase
             'pos_y' => 200.0,
             'color' => ConeColor::Red->value,
         ]);
-        $c2 = ConeMapCone::create([
+        $c2 = SiteMapCone::create([
             'site_map_id' => $siteMap->id,
             'equipment_id' => $this->coneEq->id,
             'weight_equipment_id' => $this->weightEq->id,
@@ -98,14 +98,14 @@ class SiteMapConeEditorAndSyncTest extends TestCase
             'pos_y' => 200.0,
             'color' => ConeColor::Red->value,
         ]);
-        ConeMapBar::create([
+        SiteMapConeBar::create([
             'site_map_id' => $siteMap->id,
             'equipment_id' => $this->barEq->id,
             'start_cone_id' => $c1->id,
             'end_cone_id' => $c2->id,
             'bar_style' => ConeBarStyle::YellowBlack->value,
         ]);
-        ConeMapBarricade::create([
+        SiteMapBarricade::create([
             'site_map_id' => $siteMap->id,
             'equipment_id' => $this->barricadeAEq->id,
             'barricade_type' => BarricadeType::TypeA->value,
@@ -146,7 +146,7 @@ class SiteMapConeEditorAndSyncTest extends TestCase
             ->assertSee('id="editor-mode-banner"', false)
             ->assertDontSee('id="btn-cone-mode-pan"', false)
             ->assertDontSee('右クリック', false)
-            ->assertSee('id="btn-clear-cone-map"', false)
+            ->assertSee('id="btn-clear-site-map-cones"', false)
             ->assertSee('年次必要数一覧を確認');
 
         $html = (string) $res->getContent();

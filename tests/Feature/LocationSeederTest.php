@@ -22,10 +22,10 @@ class LocationSeederTest extends TestCase
 
         $this->seed([LocationTypeSeeder::class, LocationSeeder::class]);
 
-        $this->assertDatabaseHas('location_types', ['name' => 'parking']);
-        $this->assertDatabaseHas('location_types', ['name' => 'storage']);
-        $this->assertDatabaseHas('location_types', ['name' => 'community_space']);
-        $this->assertDatabaseHas('location_types', ['name' => 'open_space']);
+        $this->assertDatabaseHas('location_types', ['code' => 'parking']);
+        $this->assertDatabaseHas('location_types', ['code' => 'storage']);
+        $this->assertDatabaseHas('location_types', ['code' => 'community_space']);
+        $this->assertDatabaseHas('location_types', ['code' => 'open_space']);
 
         $this->assertDatabaseHas('locations', ['name' => '番所地下倉庫', 'is_all_day' => 0]);
         $this->assertDatabaseHas('locations', ['name' => '番所倉庫', 'is_all_day' => 0]);

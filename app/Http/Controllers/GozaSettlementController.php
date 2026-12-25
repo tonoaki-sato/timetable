@@ -2,42 +2,31 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\Goza\GozaEvaluationGrade;
+use App\Actions\Goza\ExportGozaSettlementCsvAction;
+use App\Enums\Vendor\VendorEvaluationGrade;
 use App\Http\Requests\Goza\BulkSaveGozaEvaluationsRequest;
-use App\Models\FestivalEdition;
+use App\Models\GozaApplication;
 use App\Models\Vendor;
 use App\Services\GozaSettlementService;
 use App\Services\WorkspaceContextService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class GozaSettlementController extends Controller
 {
     public function __construct(
         protected GozaSettlementService $settlementService,
         protected WorkspaceContextService $workspaceContextService,
+        protected ExportGozaSettlementCsvAction $settlementCsvAction,
     ) {}
 
-    /**
-     * 事後収支集計・日別出欠・年度評価確定画面
-     */
     public function index(Request $request): View
     {
         $this->authorize('viewAny', Vendor::class);
 
-        $editions = FestivalEdition::orderedDesc()->get();
-        $requestedId = $request->integer('festival_edition_id');
-        if ($requestedId > 0) {
-            $selectedEdition = $editions->firstWhere('id', $requestedId) ?? $editions->first();
-        } else {
-            $contextEdition = $this->workspaceContextService->getSelectedEdition($request);
-            $selectedEdition = ($contextEdition ? $editions->firstWhere('id', $contextEdition->id) : null)
-                ?? $editions->firstWhere('status', 'open')
-                ?? $editions->firstWhere('status', 'active')
-                ?? $editions->first();
-        }
-
+        $selectedEdition = $this->workspaceContextService->resolveEditionForRequest($request);
         $data = $this->settlementService->getSettlementData($selectedEdition);
 
         return view('goza.settlement.index', [
@@ -46,17 +35,23 @@ class GozaSettlementController extends Controller
             'unassignedItemSales' => $data['unassigned_item_sales'],
             'summary' => $data['summary'],
             'dayStats' => $data['day_stats'],
-            'evaluationGrades' => GozaEvaluationGrade::cases(),
+            'evaluationGrades' => VendorEvaluationGrade::cases(),
         ]);
     }
 
-    /**
-     * 事後振り返り評価を vendor_evaluations へ一括確定保存
-     */
+    public function exportCsv(Request $request): StreamedResponse
+    {
+        $this->authorize('viewAny', GozaApplication::class);
+
+        return $this->settlementCsvAction->execute(
+            $this->workspaceContextService->resolveEditionForRequestOrFail($request)
+        );
+    }
+
     public function bulkSaveEvaluations(BulkSaveGozaEvaluationsRequest $request): RedirectResponse
     {
         $validated = $request->validated();
-        $edition = FestivalEdition::findOrFail((int) $validated['festival_edition_id']);
+        $edition = $this->workspaceContextService->resolveEditionForRequestOrFail($request, (int) $validated['festival_edition_id']);
 
         $count = $this->settlementService->bulkSaveEvaluations($edition, $validated['evaluations']);
 

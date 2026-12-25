@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\DTOs\NextTasksContext;
+use App\DTOs\NextTasksContextDTO;
 use App\Models\EditionSection;
 use App\Models\Task;
 use App\Models\Timetable;
@@ -14,15 +14,13 @@ class NextTasksService
     public const int DEFAULT_LIMIT = 6;
 
     public function __construct(
-        protected ?TaskRepositoryInterface $taskRepository = null,
-    ) {
-        $this->taskRepository ??= app(TaskRepositoryInterface::class);
-    }
+        protected TaskRepositoryInterface $taskRepository,
+    ) {}
 
     /**
      * 現在（または指定日時）における次に控えるタスク状況を日時ベースで一括取得
      */
-    public function getCurrentContext(?Carbon $now = null, int $limit = self::DEFAULT_LIMIT): NextTasksContext
+    public function getCurrentContext(?Carbon $now = null, int $limit = self::DEFAULT_LIMIT): NextTasksContextDTO
     {
         $now = $now ?? Carbon::now('Asia/Tokyo');
         $todayStr = $now->toDateString();
@@ -36,7 +34,7 @@ class NextTasksService
         $upcoming = $this->taskRepository->getUpcomingAfter($now, $endOfDay, 0);
 
         if ($timetable === null && $upcoming->isEmpty()) {
-            return new NextTasksContext(
+            return new NextTasksContextDTO(
                 isMainEventDay: false,
                 activeTimetable: null,
                 tasks: collect(),
@@ -101,7 +99,7 @@ class NextTasksService
             $remainingTimeLabel = $this->formatRemainingTime($now, $firstTask->start_at);
         }
 
-        return new NextTasksContext(
+        return new NextTasksContextDTO(
             isMainEventDay: $timetable !== null,
             activeTimetable: $timetable,
             tasks: $tasks,

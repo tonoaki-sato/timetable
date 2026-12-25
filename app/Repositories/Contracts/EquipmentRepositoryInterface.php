@@ -48,6 +48,11 @@ interface EquipmentRepositoryInterface
     public function searchQuick(string $keyword, int $limit = 5): Collection;
 
     /**
+     * IDで資機材を取得（最新レンタル単価付き）
+     */
+    public function findByIdWithLatestRentalPrice(int $id): ?Equipment;
+
+    /**
      * 新規資機材を作成
      *
      * @param  array<string, mixed>  $attributes

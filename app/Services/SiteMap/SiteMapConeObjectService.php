@@ -6,14 +6,14 @@ use App\Enums\BarricadeType;
 use App\Enums\ConeBarStyle;
 use App\Enums\ConeColor;
 use App\Enums\SiteMapType;
-use App\Models\ConeMapBar;
-use App\Models\ConeMapBarricade;
-use App\Models\ConeMapCone;
 use App\Models\SiteMap;
+use App\Models\SiteMapBarricade;
 use App\Models\SiteMapCallout;
-use App\Repositories\Contracts\ConeMapRepositoryInterface;
+use App\Models\SiteMapCone;
+use App\Models\SiteMapConeBar;
 use App\Repositories\Contracts\SiteMapCalloutRepositoryInterface;
-use App\Services\SiteMap\Handlers\ConeMapHandler;
+use App\Repositories\Contracts\SiteMapConeRepositoryInterface;
+use App\Services\SiteMap\Handlers\SiteMapConeHandler;
 use DomainException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -22,11 +22,11 @@ use Illuminate\Support\Str;
 class SiteMapConeObjectService
 {
     public function __construct(
-        protected ConeMapRepositoryInterface $repository,
+        protected SiteMapConeRepositoryInterface $repository,
         protected SiteMapCalloutRepositoryInterface $calloutRepository,
-        protected ConeMapHandler $handler,
-        protected ConeMapEquipmentPaletteResolver $paletteResolver,
-        protected ConeMapEquipmentSyncService $equipmentSyncService,
+        protected SiteMapConeHandler $handler,
+        protected SiteMapConeEquipmentPaletteResolver $paletteResolver,
+        protected SiteMapConeEquipmentSyncService $equipmentSyncService,
     ) {}
 
     /**
@@ -68,11 +68,11 @@ class SiteMapConeObjectService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function createCone(SiteMap $siteMap, array $data, ?int $userId = null): ConeMapCone
+    public function createCone(SiteMap $siteMap, array $data, ?int $userId = null): SiteMapCone
     {
         $this->assertConeMap($siteMap);
 
-        return DB::transaction(function () use ($siteMap, $data, $userId): ConeMapCone {
+        return DB::transaction(function () use ($siteMap, $data, $userId): SiteMapCone {
             $equipmentId = $this->paletteResolver->resolveConeEquipmentId(
                 isset($data['equipment_id']) ? (int) $data['equipment_id'] : null
             );
@@ -80,7 +80,7 @@ class SiteMapConeObjectService
                 isset($data['weight_equipment_id']) ? (int) $data['weight_equipment_id'] : null
             );
 
-            $cone = new ConeMapCone([
+            $cone = new SiteMapCone([
                 'site_map_id' => $siteMap->id,
                 'equipment_id' => $equipmentId,
                 'weight_equipment_id' => $weightEquipmentId,
@@ -102,14 +102,14 @@ class SiteMapConeObjectService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function updateCone(SiteMap $siteMap, ConeMapCone $cone, array $data, ?int $userId = null): ConeMapCone
+    public function updateCone(SiteMap $siteMap, SiteMapCone $cone, array $data, ?int $userId = null): SiteMapCone
     {
         $this->assertConeMap($siteMap);
         if ((int) $cone->site_map_id !== (int) $siteMap->id) {
             throw new DomainException('指定されたカラーコーンはこの図面に属していません。');
         }
 
-        return DB::transaction(function () use ($siteMap, $cone, $data, $userId): ConeMapCone {
+        return DB::transaction(function () use ($siteMap, $cone, $data, $userId): SiteMapCone {
             $saved = $this->applyConeUpdate($cone, $data);
             $this->syncAfterMutation($siteMap, $userId);
 
@@ -119,7 +119,7 @@ class SiteMapConeObjectService
 
     /**
      * @param  array<int, array<string, mixed>>  $items
-     * @return Collection<int, ConeMapCone>
+     * @return Collection<int, SiteMapCone>
      */
     public function bulkUpdateCones(SiteMap $siteMap, array $items, ?int $userId = null): Collection
     {
@@ -131,7 +131,7 @@ class SiteMapConeObjectService
 
             foreach ($items as $itemData) {
                 $id = (int) ($itemData['id'] ?? 0);
-                /** @var ConeMapCone|null $cone */
+                /** @var SiteMapCone|null $cone */
                 $cone = $existingMap->get($id);
                 if (! $cone) {
                     continue;
@@ -148,7 +148,7 @@ class SiteMapConeObjectService
     /**
      * @return array{deleted_bar_ids: array<int, int>}
      */
-    public function deleteCone(SiteMap $siteMap, ConeMapCone $cone, ?int $userId = null): array
+    public function deleteCone(SiteMap $siteMap, SiteMapCone $cone, ?int $userId = null): array
     {
         $this->assertConeMap($siteMap);
         if ((int) $cone->site_map_id !== (int) $siteMap->id) {
@@ -176,7 +176,7 @@ class SiteMapConeObjectService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function createBar(SiteMap $siteMap, array $data, ?int $userId = null): ConeMapBar
+    public function createBar(SiteMap $siteMap, array $data, ?int $userId = null): SiteMapConeBar
     {
         $this->assertConeMap($siteMap);
 
@@ -207,12 +207,12 @@ class SiteMapConeObjectService
             throw new DomainException('ループ連結はできません（連結バー本数はカラーコーン個数−1本までとなります）。');
         }
 
-        return DB::transaction(function () use ($siteMap, $data, $startId, $endId, $startCone, $endCone, $userId): ConeMapBar {
+        return DB::transaction(function () use ($siteMap, $data, $startId, $endId, $startCone, $endCone, $userId): SiteMapConeBar {
             $equipmentId = $this->paletteResolver->resolveBarEquipmentId(
                 isset($data['equipment_id']) ? (int) $data['equipment_id'] : null
             );
 
-            $bar = new ConeMapBar([
+            $bar = new SiteMapConeBar([
                 'site_map_id' => $siteMap->id,
                 'equipment_id' => $equipmentId,
                 'start_cone_id' => $startId,
@@ -232,14 +232,14 @@ class SiteMapConeObjectService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function updateBar(SiteMap $siteMap, ConeMapBar $bar, array $data, ?int $userId = null): ConeMapBar
+    public function updateBar(SiteMap $siteMap, SiteMapConeBar $bar, array $data, ?int $userId = null): SiteMapConeBar
     {
         $this->assertConeMap($siteMap);
         if ((int) $bar->site_map_id !== (int) $siteMap->id) {
             throw new DomainException('指定されたコーンバーはこの図面に属していません。');
         }
 
-        return DB::transaction(function () use ($siteMap, $bar, $data, $userId): ConeMapBar {
+        return DB::transaction(function () use ($siteMap, $bar, $data, $userId): SiteMapConeBar {
             if (isset($data['bar_style'])) {
                 $bar->bar_style = (string) $data['bar_style'];
             }
@@ -254,7 +254,7 @@ class SiteMapConeObjectService
         });
     }
 
-    public function deleteBar(SiteMap $siteMap, ConeMapBar $bar, ?int $userId = null): void
+    public function deleteBar(SiteMap $siteMap, SiteMapConeBar $bar, ?int $userId = null): void
     {
         $this->assertConeMap($siteMap);
         if ((int) $bar->site_map_id !== (int) $siteMap->id) {
@@ -272,7 +272,7 @@ class SiteMapConeObjectService
      * 始点〜終点間に複数カラーコーン＋連結コーンバーを一括生成（2mピッチ）
      *
      * @param  array<string, mixed>  $data
-     * @return array{cones: array<int, ConeMapCone>, bars: array<int, ConeMapBar>}
+     * @return array{cones: array<int, SiteMapCone>, bars: array<int, SiteMapConeBar>}
      */
     public function createConeLine(SiteMap $siteMap, array $data, ?int $userId = null): array
     {
@@ -380,7 +380,7 @@ class SiteMapConeObjectService
                     continue;
                 }
 
-                $cone = new ConeMapCone([
+                $cone = new SiteMapCone([
                     'site_map_id' => $siteMap->id,
                     'equipment_id' => $coneEquipmentId,
                     'weight_equipment_id' => $weightEquipmentId,
@@ -398,7 +398,7 @@ class SiteMapConeObjectService
             $createdBars = [];
             $chainCount = count($chainCones);
             for ($i = 0; $i < $chainCount - 1; $i++) {
-                $bar = new ConeMapBar([
+                $bar = new SiteMapConeBar([
                     'site_map_id' => $siteMap->id,
                     'equipment_id' => $barEquipmentId,
                     'start_cone_id' => $chainCones[$i]->id,
@@ -421,11 +421,11 @@ class SiteMapConeObjectService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function createBarricade(SiteMap $siteMap, array $data, ?int $userId = null): ConeMapBarricade
+    public function createBarricade(SiteMap $siteMap, array $data, ?int $userId = null): SiteMapBarricade
     {
         $this->assertConeMap($siteMap);
 
-        return DB::transaction(function () use ($siteMap, $data, $userId): ConeMapBarricade {
+        return DB::transaction(function () use ($siteMap, $data, $userId): SiteMapBarricade {
             $barricadeType = (string) ($data['barricade_type'] ?? BarricadeType::TypeA->value);
             $equipmentId = $this->paletteResolver->resolveBarricadeEquipmentId(
                 $barricadeType,
@@ -434,7 +434,7 @@ class SiteMapConeObjectService
             $rotation = (int) ($data['rotation'] ?? 0);
             $normalizedRot = (($rotation % 360) + 360) % 360;
 
-            $barricade = new ConeMapBarricade([
+            $barricade = new SiteMapBarricade([
                 'site_map_id' => $siteMap->id,
                 'equipment_id' => $equipmentId,
                 'barricade_type' => $barricadeType,
@@ -455,14 +455,14 @@ class SiteMapConeObjectService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function updateBarricade(SiteMap $siteMap, ConeMapBarricade $barricade, array $data, ?int $userId = null): ConeMapBarricade
+    public function updateBarricade(SiteMap $siteMap, SiteMapBarricade $barricade, array $data, ?int $userId = null): SiteMapBarricade
     {
         $this->assertConeMap($siteMap);
         if ((int) $barricade->site_map_id !== (int) $siteMap->id) {
             throw new DomainException('指定されたバリケードはこの図面に属していません。');
         }
 
-        return DB::transaction(function () use ($siteMap, $barricade, $data, $userId): ConeMapBarricade {
+        return DB::transaction(function () use ($siteMap, $barricade, $data, $userId): SiteMapBarricade {
             $saved = $this->applyBarricadeUpdate($barricade, $data);
             $this->syncAfterMutation($siteMap, $userId);
 
@@ -472,7 +472,7 @@ class SiteMapConeObjectService
 
     /**
      * @param  array<int, array<string, mixed>>  $items
-     * @return Collection<int, ConeMapBarricade>
+     * @return Collection<int, SiteMapBarricade>
      */
     public function bulkUpdateBarricades(SiteMap $siteMap, array $items, ?int $userId = null): Collection
     {
@@ -484,7 +484,7 @@ class SiteMapConeObjectService
 
             foreach ($items as $itemData) {
                 $id = (int) ($itemData['id'] ?? 0);
-                /** @var ConeMapBarricade|null $barricade */
+                /** @var SiteMapBarricade|null $barricade */
                 $barricade = $existingMap->get($id);
                 if (! $barricade) {
                     continue;
@@ -498,7 +498,7 @@ class SiteMapConeObjectService
         });
     }
 
-    public function deleteBarricade(SiteMap $siteMap, ConeMapBarricade $barricade, ?int $userId = null): void
+    public function deleteBarricade(SiteMap $siteMap, SiteMapBarricade $barricade, ?int $userId = null): void
     {
         $this->assertConeMap($siteMap);
         if ((int) $barricade->site_map_id !== (int) $siteMap->id) {
@@ -518,7 +518,7 @@ class SiteMapConeObjectService
 
         DB::transaction(function () use ($siteMap, $userId): void {
             $extraIds = array_values(array_unique(array_filter(array_merge(
-                $this->repository->getCones($siteMap)->flatMap(static fn (ConeMapCone $c): array => [$c->equipment_id, $c->weight_equipment_id])->all(),
+                $this->repository->getCones($siteMap)->flatMap(static fn (SiteMapCone $c): array => [$c->equipment_id, $c->weight_equipment_id])->all(),
                 $this->repository->getBars($siteMap)->pluck('equipment_id')->all(),
                 $this->repository->getBarricades($siteMap)->pluck('equipment_id')->all()
             ))));
@@ -531,7 +531,7 @@ class SiteMapConeObjectService
     /**
      * @param  array<string, mixed>  $data
      */
-    protected function applyConeUpdate(ConeMapCone $cone, array $data): ConeMapCone
+    protected function applyConeUpdate(SiteMapCone $cone, array $data): SiteMapCone
     {
         $posChanged = false;
 
@@ -573,19 +573,19 @@ class SiteMapConeObjectService
     /**
      * @param  array<string, mixed>  $data
      */
-    protected function applyBarricadeUpdate(ConeMapBarricade $barricade, array $data): ConeMapBarricade
+    protected function applyBarricadeUpdate(SiteMapBarricade $barricade, array $data): SiteMapBarricade
     {
         $posChanged = false;
 
         if (isset($data['barricade_type'])) {
             $barricade->barricade_type = (string) $data['barricade_type'];
             if (! isset($data['equipment_id'])) {
-                $barricade->equipment_id = $this->paletteResolver->resolveBarricadeEquipmentId($barricade->barricade_type);
+                $barricade->equipment_id = $this->paletteResolver->resolveBarricadeEquipmentId($barricade->barricade_type->value);
             }
         }
         if (isset($data['equipment_id']) && $data['equipment_id'] !== '') {
             $barricade->equipment_id = $this->paletteResolver->resolveBarricadeEquipmentId(
-                $barricade->barricade_type,
+                $barricade->barricade_type->value,
                 (int) $data['equipment_id']
             );
         }
@@ -618,37 +618,11 @@ class SiteMapConeObjectService
     }
 
     /**
-     * @param  Collection<int, ConeMapBar>  $bars
+     * @param  Collection<int, SiteMapConeBar>  $bars
      */
     protected function areConesConnected(Collection $bars, int $startId, int $targetId): bool
     {
-        $adj = [];
-        foreach ($bars as $bar) {
-            $adj[$bar->start_cone_id][] = $bar->end_cone_id;
-            $adj[$bar->end_cone_id][] = $bar->start_cone_id;
-        }
-
-        if (! isset($adj[$startId])) {
-            return false;
-        }
-
-        $visited = [$startId => true];
-        $queue = [$startId];
-
-        while ($queue !== []) {
-            $curr = array_shift($queue);
-            if ($curr === $targetId) {
-                return true;
-            }
-            foreach ($adj[$curr] ?? [] as $next) {
-                if (! isset($visited[$next])) {
-                    $visited[$next] = true;
-                    $queue[] = $next;
-                }
-            }
-        }
-
-        return false;
+        return (new ConeGraphValidator)->areConnected($bars, $startId, $targetId);
     }
 
     /**

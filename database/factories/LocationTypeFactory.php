@@ -19,10 +19,10 @@ class LocationTypeFactory extends Factory
      */
     public function definition(): array
     {
-        $name = fake()->unique()->slug(2);
+        $code = fake()->unique()->slug(2);
 
         return [
-            'name' => $name,
+            'code' => $code,
             'label' => fake()->word().'スペース',
             'description' => fake()->sentence(),
             'color' => fake()->randomElement(['indigo', 'emerald', 'amber', 'purple', 'sky', 'rose']),

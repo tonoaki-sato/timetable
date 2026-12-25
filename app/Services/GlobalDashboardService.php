@@ -21,12 +21,10 @@ class GlobalDashboardService
         protected StaffRepositoryInterface $staffRepository,
         protected EquipmentRepositoryInterface $equipmentRepository,
         protected LocationRepositoryInterface $locationRepository,
-        protected ?ReadinessChecklistService $readinessChecklistService = null,
-        protected ?OperationsDashboardService $operationsDashboardService = null,
-    ) {
-        $this->readinessChecklistService ??= app(ReadinessChecklistService::class);
-        $this->operationsDashboardService ??= app(OperationsDashboardService::class);
-    }
+        protected ReadinessChecklistService $readinessChecklistService,
+        protected OperationsDashboardService $operationsDashboardService,
+        protected WorkspaceContextService $workspaceContextService,
+    ) {}
 
     /**
      * 本部総合統括ダッシュボード表示用集約データを取得
@@ -34,7 +32,7 @@ class GlobalDashboardService
     public function getOverview(?Carbon $now = null, ?WorkspaceContextDTO $context = null): GlobalDashboardDTO
     {
         $now = $now ?? Carbon::now('Asia/Tokyo');
-        $context ??= app(WorkspaceContextService::class)->resolve(now: $now);
+        $context ??= $this->workspaceContextService->resolve(now: $now);
 
         // 1. 年間スケジュール進捗集計
         $statusSummary = $this->scheduleRepository->getStatusSummary();
@@ -139,7 +137,7 @@ class GlobalDashboardService
     public function getRealtimeMetrics(?Carbon $now = null, ?WorkspaceContextDTO $context = null): array
     {
         $now = $now ?? Carbon::now('Asia/Tokyo');
-        $context ??= app(WorkspaceContextService::class)->resolve(now: $now);
+        $context ??= $this->workspaceContextService->resolve(now: $now);
 
         $statusSummary = $this->scheduleRepository->getStatusSummary();
         $totalSchedules = $statusSummary['total'] ?? 0;

@@ -1,4 +1,4 @@
-import { showToast as showAppToast } from './utils/ui.js';
+import { showToast } from './utils/ui.js';
 import { initScheduleFormModal } from './schedules/form-modal.js';
 
 /**
@@ -121,14 +121,14 @@ function initCalendar(formModal) {
         const select = document.getElementById('quickAssignStaffSelect');
         const staffId = select?.value;
         if (!staffId) {
-            showAppToast('設定するスタッフを選択してください。', 'warning');
+            showToast('設定するスタッフを選択してください。', 'warning');
             return;
         }
 
         const url = currentDetailEvent.update_url;
         if (!url) return;
 
-        showToast('担当・主催者を更新中...', '⏳');
+        showToast('担当・主催者を更新中...', 'info');
 
         const payload = {
             _method: 'PUT',
@@ -154,7 +154,7 @@ function initCalendar(formModal) {
             body: JSON.stringify(payload),
         })
             .then(() => {
-                showToast('主催者を設定しました！', '✔');
+                showToast('主催者を設定しました！', 'success');
                 setTimeout(() => {
                     window.location.reload();
                 }, 600);
@@ -177,21 +177,7 @@ function initCalendar(formModal) {
                     btn.classList.replace('bg-emerald-800', 'bg-emerald-600');
                 }, 2000);
             }
-            showToast('招集文をクリップボードにコピーしました！', '📋');
+            showToast('招集文をクリップボードにコピーしました！', 'success');
         });
-    }
-
-    function showToast(message, icon = '✔') {
-        const toast = document.getElementById('toastNotification');
-        const msgEl = document.getElementById('toastMessage');
-        const iconEl = document.getElementById('toastIcon');
-        if (!toast) return;
-
-        if (msgEl) msgEl.textContent = message;
-        if (iconEl) iconEl.textContent = icon;
-        toast.classList.remove('hidden', 'translate-y-2');
-        setTimeout(() => {
-            toast.classList.add('hidden', 'translate-y-2');
-        }, 3000);
     }
 }

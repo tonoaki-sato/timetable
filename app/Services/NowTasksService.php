@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\DTOs\NowTasksContext;
+use App\DTOs\NowTasksContextDTO;
 use App\Models\EditionSection;
 use App\Models\Task;
 use App\Models\Timetable;
@@ -12,15 +12,13 @@ use Carbon\Carbon;
 class NowTasksService
 {
     public function __construct(
-        protected ?TaskRepositoryInterface $taskRepository = null,
-    ) {
-        $this->taskRepository ??= app(TaskRepositoryInterface::class);
-    }
+        protected TaskRepositoryInterface $taskRepository,
+    ) {}
 
     /**
      * 現在（または指定日時）の進行中タスク状況を日時ベースで一括取得
      */
-    public function getCurrentContext(?Carbon $now = null): NowTasksContext
+    public function getCurrentContext(?Carbon $now = null): NowTasksContextDTO
     {
         $now = $now ?? Carbon::now('Asia/Tokyo');
         $todayStr = $now->toDateString();
@@ -34,7 +32,7 @@ class NowTasksService
         $ongoingTasks = $this->taskRepository->getOngoingAt($now);
 
         if ($timetable === null && $ongoingTasks->isEmpty()) {
-            return new NowTasksContext(
+            return new NowTasksContextDTO(
                 isMainEventDay: false,
                 activeTimetable: null,
                 tasks: collect(),
@@ -85,7 +83,7 @@ class NowTasksService
             })
             ->values();
 
-        return new NowTasksContext(
+        return new NowTasksContextDTO(
             isMainEventDay: $timetable !== null,
             activeTimetable: $timetable,
             tasks: $nowTasks,

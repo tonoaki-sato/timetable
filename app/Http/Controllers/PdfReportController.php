@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\EditionPdfSnapshot;
-use App\Models\FestivalEdition;
 use App\Repositories\Contracts\FestivalEditionRepositoryInterface;
 use App\Services\PdfReportCatalogService;
 use App\Services\WorkspaceContextService;
@@ -26,18 +25,7 @@ class PdfReportController extends Controller
         $this->authorize('viewAny', EditionPdfSnapshot::class);
 
         $editions = $this->editionRepository->getAllWithCounts();
-        $selectedEdition = null;
-
-        if ($request->filled('festival_edition_id') && is_numeric($request->input('festival_edition_id'))) {
-            $found = $editions->firstWhere('id', (int) $request->input('festival_edition_id'));
-            if ($found instanceof FestivalEdition) {
-                $selectedEdition = $found;
-            }
-        }
-
-        if ($selectedEdition === null) {
-            $selectedEdition = $this->workspaceContextService->getSelectedEdition($request) ?? $editions->first();
-        }
+        $selectedEdition = $this->workspaceContextService->resolveEditionForRequest($request);
 
         abort_if($selectedEdition === null, 404, '開催回次が登録されていません。');
 

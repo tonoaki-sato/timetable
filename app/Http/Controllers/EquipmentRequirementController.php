@@ -183,11 +183,6 @@ class EquipmentRequirementController extends Controller
 
     protected function resolveEditionOrFail(int $editionId, ?Request $request = null): FestivalEdition
     {
-        if ($editionId > 0) {
-            return FestivalEdition::findOrFail($editionId);
-        }
-
-        return $this->workspaceContextService->getSelectedEdition($request)
-            ?? FestivalEdition::orderedDesc()->firstOrFail();
+        return $this->workspaceContextService->resolveEditionForRequestOrFail($request, $editionId > 0 ? $editionId : null);
     }
 }

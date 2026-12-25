@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Presenters\SiteBaseMapPresenter;
+use App\Support\SvgViewBox;
 use Database\Factories\SiteBaseMapFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -105,21 +106,6 @@ class SiteBaseMap extends Model
      */
     public function getViewboxDimensions(): array
     {
-        $parts = preg_split('/[\s,]+/', trim((string) $this->viewbox));
-        if (is_array($parts) && count($parts) === 4) {
-            $width = (float) $parts[2];
-            $height = (float) $parts[3];
-            if ($width > 0.0 && $height > 0.0) {
-                return [
-                    'width' => $width,
-                    'height' => $height,
-                ];
-            }
-        }
-
-        return [
-            'width' => 842.0,
-            'height' => 1191.0,
-        ];
+        return SvgViewBox::parse($this->viewbox, 842.0, 1191.0)->toDimensions();
     }
 }

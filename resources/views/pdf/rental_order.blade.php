@@ -193,7 +193,7 @@
                 <tr>
                     <td><strong>{{ $line->name }}</strong></td>
                     <td>{{ $line->equipment?->specification ?: '—' }}</td>
-                    <td class="text-right"><strong>{{ number_format($line->total_quantity) }} {{ $line->unit }}</strong></td>
+                    <td class="text-right"><strong>{{ number_format((int) $line->quantity) }} {{ $line->unit }}</strong></td>
                     <td class="text-right">¥{{ number_format($line->unit_price) }}</td>
                     <td class="text-right"><strong>¥{{ number_format($line->subtotal) }}</strong></td>
                     <td>{{ $line->notes ?: '' }}</td>

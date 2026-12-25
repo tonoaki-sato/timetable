@@ -145,7 +145,7 @@
                 <tr>
                     <th class="col-label">火気・安全設定</th>
                     <td class="col-value">
-                        {{ $app->fire_usage_type_enum->shortLabel() }}
+                        {{ ($app->hygieneProfile?->fire_usage_type_enum ?? \App\Enums\Goza\GozaFireUsageType::None)->shortLabel() }}
                     </td>
                 </tr>
             </table>

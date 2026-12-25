@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\LocationScheduleAvailabilityStatus;
 use App\Presenters\LocationSchedulePresenter;
 use Database\Factories\LocationScheduleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -19,16 +20,6 @@ class LocationSchedule extends Model
 {
     /** @use HasFactory<LocationScheduleFactory> */
     use HasFactory;
-
-    /**
-     * 拠点確保ステータス一覧（シンプルな2択）
-     *
-     * @var array<string, string>
-     */
-    public const array AVAILABILITY_STATUSES = [
-        'available' => '利用可（確保済）',
-        'unavailable' => '未確保（調整中）',
-    ];
 
     protected ?LocationSchedulePresenter $presenterInstance = null;
 
@@ -68,6 +59,6 @@ class LocationSchedule extends Model
      */
     public function isAvailable(): bool
     {
-        return $this->availability_status === 'available';
+        return $this->availability_status === LocationScheduleAvailabilityStatus::Available->value;
     }
 }

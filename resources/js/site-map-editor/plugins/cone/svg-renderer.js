@@ -1,23 +1,18 @@
-import { BARRICADE_SPECS, BAR_SPEC, BAR_STYLES, CAD_FONT_FAMILY, CONE_COLORS, CONE_SPEC } from './constants.js';
+import { BARRICADE_SPECS, BAR_SPEC, BAR_STYLES, CONE_COLORS, CONE_SPEC } from './constants.js';
 import { selectionKey } from './context.js';
 import { populateCalloutGroup as sharedPopulateCalloutGroup } from '../../shared/callout-renderer.js';
+import { CAD_FONT_FAMILY, createSvgEl, renderBoothReferenceLayer as renderSharedBoothReference } from '../../shared/svg-dom.js';
 import { getSvgCoords } from '../../../shared/svg-map-viewport.js';
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
-export function createSvgEl(tag, attrs = {}) {
-    const el = document.createElementNS(SVG_NS, tag);
-    Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, String(v)));
-    return el;
-}
+export { createSvgEl };
 
 export function ensureLayers(ctx) {
     const svg = ctx.dom.svgContainer.querySelector('svg');
     if (!svg) return null;
 
-    let root = svg.querySelector('#cone-map-placements-layer');
+    let root = svg.querySelector('#site-map-cones-layer');
     if (!root) {
-        root = createSvgEl('g', { id: 'cone-map-placements-layer' });
+        root = createSvgEl('g', { id: 'site-map-cones-layer' });
         svg.appendChild(root);
 
         [
@@ -43,48 +38,14 @@ export function ensureLayers(ctx) {
 }
 
 export function findNodeElement(ctx, kind, id) {
-    return ctx.dom.svgContainer?.querySelector(`g.cone-map-node[data-node-kind="${kind}"][data-node-id="${id}"]`) || null;
+    return ctx.dom.svgContainer?.querySelector(`g.site-map-cone-node[data-node-kind="${kind}"][data-node-id="${id}"]`) || null;
 }
 
 function renderBoothReferenceLayer(ctx, layer) {
-    layer.innerHTML = '';
-    if (!ctx.state.showBooths) return;
-
-    ctx.state.boothPlacements.forEach((p) => {
-        const x = parseFloat(p.pos_x) || 0;
-        const y = parseFloat(p.pos_y) || 0;
-        const w = parseFloat(p.width) || 13.86;
-        const h = parseFloat(p.height) || 13.86;
-        const rot = parseInt(p.rotation, 10) || 0;
-
-        const g = createSvgEl('g', { 'pointer-events': 'none', opacity: '0.45' });
-        if (rot !== 0) {
-            g.setAttribute('transform', `rotate(${rot} ${x + w / 2} ${y + h / 2})`);
-        }
-        g.appendChild(
-            createSvgEl('rect', {
-                x,
-                y,
-                width: w,
-                height: h,
-                fill: '#e2e8f0',
-                stroke: '#94a3b8',
-                'stroke-width': '0.4',
-            }),
-        );
-        if (p.display_text) {
-            const t = createSvgEl('text', {
-                x: x + w / 2,
-                y: y + h / 2 + 1.5,
-                'text-anchor': 'middle',
-                'font-family': CAD_FONT_FAMILY,
-                'font-size': '4px',
-                fill: '#64748b',
-            });
-            t.textContent = p.display_text;
-            g.appendChild(t);
-        }
-        layer.appendChild(g);
+    renderSharedBoothReference(layer, ctx.state.boothPlacements, {
+        visible: ctx.state.showBooths,
+        opacity: '0.45',
+        fontSize: '4px',
     });
 }
 
@@ -538,7 +499,7 @@ function renderConeCalloutGroup(ctx, g, callout) {
     sharedPopulateCalloutGroup(g, callout, isSelected, { showHandles, interactive: true });
 }
 
-export function createConeMapRenderer(ctx, hooks) {
+export function createSiteMapConeRenderer(ctx, hooks) {
     function renderNode(kind, item) {
         const layers = ensureLayers(ctx);
         if (!layers) return;
@@ -580,7 +541,7 @@ export function createConeMapRenderer(ctx, hooks) {
         };
 
         g = createSvgEl('g', {
-            class: 'cone-map-node cursor-pointer select-none',
+            class: 'site-map-cone-node cursor-pointer select-none',
             'data-node-kind': kind,
             'data-node-id': itemId,
         });

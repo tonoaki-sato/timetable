@@ -3,11 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Goza\DownloadGozaApplicationsPdfAction;
-use App\DTOs\GozaApplicationFilterDTO;
+use App\DTOs\Goza\GozaApplicationFilterDTO;
 use App\Http\Requests\Goza\BulkReviewGozaApplicationsRequest;
-use App\Http\Requests\ReviewGozaApplicationRequest;
-use App\Http\Requests\StoreGozaApplicationRequest;
-use App\Http\Requests\UpdateGozaApplicationRequest;
+use App\Http\Requests\Goza\ReviewGozaApplicationRequest;
+use App\Http\Requests\Goza\StoreGozaApplicationRequest;
+use App\Http\Requests\Goza\UpdateGozaApplicationRequest;
 use App\Models\GozaApplication;
 use App\Services\GozaApplicationService;
 use App\Services\WorkspaceContextService;

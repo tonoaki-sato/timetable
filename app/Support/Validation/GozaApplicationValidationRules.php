@@ -3,10 +3,10 @@
 namespace App\Support\Validation;
 
 use App\Enums\Goza\GozaBoothCategory;
-use App\Enums\Goza\GozaContactMethod;
 use App\Enums\Goza\GozaFireUsageType;
 use App\Enums\Goza\GozaFoodHygieneType;
 use App\Enums\Goza\GozaMemberType;
+use App\Enums\Vendor\VendorContactMethod;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
@@ -27,7 +27,7 @@ class GozaApplicationValidationRules
             'new_vendor_contact_person' => ['nullable', 'string', 'max:255'],
             'new_vendor_contact' => ['nullable', 'string', 'max:50'],
             'new_vendor_email' => ['nullable', 'email:filter', 'max:255'],
-            'new_vendor_contact_method' => ['nullable', Rule::enum(GozaContactMethod::class)],
+            'new_vendor_contact_method' => ['nullable', Rule::enum(VendorContactMethod::class)],
             'new_vendor_address' => ['nullable', 'string', 'max:500'],
             'member_type' => ['required', Rule::enum(GozaMemberType::class)],
             'proxy_name' => ['nullable', 'string', 'max:255'],
@@ -68,7 +68,7 @@ class GozaApplicationValidationRules
                 },
             ],
             'equipments' => ['nullable', 'array'],
-            'equipments.*.goza_rental_item_id' => ['required_with:equipments.*.requested_qty', 'integer', 'exists:goza_rental_items,id'],
+            'equipments.*.goza_item_id' => ['required_with:equipments.*.requested_qty', 'integer', 'exists:goza_items,id'],
             'equipments.*.requested_qty' => ['nullable', 'integer', 'min:0', 'max:100'],
         ];
 

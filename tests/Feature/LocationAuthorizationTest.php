@@ -50,7 +50,7 @@ class LocationAuthorizationTest extends TestCase
             'is_active' => true,
         ]);
         $type = LocationType::create([
-            'name' => 'parking_viewer_test',
+            'code' => 'parking_viewer_test',
             'label' => '駐車場',
             'color' => 'indigo',
             'display_order' => 1,
@@ -106,7 +106,7 @@ class LocationAuthorizationTest extends TestCase
         ]);
 
         $type = LocationType::create([
-            'name' => 'parking_test',
+            'code' => 'parking_test',
             'label' => '駐車場テスト',
             'color' => 'indigo',
             'display_order' => 1,

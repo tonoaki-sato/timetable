@@ -31,6 +31,11 @@ interface SectionRequestRepositoryInterface
     public function getForDateAndSectionIds(Carbon|string $date, array $sectionIds): Collection;
 
     /**
+     * IDで現場要請を取得
+     */
+    public function findById(int $id): ?SectionRequest;
+
+    /**
      * 新規要請を作成
      *
      * @param  array<string, mixed>  $attributes

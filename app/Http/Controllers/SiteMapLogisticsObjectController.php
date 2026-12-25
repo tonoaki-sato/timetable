@@ -13,7 +13,6 @@ use App\Models\SiteMapLogisticsPoint;
 use App\Models\SiteMapLogisticsRoute;
 use App\Services\SiteMap\Handlers\LogisticsRouteMapHandler;
 use App\Services\SiteMap\SiteMapLogisticsObjectService;
-use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -28,43 +27,31 @@ class SiteMapLogisticsObjectController extends Controller
     {
         $this->authorize('view', $siteMap);
 
-        try {
-            return response()->json([
-                'success' => true,
-                ...$this->logisticsService->getMapData($siteMap),
-            ]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json([
+            'success' => true,
+            ...$this->logisticsService->getMapData($siteMap),
+        ]);
     }
 
     public function clear(Request $request, SiteMap $siteMap): JsonResponse
     {
         $this->authorize('update', $siteMap);
 
-        try {
-            $this->logisticsService->clearAll($siteMap, $request->user()?->id);
+        $this->logisticsService->clearAll($siteMap, $request->user()?->id);
 
-            return response()->json(['success' => true]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json(['success' => true]);
     }
 
     public function storeRoute(StoreSiteMapLogisticsRouteRequest $request, SiteMap $siteMap): JsonResponse
     {
         $this->authorize('update', $siteMap);
 
-        try {
-            $route = $this->logisticsService->createRoute($siteMap, $request->validated(), $request->user()?->id);
+        $route = $this->logisticsService->createRoute($siteMap, $request->validated(), $request->user()?->id);
 
-            return response()->json([
-                'success' => true,
-                'route' => $this->handler->serializeRoute($route),
-            ], 201);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json([
+            'success' => true,
+            'route' => $this->handler->serializeRoute($route),
+        ], 201);
     }
 
     public function updateRoute(
@@ -74,49 +61,37 @@ class SiteMapLogisticsObjectController extends Controller
     ): JsonResponse {
         $this->authorize('update', $siteMap);
 
-        try {
-            $route = $this->logisticsService->updateRoute($siteMap, $logisticsRoute, $request->validated(), $request->user()?->id);
+        $route = $this->logisticsService->updateRoute($siteMap, $logisticsRoute, $request->validated(), $request->user()?->id);
 
-            return response()->json([
-                'success' => true,
-                'route' => $this->handler->serializeRoute($route),
-            ]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json([
+            'success' => true,
+            'route' => $this->handler->serializeRoute($route),
+        ]);
     }
 
     public function destroyRoute(Request $request, SiteMap $siteMap, SiteMapLogisticsRoute $logisticsRoute): JsonResponse
     {
         $this->authorize('update', $siteMap);
 
-        try {
-            $this->logisticsService->deleteRoute($siteMap, $logisticsRoute, $request->user()?->id);
+        $this->logisticsService->deleteRoute($siteMap, $logisticsRoute, $request->user()?->id);
 
-            return response()->json([
-                'success' => true,
-                ...$this->logisticsService->getMapData($siteMap),
-            ]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json([
+            'success' => true,
+            ...$this->logisticsService->getMapData($siteMap),
+        ]);
     }
 
     public function reorderRoutes(ReorderSiteMapLogisticsRoutesRequest $request, SiteMap $siteMap): JsonResponse
     {
         $this->authorize('update', $siteMap);
 
-        try {
-            $orderedIds = array_map(static fn (mixed $id): int => (int) $id, $request->validated('ordered_ids'));
-            $routes = $this->logisticsService->reorderRoutes($siteMap, $orderedIds, $request->user()?->id);
+        $orderedIds = array_map(static fn (mixed $id): int => (int) $id, $request->validated('ordered_ids'));
+        $routes = $this->logisticsService->reorderRoutes($siteMap, $orderedIds, $request->user()?->id);
 
-            return response()->json([
-                'success' => true,
-                'routes' => $routes,
-            ]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json([
+            'success' => true,
+            'routes' => $routes,
+        ]);
     }
 
     public function syncRouteEquipments(
@@ -126,37 +101,29 @@ class SiteMapLogisticsObjectController extends Controller
     ): JsonResponse {
         $this->authorize('update', $siteMap);
 
-        try {
-            $route = $this->logisticsService->syncRouteEquipments(
-                $siteMap,
-                $logisticsRoute,
-                $request->validated('equipments'),
-                $request->user()?->id
-            );
+        $route = $this->logisticsService->syncRouteEquipments(
+            $siteMap,
+            $logisticsRoute,
+            $request->validated('equipments'),
+            $request->user()?->id
+        );
 
-            return response()->json([
-                'success' => true,
-                'route' => $this->handler->serializeRoute($route),
-            ]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json([
+            'success' => true,
+            'route' => $this->handler->serializeRoute($route),
+        ]);
     }
 
     public function storePoint(StoreSiteMapLogisticsPointRequest $request, SiteMap $siteMap): JsonResponse
     {
         $this->authorize('update', $siteMap);
 
-        try {
-            $point = $this->logisticsService->createPoint($siteMap, $request->validated(), $request->user()?->id);
+        $point = $this->logisticsService->createPoint($siteMap, $request->validated(), $request->user()?->id);
 
-            return response()->json([
-                'success' => true,
-                'point' => $this->handler->serializePoint($point),
-            ], 201);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json([
+            'success' => true,
+            'point' => $this->handler->serializePoint($point),
+        ], 201);
     }
 
     public function updatePoint(
@@ -166,32 +133,24 @@ class SiteMapLogisticsObjectController extends Controller
     ): JsonResponse {
         $this->authorize('update', $siteMap);
 
-        try {
-            $result = $this->logisticsService->updatePointWithRoutes($siteMap, $logisticsPoint, $request->validated(), $request->user()?->id);
+        $result = $this->logisticsService->updatePointWithRoutes($siteMap, $logisticsPoint, $request->validated(), $request->user()?->id);
 
-            return response()->json([
-                'success' => true,
-                'point' => $this->handler->serializePoint($result['point']),
-                'affected_routes' => array_map(
-                    fn (SiteMapLogisticsRoute $r): array => $this->handler->serializeRoute($r),
-                    $result['affected_routes']
-                ),
-            ]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json([
+            'success' => true,
+            'point' => $this->handler->serializePoint($result['point']),
+            'affected_routes' => array_map(
+                fn (SiteMapLogisticsRoute $r): array => $this->handler->serializeRoute($r),
+                $result['affected_routes']
+            ),
+        ]);
     }
 
     public function destroyPoint(Request $request, SiteMap $siteMap, SiteMapLogisticsPoint $logisticsPoint): JsonResponse
     {
         $this->authorize('update', $siteMap);
 
-        try {
-            $this->logisticsService->deletePoint($siteMap, $logisticsPoint, $request->user()?->id);
+        $this->logisticsService->deletePoint($siteMap, $logisticsPoint, $request->user()?->id);
 
-            return response()->json(['success' => true]);
-        } catch (DomainException $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
-        }
+        return response()->json(['success' => true]);
     }
 }

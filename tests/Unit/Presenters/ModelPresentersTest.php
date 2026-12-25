@@ -117,7 +117,7 @@ class ModelPresentersTest extends TestCase
 
     public function test_location_and_location_schedule_presenters(): void
     {
-        $type = LocationType::factory()->create(['name' => 'warehouse', 'label' => '倉庫']);
+        $type = LocationType::factory()->create(['code' => 'warehouse', 'label' => '倉庫']);
         $location = Location::factory()->create(['location_type_id' => $type->id, 'name' => '番所倉庫']);
         $location->load('type');
 

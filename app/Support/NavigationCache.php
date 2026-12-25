@@ -49,48 +49,23 @@ class NavigationCache
     protected ?array $memoizedPendingSectionRequests = null;
 
     /**
-     * ナビゲーション・セレクタ用の未完了タイムテーブル一覧を取得（リクエスト内メモ化 + Cache::remember）
-     *
      * @param  callable(): Collection<int, Timetable>  $loader
      * @return Collection<int, Timetable>
      */
     public function getNavTimetables(callable $loader): Collection
     {
-        $today = Carbon::now()->toDateString();
-
+        $today = $this->todayJst();
         if ($this->memoizedTimetables !== null && $this->memoizedTimetablesDate === $today) {
             return $this->memoizedTimetables;
         }
 
-        $cacheKey = self::KEY_NAV_TIMETABLES.'.'.$today;
-        $cached = Cache::get($cacheKey);
+        $timetables = $this->rememberModelCollection(
+            cacheKey: self::KEY_NAV_TIMETABLES.'.'.$today,
+            modelClass: Timetable::class,
+            ttl: self::TTL_NAV_TIMETABLES,
+            loader: $loader,
+        );
 
-        if (is_array($cached)) {
-            /** @var Collection<int, Timetable> $timetables */
-            $timetables = Timetable::hydrate($cached);
-            $this->memoizedTimetables = $timetables;
-            $this->memoizedTimetablesDate = $today;
-
-            return $timetables;
-        }
-
-        // 不正なキャッシュ値（__PHP_Incomplete_Class や古いシリアライズ形式など）を安全に自己修復
-        if ($cached !== null) {
-            Cache::forget($cacheKey);
-        }
-
-        /** @var Collection<int, Timetable> $timetables */
-        $timetables = $loader();
-
-        if (! $timetables instanceof Collection) {
-            $timetables = new Collection($timetables);
-        }
-
-        $rawAttributes = $timetables->map(
-            fn (Timetable $t): array => $t->getRawOriginal() ?: $t->getAttributes()
-        )->all();
-
-        Cache::put($cacheKey, $rawAttributes, self::TTL_NAV_TIMETABLES);
         $this->memoizedTimetables = $timetables;
         $this->memoizedTimetablesDate = $today;
 
@@ -98,47 +73,23 @@ class NavigationCache
     }
 
     /**
-     * コンテキストバー用の運行完了（アーカイブ）タイムテーブル一覧を取得（リクエスト内メモ化 + Cache）
-     *
      * @param  callable(): Collection<int, Timetable>  $loader
      * @return Collection<int, Timetable>
      */
     public function getCompletedTimetables(callable $loader): Collection
     {
-        $today = Carbon::now()->toDateString();
-
+        $today = $this->todayJst();
         if ($this->memoizedCompletedTimetables !== null && $this->memoizedCompletedTimetablesDate === $today) {
             return $this->memoizedCompletedTimetables;
         }
 
-        $cacheKey = self::KEY_COMPLETED_TIMETABLES.'.'.$today;
-        $cached = Cache::get($cacheKey);
+        $timetables = $this->rememberModelCollection(
+            cacheKey: self::KEY_COMPLETED_TIMETABLES.'.'.$today,
+            modelClass: Timetable::class,
+            ttl: self::TTL_NAV_TIMETABLES,
+            loader: $loader,
+        );
 
-        if (is_array($cached)) {
-            /** @var Collection<int, Timetable> $timetables */
-            $timetables = Timetable::hydrate($cached);
-            $this->memoizedCompletedTimetables = $timetables;
-            $this->memoizedCompletedTimetablesDate = $today;
-
-            return $timetables;
-        }
-
-        if ($cached !== null) {
-            Cache::forget($cacheKey);
-        }
-
-        /** @var Collection<int, Timetable> $timetables */
-        $timetables = $loader();
-
-        if (! $timetables instanceof Collection) {
-            $timetables = new Collection($timetables);
-        }
-
-        $rawAttributes = $timetables->map(
-            fn (Timetable $t): array => $t->getRawOriginal() ?: $t->getAttributes()
-        )->all();
-
-        Cache::put($cacheKey, $rawAttributes, self::TTL_NAV_TIMETABLES);
         $this->memoizedCompletedTimetables = $timetables;
         $this->memoizedCompletedTimetablesDate = $today;
 
@@ -146,8 +97,28 @@ class NavigationCache
     }
 
     /**
-     * 機能設定モデルを取得（リクエスト内メモ化 + Cache）
-     *
+     * @param  callable(): Collection<int, FestivalEdition>  $loader
+     * @return Collection<int, FestivalEdition>
+     */
+    public function getFestivalEditions(callable $loader): Collection
+    {
+        if ($this->memoizedFestivalEditions !== null) {
+            return $this->memoizedFestivalEditions;
+        }
+
+        $editions = $this->rememberModelCollection(
+            cacheKey: self::KEY_FESTIVAL_EDITIONS,
+            modelClass: FestivalEdition::class,
+            ttl: self::TTL_NAV_TIMETABLES,
+            loader: $loader,
+        );
+
+        $this->memoizedFestivalEditions = $editions;
+
+        return $editions;
+    }
+
+    /**
      * @param  callable(): FeatureSetting  $loader
      */
     public function getFeatureSetting(string $featureKey, callable $loader): FeatureSetting
@@ -180,8 +151,6 @@ class NavigationCache
     }
 
     /**
-     * ヘッダー通知ベル用の未処理班長要請サマリー（件数＋直近一覧）を取得
-     *
      * @param  callable(): array{count: int, recent: Collection<int, SectionRequest>}  $loader
      * @return array{count: int, recent: Collection<int, SectionRequest>}
      */
@@ -199,46 +168,36 @@ class NavigationCache
             if ($recent->isNotEmpty()) {
                 $recent->load(['festivalEdition', 'section', 'requestedByStaff']);
             }
-            $summary = [
+
+            return $this->memoizedPendingSectionRequests = [
                 'count' => (int) $cached['count'],
                 'recent' => $recent,
             ];
-            $this->memoizedPendingSectionRequests = $summary;
-
-            return $summary;
         }
 
         if ($cached !== null) {
             Cache::forget(self::KEY_PENDING_SECTION_REQUESTS);
         }
 
-        /** @var array{count: int, recent: Collection<int, SectionRequest>} $summary */
         $summary = $loader();
-
         $recent = $summary['recent'] instanceof Collection ? $summary['recent'] : new Collection($summary['recent']);
-        $cachedPayload = [
+
+        Cache::put(self::KEY_PENDING_SECTION_REQUESTS, [
             'count' => (int) $summary['count'],
-            'recent' => $recent->map(
-                fn (SectionRequest $r): array => $r->getRawOriginal() ?: $r->getAttributes()
-            )->all(),
-        ];
+            'recent' => $this->serializeModels($recent),
+        ], self::TTL_PENDING_SECTION_REQUESTS);
 
-        Cache::put(self::KEY_PENDING_SECTION_REQUESTS, $cachedPayload, self::TTL_PENDING_SECTION_REQUESTS);
-        $this->memoizedPendingSectionRequests = $summary;
-
-        return $summary;
+        return $this->memoizedPendingSectionRequests = $summary;
     }
 
     public function forgetTimetables(): void
     {
-        $today = Carbon::now()->toDateString();
+        $today = $this->todayJst();
 
         $this->memoizedTimetables = null;
         $this->memoizedTimetablesDate = null;
         $this->memoizedCompletedTimetables = null;
         $this->memoizedCompletedTimetablesDate = null;
-        Cache::forget(self::KEY_NAV_TIMETABLES);
-        Cache::forget(self::KEY_COMPLETED_TIMETABLES);
         Cache::forget(self::KEY_NAV_TIMETABLES.'.'.$today);
         Cache::forget(self::KEY_COMPLETED_TIMETABLES.'.'.$today);
     }
@@ -260,58 +219,12 @@ class NavigationCache
         Cache::forget(self::KEY_PENDING_SECTION_REQUESTS);
     }
 
-    /**
-     * グローバルコンテキスト用の開催回次一覧を取得（リクエスト内メモ化 + Cache）
-     *
-     * @param  callable(): Collection<int, FestivalEdition>  $loader
-     * @return Collection<int, FestivalEdition>
-     */
-    public function getFestivalEditions(callable $loader): Collection
-    {
-        if ($this->memoizedFestivalEditions !== null) {
-            return $this->memoizedFestivalEditions;
-        }
-
-        $cached = Cache::get(self::KEY_FESTIVAL_EDITIONS);
-
-        if (is_array($cached)) {
-            /** @var Collection<int, FestivalEdition> $editions */
-            $editions = FestivalEdition::hydrate($cached);
-            $this->memoizedFestivalEditions = $editions;
-
-            return $editions;
-        }
-
-        if ($cached !== null) {
-            Cache::forget(self::KEY_FESTIVAL_EDITIONS);
-        }
-
-        /** @var Collection<int, FestivalEdition> $editions */
-        $editions = $loader();
-
-        if (! $editions instanceof Collection) {
-            $editions = new Collection($editions);
-        }
-
-        $rawAttributes = $editions->map(
-            fn (FestivalEdition $e): array => $e->getRawOriginal() ?: $e->getAttributes()
-        )->all();
-
-        Cache::put(self::KEY_FESTIVAL_EDITIONS, $rawAttributes, self::TTL_NAV_TIMETABLES);
-        $this->memoizedFestivalEditions = $editions;
-
-        return $editions;
-    }
-
     public function forgetFestivalEditions(): void
     {
         $this->memoizedFestivalEditions = null;
         Cache::forget(self::KEY_FESTIVAL_EDITIONS);
     }
 
-    /**
-     * 対象モデルに対応するキャッシュをまとめて無効化
-     */
     public function forgetForModel(Model $model): void
     {
         if ($model instanceof Timetable) {
@@ -348,5 +261,54 @@ class NavigationCache
         $this->memoizedFestivalEditions = null;
         $this->memoizedFeatures = [];
         $this->memoizedPendingSectionRequests = null;
+    }
+
+    /**
+     * @template TModel of Model
+     *
+     * @param  class-string<TModel>  $modelClass
+     * @param  callable(): Collection<int, TModel>  $loader
+     * @return Collection<int, TModel>
+     */
+    protected function rememberModelCollection(string $cacheKey, string $modelClass, int $ttl, callable $loader): Collection
+    {
+        $cached = Cache::get($cacheKey);
+
+        if (is_array($cached)) {
+            /** @var Collection<int, TModel> $hydrated */
+            $hydrated = $modelClass::hydrate($cached);
+
+            return $hydrated;
+        }
+
+        // 不正なキャッシュ値（古いシリアライズ形式など）を安全に自己修復
+        if ($cached !== null) {
+            Cache::forget($cacheKey);
+        }
+
+        $models = $loader();
+        if (! $models instanceof Collection) {
+            $models = new Collection($models);
+        }
+
+        Cache::put($cacheKey, $this->serializeModels($models), $ttl);
+
+        return $models;
+    }
+
+    /**
+     * @param  Collection<int, Model>  $models
+     * @return array<int, array<string, mixed>>
+     */
+    protected function serializeModels(Collection $models): array
+    {
+        return $models->map(
+            static fn (Model $model): array => $model->getRawOriginal() ?: $model->getAttributes()
+        )->all();
+    }
+
+    protected function todayJst(): string
+    {
+        return Carbon::now('Asia/Tokyo')->toDateString();
     }
 }

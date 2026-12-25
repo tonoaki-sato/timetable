@@ -3,7 +3,7 @@
 namespace App\Presenters;
 
 use App\Models\GozaFeeMaster;
-use App\Models\GozaRentalItem;
+use App\Models\GozaItem;
 
 class GozaPricingPresenter
 {
@@ -33,11 +33,11 @@ class GozaPricingPresenter
      *
      * @return array<string, mixed>
      */
-    public static function rentalItemPayload(GozaRentalItem $rentalItem): array
+    public static function rentalItemPayload(GozaItem $rentalItem): array
     {
         return [
             'id' => $rentalItem->id,
-            'bundled_rental_item_id' => $rentalItem->bundled_rental_item_id,
+            'bundled_item_id' => $rentalItem->bundled_item_id,
             'bundled_rental_item_name' => $rentalItem->bundledRentalItem?->name,
             'item_role' => $rentalItem->item_role_enum->value,
             'item_role_label' => $rentalItem->item_role_enum->shortLabel(),
@@ -50,7 +50,7 @@ class GozaPricingPresenter
             'display_order' => $rentalItem->display_order,
             'revised_at' => $rentalItem->revised_at?->format('Y-m-d') ?? '',
             'revision_note' => $rentalItem->revision_note ?? '',
-            'update_url' => route('goza.pricing.rentals.update', $rentalItem),
+            'update_url' => route('goza.pricing.items.update', $rentalItem),
         ];
     }
 }

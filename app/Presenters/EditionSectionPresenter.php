@@ -76,7 +76,7 @@ class EditionSectionPresenter
      */
     public function leadRoleLabel(): string
     {
-        return $this->editionSection->leadRoleLabel();
+        return $this->editionSection->isTopLevelFullDay() ? '班長' : '主担当';
     }
 
     /**

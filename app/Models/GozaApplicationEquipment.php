@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable([
     'goza_application_id',
-    'goza_rental_item_id',
+    'goza_item_id',
     'requested_qty',
     'bundled_qty',
     'unit_price',
@@ -32,7 +32,7 @@ class GozaApplicationEquipment extends Model
     {
         return [
             'goza_application_id' => 'integer',
-            'goza_rental_item_id' => 'integer',
+            'goza_item_id' => 'integer',
             'requested_qty' => 'integer',
             'bundled_qty' => 'integer',
             'unit_price' => 'integer',
@@ -48,6 +48,6 @@ class GozaApplicationEquipment extends Model
 
     public function rentalItem(): BelongsTo
     {
-        return $this->belongsTo(GozaRentalItem::class, 'goza_rental_item_id');
+        return $this->belongsTo(GozaItem::class, 'goza_item_id');
     }
 }

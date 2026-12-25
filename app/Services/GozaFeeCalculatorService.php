@@ -2,11 +2,11 @@
 
 namespace App\Services;
 
-use App\DTOs\GozaFeeCalculationResultDTO;
+use App\DTOs\Goza\GozaFeeCalculationResultDTO;
 use App\Enums\Goza\GozaBoothCategory;
 use App\Enums\Goza\GozaMemberType;
 use App\Models\GozaFeeMaster;
-use App\Models\GozaRentalItem;
+use App\Models\GozaItem;
 use App\Repositories\Contracts\GozaMasterRepositoryInterface;
 use Illuminate\Validation\ValidationException;
 
@@ -20,7 +20,7 @@ class GozaFeeCalculatorService
      * 出店料・貸出備品料（2日間分込み）・特例調整を含めた確定金額とスナップショット明細を算出
      *
      * @param  array<int, array{booth_category: string, booth_units: float|int|string}>  $lines
-     * @param  array<int, array{goza_rental_item_id: int, requested_qty: int|string}>  $equipments
+     * @param  array<int, array{goza_item_id: int, requested_qty: int|string}>  $equipments
      *
      * @throws ValidationException
      */
@@ -88,14 +88,14 @@ class GozaFeeCalculatorService
         $bundledAllowanceByChildId = [];
 
         foreach ($equipments as $eq) {
-            $rentalItemId = (int) ($eq['goza_rental_item_id'] ?? 0);
+            $rentalItemId = (int) ($eq['goza_item_id'] ?? 0);
             $qty = (int) ($eq['requested_qty'] ?? 0);
 
             if ($rentalItemId <= 0 || $qty <= 0) {
                 continue;
             }
 
-            /** @var GozaRentalItem|null $item */
+            /** @var GozaItem|null $item */
             $item = $rentalItems->get($rentalItemId);
             if ($item === null) {
                 throw ValidationException::withMessages([
@@ -113,8 +113,8 @@ class GozaFeeCalculatorService
                 'qty' => $qty,
             ];
 
-            if ($item->bundled_rental_item_id !== null) {
-                $childId = (int) $item->bundled_rental_item_id;
+            if ($item->bundled_item_id !== null) {
+                $childId = (int) $item->bundled_item_id;
                 $bundledAllowanceByChildId[$childId] = ($bundledAllowanceByChildId[$childId] ?? 0) + $qty;
             }
         }
@@ -123,7 +123,7 @@ class GozaFeeCalculatorService
         $rentalFeeSubtotal = 0;
 
         foreach ($normalizedEquipments as $entry) {
-            /** @var GozaRentalItem $item */
+            /** @var GozaItem $item */
             $item = $entry['item'];
             $qty = $entry['qty'];
 
@@ -134,7 +134,7 @@ class GozaFeeCalculatorService
 
             $subtotal = $billableQty * (int) $item->unit_price;
             $calculatedEquipments[] = [
-                'goza_rental_item_id' => $item->id,
+                'goza_item_id' => $item->id,
                 'requested_qty' => $qty,
                 'bundled_qty' => $bundledQty,
                 'unit_price' => (int) $item->unit_price,

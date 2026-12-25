@@ -3,12 +3,12 @@
 namespace App\Actions\Timetable\Cloners;
 
 use App\Models\Timetable;
-use App\Repositories\Contracts\TimetableCloneRepositoryInterface;
+use App\Repositories\Contracts\TaskRepositoryInterface;
 
 class TimetableTaskCloner
 {
     public function __construct(
-        protected TimetableCloneRepositoryInterface $cloneRepository,
+        protected TaskRepositoryInterface $taskRepository,
     ) {}
 
     /**
@@ -25,7 +25,7 @@ class TimetableTaskCloner
             false
         );
 
-        $sourceTasks = $this->cloneRepository->getTasksForDate($source->target_date);
+        $sourceTasks = $this->taskRepository->getOverlappingDate($source->target_date);
 
         $tasksCount = 0;
         foreach ($sourceTasks as $sourceTask) {
@@ -33,7 +33,7 @@ class TimetableTaskCloner
                 continue;
             }
 
-            $this->cloneRepository->createTask([
+            $this->taskRepository->create([
                 'task_group_id' => $sourceTask->task_group_id,
                 'task_type' => $sourceTask->task_type_enum->value,
                 'title' => $sourceTask->title,

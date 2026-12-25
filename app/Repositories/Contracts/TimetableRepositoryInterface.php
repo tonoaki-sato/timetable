@@ -45,13 +45,6 @@ interface TimetableRepositoryInterface
     public function getAll(): Collection;
 
     /**
-     * ナビゲーション表示用の未完了タイムテーブル一覧を取得
-     *
-     * @return Collection<int, Timetable>
-     */
-    public function getForNavigation(): Collection;
-
-    /**
      * ステータス絞り込み付き一覧取得
      *
      * @return Collection<int, Timetable>
@@ -59,9 +52,9 @@ interface TimetableRepositoryInterface
     public function getFiltered(?string $status = null): Collection;
 
     /**
-     * 指定日付のタイムテーブルをアクティブ優先で取得
+     * 指定日付の最も早いタイムテーブルを取得
      */
-    public function findForDatePrioritizingActive(string $dateStr): ?Timetable;
+    public function findEarliestForDate(string $dateStr): ?Timetable;
 
     /**
      * IDによる取得（作成者・開催回次付き）
@@ -83,12 +76,21 @@ interface TimetableRepositoryInterface
     public function update(Timetable $timetable, array $attributes): bool;
 
     /**
+     * 指定日以降で開催回次または対象日に一致する運行日程一覧を取得
+     *
+     * @param  array<int, int>  $editionIds
+     * @param  array<int, string>  $targetDates
+     * @return Collection<int, Timetable>
+     */
+    public function getUpcomingForEditionsOrDates(string $fromDate, array $editionIds, array $targetDates): Collection;
+
+    /**
+     * 所属開催回次における開催日番号（1=1日目, 2=2日目）を解決
+     */
+    public function getEditionDayNumber(Timetable $timetable): ?int;
+
+    /**
      * 削除
      */
     public function delete(Timetable $timetable): bool;
-
-    /**
-     * 複製元タイムテーブルを取得
-     */
-    public function findForClone(int $id): ?Timetable;
 }

@@ -3,7 +3,7 @@
 namespace App\Actions\Equipment;
 
 use App\Repositories\Contracts\EquipmentRepositoryInterface;
-use App\Support\CsvSanitizer;
+use App\Support\Csv\CsvCellSanitizer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ExportEquipmentsCsvAction
@@ -51,13 +51,13 @@ class ExportEquipmentsCsvAction
 
                 fputcsv($handle, [
                     $equipment->id,
-                    CsvSanitizer::sanitizeForExport($equipment->name),
-                    CsvSanitizer::sanitizeForExport($equipment->specification),
-                    CsvSanitizer::sanitizeForExport($typeLabel),
-                    CsvSanitizer::sanitizeForExport($equipment->unit),
-                    CsvSanitizer::sanitizeForExport($equipment->presenter()->storageLocationName()),
-                    CsvSanitizer::sanitizeForExport($equipment->presenter()->ownerStaffName()),
-                    CsvSanitizer::sanitizeForExport($equipment->description),
+                    CsvCellSanitizer::sanitizeForExport($equipment->name),
+                    CsvCellSanitizer::sanitizeForExport($equipment->specification),
+                    CsvCellSanitizer::sanitizeForExport($typeLabel),
+                    CsvCellSanitizer::sanitizeForExport($equipment->unit),
+                    CsvCellSanitizer::sanitizeForExport($equipment->presenter()->storageLocationName()),
+                    CsvCellSanitizer::sanitizeForExport($equipment->presenter()->ownerStaffName()),
+                    CsvCellSanitizer::sanitizeForExport($equipment->description),
                 ]);
             }
 

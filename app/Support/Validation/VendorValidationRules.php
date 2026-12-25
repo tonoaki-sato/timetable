@@ -2,8 +2,8 @@
 
 namespace App\Support\Validation;
 
-use App\Enums\Goza\GozaContactMethod;
 use App\Enums\Goza\GozaMemberType;
+use App\Enums\Vendor\VendorContactMethod;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
 
@@ -25,7 +25,7 @@ class VendorValidationRules
             'contact_person' => ['nullable', 'string', 'max:255'],
             'contact' => ['nullable', 'string', 'max:50'],
             'email' => ['nullable', 'email:filter', 'max:255'],
-            'contact_method' => ['sometimes', 'required', Rule::enum(GozaContactMethod::class)],
+            'contact_method' => ['sometimes', 'required', Rule::enum(VendorContactMethod::class)],
             'address' => ['nullable', 'string', 'max:500'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];

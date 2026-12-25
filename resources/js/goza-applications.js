@@ -337,7 +337,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const qtyByItemId = {};
             (payload.equipments || []).forEach((eq) => {
-                qtyByItemId[String(eq.goza_rental_item_id)] = String(eq.requested_qty || 0);
+                qtyByItemId[String(eq.goza_item_id)] = String(eq.requested_qty || 0);
             });
             document.querySelectorAll('.app-equip-qty').forEach((inp) => {
                 inp.value = qtyByItemId[inp.dataset.rentalItemId] || '0';

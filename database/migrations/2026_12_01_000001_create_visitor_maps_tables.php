@@ -33,7 +33,8 @@ return new class extends Migration
             $table->string('footer_note', 255)->nullable();
             $table->string('credit_text', 150)->nullable();
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
-            $table->timestamps();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
 
             $table->index(['festival_edition_id', 'status']);
         });
@@ -47,7 +48,8 @@ return new class extends Migration
             $table->string('icon_key', 30)->default('store');
             $table->integer('display_order')->default(10);
             $table->boolean('is_visible_in_legend')->default(true);
-            $table->timestamps();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
 
             $table->unique(['visitor_map_id', 'code']);
         });
@@ -75,7 +77,8 @@ return new class extends Migration
             $table->boolean('show_leader_line')->default(false);
             $table->integer('display_order')->default(0);
             $table->text('notes')->nullable();
-            $table->timestamps();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
 
             $table->index(['visitor_map_id', 'map_section', 'pin_number']);
         });
@@ -94,7 +97,8 @@ return new class extends Migration
             $table->integer('rotation')->default(0);
             $table->string('color_hex', 7)->nullable();
             $table->boolean('show_in_legend')->default(true);
-            $table->timestamps();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
 
             $table->index(['visitor_map_id', 'map_section']);
         });

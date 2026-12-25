@@ -5,7 +5,7 @@ namespace App\Actions\Goza;
 use App\Models\FestivalEdition;
 use App\Models\GozaApplication;
 use App\Services\GozaSettlementService;
-use App\Support\CsvSanitizer;
+use App\Support\Csv\CsvCellSanitizer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ExportGozaSettlementCsvAction
@@ -68,16 +68,16 @@ class ExportGozaSettlementCsvAction
                 foreach ($dayStats as $ds) {
                     $dayNum = (int) $ds['day_number'];
                     $attEnum = $row['day_statuses'][$dayNum] ?? null;
-                    $dayCols[] = CsvSanitizer::sanitizeForExport($attEnum ? $attEnum->label() : '');
+                    $dayCols[] = CsvCellSanitizer::sanitizeForExport($attEnum ? $attEnum->label() : '');
                 }
 
                 $tagsText = $eval && is_array($eval->issue_tags) ? implode(', ', $eval->issue_tags) : '';
 
                 fputcsv($handle, array_merge([
-                    CsvSanitizer::sanitizeForExport($edition->name),
-                    CsvSanitizer::sanitizeForExport($app->application_code),
-                    CsvSanitizer::sanitizeForExport($row['vendor']?->name ?? ''),
-                    CsvSanitizer::sanitizeForExport($app->member_type_enum->shortLabel()),
+                    CsvCellSanitizer::sanitizeForExport($edition->name),
+                    CsvCellSanitizer::sanitizeForExport($app->application_code),
+                    CsvCellSanitizer::sanitizeForExport($row['vendor']?->name ?? ''),
+                    CsvCellSanitizer::sanitizeForExport($app->member_type_enum->shortLabel()),
                     (int) $app->booth_fee_subtotal,
                     (int) $app->rental_fee_subtotal,
                     (int) $app->fee_adjustment,
@@ -87,9 +87,9 @@ class ExportGozaSettlementCsvAction
                     (int) $row['balance'],
                     (int) $row['incident_count'],
                 ], $dayCols, [
-                    CsvSanitizer::sanitizeForExport($eval?->grade_enum->label() ?? '未確定'),
-                    CsvSanitizer::sanitizeForExport($tagsText),
-                    CsvSanitizer::sanitizeForExport($eval?->notes ?? ''),
+                    CsvCellSanitizer::sanitizeForExport($eval?->grade_enum->label() ?? '未確定'),
+                    CsvCellSanitizer::sanitizeForExport($tagsText),
+                    CsvCellSanitizer::sanitizeForExport($eval?->notes ?? ''),
                 ]));
             }
 
@@ -99,7 +99,7 @@ class ExportGozaSettlementCsvAction
                     ->implode(' / ');
 
                 fputcsv($handle, array_merge([
-                    CsvSanitizer::sanitizeForExport($edition->name),
+                    CsvCellSanitizer::sanitizeForExport($edition->name),
                     'UNASSIGNED',
                     '店舗未指定（日計まとめ）当日販売',
                     '—',
@@ -114,7 +114,7 @@ class ExportGozaSettlementCsvAction
                 ], array_fill(0, count($dayHeaders), ''), [
                     '—',
                     '',
-                    CsvSanitizer::sanitizeForExport($memo),
+                    CsvCellSanitizer::sanitizeForExport($memo),
                 ]));
             }
 

@@ -20,22 +20,22 @@ class DatabaseSeeder extends Seeder
         // 3. 組織・担当初期データ
         $this->call(OrganizationSeeder::class);
 
-        // 担当班マスター・タスクグループ
+        // 4. 担当班マスター・タスクグループ
         $this->call(SectionSeeder::class);
         $this->call(TaskGroupSeeder::class);
 
-        // 4. 開催回次およびタイムテーブル＆タスク初期データ
+        // 5. 開催回次およびタイムテーブル＆タスク初期データ
         $this->call(FestivalEditionSeeder::class);
         $this->call(TimetableSeeder::class);
 
-        // 5. スケジュール初期データ
+        // 6. スケジュール初期データ
         $this->call(ScheduleSeeder::class);
 
-        // 6. 拠点種別および拠点・利用枠初期データ
+        // 7. 拠点種別および拠点・利用枠初期データ
         $this->call(LocationTypeSeeder::class);
         $this->call(LocationSeeder::class);
 
-        // 7. 機材およびござ市現行料金マスター初期データ
+        // 8. 機材およびござ市現行料金マスター初期データ
         $this->call(EquipmentSeeder::class);
         $this->call(GozaMasterSeeder::class);
 
@@ -52,7 +52,7 @@ class DatabaseSeeder extends Seeder
         $this->call(SiteMapPlacementSeeder::class);
 
         // 12. カラーコーン・コーンバー・バリケード配置初期データ
-        $this->call(ConeMapSeeder::class);
+        $this->call(SiteMapConeSeeder::class);
 
         // 13. 搬入・搬出経路図初期データ
         $this->call(SiteMapLogisticsSeeder::class);

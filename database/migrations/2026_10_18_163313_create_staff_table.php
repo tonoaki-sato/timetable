@@ -21,7 +21,7 @@ return new class extends Migration
 
             // 個別アクセス用カラム
             $table->string('access_token', 64)->unique()->comment('個別マイタイムテーブル用アクセストークン');
-            $table->enum('registered_via', ['admin', 'self'])->default('admin')->comment('登録経路（admin:本部, self:セルフ登録）');
+            $table->string('registered_via', 20)->default('admin')->comment('登録経路（admin:本部, self:セルフ登録）');
 
             // 現場アクセス・受付用日時
             $table->dateTime('last_accessed_at')->nullable()->comment('最終確認日時');

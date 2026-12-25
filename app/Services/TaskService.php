@@ -11,6 +11,7 @@ use App\Models\Section;
 use App\Models\Task;
 use App\Models\TaskGroup;
 use App\Presenters\SectionPresenter;
+use App\Presenters\TaskGroupPresenter;
 use App\Repositories\Contracts\SectionRepositoryInterface;
 use App\Repositories\Contracts\TaskGroupRepositoryInterface;
 use App\Repositories\Contracts\TaskRepositoryInterface;
@@ -258,7 +259,7 @@ class TaskService
                 color: 'amber',
                 sectionTypeShortLabel: '未割当',
                 sectionTypeIcon: '⚠️',
-                sectionTypeBadgeClasses: 'bg-amber-50 text-amber-800 border-amber-300 border-dashed',
+                sectionTypeBadgeClasses: TaskGroupPresenter::unassignedSectionBadgeClasses(),
                 description: '各グループの「担当班未設定（割当）」ボタンから担当班を割り当てられます。',
                 isUnassigned: true,
                 groups: $unassignedGroups,

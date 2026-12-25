@@ -277,15 +277,19 @@ class TimetableMatrixTest extends TestCase
         try {
             $this->actingAs($this->operator);
 
+            $edition = FestivalEdition::factory()->create(['year' => 2026]);
             $activeTimetable = Timetable::factory()->create([
+                'festival_edition_id' => $edition->id,
                 'name' => '本祭1日目',
                 'target_date' => '2026-10-17',
             ]);
             Timetable::factory()->create([
+                'festival_edition_id' => $edition->id,
                 'name' => '本祭2日目',
                 'target_date' => '2026-10-18',
             ]);
             Timetable::factory()->create([
+                'festival_edition_id' => $edition->id,
                 'name' => '前日準備完了分',
                 'target_date' => '2026-10-16',
             ]);
