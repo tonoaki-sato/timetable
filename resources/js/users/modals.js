@@ -98,6 +98,8 @@ export function initUserModals(app) {
         const radioAdmin = document.getElementById('user_role_admin');
         const inputIsActive = document.getElementById('user_is_active');
         const isActiveLabel = document.getElementById('user-is-active-label');
+        const inputCurrentPassword = document.getElementById('user_current_password');
+        const currentPasswordGroup = document.getElementById('user-current-password-group');
         const inputPassword = document.getElementById('user_password');
         const inputPasswordConfirm = document.getElementById('user_password_confirmation');
 
@@ -123,12 +125,28 @@ export function initUserModals(app) {
             }
         };
 
+        const syncCurrentPasswordRequirement = () => {
+            if (!inputCurrentPassword) return;
+            const isSelfEdit = (methodInput?.value || '').toUpperCase() === 'PUT' && selfMirrorInput?.value === '1';
+            inputCurrentPassword.disabled = !isSelfEdit;
+            inputCurrentPassword.required = Boolean(isSelfEdit && inputPassword?.value.trim());
+        };
+
+        inputPassword?.addEventListener('input', syncCurrentPasswordRequirement);
+
         const configureRoleAndPasswordFields = ({ isEdit, isSelf, role, roleFullLabel }) => {
+            const showCurrentPassword = isEdit && isSelf;
+            currentPasswordGroup?.classList.toggle('hidden', !showCurrentPassword);
+            if (inputCurrentPassword) {
+                inputCurrentPassword.disabled = !showCurrentPassword;
+                inputCurrentPassword.required = Boolean(showCurrentPassword && inputPassword?.value.trim());
+            }
+
             if (isEdit) {
                 if (passwordEditHint) passwordEditHint.classList.remove('hidden');
                 if (passwordLabel) passwordLabel.textContent = '新しいパスワード';
                 if (passwordRequiredMark) {
-                    passwordRequiredMark.textContent = '(8文字以上・任意)';
+                    passwordRequiredMark.textContent = '(10文字以上・英数字混在・任意)';
                     passwordRequiredMark.className = 'text-slate-400 font-normal';
                 }
                 if (passwordConfirmLabel) passwordConfirmLabel.textContent = '新しいパスワード（確認用）';
@@ -146,7 +164,7 @@ export function initUserModals(app) {
                 if (passwordEditHint) passwordEditHint.classList.add('hidden');
                 if (passwordLabel) passwordLabel.textContent = '初期パスワード';
                 if (passwordRequiredMark) {
-                    passwordRequiredMark.textContent = '* (8文字以上)';
+                    passwordRequiredMark.textContent = '* (10文字以上・英数字混在)';
                     passwordRequiredMark.className = 'text-red-500';
                 }
                 if (passwordConfirmLabel) passwordConfirmLabel.textContent = 'パスワード（確認用）';
@@ -202,6 +220,7 @@ export function initUserModals(app) {
 
                 if (inputName) inputName.value = '';
                 if (inputEmail) inputEmail.value = '';
+                if (inputCurrentPassword) inputCurrentPassword.value = '';
                 if (inputPassword) inputPassword.value = '';
                 if (inputPasswordConfirm) inputPasswordConfirm.value = '';
                 if (inputIsActive) inputIsActive.checked = true;
@@ -240,6 +259,7 @@ export function initUserModals(app) {
 
                 if (inputName) inputName.value = payload.name || '';
                 if (inputEmail) inputEmail.value = payload.email || '';
+                if (inputCurrentPassword) inputCurrentPassword.value = '';
                 if (inputPassword) inputPassword.value = '';
                 if (inputPasswordConfirm) inputPasswordConfirm.value = '';
                 if (inputIsActive) inputIsActive.checked = Boolean(payload.is_active);

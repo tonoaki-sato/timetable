@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 
 class UpdateUserRequest extends FormRequest
 {
@@ -34,8 +35,13 @@ class UpdateUserRequest extends FormRequest
         $rules = [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users')->ignore($targetUser->id)],
-            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
+            'password' => ['nullable', 'string', Password::min(10)->letters()->numbers(), 'confirmed'],
         ];
+
+        // 本人がパスワードを変更する場合は現在のパスワード再確認を必須化
+        if ($targetUser->id === $this->user()?->id && $this->filled('password')) {
+            $rules['current_password'] = ['required', 'string', 'current_password'];
+        }
 
         // 管理者による他ユーザー編集時のみ権限ロールと有効状態の変更をバリデーション
         if ($this->user()?->isAdmin() && $targetUser->id !== $this->user()?->id) {
@@ -56,6 +62,7 @@ class UpdateUserRequest extends FormRequest
         return [
             'name' => '氏名',
             'email' => 'メールアドレス',
+            'current_password' => '現在のパスワード',
             'password' => 'パスワード',
             'role' => '権限ロール',
             'is_active' => 'アカウント有効状態',

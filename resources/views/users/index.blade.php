@@ -427,13 +427,22 @@
                         <div id="user-password-edit-hint" class="hidden font-bold text-slate-800">
                             パスワード変更（変更する場合のみ入力）
                         </div>
+                        <div id="user-current-password-group" class="hidden">
+                            <label for="user_current_password" class="block font-bold text-slate-700 mb-1">
+                                <span>現在のパスワード</span>
+                                <span class="text-slate-400 font-normal">(パスワード変更時は必須)</span>
+                            </label>
+                            <input type="password" id="user_current_password" name="current_password" autocomplete="current-password" disabled
+                                placeholder="現在のパスワードを入力"
+                                class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
                         <div>
                             <label for="user_password" class="block font-bold text-slate-700 mb-1">
                                 <span id="user-password-label">初期パスワード</span>
-                                <span id="user-password-required-mark" class="text-red-500">* (8文字以上)</span>
+                                <span id="user-password-required-mark" class="text-red-500">* (10文字以上・英数字混在)</span>
                             </label>
-                            <input type="password" id="user_password" name="password" required minlength="8"
-                                placeholder="••••••••"
+                            <input type="password" id="user_password" name="password" required minlength="10"
+                                placeholder="••••••••••"
                                 class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                         </div>
                         <div>
@@ -441,8 +450,8 @@
                                 <span id="user-password-confirm-label">パスワード（確認用）</span>
                                 <span id="user-password-confirm-required-mark" class="text-red-500">*</span>
                             </label>
-                            <input type="password" id="user_password_confirmation" name="password_confirmation" required minlength="8"
-                                placeholder="••••••••"
+                            <input type="password" id="user_password_confirmation" name="password_confirmation" required minlength="10"
+                                placeholder="••••••••••"
                                 class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                         </div>
                     </div>

@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
@@ -171,6 +172,77 @@ class UserAuthorizationTest extends TestCase
         $this->actingAs($admin)->delete(route('users.destroy', $created))
             ->assertRedirect(route('users.index'));
         $this->assertDatabaseMissing('users', ['id' => $created->id]);
+    }
+
+    public function test_password_policy_and_current_password_verification_on_self_update(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'password' => 'OldAdminPass1',
+            'is_active' => true,
+        ]);
+        $operator = User::factory()->create([
+            'role' => 'operator',
+            'password' => 'OldOperPass1',
+            'is_active' => true,
+        ]);
+
+        // 弱いパスワードは拒否（短い / 数字のみ / 英字のみ）
+        foreach (['short1a', '1234567890', 'abcdefghij'] as $weakPassword) {
+            $this->actingAs($admin)->postJson(route('users.store'), [
+                'name' => '弱パス確認',
+                'email' => 'weak-pass@example.com',
+                'role' => 'operator',
+                'password' => $weakPassword,
+                'password_confirmation' => $weakPassword,
+            ])->assertStatus(422)->assertJsonValidationErrors(['password']);
+        }
+
+        // 10文字以上・英数字混在は登録成功
+        $this->actingAs($admin)->post(route('users.store'), [
+            'name' => '強パス確認',
+            'email' => 'strong-pass@example.com',
+            'role' => 'operator',
+            'password' => 'StrongPass12',
+            'password_confirmation' => 'StrongPass12',
+        ])->assertRedirect(route('users.index'));
+
+        // 本人パスワード変更: current_password 未入力・不一致は拒否
+        $this->actingAs($operator)->putJson(route('users.update', $operator), [
+            'name' => $operator->name,
+            'email' => $operator->email,
+            'password' => 'NewStrong99',
+            'password_confirmation' => 'NewStrong99',
+        ])->assertStatus(422)->assertJsonValidationErrors(['current_password']);
+
+        $this->actingAs($operator)->putJson(route('users.update', $operator), [
+            'name' => $operator->name,
+            'email' => $operator->email,
+            'current_password' => 'WrongPass123',
+            'password' => 'NewStrong99',
+            'password_confirmation' => 'NewStrong99',
+        ])->assertStatus(422)->assertJsonValidationErrors(['current_password']);
+
+        // 本人パスワード変更: current_password 一致なら成功
+        $this->actingAs($operator)->put(route('users.update', $operator), [
+            'name' => $operator->name,
+            'email' => $operator->email,
+            'current_password' => 'OldOperPass1',
+            'password' => 'NewStrong99',
+            'password_confirmation' => 'NewStrong99',
+        ])->assertRedirect(route('users.index'));
+        $this->assertTrue(Hash::check('NewStrong99', $operator->fresh()->password));
+
+        // 管理者による他ユーザーのパスワードリセットは current_password 不要
+        $this->actingAs($admin)->put(route('users.update', $operator), [
+            'name' => $operator->name,
+            'email' => $operator->email,
+            'role' => 'operator',
+            'is_active' => '1',
+            'password' => 'AdminReset99',
+            'password_confirmation' => 'AdminReset99',
+        ])->assertRedirect(route('users.index'));
+        $this->assertTrue(Hash::check('AdminReset99', $operator->fresh()->password));
     }
 
     public function test_admin_can_create_and_update_viewer_role(): void
