@@ -374,6 +374,11 @@ class PdfReportCenterTest extends TestCase
         $this->actingAs($this->operator)->get(route('pdf-reports.snapshots.download', $snapshot))->assertOk();
     }
 
+    public function test_dompdf_javascript_is_disabled_by_config(): void
+    {
+        $this->assertFalse((bool) config('dompdf.options.enable_javascript'));
+    }
+
     private function createSnapshotWithFile(FestivalEdition $edition, bool $containsSensitive): EditionPdfSnapshot
     {
         $binary = '%PDF-1.4 test snapshot binary '.uniqid('', true);

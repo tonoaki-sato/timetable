@@ -36,6 +36,7 @@ class VisitorMapPdfExporterService
         $options->setFontDir($fontDir);
         $options->setFontCache($fontDir);
         $options->setChroot(base_path());
+        $options->setIsJavascriptEnabled(false);
         $options->setIsRemoteEnabled(true);
 
         $existingFont = $dompdf->getFontMetrics()->getFont('japanesefont', 'normal');

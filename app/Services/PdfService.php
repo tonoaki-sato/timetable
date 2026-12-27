@@ -50,6 +50,7 @@ class PdfService
         $pdf->setPaper('a4', $orientation);
         $pdf->setOptions([
             'isHtml5ParserEnabled' => true,
+            'isJavascriptEnabled' => false,
             'isRemoteEnabled' => true,
             'enable_font_subsetting' => true,
             'defaultFont' => 'JapaneseFont',

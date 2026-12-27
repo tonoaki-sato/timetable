@@ -59,6 +59,7 @@ class SiteMapPdfExporterService
         $domOptions->setFontDir($fontDir);
         $domOptions->setFontCache($fontDir);
         $domOptions->setChroot(base_path());
+        $domOptions->setIsJavascriptEnabled(false);
         $domOptions->setIsRemoteEnabled(true);
 
         $existingFont = $dompdf->getFontMetrics()->getFont('japanesefont', 'normal');
