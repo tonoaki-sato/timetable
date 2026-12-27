@@ -2,9 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Enums\BoothFacilityCategory;
+use App\Enums\SiteMapShape;
+use App\Models\Area;
+use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
+use App\Models\SiteMapPlacement;
 use App\Models\User;
 use App\Services\SiteBaseMap\SvgBaseMapSanitizer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -102,9 +107,9 @@ class SiteBaseMapViewerTest extends TestCase
     }
 
     /**
-     * 白地図（SVGおよびJSON）内に旧ブース矩形枠線（1m×1.8m）が残存せず、クリーンであることを検証
+     * 白地図SVG内に旧ブース矩形枠線（1m×1.8m）が残存せず、クリーンであることを検証
      */
-    public function test_base_map_svg_and_json_have_no_residual_booth_rectangles(): void
+    public function test_base_map_svg_has_no_residual_booth_rectangles(): void
     {
         $svgPath = public_path('maps/shopping_street_base_map_260813.svg');
         $this->assertFileExists($svgPath);
@@ -139,51 +144,16 @@ class SiteBaseMapViewerTest extends TestCase
         }
 
         $this->assertSame(0, $residualBoothCount, '白地図SVG内に旧ブース矩形枠線（1m×1.8m）が残存してはならない');
-
-        // JSONデータ側の検証
-        $jsonPath = storage_path('app/site_map_base_20260927.json');
-        if (file_exists($jsonPath)) {
-            $jsonData = json_decode(file_get_contents($jsonPath), true);
-            $this->assertIsArray($jsonData);
-            $this->assertArrayHasKey('paths', $jsonData);
-
-            $jsonResidualCount = 0;
-            foreach ($jsonData['paths'] as $pathItem) {
-                $d = $pathItem['d'] ?? '';
-                preg_match_all('/(M\s+[^M]+)/i', $d, $subMatches);
-                foreach ($subMatches[1] as $subpath) {
-                    preg_match_all('/([-\d\.]+)\s+([-\d\.]+)/', $subpath, $ptMatches, PREG_SET_ORDER);
-                    if (count($ptMatches) >= 3) {
-                        $xs = array_map(fn ($p) => (float) $p[1], $ptMatches);
-                        $ys = array_map(fn ($p) => (float) $p[2], $ptMatches);
-                        $minX = min($xs);
-                        $minY = min($ys);
-                        $width = max($xs) - $minX;
-                        $height = max($ys) - $minY;
-
-                        if ($width >= 5.8 && $width <= 6.6 && $height >= 12.0 && $height <= 13.0) {
-                            if ($minX > 105 || $minY > 180) {
-                                $jsonResidualCount++;
-                            }
-                        }
-                    }
-                }
-            }
-
-            $this->assertSame(0, $jsonResidualCount, '白地図JSON内に旧ブース矩形枠線（1m×1.8m）が残存してはならない');
-        }
     }
 
     /**
-     * 白地図（SVGおよびJSON）内にPDF取り込み時の消し忘れ斜線ハッチングが残存せず、かつSVG/JSONが一致していることを検証
+     * 白地図SVG内にPDF取り込み時の消し忘れ斜線ハッチングが残存せず、ラベル・構造線が期待通りであることを検証
      */
-    public function test_base_map_svg_and_json_have_no_residual_diagonal_hatch_lines(): void
+    public function test_base_map_svg_has_no_residual_diagonal_hatch_lines(): void
     {
         $svgPath = public_path('maps/shopping_street_base_map_260813.svg');
-        $jsonPath = storage_path('app/site_map_base_20260927.json');
 
         $this->assertFileExists($svgPath);
-        $this->assertFileExists($jsonPath);
 
         $dom = new \DOMDocument('1.0', 'UTF-8');
         $loaded = $dom->load($svgPath, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
@@ -202,32 +172,11 @@ class SiteBaseMapViewerTest extends TestCase
         }
 
         $this->assertSame(0, $svgHatchCount, '白地図SVG内に消し忘れの斜線ハッチングが残存してはならない');
-
-        $jsonData = json_decode((string) file_get_contents($jsonPath), true);
-        $this->assertIsArray($jsonData);
-        $this->assertArrayHasKey('paths', $jsonData);
-
-        $jsonDs = [];
-        $jsonHatchCount = 0;
-        foreach ($jsonData['paths'] as $pathItem) {
-            $d = (string) ($pathItem['d'] ?? '');
-            $w = (float) ($pathItem['w'] ?? 0);
-            $jsonDs[] = $d;
-
-            if ($this->isResidualDiagonalHatchPath($d, $w)) {
-                $jsonHatchCount++;
-            }
-        }
-
-        $this->assertSame(0, $jsonHatchCount, '白地図JSON内に消し忘れの斜線ハッチングが残存してはならない');
         $this->assertCount(1373, $svgDs);
-        $this->assertCount(1373, $jsonDs);
-        $this->assertSame($svgDs, $jsonDs, '白地図SVGとJSONのパス配列が1対1で一致していること');
 
         // 削除済みの長島駐車場中央右寄り不要矩形が残存していないことを検証
         $removedNagashimaRect = 'M 205.32 899.16 L 238.50 899.16 L 238.50 886.74 L 205.32 886.74 Z M 238.50 899.16';
         $this->assertNotContains($removedNagashimaRect, $svgDs, '長島駐車場の不要矩形がSVGに残存してはならない');
-        $this->assertNotContains($removedNagashimaRect, $jsonDs, '長島駐車場の不要矩形がJSONに残存してはならない');
 
         // 削除済みの長島駐車場テーブル・パイプ椅子図形（全8卓・48脚）が残存していないことを検証
         $removedNagashimaTableChairPaths = [
@@ -240,7 +189,6 @@ class SiteBaseMapViewerTest extends TestCase
         ];
         foreach ($removedNagashimaTableChairPaths as $tableChairD) {
             $this->assertNotContains($tableChairD, $svgDs, "長島駐車場のテーブル・椅子図形 {$tableChairD} がSVGに残存してはならない");
-            $this->assertNotContains($tableChairD, $jsonDs, "長島駐車場のテーブル・椅子図形 {$tableChairD} がJSONに残存してはならない");
         }
 
         // 削除済みのS&S前駐車場の不要な寸法線（縦・横の鍵線）が残存していないことを検証
@@ -250,7 +198,6 @@ class SiteBaseMapViewerTest extends TestCase
         ];
         foreach ($removedSsDimensionLines as $lineD) {
             $this->assertNotContains($lineD, $svgDs, "不要な寸法線 {$lineD} がSVGに残存してはならない");
-            $this->assertNotContains($lineD, $jsonDs, "不要な寸法線 {$lineD} がJSONに残存してはならない");
         }
 
         // ラベルの整合性（テキストおよび座標）と削除済みテキストの非残存を検証
@@ -265,37 +212,18 @@ class SiteBaseMapViewerTest extends TestCase
                 'y' => round((float) $textEl->getAttribute('y'), 2),
             ];
         }
-        $jsonLabels = array_map(
-            fn (array $lbl): string => trim((string) ($lbl['text'] ?? '')),
-            $jsonData['labels'] ?? []
-        );
-        $jsonLabelEntries = array_map(
-            fn (array $lbl): array => [
-                'text' => trim((string) ($lbl['text'] ?? '')),
-                'x' => round((float) ($lbl['x'] ?? 0), 2),
-                'y' => round((float) ($lbl['y'] ?? 0), 2),
-            ],
-            $jsonData['labels'] ?? []
-        );
 
         $this->assertCount(80, $svgLabels);
-        $this->assertCount(80, $jsonLabels);
-        $this->assertSame($svgLabels, $jsonLabels, '白地図SVGとJSONのラベル配列が1対1で一致していること');
-        $this->assertSame($svgLabelEntries, $jsonLabelEntries, '白地図SVGとJSONのラベルテキスト・座標が1対1で一致していること');
         $this->assertNotContains('(手洗い建物内対応)', $svgLabels, '不要なラベルがSVGに残存してはならない');
-        $this->assertNotContains('(手洗い建物内対応)', $jsonLabels, '不要なラベルがJSONに残存してはならない');
         $this->assertNotContains('テーブル　L1800　　　8台', $svgLabels, '不要なテーブルラベルがSVGに残存してはならない');
-        $this->assertNotContains('テーブル　L1800　　　8台', $jsonLabels, '不要なテーブルラベルがJSONに残存してはならない');
         $this->assertNotContains('パイプ椅子　　　　　48脚', $svgLabels, '不要なパイプ椅子ラベルがSVGに残存してはならない');
-        $this->assertNotContains('パイプ椅子　　　　　48脚', $jsonLabels, '不要なパイプ椅子ラベルがJSONに残存してはならない');
 
-        // 旧名称がSVG/JSONに残存していないことを検証
+        // 旧名称がSVGに残存していないことを検証
         foreach (['アパート', '旧タカオクリニック', '鈴木邸', 'Hermonia', '斎藤邸', 'ｽｰﾌﾟｶﾚｰｻﾆｰ', 'スープカレーサニー'] as $oldLabel) {
             $this->assertNotContains($oldLabel, $svgLabels, "旧ラベル「{$oldLabel}」がSVGに残存してはならない");
-            $this->assertNotContains($oldLabel, $jsonLabels, "旧ラベル「{$oldLabel}」がJSONに残存してはならない");
         }
 
-        // 新名称6件が各1件ずつ存在し、SVG/JSONの両方で期待座標と一致することを検証
+        // 新名称6件が各1件ずつ存在し、SVG上で期待座標と一致することを検証
         $expectedUpdatedLabels = [
             '帷子ハウス' => ['x' => 630.18, 'y' => 430.20],
             'SHOKEN Residence' => ['x' => 582.00, 'y' => 216.54],
@@ -306,14 +234,10 @@ class SiteBaseMapViewerTest extends TestCase
         ];
         foreach ($expectedUpdatedLabels as $labelText => $coords) {
             $svgMatches = array_values(array_filter($svgLabelEntries, fn (array $entry): bool => $entry['text'] === $labelText));
-            $jsonMatches = array_values(array_filter($jsonLabelEntries, fn (array $entry): bool => $entry['text'] === $labelText));
 
             $this->assertCount(1, $svgMatches, "新ラベル「{$labelText}」がSVGに1件存在すること");
-            $this->assertCount(1, $jsonMatches, "新ラベル「{$labelText}」がJSONに1件存在すること");
             $this->assertSame($coords['x'], $svgMatches[0]['x'], "新ラベル「{$labelText}」のSVG X座標が一致すること");
             $this->assertSame($coords['y'], $svgMatches[0]['y'], "新ラベル「{$labelText}」のSVG Y座標が一致すること");
-            $this->assertSame($coords['x'], $jsonMatches[0]['x'], "新ラベル「{$labelText}」のJSON X座標が一致すること");
-            $this->assertSame($coords['y'], $jsonMatches[0]['y'], "新ラベル「{$labelText}」のJSON Y座標が一致すること");
         }
 
         // ストークマンション直下に4行のテナント・設備ラベルが順序通り追加されていることを検証
@@ -334,8 +258,62 @@ class SiteBaseMapViewerTest extends TestCase
         ];
         foreach ($preservedLines as $lineD) {
             $this->assertContains($lineD, $svgDs, "正当な構造線 {$lineD} がSVGに保持されていること");
-            $this->assertContains($lineD, $jsonDs, "正当な構造線 {$lineD} がJSONに保持されていること");
         }
+    }
+
+    /**
+     * 旧JSONファイルが存在しない状態でも、商店街ブース・設備配置図PDFがSVGから正常生成されることを検証
+     */
+    public function test_shopping_street_booth_facility_pdf_renders_from_svg_without_json_file(): void
+    {
+        $this->assertFileDoesNotExist(storage_path('app/site_map_base_20260927.json'));
+
+        $siteBaseMap = SiteBaseMap::create([
+            'name' => '商店街平面図 260813版 A3 1/400',
+            'cad_version' => '260813',
+            'paper_size' => 'A3',
+            'scale_ratio' => 7.0866,
+            'width_meters' => 118.80,
+            'height_meters' => 168.00,
+            'svg_path' => 'maps/shopping_street_base_map_260813.svg',
+            'pdf_path' => 'maps/shopping_street_base_map_260813.pdf',
+            'viewbox' => '0 0 842 1191',
+            'is_default' => true,
+            'is_active' => true,
+        ]);
+
+        $siteMap = SiteMap::factory()->boothFacility()->create([
+            'festival_edition_id' => $this->edition->id,
+            'site_base_map_id' => $siteBaseMap->id,
+            'title' => '商店街ブース・設備配置図',
+        ]);
+
+        $area = Area::factory()->create();
+        $waterMaster = BoothFacilityMaster::create([
+            'festival_edition_id' => $this->edition->id,
+            'area_id' => $area->id,
+            'name' => '手洗い設備1',
+            'category' => BoothFacilityCategory::WaterSupply->value,
+        ]);
+
+        SiteMapPlacement::create([
+            'site_map_id' => $siteMap->id,
+            'booth_facility_master_id' => $waterMaster->id,
+            'shape' => SiteMapShape::WaterSupply->value,
+            'pos_x' => 300.0,
+            'pos_y' => 400.0,
+            'width' => 14.0,
+            'height' => 14.0,
+        ]);
+
+        $response = $this->actingAs($this->user)
+            ->get(route('site-maps.pdf', $siteMap));
+
+        $response->assertOk();
+        $response->assertHeader('Content-Type', 'application/pdf');
+        $pdfBinary = (string) $response->getContent();
+        $this->assertStringStartsWith('%PDF-', $pdfBinary);
+        $this->assertGreaterThan(20000, strlen($pdfBinary));
     }
 
     /**

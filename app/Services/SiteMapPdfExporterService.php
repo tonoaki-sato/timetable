@@ -11,6 +11,8 @@ use Dompdf\Dompdf;
 
 class SiteMapPdfExporterService
 {
+    private const string SHOPPING_STREET_SVG_PATH = 'maps/shopping_street_base_map_260813.svg';
+
     public function __construct(
         protected BaseMapVectorRenderer $baseMapRenderer,
         protected SiteMapTypeRegistry $typeRegistry,
@@ -72,11 +74,7 @@ class SiteMapPdfExporterService
             $html = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>@page { margin: 0; }</style></head><body style="margin:0;padding:0;"></body></html>';
         }
 
-        $isLegacyPreset = $siteBaseMap->svg_path === 'maps/shopping_street_base_map_260813.svg'
-            && file_exists(storage_path('app/site_map_base_20260927.json'));
-        $paperDims = $isLegacyPreset
-            ? ['width' => 842.0, 'height' => 1191.0]
-            : $siteBaseMap->getViewboxDimensions();
+        $paperDims = $siteBaseMap->getViewboxDimensions();
 
         $dompdf->loadHtml($html);
         $dompdf->setPaper([0, 0, $paperDims['width'], $paperDims['height']], 'portrait');
@@ -92,18 +90,11 @@ class SiteMapPdfExporterService
         $fallbackBoldFont = $dompdf->getFontMetrics()->getFont('DejaVu Sans', 'bold') ?: $fallbackFont;
 
         $mapType = $siteMap->mapTypeEnum();
-        if ($isLegacyPreset) {
-            $placementsForLegend = $mapType === SiteMapType::BoothFacility
-                ? $siteMap->placements()->with('boothFacilityMaster')->get()
-                : null;
-            $this->baseMapRenderer->drawPresetJsonBaseMap(
-                $canvas,
-                $font,
-                $placementsForLegend,
-                $mapType === SiteMapType::BoothFacility
-            );
-        } else {
-            $this->baseMapRenderer->drawSvgFallbackBaseMap($canvas, $siteBaseMap, $font, $fallbackFont, $fallbackBoldFont);
+        $this->baseMapRenderer->drawSvgBaseMap($canvas, $siteBaseMap, $font, $fallbackFont, $fallbackBoldFont);
+
+        if ($mapType === SiteMapType::BoothFacility && $siteBaseMap->svg_path === self::SHOPPING_STREET_SVG_PATH) {
+            $placementsForLegend = $siteMap->placements()->with('boothFacilityMaster')->get();
+            $this->baseMapRenderer->drawWaterSupplyLegendCount($canvas, $font, $placementsForLegend);
         }
 
         $handler = $this->typeRegistry->resolve($mapType);

@@ -12,11 +12,11 @@ use Illuminate\Database\Eloquent\Collection;
 class BaseMapVectorRenderer
 {
     /**
-     * パース済み白地図ベースデータのプロセス内キャッシュ
+     * パース済みSVG描画コマンド列のプロセス内キャッシュ
      *
-     * @var array<string, array{paths: array<int, array<string, mixed>>, labels: array<int, array<string, mixed>>}>
+     * @var array<string, array<int, array<string, mixed>>>
      */
-    protected static array $parsedBaseMapCache = [];
+    protected static array $parsedSvgCommandCache = [];
 
     public function __construct(
         protected SvgGeometryParser $svgParser,
@@ -25,75 +25,28 @@ class BaseMapVectorRenderer
     ) {}
 
     /**
-     * 白地図ベース（道路・建物枠・3大駐車場詳細・凡例・タイトル枠・修正済建物名）を描画
+     * 商店街ベースマップ凡例「手洗い設備設置 Nヵ所」の動的数値オーバーレイを描画
      *
-     * @param  Collection<int, SiteMapPlacement>|null  $placements
+     * @param  Collection<int, SiteMapPlacement>  $placements
      */
-    public function drawPresetJsonBaseMap(
+    public function drawWaterSupplyLegendCount(
         CPDF $canvas,
         string $font,
-        ?Collection $placements = null,
-        bool $drawWaterLegend = true
+        Collection $placements,
     ): void {
-        $parsedBaseMap = $this->loadParsedBaseMapData();
-        if ($parsedBaseMap === null) {
-            return;
-        }
-
-        // パス描画
-        foreach ($parsedBaseMap['paths'] as $pathItem) {
-            $segments = $pathItem['segments'];
-            $fillRgb = $pathItem['fill_rgb'];
-            $strokeRgb = $pathItem['stroke_rgb'];
-            $w = $pathItem['w'];
-
-            if ($fillRgb !== null) {
-                foreach ($segments as $poly) {
-                    if (count($poly) >= 6) {
-                        $canvas->polygon($poly, $fillRgb, null, [], true);
-                    }
-                }
-            }
-
-            if ($strokeRgb !== null) {
-                foreach ($segments as $poly) {
-                    if (count($poly) === 4) {
-                        $canvas->line($poly[0], $poly[1], $poly[2], $poly[3], $strokeRgb, $w);
-                    } elseif (count($poly) > 4) {
-                        for ($i = 0; $i < count($poly) - 2; $i += 2) {
-                            $canvas->line($poly[$i], $poly[$i + 1], $poly[$i + 2], $poly[$i + 3], $strokeRgb, $w);
-                        }
-                    }
-                }
-            }
-        }
-
-        // 建物・凡例・タイトルラベル描画
         $labelColor = [0.118, 0.161, 0.231]; // #1e293b
-        foreach ($parsedBaseMap['labels'] as $lbl) {
-            $text = $lbl['text'];
-            $x = $lbl['x'];
-            $y = $lbl['y'];
-            $size = $lbl['size'];
-            if ($text !== '' && $size > 0) {
-                $this->textRenderer->drawMixedText($canvas, $x, $y - $size * 0.82, $text, $font, $size, $labelColor);
-            }
-        }
+        $waterCount = $placements->filter(
+            static fn (SiteMapPlacement $p): bool => $p->presenter()->effectiveShape() === SiteMapShape::WaterSupply
+        )->count();
 
-        // 凡例「手洗い設備設置 Nヵ所」の動的数値描画
-        if ($drawWaterLegend && $placements !== null) {
-            $waterCount = $placements->filter(
-                static fn ($p): bool => $p->presenter()->effectiveShape() === SiteMapShape::WaterSupply
-            )->count();
-            $canvas->filled_rectangle(82.0, 169.0, 100.0, 10.5, [1.0, 1.0, 1.0]);
-            $this->textRenderer->drawMixedText($canvas, 84.30, 170.5, "手洗い設備設置　{$waterCount}ヵ所", $font, 7.8, $labelColor);
-        }
+        $canvas->filled_rectangle(82.0, 169.0, 100.0, 10.5, [1.0, 1.0, 1.0]);
+        $this->textRenderer->drawMixedText($canvas, 84.30, 170.5, "手洗い設備設置　{$waterCount}ヵ所", $font, 7.8, $labelColor);
     }
 
     /**
-     * カスタムSVG白地図ファイルから基本図形・破線・円・テキストをパースして描画
+     * SVG白地図ファイルから基本図形・破線・円・テキストをパースして描画
      */
-    public function drawSvgFallbackBaseMap(
+    public function drawSvgBaseMap(
         CPDF $canvas,
         SiteBaseMap $siteBaseMap,
         ?string $font = null,
@@ -105,9 +58,76 @@ class BaseMapVectorRenderer
             return;
         }
 
+        $commands = $this->loadParsedSvgCommands($svgFullPath);
+        if ($commands === null) {
+            return;
+        }
+
+        foreach ($commands as $cmd) {
+            $type = $cmd['type'];
+            if ($type === 'rect') {
+                if ($cmd['fill_rgb'] !== null) {
+                    $canvas->filled_rectangle($cmd['x'], $cmd['y'], $cmd['w'], $cmd['h'], $cmd['fill_rgb']);
+                }
+                if ($cmd['stroke_rgb'] !== null) {
+                    $canvas->rectangle($cmd['x'], $cmd['y'], $cmd['w'], $cmd['h'], $cmd['stroke_rgb'], $cmd['stroke_w'], $cmd['dash']);
+                }
+            } elseif ($type === 'circle') {
+                if ($cmd['fill_rgb'] !== null) {
+                    $canvas->circle($cmd['cx'], $cmd['cy'], $cmd['r'], $cmd['fill_rgb'], null, [], true);
+                }
+                if ($cmd['stroke_rgb'] !== null) {
+                    $canvas->circle($cmd['cx'], $cmd['cy'], $cmd['r'], $cmd['stroke_rgb'], $cmd['stroke_w'], $cmd['dash'], false);
+                }
+            } elseif ($type === 'line') {
+                $canvas->line($cmd['x1'], $cmd['y1'], $cmd['x2'], $cmd['y2'], $cmd['stroke_rgb'], $cmd['stroke_w'], $cmd['dash']);
+            } elseif ($type === 'polygon' || $type === 'polyline') {
+                $points = $cmd['points'];
+                if ($type === 'polygon' && $cmd['fill_rgb'] !== null && count($points) >= 6) {
+                    $canvas->polygon($points, $cmd['fill_rgb'], null, [], true);
+                }
+                if ($cmd['stroke_rgb'] !== null) {
+                    for ($i = 0; $i < count($points) - 2; $i += 2) {
+                        $canvas->line($points[$i], $points[$i + 1], $points[$i + 2], $points[$i + 3], $cmd['stroke_rgb'], $cmd['stroke_w'], $cmd['dash']);
+                    }
+                    if ($type === 'polygon' && count($points) >= 6) {
+                        $last = count($points) - 2;
+                        $canvas->line($points[$last], $points[$last + 1], $points[0], $points[1], $cmd['stroke_rgb'], $cmd['stroke_w'], $cmd['dash']);
+                    }
+                }
+            } elseif ($type === 'path') {
+                $poly = $cmd['points'];
+                if ($cmd['fill_rgb'] !== null && count($poly) >= 6) {
+                    $canvas->polygon($poly, $cmd['fill_rgb'], null, [], true);
+                }
+                if ($cmd['stroke_rgb'] !== null) {
+                    for ($i = 0; $i < count($poly) - 2; $i += 2) {
+                        $canvas->line($poly[$i], $poly[$i + 1], $poly[$i + 2], $poly[$i + 3], $cmd['stroke_rgb'], $cmd['stroke_w'], $cmd['dash']);
+                    }
+                }
+            } elseif ($type === 'text' && $font !== null) {
+                $this->drawSvgTextCommand($canvas, $cmd, $font, $fallbackFont, $fallbackBoldFont);
+            }
+        }
+    }
+
+    /**
+     * SVGファイルのパース済み描画コマンド列をプロセス内キャッシュして返却
+     *
+     * @return array<int, array<string, mixed>>|null
+     */
+    protected function loadParsedSvgCommands(string $svgFullPath): ?array
+    {
+        clearstatcache(true, $svgFullPath);
+        $mtime = (int) (filemtime($svgFullPath) ?: 0);
+        $cacheKey = $svgFullPath.'|'.$mtime;
+        if (isset(self::$parsedSvgCommandCache[$cacheKey])) {
+            return self::$parsedSvgCommandCache[$cacheKey];
+        }
+
         $xml = (string) file_get_contents($svgFullPath);
         if (trim($xml) === '') {
-            return;
+            return null;
         }
 
         $dom = new \DOMDocument('1.0', 'UTF-8');
@@ -117,7 +137,7 @@ class BaseMapVectorRenderer
         libxml_use_internal_errors($prevErrors);
 
         if (! $loaded || ! $dom->documentElement instanceof \DOMElement) {
-            return;
+            return null;
         }
 
         $offsetX = 0.0;
@@ -129,8 +149,9 @@ class BaseMapVectorRenderer
             $offsetY = (float) $vbParts[1];
         }
 
-        $this->renderSvgNodeForPdf(
-            $canvas,
+        $commands = [];
+        $this->collectSvgCommands(
+            $commands,
             $dom->documentElement,
             'none',
             '#1e293b',
@@ -138,79 +159,21 @@ class BaseMapVectorRenderer
             [],
             $offsetX,
             $offsetY,
-            $font,
-            $fallbackFont,
-            $fallbackBoldFont,
         );
+
+        self::$parsedSvgCommandCache[$cacheKey] = $commands;
+
+        return $commands;
     }
 
     /**
-     * 白地図ベースJSONの読み込みとSVGパスパース結果をプロセス内キャッシュして返却
+     * SVGノードツリーを再帰走査して基本ベクター図形・破線・テキストの描画コマンドを収集
      *
-     * @return array{paths: array<int, array<string, mixed>>, labels: array<int, array<string, mixed>>}|null
-     */
-    protected function loadParsedBaseMapData(): ?array
-    {
-        $jsonPath = storage_path('app/site_map_base_20260927.json');
-        if (! file_exists($jsonPath)) {
-            return null;
-        }
-
-        $mtime = (int) (filemtime($jsonPath) ?: 0);
-        $cacheKey = $jsonPath.'|'.$mtime;
-        if (isset(self::$parsedBaseMapCache[$cacheKey])) {
-            return self::$parsedBaseMapCache[$cacheKey];
-        }
-
-        $baseData = json_decode((string) file_get_contents($jsonPath), true);
-        if (! is_array($baseData)) {
-            return null;
-        }
-
-        $parsedPaths = [];
-        foreach ($baseData['paths'] ?? [] as $pathItem) {
-            $d = (string) ($pathItem['d'] ?? '');
-            $segments = $this->svgParser->parseSvgPathToSegments($d);
-            if ($segments === []) {
-                continue;
-            }
-
-            $fill = $pathItem['fill'] ?? null;
-            $stroke = $pathItem['stroke'] ?? null;
-
-            $parsedPaths[] = [
-                'segments' => $segments,
-                'fill_rgb' => $fill !== null ? $this->svgParser->hexToRgb((string) $fill) : null,
-                'stroke_rgb' => $stroke !== null ? $this->svgParser->hexToRgb((string) $stroke) : null,
-                'w' => (float) ($pathItem['w'] ?? 0.42),
-            ];
-        }
-
-        $parsedLabels = [];
-        foreach ($baseData['labels'] ?? [] as $lbl) {
-            $parsedLabels[] = [
-                'text' => (string) ($lbl['text'] ?? ''),
-                'x' => (float) ($lbl['x'] ?? 0),
-                'y' => (float) ($lbl['y'] ?? 0),
-                'size' => (float) ($lbl['size'] ?? 8.0),
-            ];
-        }
-
-        self::$parsedBaseMapCache[$cacheKey] = [
-            'paths' => $parsedPaths,
-            'labels' => $parsedLabels,
-        ];
-
-        return self::$parsedBaseMapCache[$cacheKey];
-    }
-
-    /**
-     * SVGノードツリーを再帰走査して基本ベクター図形・破線・テキストを描画
-     *
+     * @param  array<int, array<string, mixed>>  $commands
      * @param  list<float>  $inheritedDash
      */
-    protected function renderSvgNodeForPdf(
-        CPDF $canvas,
+    protected function collectSvgCommands(
+        array &$commands,
         \DOMElement $element,
         string $inheritedFill,
         string $inheritedStroke,
@@ -218,9 +181,6 @@ class BaseMapVectorRenderer
         array $inheritedDash,
         float $offsetX,
         float $offsetY,
-        ?string $font = null,
-        ?string $fallbackFont = null,
-        ?string $fallbackBoldFont = null,
     ): void {
         $tag = strtolower((string) ($element->localName ?: $element->nodeName));
         if (in_array($tag, ['defs', 'style', 'script', 'metadata', 'title', 'desc'], true)) {
@@ -244,53 +204,59 @@ class BaseMapVectorRenderer
             $ry = (float) $element->getAttribute('y') - $offsetY;
             $rw = (float) $element->getAttribute('width');
             $rh = (float) $element->getAttribute('height');
-            if ($rw > 0 && $rh > 0) {
-                if ($fillRgb !== null) {
-                    $canvas->filled_rectangle($rx, $ry, $rw, $rh, $fillRgb);
-                }
-                if ($strokeRgb !== null) {
-                    $canvas->rectangle($rx, $ry, $rw, $rh, $strokeRgb, $strokeW, $dashStyle);
-                }
+            if ($rw > 0 && $rh > 0 && ($fillRgb !== null || $strokeRgb !== null)) {
+                $commands[] = [
+                    'type' => 'rect',
+                    'x' => $rx,
+                    'y' => $ry,
+                    'w' => $rw,
+                    'h' => $rh,
+                    'fill_rgb' => $fillRgb,
+                    'stroke_rgb' => $strokeRgb,
+                    'stroke_w' => $strokeW,
+                    'dash' => $dashStyle,
+                ];
             }
         } elseif ($tag === 'circle') {
             $cx = (float) $element->getAttribute('cx') - $offsetX;
             $cy = (float) $element->getAttribute('cy') - $offsetY;
             $r = (float) $element->getAttribute('r');
-            if ($r > 0) {
-                if ($fillRgb !== null) {
-                    $canvas->circle($cx, $cy, $r, $fillRgb, null, [], true);
-                }
-                if ($strokeRgb !== null) {
-                    $canvas->circle($cx, $cy, $r, $strokeRgb, $strokeW, $dashStyle, false);
-                }
+            if ($r > 0 && ($fillRgb !== null || $strokeRgb !== null)) {
+                $commands[] = [
+                    'type' => 'circle',
+                    'cx' => $cx,
+                    'cy' => $cy,
+                    'r' => $r,
+                    'fill_rgb' => $fillRgb,
+                    'stroke_rgb' => $strokeRgb,
+                    'stroke_w' => $strokeW,
+                    'dash' => $dashStyle,
+                ];
             }
         } elseif ($tag === 'line') {
             if ($strokeRgb !== null) {
-                $canvas->line(
-                    (float) $element->getAttribute('x1') - $offsetX,
-                    (float) $element->getAttribute('y1') - $offsetY,
-                    (float) $element->getAttribute('x2') - $offsetX,
-                    (float) $element->getAttribute('y2') - $offsetY,
-                    $strokeRgb,
-                    $strokeW,
-                    $dashStyle
-                );
+                $commands[] = [
+                    'type' => 'line',
+                    'x1' => (float) $element->getAttribute('x1') - $offsetX,
+                    'y1' => (float) $element->getAttribute('y1') - $offsetY,
+                    'x2' => (float) $element->getAttribute('x2') - $offsetX,
+                    'y2' => (float) $element->getAttribute('y2') - $offsetY,
+                    'stroke_rgb' => $strokeRgb,
+                    'stroke_w' => $strokeW,
+                    'dash' => $dashStyle,
+                ];
             }
         } elseif ($tag === 'polygon' || $tag === 'polyline') {
             $points = $this->svgParser->parseSvgPoints($element->getAttribute('points'), $offsetX, $offsetY);
-            if (count($points) >= 4) {
-                if ($tag === 'polygon' && $fillRgb !== null && count($points) >= 6) {
-                    $canvas->polygon($points, $fillRgb, null, [], true);
-                }
-                if ($strokeRgb !== null) {
-                    for ($i = 0; $i < count($points) - 2; $i += 2) {
-                        $canvas->line($points[$i], $points[$i + 1], $points[$i + 2], $points[$i + 3], $strokeRgb, $strokeW, $dashStyle);
-                    }
-                    if ($tag === 'polygon' && count($points) >= 6) {
-                        $last = count($points) - 2;
-                        $canvas->line($points[$last], $points[$last + 1], $points[0], $points[1], $strokeRgb, $strokeW, $dashStyle);
-                    }
-                }
+            if (count($points) >= 4 && ($fillRgb !== null || $strokeRgb !== null)) {
+                $commands[] = [
+                    'type' => $tag,
+                    'points' => $points,
+                    'fill_rgb' => $fillRgb,
+                    'stroke_rgb' => $strokeRgb,
+                    'stroke_w' => $strokeW,
+                    'dash' => $dashStyle,
+                ];
             }
         } elseif ($tag === 'path') {
             $segments = $this->svgParser->parseSvgPathToSegments($element->getAttribute('d'));
@@ -303,23 +269,28 @@ class BaseMapVectorRenderer
                         }
                     }
                 }
-                if ($fillRgb !== null && count($poly) >= 6) {
-                    $canvas->polygon($poly, $fillRgb, null, [], true);
-                }
-                if ($strokeRgb !== null) {
-                    for ($i = 0; $i < count($poly) - 2; $i += 2) {
-                        $canvas->line($poly[$i], $poly[$i + 1], $poly[$i + 2], $poly[$i + 3], $strokeRgb, $strokeW, $dashStyle);
-                    }
+                if ($fillRgb !== null || $strokeRgb !== null) {
+                    $commands[] = [
+                        'type' => 'path',
+                        'points' => $poly,
+                        'fill_rgb' => $fillRgb,
+                        'stroke_rgb' => $strokeRgb,
+                        'stroke_w' => $strokeW,
+                        'dash' => $dashStyle,
+                    ];
                 }
             }
-        } elseif ($tag === 'text' && $font !== null) {
-            $this->renderSvgTextElementForPdf($canvas, $element, $fillRgb, $offsetX, $offsetY, $font, $fallbackFont, $fallbackBoldFont);
+        } elseif ($tag === 'text') {
+            $textCommand = $this->buildSvgTextCommand($element, $fillRgb, $offsetX, $offsetY);
+            if ($textCommand !== null) {
+                $commands[] = $textCommand;
+            }
         }
 
         foreach ($element->childNodes as $child) {
             if ($child instanceof \DOMElement) {
-                $this->renderSvgNodeForPdf(
-                    $canvas,
+                $this->collectSvgCommands(
+                    $commands,
                     $child,
                     $fillAttr,
                     $strokeAttr,
@@ -327,9 +298,6 @@ class BaseMapVectorRenderer
                     $dashStyle,
                     $offsetX,
                     $offsetY,
-                    $font,
-                    $fallbackFont,
-                    $fallbackBoldFont,
                 );
             }
         }
@@ -358,23 +326,32 @@ class BaseMapVectorRenderer
     }
 
     /**
-     * SVG `<text>` 要素を回転・配置指定を含めて CPDF キャンバスへ描画
+     * SVG `<text>` 要素から描画コマンドを構築
      *
      * @param  array{float, float, float}|null  $fillRgb
+     * @return array{
+     *     type: 'text',
+     *     text: string,
+     *     tx: float,
+     *     ty: float,
+     *     font_size: float,
+     *     is_bold: bool,
+     *     color: array{float, float, float},
+     *     anchor: string,
+     *     rot_deg: float,
+     *     rot_cx: float,
+     *     rot_cy: float
+     * }|null
      */
-    protected function renderSvgTextElementForPdf(
-        CPDF $canvas,
+    protected function buildSvgTextCommand(
         \DOMElement $element,
         ?array $fillRgb,
         float $offsetX,
         float $offsetY,
-        string $font,
-        ?string $fallbackFont,
-        ?string $fallbackBoldFont,
-    ): void {
+    ): ?array {
         $text = trim((string) $element->textContent);
         if ($text === '') {
-            return;
+            return null;
         }
 
         $tx = (float) $element->getAttribute('x') - $offsetX;
@@ -387,21 +364,7 @@ class BaseMapVectorRenderer
         $weightAttr = strtolower(trim($element->getAttribute('font-weight')));
         $isBold = $weightAttr === 'bold' || (is_numeric($weightAttr) && (int) $weightAttr >= 700);
         $textColor = $fillRgb ?? [0.059, 0.090, 0.165];
-
         $anchor = strtolower(trim($element->getAttribute('text-anchor')));
-        $drawX = $tx;
-        if ($anchor === 'middle' || $anchor === 'end') {
-            $measuredWidth = $this->textRenderer->measureMixedTextWidth(
-                $canvas,
-                $text,
-                $font,
-                $fontSize,
-                $fallbackFont,
-                $isBold,
-                $fallbackBoldFont,
-            );
-            $drawX -= $anchor === 'middle' ? $measuredWidth / 2.0 : $measuredWidth;
-        }
 
         $rotDeg = 0.0;
         $rotCx = $tx;
@@ -417,25 +380,78 @@ class BaseMapVectorRenderer
             }
         }
 
-        if ($rotDeg !== 0.0) {
+        return [
+            'type' => 'text',
+            'text' => $text,
+            'tx' => $tx,
+            'ty' => $ty,
+            'font_size' => $fontSize,
+            'is_bold' => $isBold,
+            'color' => $textColor,
+            'anchor' => $anchor,
+            'rot_deg' => $rotDeg,
+            'rot_cx' => $rotCx,
+            'rot_cy' => $rotCy,
+        ];
+    }
+
+    /**
+     * SVGテキスト描画コマンドを回転・配置指定を含めて CPDF キャンバスへ描画
+     *
+     * @param  array{
+     *     type: 'text',
+     *     text: string,
+     *     tx: float,
+     *     ty: float,
+     *     font_size: float,
+     *     is_bold: bool,
+     *     color: array{float, float, float},
+     *     anchor: string,
+     *     rot_deg: float,
+     *     rot_cx: float,
+     *     rot_cy: float
+     * }  $cmd
+     */
+    protected function drawSvgTextCommand(
+        CPDF $canvas,
+        array $cmd,
+        string $font,
+        ?string $fallbackFont,
+        ?string $fallbackBoldFont,
+    ): void {
+        $drawX = $cmd['tx'];
+        if ($cmd['anchor'] === 'middle' || $cmd['anchor'] === 'end') {
+            $measuredWidth = $this->textRenderer->measureMixedTextWidth(
+                $canvas,
+                $cmd['text'],
+                $font,
+                $cmd['font_size'],
+                $fallbackFont,
+                $cmd['is_bold'],
+                $fallbackBoldFont,
+            );
+            $drawX -= $cmd['anchor'] === 'middle' ? $measuredWidth / 2.0 : $measuredWidth;
+        }
+
+        if ($cmd['rot_deg'] !== 0.0) {
             $canvas->save();
-            $canvas->rotate($rotDeg, $rotCx, $rotCy);
+            $canvas->rotate($cmd['rot_deg'], $cmd['rot_cx'], $cmd['rot_cy']);
         }
 
         $this->textRenderer->drawMixedTextAtBaseline(
             $canvas,
             $drawX,
-            $ty,
-            $text,
+            $cmd['ty'],
+            $cmd['text'],
             $font,
-            $fontSize,
-            $textColor,
+            $cmd['font_size'],
+            $cmd['color'],
             $fallbackFont,
-            $isBold,
+            $cmd['is_bold'],
             $fallbackBoldFont,
         );
 
-        if ($rotDeg !== 0.0) {
+        if ($cmd['rot_deg'] !== 0.0) {
             $canvas->restore();
         }
     }
