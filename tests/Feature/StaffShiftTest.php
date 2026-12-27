@@ -530,4 +530,47 @@ class StaffShiftTest extends TestCase
         $this->assertStringContainsString('no-store', $cacheControl);
         $this->assertStringContainsString('private', $cacheControl);
     }
+
+    public function test_leader_request_checks_timetable_within_same_festival_edition(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 10, 11, 9, 0, 0));
+
+        try {
+            $otherEdition = FestivalEdition::factory()->create(['year' => 2027]);
+            Timetable::factory()->create([
+                'festival_edition_id' => $otherEdition->id,
+                'target_date' => '2026-10-11',
+                'name' => '別回次同日運行テスト',
+            ]);
+
+            $leader = Staff::factory()->create(['is_active' => true]);
+            $editionASection = EditionSection::factory()->create([
+                'festival_edition_id' => $this->edition->id,
+            ]);
+            $editionASection->staffAssignments()->create([
+                'staff_id' => $leader->id,
+                'role' => SectionStaffRole::Leader->value,
+            ]);
+
+            // 自回次には 2026-10-11 の運行計画が存在しないため、別回次に同日レコードがあっても422で拒否されること
+            $this->postJson(route('staff.myshift.section-requests.store', [
+                'token' => $leader->access_token,
+                'editionSection' => $editionASection->id,
+            ]), [
+                'target_date' => '2026-10-11',
+                'request_type' => 'staffing',
+                'requested_count' => 1,
+                'reason' => '別回次混線防止テスト',
+            ])->assertStatus(422);
+
+            $this->assertDatabaseMissing('section_requests', [
+                'festival_edition_id' => $this->edition->id,
+                'section_id' => $editionASection->section_id,
+                'target_date' => '2026-10-11',
+                'requested_by_staff_id' => $leader->id,
+            ]);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
 }

@@ -25,6 +25,7 @@ class StaffShiftService
     {
         $targetDate = Carbon::parse((string) $validated['target_date'])->startOfDay();
         $timetable = Timetable::query()
+            ->where('festival_edition_id', $editionSection->festival_edition_id)
             ->whereDate('target_date', $targetDate->toDateString())
             ->orderBy('id')
             ->first();
