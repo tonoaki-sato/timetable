@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\VisitorMap\VisitorMapSection;
+use App\Enums\VisitorMap\VisitorSpotToiletType;
 use App\Models\VisitorMap;
 use App\Models\VisitorMapSpot;
 use App\Repositories\Contracts\VisitorMapRepositoryInterface;
@@ -32,6 +33,8 @@ class VisitorMapSpotService
             'is_cancelled' => (bool) ($data['is_cancelled'] ?? false),
             'show_on_map' => array_key_exists('show_on_map', $data) ? (bool) $data['show_on_map'] : true,
             'show_in_card_list' => array_key_exists('show_in_card_list', $data) ? (bool) $data['show_in_card_list'] : true,
+            'toilet_type' => (isset($data['toilet_type']) && $data['toilet_type'] !== '') ? VisitorSpotToiletType::from((string) $data['toilet_type']) : null,
+            'has_nursing_room' => (bool) ($data['has_nursing_room'] ?? false),
             'pin_x' => $data['pin_x'] ?? 480.0,
             'pin_y' => $data['pin_y'] ?? 114.0,
             'label_text' => $data['label_text'] ?? null,
@@ -59,6 +62,7 @@ class VisitorMapSpotService
             'is_cancelled',
             'show_on_map',
             'show_in_card_list',
+            'has_nursing_room',
             'pin_x',
             'pin_y',
             'label_text',
@@ -77,6 +81,12 @@ class VisitorMapSpotService
 
         if (array_key_exists('map_section', $data)) {
             $payload['map_section'] = VisitorMapSection::from((string) $data['map_section']);
+        }
+
+        if (array_key_exists('toilet_type', $data)) {
+            $payload['toilet_type'] = ($data['toilet_type'] !== null && $data['toilet_type'] !== '')
+                ? VisitorSpotToiletType::from((string) $data['toilet_type'])
+                : null;
         }
 
         return $this->repository->updateSpot($spot, $payload);

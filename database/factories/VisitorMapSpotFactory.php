@@ -33,6 +33,8 @@ class VisitorMapSpotFactory extends Factory
             'is_cancelled' => false,
             'show_on_map' => true,
             'show_in_card_list' => true,
+            'toilet_type' => null,
+            'has_nursing_room' => false,
             'pin_x' => $this->faker->randomFloat(2, 108, 820),
             'pin_y' => 114.00,
             'label_text' => null,

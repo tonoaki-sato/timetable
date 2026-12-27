@@ -69,6 +69,8 @@ return new class extends Migration
             $table->boolean('is_cancelled')->default(false);
             $table->boolean('show_on_map')->default(true);
             $table->boolean('show_in_card_list')->default(true);
+            $table->string('toilet_type', 20)->nullable();
+            $table->boolean('has_nursing_room')->default(false);
             $table->decimal('pin_x', 8, 2)->nullable();
             $table->decimal('pin_y', 8, 2)->nullable();
             $table->string('label_text', 80)->nullable();

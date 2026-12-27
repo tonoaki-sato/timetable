@@ -2,6 +2,8 @@
 
 namespace App\Presenters;
 
+use App\Enums\VisitorMap\VisitorFacilityKind;
+use App\Enums\VisitorMap\VisitorSpotToiletType;
 use App\Models\VisitorMapSpot;
 
 class VisitorMapSpotPresenter
@@ -31,5 +33,36 @@ class VisitorMapSpotPresenter
         $sub = trim((string) $this->spot->sub_category);
 
         return $sub !== '' ? $sub : '出店・展示コーナー';
+    }
+
+    /**
+     * カード1行目右端に表示する設備バッジ一覧（当日休止時は非表示）
+     *
+     * @return list<array{key: string, label: string, color_hex: string}>
+     */
+    public function cardAmenityBadges(): array
+    {
+        if ($this->spot->is_cancelled) {
+            return [];
+        }
+
+        $badges = [];
+        if ($this->spot->toilet_type instanceof VisitorSpotToiletType) {
+            $badges[] = [
+                'key' => $this->spot->toilet_type === VisitorSpotToiletType::Free ? 'free_toilet' : 'paid_toilet',
+                'label' => $this->spot->toilet_type->label(),
+                'color_hex' => $this->spot->toilet_type->colorHex(),
+            ];
+        }
+
+        if ($this->spot->has_nursing_room) {
+            $badges[] = [
+                'key' => 'nursing_room',
+                'label' => VisitorFacilityKind::Nursing->label(),
+                'color_hex' => VisitorFacilityKind::Nursing->defaultColor(),
+            ];
+        }
+
+        return $badges;
     }
 }

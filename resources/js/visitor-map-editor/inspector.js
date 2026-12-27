@@ -69,6 +69,7 @@ function computeActualCardPreviewMetrics(mapMeta, spots, section) {
     const cardWPt = (contentW - gap * Math.max(0, cols - 1)) / cols;
     const titlePt = Math.max(6.6, Math.min(8.6, cardHPt * 0.24));
     const descPt = Math.max(5.8, Math.min(7.2, cardHPt * 0.19));
+    const badgePt = Math.max(4.6, Math.min(6.0, cardHPt * 0.175));
 
     const widthMm = Math.round(cardWPt * PT_TO_MM);
     const heightMm = Math.round(cardHPt * PT_TO_MM);
@@ -78,6 +79,7 @@ function computeActualCardPreviewMetrics(mapMeta, spots, section) {
         heightPx: Math.round(cardHPt * PT_TO_PX),
         titlePx: Number((titlePt * PT_TO_PX).toFixed(1)),
         descPx: Number((descPt * PT_TO_PX).toFixed(1)),
+        badgePx: Number((badgePt * PT_TO_PX).toFixed(1)),
         specLabel: `${paper.label} ${cols}列・実寸約 ${widthMm}×${heightMm}mm`,
     };
 }
@@ -120,8 +122,12 @@ export function initEditorInspector(state, setStatus) {
     const inspShowInCards = document.getElementById('insp-show-in-cards');
     const inspIsCancelled = document.getElementById('insp-is-cancelled');
     const inspShowLeader = document.getElementById('insp-show-leader');
+    const inspHasFreeToilet = document.getElementById('insp-has-free-toilet');
+    const inspHasPaidToilet = document.getElementById('insp-has-paid-toilet');
+    const inspHasNursingRoom = document.getElementById('insp-has-nursing-room');
     const cardPreviewEl = document.getElementById('insp-card-preview');
     const cardPreviewTitle = document.getElementById('insp-card-preview-title');
+    const cardPreviewBadges = document.getElementById('insp-card-preview-badges');
     const cardPreviewDesc = document.getElementById('insp-card-preview-desc');
     const cardPreviewSpec = document.getElementById('insp-card-preview-spec');
 
@@ -165,6 +171,35 @@ export function initEditorInspector(state, setStatus) {
 
         cardPreviewTitle.textContent = `${num}. ${name}`;
         cardPreviewDesc.textContent = desc;
+        if (cardPreviewBadges) {
+            cardPreviewBadges.replaceChildren();
+            if (!cancelled) {
+                const amenityDefs = state.data.options?.spot_amenities || {
+                    free_toilet: { label: '無料トイレ', color_hex: '#0F766E' },
+                    paid_toilet: { label: '100円トイレ', color_hex: '#B45309' },
+                    nursing_room: { label: '授乳室', color_hex: '#BE185D' },
+                };
+                const selectedKeys = [];
+                if (inspHasFreeToilet?.checked) {
+                    selectedKeys.push('free_toilet');
+                } else if (inspHasPaidToilet?.checked) {
+                    selectedKeys.push('paid_toilet');
+                }
+                if (inspHasNursingRoom?.checked) {
+                    selectedKeys.push('nursing_room');
+                }
+                selectedKeys.forEach((key) => {
+                    const def = amenityDefs[key];
+                    if (!def) return;
+                    const badgeEl = document.createElement('span');
+                    badgeEl.className = 'inline-flex items-center rounded px-1.5 py-0.5 font-extrabold text-white leading-none whitespace-nowrap shrink-0';
+                    badgeEl.style.backgroundColor = def.color_hex;
+                    badgeEl.style.fontSize = `${metrics.badgePx}px`;
+                    badgeEl.textContent = def.label;
+                    cardPreviewBadges.appendChild(badgeEl);
+                });
+            }
+        }
         applyPastelCardStyle(cardPreviewEl, color, cancelled);
         cardPreviewTitle.style.color = cancelled ? '#475569' : '#3E2723';
         cardPreviewDesc.style.color = cancelled ? '#B91C1C' : '#475569';
@@ -366,6 +401,9 @@ export function initEditorInspector(state, setStatus) {
             if (inspShowInCards) inspShowInCards.checked = Boolean(spot.show_in_card_list);
             if (inspIsCancelled) inspIsCancelled.checked = Boolean(spot.is_cancelled);
             if (inspShowLeader) inspShowLeader.checked = Boolean(spot.show_leader_line);
+            if (inspHasFreeToilet) inspHasFreeToilet.checked = spot.toilet_type === 'free';
+            if (inspHasPaidToilet) inspHasPaidToilet.checked = spot.toilet_type === 'paid';
+            if (inspHasNursingRoom) inspHasNursingRoom.checked = Boolean(spot.has_nursing_room);
             updateLiveCardPreview();
             return;
         }
@@ -410,6 +448,20 @@ export function initEditorInspector(state, setStatus) {
         el?.addEventListener('change', updateLiveCardPreview);
     });
 
+    inspHasFreeToilet?.addEventListener('change', () => {
+        if (inspHasFreeToilet.checked && inspHasPaidToilet) {
+            inspHasPaidToilet.checked = false;
+        }
+        updateLiveCardPreview();
+    });
+    inspHasPaidToilet?.addEventListener('change', () => {
+        if (inspHasPaidToilet.checked && inspHasFreeToilet) {
+            inspHasFreeToilet.checked = false;
+        }
+        updateLiveCardPreview();
+    });
+    inspHasNursingRoom?.addEventListener('change', updateLiveCardPreview);
+
     // スポット保存
     spotForm?.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -427,6 +479,8 @@ export function initEditorInspector(state, setStatus) {
             show_in_card_list: Boolean(inspShowInCards?.checked),
             is_cancelled: Boolean(inspIsCancelled?.checked),
             show_leader_line: Boolean(inspShowLeader?.checked),
+            toilet_type: inspHasFreeToilet?.checked ? 'free' : (inspHasPaidToilet?.checked ? 'paid' : null),
+            has_nursing_room: Boolean(inspHasNursingRoom?.checked),
         };
         if (payload.show_leader_line && (spot.label_x === null || spot.label_y === null)) {
             payload.label_x = Number(spot.pin_x || 480);

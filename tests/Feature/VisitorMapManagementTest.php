@@ -84,6 +84,16 @@ class VisitorMapManagementTest extends TestCase
             ->assertSee('insp-spot-pin-dot', false)
             ->assertSee('insp-fac-badge-dot', false)
             ->assertSee('insp-card-preview-spec', false)
+            ->assertSee('insp-card-preview-badges', false)
+            ->assertSee('insp-has-free-toilet', false)
+            ->assertSee('insp-has-paid-toilet', false)
+            ->assertSee('insp-has-nursing-room', false)
+            ->assertSee('無料トイレ')
+            ->assertSee('100円トイレ')
+            ->assertSee('授乳室')
+            ->assertDontSee('仮設トイレ（無料）')
+            ->assertDontSee('公衆トイレ（有料）')
+            ->assertDontSee('授乳室テント')
             ->assertSee('whitespace-nowrap', false)
             ->assertSee('has-[:checked]:border-indigo-400', false)
             ->assertSee('layer-guides', false)
@@ -164,7 +174,13 @@ class VisitorMapManagementTest extends TestCase
         $map = VisitorMap::query()->where('title', '前日確定版マップ')->firstOrFail();
         $createRes->assertRedirect(route('visitor-maps.editor', $map));
 
-        VisitorMapSpot::factory()->create(['visitor_map_id' => $map->id, 'pin_number' => 1, 'name' => '複製テスト店']);
+        VisitorMapSpot::factory()->create([
+            'visitor_map_id' => $map->id,
+            'pin_number' => 1,
+            'name' => '複製テスト店',
+            'toilet_type' => 'paid',
+            'has_nursing_room' => true,
+        ]);
 
         $this->actingAs($this->operator)
             ->post(route('visitor-maps.clone', $map))
@@ -173,6 +189,9 @@ class VisitorMapManagementTest extends TestCase
         $cloned = VisitorMap::query()->where('title', '前日確定版マップ（複製）')->first();
         $this->assertNotNull($cloned);
         $this->assertSame(1, $cloned->spots()->count());
+        $clonedSpot = $cloned->spots()->firstOrFail();
+        $this->assertSame('paid', $clonedSpot->toilet_type?->value);
+        $this->assertTrue($clonedSpot->has_nursing_room);
 
         $this->actingAs($this->operator)
             ->delete(route('visitor-maps.destroy', $cloned))

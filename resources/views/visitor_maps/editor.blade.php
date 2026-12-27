@@ -314,6 +314,28 @@
                                     </label>
                                 </div>
                             </div>
+
+                            <div>
+                                <div class="block text-[11px] font-bold text-slate-700 mb-1.5">併設設備（カード表示）</div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <label for="insp-has-free-toilet"
+                                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold whitespace-nowrap shrink-0 cursor-pointer hover:border-teal-300 hover:bg-teal-50/40 has-[:checked]:border-teal-500 has-[:checked]:bg-teal-50 has-[:checked]:text-teal-900 transition select-none">
+                                        <input type="checkbox" id="insp-has-free-toilet" class="h-3.5 w-3.5 rounded border border-slate-300 accent-teal-700 shrink-0">
+                                        <span class="whitespace-nowrap">無料トイレ</span>
+                                    </label>
+                                    <label for="insp-has-paid-toilet"
+                                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold whitespace-nowrap shrink-0 cursor-pointer hover:border-amber-300 hover:bg-amber-50/40 has-[:checked]:border-amber-500 has-[:checked]:bg-amber-50 has-[:checked]:text-amber-900 transition select-none">
+                                        <input type="checkbox" id="insp-has-paid-toilet" class="h-3.5 w-3.5 rounded border border-slate-300 accent-amber-700 shrink-0">
+                                        <span class="whitespace-nowrap">100円トイレ</span>
+                                    </label>
+                                    <label for="insp-has-nursing-room"
+                                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold whitespace-nowrap shrink-0 cursor-pointer hover:border-pink-300 hover:bg-pink-50/40 has-[:checked]:border-pink-500 has-[:checked]:bg-pink-50 has-[:checked]:text-pink-900 transition select-none">
+                                        <input type="checkbox" id="insp-has-nursing-room" class="h-3.5 w-3.5 rounded border border-slate-300 accent-pink-700 shrink-0">
+                                        <span class="whitespace-nowrap">授乳室</span>
+                                    </label>
+                                </div>
+                                <p class="text-[10px] text-slate-500 mt-1">※「無料トイレ」「100円トイレ」はいずれか一方のみ選択可（チェック項目をカード右上に表示）</p>
+                            </div>
                         </div>
                     </div>
 
@@ -332,7 +354,10 @@
                             </div>
                             <div class="inline-block max-w-full overflow-x-auto rounded-lg bg-[#FBF7EC] border border-[#DEC99B] p-2.5">
                                 <div id="insp-card-preview" class="rounded-[6px] border bg-white px-2.5 py-1.5 shadow-2xs flex flex-col justify-center box-border max-w-full">
-                                    <div id="insp-card-preview-title" class="font-extrabold truncate leading-tight"></div>
+                                    <div class="flex items-center justify-between gap-1.5 min-w-0">
+                                        <div id="insp-card-preview-title" class="font-extrabold truncate leading-tight min-w-0"></div>
+                                        <div id="insp-card-preview-badges" class="flex items-center gap-1 shrink-0"></div>
+                                    </div>
                                     <div id="insp-card-preview-desc" class="truncate leading-tight mt-0.5"></div>
                                 </div>
                             </div>

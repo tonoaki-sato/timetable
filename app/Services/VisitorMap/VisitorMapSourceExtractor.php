@@ -324,12 +324,15 @@ class VisitorMapSourceExtractor
         }
 
         $mapped = $this->coordinateMapper->map($placement, $item);
+        $label = in_array($kind, [VisitorFacilityKind::Toilet, VisitorFacilityKind::ToiletPaid, VisitorFacilityKind::Nursing], true)
+            ? $kind->label()
+            : ($item->name ?: $kind->label());
 
         return [
             'booth_facility_master_id' => $item->id,
             'site_map_placement_id' => $placement?->id,
             'facility_kind' => $kind,
-            'label' => $item->name ?: $kind->label(),
+            'label' => $label,
             'map_section' => $mapped['map_section'],
             'pos_x' => $mapped['x'],
             'pos_y' => $mapped['y'],

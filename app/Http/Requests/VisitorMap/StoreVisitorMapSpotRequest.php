@@ -3,6 +3,7 @@
 namespace App\Http\Requests\VisitorMap;
 
 use App\Enums\VisitorMap\VisitorMapSection;
+use App\Enums\VisitorMap\VisitorSpotToiletType;
 use App\Models\VisitorMap;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -32,6 +33,8 @@ class StoreVisitorMapSpotRequest extends FormRequest
             'is_cancelled' => ['nullable', 'boolean'],
             'show_on_map' => ['nullable', 'boolean'],
             'show_in_card_list' => ['nullable', 'boolean'],
+            'toilet_type' => ['nullable', 'string', Rule::in(VisitorSpotToiletType::values())],
+            'has_nursing_room' => ['nullable', 'boolean'],
             'pin_x' => ['nullable', 'numeric', 'min:-200', 'max:3000'],
             'pin_y' => ['nullable', 'numeric', 'min:-200', 'max:3000'],
             'label_text' => ['nullable', 'string', 'max:80'],

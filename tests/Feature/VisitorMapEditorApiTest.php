@@ -96,6 +96,66 @@ class VisitorMapEditorApiTest extends TestCase
         $this->assertDatabaseHas('visitor_map_spots', ['id' => $id1, 'pin_number' => 2]);
     }
 
+    public function test_spot_toilet_type_and_nursing_room_attributes_persist_switch_and_validate(): void
+    {
+        $edition = FestivalEdition::factory()->create(['year' => 2026]);
+        $map = VisitorMap::factory()->create(['festival_edition_id' => $edition->id]);
+        $cat = VisitorMapCategory::factory()->create(['visitor_map_id' => $map->id]);
+
+        $createRes = $this->actingAs($this->operator)->postJson(route('visitor-maps.spots.store', $map), [
+            'visitor_map_category_id' => $cat->id,
+            'map_section' => 'north',
+            'pin_number' => 1,
+            'name' => '市野屋商店',
+            'toilet_type' => 'free',
+            'has_nursing_room' => true,
+            'pin_x' => 180,
+            'pin_y' => 114,
+        ])->assertCreated();
+
+        $spotId = $createRes->json('spot_id');
+        $this->assertDatabaseHas('visitor_map_spots', [
+            'id' => $spotId,
+            'toilet_type' => 'free',
+            'has_nursing_room' => true,
+        ]);
+
+        $createdSpot = collect($createRes->json('data.spots'))->firstWhere('id', $spotId);
+        $this->assertSame(['無料トイレ', '授乳室'], array_column($createdSpot['amenity_badges'], 'label'));
+
+        // 無料トイレ → 100円トイレへ排他切替
+        $paidRes = $this->actingAs($this->operator)->putJson(route('visitor-maps.spots.update', [$map, $spotId]), [
+            'toilet_type' => 'paid',
+        ])->assertOk();
+
+        $this->assertDatabaseHas('visitor_map_spots', [
+            'id' => $spotId,
+            'toilet_type' => 'paid',
+            'has_nursing_room' => true,
+        ]);
+        $paidSpot = collect($paidRes->json('data.spots'))->firstWhere('id', $spotId);
+        $this->assertSame(['100円トイレ', '授乳室'], array_column($paidSpot['amenity_badges'], 'label'));
+
+        // トイレ・授乳室の解除
+        $clearRes = $this->actingAs($this->operator)->putJson(route('visitor-maps.spots.update', [$map, $spotId]), [
+            'toilet_type' => null,
+            'has_nursing_room' => false,
+        ])->assertOk();
+
+        $this->assertDatabaseHas('visitor_map_spots', [
+            'id' => $spotId,
+            'toilet_type' => null,
+            'has_nursing_room' => false,
+        ]);
+        $clearedSpot = collect($clearRes->json('data.spots'))->firstWhere('id', $spotId);
+        $this->assertSame([], $clearedSpot['amenity_badges']);
+
+        // 不正な toilet_type は 422
+        $this->actingAs($this->operator)->putJson(route('visitor-maps.spots.update', [$map, $spotId]), [
+            'toilet_type' => 'invalid',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['toilet_type']);
+    }
+
     public function test_custom_svg_is_sanitized_and_north_south_mascots_can_be_uploaded(): void
     {
         $edition = FestivalEdition::factory()->create(['year' => 2026]);

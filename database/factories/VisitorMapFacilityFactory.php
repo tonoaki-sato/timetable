@@ -26,7 +26,7 @@ class VisitorMapFacilityFactory extends Factory
             'booth_facility_master_id' => null,
             'site_map_placement_id' => null,
             'facility_kind' => VisitorFacilityKind::Toilet,
-            'label' => '仮設トイレ（無料）',
+            'label' => '無料トイレ',
             'pos_x' => 422.00,
             'pos_y' => 262.00,
             'scale' => 1.00,

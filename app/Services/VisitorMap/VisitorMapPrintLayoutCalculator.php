@@ -260,6 +260,7 @@ class VisitorMapPrintLayoutCalculator
                 'sub_category' => $spot->sub_category,
                 'description' => $spot->presenter()->cardDescription(),
                 'is_cancelled' => (bool) $spot->is_cancelled,
+                'amenity_badges' => $spot->presenter()->cardAmenityBadges(),
                 'color_hex' => ($spot->relationLoaded('category') ? $spot->category?->color_hex : null) ?? '#D9532F',
                 'x' => round($x, 2),
                 'y' => round($y, 2),

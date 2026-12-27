@@ -216,17 +216,34 @@ document.addEventListener('DOMContentLoaded', () => {
                 el.style.borderLeftWidth = '4px';
                 el.style.backgroundColor = card.is_cancelled ? '#F1F5F9' : `${hex}16`;
 
+                const headerRow = document.createElement('div');
+                headerRow.className = 'flex items-center justify-between gap-1 min-w-0';
+
                 const t = document.createElement('div');
-                t.className = 'font-extrabold text-xs truncate';
+                t.className = 'font-extrabold text-xs truncate min-w-0';
                 t.style.color = card.is_cancelled ? '#475569' : '#3E2723';
                 t.textContent = `${card.pin_number}. ${card.name}`;
+                headerRow.appendChild(t);
+
+                if (!card.is_cancelled && Array.isArray(card.amenity_badges) && card.amenity_badges.length > 0) {
+                    const badgesWrap = document.createElement('div');
+                    badgesWrap.className = 'flex items-center gap-1 shrink-0';
+                    card.amenity_badges.forEach((badge) => {
+                        const badgeEl = document.createElement('span');
+                        badgeEl.className = 'inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-extrabold text-white leading-none whitespace-nowrap shrink-0';
+                        badgeEl.style.backgroundColor = badge.color_hex || '#0F766E';
+                        badgeEl.textContent = badge.label || '';
+                        badgesWrap.appendChild(badgeEl);
+                    });
+                    headerRow.appendChild(badgesWrap);
+                }
 
                 const d = document.createElement('div');
                 d.className = 'text-[11px] truncate mt-0.5';
                 d.style.color = card.is_cancelled ? '#B91C1C' : '#475569';
                 d.textContent = card.description || '';
 
-                el.appendChild(t);
+                el.appendChild(headerRow);
                 el.appendChild(d);
                 cardsGrid.appendChild(el);
             });

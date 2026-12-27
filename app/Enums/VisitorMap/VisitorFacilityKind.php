@@ -20,8 +20,8 @@ enum VisitorFacilityKind: string
     {
         return match ($this) {
             self::Headquarters => '本陣・運営本部',
-            self::Toilet => '仮設トイレ（無料）',
-            self::ToiletPaid => '公衆トイレ（有料）',
+            self::Toilet => '無料トイレ',
+            self::ToiletPaid => '100円トイレ',
             self::Nursing => '授乳室',
             self::FirstAid => '救護所',
             self::Parking => '駐車場・広場',

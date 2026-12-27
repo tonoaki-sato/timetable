@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\VisitorMap\VisitorMapSection;
+use App\Enums\VisitorMap\VisitorSpotToiletType;
 use App\Presenters\VisitorMapSpotPresenter;
 use Database\Factories\VisitorMapSpotFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -24,6 +25,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'is_cancelled',
     'show_on_map',
     'show_in_card_list',
+    'toilet_type',
+    'has_nursing_room',
     'pin_x',
     'pin_y',
     'label_text',
@@ -60,6 +63,8 @@ class VisitorMapSpot extends Model
             'is_cancelled' => 'boolean',
             'show_on_map' => 'boolean',
             'show_in_card_list' => 'boolean',
+            'toilet_type' => VisitorSpotToiletType::class,
+            'has_nursing_room' => 'boolean',
             'pin_x' => 'float',
             'pin_y' => 'float',
             'label_x' => 'float',

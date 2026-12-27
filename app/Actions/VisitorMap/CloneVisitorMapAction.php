@@ -72,6 +72,8 @@ class CloneVisitorMapAction
                     'is_cancelled' => (bool) $spot->is_cancelled,
                     'show_on_map' => (bool) $spot->show_on_map,
                     'show_in_card_list' => (bool) $spot->show_in_card_list,
+                    'toilet_type' => $spot->toilet_type,
+                    'has_nursing_room' => (bool) $spot->has_nursing_room,
                     'pin_x' => $spot->pin_x,
                     'pin_y' => $spot->pin_y,
                     'label_text' => $spot->label_text,

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\BoothFacilityCategory;
 use App\Enums\SiteMapShape;
+use App\Enums\VisitorMap\VisitorFacilityKind;
 use App\Models\Area;
 use App\Models\BoothFacilityMaster;
 use App\Models\FestivalEdition;
@@ -101,6 +102,24 @@ class VisitorMapSyncTest extends TestCase
             'name' => '本陣・運営本部',
             'category' => BoothFacilityCategory::Headquarters->value,
         ]);
+        BoothFacilityMaster::create([
+            'festival_edition_id' => $edition->id,
+            'area_id' => $areaB->id,
+            'name' => '仮設トイレ（無料）',
+            'category' => BoothFacilityCategory::ToiletFree->value,
+        ]);
+        BoothFacilityMaster::create([
+            'festival_edition_id' => $edition->id,
+            'area_id' => $areaB->id,
+            'name' => '公衆トイレ（有料）',
+            'category' => BoothFacilityCategory::ToiletPaid->value,
+        ]);
+        BoothFacilityMaster::create([
+            'festival_edition_id' => $edition->id,
+            'area_id' => $areaB->id,
+            'name' => '授乳室テント',
+            'category' => BoothFacilityCategory::NursingRoom->value,
+        ]);
 
         SiteMapPlacement::create([
             'site_map_id' => $siteMap->id,
@@ -160,10 +179,15 @@ class VisitorMapSyncTest extends TestCase
         $this->assertSame('A17', $spots[2]->booth_code);
 
         $facilities = $map->facilities()->get();
-        $this->assertCount(1, $facilities);
-        $this->assertSame('headquarters', $facilities[0]->facility_kind->value);
-        $this->assertSame(496.0, (float) $facilities[0]->pos_x);
-        $this->assertSame(188.0, (float) $facilities[0]->pos_y);
+        $this->assertCount(4, $facilities);
+        $hq = $facilities->firstWhere('facility_kind', VisitorFacilityKind::Headquarters);
+        $this->assertNotNull($hq);
+        $this->assertSame(496.0, (float) $hq->pos_x);
+        $this->assertSame(188.0, (float) $hq->pos_y);
+
+        $this->assertSame('無料トイレ', $facilities->firstWhere('facility_kind', VisitorFacilityKind::Toilet)?->label);
+        $this->assertSame('100円トイレ', $facilities->firstWhere('facility_kind', VisitorFacilityKind::ToiletPaid)?->label);
+        $this->assertSame('授乳室', $facilities->firstWhere('facility_kind', VisitorFacilityKind::Nursing)?->label);
 
         // 手動編集保護付き差分同期テスト
         $laRaySpot = $spots->first();

@@ -10,6 +10,7 @@ use App\Enums\VisitorMap\VisitorMapPaperSize;
 use App\Enums\VisitorMap\VisitorMapSection;
 use App\Enums\VisitorMap\VisitorMapStatus;
 use App\Enums\VisitorMap\VisitorMapThemeStyle;
+use App\Enums\VisitorMap\VisitorSpotToiletType;
 use App\Models\VisitorMap;
 use App\Models\VisitorMapCategory;
 use App\Models\VisitorMapFacility;
@@ -97,6 +98,9 @@ readonly class VisitorMapEditorDataDTO
                     'is_cancelled' => (bool) $spot->is_cancelled,
                     'show_on_map' => (bool) $spot->show_on_map,
                     'show_in_card_list' => (bool) $spot->show_in_card_list,
+                    'toilet_type' => $spot->toilet_type?->value,
+                    'has_nursing_room' => (bool) $spot->has_nursing_room,
+                    'amenity_badges' => $spot->presenter()->cardAmenityBadges(),
                     'pin_x' => $spot->pin_x !== null ? (float) $spot->pin_x : null,
                     'pin_y' => $spot->pin_y !== null ? (float) $spot->pin_y : null,
                     'label_text' => $spot->label_text,
@@ -140,6 +144,20 @@ readonly class VisitorMapEditorDataDTO
                 'paper_sizes' => VisitorMapPaperSize::options(),
                 'theme_styles' => VisitorMapThemeStyle::options(),
                 'statuses' => VisitorMapStatus::options(),
+                'spot_amenities' => [
+                    'free_toilet' => [
+                        'label' => VisitorSpotToiletType::Free->label(),
+                        'color_hex' => VisitorSpotToiletType::Free->colorHex(),
+                    ],
+                    'paid_toilet' => [
+                        'label' => VisitorSpotToiletType::Paid->label(),
+                        'color_hex' => VisitorSpotToiletType::Paid->colorHex(),
+                    ],
+                    'nursing_room' => [
+                        'label' => VisitorFacilityKind::Nursing->label(),
+                        'color_hex' => VisitorFacilityKind::Nursing->defaultColor(),
+                    ],
+                ],
             ],
         );
     }
