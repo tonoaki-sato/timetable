@@ -52,17 +52,20 @@ class SiteMapConeSeederTest extends TestCase
         $timetable2027 = Timetable::where('target_date', '2027-10-10')
             ->where('name', '第35回保土ケ谷宿場まつり（1日目）')
             ->firstOrFail();
-        $baseMap = SiteBaseMap::where('cad_version', '260813')
+        $baseMap2026 = SiteBaseMap::where('cad_version', '260813')
             ->where('svg_path', 'maps/shopping_street_base_map_260813.svg')
+            ->firstOrFail();
+        $baseMap2027 = SiteBaseMap::where('cad_version', '261227')
+            ->where('svg_path', 'maps/shopping_street_base_map_261227.svg')
             ->firstOrFail();
 
         $siteMap2026 = SiteMap::where('festival_edition_id', $timetable2026->festival_edition_id)
             ->where('map_type', SiteMapType::Cone->value)
-            ->where('site_base_map_id', $baseMap->id)
+            ->where('site_base_map_id', $baseMap2026->id)
             ->firstOrFail();
         $siteMap2027 = SiteMap::where('festival_edition_id', $timetable2027->festival_edition_id)
             ->where('map_type', SiteMapType::Cone->value)
-            ->where('site_base_map_id', $baseMap->id)
+            ->where('site_base_map_id', $baseMap2027->id)
             ->firstOrFail();
 
         $this->assertSame(88, SiteMapCone::where('site_map_id', $siteMap2026->id)->count());

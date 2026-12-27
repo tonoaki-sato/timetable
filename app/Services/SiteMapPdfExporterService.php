@@ -11,8 +11,6 @@ use Dompdf\Dompdf;
 
 class SiteMapPdfExporterService
 {
-    private const string SHOPPING_STREET_SVG_PATH = 'maps/shopping_street_base_map_260813.svg';
-
     public function __construct(
         protected BaseMapVectorRenderer $baseMapRenderer,
         protected SiteMapTypeRegistry $typeRegistry,
@@ -92,7 +90,7 @@ class SiteMapPdfExporterService
         $mapType = $siteMap->mapTypeEnum();
         $this->baseMapRenderer->drawSvgBaseMap($canvas, $siteBaseMap, $font, $fallbackFont, $fallbackBoldFont);
 
-        if ($mapType === SiteMapType::BoothFacility && $siteBaseMap->svg_path === self::SHOPPING_STREET_SVG_PATH) {
+        if ($mapType === SiteMapType::BoothFacility && $this->baseMapRenderer->hasWaterSupplyLegend($siteBaseMap)) {
             $placementsForLegend = $siteMap->placements()->with('boothFacilityMaster')->get();
             $this->baseMapRenderer->drawWaterSupplyLegendCount($canvas, $font, $placementsForLegend);
         }

@@ -24,13 +24,17 @@ class SiteMapConeSeeder extends Seeder
      */
     public function run(): void
     {
-        $baseMap = SiteBaseMap::where('cad_version', '260813')
+        $baseMap2026 = SiteBaseMap::where('cad_version', '260813')
             ->where('svg_path', 'maps/shopping_street_base_map_260813.svg')
             ->first();
 
-        if (! $baseMap) {
+        if (! $baseMap2026) {
             return;
         }
+
+        $baseMap2027 = SiteBaseMap::where('cad_version', '261227')
+            ->where('svg_path', 'maps/shopping_street_base_map_261227.svg')
+            ->first() ?? $baseMap2026;
 
         $editions = FestivalEdition::whereIn('year', [2026, 2027])
             ->orderBy('year')
@@ -1335,6 +1339,7 @@ class SiteMapConeSeeder extends Seeder
             $mapTitle = 'カラーコーン配置図 メイン通り';
             $editionCones = $isEdition35 ? $cones2027 : $cones;
             $editionBars = $isEdition35 ? $bars2027 : $bars;
+            $targetBaseMap = $isEdition35 ? $baseMap2027 : $baseMap2026;
             $editionKidsCones = match (true) {
                 $isEdition34 => $kidsCones2026,
                 $isEdition35 => $kidsCones2027,
@@ -1344,7 +1349,7 @@ class SiteMapConeSeeder extends Seeder
             DB::transaction(function () use (
                 $edition,
                 $isEdition35,
-                $baseMap,
+                $targetBaseMap,
                 $kidsBaseMap,
                 $adminUserId,
                 $mapTitle,
@@ -1362,11 +1367,11 @@ class SiteMapConeSeeder extends Seeder
                 $siteMap = SiteMap::updateOrCreate(
                     [
                         'festival_edition_id' => $edition->id,
-                        'site_base_map_id' => $baseMap->id,
                         'map_type' => SiteMapType::Cone->value,
+                        'title' => $mapTitle,
                     ],
                     [
-                        'title' => $mapTitle,
+                        'site_base_map_id' => $targetBaseMap->id,
                         'updated_by' => $adminUserId,
                     ]
                 );

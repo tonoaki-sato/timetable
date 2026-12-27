@@ -25,6 +25,30 @@ class BaseMapVectorRenderer
     ) {}
 
     /**
+     * 対象白地図SVGに食品衛生凡例（手洗い設備説明）が含まれているか判定
+     */
+    public function hasWaterSupplyLegend(SiteBaseMap $siteBaseMap): bool
+    {
+        $svgFullPath = $this->assetStorage->resolveFullPath((string) $siteBaseMap->svg_path);
+        if ($svgFullPath === null || ! is_file($svgFullPath)) {
+            return false;
+        }
+
+        $commands = $this->loadParsedSvgCommands($svgFullPath);
+        if ($commands === null) {
+            return false;
+        }
+
+        foreach ($commands as $cmd) {
+            if ($cmd['type'] === 'text' && str_contains((string) $cmd['text'], '洗浄・手洗い用設備を示す。')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * 商店街ベースマップ凡例「手洗い設備設置 Nヵ所」の動的数値オーバーレイを描画
      *
      * @param  Collection<int, SiteMapPlacement>  $placements

@@ -12,6 +12,7 @@ use App\Models\SiteMap;
 use App\Models\SiteMapPlacement;
 use App\Models\User;
 use App\Services\SiteBaseMap\SvgBaseMapSanitizer;
+use App\Services\SiteMapPdf\BaseMapVectorRenderer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -420,5 +421,137 @@ class SiteBaseMapViewerTest extends TestCase
         // SvgBaseMapSanitizer で正常抽出できること
         $sanitized = app(SvgBaseMapSanitizer::class)->sanitizeAndExtract($svgContent);
         $this->assertSame('0 0 842 1191', $sanitized['viewbox']);
+    }
+
+    /**
+     * 複製版商店街白地図（261227版）SVG/PDFで「Nステージ保土ヶ谷」が「TheParkMaison」へ修正され、
+     * 構造・サニタイズ・食品衛生凡例判定・ベクターPDF出力が正常動作することを検証
+     */
+    public function test_duplicated_shopping_street_261227_base_map_svg_and_pdf_have_the_park_maison_and_water_legend(): void
+    {
+        $svgPath = public_path('maps/shopping_street_base_map_261227.svg');
+        $pdfPath = public_path('maps/shopping_street_base_map_261227.pdf');
+
+        $this->assertFileExists($svgPath);
+        $this->assertFileExists($pdfPath);
+
+        $pdfOriginal = (string) file_get_contents($pdfPath);
+        $this->assertStringStartsWith('%PDF-', $pdfOriginal);
+        $this->assertGreaterThan(20000, strlen($pdfOriginal));
+
+        $svgContent = (string) file_get_contents($svgPath);
+        $dom = new \DOMDocument('1.0', 'UTF-8');
+        $loaded = $dom->loadXML($svgContent, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $this->assertTrue($loaded, '261227版白地図SVGをXMLとしてパースできること');
+
+        $root = $dom->documentElement;
+        $this->assertNotNull($root);
+        $this->assertSame('0 0 842 1191', $root->getAttribute('viewBox'));
+        $this->assertSame('geometricPrecision', $root->getAttribute('shape-rendering'));
+        $this->assertSame('geometricPrecision', $root->getAttribute('text-rendering'));
+
+        $paths = $dom->getElementsByTagName('path');
+        $this->assertSame(1373, $paths->length);
+        $hatchCount = 0;
+        foreach ($paths as $pathEl) {
+            if ($this->isResidualDiagonalHatchPath((string) $pathEl->getAttribute('d'), (float) $pathEl->getAttribute('stroke-width'))) {
+                $hatchCount++;
+            }
+        }
+        $this->assertSame(0, $hatchCount, '261227版白地図SVG内に消し忘れの斜線ハッチングが残存してはならない');
+
+        // 凡例外に 1m x 1.8m ブース矩形が残存しないこと
+        preg_match_all('/(M\s+[^Z]+?\s*Z)/', $svgContent, $matches);
+        $residualBoothCount = 0;
+        foreach ($matches[1] as $subpath) {
+            preg_match_all('/([-\d\.]+)\s+([-\d\.]+)/', $subpath, $ptMatches, PREG_SET_ORDER);
+            if (count($ptMatches) >= 3) {
+                $xs = array_map(fn ($p) => (float) $p[1], $ptMatches);
+                $ys = array_map(fn ($p) => (float) $p[2], $ptMatches);
+                $minX = min($xs);
+                $minY = min($ys);
+                $width = max($xs) - $minX;
+                $height = max($ys) - $minY;
+                if ($width >= 5.8 && $width <= 6.6 && $height >= 12.0 && $height <= 13.0 && ($minX > 105 || $minY > 180)) {
+                    $residualBoothCount++;
+                }
+            }
+        }
+        $this->assertSame(0, $residualBoothCount, '261227版白地図SVG内に旧ブース矩形枠線が残存してはならない');
+
+        $labelEntries = [];
+        foreach ($dom->getElementsByTagName('text') as $textEl) {
+            $labelEntries[] = [
+                'text' => trim((string) $textEl->textContent),
+                'x' => round((float) $textEl->getAttribute('x'), 2),
+                'y' => round((float) $textEl->getAttribute('y'), 2),
+            ];
+        }
+        $this->assertCount(80, $labelEntries);
+
+        $labels = array_column($labelEntries, 'text');
+        $this->assertNotContains('Nステージ保土ヶ谷', $labels);
+        $this->assertNotContains('Nステージ保土ケ谷', $labels);
+
+        $parkMaisonMatches = array_values(array_filter(
+            $labelEntries,
+            static fn (array $entry): bool => $entry['text'] === 'TheParkMaison'
+        ));
+        $this->assertCount(1, $parkMaisonMatches);
+        $this->assertSame(599.18, $parkMaisonMatches[0]['x']);
+        $this->assertSame(768.30, $parkMaisonMatches[0]['y']);
+
+        $sanitized = app(SvgBaseMapSanitizer::class)->sanitizeAndExtract($svgContent);
+        $this->assertSame('0 0 842 1191', $sanitized['viewbox']);
+
+        $renderer = app(BaseMapVectorRenderer::class);
+        $map261227 = SiteBaseMap::create([
+            'name' => '商店街平面図 261227版 A3 1/400',
+            'cad_version' => '261227',
+            'paper_size' => 'A3',
+            'scale_ratio' => 7.0866,
+            'width_meters' => 118.80,
+            'height_meters' => 168.00,
+            'svg_path' => 'maps/shopping_street_base_map_261227.svg',
+            'pdf_path' => 'maps/shopping_street_base_map_261227.pdf',
+            'viewbox' => '0 0 842 1191',
+            'is_default' => true,
+            'is_active' => true,
+        ]);
+        $map260813 = new SiteBaseMap(['svg_path' => 'maps/shopping_street_base_map_260813.svg']);
+        $map261216 = new SiteBaseMap(['svg_path' => 'maps/kids_village_base_map_261216.svg']);
+
+        $this->assertTrue($renderer->hasWaterSupplyLegend($map261227));
+        $this->assertTrue($renderer->hasWaterSupplyLegend($map260813));
+        $this->assertFalse($renderer->hasWaterSupplyLegend($map261216));
+
+        $siteMap = SiteMap::factory()->boothFacility()->create([
+            'festival_edition_id' => $this->edition->id,
+            'site_base_map_id' => $map261227->id,
+            'title' => '商店街261227版ブース・設備配置図',
+        ]);
+        $area = Area::factory()->create();
+        $waterMaster = BoothFacilityMaster::create([
+            'festival_edition_id' => $this->edition->id,
+            'area_id' => $area->id,
+            'name' => '手洗い設備1',
+            'category' => BoothFacilityCategory::WaterSupply->value,
+        ]);
+        SiteMapPlacement::create([
+            'site_map_id' => $siteMap->id,
+            'booth_facility_master_id' => $waterMaster->id,
+            'shape' => SiteMapShape::WaterSupply->value,
+            'pos_x' => 300.0,
+            'pos_y' => 400.0,
+            'width' => 14.0,
+            'height' => 14.0,
+        ]);
+
+        $response = $this->actingAs($this->user)->get(route('site-maps.pdf', $siteMap));
+        $response->assertOk();
+        $response->assertHeader('Content-Type', 'application/pdf');
+        $pdfBinary = (string) $response->getContent();
+        $this->assertStringStartsWith('%PDF-', $pdfBinary);
+        $this->assertGreaterThan(20000, strlen($pdfBinary));
     }
 }

@@ -23,13 +23,17 @@ class SiteMapLogisticsSeeder extends Seeder
 {
     public function run(): void
     {
-        $baseMap = SiteBaseMap::where('cad_version', '260813')
+        $baseMap2026 = SiteBaseMap::where('cad_version', '260813')
             ->where('svg_path', 'maps/shopping_street_base_map_260813.svg')
             ->first() ?? SiteBaseMap::where('is_active', true)->first();
 
-        if (! $baseMap) {
+        if (! $baseMap2026) {
             return;
         }
+
+        $baseMap2027 = SiteBaseMap::where('cad_version', '261227')
+            ->where('svg_path', 'maps/shopping_street_base_map_261227.svg')
+            ->first() ?? $baseMap2026;
 
         $editions = FestivalEdition::query()->orderBy('edition_number')->get();
         if ($editions->isEmpty()) {
@@ -40,8 +44,9 @@ class SiteMapLogisticsSeeder extends Seeder
 
         foreach ($editions as $edition) {
             $isEdition34 = (int) $edition->year === 2026;
+            $targetBaseMap = $isEdition34 ? $baseMap2026 : $baseMap2027;
 
-            DB::transaction(function () use ($edition, $baseMap, $isEdition34, $adminUserId): void {
+            DB::transaction(function () use ($edition, $targetBaseMap, $isEdition34, $adminUserId): void {
                 $siteMap = SiteMap::updateOrCreate(
                     [
                         'festival_edition_id' => $edition->id,
@@ -49,7 +54,7 @@ class SiteMapLogisticsSeeder extends Seeder
                         'title' => '搬入・搬出経路図',
                     ],
                     [
-                        'site_base_map_id' => $baseMap->id,
+                        'site_base_map_id' => $targetBaseMap->id,
                         'updated_by' => $isEdition34 ? $adminUserId : null,
                     ]
                 );
