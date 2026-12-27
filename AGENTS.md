@@ -39,7 +39,7 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 ## View Cache Clearing
 
 - 実装終了時（特に Blade テンプレートや View Component の新規作成・変更後、テスト実行後、および作業完了前の最終確認時）は、必ず `php artisan view:clear` を実行してコンパイル済みビューのキャッシュをクリアし、最新の描画が画面に確実に反映されるようにすること。
-- **Webサーバー（Apache）との所有権不一致による touch() エラー防止**: CLI実行ユーザー（開発者・CI）とWebサーバープロセス（`apache` 等）の実行ユーザーが異なる環境において、CLIで生成されたコンパイル済みファイルに対してWebサーバーが `touch()` できずに `touch(): Utime failed: Operation not permitted` エラーが発生するのを防ぐため、ビューキャッシュクリアと併せて `rm -f storage/framework/views/*.php` や `chmod -R 777 storage bootstrap/cache` を確認・徹底すること。
+- **Webサーバー（Apache）との所有権不一致による touch() エラー防止**: CLI実行ユーザーとWebサーバー実行ユーザーが異なるローカル開発環境（`nobody:nobody` 等）に限り、ビューキャッシュクリアと併せて `rm -f storage/framework/views/*.php` を徹底し、必要に応じてローカルのみ `chmod -R 777 storage bootstrap/cache` を確認すること。PHPコード内への `0777`/`0666` 記述は禁止し、本番（さくらレンタルサーバー `aramashi:users`）では `0700`/`0600`（`.env` は `0600`）を適用すること。
 
 ## Documentation Files
 
@@ -179,6 +179,7 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
    - **JS モジュール構造・イベント管理**: 共通ユーティリティは `window.*` グローバルへ公開せず ES Modules（`import`/`export`）で明示的に依存を繋ぐこと。共通スクリプト（`app.js` 等）と画面専用 JS で同一 DOM 要素へイベントリスナーを二重登録しないこと。中〜大型の画面 JS は `resources/js/{feature}/` 配下のサブモジュールへ機能分割し、エントリファイルは初期化と結合に専念させること。
    - **一覧画面・ナビゲーション UI 規約**: 一覧画面・モーダル・グローバルナビゲーションの新規作成・改修時は `ui-list-and-nav-standards` スキルを必ずアクティベートして遵守すること。
    - **PDF (DomPDF) / SVG 図面キャンバス規約**: PDF テンプレートおよび SVG 図面エディタの新規作成・改修時は `pdf-and-svg-rendering` スキルを必ずアクティベートして遵守すること。
+   - **セキュリティ・認可・ヘッダ規約**: 認可（Policy/FormRequest）・機微情報マスキング・CSV/PDFエクスポート・CSP/Cookie・認証・シード・パーミッションに関わる改修時は `security-hardening-standards` スキルを必ずアクティベートして遵守すること。
 
 2. **HTTP / Delivery Layer (Controller / FormRequest)**:
    - **Thin Controller の徹底**: コントローラーはリクエストの受付、バリデーション済みデータの受け渡し、Service/Actionの呼び出し、レスポンス返却のみを行い、業務ロジックを直接記述しない。

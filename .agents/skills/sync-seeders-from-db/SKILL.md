@@ -26,6 +26,7 @@ description: >-
      - Decimal formatting: trim trailing fractional zeros (`10.00` -> `10`).
      - JSON columns: decode and re-encode with `JSON_UNESCAPED_UNICODE`; normalize `\r\n` -> `\n`.
      - `users.password`: verify plaintext match via `Hash::check()` instead of raw hash string comparison.
+     - `staff.access_token`: exclude from diffing and **never write hardcoded tokens into `database/seeders/StaffSeeder.php`** (keep `if (empty($staff->access_token)) { $staff->access_token = Str::random(32); }`).
    - Use **natural keys** (instead of auto-increment `id`) for tables where UI deletions create ID gaps (notably `timetable_lanes` via `timetable_id:lane_id`, `timetable_lane_fixed_staff`, `timetable_tasks` via lane key + `title` + `start_time`, `task_staff_assignments`, and `lane_requests`).
 
 2. **Drill Into Exact Column Diffs & Cross-References**
@@ -42,4 +43,4 @@ description: >-
    - Run `vendor/bin/pint --dirty --format agent`.
    - Re-run the full-table live MySQL vs. `seed_check` SQLite comparison and confirm `TOTAL_DIFF_TABLES=0` across all application tables.
    - Run all seeder feature tests (`tests/Feature/*SeederTest.php`) and confirm 100% pass.
-   - Clear view caches per project rules (`php artisan view:clear && rm -f storage/framework/views/*.php && chmod -R 777 storage/framework bootstrap/cache`).
+   - Clear view caches per project rules (`php artisan view:clear && rm -f storage/framework/views/*.php`). Only run `chmod -R 777 storage/framework bootstrap/cache` on the local dev machine (never on Sakura production `aramashi:users`, which uses `0700`/`0600`).
