@@ -62,20 +62,37 @@ class SiteMapManagementTest extends TestCase
             'title' => '第35回 搬入搬出経路図',
         ]);
 
-        // 全件表示
-        $res = $this->actingAs($this->viewer)->get(route('site-maps.index'));
+        // ページ内回次セレクトは廃止され、グローバル選択回次（セッション）で自動絞り込みされること
+        $res = $this->actingAs($this->viewer)
+            ->withSession(['workspace.festival_edition_id' => $this->editionA->id])
+            ->get(route('site-maps.index'));
         $res->assertOk()
             ->assertSee('白地図一覧')
+            ->assertSee('🗓️ '.$this->editionA->name)
             ->assertSee('第34回 ブース配置図')
             ->assertSee('第34回 カラーコーン図')
-            ->assertSee('第35回 搬入搬出経路図')
+            ->assertDontSee('第35回 搬入搬出経路図')
+            ->assertDontSee('id="filter-festival-edition"', false)
+            ->assertSee('name="festival_edition_id" value="'.$this->editionA->id.'"', false)
             ->assertSee('id="modal-site-map-viewer"', false)
             ->assertDontSee('id="modal-site-map-create"', false)
             ->assertDontSee('id="modal-site-map-edit"', false)
             ->assertDontSee('btn-edit-site-map', false);
 
+        // 別回次へグローバルコンテキスト切替すると該当回次の図面のみ表示されること
+        $resB = $this->actingAs($this->viewer)
+            ->withSession(['workspace.festival_edition_id' => $this->editionB->id])
+            ->get(route('site-maps.index'));
+        $resB->assertOk()
+            ->assertSee('🗓️ '.$this->editionB->name)
+            ->assertSee('第35回 搬入搬出経路図')
+            ->assertDontSee('第34回 ブース配置図')
+            ->assertDontSee('第34回 カラーコーン図');
+
         // operator には作成/編集モーダル・ボタン・削除ボタンが表示され、厳格CSP＋Viteアセット検証を通過すること
-        $opRes = $this->actingAs($this->operator)->get(route('site-maps.index'));
+        $opRes = $this->actingAs($this->operator)
+            ->withSession(['workspace.festival_edition_id' => $this->editionA->id])
+            ->get(route('site-maps.index'));
         $opRes->assertOk()
             ->assertSee('id="modal-site-map-create"', false)
             ->assertSee('id="modal-site-map-edit"', false)

@@ -219,6 +219,10 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
                 ['url' => route('sections.index'), 'label' => '担当班マスター'],
             ],
             [
+                ['url' => route('equipments.requirements.index', ['festival_edition_id' => $this->edition->id]), 'label' => '年次必要数・在庫'],
+                ['url' => route('equipments.rentals.index', ['festival_edition_id' => $this->edition->id]), 'label' => 'レンタル数量・料金'],
+            ],
+            [
                 ['url' => route('equipments.index'), 'label' => '機材・備品'],
                 ['url' => route('locations.index'), 'label' => '拠点マスター'],
                 ['url' => route('areas.index'), 'label' => 'エリアマスター'],
@@ -230,7 +234,6 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
             ],
             [
                 ['url' => route('festival-editions.index'), 'label' => '開催回次'],
-                ['url' => route('timetables.index'), 'label' => '運行日程'],
                 ['url' => route('users.index'), 'label' => 'ユーザー管理'],
             ],
             [
@@ -258,6 +261,21 @@ class VenueWorkspaceAndMasterTabsTest extends TestCase
                 $this->assertDoesNotMatchRegularExpression('/\sstyle=/i', $html);
             }
         }
+
+        // 純化検証: マスタータブに年次業務が混在していないこと、運行日程が独立画面になっていること
+        $equipRes = $this->actingAs($this->admin)->get(route('equipments.index'));
+        preg_match('/<nav aria-label="機材・拠点・会場セクション".*?<\/nav>/s', $equipRes->getContent(), $equipNav);
+        $this->assertNotEmpty($equipNav);
+        $this->assertStringNotContainsString('年次必要数・在庫', $equipNav[0]);
+        $this->assertStringNotContainsString('レンタル数量・料金', $equipNav[0]);
+
+        $editionRes = $this->actingAs($this->admin)->get(route('festival-editions.index'));
+        preg_match('/<nav aria-label="開催・システム管理セクション".*?<\/nav>/s', $editionRes->getContent(), $sysNav);
+        $this->assertNotEmpty($sysNav);
+        $this->assertStringNotContainsString('運行日程', $sysNav[0]);
+
+        $timetablesRes = $this->actingAs($this->admin)->get(route('timetables.index'));
+        $timetablesRes->assertOk()->assertDontSee('開催・システム管理セクション');
     }
 
     public function test_global_search_includes_logistics_and_location_types_shortcuts(): void

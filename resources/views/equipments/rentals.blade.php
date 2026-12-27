@@ -7,7 +7,7 @@
         icon="💴"
         :description="$edition ? '「' . $edition->name . '」のレンタル手配数量（運営分＋ござ市分）および単価・諸経費・消費税を管理します。' : '開催回次ごとのレンタル数量・料金を管理します。'">
         <x-slot:breadcrumbs>
-            <span class="text-slate-500">🗂️ マスター管理</span>
+            <span class="text-slate-500">⏱️ 運行・人員・資機材</span>
             <span class="text-slate-300">/</span>
             <span class="text-slate-700 font-bold truncate">💴 レンタル数量・料金</span>
         </x-slot:breadcrumbs>
@@ -52,9 +52,7 @@
         @endif
     </x-page-header>
 
-    @if($edition)
-        <x-section-tabs label="機材・拠点・会場セクション" active="rentals" :tabs="\App\Presenters\NavigationPresenter::assetMasterTabs($edition?->id)" />
-    @endif
+    <x-section-tabs label="資機材手配・レンタルセクション" active="rentals" :tabs="\App\Presenters\NavigationPresenter::equipmentOpsTabs($edition?->id)" />
 
     <x-ui.validation-errors title="入力内容に不備があります" />
 

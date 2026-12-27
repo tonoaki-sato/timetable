@@ -44,7 +44,7 @@
 
         @if(! $edition)
             <div class="bg-white border border-slate-200 rounded-xl p-8 text-center text-xs text-slate-500">
-                開催回次が登録されていません。先に「開催回次・運行日程・権限」から開催回次を登録してください。
+                開催回次が登録されていません。先に「開催回次・ユーザー権限」から開催回次を登録してください。
             </div>
         @else
             <!-- 3. 現場用 PDF チェックシート・提出帳票出力パネル（7種・1クリック出力） -->

@@ -244,6 +244,16 @@ class WorkspaceContextTest extends TestCase
                 'current_url' => route('visitor-maps.editor', $visitorMap2026, false),
             ]);
             $visitorMapSwitch->assertRedirect(route('visitor-maps.index', ['festival_edition_id' => $edition2027->id]));
+
+            // 5. 4対象画面（/pdf-reports, /site-maps, /visitor-maps, /equipments/requirements）で回次切替が追従すること
+            foreach (['/pdf-reports', '/site-maps', '/visitor-maps', '/equipments/requirements', '/equipments/rentals'] as $scopedPath) {
+                $switchRes = $this->actingAs($this->admin)->post(route('workspace-context.update'), [
+                    'festival_edition_id' => $edition2027->id,
+                    'changed_field' => 'edition',
+                    'current_url' => $scopedPath.'?festival_edition_id='.$edition2026->id,
+                ]);
+                $switchRes->assertRedirect($scopedPath.'?festival_edition_id='.$edition2027->id);
+            }
         } finally {
             Carbon::setTestNow();
         }

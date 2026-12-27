@@ -2,19 +2,9 @@
  * 年次 資機材必要数・在庫管理スクリプト (CSP準拠・外部JavaScriptモジュール)
  */
 document.addEventListener('DOMContentLoaded', () => {
-    initEditionSwitcher();
     initLiveBalanceCalculation();
     initCloneEditionModal();
 });
-
-function initEditionSwitcher() {
-    const switcher = document.getElementById('edition-select-switcher');
-    if (switcher && switcher.form) {
-        switcher.addEventListener('change', () => {
-            switcher.form.submit();
-        });
-    }
-}
 
 function initLiveBalanceCalculation() {
     const rows = Array.from(document.querySelectorAll('.edition-equip-row'));

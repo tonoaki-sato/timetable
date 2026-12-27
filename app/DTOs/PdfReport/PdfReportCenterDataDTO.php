@@ -11,7 +11,6 @@ use Illuminate\Support\Collection;
 readonly class PdfReportCenterDataDTO
 {
     /**
-     * @param  EloquentCollection<int, FestivalEdition>  $editions
      * @param  array<int, PdfReportGroupDTO>  $groups
      * @param  EloquentCollection<int, EditionPdfSnapshot>  $snapshots
      * @param  Collection<int, array{batch_key: string, version_label: string, count: int, created_at_label: string}>  $batches
@@ -20,7 +19,6 @@ readonly class PdfReportCenterDataDTO
      */
     public function __construct(
         public FestivalEdition $edition,
-        public EloquentCollection $editions,
         public array $groups,
         public EloquentCollection $snapshots,
         public Collection $batches,

@@ -357,6 +357,15 @@ class EquipmentRequirementSummaryTest extends TestCase
             ->get(route('equipments.requirements.index', ['festival_edition_id' => $this->edition2026->id]));
         $res->assertStatus(200);
         $res->assertSee('年次 資機材必要数・在庫管理');
+        $res->assertDontSee('id="edition-select-switcher"', false);
+        $res->assertSee('資機材手配・レンタルセクション');
+        preg_match('/<nav aria-label="資機材手配・レンタルセクション".*?<\/nav>/s', (string) $res->getContent(), $tabNavMatches);
+        $this->assertNotEmpty($tabNavMatches);
+        $this->assertStringContainsString('年次必要数・在庫', $tabNavMatches[0]);
+        $this->assertStringContainsString('レンタル数量・料金', $tabNavMatches[0]);
+        $this->assertStringNotContainsString('拠点マスター', $tabNavMatches[0]);
+        $this->assertStringNotContainsString('エリアマスター', $tabNavMatches[0]);
+        $this->assertStringNotContainsString('白地図マスター', $tabNavMatches[0]);
         $res->assertSee('カラーコーン合計');
         $res->assertSee('1日目カラーコーン配置図');
         $res->assertSee('2日目カラーコーン配置図');

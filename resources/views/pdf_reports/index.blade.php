@@ -21,6 +21,12 @@
                 <span class="text-slate-700 font-bold truncate">📄 帳票センター</span>
             </x-slot:breadcrumbs>
 
+            <x-slot:badges>
+                <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 whitespace-nowrap">
+                    🗓️ {{ $center->edition->name }}
+                </span>
+            </x-slot:badges>
+
             <x-slot:actions>
                 @if($center->canCreateSnapshot)
                     <x-ui.button variant="header-action" type="button" id="btn-open-bulk-snapshot" disabled>
@@ -114,21 +120,10 @@
                     </button>
                 </div>
 
-                <!-- 回次・共通オプション -->
+                <!-- 共通オプション（対象開催回次は上部グローバルコンテキストバーで切替） -->
                 <form method="GET" action="{{ route('pdf-reports.index') }}" class="flex flex-wrap items-center gap-2 text-xs">
+                    <input type="hidden" name="festival_edition_id" value="{{ $center->edition->id }}">
                     <input type="hidden" name="tab" id="filter-active-tab-input" value="{{ $center->activeTab }}">
-
-                    <div class="flex items-center space-x-1.5">
-                        <label for="pdf-edition-select" class="font-bold text-slate-600 whitespace-nowrap">開催回次:</label>
-                        <select id="pdf-edition-select" name="festival_edition_id" data-auto-submit
-                            class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500">
-                            @foreach($center->editions as $ed)
-                                <option value="{{ $ed->id }}" {{ $ed->id === $center->edition->id ? 'selected' : '' }}>
-                                    {{ $ed->name }}（{{ $ed->year }}年）
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
 
                     <div class="flex items-center space-x-1.5">
                         <label for="pdf-staff-scope-select" class="font-bold text-slate-600 whitespace-nowrap">スタッフ対象:</label>

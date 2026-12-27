@@ -22,7 +22,6 @@ use App\Models\User;
 use App\Models\VisitorMap;
 use App\Repositories\Contracts\EditionPdfSnapshotRepositoryInterface;
 use App\Repositories\Contracts\PdfReportMetricsRepositoryInterface;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 
 class PdfReportCatalogService
 {
@@ -34,12 +33,10 @@ class PdfReportCatalogService
     /**
      * 帳票センター画面用の全集約データを構築
      *
-     * @param  EloquentCollection<int, FestivalEdition>  $editions
      * @param  array<string, mixed>  $query
      */
     public function buildCenterData(
         FestivalEdition $edition,
-        EloquentCollection $editions,
         User $user,
         array $query = [],
     ): PdfReportCenterDataDTO {
@@ -579,7 +576,6 @@ class PdfReportCatalogService
 
         return new PdfReportCenterDataDTO(
             edition: $edition,
-            editions: $editions,
             groups: $groups,
             snapshots: $snapshots,
             batches: $batches,

@@ -81,7 +81,7 @@
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div class="p-3 bg-white border border-slate-200 rounded-xl space-y-1">
                 <div class="font-bold text-slate-900">1. 左スリムサイドバー</div>
-                <p class="text-[11px] text-slate-600 leading-relaxed">4ワークスペース（ホーム・司令塔／運行・人員／ござ市・会場／マスター・設定）を常設。キーボードの <code class="font-mono bg-slate-100 px-1 rounded">[</code> キーまたは左上の☰ボタンでアイコン幅へ折りたたみでき、白地図等の作業領域を広く使えます。</p>
+                <p class="text-[11px] text-slate-600 leading-relaxed">4ワークスペース（ホーム・司令塔／運行・人員・資機材／ござ市・会場／マスター・設定）を常設。キーボードの <code class="font-mono bg-slate-100 px-1 rounded">[</code> キーまたは左上の☰ボタンでアイコン幅へ折りたたみでき、白地図等の作業領域を広く使えます。</p>
             </div>
             <div class="p-3 bg-white border border-slate-200 rounded-xl space-y-1">
                 <div class="font-bold text-slate-900">2. 上部グローバルコンテキストバー</div>

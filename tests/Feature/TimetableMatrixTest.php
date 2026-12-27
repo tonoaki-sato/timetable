@@ -349,7 +349,7 @@ class TimetableMatrixTest extends TestCase
         $response->assertSee(route('vendors.index'));
         $response->assertSee('機材・拠点・会場');
         $response->assertSee(route('equipments.index'));
-        $response->assertSee('開催回次・運行日程・権限');
+        $response->assertSee('開催回次・ユーザー権限');
         $response->assertSee(route('festival-editions.index'));
 
         // ヘッダーヘルプ・公開ページメニュー

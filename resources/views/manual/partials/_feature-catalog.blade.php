@@ -10,7 +10,7 @@
         </div>
         <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">🌟 全機能一覧・画面カタログ（左サイドバー4ワークスペース完全対応）</h2>
         <p class="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
-            左スリムサイドバーの4ワークスペース（<strong>🏠 ホーム・司令塔</strong>／<strong>⏱️ 運行・人員</strong>／<strong>🎪 ござ市・会場</strong>／<strong>🗂️ マスター・設定</strong>）全16メニューと、上部コンテキストバー・共通ユーティリティ・現場モバイル機能を網羅しています。各画面名をクリックすると直接移動できます。
+            左スリムサイドバーの4ワークスペース（<strong>🏠 ホーム・司令塔</strong>／<strong>⏱️ 運行・人員・資機材</strong>／<strong>🎪 ござ市・会場</strong>／<strong>🗂️ マスター・設定</strong>）全18メニューと、上部コンテキストバー・共通ユーティリティ・現場モバイル機能を網羅しています。各画面名をクリックすると直接移動できます。
         </p>
     </div>
 
@@ -64,14 +64,14 @@
             </div>
         </div>
 
-        <!-- 2. 運行・人員 -->
+        <!-- 2. 運行・人員・資機材 -->
         <div class="border border-slate-200 rounded-2xl overflow-hidden">
             <div class="bg-indigo-950 text-white px-4 py-2.5 flex items-center justify-between text-xs font-bold">
                 <span class="flex items-center space-x-2">
                     <span>⏱️</span>
-                    <span>2. 運行・人員 — タスク計画・当日進行表・人員配置ワークスペース</span>
+                    <span>2. 運行・人員・資機材 — 運行日程・タスク計画・当日進行表・人員配置・資機材手配</span>
                 </span>
-                <span class="text-[10px] font-mono text-indigo-200 bg-indigo-500/20 px-2 py-0.5 rounded">3メニュー</span>
+                <span class="text-[10px] font-mono text-indigo-200 bg-indigo-500/20 px-2 py-0.5 rounded">5メニュー</span>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-xs border-collapse">
@@ -84,6 +84,14 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
+                        <tr class="hover:bg-slate-50/70">
+                            <td class="py-2.5 px-3.5 font-bold">
+                                <a href="{{ route('timetables.index') }}" class="text-indigo-600 hover:underline">📆 運行日程</a>
+                            </td>
+                            <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/timetables</td>
+                            <td class="py-2.5 px-3.5"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">管理者 / オペレーター</span></td>
+                            <td class="py-2.5 px-3.5 text-slate-600">各開催日の運行枠・道路交通規制時間・まつり開催時間帯の登録、過去日程からの複製管理。</td>
+                        </tr>
                         <tr class="hover:bg-slate-50/70">
                             <td class="py-2.5 px-3.5 font-bold">
                                 <a href="{{ route('tasks.index') }}" class="text-indigo-600 hover:underline">📝 タスク管理</a>
@@ -107,6 +115,14 @@
                             <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/assignments</td>
                             <td class="py-2.5 px-3.5"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">管理者 / オペレーター</span></td>
                             <td class="py-2.5 px-3.5 text-slate-600">3タブ統合ワークスペース：①編成・計画配置 ②当日受付・飛び込み登録（即時QR発行） ③空き時間・応援派遣＆帰任。体制/配置表/点呼表PDF出力。</td>
+                        </tr>
+                        <tr class="hover:bg-slate-50/70">
+                            <td class="py-2.5 px-3.5 font-bold">
+                                <a href="{{ route('equipments.requirements.index') }}" class="text-indigo-600 hover:underline">🧮 資機材手配・レンタル</a>
+                            </td>
+                            <td class="py-2.5 px-3.5 font-mono text-[11px] text-slate-500">/equipments/requirements / /rentals</td>
+                            <td class="py-2.5 px-3.5"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">管理者 / オペレーター</span></td>
+                            <td class="py-2.5 px-3.5 text-slate-600">開催回次別の資機材必要数・在庫・自動算定同期（<a href="{{ route('equipments.requirements.index') }}" class="text-indigo-600 underline">年次必要数・在庫</a>）と、<a href="{{ route('equipments.rentals.index') }}" class="text-indigo-600 underline">レンタル数量・料金</a>の見積内訳書PDF/CSV出力。</td>
                         </tr>
                     </tbody>
                 </table>
@@ -243,26 +259,23 @@
                             </td>
                             <td class="py-2.5 px-3.5 text-[11px] text-slate-600">
                                 <a href="{{ route('equipments.index') }}" class="text-indigo-600 hover:underline">機材台帳</a> ／
-                                <a href="{{ route('equipments.requirements.index') }}" class="text-indigo-600 hover:underline">年次必要数・在庫</a> ／
-                                <a href="{{ route('equipments.rentals.index') }}" class="text-indigo-600 hover:underline">レンタル数量・料金</a> ／
                                 <a href="{{ route('locations.index') }}" class="text-indigo-600 hover:underline">拠点</a> ／
                                 <a href="{{ route('areas.index') }}" class="text-indigo-600 hover:underline">エリア</a> ／
                                 <a href="{{ route('site-base-maps.index') }}" class="text-indigo-600 hover:underline">白地図マスター</a>
                             </td>
                             <td class="py-2.5 px-3.5"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">管理者 / オペレーター</span></td>
-                            <td class="py-2.5 px-3.5 text-slate-600">保有・レンタル・私物の機材台帳、年次必要数の自動算定同期＆過不足管理、レンタル見積内訳、拠点と交通規制時間、CAD白地図SVG管理。</td>
+                            <td class="py-2.5 px-3.5 text-slate-600">保有・レンタル・私物の機材マスター台帳、拠点と交通規制時間、エリア定義、CAD白地図SVG管理（年次の必要数・在庫／レンタル手配は「運行・人員・資機材」配下へ昇格）。</td>
                         </tr>
                         <tr class="hover:bg-slate-50/70">
                             <td class="py-2.5 px-3.5 font-bold">
-                                <a href="{{ route('festival-editions.index') }}" class="text-indigo-600 hover:underline">🗓️ 開催回次・運行日程・権限</a>
+                                <a href="{{ route('festival-editions.index') }}" class="text-indigo-600 hover:underline">⚙️ 開催回次・ユーザー権限</a>
                             </td>
                             <td class="py-2.5 px-3.5 text-[11px] text-slate-600">
                                 <a href="{{ route('festival-editions.index') }}" class="text-indigo-600 hover:underline">開催回次管理</a> ／
-                                <a href="{{ route('timetables.index') }}" class="text-indigo-600 hover:underline">運行日程管理</a> ／
                                 <a href="{{ route('users.index') }}" class="text-indigo-600 hover:underline">ユーザー管理</a>
                             </td>
                             <td class="py-2.5 px-3.5"><span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 font-bold text-[10px]">管理者中心</span></td>
-                            <td class="py-2.5 px-3.5 text-slate-600">年度ごとの開催回次登録、各開催日の運行枠・道路規制・開催時間設定、本部アカウントと3ロール（管理者/オペレーター/閲覧者）管理。</td>
+                            <td class="py-2.5 px-3.5 text-slate-600">年度ごとの開催回次登録、本部アカウントと3ロール（管理者/オペレーター/閲覧者）管理（各日の運行日程管理は「運行・人員・資機材」配下へ昇格）。</td>
                         </tr>
                     </tbody>
                 </table>

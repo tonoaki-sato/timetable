@@ -14,7 +14,6 @@ use App\Services\WorkspaceContextService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Collection;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -35,8 +34,10 @@ class EquipmentRequirementController extends Controller
     {
         $this->authorize('viewAny', Equipment::class);
 
-        $editions = FestivalEdition::orderedDesc()->get();
-        $selectedEdition = $this->resolveEdition($request->integer('festival_edition_id'), $editions, $request);
+        $selectedEdition = $this->workspaceContextService->resolveEditionForRequest(
+            $request,
+            $request->integer('festival_edition_id') ?: null
+        );
         $onlyNeeded = $request->boolean('only_needed', false);
 
         $aggregated = $this->aggregationService->aggregateForEdition($selectedEdition);
@@ -55,7 +56,6 @@ class EquipmentRequirementController extends Controller
             : collect();
 
         return view('equipments.requirements', [
-            'editions' => $editions,
             'selectedEdition' => $selectedEdition,
             'sourceEditions' => $sourceEditions,
             'onlyNeeded' => $onlyNeeded,
@@ -154,31 +154,6 @@ class EquipmentRequirementController extends Controller
         $edition = $this->resolveEditionOrFail($request->integer('festival_edition_id'), $request);
 
         return $this->downloadPdfAction->execute($edition);
-    }
-
-    /**
-     * @param  Collection<int, FestivalEdition>  $editions
-     */
-    protected function resolveEdition(int $editionId, Collection $editions, ?Request $request = null): ?FestivalEdition
-    {
-        if ($editionId > 0) {
-            $found = $editions->firstWhere('id', $editionId);
-            if ($found !== null) {
-                return $found;
-            }
-        }
-
-        $contextEdition = $this->workspaceContextService->getSelectedEdition($request);
-        if ($contextEdition !== null) {
-            $found = $editions->firstWhere('id', $contextEdition->id);
-            if ($found !== null) {
-                return $found;
-            }
-        }
-
-        return $editions->firstWhere('status', 'open')
-            ?? $editions->firstWhere('status', 'active')
-            ?? $editions->first();
     }
 
     protected function resolveEditionOrFail(int $editionId, ?Request $request = null): FestivalEdition

@@ -14,6 +14,7 @@ use App\Repositories\Contracts\VisitorMapRepositoryInterface;
 use App\Services\VisitorMap\VisitorMapAssetStorage;
 use App\Services\VisitorMap\VisitorMapPrintLayoutCalculator;
 use App\Services\VisitorMapService;
+use App\Services\WorkspaceContextService;
 use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -29,16 +30,17 @@ class VisitorMapController extends Controller
         protected VisitorMapRepositoryInterface $repository,
         protected VisitorMapPrintLayoutCalculator $layoutCalculator,
         protected VisitorMapAssetStorage $assetStorage,
+        protected WorkspaceContextService $workspaceContextService,
     ) {}
 
     public function index(Request $request): View
     {
         $this->authorize('viewAny', VisitorMap::class);
 
-        $editionId = $request->filled('festival_edition_id') ? (int) $request->input('festival_edition_id') : null;
+        $selectedEdition = $this->workspaceContextService->resolveEditionForRequest($request);
         $status = $request->filled('status') ? (string) $request->input('status') : null;
 
-        return view('visitor_maps.index', $this->visitorMapService->getIndexViewData($editionId, $status));
+        return view('visitor_maps.index', $this->visitorMapService->getIndexViewData($selectedEdition?->id, $status));
     }
 
     public function store(StoreVisitorMapRequest $request): RedirectResponse
@@ -78,10 +80,11 @@ class VisitorMapController extends Controller
         $this->authorize('delete', $visitorMap);
 
         $title = $visitorMap->title;
+        $editionId = $visitorMap->festival_edition_id;
         $this->visitorMapService->deleteMap($visitorMap);
 
         return redirect()
-            ->route('visitor-maps.index')
+            ->route('visitor-maps.index', array_filter(['festival_edition_id' => $editionId]))
             ->with('status', "来場者マップ「{$title}」を削除しました。");
     }
 

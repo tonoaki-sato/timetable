@@ -14,7 +14,6 @@ function initFilterForm() {
     const form = document.getElementById('site-map-filter-form');
     if (!form) return;
 
-    document.getElementById('filter-festival-edition')?.addEventListener('change', () => form.submit());
     document.getElementById('filter-map-type')?.addEventListener('change', () => form.submit());
 }
 

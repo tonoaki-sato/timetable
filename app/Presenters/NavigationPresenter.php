@@ -139,9 +139,20 @@ class NavigationPresenter
             || request()->routeIs('goza.pricing.*');
     }
 
+    public function isTimetablesGroupActive(): bool
+    {
+        return request()->routeIs('timetables.index');
+    }
+
+    public function isEquipmentOpsGroupActive(): bool
+    {
+        return request()->routeIs('equipments.requirements.*', 'equipments.rentals.*');
+    }
+
     public function isAssetMasterGroupActive(): bool
     {
-        return request()->routeIs('equipments.*')
+        return (request()->routeIs('equipments.*')
+                && ! request()->routeIs('equipments.requirements.*', 'equipments.rentals.*'))
             || request()->routeIs('locations.*')
             || request()->routeIs('areas.*')
             || request()->routeIs('site-base-maps.*');
@@ -150,7 +161,6 @@ class NavigationPresenter
     public function isSystemMasterGroupActive(): bool
     {
         return request()->routeIs('festival-editions.*')
-            || request()->routeIs('timetables.index')
             || request()->routeIs('users.*');
     }
 
@@ -194,7 +204,6 @@ class NavigationPresenter
     {
         $tabs = [
             ['key' => 'festival-editions', 'label' => '開催回次', 'icon' => '🗓️', 'url' => route('festival-editions.index')],
-            ['key' => 'timetables', 'label' => '運行日程', 'icon' => '📆', 'url' => route('timetables.index')],
         ];
         if ($user?->can('viewAny', User::class)) {
             $tabs[] = ['key' => 'users', 'label' => 'ユーザー管理', 'icon' => '🔐', 'url' => route('users.index')];
@@ -204,17 +213,28 @@ class NavigationPresenter
     }
 
     /**
-     * 機材・拠点・会場セクションタブ定義
+     * 資機材手配・レンタル（年次業務）セクションタブ定義
      *
      * @return list<array{key: string, label: string, icon: string, url: string}>
      */
-    public static function assetMasterTabs(?int $editionId = null): array
+    public static function equipmentOpsTabs(?int $editionId = null): array
     {
         $editionQuery = $editionId !== null ? ['festival_edition_id' => $editionId] : [];
 
         return [
             ['key' => 'requirements', 'label' => '年次必要数・在庫', 'icon' => '🧮', 'url' => route('equipments.requirements.index', $editionQuery)],
             ['key' => 'rentals', 'label' => 'レンタル数量・料金', 'icon' => '💴', 'url' => route('equipments.rentals.index', $editionQuery)],
+        ];
+    }
+
+    /**
+     * 機材・拠点・会場セクションタブ定義（永続マスター）
+     *
+     * @return list<array{key: string, label: string, icon: string, url: string}>
+     */
+    public static function assetMasterTabs(): array
+    {
+        return [
             ['key' => 'equipments', 'label' => '機材・備品', 'icon' => '📦', 'url' => route('equipments.index')],
             ['key' => 'locations', 'label' => '拠点マスター', 'icon' => '📍', 'url' => route('locations.index')],
             ['key' => 'areas', 'label' => 'エリアマスター', 'icon' => '📐', 'url' => route('areas.index')],

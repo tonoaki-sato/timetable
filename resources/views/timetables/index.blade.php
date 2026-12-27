@@ -7,7 +7,9 @@
             icon="⏱️"
             description="開催日ごとの運行枠（日時）とタスク計画・人員動態を管理します。">
             <x-slot:breadcrumbs>
-                <span class="text-slate-700 font-bold truncate">⏱️ 運行情報一覧</span>
+                <span class="text-slate-500">⏱️ 運行・人員・資機材</span>
+                <span class="text-slate-300">/</span>
+                <span class="text-slate-700 font-bold truncate">📆 運行情報一覧</span>
             </x-slot:breadcrumbs>
 
             @can('create', App\Models\Timetable::class)
@@ -21,8 +23,6 @@
             </x-slot:actions>
             @endcan
         </x-page-header>
-
-        <x-section-tabs label="開催・システム管理セクション" active="timetables" :tabs="\App\Presenters\NavigationPresenter::systemMasterTabs(auth()->user())" />
 
         <!-- ステータス絞り込みトグルフィルターバー -->
         @php

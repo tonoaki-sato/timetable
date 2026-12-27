@@ -150,6 +150,15 @@ class PdfReportCenterTest extends TestCase
         $response->assertSee('pdf-reports', false);
         $response->assertSee('帳票センター', false);
         $response->assertSee(route('schedules.pdf', ['year' => 2026, 'tab' => 'all']), true);
+
+        // ページ内回次セレクト廃止・hidden 回次維持・ヘッダーバッジ・厳格CSP検証
+        $response->assertDontSee('id="pdf-edition-select"', false);
+        $response->assertSee('name="festival_edition_id" value="'.$this->edition2026->id.'"', false);
+        $response->assertSee('🗓️ '.$this->edition2026->name);
+        $html = (string) $response->getContent();
+        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*(?:\bsrc=|\bnonce=))[^>]*>/i', $html);
+        $this->assertDoesNotMatchRegularExpression('/\son[a-z]+=/i', $html);
+        $this->assertDoesNotMatchRegularExpression('/\sstyle=/i', $html);
     }
 
     public function test_workspace_context_switches_edition_on_pdf_reports_page(): void

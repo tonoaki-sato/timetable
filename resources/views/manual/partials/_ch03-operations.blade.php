@@ -1,17 +1,28 @@
 <!-- ========================================== -->
-<!-- 第3章: 運行・人員（タスク管理・当日進行表・人員配置ワークスペース） -->
+<!-- 第3章: 運行・人員・資機材（運行日程・タスク管理・当日進行表・人員配置・資機材手配） -->
 <!-- ========================================== -->
 <section id="sec-operations" class="manual-section bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-xs space-y-6">
     <div>
         <div class="flex items-center space-x-2 text-indigo-600 font-bold text-xs uppercase tracking-wider mb-1">
             <span>Chapter 03</span>
             <span>•</span>
-            <span>Tasks, Timetable Matrix &amp; Assignments</span>
+            <span>Timetables, Tasks, Matrix, Assignments &amp; Equipment Ops</span>
         </div>
-        <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">第3章 運行・人員（タスク管理・当日進行表・人員配置ワークスペース）</h2>
+        <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">第3章 運行・人員・資機材（運行日程・タスク管理・当日進行表・人員配置・資機材手配）</h2>
         <p class="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
-            作業タスクは運行日マスタに依存せず「日時ベース×タスクグループ」で柔軟に管理し、人員配置は「編成・計画配置／当日受付・飛び込み／空き時間・応援派遣」の3タブ統合ワークスペースで一元運用します。
+            開催回次ごとの運行日程・作業タスク計画・当日進行表・人員配置・資機材手配／レンタルを「⏱️ 運行・人員・資機材」ワークスペースに集約しています。
         </p>
+    </div>
+
+    <!-- 3.0 運行日程管理 -->
+    <div class="space-y-2 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base sm:text-lg font-bold text-slate-900">📆 運行日程管理（開催日・交通規制枠・複製）</h3>
+            <a href="{{ route('timetables.index') }}" class="font-mono text-xs text-indigo-600 hover:underline">/timetables ↗</a>
+        </div>
+        <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 leading-relaxed">
+            各開催日の運行枠（対象日・道路交通規制時間・まつり開催時間帯）を登録し、過去回次の完了済み日程から新年度の日程をワンクリック複製できます。上部コンテキストバーの進行表・当日運営画面はここに紐づきます。
+        </div>
     </div>
 
     <!-- 3.1 タスク管理 -->
@@ -142,6 +153,35 @@
                 <span class="px-2 py-0.5 rounded bg-white border border-slate-200">🖨️ 体制PDF（担当班体制一覧）</span>
                 <span class="px-2 py-0.5 rounded bg-white border border-slate-200">📄 配置表PDF（A4横・班別人員配置＆応援）</span>
                 <span class="px-2 py-0.5 rounded bg-white border border-slate-200">📋 全班点呼表PDF（1班1ページ）</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3.4 資機材手配・レンタル -->
+    <div class="pt-4 border-t border-slate-200 space-y-3 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base sm:text-lg font-bold text-slate-900">🧮 3.4 資機材手配・レンタル（年次必要数・在庫／レンタル数量・料金）</h3>
+            <div class="flex items-center gap-2 font-mono text-xs">
+                <a href="{{ route('equipments.requirements.index') }}" class="text-indigo-600 hover:underline">/equipments/requirements ↗</a>
+                <a href="{{ route('equipments.rentals.index') }}" class="text-indigo-600 hover:underline">/equipments/rentals ↗</a>
+            </div>
+        </div>
+
+        @include('manual.partials._screenshot', [
+            'image' => '17_equipment_requirements.png',
+            'alt' => '年次 資機材必要数・在庫管理画面の実画面キャプチャ',
+            'caption' => '年次 資機材必要数・在庫管理 (/equipments/requirements)',
+            'windowTitle' => '【実画面】年次 資機材必要数・在庫管理 (/equipments/requirements)',
+        ])
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="p-3.5 bg-amber-50/70 border border-amber-200 rounded-xl space-y-1">
+                <div class="font-bold text-amber-950">🔄 年次必要数・在庫</div>
+                <p class="text-[11px] text-amber-900 leading-relaxed">上部グローバルバーで選択中の開催回次ごとに、ブース・設備マスター＋カラーコーン配置図の自動算定結果を反映し、在庫数・持込数・過不足を確認できます。</p>
+            </div>
+            <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+                <div class="font-bold text-slate-900">💴 レンタル数量・料金</div>
+                <p class="text-[11px] text-slate-600 leading-relaxed">開催回次別のレンタル手配数量・適用単価・諸経費・消費税を管理し、見積内訳書PDF/CSVを出力できます。永続的な品目マスターは「マスター・設定 &gt; 機材・拠点・会場」で保守します。</p>
             </div>
         </div>
     </div>

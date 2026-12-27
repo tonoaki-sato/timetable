@@ -7,7 +7,7 @@
             icon="🧮"
             description="開催回次ごとの必要数量・在庫数（委員会備品）・持込数（個人持込）と自動算定結果を管理します。">
             <x-slot:breadcrumbs>
-                <span class="text-slate-500">🗂️ マスター管理</span>
+                <span class="text-slate-500">⏱️ 運行・人員・資機材</span>
                 <span class="text-slate-300">/</span>
                 <span class="text-slate-700 font-bold truncate">🧮 年次 資機材必要数・在庫管理</span>
             </x-slot:breadcrumbs>
@@ -51,7 +51,7 @@
             </x-slot:actions>
         </x-page-header>
 
-        <x-section-tabs label="機材・拠点・会場セクション" active="requirements" :tabs="\App\Presenters\NavigationPresenter::assetMasterTabs($selectedEdition?->id)" />
+        <x-section-tabs label="資機材手配・レンタルセクション" active="requirements" :tabs="\App\Presenters\NavigationPresenter::equipmentOpsTabs($selectedEdition?->id)" />
 
         <x-ui.validation-errors title="入力内容に不備があります。" />
 
@@ -78,23 +78,6 @@
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                    @if($editions->count() > 1)
-                        <form method="GET" action="{{ route('equipments.requirements.index') }}" class="inline-flex items-center space-x-1">
-                            @if($onlyNeeded)
-                                <input type="hidden" name="only_needed" value="1">
-                            @endif
-                            <label for="edition-select-switcher" class="sr-only">開催回次切替</label>
-                            <select id="edition-select-switcher" name="festival_edition_id"
-                                class="px-2 py-1 bg-white border border-slate-300 rounded-lg text-[11px] font-bold text-slate-700">
-                                @foreach($editions as $ed)
-                                    <option value="{{ $ed->id }}" {{ $ed->id === $selectedEdition->id ? 'selected' : '' }}>
-                                        {{ $ed->name }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </form>
-                    @endif
-
                     <a href="{{ route('equipments.requirements.index', ['festival_edition_id' => $selectedEdition->id]) }}"
                         class="px-2.5 py-1 rounded-lg font-bold transition {{ ! $onlyNeeded ? 'bg-indigo-600 text-white shadow-2xs' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-100' }}">
                         全品目表示

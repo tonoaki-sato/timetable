@@ -123,10 +123,14 @@ $currentUri = request()->getRequestUri();
                 </div>
             </div>
 
-            <!-- 2. 運行・人員 (3) -->
+            <!-- 2. 運行・人員・資機材 (5) -->
             <div>
-                <div class="text-[11px] font-bold text-slate-300 mb-1.5">⏱️ 運行・人員</div>
+                <div class="text-[11px] font-bold text-slate-300 mb-1.5">⏱️ 運行・人員・資機材</div>
                 <div class="grid grid-cols-2 gap-1.5 text-xs">
+                    <a href="{{ route('timetables.index') }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
+                        <span class="text-base shrink-0">📆</span>
+                        <span class="font-bold truncate">運行日程</span>
+                    </a>
                     <a href="{{ route('tasks.index') }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">📝</span>
                         <span class="font-bold truncate">タスク管理</span>
@@ -141,9 +145,13 @@ $currentUri = request()->getRequestUri();
                         進行表（日程未登録）
                     </div>
                     @endif
-                    <a href="{{ route('assignments.index', $editionQuery) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0 col-span-2">
+                    <a href="{{ route('assignments.index', $editionQuery) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
                         <span class="text-base shrink-0">👥</span>
                         <span class="font-bold truncate">人員配置</span>
+                    </a>
+                    <a href="{{ route('equipments.requirements.index', $editionQuery) }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0 col-span-2">
+                        <span class="text-base shrink-0">🧮</span>
+                        <span class="font-bold truncate">資機材手配・レンタル</span>
                     </a>
                 </div>
             </div>
@@ -200,8 +208,8 @@ $currentUri = request()->getRequestUri();
                         <span class="font-bold truncate">機材・拠点・会場</span>
                     </a>
                     <a href="{{ route('festival-editions.index') }}" class="p-2 bg-slate-800/80 rounded-xl flex items-center space-x-2 text-slate-200 min-w-0">
-                        <span class="text-base shrink-0">🗓️</span>
-                        <span class="font-bold truncate">開催回次・運行日程・権限</span>
+                        <span class="text-base shrink-0">⚙️</span>
+                        <span class="font-bold truncate">開催回次・ユーザー権限</span>
                     </a>
                     <a href="{{ route('manual.index') }}" class="p-2 bg-indigo-950/40 border border-indigo-700/50 rounded-xl flex items-center space-x-2 text-indigo-200 min-w-0">
                         <span class="text-base shrink-0">📖</span>

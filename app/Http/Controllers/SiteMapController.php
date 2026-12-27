@@ -8,6 +8,7 @@ use App\Http\Requests\SiteMap\StoreSiteMapRequest;
 use App\Http\Requests\SiteMap\UpdateSiteMapRequest;
 use App\Models\SiteMap;
 use App\Services\SiteMapService;
+use App\Services\WorkspaceContextService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,6 +20,7 @@ class SiteMapController extends Controller
     public function __construct(
         protected SiteMapService $siteMapService,
         protected DownloadSiteMapPdfAction $downloadPdfAction,
+        protected WorkspaceContextService $workspaceContextService,
     ) {}
 
     /**
@@ -28,13 +30,18 @@ class SiteMapController extends Controller
     {
         $this->authorize('viewAny', SiteMap::class);
 
-        $filter = SiteMapFilterDTO::fromArray($request->only(['festival_edition_id', 'map_type']));
+        $selectedEdition = $this->workspaceContextService->resolveEditionForRequest($request);
+        $filter = SiteMapFilterDTO::fromArray([
+            'festival_edition_id' => $selectedEdition?->id,
+            'map_type' => $request->input('map_type'),
+        ]);
         $data = $this->siteMapService->getIndexData($filter);
 
         return view('site_maps.index', [
-            'siteMaps' => $data['siteMaps'],
+            'siteMaps' => $selectedEdition !== null ? $data['siteMaps'] : collect(),
             'editions' => $data['editions'],
             'baseMaps' => $data['baseMaps'],
+            'selectedEdition' => $selectedEdition,
             'filter' => $filter,
         ]);
     }
@@ -68,7 +75,7 @@ class SiteMapController extends Controller
 
         return redirect()
             ->route('site-maps.index', array_filter([
-                'festival_edition_id' => $request->input('festival_edition_id'),
+                'festival_edition_id' => $request->input('festival_edition_id') ?: $siteMap->festival_edition_id,
                 'map_type' => $request->input('map_type'),
             ]))
             ->with('success', "図面タイトルを「{$updated->title}」に更新しました。");

@@ -43,13 +43,18 @@
             </div>
         </div>
 
-        <!-- 2. 運行・人員 (3) -->
+        <!-- 2. 運行・人員・資機材 (5) -->
         <div class="space-y-1">
             <div class="sidebar-section-title px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
-                <span>⏱️ 運行・人員</span>
-                <span class="text-[9px] text-indigo-300 font-mono">運行</span>
+                <span>⏱️ 運行・人員・資機材</span>
+                <span class="text-[9px] text-indigo-300 font-mono">運行/手配</span>
             </div>
             <div class="space-y-0.5">
+                <a href="{{ route('timetables.index') }}" title="運行日程管理（開催日・交通規制枠・複製）"
+                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isTimetablesGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                    <span class="text-base shrink-0">📆</span>
+                    <span class="sidebar-label truncate">運行日程</span>
+                </a>
                 <a href="{{ route('tasks.index') }}" title="タスク管理（タスクグループ・日時ベース作業計画）"
                     class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isTasksGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                     <span class="text-base shrink-0">📝</span>
@@ -74,6 +79,11 @@
                     class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isAssignmentsGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                     <span class="text-base shrink-0">👥</span>
                     <span class="sidebar-label truncate">人員配置</span>
+                </a>
+                <a href="{{ route('equipments.requirements.index', $editionQuery) }}" title="資機材手配・レンタル（年次必要数・在庫／レンタル数量・料金）"
+                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isEquipmentOpsGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                    <span class="text-base shrink-0">🧮</span>
+                    <span class="sidebar-label truncate">資機材手配・レンタル</span>
                 </a>
             </div>
         </div>
@@ -154,10 +164,10 @@
                     <span class="text-base shrink-0">📦</span>
                     <span class="sidebar-label truncate">機材・拠点・会場</span>
                 </a>
-                <a href="{{ route('festival-editions.index') }}" title="開催回次・運行日程・ユーザー管理"
+                <a href="{{ route('festival-editions.index') }}" title="開催回次・ユーザー権限管理"
                     class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition {{ $nav->isSystemMasterGroupActive() ? 'bg-indigo-600 text-white font-bold shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                    <span class="text-base shrink-0">🗓️</span>
-                    <span class="sidebar-label truncate">開催回次・運行日程・権限</span>
+                    <span class="text-base shrink-0">⚙️</span>
+                    <span class="sidebar-label truncate">開催回次・ユーザー権限</span>
                 </a>
             </div>
         </div>

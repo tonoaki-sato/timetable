@@ -34,12 +34,16 @@ class VisitorMapService
     public function getIndexViewData(?int $festivalEditionId = null, ?string $status = null): array
     {
         $editions = $this->editionRepository->getAllWithCounts();
-        $maps = $this->repository->getFilteredWithCounts($festivalEditionId, $status);
+        $selectedEdition = $festivalEditionId !== null ? $editions->firstWhere('id', $festivalEditionId) : null;
+        $maps = $festivalEditionId !== null
+            ? $this->repository->getFilteredWithCounts($festivalEditionId, $status)
+            : collect();
 
         return [
             'visitorMaps' => $maps,
             'editions' => $editions,
-            'selectedEditionId' => $festivalEditionId,
+            'selectedEdition' => $selectedEdition,
+            'selectedEditionId' => $selectedEdition?->id,
             'selectedStatus' => $status,
             'statuses' => VisitorMapStatus::cases(),
             'layouts' => VisitorMapLayoutTemplate::cases(),

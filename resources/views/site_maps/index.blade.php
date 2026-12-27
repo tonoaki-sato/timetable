@@ -12,85 +12,92 @@
                 <span class="text-slate-700 font-bold truncate">🗺️ 白地図一覧</span>
             </x-slot:breadcrumbs>
 
+            @if($selectedEdition)
+                <x-slot:badges>
+                    <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 whitespace-nowrap">
+                        🗓️ {{ $selectedEdition->name }}
+                    </span>
+                </x-slot:badges>
+            @endif
+
             <x-slot:actions>
-                @can('create', App\Models\SiteMap::class)
-                    <x-ui.button variant="header-action" id="btn-open-create-site-map">
-                        <span>➕</span>
-                        <span>新規図面を作成</span>
-                    </x-ui.button>
-                @endcan
+                @if($selectedEdition)
+                    @can('create', App\Models\SiteMap::class)
+                        <x-ui.button variant="header-action" id="btn-open-create-site-map">
+                            <span>➕</span>
+                            <span>新規図面を作成</span>
+                        </x-ui.button>
+                    @endcan
+                @endif
             </x-slot:actions>
         </x-page-header>
 
         <x-ui.validation-errors title="図面の登録内容にエラーがあります。" />
 
-        <!-- フィルターバー -->
-        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <form id="site-map-filter-form" method="GET" action="{{ route('site-maps.index') }}" class="flex flex-wrap items-center gap-2 text-xs">
-                <div class="flex items-center space-x-1.5">
-                    <label for="filter-festival-edition" class="font-bold text-slate-600 whitespace-nowrap">開催年次:</label>
-                    <select id="filter-festival-edition" name="festival_edition_id"
-                        class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500">
-                        <option value="">すべての開催年次</option>
-                        @foreach($editions as $edition)
-                            <option value="{{ $edition->id }}" {{ $filter->festivalEditionId === $edition->id ? 'selected' : '' }}>
-                                {{ $edition->name }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div class="flex items-center space-x-1.5">
-                    <label for="filter-map-type" class="font-bold text-slate-600 whitespace-nowrap">図面の種類:</label>
-                    <select id="filter-map-type" name="map_type"
-                        class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500">
-                        <option value="">すべての種類</option>
-                        @foreach(App\Enums\SiteMapType::cases() as $typeCase)
-                            <option value="{{ $typeCase->value }}" {{ $filter->mapType === $typeCase->value ? 'selected' : '' }}>
-                                {{ $typeCase->icon() }} {{ $typeCase->label() }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-
-                @if($filter->festivalEditionId !== null || $filter->mapType !== null)
-                    <a href="{{ route('site-maps.index') }}"
-                        class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 transition">
-                        絞り込み解除
-                    </a>
-                @endif
-            </form>
-
-            <div class="text-xs text-slate-500 font-mono shrink-0">
-                表示中 <span class="font-bold text-slate-700">{{ $siteMaps->count() }}</span> 件
+        @if(! $selectedEdition)
+            <div class="bg-white border border-slate-200 rounded-xl shadow-xs">
+                <x-ui.empty-state
+                    icon="🗓️"
+                    title="開催回次が登録されていません。"
+                    description="先に開催回次管理から開催年次を登録してください。">
+                    <x-slot:action>
+                        <x-ui.button variant="primary" :href="route('festival-editions.index')">
+                            開催回次管理へ
+                        </x-ui.button>
+                    </x-slot:action>
+                </x-ui.empty-state>
             </div>
-        </div>
+        @else
+            <!-- フィルターバー（対象開催回次は上部グローバルコンテキストバーで切替） -->
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <form id="site-map-filter-form" method="GET" action="{{ route('site-maps.index') }}" class="flex flex-wrap items-center gap-2 text-xs">
+                    <input type="hidden" name="festival_edition_id" value="{{ $selectedEdition->id }}">
 
-        <!-- 図面一覧テーブル -->
-        <div class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
-            <div class="overflow-x-auto">
-                <table class="w-full divide-y divide-slate-200 text-left text-xs">
-                    <thead class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
-                        <tr>
-                            <th scope="col" class="px-4 py-2.5 whitespace-nowrap w-48">開催年次</th>
-                            <th scope="col" class="px-4 py-2.5">タイトル</th>
-                            <th scope="col" class="px-4 py-2.5 whitespace-nowrap w-48">図面の種類</th>
-                            <th scope="col" class="px-4 py-2.5 whitespace-nowrap text-right w-64">操作</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100 bg-white">
-                        @forelse($siteMaps as $siteMap)
-                            @php
-                                $presenter = $siteMap->presenter();
-                                $typeEnum = $presenter->mapTypeEnum();
-                            @endphp
-                            <tr class="hover:bg-slate-50/50 transition" data-site-map-id="{{ $siteMap->id }}">
-                                <td class="px-4 py-3 whitespace-nowrap">
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 font-bold text-[11px]">
-                                        {{ $siteMap->festivalEdition?->name ?? '未設定' }}
-                                    </span>
-                                </td>
-                                <td class="px-4 py-3">
+                    <div class="flex items-center space-x-1.5">
+                        <label for="filter-map-type" class="font-bold text-slate-600 whitespace-nowrap">図面の種類:</label>
+                        <select id="filter-map-type" name="map_type"
+                            class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500">
+                            <option value="">すべての種類</option>
+                            @foreach(App\Enums\SiteMapType::cases() as $typeCase)
+                                <option value="{{ $typeCase->value }}" {{ $filter->mapType === $typeCase->value ? 'selected' : '' }}>
+                                    {{ $typeCase->icon() }} {{ $typeCase->label() }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    @if($filter->mapType !== null)
+                        <a href="{{ route('site-maps.index', ['festival_edition_id' => $selectedEdition->id]) }}"
+                            class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 transition">
+                            絞り込み解除
+                        </a>
+                    @endif
+                </form>
+
+                <div class="text-xs text-slate-500 font-mono shrink-0">
+                    表示中 <span class="font-bold text-slate-700">{{ $siteMaps->count() }}</span> 件
+                </div>
+            </div>
+
+            <!-- 図面一覧テーブル -->
+            <div class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full divide-y divide-slate-200 text-left text-xs">
+                        <thead class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                            <tr>
+                                <th scope="col" class="px-4 py-2.5">タイトル</th>
+                                <th scope="col" class="px-4 py-2.5 whitespace-nowrap w-48">図面の種類</th>
+                                <th scope="col" class="px-4 py-2.5 whitespace-nowrap text-right w-64">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 bg-white">
+                            @forelse($siteMaps as $siteMap)
+                                @php
+                                    $presenter = $siteMap->presenter();
+                                    $typeEnum = $presenter->mapTypeEnum();
+                                @endphp
+                                <tr class="hover:bg-slate-50/50 transition" data-site-map-id="{{ $siteMap->id }}">
+                                    <td class="px-4 py-3">
                                     <button type="button"
                                         class="btn-view-site-map font-bold text-slate-800 hover:text-indigo-600 hover:underline transition cursor-pointer text-left"
                                         data-preview-url="{{ route('site-maps.preview-data', $siteMap) }}"
@@ -148,7 +155,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="4">
+                                <td colspan="3">
                                     <x-ui.empty-state
                                         icon="🗺️"
                                         title="登録されている白地図図面がありません。"
@@ -160,6 +167,7 @@
                 </table>
             </div>
         </div>
+        @endif
     </div>
 
     <!-- 1. 図面登録モーダル -->
@@ -209,9 +217,9 @@
                                     class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500">
                                     @foreach($editions as $edition)
                                         @php
-                                            $selectedEditionId = old('festival_edition_id', $filter->festivalEditionId ?? $editions->first()?->id);
+                                            $createEditionId = old('festival_edition_id', $selectedEdition?->id ?? $editions->first()?->id);
                                         @endphp
-                                        <option value="{{ $edition->id }}" {{ (string) $selectedEditionId === (string) $edition->id ? 'selected' : '' }}>
+                                        <option value="{{ $edition->id }}" {{ (string) $createEditionId === (string) $edition->id ? 'selected' : '' }}>
                                             {{ $edition->name }} ({{ $edition->year }}年)
                                         </option>
                                     @endforeach

@@ -78,7 +78,7 @@ class NavigationMenuStructureTest extends TestCase
         $this->assertStringNotContainsString('当日スタッフ登録', $sidebarHtml);
         $this->assertStringNotContainsString('/staff/create', $sidebarHtml);
 
-        // 人員配置画面および移設後のレンタル数量・料金画面へ遷移でき、機材タブが統一6タブ構成であること
+        // 人員配置画面および昇格後の資機材手配・レンタル画面へ遷移でき、タブが年次2タブのみであること
         $assignRes = $this->actingAs($this->admin)->get(route('assignments.index', ['festival_edition_id' => $this->timetable->festival_edition_id]));
         $assignRes->assertOk()->assertSee('人員配置');
 
@@ -89,7 +89,20 @@ class NavigationMenuStructureTest extends TestCase
             ->assertSee('年次必要数・在庫')
             ->assertSee(route('equipments.rentals.index', ['festival_edition_id' => $edition->id]))
             ->assertSee('レンタル数量・料金')
-            ->assertSee(route('equipments.index'));
+            ->assertSee('資機材手配・レンタルセクション');
+
+        // サイドバーの二重ハイライト防止: 資機材手配・レンタル画面では「資機材手配・レンタル」のみがアクティブ
+        preg_match('/<aside id="app-sidebar".*?<\/aside>/s', $rentalsRes->getContent(), $rentalsSidebarMatches);
+        $this->assertNotEmpty($rentalsSidebarMatches);
+        $this->assertMatchesRegularExpression('/<a\b[^>]*bg-indigo-600[^>]*>(?:(?!<\/a>).)*資機材手配・レンタル(?:(?!<\/a>).)*<\/a>/s', $rentalsSidebarMatches[0]);
+        $this->assertDoesNotMatchRegularExpression('/<a\b[^>]*bg-indigo-600[^>]*>(?:(?!<\/a>).)*機材・拠点・会場(?:(?!<\/a>).)*<\/a>/s', $rentalsSidebarMatches[0]);
+
+        $reqRes = $this->actingAs($this->admin)->get(route('equipments.requirements.index', ['festival_edition_id' => $edition->id]));
+        $reqRes->assertOk();
+        preg_match('/<aside id="app-sidebar".*?<\/aside>/s', $reqRes->getContent(), $reqSidebarMatches);
+        $this->assertNotEmpty($reqSidebarMatches);
+        $this->assertMatchesRegularExpression('/<a\b[^>]*bg-indigo-600[^>]*>(?:(?!<\/a>).)*資機材手配・レンタル(?:(?!<\/a>).)*<\/a>/s', $reqSidebarMatches[0]);
+        $this->assertDoesNotMatchRegularExpression('/<a\b[^>]*bg-indigo-600[^>]*>(?:(?!<\/a>).)*機材・拠点・会場(?:(?!<\/a>).)*<\/a>/s', $reqSidebarMatches[0]);
     }
 
     /**
@@ -103,7 +116,7 @@ class NavigationMenuStructureTest extends TestCase
         $response->assertSee('id="app-sidebar"', false);
         $response->assertSeeInOrder([
             'ホーム・司令塔',
-            '運行・人員',
+            '運行・人員・資機材',
             'ござ市・会場',
             'マスター・設定',
         ]);
@@ -200,10 +213,17 @@ class NavigationMenuStructureTest extends TestCase
         $this->assertStringContainsString('スタッフ・組織・班', $sidebarHtml);
         $this->assertSame(1, substr_count($sidebarHtml, route('vendors.index')));
         $this->assertStringContainsString('出店者・料金設定', $sidebarHtml);
-        $this->assertSame(1, substr_count($sidebarHtml, route('equipments.index')));
+        $this->assertSame(1, substr_count($sidebarHtml, 'href="'.route('equipments.index').'"'));
         $this->assertStringContainsString('機材・拠点・会場', $sidebarHtml);
         $this->assertSame(1, substr_count($sidebarHtml, route('festival-editions.index')));
-        $this->assertStringContainsString('開催回次・運行日程・権限', $sidebarHtml);
+        $this->assertStringContainsString('開催回次・ユーザー権限', $sidebarHtml);
+        $this->assertStringNotContainsString('開催回次・運行日程・権限', $sidebarHtml);
+
+        // 昇格された年次業務（運行日程・資機材手配・レンタル）はサイドバー内に1回ずつ配置されること
+        $this->assertSame(1, substr_count($sidebarHtml, 'href="'.route('timetables.index').'"'));
+        $this->assertStringContainsString('運行日程', $sidebarHtml);
+        $this->assertSame(1, substr_count($sidebarHtml, route('equipments.requirements.index')));
+        $this->assertStringContainsString('資機材手配・レンタル', $sidebarHtml);
 
         // 水平タブバー側へ統合したサブルートはサイドバーに重複出力されないこと
         $this->assertStringNotContainsString(route('organizations.index'), $sidebarHtml);
@@ -213,7 +233,7 @@ class NavigationMenuStructureTest extends TestCase
         $this->assertStringNotContainsString(route('locations.index'), $sidebarHtml);
         $this->assertStringNotContainsString(route('areas.index'), $sidebarHtml);
         $this->assertStringNotContainsString(route('site-base-maps.index'), $sidebarHtml);
-        $this->assertStringNotContainsString('href="'.route('timetables.index').'"', $sidebarHtml);
+        $this->assertStringNotContainsString(route('equipments.rentals.index'), $sidebarHtml);
         $this->assertStringNotContainsString(route('users.index'), $sidebarHtml);
     }
 

@@ -11,42 +11,55 @@
             <span class="text-slate-700 font-bold truncate">🗾 来場者マップ</span>
         </x-slot:breadcrumbs>
 
+        @if($selectedEdition)
+            <x-slot:badges>
+                <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 whitespace-nowrap">
+                    🗓️ {{ $selectedEdition->name }}
+                </span>
+            </x-slot:badges>
+        @endif
+
         <x-slot:actions>
-            @can('create', App\Models\VisitorMap::class)
-                <x-ui.button
-                    variant="header-action"
-                    id="btn-open-create-visitor-map"
-                    data-store-url="{{ route('visitor-maps.store') }}">
-                    <span>➕</span>
-                    <span>新規マップ作成</span>
-                </x-ui.button>
-            @endcan
+            @if($selectedEdition)
+                @can('create', App\Models\VisitorMap::class)
+                    <x-ui.button
+                        variant="header-action"
+                        id="btn-open-create-visitor-map"
+                        data-store-url="{{ route('visitor-maps.store') }}">
+                        <span>➕</span>
+                        <span>新規マップ作成</span>
+                    </x-ui.button>
+                @endcan
+            @endif
         </x-slot:actions>
     </x-page-header>
 
     <x-ui.validation-errors title="入力内容を確認してください" />
 
-    <!-- 絞り込みフィルターバー -->
+    @if(! $selectedEdition)
+        <div class="bg-white border border-slate-200 rounded-xl shadow-xs">
+            <x-ui.empty-state
+                icon="🗓️"
+                title="開催回次が登録されていません。"
+                description="先に開催回次管理から開催年次を登録してください。">
+                <x-slot:action>
+                    <x-ui.button variant="primary" :href="route('festival-editions.index')">
+                        開催回次管理へ
+                    </x-ui.button>
+                </x-slot:action>
+            </x-ui.empty-state>
+        </div>
+    @else
+    <!-- 絞り込みフィルターバー（対象開催回次は上部グローバルコンテキストバーで切替） -->
     <form method="GET" action="{{ route('visitor-maps.index') }}"
-        class="bg-white rounded-xl border border-slate-200 px-4 py-2.5 shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div class="flex flex-wrap items-center gap-3">
-            <label for="filter-festival-edition" class="flex items-center gap-1.5 font-semibold text-slate-700">
-                <span>開催回次:</span>
-                <select name="festival_edition_id" id="filter-festival-edition"
-                    class="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition cursor-pointer">
-                    <option value="">すべて</option>
-                    @foreach($editions as $edition)
-                        <option value="{{ $edition->id }}" @selected($selectedEditionId === $edition->id)>
-                            {{ $edition->name }} ({{ $edition->year }})
-                        </option>
-                    @endforeach
-                </select>
-            </label>
+        class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs">
+        <input type="hidden" name="festival_edition_id" value="{{ $selectedEdition->id }}">
 
+        <div class="flex flex-wrap items-center gap-2">
             <label for="filter-status" class="flex items-center gap-1.5 font-semibold text-slate-700">
                 <span>ステータス:</span>
-                <select name="status" id="filter-status"
-                    class="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition cursor-pointer">
+                <select name="status" id="filter-status" data-auto-submit
+                    class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition cursor-pointer">
                     <option value="">すべて</option>
                     @foreach($statuses as $statusEnum)
                         <option value="{{ $statusEnum->value }}" @selected($selectedStatus === $statusEnum->value)>
@@ -56,10 +69,12 @@
                 </select>
             </label>
 
-            <button type="submit"
-                class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-bold transition cursor-pointer">
-                🔍 絞り込み
-            </button>
+            @if($selectedStatus !== null)
+                <a href="{{ route('visitor-maps.index', ['festival_edition_id' => $selectedEdition->id]) }}"
+                    class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 transition">
+                    絞り込み解除
+                </a>
+            @endif
         </div>
 
         <div class="text-slate-500 font-mono">
@@ -202,6 +217,7 @@
             </table>
         </div>
     </div>
+    @endif
 </div>
 
 <!-- 新規作成・基本設定モーダル -->

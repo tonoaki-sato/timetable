@@ -22,7 +22,9 @@
         icon="👥"
         description="本部管理者およびオペレーターアカウントの閲覧・管理">
         <x-slot:breadcrumbs>
-            <span class="text-slate-800 font-bold shrink-0">ユーザー管理</span>
+            <span class="text-slate-500">🗂️ マスター・設定</span>
+            <span class="text-slate-300">/</span>
+            <span class="text-slate-700 font-bold shrink-0">🔐 ユーザー管理</span>
         </x-slot:breadcrumbs>
         <x-slot:badges>
             <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">

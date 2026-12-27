@@ -81,32 +81,22 @@
         </div>
     </div>
 
-    <!-- 6.3 機材・拠点・会場 -->
+    <!-- 6.3 機材・拠点・会場（永続マスター） -->
     <div class="pt-4 border-t border-slate-200 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-base sm:text-lg font-bold text-slate-900">📦 6.3 資機材台帳・年次必要数/在庫管理・レンタル料金・拠点/会場マスター</h3>
+            <h3 class="text-base sm:text-lg font-bold text-slate-900">📦 6.3 機材・拠点・エリア・白地図マスター</h3>
             <div class="flex flex-wrap items-center gap-2 font-mono text-xs">
                 <a href="{{ route('equipments.index') }}" class="text-indigo-600 hover:underline">/equipments ↗</a>
-                <a href="{{ route('equipments.requirements.index') }}" class="text-indigo-600 hover:underline">/requirements ↗</a>
-                <a href="{{ route('equipments.rentals.index') }}" class="text-indigo-600 hover:underline">/rentals ↗</a>
+                <a href="{{ route('locations.index') }}" class="text-indigo-600 hover:underline">/locations ↗</a>
+                <a href="{{ route('areas.index') }}" class="text-indigo-600 hover:underline">/areas ↗</a>
+                <a href="{{ route('site-base-maps.index') }}" class="text-indigo-600 hover:underline">/site-base-maps ↗</a>
             </div>
         </div>
 
-        @include('manual.partials._screenshot', [
-            'image' => '17_equipment_requirements.png',
-            'alt' => '年次 資機材必要数・在庫管理画面の実画面キャプチャ',
-            'caption' => '年次 資機材必要数・在庫管理 (/equipments/requirements)',
-            'windowTitle' => '【実画面】年次 資機材必要数・在庫管理 (/equipments/requirements)',
-        ])
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
             <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
                 <div class="font-bold text-slate-900">📦 機材台帳（CSV入出力）</div>
-                <p class="text-[11px] text-slate-600 leading-relaxed">実行委員会保有・レンタル・私物の3区分で数量・単位・保管場所を管理。CSV一括取込/出力に対応しています。</p>
-            </div>
-            <div class="p-3.5 bg-amber-50/70 border border-amber-200 rounded-xl space-y-1">
-                <div class="font-bold text-amber-950">🔄 年次必要数・在庫 &amp; レンタル料金</div>
-                <p class="text-[11px] text-amber-900 leading-relaxed">「自動算定反映」でござ市貸出・ブース設備・カラーコーン配置図の必要数を集計。過去回次コピー、在庫過不足確認、<a href="{{ route('equipments.rentals.index') }}" class="text-indigo-600 underline">レンタル数量・料金</a>の内訳書PDF/CSV出力に対応。</p>
+                <p class="text-[11px] text-slate-600 leading-relaxed">実行委員会保有・レンタル・私物の3区分で数量・単位・保管場所を管理。CSV一括取込/出力に対応しています。毎年の必要数・在庫・レンタル見積は第3章「<a href="{{ route('equipments.requirements.index') }}" class="text-indigo-600 underline">資機材手配・レンタル</a>」へ移動しました。</p>
             </div>
             <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
                 <div class="font-bold text-slate-900">📍 拠点・エリア・白地図マスター</div>
@@ -117,13 +107,12 @@
         </div>
     </div>
 
-    <!-- 6.4 開催回次・運行日程・ユーザー管理 -->
+    <!-- 6.4 開催回次・ユーザー権限 -->
     <div class="pt-4 border-t border-slate-200 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-base sm:text-lg font-bold text-slate-900">🗓️ 6.4 開催回次・運行日程・ユーザー管理（権限設定）</h3>
+            <h3 class="text-base sm:text-lg font-bold text-slate-900">⚙️ 6.4 開催回次・ユーザー権限管理</h3>
             <div class="flex flex-wrap items-center gap-2 font-mono text-xs">
                 <a href="{{ route('festival-editions.index') }}" class="text-indigo-600 hover:underline">/festival-editions ↗</a>
-                <a href="{{ route('timetables.index') }}" class="text-indigo-600 hover:underline">/timetables ↗</a>
                 <a href="{{ route('users.index') }}" class="text-indigo-600 hover:underline">/users ↗</a>
             </div>
         </div>
@@ -137,9 +126,9 @@
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
             <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
-                <div class="font-bold text-slate-900">開催回次管理 &amp; 運行日程管理</div>
+                <div class="font-bold text-slate-900">開催回次管理</div>
                 <p class="text-[11px] text-slate-600 leading-relaxed">
-                    毎年の開催回次（開催年・回次番号・ステータス）を登録し、各開催日の運行日程（対象日・道路交通規制時間・まつり開催時間帯）を作成します。上部コンテキストバーの選択肢はここに連動します。
+                    毎年の開催回次（開催年・回次番号・ステータス）を登録します。上部コンテキストバーの選択肢はここに連動します。各開催日の運行日程管理は第3章「<a href="{{ route('timetables.index') }}" class="text-indigo-600 underline">運行日程</a>」から操作できます。
                 </p>
             </div>
             <div class="p-3.5 bg-purple-50/70 border border-purple-200 rounded-xl space-y-1">

@@ -7,9 +7,9 @@
         icon="🎪"
         description="保土ケ谷宿場まつり・ござ市の年度別開催回次（第34回等）と運行日程の紐づけを管理します。">
         <x-slot:breadcrumbs>
-            <span class="text-slate-500">🎪 ござ市</span>
+            <span class="text-slate-500">🗂️ マスター・設定</span>
             <span class="text-slate-300">/</span>
-            <span class="text-slate-700 font-bold truncate">📅 開催回次管理</span>
+            <span class="text-slate-700 font-bold truncate">🗓️ 開催回次管理</span>
         </x-slot:breadcrumbs>
 
         <x-slot:actions>

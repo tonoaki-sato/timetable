@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\EditionPdfSnapshot;
-use App\Repositories\Contracts\FestivalEditionRepositoryInterface;
 use App\Services\PdfReportCatalogService;
 use App\Services\WorkspaceContextService;
 use Illuminate\Http\Request;
@@ -13,7 +12,6 @@ class PdfReportController extends Controller
 {
     public function __construct(
         protected WorkspaceContextService $workspaceContextService,
-        protected FestivalEditionRepositoryInterface $editionRepository,
         protected PdfReportCatalogService $catalogService,
     ) {}
 
@@ -24,14 +22,12 @@ class PdfReportController extends Controller
     {
         $this->authorize('viewAny', EditionPdfSnapshot::class);
 
-        $editions = $this->editionRepository->getAllWithCounts();
         $selectedEdition = $this->workspaceContextService->resolveEditionForRequest($request);
 
         abort_if($selectedEdition === null, 404, '開催回次が登録されていません。');
 
         $centerData = $this->catalogService->buildCenterData(
             edition: $selectedEdition,
-            editions: $editions,
             user: $request->user(),
             query: $request->query(),
         );

@@ -45,15 +45,36 @@ class VisitorMapManagementTest extends TestCase
         ]);
         VisitorMapFacility::factory()->create(['visitor_map_id' => $map->id, 'label' => '本陣・運営本部']);
 
-        // 一覧画面
-        $indexRes = $this->actingAs($this->viewer)->get(route('visitor-maps.index'));
+        // 一覧画面（ページ内回次セレクト廃止・グローバル選択回次バッジ表示）
+        $editionB = FestivalEdition::factory()->create(['year' => 2027, 'name' => '第35回 別回']);
+        VisitorMap::factory()->create([
+            'festival_edition_id' => $editionB->id,
+            'title' => '第35回 別回マップ',
+            'created_by' => $this->operator->id,
+        ]);
+
+        $indexRes = $this->actingAs($this->viewer)
+            ->withSession(['workspace.festival_edition_id' => $edition->id])
+            ->get(route('visitor-maps.index'));
         $indexRes->assertOk()
             ->assertSee('来場者向けマップ一覧')
+            ->assertSee('🗓️ '.$edition->name)
             ->assertSee('第34回 宿場まつりテストマップ')
+            ->assertDontSee('第35回 別回マップ')
+            ->assertDontSee('id="filter-festival-edition"', false)
+            ->assertSee('name="festival_edition_id" value="'.$edition->id.'"', false)
             ->assertSee('id="modal-visitor-map-form"', false)
             ->assertSee('印刷・デザイン設定')
             ->assertDontSee('スポット・設備')
             ->assertSee('visitor-maps', false);
+
+        // 別回次へセッション切替すると追従すること
+        $this->actingAs($this->viewer)
+            ->withSession(['workspace.festival_edition_id' => $editionB->id])
+            ->get(route('visitor-maps.index'))
+            ->assertOk()
+            ->assertSee('第35回 別回マップ')
+            ->assertDontSee('第34回 宿場まつりテストマップ');
 
         // エディタ画面（2カラム＋SVG直下インスペクタ＋吸着・整列ボタン）
         $editorRes = $this->actingAs($this->operator)->get(route('visitor-maps.editor', $map));
@@ -155,7 +176,7 @@ class VisitorMapManagementTest extends TestCase
 
         $this->actingAs($this->operator)
             ->delete(route('visitor-maps.destroy', $cloned))
-            ->assertRedirect(route('visitor-maps.index'));
+            ->assertRedirect(route('visitor-maps.index', ['festival_edition_id' => $edition->id]));
 
         $this->assertDatabaseMissing('visitor_maps', ['id' => $cloned->id]);
     }
