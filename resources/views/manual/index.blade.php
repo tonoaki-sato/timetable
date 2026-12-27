@@ -70,6 +70,11 @@
             <a href="#sec-faq" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 font-bold hover:border-indigo-400 hover:text-indigo-700 transition">
                 ❓ FAQ
             </a>
+            @if($canViewDeploymentGuide)
+                <a href="#sec-deploy" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white font-bold hover:bg-slate-900 transition">
+                    🚀 デプロイ手順
+                </a>
+            @endif
         </div>
 
         <!-- モバイル用折りたたみ目次 -->
@@ -121,7 +126,7 @@
                         @endif
                         <a href="#{{ $item['id'] }}"
                             class="manual-nav-link flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-indigo-600 hover:bg-indigo-50/70 font-medium transition">
-                            <span class="font-mono text-[10px] shrink-0 {{ $item['badge'] === '一覧' ? 'text-indigo-600 font-bold' : ($item['badge'] === '実践' ? 'text-emerald-600 font-bold' : 'text-slate-400') }}">
+                            <span class="font-mono text-[10px] shrink-0 {{ $item['badge'] === '一覧' ? 'text-indigo-600 font-bold' : ($item['badge'] === '実践' ? 'text-emerald-600 font-bold' : ($item['badge'] === '運用' ? 'text-rose-600 font-bold' : 'text-slate-400')) }}">
                                 {{ $item['badge'] }}
                             </span>
                             <span class="truncate">{{ $item['label'] }}</span>
@@ -143,6 +148,9 @@
                 @include('manual.partials._ch07-myshift')
                 @include('manual.partials._ch08-reports')
                 @include('manual.partials._appendix-faq')
+                @if($canViewDeploymentGuide)
+                    @include('manual.partials._appendix-deploy')
+                @endif
             </div>
         </div>
     </div>

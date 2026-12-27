@@ -68,6 +68,70 @@ function toggleAccordions(button) {
     syncAccordionToggleButton(button, shouldOpen);
 }
 
+function copyCommandBlock(button) {
+    const block = button.closest('[data-command-block]');
+    const codeEl = block ? block.querySelector('code') : null;
+    if (!codeEl) {
+        return;
+    }
+
+    const text = (codeEl.textContent || '').trim();
+    if (!text) {
+        return;
+    }
+
+    const defaultLabel = button.getAttribute('data-default-label') || '📋 コピー';
+
+    const showCopiedState = () => {
+        button.textContent = '✅ コピー済';
+        const prevTimer = Number(button.getAttribute('data-copy-timer') || 0);
+        if (prevTimer) {
+            window.clearTimeout(prevTimer);
+        }
+        const timerId = window.setTimeout(() => {
+            button.textContent = defaultLabel;
+            button.removeAttribute('data-copy-timer');
+        }, 1800);
+        button.setAttribute('data-copy-timer', String(timerId));
+    };
+
+    const showErrorState = () => {
+        button.textContent = '⚠️ コピー失敗';
+        const prevTimer = Number(button.getAttribute('data-copy-timer') || 0);
+        if (prevTimer) {
+            window.clearTimeout(prevTimer);
+        }
+        const timerId = window.setTimeout(() => {
+            button.textContent = defaultLabel;
+            button.removeAttribute('data-copy-timer');
+        }, 1800);
+        button.setAttribute('data-copy-timer', String(timerId));
+    };
+
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(text).then(showCopiedState).catch(showErrorState);
+        return;
+    }
+
+    try {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.setAttribute('readonly', '');
+        textarea.className = 'sr-only';
+        document.body.appendChild(textarea);
+        textarea.select();
+        const copied = document.execCommand('copy');
+        document.body.removeChild(textarea);
+        if (copied) {
+            showCopiedState();
+        } else {
+            showErrorState();
+        }
+    } catch {
+        showErrorState();
+    }
+}
+
 function initManual() {
     const searchInput = document.getElementById('manualSearchInput');
     const searchClear = document.getElementById('manualSearchClear');
@@ -78,15 +142,18 @@ function initManual() {
     const scenarioFilterBtns = document.querySelectorAll('[data-scenario-filter]');
     const scenarioCards = document.querySelectorAll('.scenario-card');
     const scenarioCountBadge = document.getElementById('scenarioCountBadge');
-    const faqContainer = document.getElementById('manual-faq-accordions');
-    const faqToggleBtn = document.querySelector('[data-action="toggle-accordions"][data-target="#manual-faq-accordions"]');
-
-    const originalFaqStates = new Map();
-    if (faqContainer) {
-        faqContainer.querySelectorAll('details').forEach((details, index) => {
-            originalFaqStates.set(index, details.open);
+    const accordionGroups = Array.from(document.querySelectorAll('[data-searchable-accordions]')).map((container) => {
+        const states = new Map();
+        const items = container.querySelectorAll('details');
+        items.forEach((details, index) => {
+            states.set(index, details.open);
         });
-    }
+        const id = container.getAttribute('id');
+        const toggleBtn = id
+            ? document.querySelector(`[data-action="toggle-accordions"][data-target="#${id}"]`)
+            : null;
+        return { container, items, states, toggleBtn };
+    });
 
     let wasSearching = false;
 
@@ -111,31 +178,30 @@ function initManual() {
             }
         });
 
-        if (faqContainer) {
-            const faqItems = faqContainer.querySelectorAll('details');
+        accordionGroups.forEach(({ items, states, toggleBtn }) => {
             if (isSearching) {
                 let anyOpen = false;
-                faqItems.forEach((details) => {
+                items.forEach((details) => {
                     const text = (details.textContent || '').toLowerCase();
                     if (text.includes(query)) {
                         details.open = true;
                         anyOpen = true;
                     }
                 });
-                if (faqToggleBtn && anyOpen) {
-                    const allOpen = Array.from(faqItems).every((d) => d.open);
-                    syncAccordionToggleButton(faqToggleBtn, allOpen);
+                if (toggleBtn && anyOpen) {
+                    const allOpen = Array.from(items).every((d) => d.open);
+                    syncAccordionToggleButton(toggleBtn, allOpen);
                 }
             } else if (wasSearching) {
-                faqItems.forEach((details, index) => {
-                    details.open = Boolean(originalFaqStates.get(index));
+                items.forEach((details, index) => {
+                    details.open = Boolean(states.get(index));
                 });
-                if (faqToggleBtn) {
-                    const allOpen = faqItems.length > 0 && Array.from(faqItems).every((d) => d.open);
-                    syncAccordionToggleButton(faqToggleBtn, allOpen);
+                if (toggleBtn) {
+                    const allOpen = items.length > 0 && Array.from(items).every((d) => d.open);
+                    syncAccordionToggleButton(toggleBtn, allOpen);
                 }
             }
-        }
+        });
 
         wasSearching = isSearching;
 
@@ -199,6 +265,12 @@ function initManual() {
 
         if (target.closest('[data-action="print"]')) {
             window.print();
+            return;
+        }
+
+        const copyBtn = target.closest('[data-action="copy-command"]');
+        if (copyBtn) {
+            copyCommandBlock(copyBtn);
             return;
         }
 

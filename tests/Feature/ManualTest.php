@@ -91,6 +91,7 @@ class ManualTest extends TestCase
             'sec-myshift',
             'sec-reports',
             'sec-faq',
+            'sec-deploy',
         ];
         foreach ($sectionIds as $sectionId) {
             $response->assertSee('id="'.$sectionId.'"', false);
@@ -137,6 +138,46 @@ class ManualTest extends TestCase
         $response->assertSee('data-scenario-filter="goza"', false);
         $response->assertSee('data-scenario-filter="operation"', false);
         $response->assertSee('data-scenario-filter="trouble"', false);
+    }
+
+    /**
+     * 本番デプロイ・サーバー運用手順は admin / operator のみに表示され、viewer には一切出力されないこと
+     */
+    public function test_deployment_guide_is_visible_only_to_admin_and_operator_roles(): void
+    {
+        foreach ([UserRole::Admin, UserRole::Operator] as $allowedRole) {
+            $user = User::factory()->create([
+                'role' => $allowedRole->value,
+                'is_active' => true,
+            ]);
+
+            $response = $this->actingAs($user)->get(route('manual.index'));
+
+            $response->assertStatus(200);
+            $response->assertSee('id="sec-deploy"', false);
+            $response->assertSee('href="#sec-deploy"', false);
+            $response->assertSee('本番環境デプロイ・サーバー運用手順');
+            $response->assertSee('git pull origin main');
+            $response->assertSee('public/build/');
+            $response->assertSee('chmod 600 .env');
+            $response->assertSee('mysqldump');
+            $response->assertSee('php artisan migrate --force');
+            $response->assertSee('ロールバック');
+        }
+
+        $viewer = User::factory()->create([
+            'role' => UserRole::Viewer->value,
+            'is_active' => true,
+        ]);
+
+        $viewerResponse = $this->actingAs($viewer)->get(route('manual.index'));
+
+        $viewerResponse->assertStatus(200);
+        $viewerResponse->assertDontSee('id="sec-deploy"', false);
+        $viewerResponse->assertDontSee('href="#sec-deploy"', false);
+        $viewerResponse->assertDontSee('本番環境デプロイ・サーバー運用手順');
+        $viewerResponse->assertDontSee('chmod 600 .env');
+        $viewerResponse->assertDontSee('mysqldump');
     }
 
     /**
@@ -246,6 +287,8 @@ class ManualTest extends TestCase
         $this->assertStringContainsString('data-action="toggle-accordions"', $content);
         $this->assertStringContainsString('data-modal-image', $content);
         $this->assertStringContainsString('data-action="close-modal"', $content);
+        $this->assertStringContainsString('data-action="copy-command"', $content);
+        $this->assertStringContainsString('data-searchable-accordions', $content);
     }
 
     /**

@@ -24,7 +24,7 @@
         </button>
     </div>
 
-    <div id="manual-faq-accordions" class="space-y-3">
+    <div id="manual-faq-accordions" data-searchable-accordions class="space-y-3">
         <details class="group p-4 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm transition">
             <summary class="font-bold text-slate-900 flex items-center justify-between list-none cursor-pointer">
                 <span class="flex items-center space-x-2">

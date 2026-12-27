@@ -6,6 +6,7 @@ use App\Enums\PdfReportCategory;
 use App\Enums\PdfReportKey;
 use App\Enums\SiteMapType;
 use App\Enums\UserRole;
+use App\Models\User;
 
 class ManualCatalogService
 {
@@ -30,11 +31,13 @@ class ManualCatalogService
      *     }>,
      *     totalPdfReportTypes: int,
      *     siteMapTypes: list<SiteMapType>,
-     *     userRoles: list<UserRole>
+     *     userRoles: list<UserRole>,
+     *     canViewDeploymentGuide: bool
      * }
      */
-    public function buildViewData(): array
+    public function buildViewData(?User $user = null): array
     {
+        $canViewDeploymentGuide = $user !== null && ($user->isAdmin() || $user->isOperator());
         $tocItems = [
             [
                 'id' => 'sec-feature-catalog',
@@ -115,6 +118,16 @@ class ManualCatalogService
             ],
         ];
 
+        if ($canViewDeploymentGuide) {
+            $tocItems[] = [
+                'id' => 'sec-deploy',
+                'badge' => '運用',
+                'label' => '本番デプロイ・サーバー運用手順',
+                'title' => '付録2 本番環境デプロイ・サーバー運用手順',
+                'isHighlight' => false,
+            ];
+        }
+
         $reportsByCategory = [];
         foreach (PdfReportCategory::cases() as $category) {
             $reportsByCategory[$category->value] = [];
@@ -150,6 +163,7 @@ class ManualCatalogService
             'totalPdfReportTypes' => count($allReportKeys),
             'siteMapTypes' => SiteMapType::cases(),
             'userRoles' => UserRole::cases(),
+            'canViewDeploymentGuide' => $canViewDeploymentGuide,
         ];
     }
 }
