@@ -38,7 +38,7 @@ class PdfService
         $data['japaneseFontPath'] = $this->getJapaneseFontPath();
         $fontDir = storage_path('fonts');
         if (! is_dir($fontDir)) {
-            mkdir($fontDir, 0777, true);
+            mkdir($fontDir, 0755, true);
         }
 
         $html = view($viewPath, $data)->render();

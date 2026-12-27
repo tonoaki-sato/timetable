@@ -28,7 +28,7 @@ class VisitorMapPdfExporterService
         $fontPath = $this->siteMapPdfExporter->getJapaneseFontPath();
         $fontDir = storage_path('fonts');
         if (! is_dir($fontDir)) {
-            mkdir($fontDir, 0777, true);
+            mkdir($fontDir, 0755, true);
         }
 
         $dompdf = new Dompdf;
@@ -51,14 +51,6 @@ class VisitorMapPdfExporterService
         $dompdf->loadHtml($html);
         $dompdf->setPaper([0, 0, $layout->pageWidthPt, $layout->pageHeightPt], 'portrait');
         $dompdf->render();
-
-        if (! $existingFont) {
-            foreach (glob($fontDir.'/*') ?: [] as $file) {
-                if (is_file($file)) {
-                    @chmod($file, 0666);
-                }
-            }
-        }
 
         /** @var CPDF $canvas */
         $canvas = $dompdf->getCanvas();

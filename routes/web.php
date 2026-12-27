@@ -10,6 +10,7 @@ use App\Http\Controllers\PresentationController;
 use App\Http\Controllers\StaffJoinController;
 use App\Http\Controllers\StaffShiftController;
 use App\Http\Controllers\WorkspaceContextController;
+use App\Http\Middleware\ProtectTokenUrlResponse;
 use Illuminate\Support\Facades\Route;
 
 // 1. トップページ
@@ -17,11 +18,11 @@ Route::get('/', HomeController::class)->name('home');
 
 // 2. スタッフセルフ登録ルート (未ログインでアクセス可)
 Route::get('/join', [StaffJoinController::class, 'create'])->name('staff.join');
-Route::post('/join', [StaffJoinController::class, 'store'])->name('staff.join.store')->middleware('throttle:10,1');
+Route::post('/join', [StaffJoinController::class, 'store'])->name('staff.join.store')->middleware('throttle:5,1');
 Route::get('/join/completed', [StaffJoinController::class, 'completed'])->name('staff.join.completed');
 
 // 3. 現場マイタイムテーブル閲覧 & 動態操作・班長要請ルート (トークン認証)
-Route::middleware('throttle:60,1')->group(function () {
+Route::middleware(['throttle:60,1', ProtectTokenUrlResponse::class])->group(function () {
     Route::get('/my/shift/{token}', [StaffShiftController::class, 'show'])->name('staff.myshift');
     Route::get('/my/shift/{token}/ics', [StaffShiftController::class, 'exportIcs'])->name('staff.myshift.ics');
     Route::get('/my/shift/{token}/edition-sections/{editionSection}/roll-call-pdf', [StaffShiftController::class, 'downloadRollCallPdf'])->name('staff.myshift.roll-call-pdf');

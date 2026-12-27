@@ -34,8 +34,18 @@ class StaffShiftController extends Controller
     {
         $staff = $this->resolveActiveStaffOrAbort($token, '指定されたタイムテーブルが見つかりません。');
 
-        // 端末自動認識用の長期Cookie（30日間）を保持
-        Cookie::queue('staff_token', $staff->access_token, 60 * 24 * 30);
+        // 端末自動認識用の長期Cookie（30日間）を安全属性付きで保持
+        Cookie::queue(Cookie::make(
+            name: 'staff_token',
+            value: $staff->access_token,
+            minutes: 60 * 24 * 30,
+            path: '/',
+            domain: null,
+            secure: (bool) (config('session.secure') ?? $request->isSecure()),
+            httpOnly: true,
+            raw: false,
+            sameSite: 'lax',
+        ));
         $request->session()->put('staff_id', $staff->id);
 
         $timetableFilter = $request->validated('timetable_id');

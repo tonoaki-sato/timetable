@@ -81,8 +81,18 @@ class StaffJoinController extends Controller
 
         $staff = $this->staffService->registerSelfStaff($validated);
 
-        // 端末自動認識用の長期Cookie（30日間）をキューに追加
-        Cookie::queue('staff_token', $staff->access_token, 60 * 24 * 30);
+        // 端末自動認識用の長期Cookie（30日間）を安全属性付きでキューに追加
+        Cookie::queue(Cookie::make(
+            name: 'staff_token',
+            value: $staff->access_token,
+            minutes: 60 * 24 * 30,
+            path: '/',
+            domain: null,
+            secure: (bool) (config('session.secure') ?? $request->isSecure()),
+            httpOnly: true,
+            raw: false,
+            sameSite: 'lax',
+        ));
 
         return redirect()->route('staff.join.completed')
             ->with('registered_staff_id', $staff->id)

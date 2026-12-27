@@ -231,4 +231,43 @@ class StaffJoinTest extends TestCase
         $response->assertSessionHasErrors(['name', 'kana']);
         $this->assertSame($initialCount, Staff::count());
     }
+
+    /**
+     * セルフ登録時に発行される staff_token Cookie が HttpOnly・SameSite=Lax・Secure連動で設定されること
+     */
+    public function test_store_sets_secure_attributes_on_staff_token_cookie(): void
+    {
+        config(['session.secure' => true]);
+
+        $response = $this->post(route('staff.join.store'), [
+            'name' => 'クッキー確認 花子',
+            'kana' => 'クッキーカクニン ハナコ',
+        ]);
+
+        $response->assertRedirect(route('staff.join.completed'));
+
+        $cookie = $response->getCookie('staff_token', decrypt: false);
+        $this->assertNotNull($cookie);
+        $this->assertTrue($cookie->isHttpOnly());
+        $this->assertSame('lax', strtolower((string) $cookie->getSameSite()));
+        $this->assertTrue($cookie->isSecure());
+    }
+
+    /**
+     * セルフ登録POSTは5回/分を超えるリクエストを429で制限すること
+     */
+    public function test_store_is_rate_limited_to_five_requests_per_minute(): void
+    {
+        for ($i = 1; $i <= 5; $i++) {
+            $this->post(route('staff.join.store'), [
+                'name' => "レート検証 {$i}",
+                'kana' => 'レートケンショウ',
+            ])->assertRedirect();
+        }
+
+        $this->post(route('staff.join.store'), [
+            'name' => 'レート検証 6',
+            'kana' => 'レートケンショウ',
+        ])->assertStatus(429);
+    }
 }

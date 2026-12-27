@@ -517,4 +517,17 @@ class StaffShiftTest extends TestCase
 
         $this->get(route('staff.myshift', ['token' => $this->staff->access_token]))->assertStatus(429);
     }
+
+    public function test_shift_response_sets_token_url_protection_headers(): void
+    {
+        $response = $this->get(route('staff.myshift', ['token' => $this->staff->access_token]));
+
+        $response->assertOk();
+        $response->assertHeader('Referrer-Policy', 'no-referrer');
+        $response->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+
+        $cacheControl = (string) $response->headers->get('Cache-Control');
+        $this->assertStringContainsString('no-store', $cacheControl);
+        $this->assertStringContainsString('private', $cacheControl);
+    }
 }
