@@ -349,6 +349,31 @@ class PdfReportCenterTest extends TestCase
         $this->assertDatabaseMissing('edition_pdf_snapshots', ['id' => $publicSnapshot->id]);
     }
 
+    public function test_staff_cards_snapshot_is_always_sensitive_and_hidden_from_viewer(): void
+    {
+        Staff::factory()->create(['is_active' => true]);
+
+        $this->actingAs($this->operator)->post(route('pdf-reports.snapshots.store'), [
+            'festival_edition_id' => $this->edition2026->id,
+            'report_key' => PdfReportKey::StaffCards->value,
+            'version_label' => '名札確定版テスト',
+            'staff_scope' => 'all',
+            'include_sensitive' => '0',
+        ])->assertRedirect();
+
+        $snapshot = EditionPdfSnapshot::where('report_key', PdfReportKey::StaffCards->value)->firstOrFail();
+        $this->assertTrue($snapshot->contains_sensitive);
+
+        // viewer はダウンロード不可（403）、カタログにも名札印刷URLを表示しない
+        $this->actingAs($this->viewer)->get(route('pdf-reports.snapshots.download', $snapshot))->assertForbidden();
+        $this->actingAs($this->viewer)->get(route('pdf-reports.index', ['festival_edition_id' => $this->edition2026->id]))
+            ->assertOk()
+            ->assertDontSee(route('staff.print-cards'), false);
+
+        // operator はダウンロード可能
+        $this->actingAs($this->operator)->get(route('pdf-reports.snapshots.download', $snapshot))->assertOk();
+    }
+
     private function createSnapshotWithFile(FestivalEdition $edition, bool $containsSensitive): EditionPdfSnapshot
     {
         $binary = '%PDF-1.4 test snapshot binary '.uniqid('', true);

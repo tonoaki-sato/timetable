@@ -131,6 +131,7 @@ class StaffPresenter
      *     created_at: ?string,
      *     can_update: bool,
      *     can_delete: bool,
+     *     can_view_token: bool,
      *     update_url: string,
      *     destroy_url: string,
      *     qr_url: string,
@@ -138,7 +139,7 @@ class StaffPresenter
      *     regenerate_token_url: string
      * }
      */
-    public function toModalPayload(bool $canUpdate = false, bool $canDelete = false): array
+    public function toModalPayload(bool $canUpdate = false, bool $canDelete = false, bool $canViewToken = false): array
     {
         return [
             'id' => $this->staff->id,
@@ -160,11 +161,12 @@ class StaffPresenter
             'created_at' => $this->staff->created_at?->format('Y/m/d H:i'),
             'can_update' => $canUpdate,
             'can_delete' => $canDelete,
+            'can_view_token' => $canViewToken,
             'update_url' => route('staff.update', $this->staff),
             'destroy_url' => route('staff.destroy', $this->staff),
-            'qr_url' => route('staff.qr', $this->staff),
-            'print_card_url' => route('staff.print-card', $this->staff),
-            'regenerate_token_url' => route('staff.regenerate-token', $this->staff),
+            'qr_url' => $canViewToken ? route('staff.qr', $this->staff) : '',
+            'print_card_url' => $canViewToken ? route('staff.print-card', $this->staff) : '',
+            'regenerate_token_url' => $canUpdate ? route('staff.regenerate-token', $this->staff) : '',
         ];
     }
 }

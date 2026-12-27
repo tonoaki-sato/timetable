@@ -61,7 +61,7 @@ class PdfReportGeneratorService
         array $options = [],
         bool $includeSensitive = false,
     ): PdfBinaryResultDTO {
-        $effectiveSensitive = $key->supportsSensitiveFlag() && $includeSensitive;
+        $effectiveSensitive = $key->alwaysContainsSensitive() || ($key->supportsSensitiveFlag() && $includeSensitive);
         $staffScope = ($options['staff_scope'] ?? 'edition') === 'all' ? 'all' : 'edition';
         $targetDate = $this->parseTargetDate($options['target_date'] ?? null);
         $timeSlotMode = ($options['time_slot_mode'] ?? 'grouped') === 'expanded' ? 'expanded' : 'grouped';

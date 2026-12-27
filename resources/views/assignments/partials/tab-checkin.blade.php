@@ -261,13 +261,15 @@
                             </td>
 
                             <td class="px-3.5 py-2.5 text-right whitespace-nowrap">
-                                <button type="button"
-                                        class="js-open-staff-qr-btn inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 text-[11px] font-bold text-indigo-700 transition cursor-pointer"
-                                        data-staff-id="{{ $staff->id }}"
-                                        data-staff-name="{{ $staff->name }}">
-                                    <span>🔳</span>
-                                    <span>QR提示</span>
-                                </button>
+                                @can('viewToken', App\Models\Staff::class)
+                                    <button type="button"
+                                            class="js-open-staff-qr-btn inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 text-[11px] font-bold text-indigo-700 transition cursor-pointer"
+                                            data-staff-id="{{ $staff->id }}"
+                                            data-staff-name="{{ $staff->name }}">
+                                        <span>🔳</span>
+                                        <span>QR提示</span>
+                                    </button>
+                                @endcan
                             </td>
                         </tr>
                     @empty

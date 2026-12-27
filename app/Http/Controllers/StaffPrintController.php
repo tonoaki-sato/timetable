@@ -19,7 +19,7 @@ class StaffPrintController extends Controller
      */
     public function printCards(Request $request): Response|View
     {
-        $this->authorize('viewAny', Staff::class);
+        $this->authorize('viewToken', Staff::class);
 
         // プレビュー指定時はHTMLプレビュー画面を表示
         if ($request->boolean('preview')) {
@@ -39,7 +39,7 @@ class StaffPrintController extends Controller
      */
     public function printSingleCard(Staff $staff, Request $request): Response|View
     {
-        $this->authorize('view', $staff);
+        $this->authorize('viewToken', $staff);
 
         // プレビュー指定時はHTMLプレビュー画面を表示
         if ($request->boolean('preview')) {

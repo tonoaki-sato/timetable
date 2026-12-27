@@ -6,7 +6,7 @@
          data-target-date="{{ $targetDateStr ?? '' }}"
          data-checkin-url="{{ $edition ? route('assignments.checkins.upsert') : '' }}"
          data-walk-in-url="{{ $edition ? route('assignments.walk-in.store') : '' }}"
-         data-qr-url-template="{{ route('staff.qr', ['staff' => '__STAFF_ID__']) }}">
+         data-qr-url-template="{{ auth()->user()?->can('viewToken', App\Models\Staff::class) ? route('staff.qr', ['staff' => '__STAFF_ID__']) : '' }}">
 
         @if(!$edition)
             <x-page-header
@@ -192,7 +192,9 @@
             @include('assignments.partials.modal-section-copy')
             @include('assignments.partials.modal-section-delete')
             @include('assignments.partials.modal-walk-in')
-            @include('assignments.partials.modal-staff-qr')
+            @can('viewToken', App\Models\Staff::class)
+                @include('assignments.partials.modal-staff-qr')
+            @endcan
         @endif
     </div>
 

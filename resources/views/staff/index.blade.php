@@ -43,11 +43,13 @@
                 <span>スタッフ一覧PDF</span>
             </x-ui.button>
 
+            @can('viewToken', App\Models\Staff::class)
             <!-- 名札一括PDFダウンロード -->
             <x-ui.button variant="header-action" :href="route('staff.print-cards')" title="全スタッフの名札カードをA4面付けPDFでダウンロード">
                 <span>📄</span>
                 <span>名札PDF</span>
             </x-ui.button>
+            @endcan
 
             <!-- CSVエクスポート -->
             <x-ui.button variant="header-action" :href="route('staff.export-csv')">
@@ -244,7 +246,8 @@
                         $presenter = $staff->presenter();
                         $canUpdate = auth()->user()?->can('update', $staff) ?? false;
                         $canDelete = auth()->user()?->can('delete', $staff) ?? false;
-                        $payloadJson = json_encode($presenter->toModalPayload($canUpdate, $canDelete), JSON_UNESCAPED_UNICODE);
+                        $canViewToken = auth()->user()?->can('viewToken', $staff) ?? false;
+                        $payloadJson = json_encode($presenter->toModalPayload($canUpdate, $canDelete, $canViewToken), JSON_UNESCAPED_UNICODE);
                         $rawSearchText = implode(' ', array_filter([
                             $staff->name,
                             $staff->kana,
@@ -301,6 +304,7 @@
                         <!-- 操作 -->
                         <td class="px-3.5 py-2.5 text-right whitespace-nowrap">
                             <div class="inline-flex items-center space-x-1.5">
+                                @can('viewToken', $staff)
                                 <button type="button"
                                     class="btn-open-staff-qr inline-flex items-center space-x-1 px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold transition cursor-pointer"
                                     data-qr-url="{{ route('staff.qr', $staff) }}"
@@ -308,6 +312,7 @@
                                     <span>🔳</span>
                                     <span>QRコード</span>
                                 </button>
+                                @endcan
 
                                 @can('update', $staff)
                                 <x-ui.button variant="edit" size="xs" class="btn-edit-staff">

@@ -292,6 +292,47 @@ class StaffPrintAndCsvTest extends TestCase
     }
 
     /**
+     * viewer権限は名札カードPDF/プレビューが403で拒否され、CSV出力からマイシフトURL(access_token)が除外されること
+     */
+    public function test_viewer_cannot_access_staff_tokens_via_cards_or_csv(): void
+    {
+        $viewer = User::factory()->create([
+            'role' => 'viewer',
+            'is_active' => true,
+        ]);
+
+        $staff = Staff::factory()->create([
+            'name' => '秘密トークン確認 太郎',
+            'affiliation' => '本部',
+        ]);
+
+        // 名札PDF・プレビューは403
+        $this->actingAs($viewer)->get(route('staff.print-cards'))->assertStatus(403);
+        $this->actingAs($viewer)->get(route('staff.print-cards', ['preview' => 1]))->assertStatus(403);
+        $this->actingAs($viewer)->get(route('staff.print-card', $staff))->assertStatus(403);
+        $this->actingAs($viewer)->get(route('staff.print-card', ['staff' => $staff, 'preview' => 1]))->assertStatus(403);
+
+        // CSV出力は名簿情報のみ返り、マイシフトURL列およびaccess_token本体を含まない
+        $viewerCsvRes = $this->actingAs($viewer)->get(route('staff.export-csv'));
+        $viewerCsvRes->assertOk();
+        ob_start();
+        $viewerCsvRes->sendContent();
+        $viewerCsv = ob_get_clean();
+        $this->assertStringContainsString('秘密トークン確認 太郎', $viewerCsv);
+        $this->assertStringNotContainsString('マイシフトURL', $viewerCsv);
+        $this->assertStringNotContainsString($staff->access_token, $viewerCsv);
+
+        // operatorはマイシフトURL列およびURLを含む
+        $operatorCsvRes = $this->actingAs($this->operator)->get(route('staff.export-csv'));
+        $operatorCsvRes->assertOk();
+        ob_start();
+        $operatorCsvRes->sendContent();
+        $operatorCsv = ob_get_clean();
+        $this->assertStringContainsString('マイシフトURL', $operatorCsv);
+        $this->assertStringContainsString($staff->access_token, $operatorCsv);
+    }
+
+    /**
      * 未ログインユーザーは印刷・CSVルートにアクセスできないこと
      */
     public function test_guest_cannot_access_print_or_csv_routes(): void

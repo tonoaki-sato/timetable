@@ -218,28 +218,30 @@ class PdfReportCatalogService
                 supportsSensitive: false,
             ));
 
-            $metaStaffCards = $makeSnapshotMeta(PdfReportKey::StaffCards);
-            $addItem(new PdfReportCatalogItemDTO(
-                key: PdfReportKey::StaffCards,
-                targetType: null,
-                targetId: null,
-                title: PdfReportKey::StaffCards->label(),
-                subtitle: $staffSub,
-                paperLabel: PdfReportKey::StaffCards->paperLabel(),
-                purpose: PdfReportKey::StaffCards->purpose(),
-                specSummary: PdfReportKey::StaffCards->specSummary(),
-                scope: PdfReportKey::StaffCards->scope(),
-                downloadUrl: route('staff.print-cards', $staffQuery),
-                previewUrl: route('staff.print-cards', array_merge($staffQuery, ['preview' => 1])),
-                recordCount: $staffDisplayCount,
-                countLabel: "{$staffDisplayCount}名",
-                isAvailable: true,
-                unavailableReason: null,
-                manageUrl: route('staff.index'),
-                latestSnapshot: $metaStaffCards['latest'],
-                snapshotCount: $metaStaffCards['count'],
-                supportsSensitive: false,
-            ));
+            if ($user->can('viewToken', Staff::class)) {
+                $metaStaffCards = $makeSnapshotMeta(PdfReportKey::StaffCards);
+                $addItem(new PdfReportCatalogItemDTO(
+                    key: PdfReportKey::StaffCards,
+                    targetType: null,
+                    targetId: null,
+                    title: PdfReportKey::StaffCards->label(),
+                    subtitle: $staffSub,
+                    paperLabel: PdfReportKey::StaffCards->paperLabel(),
+                    purpose: PdfReportKey::StaffCards->purpose(),
+                    specSummary: PdfReportKey::StaffCards->specSummary(),
+                    scope: PdfReportKey::StaffCards->scope(),
+                    downloadUrl: route('staff.print-cards', $staffQuery),
+                    previewUrl: route('staff.print-cards', array_merge($staffQuery, ['preview' => 1])),
+                    recordCount: $staffDisplayCount,
+                    countLabel: "{$staffDisplayCount}名",
+                    isAvailable: true,
+                    unavailableReason: null,
+                    manageUrl: route('staff.index'),
+                    latestSnapshot: $metaStaffCards['latest'],
+                    snapshotCount: $metaStaffCards['count'],
+                    supportsSensitive: false,
+                ));
+            }
         }
 
         // 2. 進行・人員配置

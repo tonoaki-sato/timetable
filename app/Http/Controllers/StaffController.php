@@ -55,6 +55,7 @@ class StaffController extends Controller
                     static fn (Staff $staff): array => $staff->presenter()->toModalPayload(
                         canUpdate: $user?->can('update', $staff) ?? false,
                         canDelete: $user?->can('delete', $staff) ?? false,
+                        canViewToken: $user?->can('viewToken', $staff) ?? false,
                     )
                 )->values(),
             ]);
@@ -101,7 +102,7 @@ class StaffController extends Controller
      */
     public function qr(Staff $staff): JsonResponse
     {
-        $this->authorize('view', $staff);
+        $this->authorize('viewToken', $staff);
 
         return response()->json([
             'success' => true,
@@ -129,6 +130,7 @@ class StaffController extends Controller
                 'staff' => $staff->presenter()->toModalPayload(
                     canUpdate: $user?->can('update', $staff) ?? false,
                     canDelete: $user?->can('delete', $staff) ?? false,
+                    canViewToken: $user?->can('viewToken', $staff) ?? false,
                 ),
             ], 201);
         }
@@ -157,6 +159,7 @@ class StaffController extends Controller
                 'staff' => $staff->presenter()->toModalPayload(
                     canUpdate: $user?->can('update', $staff) ?? false,
                     canDelete: $user?->can('delete', $staff) ?? false,
+                    canViewToken: $user?->can('viewToken', $staff) ?? false,
                 ),
             ]);
         }

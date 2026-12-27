@@ -15,7 +15,7 @@ class ExportStaffCsvAction
     /**
      * スタッフ名簿のCSVエクスポート（UTF-8 with BOM）StreamedResponseを生成
      */
-    public function execute(): StreamedResponse
+    public function execute(bool $includeToken = false): StreamedResponse
     {
         $fileName = 'staff_list_'.now()->format('Ymd_His').'.csv';
 
@@ -27,14 +27,14 @@ class ExportStaffCsvAction
             'Expires' => '0',
         ];
 
-        return response()->stream(function (): void {
+        return response()->stream(function () use ($includeToken): void {
             $handle = fopen('php://output', 'w');
 
             // Excel文字化け防止用 UTF-8 BOM
             fwrite($handle, "\xEF\xBB\xBF");
 
             // CSVヘッダー行
-            fputcsv($handle, [
+            $csvHeaders = [
                 'ID',
                 '氏名',
                 'フリガナ',
@@ -42,14 +42,15 @@ class ExportStaffCsvAction
                 '所属',
                 '登録経路',
                 '稼働状態',
-                'マイシフトURL',
-            ]);
+            ];
+            if ($includeToken) {
+                $csvHeaders[] = 'マイシフトURL';
+            }
+            fputcsv($handle, $csvHeaders);
 
-            $this->staffRepository->chunkAllOrderedById(200, function ($staffList) use ($handle): void {
+            $this->staffRepository->chunkAllOrderedById(200, function ($staffList) use ($handle, $includeToken): void {
                 foreach ($staffList as $staff) {
-                    $shiftUrl = route('staff.myshift', ['token' => $staff->access_token]);
-
-                    fputcsv($handle, [
+                    $row = [
                         $staff->id,
                         CsvCellSanitizer::sanitizeForExport($staff->name),
                         CsvCellSanitizer::sanitizeForExport($staff->kana),
@@ -57,8 +58,13 @@ class ExportStaffCsvAction
                         CsvCellSanitizer::sanitizeForExport($staff->affiliation),
                         $staff->registered_via === 'self' ? 'セルフ登録' : '本部登録',
                         $staff->is_active ? '稼働可能' : '停止中',
-                        $shiftUrl,
-                    ]);
+                    ];
+
+                    if ($includeToken) {
+                        $row[] = route('staff.myshift', ['token' => $staff->access_token]);
+                    }
+
+                    fputcsv($handle, $row);
                 }
             });
 

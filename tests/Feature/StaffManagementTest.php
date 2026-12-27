@@ -312,9 +312,17 @@ class StaffManagementTest extends TestCase
             'is_active' => true,
         ]);
 
-        // viewer も閲覧可
-        $viewerRes = $this->actingAs($this->viewer)->getJson(route('staff.qr', $staff));
-        $viewerRes->assertOk()
+        // viewer はトークン・QRにアクセス不可（403）
+        $this->actingAs($this->viewer)->getJson(route('staff.qr', $staff))->assertStatus(403);
+        $viewerIndexRes = $this->actingAs($this->viewer)->get(route('staff.index'));
+        $viewerIndexRes->assertOk()
+            ->assertDontSee($staff->access_token)
+            ->assertDontSee(route('staff.print-cards'), false)
+            ->assertDontSee(route('staff.qr', $staff), false);
+
+        // operator はQR・マイシフトURL・名札PDF/再発行URLを取得可能
+        $operatorRes = $this->actingAs($this->operator)->getJson(route('staff.qr', $staff));
+        $operatorRes->assertOk()
             ->assertJsonPath('success', true)
             ->assertJsonPath('staff_id', $staff->id)
             ->assertJsonPath('name', '山田 太郎')
@@ -322,7 +330,7 @@ class StaffManagementTest extends TestCase
             ->assertJsonPath('print_card_url', route('staff.print-card', $staff))
             ->assertJsonPath('regenerate_token_url', route('staff.regenerate-token', $staff));
 
-        $this->assertStringStartsWith('data:image/png;base64,', (string) $viewerRes->json('qr_data_uri'));
+        $this->assertStringStartsWith('data:image/png;base64,', (string) $operatorRes->json('qr_data_uri'));
 
         // 一覧HTMLにaccess_token生値が含まれないこと
         $indexRes = $this->actingAs($this->operator)->get(route('staff.index'));

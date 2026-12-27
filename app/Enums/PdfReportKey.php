@@ -198,6 +198,14 @@ enum PdfReportKey: string
         };
     }
 
+    /**
+     * 常に機微情報（access_token等）を含み viewer への閲覧を禁止する帳票か
+     */
+    public function alwaysContainsSensitive(): bool
+    {
+        return $this === self::StaffCards;
+    }
+
     public function supportsPreview(): bool
     {
         return match ($this) {
