@@ -7,6 +7,7 @@ use App\Actions\Vendor\ImportVendorsCsvAction;
 use App\Http\Requests\ImportVendorsCsvRequest;
 use App\Models\Vendor;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class VendorCsvController extends Controller
@@ -19,11 +20,13 @@ class VendorCsvController extends Controller
     /**
      * 出展・出店者マスターのCSVエクスポート
      */
-    public function export(): StreamedResponse
+    public function export(Request $request): StreamedResponse
     {
         $this->authorize('viewAny', Vendor::class);
 
-        return $this->exportAction->execute();
+        $includeSensitive = $request->user()?->can('viewSensitive', Vendor::class) ?? false;
+
+        return $this->exportAction->execute(includeSensitive: $includeSensitive);
     }
 
     /**

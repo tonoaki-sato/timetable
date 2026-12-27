@@ -72,6 +72,8 @@ class UserController extends Controller
      */
     public function profile(Request $request): RedirectResponse
     {
+        $this->authorize('viewAny', User::class);
+
         return redirect()->route('users.index', ['detail' => $request->user()->id]);
     }
 

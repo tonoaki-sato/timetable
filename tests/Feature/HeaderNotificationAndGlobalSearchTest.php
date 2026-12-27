@@ -175,4 +175,38 @@ class HeaderNotificationAndGlobalSearchTest extends TestCase
             ->firstWhere('key', 'screens')['items'] ?? [];
         $this->assertNotContains('搬入・搬出経路図（白地図）', collect($screenKeys)->pluck('title')->all());
     }
+
+    public function test_global_search_masks_and_excludes_sensitive_vendor_fields_for_viewer(): void
+    {
+        Vendor::create([
+            'name' => '秘密テスト商店',
+            'contact_person' => '機密担当者',
+            'contact' => '090-7777-6666',
+        ]);
+
+        $viewer = User::factory()->create(['role' => 'viewer', 'is_active' => true]);
+        $operator = User::factory()->create(['role' => 'operator', 'is_active' => true]);
+
+        // viewer が屋号で検索した際、subtitle に担当者・連絡先が含まれないこと
+        $viewerNameRes = $this->actingAs($viewer)->getJson(route('search.quick', ['q' => '秘密テスト商店']));
+        $viewerNameRes->assertOk();
+        $viewerVendorItem = collect($viewerNameRes->json('groups'))->firstWhere('key', 'vendors')['items'][0] ?? null;
+        $this->assertNotNull($viewerVendorItem);
+        $this->assertSame('秘密テスト商店', $viewerVendorItem['title']);
+        $this->assertSame('出展・出店者マスター', $viewerVendorItem['subtitle']);
+
+        // viewer が電話番号で検索してもヒットしないこと
+        $viewerPhoneRes = $this->actingAs($viewer)->getJson(route('search.quick', ['q' => '090-7777-6666']));
+        $viewerPhoneRes->assertOk();
+        $this->assertSame(0, $viewerPhoneRes->json('total'));
+
+        // operator が電話番号で検索するとヒットし、連絡先も表示されること
+        $operatorPhoneRes = $this->actingAs($operator)->getJson(route('search.quick', ['q' => '090-7777-6666']));
+        $operatorPhoneRes->assertOk();
+        $operatorVendorItem = collect($operatorPhoneRes->json('groups'))->firstWhere('key', 'vendors')['items'][0] ?? null;
+        $this->assertNotNull($operatorVendorItem);
+        $this->assertSame('秘密テスト商店', $operatorVendorItem['title']);
+        $this->assertStringContainsString('機密担当者', $operatorVendorItem['subtitle']);
+        $this->assertStringContainsString('090-7777-6666', $operatorVendorItem['subtitle']);
+    }
 }

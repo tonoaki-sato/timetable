@@ -28,6 +28,7 @@ class GozaSettlementController extends Controller
 
         $selectedEdition = $this->workspaceContextService->resolveEditionForRequest($request);
         $data = $this->settlementService->getSettlementData($selectedEdition);
+        $canViewSensitive = $request->user()?->can('viewSensitive', Vendor::class) ?? false;
 
         return view('goza.settlement.index', [
             'selectedEdition' => $selectedEdition,
@@ -36,6 +37,7 @@ class GozaSettlementController extends Controller
             'summary' => $data['summary'],
             'dayStats' => $data['day_stats'],
             'evaluationGrades' => VendorEvaluationGrade::cases(),
+            'canViewSensitive' => $canViewSensitive,
         ]);
     }
 
@@ -43,8 +45,11 @@ class GozaSettlementController extends Controller
     {
         $this->authorize('viewAny', GozaApplication::class);
 
+        $includeSensitive = $request->user()?->can('viewSensitive', Vendor::class) ?? false;
+
         return $this->settlementCsvAction->execute(
-            $this->workspaceContextService->resolveEditionForRequestOrFail($request)
+            $this->workspaceContextService->resolveEditionForRequestOrFail($request),
+            $includeSensitive,
         );
     }
 

@@ -15,7 +15,7 @@ class ExportVendorsCsvAction
     /**
      * 出展・出店者マスターのCSVエクスポート（UTF-8 with BOM）
      */
-    public function execute(): StreamedResponse
+    public function execute(bool $includeSensitive = false): StreamedResponse
     {
         $fileName = 'vendors_'.now()->format('Ymd_His').'.csv';
 
@@ -29,28 +29,36 @@ class ExportVendorsCsvAction
 
         $vendors = $this->vendorRepository->getAll();
 
-        return response()->stream(function () use ($vendors): void {
+        return response()->stream(function () use ($vendors, $includeSensitive): void {
             $handle = fopen('php://output', 'w');
 
             // Excel文字化け防止用 UTF-8 BOM
             fwrite($handle, "\xEF\xBB\xBF");
 
-            fputcsv($handle, [
+            $csvHeaders = [
                 'ID',
                 '出展・出店者名',
-                '窓口担当者',
-                '連絡先',
-                '特記事項・備考',
-            ]);
+            ];
+            if ($includeSensitive) {
+                $csvHeaders[] = '窓口担当者';
+                $csvHeaders[] = '連絡先';
+                $csvHeaders[] = '特記事項・備考';
+            }
+            fputcsv($handle, $csvHeaders);
 
             foreach ($vendors as $vendor) {
-                fputcsv($handle, [
+                $row = [
                     $vendor->id,
                     CsvCellSanitizer::sanitizeForExport($vendor->name),
-                    CsvCellSanitizer::sanitizeForExport($vendor->contact_person),
-                    CsvCellSanitizer::sanitizeForExport($vendor->contact),
-                    CsvCellSanitizer::sanitizeForExport($vendor->notes),
-                ]);
+                ];
+
+                if ($includeSensitive) {
+                    $row[] = CsvCellSanitizer::sanitizeForExport($vendor->contact_person);
+                    $row[] = CsvCellSanitizer::sanitizeForExport($vendor->contact);
+                    $row[] = CsvCellSanitizer::sanitizeForExport($vendor->notes);
+                }
+
+                fputcsv($handle, $row);
             }
 
             fclose($handle);

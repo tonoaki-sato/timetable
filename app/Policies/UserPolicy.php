@@ -17,7 +17,7 @@ class UserPolicy
      */
     public function viewAny(User $user): bool
     {
-        return (bool) $user->is_active;
+        return $user->is_active && ($user->isAdmin() || $user->isOperator());
     }
 
     /**

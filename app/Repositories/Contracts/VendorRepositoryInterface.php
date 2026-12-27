@@ -45,7 +45,7 @@ interface VendorRepositoryInterface
      *
      * @return Collection<int, Vendor>
      */
-    public function searchQuick(string $keyword, int $limit = 5): Collection;
+    public function searchQuick(string $keyword, int $limit = 5, bool $includeSensitive = true): Collection;
 
     /**
      * IDで出展・出店者を取得

@@ -253,9 +253,12 @@ class NavigationMenuStructureTest extends TestCase
         $adminUsersRes = $this->actingAs($this->admin)->get(route('users.index'));
         $adminUsersRes->assertOk()->assertSee('新規ユーザー登録');
 
+        $operator = User::factory()->create(['role' => 'operator', 'is_active' => true]);
+        $operatorUsersRes = $this->actingAs($operator)->get(route('users.index'));
+        $operatorUsersRes->assertOk()->assertDontSee('新規ユーザー登録');
+
         $viewer = User::factory()->create(['role' => 'viewer', 'is_active' => true]);
-        $viewerUsersRes = $this->actingAs($viewer)->get(route('users.index'));
-        $viewerUsersRes->assertOk()->assertDontSee('新規ユーザー登録');
+        $this->actingAs($viewer)->get(route('users.index'))->assertStatus(403);
 
         $inactive = User::factory()->create(['is_active' => false]);
         $inactiveRes = $this->actingAs($inactive)->get(route('dashboard'));

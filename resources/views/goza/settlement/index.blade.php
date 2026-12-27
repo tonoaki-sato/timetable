@@ -1,4 +1,7 @@
 <x-layouts.app title="ござ市 事後収支集計・年度評価確定">
+    @php
+        $canViewSensitive = $canViewSensitive ?? false;
+    @endphp
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 space-y-4">
 
         <!-- ページヘッダー -->
@@ -128,9 +131,11 @@
                                 <th class="py-2.5 px-3">申込 / 出店者</th>
                                 <th class="py-2.5 px-3">日別出欠</th>
                                 <th class="py-2.5 px-3 text-right">契約額 / 集金 / 当日販売</th>
-                                <th class="py-2.5 px-3">インシデント・事象</th>
-                                <th class="py-2.5 px-3">年度評価ランク</th>
-                                <th class="py-2.5 px-3">悪い点タグ・評価メモ</th>
+                                @if($canViewSensitive)
+                                    <th class="py-2.5 px-3">インシデント・事象</th>
+                                    <th class="py-2.5 px-3">年度評価ランク</th>
+                                    <th class="py-2.5 px-3">悪い点タグ・評価メモ</th>
+                                @endif
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
@@ -173,43 +178,45 @@
                                         @endif
                                     </td>
 
-                                    <td class="py-2.5 px-3 text-[11px]">
-                                        @if($row['incident_count'] > 0)
-                                            <div class="text-red-700 font-bold">🚨 違反/事象 {{ $row['incident_count'] }}件</div>
-                                            @foreach($row['incidents'] as $inc)
-                                                <div class="text-[10px] text-slate-600 truncate max-w-[180px]">・{{ $inc->category_enum->label() }}</div>
-                                            @endforeach
-                                        @else
-                                            <span class="text-emerald-700">事象なし</span>
-                                        @endif
-                                    </td>
-
-                                    @if($vendor)
-                                        <td class="py-2.5 px-3 whitespace-nowrap">
-                                            <input type="hidden" name="evaluations[{{ $index }}][vendor_id]" value="{{ $vendor->id }}">
-                                            <select name="evaluations[{{ $index }}][grade]" class="bg-slate-50 border border-slate-300 rounded-lg py-1 px-2 text-xs font-bold text-slate-800">
-                                                @foreach($evaluationGrades as $grade)
-                                                    <option value="{{ $grade->value }}" {{ $currentGrade === $grade->value ? 'selected' : '' }}>
-                                                        {{ $grade->label() }}
-                                                    </option>
+                                    @if($canViewSensitive)
+                                        <td class="py-2.5 px-3 text-[11px]">
+                                            @if($row['incident_count'] > 0)
+                                                <div class="text-red-700 font-bold">🚨 違反/事象 {{ $row['incident_count'] }}件</div>
+                                                @foreach($row['incidents'] as $inc)
+                                                    <div class="text-[10px] text-slate-600 truncate max-w-[180px]">・{{ $inc->category_enum->label() }}</div>
                                                 @endforeach
-                                            </select>
+                                            @else
+                                                <span class="text-emerald-700">事象なし</span>
+                                            @endif
                                         </td>
-                                        <td class="py-2.5 px-3 space-y-1">
-                                            <input type="text" name="evaluations[{{ $index }}][issue_tags]" value="{{ $currentTags }}"
-                                                placeholder="タグ(カンマ区切り: 遅刻, 越境等)" maxlength="500"
-                                                class="w-full bg-slate-50 border border-slate-300 rounded py-1 px-2 text-[11px]">
-                                            <input type="text" name="evaluations[{{ $index }}][notes]" value="{{ $currentNotes }}"
-                                                placeholder="次回審査向け引き継ぎメモ" maxlength="2000"
-                                                class="w-full bg-slate-50 border border-slate-300 rounded py-1 px-2 text-[11px]">
-                                        </td>
-                                    @else
-                                        <td colspan="2" class="py-2.5 px-3 text-slate-400">出店者マスター未紐づけ</td>
+
+                                        @if($vendor)
+                                            <td class="py-2.5 px-3 whitespace-nowrap">
+                                                <input type="hidden" name="evaluations[{{ $index }}][vendor_id]" value="{{ $vendor->id }}">
+                                                <select name="evaluations[{{ $index }}][grade]" class="bg-slate-50 border border-slate-300 rounded-lg py-1 px-2 text-xs font-bold text-slate-800">
+                                                    @foreach($evaluationGrades as $grade)
+                                                        <option value="{{ $grade->value }}" {{ $currentGrade === $grade->value ? 'selected' : '' }}>
+                                                            {{ $grade->label() }}
+                                                        </option>
+                                                    @endforeach
+                                                </select>
+                                            </td>
+                                            <td class="py-2.5 px-3 space-y-1">
+                                                <input type="text" name="evaluations[{{ $index }}][issue_tags]" value="{{ $currentTags }}"
+                                                    placeholder="タグ(カンマ区切り: 遅刻, 越境等)" maxlength="500"
+                                                    class="w-full bg-slate-50 border border-slate-300 rounded py-1 px-2 text-[11px]">
+                                                <input type="text" name="evaluations[{{ $index }}][notes]" value="{{ $currentNotes }}"
+                                                    placeholder="次回審査向け引き継ぎメモ" maxlength="2000"
+                                                    class="w-full bg-slate-50 border border-slate-300 rounded py-1 px-2 text-[11px]">
+                                            </td>
+                                        @else
+                                            <td colspan="2" class="py-2.5 px-3 text-slate-400">出店者マスター未紐づけ</td>
+                                        @endif
                                     @endif
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6" class="py-8 text-center text-slate-400">確定出店申込データがありません。</td>
+                                    <td colspan="{{ $canViewSensitive ? 6 : 3 }}" class="py-8 text-center text-slate-400">確定出店申込データがありません。</td>
                                 </tr>
                             @endforelse
 
@@ -227,13 +234,15 @@
                                     <td class="py-2.5 px-3 text-right font-mono font-bold text-orange-800 whitespace-nowrap">
                                         当日販売: +¥{{ number_format($unassignedItemSales['total_amount']) }}
                                     </td>
-                                    <td colspan="3" class="py-2.5 px-3 text-[10px] text-orange-900">
-                                        @foreach($unassignedItemSales['items'] as $uItem)
-                                            @if($uItem['notes'] !== '')
-                                                <div>・{{ $uItem['notes'] }}</div>
-                                            @endif
-                                        @endforeach
-                                    </td>
+                                    @if($canViewSensitive)
+                                        <td colspan="3" class="py-2.5 px-3 text-[10px] text-orange-900">
+                                            @foreach($unassignedItemSales['items'] as $uItem)
+                                                @if($uItem['notes'] !== '')
+                                                    <div>・{{ $uItem['notes'] }}</div>
+                                                @endif
+                                            @endforeach
+                                        </td>
+                                    @endif
                                 </tr>
                             @endif
                         </tbody>

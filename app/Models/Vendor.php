@@ -112,19 +112,22 @@ class Vendor extends Model
     /**
      * キーワード検索スコープ（名称・よみ・担当者・連絡先・メール）
      */
-    public function scopeSearch(Builder $query, ?string $keyword): Builder
+    public function scopeSearch(Builder $query, ?string $keyword, bool $includeSensitive = true): Builder
     {
         if (! $keyword) {
             return $query;
         }
 
-        return $query->where(function (Builder $q) use ($keyword) {
+        return $query->where(function (Builder $q) use ($keyword, $includeSensitive) {
             $q->where('name', 'like', "%{$keyword}%")
                 ->orWhere('name_kana', 'like', "%{$keyword}%")
-                ->orWhere('contact_person', 'like', "%{$keyword}%")
-                ->orWhere('contact', 'like', "%{$keyword}%")
-                ->orWhere('email', 'like', "%{$keyword}%")
                 ->orWhere('roadside_landmark', 'like', "%{$keyword}%");
+
+            if ($includeSensitive) {
+                $q->orWhere('contact_person', 'like', "%{$keyword}%")
+                    ->orWhere('contact', 'like', "%{$keyword}%")
+                    ->orWhere('email', 'like', "%{$keyword}%");
+            }
         });
     }
 }

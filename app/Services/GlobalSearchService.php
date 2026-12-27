@@ -209,9 +209,12 @@ class GlobalSearchService
 
         // 5. 出展・出店者
         if ($user->can('viewAny', Vendor::class)) {
-            $vendorItems = $this->vendorRepository->searchQuick($keyword, $limitPerCategory)
-                ->map(function (Vendor $vendor): array {
-                    $subtitle = implode('・', array_filter([$vendor->contact_person, $vendor->contact]));
+            $canViewSensitiveVendor = $user->can('viewSensitive', Vendor::class);
+            $vendorItems = $this->vendorRepository->searchQuick($keyword, $limitPerCategory, $canViewSensitiveVendor)
+                ->map(function (Vendor $vendor) use ($canViewSensitiveVendor): array {
+                    $subtitle = $canViewSensitiveVendor
+                        ? implode('・', array_filter([$vendor->contact_person, $vendor->contact]))
+                        : '';
 
                     return (new GlobalSearchResultDTO(
                         category: 'vendors',

@@ -287,7 +287,29 @@ class GozaReportsAndDashboardTest extends TestCase
         $this->assertStringContainsString("'=CMD|やきそば商店", $settlementBody);
         $this->assertStringContainsString("'=HYPERLINK(", $settlementBody);
         $this->assertStringContainsString('店舗未指定（日計まとめ）当日販売', $settlementBody);
+        $this->assertStringContainsString('インシデント件数', $settlementBody);
+        $this->assertStringContainsString('確定評価ランク', $settlementBody);
         $this->assertStringNotContainsString('備品未返却数', $settlementBody);
+
+        // Viewer 用 事後収支画面・CSV では評価・タグ・メモ・インシデント詳細が除外されること
+        $viewerSettlementRes = $this->actingAs($this->viewer)
+            ->get(route('goza.settlement.index', ['festival_edition_id' => $this->edition->id]));
+        $viewerSettlementRes->assertOk()
+            ->assertDontSee('インシデント・事象')
+            ->assertDontSee('年度評価ランク')
+            ->assertDontSee('悪い点タグ・評価メモ')
+            ->assertDontSee('=HYPERLINK(');
+
+        $viewerSettlementCsv = $this->actingAs($this->viewer)
+            ->get(route('goza.settlement.export-csv', ['festival_edition_id' => $this->edition->id]));
+        $viewerSettlementCsv->assertOk();
+        $viewerSettlementBody = $viewerSettlementCsv->streamedContent();
+        $this->assertStringContainsString("'=CMD|やきそば商店", $viewerSettlementBody);
+        $this->assertStringNotContainsString('インシデント件数', $viewerSettlementBody);
+        $this->assertStringNotContainsString('確定評価ランク', $viewerSettlementBody);
+        $this->assertStringNotContainsString('悪い点タグ', $viewerSettlementBody);
+        $this->assertStringNotContainsString('評価・振り返りメモ', $viewerSettlementBody);
+        $this->assertStringNotContainsString('=HYPERLINK(', $viewerSettlementBody);
     }
 
     public function test_dashboard_renders_goza_operations_card_cleanly(): void

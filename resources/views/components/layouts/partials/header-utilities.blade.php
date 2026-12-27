@@ -70,11 +70,13 @@
         </div>
 
         <!-- プロフィールショートカット -->
+        @can('viewAny', App\Models\User::class)
         <a href="{{ route('profile') }}"
             class="p-1.5 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition shrink-0"
             title="プロフィール確認">
             <span class="text-xs">👤</span>
         </a>
+        @endcan
 
         <!-- ログアウトフォーム -->
         <form action="{{ route('logout') }}" method="POST" class="inline shrink-0">

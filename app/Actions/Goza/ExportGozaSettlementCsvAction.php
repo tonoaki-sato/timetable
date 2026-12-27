@@ -14,7 +14,7 @@ class ExportGozaSettlementCsvAction
         protected GozaSettlementService $settlementService,
     ) {}
 
-    public function execute(FestivalEdition $edition): StreamedResponse
+    public function execute(FestivalEdition $edition, bool $includeSensitive = false): StreamedResponse
     {
         $data = $this->settlementService->getSettlementData($edition);
         $rows = $data['rows'];
@@ -31,7 +31,7 @@ class ExportGozaSettlementCsvAction
             'Expires' => '0',
         ];
 
-        return response()->stream(function () use ($edition, $rows, $dayStats, $unassigned): void {
+        return response()->stream(function () use ($edition, $rows, $dayStats, $unassigned, $includeSensitive): void {
             $handle = fopen('php://output', 'w');
             fwrite($handle, "\xEF\xBB\xBF");
 
@@ -40,7 +40,7 @@ class ExportGozaSettlementCsvAction
                 $dayStats
             );
 
-            fputcsv($handle, array_merge([
+            $baseHeaders = [
                 '開催回次',
                 '申込番号',
                 '屋号・出店者',
@@ -52,12 +52,16 @@ class ExportGozaSettlementCsvAction
                 '現金集金実績',
                 '当日追加販売売上',
                 '未収残額',
-                'インシデント件数',
-            ], $dayHeaders, [
-                '確定評価ランク',
-                '悪い点タグ',
-                '評価・振り返りメモ',
-            ]));
+            ];
+            if ($includeSensitive) {
+                $baseHeaders[] = 'インシデント件数';
+            }
+
+            $tailHeaders = $includeSensitive
+                ? ['確定評価ランク', '悪い点タグ', '評価・振り返りメモ']
+                : [];
+
+            fputcsv($handle, array_merge($baseHeaders, $dayHeaders, $tailHeaders));
 
             foreach ($rows as $row) {
                 /** @var GozaApplication $app */
@@ -71,9 +75,7 @@ class ExportGozaSettlementCsvAction
                     $dayCols[] = CsvCellSanitizer::sanitizeForExport($attEnum ? $attEnum->label() : '');
                 }
 
-                $tagsText = $eval && is_array($eval->issue_tags) ? implode(', ', $eval->issue_tags) : '';
-
-                fputcsv($handle, array_merge([
+                $baseCols = [
                     CsvCellSanitizer::sanitizeForExport($edition->name),
                     CsvCellSanitizer::sanitizeForExport($app->application_code),
                     CsvCellSanitizer::sanitizeForExport($row['vendor']?->name ?? ''),
@@ -85,12 +87,22 @@ class ExportGozaSettlementCsvAction
                     (int) $row['collected_total'],
                     (int) $row['item_sales_amount'],
                     (int) $row['balance'],
-                    (int) $row['incident_count'],
-                ], $dayCols, [
-                    CsvCellSanitizer::sanitizeForExport($eval?->grade_enum->label() ?? '未確定'),
-                    CsvCellSanitizer::sanitizeForExport($tagsText),
-                    CsvCellSanitizer::sanitizeForExport($eval?->notes ?? ''),
-                ]));
+                ];
+                if ($includeSensitive) {
+                    $baseCols[] = (int) $row['incident_count'];
+                }
+
+                $tailCols = [];
+                if ($includeSensitive) {
+                    $tagsText = $eval && is_array($eval->issue_tags) ? implode(', ', $eval->issue_tags) : '';
+                    $tailCols = [
+                        CsvCellSanitizer::sanitizeForExport($eval?->grade_enum->label() ?? '未確定'),
+                        CsvCellSanitizer::sanitizeForExport($tagsText),
+                        CsvCellSanitizer::sanitizeForExport($eval?->notes ?? ''),
+                    ];
+                }
+
+                fputcsv($handle, array_merge($baseCols, $dayCols, $tailCols));
             }
 
             if ((int) ($unassigned['total_amount'] ?? 0) > 0) {
@@ -98,7 +110,7 @@ class ExportGozaSettlementCsvAction
                     ->map(static fn (array $item): string => sprintf('%s %s×%d%s(¥%s)', $item['day_label'], $item['item_name'], $item['quantity'], $item['unit_label'], number_format($item['subtotal_amount'])))
                     ->implode(' / ');
 
-                fputcsv($handle, array_merge([
+                $unassignedBase = [
                     CsvCellSanitizer::sanitizeForExport($edition->name),
                     'UNASSIGNED',
                     '店舗未指定（日計まとめ）当日販売',
@@ -110,12 +122,16 @@ class ExportGozaSettlementCsvAction
                     0,
                     (int) $unassigned['total_amount'],
                     0,
-                    0,
-                ], array_fill(0, count($dayHeaders), ''), [
-                    '—',
-                    '',
-                    CsvCellSanitizer::sanitizeForExport($memo),
-                ]));
+                ];
+                if ($includeSensitive) {
+                    $unassignedBase[] = 0;
+                }
+
+                $unassignedTail = $includeSensitive
+                    ? ['—', '', CsvCellSanitizer::sanitizeForExport($memo)]
+                    : [];
+
+                fputcsv($handle, array_merge($unassignedBase, array_fill(0, count($dayHeaders), ''), $unassignedTail));
             }
 
             fclose($handle);

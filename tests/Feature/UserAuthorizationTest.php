@@ -65,6 +65,27 @@ class UserAuthorizationTest extends TestCase
         $controller->index(new Request);
     }
 
+    public function test_viewer_is_forbidden_from_user_list_and_profile_shortcut(): void
+    {
+        $admin = User::factory()->create([
+            'email' => 'secret-admin@example.com',
+            'role' => 'admin',
+            'is_active' => true,
+        ]);
+        $viewer = User::factory()->create([
+            'role' => 'viewer',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($viewer)->get(route('users.index'))->assertStatus(403);
+        $this->actingAs($viewer)->get(route('profile'))->assertStatus(403);
+
+        $dashboardRes = $this->actingAs($viewer)->get(route('dashboard'));
+        $dashboardRes->assertOk()
+            ->assertDontSee(route('profile'), false)
+            ->assertDontSee($admin->email);
+    }
+
     public function test_obsolete_user_create_show_edit_routes_are_removed_and_profile_redirects_to_detail_modal(): void
     {
         $this->assertFalse(Route::has('users.create'));

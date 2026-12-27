@@ -150,6 +150,32 @@ class IcsAndCsvExchangeTest extends TestCase
         $this->assertDatabaseMissing('vendors', ['name' => 'ロールバック予定店舗']);
     }
 
+    public function test_viewer_vendors_csv_export_excludes_sensitive_columns(): void
+    {
+        Vendor::create([
+            'name' => 'テスト公開屋号',
+            'contact_person' => '非公開担当者名',
+            'contact' => '090-9999-8888',
+            'notes' => '非公開備考メモ',
+        ]);
+
+        $viewer = User::factory()->create([
+            'role' => 'viewer',
+            'is_active' => true,
+        ]);
+
+        $res = $this->actingAs($viewer)->get(route('vendors.export-csv'));
+        $res->assertOk();
+        $csvOutput = $res->streamedContent();
+        $this->assertStringContainsString('テスト公開屋号', $csvOutput);
+        $this->assertStringNotContainsString('窓口担当者', $csvOutput);
+        $this->assertStringNotContainsString('連絡先', $csvOutput);
+        $this->assertStringNotContainsString('特記事項・備考', $csvOutput);
+        $this->assertStringNotContainsString('非公開担当者名', $csvOutput);
+        $this->assertStringNotContainsString('090-9999-8888', $csvOutput);
+        $this->assertStringNotContainsString('非公開備考メモ', $csvOutput);
+    }
+
     /**
      * 資機材CSVのエクスポート・認可・日本語ラベル対応インポートおよびロールバックが機能すること
      */

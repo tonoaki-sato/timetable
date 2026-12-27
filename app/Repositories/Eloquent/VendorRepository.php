@@ -113,10 +113,10 @@ class VendorRepository implements VendorRepositoryInterface
      * グローバル検索用のクイック検索
      */
     #[Override]
-    public function searchQuick(string $keyword, int $limit = 5): Collection
+    public function searchQuick(string $keyword, int $limit = 5, bool $includeSensitive = true): Collection
     {
         return Vendor::query()
-            ->search($keyword)
+            ->search($keyword, $includeSensitive)
             ->orderBy('name', 'asc')
             ->limit($limit)
             ->get();
