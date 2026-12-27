@@ -10,6 +10,7 @@ use App\Models\VisitorMapFacility;
 use App\Models\VisitorMapSpot;
 use App\Services\SiteMapPdf\PdfMixedTextRenderer;
 use App\Services\SiteMapPdf\SvgGeometryParser;
+use App\Services\VisitorMap\VisitorMapAssetStorage;
 use DOMDocument;
 use DOMElement;
 use Dompdf\Adapter\CPDF;
@@ -21,6 +22,7 @@ class VisitorMapVectorRenderer
         protected SvgGeometryParser $svgParser,
         protected PdfMixedTextRenderer $textRenderer,
         protected VisitorMapPdfShapeHelper $shapeHelper,
+        protected VisitorMapAssetStorage $assetStorage,
     ) {}
 
     /**
@@ -145,8 +147,8 @@ class VisitorMapVectorRenderer
                 ? 'maps/visitor/mascots/shukuba_chan.svg'
                 : 'maps/visitor/mascots/shukuba_kun.svg');
 
-        $fullPath = public_path($relativePath);
-        if (! is_file($fullPath)) {
+        $fullPath = $this->assetStorage->resolveFullPath($relativePath);
+        if ($fullPath === null || ! is_file($fullPath)) {
             return;
         }
 
@@ -180,15 +182,17 @@ class VisitorMapVectorRenderer
                 ? (string) $visitorMap->custom_south_base_map_mime
                 : (string) $visitorMap->custom_base_map_mime;
 
-            if (! empty($path) && is_file(public_path($path))) {
-                $fullPath = public_path($path);
-                if (str_contains($mime, 'svg') || str_ends_with(strtolower($path), '.svg')) {
-                    $this->renderSvgFileToRect($canvas, $font, $fullPath, $ox, $oy, $w, $h, $fallbackFont, $fallbackBoldFont);
-                } else {
-                    $canvas->image($fullPath, $ox, $oy, $w, $h);
-                }
+            if (! empty($path)) {
+                $fullPath = $this->assetStorage->resolveFullPath($path);
+                if ($fullPath !== null && is_file($fullPath)) {
+                    if (str_contains($mime, 'svg') || str_ends_with(strtolower($path), '.svg')) {
+                        $this->renderSvgFileToRect($canvas, $font, $fullPath, $ox, $oy, $w, $h, $fallbackFont, $fallbackBoldFont);
+                    } else {
+                        $canvas->image($fullPath, $ox, $oy, $w, $h);
+                    }
 
-                return;
+                    return;
+                }
             }
         }
 

@@ -177,7 +177,7 @@ class ModelPresentersTest extends TestCase
         ]);
         $baseMapPayload = $baseMap->presenter()->toModalPayload();
         $this->assertFalse($baseMapPayload['is_preset_asset']);
-        $this->assertSame(asset('maps/custom/sample.svg'), $baseMapPayload['svg_url']);
+        $this->assertSame($baseMap->presenter()->svgUrl(), $baseMapPayload['svg_url']);
         $this->assertSame(route('site-base-maps.update', $baseMap), $baseMapPayload['update_url']);
 
         $location = Location::factory()->create(['name' => '北川駐車場']);

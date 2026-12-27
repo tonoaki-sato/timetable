@@ -5,6 +5,7 @@ namespace App\Services\SiteMapPdf;
 use App\Enums\SiteMapShape;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMapPlacement;
+use App\Services\SiteBaseMap\SiteBaseMapAssetStorage;
 use Dompdf\Adapter\CPDF;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -20,6 +21,7 @@ class BaseMapVectorRenderer
     public function __construct(
         protected SvgGeometryParser $svgParser,
         protected PdfMixedTextRenderer $textRenderer,
+        protected SiteBaseMapAssetStorage $assetStorage,
     ) {}
 
     /**
@@ -98,8 +100,8 @@ class BaseMapVectorRenderer
         ?string $fallbackFont = null,
         ?string $fallbackBoldFont = null,
     ): void {
-        $svgFullPath = public_path((string) $siteBaseMap->svg_path);
-        if (! is_file($svgFullPath)) {
+        $svgFullPath = $this->assetStorage->resolveFullPath((string) $siteBaseMap->svg_path);
+        if ($svgFullPath === null || ! is_file($svgFullPath)) {
             return;
         }
 

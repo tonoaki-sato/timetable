@@ -10,6 +10,7 @@ use App\Models\VisitorMapSpot;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class VisitorMapEditorApiTest extends TestCase
@@ -27,6 +28,11 @@ class VisitorMapEditorApiTest extends TestCase
 
     protected function tearDown(): void
     {
+        $disk = Storage::disk('local');
+        foreach ($disk->files('maps/visitor/custom') as $file) {
+            $disk->delete($file);
+        }
+
         $customDir = public_path('maps/visitor/custom');
         if (File::isDirectory($customDir)) {
             File::cleanDirectory($customDir);
@@ -109,9 +115,31 @@ class VisitorMapEditorApiTest extends TestCase
         $this->assertNotNull($fresh->custom_base_map_path);
         $this->assertNotNull($fresh->north_emblem_path);
 
-        $savedSvg = File::get(public_path($fresh->custom_base_map_path));
+        $this->assertFileDoesNotExist(public_path($fresh->custom_base_map_path));
+        $this->assertTrue(Storage::disk('local')->exists($fresh->custom_base_map_path));
+        $this->assertTrue(Storage::disk('local')->exists($fresh->north_emblem_path));
+
+        $savedSvg = Storage::disk('local')->get($fresh->custom_base_map_path);
         $this->assertStringNotContainsString('<script', $savedSvg);
         $this->assertStringNotContainsString('onclick', $savedSvg);
+
+        // 認証済みユーザーはサンドボックスCSP・nosniff付きで取得可能
+        $assetRes = $this->actingAs($this->operator)->get(route('visitor-maps.assets.show', [
+            'visitorMap' => $fresh,
+            'slot' => 'north-base',
+        ]));
+        $assetRes->assertOk();
+        $this->assertStringStartsWith('image/svg+xml', (string) $assetRes->headers->get('Content-Type'));
+        $this->assertStringContainsString("default-src 'none'", (string) $assetRes->headers->get('Content-Security-Policy'));
+        $this->assertStringContainsString('sandbox', (string) $assetRes->headers->get('Content-Security-Policy'));
+        $this->assertSame('nosniff', $assetRes->headers->get('X-Content-Type-Options'));
+
+        // 未ログインは配信ルートへアクセス不可
+        auth()->logout();
+        $this->get(route('visitor-maps.assets.show', [
+            'visitorMap' => $fresh,
+            'slot' => 'north-base',
+        ]))->assertRedirect(route('login'));
     }
 
     public function test_auto_align_separates_overlapping_spots_and_restore_positions_undoes_it(): void

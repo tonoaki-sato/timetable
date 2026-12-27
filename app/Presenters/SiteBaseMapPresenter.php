@@ -11,6 +11,32 @@ class SiteBaseMapPresenter
     ) {}
 
     /**
+     * 認証・CSP付きSVG配信URLを取得
+     */
+    public function svgUrl(): string
+    {
+        return route('site-base-maps.svg', [
+            'siteBaseMap' => $this->siteBaseMap,
+            'v' => substr(sha1((string) $this->siteBaseMap->svg_path), 0, 10),
+        ]);
+    }
+
+    /**
+     * 認証・CSP付きPDF原本配信URLを取得
+     */
+    public function pdfUrl(): ?string
+    {
+        if (! $this->siteBaseMap->pdf_path) {
+            return null;
+        }
+
+        return route('site-base-maps.pdf', [
+            'siteBaseMap' => $this->siteBaseMap,
+            'v' => substr(sha1((string) $this->siteBaseMap->pdf_path), 0, 10),
+        ]);
+    }
+
+    /**
      * 詳細・編集モーダル用ペイロード配列を生成
      *
      * @return array{
@@ -46,9 +72,9 @@ class SiteBaseMapPresenter
             'width_meters' => (float) $this->siteBaseMap->width_meters,
             'height_meters' => (float) $this->siteBaseMap->height_meters,
             'svg_path' => (string) $this->siteBaseMap->svg_path,
-            'svg_url' => asset((string) $this->siteBaseMap->svg_path),
+            'svg_url' => $this->svgUrl(),
             'pdf_path' => $this->siteBaseMap->pdf_path ? (string) $this->siteBaseMap->pdf_path : null,
-            'pdf_url' => $this->siteBaseMap->pdf_path ? asset((string) $this->siteBaseMap->pdf_path) : null,
+            'pdf_url' => $this->pdfUrl(),
             'viewbox' => (string) $this->siteBaseMap->viewbox,
             'is_default' => (bool) $this->siteBaseMap->is_default,
             'is_active' => (bool) $this->siteBaseMap->is_active,

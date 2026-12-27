@@ -3,9 +3,11 @@
 namespace App\Support\Validation;
 
 use App\Models\SiteBaseMap;
+use App\Services\SiteBaseMap\SiteBaseMapAssetStorage;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class SiteBaseMapValidationRules
@@ -132,6 +134,21 @@ class SiteBaseMapValidationRules
 
             if (strtolower(pathinfo($value, PATHINFO_EXTENSION)) !== strtolower($extension)) {
                 $fail("ファイルの拡張子は .{$extension} である必要があります。");
+
+                return;
+            }
+
+            if (str_starts_with($value, SiteBaseMapAssetStorage::CUSTOM_DIR.'/')) {
+                $disk = Storage::disk(SiteBaseMapAssetStorage::PRIVATE_DISK);
+                $customRealRoot = realpath($disk->path(SiteBaseMapAssetStorage::CUSTOM_DIR));
+                $targetReal = realpath($disk->path($value));
+                if ($customRealRoot === false
+                    || $targetReal === false
+                    || ! str_starts_with($targetReal, $customRealRoot.DIRECTORY_SEPARATOR)
+                    || ! is_file($targetReal)
+                ) {
+                    $fail('指定されたファイルが存在しません。');
+                }
 
                 return;
             }

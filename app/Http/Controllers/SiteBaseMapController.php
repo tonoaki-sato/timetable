@@ -5,16 +5,19 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreSiteBaseMapRequest;
 use App\Http\Requests\UpdateSiteBaseMapRequest;
 use App\Models\SiteBaseMap;
+use App\Services\SiteBaseMap\SiteBaseMapAssetStorage;
 use App\Services\SiteBaseMapService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class SiteBaseMapController extends Controller
 {
     public function __construct(
         protected SiteBaseMapService $siteBaseMapService,
+        protected SiteBaseMapAssetStorage $assetStorage,
     ) {}
 
     /**
@@ -111,6 +114,47 @@ class SiteBaseMapController extends Controller
                 ->withErrors(['error' => $e->getMessage()])
                 ->withInput();
         }
+    }
+
+    /**
+     * 白地図SVGファイルを認証・認可およびサンドボックスCSP付きで配信
+     */
+    public function svg(SiteBaseMap $siteBaseMap): BinaryFileResponse
+    {
+        $this->authorize('view', $siteBaseMap);
+
+        $fullPath = $this->assetStorage->resolveFullPath((string) $siteBaseMap->svg_path);
+        abort_if($fullPath === null || ! is_file($fullPath), 404, '指定されたSVG白地図が見つかりません。');
+
+        return response()->file($fullPath, [
+            'Content-Type' => 'image/svg+xml; charset=UTF-8',
+            'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, max-age=300',
+        ]);
+    }
+
+    /**
+     * 白地図PDF原本ファイルを認証・認可およびサンドボックスCSP付きで配信
+     */
+    public function pdf(SiteBaseMap $siteBaseMap): BinaryFileResponse
+    {
+        $this->authorize('view', $siteBaseMap);
+
+        abort_if(empty($siteBaseMap->pdf_path), 404, 'PDF原本ファイルが登録されていません。');
+
+        $fullPath = $this->assetStorage->resolveFullPath((string) $siteBaseMap->pdf_path);
+        abort_if($fullPath === null || ! is_file($fullPath), 404, '指定されたPDF原本ファイルが見つかりません。');
+
+        $safeFilename = str_replace(['"', '\\', "\r", "\n"], '_', basename($fullPath));
+
+        return response()->file($fullPath, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => "inline; filename=\"{$safeFilename}\"",
+            'Content-Security-Policy' => "default-src 'none'; sandbox",
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, max-age=300',
+        ]);
     }
 
     /**

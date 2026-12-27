@@ -98,10 +98,15 @@ export function focusOnSvgPoint(ctx, svgX, svgY, targetScale = 3.0) {
 export async function loadSvgMap(ctx, onLoaded) {
     const { svgContainer, loadingEl } = ctx.dom;
     try {
-        const res = await fetch(ctx.config.svgUrl);
+        const res = await fetch(ctx.config.svgUrl, { credentials: 'same-origin' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const svgText = await res.text();
-        svgContainer.innerHTML = svgText;
+        const parsedDoc = new DOMParser().parseFromString(svgText, 'image/svg+xml');
+        if (parsedDoc.querySelector('parsererror') || parsedDoc.documentElement?.localName?.toLowerCase() !== 'svg') {
+            throw new Error('Invalid SVG document');
+        }
+        const importedSvg = document.importNode(parsedDoc.documentElement, true);
+        svgContainer.replaceChildren(importedSvg);
 
         const svg = svgContainer.querySelector('svg');
         if (svg) {

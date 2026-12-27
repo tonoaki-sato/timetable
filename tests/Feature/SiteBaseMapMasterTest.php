@@ -15,6 +15,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class SiteBaseMapMasterTest extends TestCase
@@ -43,6 +44,13 @@ class SiteBaseMapMasterTest extends TestCase
 
     protected function tearDown(): void
     {
+        $disk = Storage::disk('local');
+        foreach ($disk->files('maps/custom') as $file) {
+            if (str_starts_with(basename($file), 'base_map_')) {
+                $disk->delete($file);
+            }
+        }
+
         $customDir = public_path('maps/custom');
         if (File::isDirectory($customDir)) {
             foreach (File::files($customDir) as $file) {
@@ -149,14 +157,27 @@ SVG;
         $this->assertSame('0 0 600 900', $created->viewbox);
         $this->assertTrue($created->is_default);
         $this->assertTrue($created->is_active);
-        $this->assertFileExists(public_path($created->svg_path));
+        $this->assertFileDoesNotExist(public_path($created->svg_path));
+        $this->assertTrue(Storage::disk('local')->exists($created->svg_path));
 
-        $savedContent = file_get_contents(public_path($created->svg_path));
+        $savedContent = Storage::disk('local')->get($created->svg_path);
         $this->assertStringNotContainsString('<script', strtolower($savedContent));
         $this->assertStringNotContainsString('foreignobject', strtolower($savedContent));
         $this->assertStringNotContainsString('onclick', strtolower($savedContent));
         $this->assertStringNotContainsString('javascript:', strtolower($savedContent));
         $this->assertStringContainsString('<rect', $savedContent);
+
+        // 未ログインは配信ルートへアクセス不可
+        auth()->logout();
+        $this->get(route('site-base-maps.svg', $created))->assertRedirect(route('login'));
+
+        // 認証済みユーザーはサンドボックスCSP・nosniff付きで取得可能
+        $svgRes = $this->actingAs($this->viewer)->get(route('site-base-maps.svg', $created));
+        $svgRes->assertOk();
+        $this->assertStringStartsWith('image/svg+xml', (string) $svgRes->headers->get('Content-Type'));
+        $this->assertStringContainsString("default-src 'none'", (string) $svgRes->headers->get('Content-Security-Policy'));
+        $this->assertStringContainsString('sandbox', (string) $svgRes->headers->get('Content-Security-Policy'));
+        $this->assertSame('nosniff', $svgRes->headers->get('X-Content-Type-Options'));
     }
 
     /**
@@ -216,7 +237,8 @@ SVG;
         ]);
         $customMap = SiteBaseMap::where('name', 'カスタム白地図')->firstOrFail();
         $oldCustomPath = $customMap->svg_path;
-        $this->assertFileExists(public_path($oldCustomPath));
+        $this->assertFileDoesNotExist(public_path($oldCustomPath));
+        $this->assertTrue(Storage::disk('local')->exists($oldCustomPath));
 
         // カスタム白地図をデフォルトに変更＋SVG差し替え
         $customSvg2 = UploadedFile::fake()->createWithContent('v2.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 800"><line x1="0" y1="0" x2="700" y2="800"/></svg>');
@@ -235,8 +257,8 @@ SVG;
         $updateRes->assertRedirect(route('site-base-maps.index'));
         $this->assertFalse($presetMap->fresh()->is_default);
         $this->assertTrue($customMap->fresh()->is_default);
-        $this->assertFileDoesNotExist(public_path($oldCustomPath));
-        $this->assertFileExists(public_path($customMap->fresh()->svg_path));
+        $this->assertFalse(Storage::disk('local')->exists($oldCustomPath));
+        $this->assertTrue(Storage::disk('local')->exists($customMap->fresh()->svg_path));
 
         // プリセットパスを持っていたレコードを別のパスに更新してもプリセットSVG本体は保護される
         $this->actingAs($this->operator)->putJson(route('site-base-maps.update', $presetMap), [
@@ -274,7 +296,7 @@ SVG;
         ]);
         $unusedMap = SiteBaseMap::where('name', '未使用カスタム白地図')->firstOrFail();
         $unusedSvgPath = $unusedMap->svg_path;
-        $this->assertFileExists(public_path($unusedSvgPath));
+        $this->assertTrue(Storage::disk('local')->exists($unusedSvgPath));
 
         // 1. デフォルトは削除不可
         $this->actingAs($this->operator)->deleteJson(route('site-base-maps.destroy', $defaultMap))->assertStatus(422);
@@ -287,7 +309,7 @@ SVG;
             ->assertJson(['success' => true]);
 
         $this->assertDatabaseMissing('site_base_maps', ['id' => $unusedMap->id]);
-        $this->assertFileDoesNotExist(public_path($unusedSvgPath));
+        $this->assertFalse(Storage::disk('local')->exists($unusedSvgPath));
     }
 
     /**
@@ -437,7 +459,7 @@ SVG;
         $editorRes->assertOk()
             ->assertSee('第34回テスト キッズ村 ブース・設備配置図')
             ->assertSee('キッズ村（イコット広場）平面図 261216版 A3 1/400')
-            ->assertSee('maps/kids_village_base_map_261216.svg', false)
+            ->assertSee($kidsBaseMap->presenter()->svgUrl(), false)
             ->assertSee('site-map-editor', false);
 
         $editorHtml = (string) $editorRes->getContent();

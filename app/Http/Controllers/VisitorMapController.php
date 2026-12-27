@@ -5,11 +5,13 @@ namespace App\Http\Controllers;
 use App\Actions\VisitorMap\CloneVisitorMapAction;
 use App\Actions\VisitorMap\DownloadVisitorMapPdfAction;
 use App\DTOs\VisitorMap\VisitorMapEditorDataDTO;
+use App\Enums\VisitorMap\VisitorBaseMapSource;
 use App\Http\Requests\VisitorMap\StoreVisitorMapRequest;
 use App\Http\Requests\VisitorMap\UpdateVisitorBaseMapRequest;
 use App\Http\Requests\VisitorMap\UpdateVisitorMapRequest;
 use App\Models\VisitorMap;
 use App\Repositories\Contracts\VisitorMapRepositoryInterface;
+use App\Services\VisitorMap\VisitorMapAssetStorage;
 use App\Services\VisitorMap\VisitorMapPrintLayoutCalculator;
 use App\Services\VisitorMapService;
 use DomainException;
@@ -18,6 +20,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class VisitorMapController extends Controller
 {
@@ -25,6 +28,7 @@ class VisitorMapController extends Controller
         protected VisitorMapService $visitorMapService,
         protected VisitorMapRepositoryInterface $repository,
         protected VisitorMapPrintLayoutCalculator $layoutCalculator,
+        protected VisitorMapAssetStorage $assetStorage,
     ) {}
 
     public function index(Request $request): View
@@ -165,5 +169,54 @@ class VisitorMapController extends Controller
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="'.$result['filename'].'"',
         ]);
+    }
+
+    /**
+     * 来場者マップのカスタムベースマップ／マスコット画像を認証・認可およびCSP付きで配信
+     */
+    public function asset(VisitorMap $visitorMap, string $slot): BinaryFileResponse
+    {
+        $this->authorize('view', $visitorMap);
+
+        $relativePath = match ($slot) {
+            'north-base' => $visitorMap->base_map_source === VisitorBaseMapSource::CustomUpload && ! empty($visitorMap->custom_base_map_path)
+                ? (string) $visitorMap->custom_base_map_path
+                : 'maps/visitor/hodogaya_shukuba_north.svg',
+            'south-base' => $visitorMap->base_map_source === VisitorBaseMapSource::CustomUpload
+                ? (string) ($visitorMap->custom_south_base_map_path ?: $visitorMap->custom_base_map_path ?: 'maps/visitor/hodogaya_shukuba_south.svg')
+                : 'maps/visitor/hodogaya_shukuba_south.svg',
+            'north-emblem' => ! empty($visitorMap->north_emblem_path)
+                ? (string) $visitorMap->north_emblem_path
+                : 'maps/visitor/mascots/shukuba_chan.svg',
+            'south-emblem' => ! empty($visitorMap->south_emblem_path)
+                ? (string) $visitorMap->south_emblem_path
+                : 'maps/visitor/mascots/shukuba_kun.svg',
+            default => null,
+        };
+
+        abort_if($relativePath === null, 404);
+
+        $fullPath = $this->assetStorage->resolveFullPath($relativePath);
+        abort_if($fullPath === null || ! is_file($fullPath), 404);
+
+        $ext = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION));
+        $mime = match ($ext) {
+            'svg' => 'image/svg+xml; charset=UTF-8',
+            'png' => 'image/png',
+            'jpg', 'jpeg' => 'image/jpeg',
+            default => abort(404),
+        };
+
+        $headers = [
+            'Content-Type' => $mime,
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, max-age=300',
+        ];
+
+        if ($ext === 'svg') {
+            $headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+        }
+
+        return response()->file($fullPath, $headers);
     }
 }

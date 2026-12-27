@@ -132,7 +132,7 @@ class SiteMapService
             'base_map' => [
                 'id' => (int) $baseMap->id,
                 'name' => (string) $baseMap->name,
-                'svg_url' => asset((string) $baseMap->svg_path),
+                'svg_url' => $baseMap->presenter()->svgUrl(),
                 'viewbox' => (string) $baseMap->viewbox,
                 'scale_ratio' => (float) $baseMap->scale_ratio,
             ],

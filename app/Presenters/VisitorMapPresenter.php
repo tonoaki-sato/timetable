@@ -60,7 +60,7 @@ class VisitorMapPresenter
     public function northBaseMapUrl(): string
     {
         if ($this->visitorMap->base_map_source === VisitorBaseMapSource::CustomUpload && ! empty($this->visitorMap->custom_base_map_path)) {
-            return asset($this->visitorMap->custom_base_map_path);
+            return $this->customAssetUrl('north-base', (string) $this->visitorMap->custom_base_map_path);
         }
 
         return asset('maps/visitor/hodogaya_shukuba_north.svg');
@@ -70,10 +70,10 @@ class VisitorMapPresenter
     {
         if ($this->visitorMap->base_map_source === VisitorBaseMapSource::CustomUpload) {
             if (! empty($this->visitorMap->custom_south_base_map_path)) {
-                return asset($this->visitorMap->custom_south_base_map_path);
+                return $this->customAssetUrl('south-base', (string) $this->visitorMap->custom_south_base_map_path);
             }
             if (! empty($this->visitorMap->custom_base_map_path)) {
-                return asset($this->visitorMap->custom_base_map_path);
+                return $this->customAssetUrl('south-base', (string) $this->visitorMap->custom_base_map_path);
             }
         }
 
@@ -83,15 +83,24 @@ class VisitorMapPresenter
     public function northEmblemUrl(): string
     {
         return ! empty($this->visitorMap->north_emblem_path)
-            ? asset($this->visitorMap->north_emblem_path)
+            ? $this->customAssetUrl('north-emblem', (string) $this->visitorMap->north_emblem_path)
             : asset('maps/visitor/mascots/shukuba_chan.svg');
     }
 
     public function southEmblemUrl(): string
     {
         return ! empty($this->visitorMap->south_emblem_path)
-            ? asset($this->visitorMap->south_emblem_path)
+            ? $this->customAssetUrl('south-emblem', (string) $this->visitorMap->south_emblem_path)
             : asset('maps/visitor/mascots/shukuba_kun.svg');
+    }
+
+    protected function customAssetUrl(string $slot, string $relativePath): string
+    {
+        return route('visitor-maps.assets.show', [
+            'visitorMap' => $this->visitorMap,
+            'slot' => $slot,
+            'v' => substr(sha1($relativePath), 0, 10),
+        ]);
     }
 
     /**

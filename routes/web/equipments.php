@@ -47,6 +47,8 @@ Route::resource('location-types', LocationTypeController::class)->only(['store',
 // エリアマスター＆白地図マスター
 Route::post('areas/reorder', [AreaController::class, 'reorder'])->name('areas.reorder');
 Route::resource('areas', AreaController::class)->except(['create', 'show', 'edit']);
+Route::get('site-base-maps/{siteBaseMap}/svg', [SiteBaseMapController::class, 'svg'])->name('site-base-maps.svg');
+Route::get('site-base-maps/{siteBaseMap}/pdf', [SiteBaseMapController::class, 'pdf'])->name('site-base-maps.pdf');
 Route::resource('site-base-maps', SiteBaseMapController::class)->except(['create', 'show', 'edit']);
 
 // ブース・設備マスター台帳

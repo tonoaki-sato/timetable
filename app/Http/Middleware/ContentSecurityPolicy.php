@@ -39,7 +39,9 @@ class ContentSecurityPolicy
             "frame-ancestors 'self'",
         ]);
 
-        $response->headers->set('Content-Security-Policy', $cspPolicy);
+        if (! $response->headers->has('Content-Security-Policy')) {
+            $response->headers->set('Content-Security-Policy', $cspPolicy);
+        }
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');

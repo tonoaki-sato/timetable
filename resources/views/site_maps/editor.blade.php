@@ -54,7 +54,7 @@
             data-festival-edition-id="{{ $siteMap->festival_edition_id }}"
             data-map-type="{{ $mapType->value }}"
             data-base-map-id="{{ $siteBaseMap->id }}"
-            data-svg-url="{{ asset($siteBaseMap->svg_path) }}"
+            data-svg-url="{{ $siteBaseMap->presenter()->svgUrl() }}"
             data-scale-ratio="{{ $siteBaseMap->scale_ratio }}"
             data-viewbox="{{ $siteBaseMap->viewbox }}"
             data-pdf-base-url="{{ route('site-maps.pdf', $siteMap) }}"

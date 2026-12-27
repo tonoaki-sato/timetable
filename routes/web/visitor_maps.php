@@ -17,6 +17,9 @@ Route::prefix('visitor-maps')->name('visitor-maps.')->group(function () {
     Route::get('{visitorMap}/editor', [VisitorMapController::class, 'editor'])->name('editor');
     Route::get('{visitorMap}/preview', [VisitorMapController::class, 'preview'])->name('preview');
     Route::get('{visitorMap}/pdf', [VisitorMapController::class, 'pdf'])->name('pdf');
+    Route::get('{visitorMap}/assets/{slot}', [VisitorMapController::class, 'asset'])
+        ->whereIn('slot', ['north-base', 'south-base', 'north-emblem', 'south-emblem'])
+        ->name('assets.show');
 
     Route::get('{visitorMap}/data', [VisitorMapEditorApiController::class, 'data'])->name('data');
     Route::get('{visitorMap}/sync-preview', [VisitorMapEditorApiController::class, 'syncPreview'])->name('sync-preview');
