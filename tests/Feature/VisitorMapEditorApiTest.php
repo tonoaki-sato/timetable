@@ -41,7 +41,7 @@ class VisitorMapEditorApiTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_spot_crud_swap_reorder_and_cancel_toggle(): void
+    public function test_spot_crud_swap_spatial_renumber_undo_and_cancel_toggle(): void
     {
         $edition = FestivalEdition::factory()->create(['year' => 2026]);
         $map = VisitorMap::factory()->create(['festival_edition_id' => $edition->id]);
@@ -67,7 +67,19 @@ class VisitorMapEditorApiTest extends TestCase
         ])->assertCreated();
         $id2 = $res2->json('spot_id');
 
-        // 2スポット位置入替
+        $resHidden = $this->actingAs($this->operator)->postJson(route('visitor-maps.spots.store', $map), [
+            'visitor_map_category_id' => $cat->id,
+            'map_section' => 'north',
+            'pin_number' => 5,
+            'name' => '非表示店舗',
+            'show_on_map' => false,
+            'show_in_card_list' => false,
+            'pin_x' => 100,
+            'pin_y' => 114,
+        ])->assertCreated();
+        $idHidden = $resHidden->json('spot_id');
+
+        // 2スポット位置入替（id1 は南側 B列、id2 は北側 A列へ移動）
         $this->actingAs($this->operator)->postJson(route('visitor-maps.spots.swap-positions', $map), [
             'first_spot_id' => $id1,
             'second_spot_id' => $id2,
@@ -80,20 +92,75 @@ class VisitorMapEditorApiTest extends TestCase
             'pin_y' => 188,
         ]);
 
-        // 当日休止トグル
+        // 当日休止トグル（表示ONのままなら連番対象に残る）
         $this->actingAs($this->operator)->putJson(route('visitor-maps.spots.update', [$map, $id1]), [
             'is_cancelled' => true,
         ])->assertOk();
         $this->assertDatabaseHas('visitor_map_spots', ['id' => $id1, 'is_cancelled' => true]);
 
-        // 連番整理 (10, 20 -> 1, 2)
-        $this->actingAs($this->operator)->postJson(route('visitor-maps.spots.reorder', $map), [
-            'spot_ids' => [$id2, $id1],
-            'renumber' => true,
-        ])->assertOk();
+        // 空間位置ベースの連番整理（北側 id2 -> #1, 南側 id1 -> #2, 完全非表示 idHidden -> #3 末尾退避）
+        $renumberRes = $this->actingAs($this->operator)
+            ->postJson(route('visitor-maps.spots.renumber', $map))
+            ->assertOk();
 
-        $this->assertDatabaseHas('visitor_map_spots', ['id' => $id2, 'pin_number' => 1]);
-        $this->assertDatabaseHas('visitor_map_spots', ['id' => $id1, 'pin_number' => 2]);
+        $this->assertSame(2, $renumberRes->json('summary.active_count'));
+        $this->assertSame(1, $renumberRes->json('summary.hidden_count'));
+        $this->assertDatabaseHas('visitor_map_spots', ['id' => $id2, 'pin_number' => 1, 'display_order' => 10]);
+        $this->assertDatabaseHas('visitor_map_spots', ['id' => $id1, 'pin_number' => 2, 'display_order' => 20]);
+        $this->assertDatabaseHas('visitor_map_spots', ['id' => $idHidden, 'pin_number' => 3, 'display_order' => 30]);
+
+        // Undo 復元（整理前の 10, 20, 5 に完全復元）
+        $this->actingAs($this->operator)
+            ->postJson(route('visitor-maps.spots.restore-numbers', $map), [
+                'spots' => $renumberRes->json('previous_numbers'),
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseHas('visitor_map_spots', ['id' => $id1, 'pin_number' => 10]);
+        $this->assertDatabaseHas('visitor_map_spots', ['id' => $id2, 'pin_number' => 20]);
+        $this->assertDatabaseHas('visitor_map_spots', ['id' => $idHidden, 'pin_number' => 5]);
+    }
+
+    public function test_renumber_and_restore_numbers_enforce_rbac_and_map_scoping(): void
+    {
+        $edition = FestivalEdition::factory()->create(['year' => 2026]);
+        $mapA = VisitorMap::factory()->create(['festival_edition_id' => $edition->id]);
+        $mapB = VisitorMap::factory()->create(['festival_edition_id' => $edition->id]);
+        $spotA = VisitorMapSpot::factory()->create([
+            'visitor_map_id' => $mapA->id,
+            'pin_number' => 1,
+            'display_order' => 10,
+        ]);
+        $spotB = VisitorMapSpot::factory()->create([
+            'visitor_map_id' => $mapB->id,
+            'pin_number' => 77,
+            'display_order' => 770,
+        ]);
+
+        $viewer = User::factory()->create(['role' => 'viewer', 'is_active' => true]);
+        $this->actingAs($viewer)
+            ->postJson(route('visitor-maps.spots.renumber', $mapA))
+            ->assertForbidden();
+        $this->actingAs($viewer)
+            ->postJson(route('visitor-maps.spots.restore-numbers', $mapA), [
+                'spots' => [
+                    ['id' => $spotA->id, 'pin_number' => 9, 'display_order' => 90],
+                ],
+            ])
+            ->assertForbidden();
+
+        // 他マップのスポットIDが混入しても書き換わらない（IDOR防止）
+        $this->actingAs($this->operator)
+            ->postJson(route('visitor-maps.spots.restore-numbers', $mapA), [
+                'spots' => [
+                    ['id' => $spotA->id, 'pin_number' => 5, 'display_order' => 50],
+                    ['id' => $spotB->id, 'pin_number' => 1, 'display_order' => 10],
+                ],
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseHas('visitor_map_spots', ['id' => $spotA->id, 'pin_number' => 5, 'display_order' => 50]);
+        $this->assertDatabaseHas('visitor_map_spots', ['id' => $spotB->id, 'pin_number' => 77, 'display_order' => 770]);
     }
 
     public function test_spot_toilet_type_and_nursing_room_attributes_persist_switch_and_validate(): void

@@ -87,11 +87,11 @@ interface VisitorMapRepositoryInterface
     public function swapSpotPositions(VisitorMapSpot $first, VisitorMapSpot $second): void;
 
     /**
-     * スポットの表示順・連番を一括再設定
+     * スポットのピン番号・表示順を一括適用
      *
-     * @param  list<int>  $orderedSpotIds
+     * @param  list<array{id: int, pin_number: int, display_order: int}>  $assignments
      */
-    public function reorderAndRenumberSpots(VisitorMap $visitorMap, array $orderedSpotIds, bool $renumber): void;
+    public function applySpotNumbers(VisitorMap $visitorMap, array $assignments): void;
 
     /**
      * 次の利用可能なピン番号を取得

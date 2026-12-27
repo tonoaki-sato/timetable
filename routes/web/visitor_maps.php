@@ -33,7 +33,8 @@ Route::prefix('visitor-maps')->name('visitor-maps.')->group(function () {
         Route::delete('{visitorMap}/categories/{category}', [VisitorMapCategoryController::class, 'destroy'])->name('categories.destroy');
 
         Route::post('{visitorMap}/spots', [VisitorMapSpotController::class, 'store'])->name('spots.store');
-        Route::post('{visitorMap}/spots/reorder', [VisitorMapSpotController::class, 'reorder'])->name('spots.reorder');
+        Route::post('{visitorMap}/spots/renumber', [VisitorMapSpotController::class, 'renumber'])->name('spots.renumber');
+        Route::post('{visitorMap}/spots/restore-numbers', [VisitorMapSpotController::class, 'restoreNumbers'])->name('spots.restore-numbers');
         Route::post('{visitorMap}/spots/swap-positions', [VisitorMapSpotController::class, 'swapPositions'])->name('spots.swap-positions');
         Route::put('{visitorMap}/spots/{spot}', [VisitorMapSpotController::class, 'update'])->name('spots.update');
         Route::delete('{visitorMap}/spots/{spot}', [VisitorMapSpotController::class, 'destroy'])->name('spots.destroy');

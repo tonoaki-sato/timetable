@@ -119,28 +119,21 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     document.getElementById('btn-renumber-spots')?.addEventListener('click', async () => {
-        if (!canEdit || !window.confirm('全スポットを現在の表示順（北側→南側）で 1 から連番整理しますか？')) {
+        if (!canEdit || !window.confirm('全スポットを地図の配置順（北側→南側、A列→B列→駐車場の左→右）で 1 から連番整理しますか？\n※ピン・カードともに非表示のスポットは番号を詰めて末尾へ退避します（↩ 元に戻す可）。')) {
             return;
         }
-        const orderedIds = [...(state.data.spots || [])]
-            .sort((a, b) => {
-                if (a.map_section !== b.map_section) {
-                    return a.map_section === 'north' ? -1 : 1;
-                }
-                return (a.pin_number - b.pin_number) || (a.display_order - b.display_order);
-            })
-            .map((s) => s.id);
-
-        if (orderedIds.length === 0) return;
 
         try {
             setStatus('連番整理中...');
-            const res = await requestJson(routes.spotsReorder, 'POST', {
-                spot_ids: orderedIds,
-                renumber: true,
-            });
+            const res = await requestJson(routes.spotsRenumber, 'POST', {});
+            if (Array.isArray(res.previous_numbers) && res.previous_numbers.length > 0) {
+                state.pushUndo({
+                    type: 'bulk-numbers',
+                    previous: res.previous_numbers,
+                });
+            }
             state.setData(res.data, 'renumbered');
-            setStatus('連番を整理しました');
+            setStatus(res.message || '連番を整理しました');
         } catch (err) {
             setStatus(err.message, true);
         }
@@ -172,6 +165,11 @@ document.addEventListener('DOMContentLoaded', () => {
             } else if (entry.type === 'bulk-positions' && entry.previous) {
                 const res = await requestJson(routes.restorePositions, 'POST', entry.previous);
                 state.setData(res.data, 'undo-align');
+            } else if (entry.type === 'bulk-numbers' && Array.isArray(entry.previous) && entry.previous.length > 0) {
+                const res = await requestJson(routes.spotsRestoreNumbers, 'POST', {
+                    spots: entry.previous,
+                });
+                state.setData(res.data, 'undo-renumber');
             }
             setStatus('直前の操作を元に戻しました');
         } catch (err) {

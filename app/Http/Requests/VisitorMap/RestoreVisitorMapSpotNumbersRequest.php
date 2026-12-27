@@ -5,7 +5,7 @@ namespace App\Http\Requests\VisitorMap;
 use App\Models\VisitorMap;
 use Illuminate\Foundation\Http\FormRequest;
 
-class ReorderVisitorMapSpotsRequest extends FormRequest
+class RestoreVisitorMapSpotNumbersRequest extends FormRequest
 {
     public function authorize(): bool
     {
@@ -20,9 +20,10 @@ class ReorderVisitorMapSpotsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'spot_ids' => ['required', 'array', 'min:1'],
-            'spot_ids.*' => ['integer', 'exists:visitor_map_spots,id'],
-            'renumber' => ['nullable', 'boolean'],
+            'spots' => ['required', 'array', 'min:1'],
+            'spots.*.id' => ['required', 'integer'],
+            'spots.*.pin_number' => ['required', 'integer', 'min:1', 'max:999'],
+            'spots.*.display_order' => ['required', 'integer', 'min:0', 'max:99999'],
         ];
     }
 }

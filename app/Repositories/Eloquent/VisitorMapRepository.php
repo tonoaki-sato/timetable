@@ -143,27 +143,34 @@ class VisitorMapRepository implements VisitorMapRepositoryInterface
     }
 
     #[Override]
-    public function reorderAndRenumberSpots(VisitorMap $visitorMap, array $orderedSpotIds, bool $renumber): void
+    public function applySpotNumbers(VisitorMap $visitorMap, array $assignments): void
     {
-        DB::transaction(function () use ($visitorMap, $orderedSpotIds, $renumber): void {
-            $spots = $visitorMap->spots()->get()->keyBy('id');
-            $nextNumber = 1;
-            $order = 10;
+        if ($assignments === []) {
+            return;
+        }
 
-            foreach ($orderedSpotIds as $spotId) {
-                $spot = $spots->get($spotId);
+        DB::transaction(function () use ($visitorMap, $assignments): void {
+            $ids = array_values(array_unique(array_map(
+                static fn (array $entry): int => (int) $entry['id'],
+                $assignments
+            )));
+            $spots = $visitorMap->spots()->whereIn('id', $ids)->get()->keyBy('id');
+
+            foreach ($assignments as $entry) {
+                $spot = $spots->get((int) $entry['id']);
                 if (! $spot instanceof VisitorMapSpot) {
                     continue;
                 }
 
-                $payload = ['display_order' => $order];
-                if ($renumber) {
-                    $payload['pin_number'] = $nextNumber;
-                    $nextNumber++;
-                }
+                $newPin = (int) $entry['pin_number'];
+                $newOrder = (int) $entry['display_order'];
 
-                $spot->update($payload);
-                $order += 10;
+                if ((int) $spot->pin_number !== $newPin || (int) $spot->display_order !== $newOrder) {
+                    $spot->update([
+                        'pin_number' => $newPin,
+                        'display_order' => $newOrder,
+                    ]);
+                }
             }
         });
     }

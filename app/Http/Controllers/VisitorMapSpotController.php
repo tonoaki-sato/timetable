@@ -3,13 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\DTOs\VisitorMap\VisitorMapEditorDataDTO;
-use App\Http\Requests\VisitorMap\ReorderVisitorMapSpotsRequest;
+use App\Http\Requests\VisitorMap\RenumberVisitorMapSpotsRequest;
+use App\Http\Requests\VisitorMap\RestoreVisitorMapSpotNumbersRequest;
 use App\Http\Requests\VisitorMap\StoreVisitorMapSpotRequest;
 use App\Http\Requests\VisitorMap\SwapVisitorMapSpotPositionsRequest;
 use App\Http\Requests\VisitorMap\UpdateVisitorMapSpotRequest;
 use App\Models\VisitorMap;
 use App\Models\VisitorMapSpot;
 use App\Repositories\Contracts\VisitorMapRepositoryInterface;
+use App\Services\VisitorMap\VisitorMapSpotRenumberingService;
 use App\Services\VisitorMapSpotService;
 use Illuminate\Http\JsonResponse;
 
@@ -17,6 +19,7 @@ class VisitorMapSpotController extends Controller
 {
     public function __construct(
         protected VisitorMapSpotService $spotService,
+        protected VisitorMapSpotRenumberingService $renumberingService,
         protected VisitorMapRepositoryInterface $repository,
     ) {}
 
@@ -60,19 +63,42 @@ class VisitorMapSpotController extends Controller
         ]);
     }
 
-    public function reorder(ReorderVisitorMapSpotsRequest $request, VisitorMap $visitorMap): JsonResponse
+    public function renumber(RenumberVisitorMapSpotsRequest $request, VisitorMap $visitorMap): JsonResponse
     {
         $this->authorize('update', $visitorMap);
 
-        $validated = $request->validated();
-        $spotIds = array_map('intval', $validated['spot_ids']);
-        $renumber = array_key_exists('renumber', $validated) ? (bool) $validated['renumber'] : true;
-
-        $this->spotService->reorder($visitorMap, $spotIds, $renumber);
+        $result = $this->renumberingService->renumberBySpatialPosition($visitorMap);
         $loaded = $this->repository->loadEditorAggregate($visitorMap);
 
         return response()->json([
             'success' => true,
+            'message' => $result->summaryMessage(),
+            'summary' => $result->toSummaryArray(),
+            'previous_numbers' => $result->previousNumbers,
+            'data' => VisitorMapEditorDataDTO::fromModel($loaded)->toArray(),
+        ]);
+    }
+
+    public function restoreNumbers(RestoreVisitorMapSpotNumbersRequest $request, VisitorMap $visitorMap): JsonResponse
+    {
+        $this->authorize('update', $visitorMap);
+
+        $validated = $request->validated();
+        $entries = array_map(
+            static fn (array $row): array => [
+                'id' => (int) $row['id'],
+                'pin_number' => (int) $row['pin_number'],
+                'display_order' => (int) $row['display_order'],
+            ],
+            $validated['spots']
+        );
+
+        $this->spotService->restoreNumbers($visitorMap, $entries);
+        $loaded = $this->repository->loadEditorAggregate($visitorMap);
+
+        return response()->json([
+            'success' => true,
+            'message' => '連番整理前の番号を復元しました',
             'data' => VisitorMapEditorDataDTO::fromModel($loaded)->toArray(),
         ]);
     }

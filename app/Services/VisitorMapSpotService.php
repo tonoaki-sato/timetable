@@ -103,10 +103,12 @@ class VisitorMapSpotService
     }
 
     /**
-     * @param  list<int>  $orderedSpotIds
+     * 一括番号スナップショットの復元（連番整理Undo用）
+     *
+     * @param  list<array{id: int, pin_number: int, display_order: int}>  $entries
      */
-    public function reorder(VisitorMap $visitorMap, array $orderedSpotIds, bool $renumber = true): void
+    public function restoreNumbers(VisitorMap $visitorMap, array $entries): void
     {
-        $this->repository->reorderAndRenumberSpots($visitorMap, $orderedSpotIds, $renumber);
+        $this->repository->applySpotNumbers($visitorMap, $entries);
     }
 }

@@ -101,6 +101,10 @@ class VisitorMapManagementTest extends TestCase
             ->assertSee('layer-guides', false)
             ->assertSee('btn-toggle-snap', false)
             ->assertSee('btn-auto-align', false)
+            ->assertSee('btn-renumber-spots', false)
+            ->assertSee('spots\/renumber', false)
+            ->assertSee('spots\/restore-numbers', false)
+            ->assertDontSee('spots\/reorder', false)
             ->assertSee('modal-sync-diff', false)
             ->assertSee('modal-base-map', false)
             ->assertSee('visitor-map-editor', false);

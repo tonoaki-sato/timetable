@@ -10,7 +10,8 @@
         'autoAlign' => route('visitor-maps.auto-align', $visitorMap),
         'restorePositions' => route('visitor-maps.restore-positions', $visitorMap),
         'spotsStore' => route('visitor-maps.spots.store', $visitorMap),
-        'spotsReorder' => route('visitor-maps.spots.reorder', $visitorMap),
+        'spotsRenumber' => route('visitor-maps.spots.renumber', $visitorMap),
+        'spotsRestoreNumbers' => route('visitor-maps.spots.restore-numbers', $visitorMap),
         'spotsSwap' => route('visitor-maps.spots.swap-positions', $visitorMap),
         'spotsBaseUrl' => url("/visitor-maps/{$visitorMap->id}/spots"),
         'facilitiesStore' => route('visitor-maps.facilities.store', $visitorMap),
@@ -87,6 +88,7 @@
                         ⇄ 2スポット位置入替
                     </button>
                     <button type="button" id="btn-renumber-spots"
+                        title="地図の配置順（北側→南側、A列→B列→駐車場の左→右）で1から再付番（非表示分は番号を詰めて末尾へ退避）"
                         class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 font-bold text-slate-700 cursor-pointer">
                         🔢 連番整理
                     </button>

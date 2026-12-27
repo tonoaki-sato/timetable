@@ -238,16 +238,23 @@ export function initEditorInspector(state, setStatus) {
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 const active = state.selectedSpotId === spot.id;
+                const isHidden = !spot.show_on_map && !spot.show_in_card_list;
                 btn.className = `w-full text-left px-2.5 py-1.5 rounded-lg border transition cursor-pointer flex items-center justify-between gap-2 ${
                     active ? 'border-indigo-500 bg-indigo-50/70' : 'border-slate-200 bg-white hover:bg-slate-50'
-                }`;
+                } ${isHidden ? 'opacity-60' : ''}`;
 
                 const left = document.createElement('div');
                 left.className = 'min-w-0 flex items-center gap-2';
 
                 const dot = document.createElement('span');
-                dot.className = 'w-5 h-5 rounded-full text-white font-extrabold text-[11px] inline-flex items-center justify-center shrink-0';
-                dot.style.backgroundColor = spot.is_cancelled ? '#94A3B8' : (spot.category_color || '#D9532F');
+                dot.className = 'w-5 h-5 rounded-full font-extrabold text-[11px] inline-flex items-center justify-center shrink-0';
+                if (isHidden) {
+                    dot.style.backgroundColor = '#CBD5E1';
+                    dot.style.color = '#475569';
+                } else {
+                    dot.style.backgroundColor = spot.is_cancelled ? '#94A3B8' : (spot.category_color || '#D9532F');
+                    dot.style.color = '#FFFFFF';
+                }
                 dot.textContent = String(spot.pin_number);
 
                 const info = document.createElement('div');
@@ -264,12 +271,22 @@ export function initEditorInspector(state, setStatus) {
                 left.appendChild(dot);
                 left.appendChild(info);
 
+                const rightBadges = document.createElement('div');
+                rightBadges.className = 'flex items-center gap-1 shrink-0';
+                if (isHidden) {
+                    const hiddenBadge = document.createElement('span');
+                    hiddenBadge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-bold';
+                    hiddenBadge.textContent = '非表示';
+                    rightBadges.appendChild(hiddenBadge);
+                }
+
                 const badge = document.createElement('span');
-                badge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-bold shrink-0';
+                badge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-bold';
                 badge.textContent = spot.map_section === 'south' ? '南側' : '北側';
+                rightBadges.appendChild(badge);
 
                 btn.appendChild(left);
-                btn.appendChild(badge);
+                btn.appendChild(rightBadges);
                 btn.addEventListener('click', () => {
                     if (state.activeSection !== spot.map_section) {
                         state.activeSection = spot.map_section;
