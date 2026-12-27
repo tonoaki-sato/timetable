@@ -374,4 +374,24 @@ class StaffManagementTest extends TestCase
         $this->post(route('staff.regenerate-token', $staff))->assertRedirect(route('login'));
         $this->actingAs($this->viewer)->post(route('staff.regenerate-token', $staff))->assertStatus(403);
     }
+
+    /**
+     * スタッフ登録・更新時にHTMLタグを含む氏名・フリガナが422で拒否されること
+     */
+    public function test_store_and_update_reject_html_tags_in_name_and_kana(): void
+    {
+        $this->actingAs($this->operator)->postJson(route('staff.store'), [
+            'name' => '<script>alert(1)</script>テスト',
+            'kana' => '<b>テスト</b>',
+        ])->assertStatus(422)->assertJsonValidationErrors(['name', 'kana']);
+
+        $staff = Staff::factory()->create(['name' => '正常 太郎', 'kana' => 'セイジョウ タロウ']);
+
+        $this->actingAs($this->operator)->putJson(route('staff.update', $staff), [
+            'name' => '<a href="https://evil.example">偽名</a>',
+            'kana' => '<img src=x>',
+        ])->assertStatus(422)->assertJsonValidationErrors(['name', 'kana']);
+
+        $this->assertSame('正常 太郎', $staff->fresh()->name);
+    }
 }

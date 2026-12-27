@@ -215,4 +215,20 @@ class StaffJoinTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('スタッフ・ボランティア登録');
     }
+
+    /**
+     * セルフ登録時にHTMLタグを含む氏名・フリガナが拒否されること
+     */
+    public function test_store_rejects_html_tags_in_name_and_kana(): void
+    {
+        $initialCount = Staff::count();
+
+        $response = $this->post(route('staff.join.store'), [
+            'name' => '<img src=x> 山田',
+            'kana' => '<a href="https://evil.example">ヤマダ</a>',
+        ]);
+
+        $response->assertSessionHasErrors(['name', 'kana']);
+        $this->assertSame($initialCount, Staff::count());
+    }
 }

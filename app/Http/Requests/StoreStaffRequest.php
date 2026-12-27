@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\StaffAttribute;
 use App\Models\Staff;
+use App\Rules\NoHtmlTags;
 use App\Support\StaffNameNormalizer;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -45,8 +46,8 @@ class StoreStaffRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:255'],
-            'kana' => ['nullable', 'string', 'max:255'],
+            'name' => ['required', 'string', 'max:255', new NoHtmlTags],
+            'kana' => ['nullable', 'string', 'max:255', new NoHtmlTags],
             'affiliation' => ['nullable', 'string', 'max:100'],
             'staff_attribute' => ['nullable', 'string', Rule::in(StaffAttribute::values())],
             'is_active' => ['nullable', 'boolean'],

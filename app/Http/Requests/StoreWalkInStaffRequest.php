@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\EditionSection;
+use App\Rules\NoHtmlTags;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -45,8 +46,8 @@ class StoreWalkInStaffRequest extends FormRequest
                 'integer',
                 Rule::exists('edition_sections', 'id')->where('festival_edition_id', $editionId),
             ],
-            'name' => ['required', 'string', 'max:100'],
-            'kana' => ['required', 'string', 'max:100'],
+            'name' => ['required', 'string', 'max:100', new NoHtmlTags],
+            'kana' => ['required', 'string', 'max:100', new NoHtmlTags],
             'affiliation' => ['nullable', 'string', 'max:100'],
             'badge_distributed' => ['boolean'],
             'happi_distributed' => ['boolean'],

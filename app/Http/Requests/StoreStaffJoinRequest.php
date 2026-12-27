@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\NoHtmlTags;
 use App\Support\StaffNameNormalizer;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -41,8 +42,8 @@ class StoreStaffJoinRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:255'],
-            'kana' => ['required', 'string', 'max:255'],
+            'name' => ['required', 'string', 'max:255', new NoHtmlTags],
+            'kana' => ['required', 'string', 'max:255', new NoHtmlTags],
         ];
     }
 

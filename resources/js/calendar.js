@@ -82,11 +82,16 @@ function initCalendar(formModal) {
         if (detailLocation) detailLocation.textContent = event.location ? `📍 ${event.location}` : '';
 
         if (staffEl && quickAssignContainer) {
+            const span = document.createElement('span');
             if (event.has_unassigned_host) {
-                staffEl.innerHTML = '<span class="px-2 py-0.5 rounded text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">主催者・担当者 未定（後から設定可）</span>';
+                span.className = 'px-2 py-0.5 rounded text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200';
+                span.textContent = '主催者・担当者 未定（後から設定可）';
+                staffEl.replaceChildren(span);
                 quickAssignContainer.classList.remove('hidden');
             } else {
-                staffEl.innerHTML = `<span class="text-slate-900 font-bold">👤 ${event.staff_name || '未設定'}</span>`;
+                span.className = 'text-slate-900 font-bold';
+                span.textContent = `👤 ${event.staff_name || '未設定'}`;
+                staffEl.replaceChildren(span);
                 quickAssignContainer.classList.add('hidden');
             }
         }
