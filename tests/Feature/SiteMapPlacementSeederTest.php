@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Enums\SiteMapShape;
 use App\Enums\SiteMapType;
 use App\Enums\VisitorMap\VisitorMapPaperSize;
+use App\Enums\VisitorMap\VisitorMapSection;
+use App\Enums\VisitorMap\VisitorSpotToiletType;
 use App\Models\FestivalEdition;
 use App\Models\SiteBaseMap;
 use App\Models\SiteMap;
@@ -97,11 +99,16 @@ class SiteMapPlacementSeederTest extends TestCase
 
         $this->assertSame(114, $placements2026All->count());
         $this->assertSame(104, $placements2026->count());
-        $this->assertSame(26, $placements2027->count());
-        $this->assertSame(158, SiteMapPlacement::count());
+        $this->assertSame(0, $placements2027->count());
+        $this->assertSame(132, SiteMapPlacement::count());
+        $this->assertSame($baseMap2027->id, $siteMap2027->site_base_map_id);
 
         // キッズ村白地図マスターおよび開催年次ごとのキッズ村統合図面を検証
         $this->assertSame(3, SiteBaseMap::count());
+        $this->assertSame(
+            ['260813', '261216', '261227'],
+            SiteBaseMap::orderBy('id')->pluck('cad_version')->all()
+        );
         $this->assertFalse($baseMap2026->is_default);
         $this->assertTrue($baseMap2026->is_active);
         $this->assertTrue($baseMap2027->is_default);
@@ -126,53 +133,40 @@ class SiteMapPlacementSeederTest extends TestCase
             $this->assertSame($isEdition34 ? 18 : 0, $kidsSiteMap->placements()->count());
         }
 
-        // 主データとの結合および Presenter 動的導出の検証（A51 は2026年ござ市ブース、HQ-01/GARBAGE-01/W-01〜W-05 は2027年共通設備）
+        // 主データとの結合および Presenter 動的導出の検証（第34回 2026年）
         $pA51 = $placements2026->get('A51');
         $this->assertNotNull($pA51);
         $this->assertSame(SiteMapShape::BoothWithTent, $pA51->presenter()->effectiveShape());
         $this->assertSame('A51', $pA51->presenter()->displayText());
 
-        $pHq01_2026 = $placements2026->get('HQ-01');
-        $this->assertNotNull($pHq01_2026);
-        $this->assertSame('blue', $pHq01_2026->color_override);
+        $pHq01 = $placements2026->get('HQ-01');
+        $this->assertNotNull($pHq01);
+        $this->assertSame(SiteMapShape::Tent1x15Vert, $pHq01->presenter()->effectiveShape());
+        $this->assertSame('blue', $pHq01->color_override);
+        $this->assertSame('本陣', $pHq01->presenter()->displayText());
 
-        $pKc01_2026 = $placements2026->get('KC-01');
-        $this->assertNotNull($pKc01_2026);
-        $this->assertSame('orange', $pKc01_2026->color_override);
-
-        $pSp04_2027 = $placements2027->get('SP-04');
-        $this->assertNotNull($pSp04_2027);
-        $this->assertEqualsWithDelta(-57.48, (float) $pSp04_2027->pos_x, 0.01);
-        $this->assertEqualsWithDelta(973.88, (float) $pSp04_2027->pos_y, 0.01);
+        $pKc01 = $placements2026->get('KC-01');
+        $this->assertNotNull($pKc01);
+        $this->assertSame('orange', $pKc01->color_override);
 
         $stagePlacement = $placements2026All->first(
             static fn (SiteMapPlacement $p): bool => $p->boothFacilityMaster?->name === 'ステージ'
         );
         $this->assertNotNull($stagePlacement);
 
-        $pHq01 = $placements2027->get('HQ-01');
-        $this->assertNotNull($pHq01);
-        $this->assertSame(SiteMapShape::Tent1x15Vert, $pHq01->presenter()->effectiveShape());
-        $this->assertSame('cyan', $pHq01->presenter()->colorTheme());
-        $this->assertSame('本陣', $pHq01->presenter()->displayText());
-
-        $pGarbage = $placements2027->get('GARBAGE-01');
+        $pGarbage = $placements2026->get('GARBAGE-01');
         $this->assertNotNull($pGarbage);
         $this->assertSame(SiteMapShape::FreeArea, $pGarbage->presenter()->effectiveShape());
-        $this->assertSame('black', $pGarbage->presenter()->colorTheme());
+        $this->assertSame('blue', $pGarbage->color_override);
         $this->assertSame('ごみ集積場', $pGarbage->presenter()->displayText());
 
-        $pTax06_2027 = $placements2027->get('TAX-06');
-        $this->assertNotNull($pTax06_2027);
-        $this->assertSame("人・まち・文化振興会\nゲーム・クイズ", $pTax06_2027->presenter()->displayText());
-
-        $pTax06_2026 = $placements2026->get('TAX-06');
-        $this->assertNotNull($pTax06_2026);
-        $this->assertSame('保土ヶ谷宿 歴史展示②', $pTax06_2026->presenter()->displayText());
+        $pTax06 = $placements2026->get('TAX-06');
+        $this->assertNotNull($pTax06);
+        $this->assertSame('保土ヶ谷宿 歴史展示②', $pTax06->presenter()->displayText());
 
         // 給水設備ピクトグラム（W-01〜W-05）の検証
         foreach (['W-01', 'W-02', 'W-03', 'W-04', 'W-05'] as $waterCode) {
-            $waterPlacement = $placements2027->get($waterCode);
+            $waterPlacement = $placements2026->get($waterCode);
             $this->assertNotNull($waterPlacement, "Missing water placement {$waterCode}");
             $this->assertSame(SiteMapShape::WaterSupply, $waterPlacement->presenter()->effectiveShape());
             $this->assertSame('blue', $waterPlacement->presenter()->colorTheme());
@@ -203,7 +197,7 @@ class SiteMapPlacementSeederTest extends TestCase
         ]);
         $firstCount = SiteMapPlacement::count();
         $firstSiteMapCount = SiteMap::count();
-        $this->assertSame(158, $firstCount);
+        $this->assertSame(132, $firstCount);
 
         $this->seed(SiteBaseMapSeeder::class);
         $this->seed(SiteMapPlacementSeeder::class);
@@ -219,7 +213,7 @@ class SiteMapPlacementSeederTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertSame(158, SiteMapPlacement::count());
+        $this->assertSame(132, SiteMapPlacement::count());
         $this->assertSame(0, SiteMapPlacement::whereNull('booth_facility_master_id')->count());
         $this->assertSame(3, SiteBaseMap::count());
         $this->assertSame(4, SiteMap::whereHas('siteBaseMap', static fn ($q) => $q->where('cad_version', '261216'))->count());
@@ -241,7 +235,7 @@ class SiteMapPlacementSeederTest extends TestCase
         $this->assertSame($baseMap2027->id, $logistics2027->site_base_map_id);
 
         $this->assertSame(132, SiteMapPlacement::whereHas('boothFacilityMaster', static fn ($q) => $q->where('festival_edition_id', $timetable2026->festival_edition_id))->count());
-        $this->assertSame(26, SiteMapPlacement::whereHas('boothFacilityMaster', static fn ($q) => $q->where('festival_edition_id', $timetable2027->festival_edition_id))->count());
+        $this->assertSame(0, SiteMapPlacement::whereHas('boothFacilityMaster', static fn ($q) => $q->where('festival_edition_id', $timetable2027->festival_edition_id))->count());
 
         $visitorMap = VisitorMap::firstOrFail();
         $this->assertSame(VisitorMapPaperSize::A4, $visitorMap->paper_size);
@@ -254,5 +248,40 @@ class SiteMapPlacementSeederTest extends TestCase
         $this->assertSame('牽引車カフェ', $kc04Spot->name);
         $this->assertNull($kc04Spot->booth_facility_master_id);
         $this->assertDatabaseMissing('visitor_map_spots', ['name' => '新規スポット']);
+
+        $ss03Spot = VisitorMapSpot::where('booth_code', 'SS-03')->firstOrFail();
+        $this->assertSame('S&Sブース', $ss03Spot->name);
+        $this->assertSame(34, $ss03Spot->pin_number);
+        $this->assertSame(VisitorMapSection::North, $ss03Spot->map_section);
+        $this->assertSame(VisitorSpotToiletType::Free, $ss03Spot->toilet_type);
+        $this->assertTrue((bool) $ss03Spot->has_nursing_room);
+
+        $paSpot = VisitorMapSpot::where('booth_code', 'SP-03')->firstOrFail();
+        $this->assertSame('PAブース', $paSpot->name);
+        $this->assertSame(78, $paSpot->pin_number);
+        $this->assertFalse((bool) $paSpot->show_on_map);
+        $this->assertFalse((bool) $paSpot->show_in_card_list);
+
+        foreach (['A19-20', 'A03', 'B05'] as $paidToiletCode) {
+            $paidSpot = VisitorMapSpot::where('booth_code', $paidToiletCode)->firstOrFail();
+            $this->assertSame(VisitorSpotToiletType::Paid, $paidSpot->toilet_type, "{$paidToiletCode} should have toilet_type=paid");
+        }
+
+        $edenSpot = VisitorMapSpot::where('booth_code', 'SS-02')->firstOrFail();
+        $this->assertSame('横浜エデンの園', $edenSpot->name);
+        $this->assertSame(VisitorMapSection::South, $edenSpot->map_section);
+        $this->assertSame(77, $edenSpot->pin_number);
+
+        $paidToiletFacility = VisitorMapFacility::where('map_section', 'south')->where('facility_kind', 'toilet_paid')->firstOrFail();
+        $this->assertEqualsWithDelta(886.67, (float) $paidToiletFacility->pos_x, 0.01);
+        $this->assertEqualsWithDelta(60.67, (float) $paidToiletFacility->pos_y, 0.01);
+
+        $southNursingFacility = VisitorMapFacility::where('map_section', 'south')->where('facility_kind', 'nursing')->firstOrFail();
+        $this->assertEqualsWithDelta(927.76, (float) $southNursingFacility->pos_x, 0.01);
+        $this->assertEqualsWithDelta(60.67, (float) $southNursingFacility->pos_y, 0.01);
+
+        $hqFacility = VisitorMapFacility::where('map_section', 'north')->where('facility_kind', 'headquarters')->firstOrFail();
+        $this->assertEqualsWithDelta(476.29, (float) $hqFacility->pos_x, 0.01);
+        $this->assertEqualsWithDelta(188.0, (float) $hqFacility->pos_y, 0.01);
     }
 }
