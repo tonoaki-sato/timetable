@@ -50,6 +50,16 @@ enum VisitorFacilityKind: string
         };
     }
 
+    public function cardIconText(): string
+    {
+        return match ($this) {
+            self::Toilet => 'WC',
+            self::ToiletPaid => 'WC',
+            self::Nursing => '授乳',
+            default => $this->shortBadge(),
+        };
+    }
+
     public function defaultColor(): string
     {
         return match ($this) {

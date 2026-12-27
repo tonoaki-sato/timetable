@@ -92,6 +92,12 @@ class VisitorMapLegendRenderer
         $headerCardBg = $this->svgParser->hexToRgb('#FDF6E8');
         $mascotBg = $this->svgParser->hexToRgb('#FFF8EB');
         $mascotBorder = $this->svgParser->hexToRgb('#E5CFA0');
+        $amenityLegend = is_array($pageData['amenity_legend'] ?? null)
+            ? array_values(array_filter(
+                $pageData['amenity_legend'],
+                static fn ($item): bool => is_array($item) && trim((string) ($item['icon_text'] ?? '')) !== '',
+            ))
+            : [];
 
         if ($isWideHeader) {
             $mascotSize = min($ph - 8.0, 36.0);
@@ -107,7 +113,59 @@ class VisitorMapLegendRenderer
             ], $fallbackFont, $fallbackBoldFont);
 
             $textX = $mascotX + $mascotSize + 10.0;
-            $textMaxW = max(80.0, ($px + $pw - 8.0) - $textX);
+            $legendReserveW = 0.0;
+
+            if ($amenityLegend !== []) {
+                $facBg = $this->svgParser->hexToRgb('#F9F2E2');
+                $facBorder = $this->svgParser->hexToRgb('#DEC99B');
+                $facTextColor = $this->svgParser->hexToRgb('#4A3525');
+                $legIconH = 9.0;
+                $legIconW = round($legIconH * 1.65, 2);
+                $legFontSize = 7.0;
+                $legPadX = 7.0;
+                $legItemGap = 8.0;
+                $legIconLabelGap = 2.6;
+                $legBoxH = min($ph - 10.0, 22.0);
+                $measuredItems = [];
+                $totalContentW = 0.0;
+
+                foreach ($amenityLegend as $idx => $item) {
+                    $label = (string) ($item['label'] ?? '');
+                    $labelW = $this->textRenderer->measureMixedTextWidth($canvas, $label, $font, $legFontSize, $fallbackFont, false, $fallbackBoldFont);
+                    $itemW = $legIconW + $legIconLabelGap + $labelW;
+                    $measuredItems[] = [
+                        'icon_text' => trim((string) $item['icon_text']),
+                        'label' => $label,
+                        'color_hex' => (string) ($item['color_hex'] ?? '#0F766E'),
+                        'width' => $itemW,
+                    ];
+                    $totalContentW += $itemW + ($idx > 0 ? $legItemGap : 0.0);
+                }
+
+                $legBoxW = $totalContentW + $legPadX * 2.0;
+                $legBoxX = $px + $pw - 6.0 - $legBoxW;
+                $legBoxY = $py + ($ph - $legBoxH) / 2.0;
+                $legendReserveW = $legBoxW + 12.0;
+
+                $this->shapeHelper->drawRoundedRect($canvas, $legBoxX, $legBoxY, $legBoxW, $legBoxH, 4.0, $facBg, $facBorder, 0.7);
+                $this->drawAmenityLegendRow(
+                    canvas: $canvas,
+                    font: $font,
+                    items: $measuredItems,
+                    startX: $legBoxX + $legPadX,
+                    centerY: $legBoxY + $legBoxH / 2.0,
+                    iconW: $legIconW,
+                    iconH: $legIconH,
+                    fontSize: $legFontSize,
+                    iconLabelGap: $legIconLabelGap,
+                    itemGap: $legItemGap,
+                    labelColor: $facTextColor,
+                    fallbackFont: $fallbackFont,
+                    fallbackBoldFont: $fallbackBoldFont,
+                );
+            }
+
+            $textMaxW = max(80.0, ($px + $pw - 8.0) - $textX - $legendReserveW);
             $titleText = $this->textRenderer->truncateMixedText($canvas, (string) $pageData['side_title'], $font, 12.2, $textMaxW, $fallbackFont, '…', true, $fallbackBoldFont);
             $subText = $this->textRenderer->truncateMixedText($canvas, (string) ($pageData['side_subtitle'] ?? ''), $font, 8.0, $textMaxW, $fallbackFont, '…', false, $fallbackBoldFont);
 
@@ -157,7 +215,7 @@ class VisitorMapLegendRenderer
                 $this->textRenderer->drawMixedTextTopAligned($canvas, $textX, $curTextY + 2.5, $subtitleText, $font, $subSize, $accentOrange, $fallbackFont, true, $fallbackBoldFont);
             }
 
-            // 下部施設サマリーボックス（幅計測ベースの自動折り返し・下端固定）
+            // 下部施設サマリーボックス（設備凡例上段＋区切り線＋幅計測ベース自動折り返し施設案内・下端固定）
             $facItems = $visitorMap->facilities
                 ->filter(fn ($f): bool => $f->map_section === $section && $f->show_in_legend)
                 ->map(fn ($f): string => ($f->facility_kind ?? VisitorFacilityKind::Toilet)->shortBadge().': '.(string) $f->label)
@@ -169,19 +227,85 @@ class VisitorMapLegendRenderer
             $facLineH = round($facSize * 1.32, 2);
             $facPadX = round(5.5 * $uiScale, 2);
             $facPadY = round(4.5 * $uiScale, 2);
-            $facLines = $this->textRenderer->wrapMixedText($canvas, $facSummary, $font, $facSize, max(40.0, $innerW - $facPadX * 2.0), 3, $fallbackFont, false, $fallbackBoldFont);
-            $facBoxH = max(16.0, count($facLines) * $facLineH + $facPadY * 2.0);
+            $facContentW = max(40.0, $innerW - $facPadX * 2.0);
+            $facLines = $this->textRenderer->wrapMixedText($canvas, $facSummary, $font, $facSize, $facContentW, 3, $fallbackFont, false, $fallbackBoldFont);
+
+            $legRowH = 0.0;
+            $legDividerGap = 0.0;
+            $legIconH = round(7.2 * $uiScale, 2);
+            $legIconW = round($legIconH * 1.65, 2);
+            $legFontSize = round(6.2 * $uiScale, 2);
+            $legIconLabelGap = round(2.0 * $uiScale, 2);
+            $legItemGap = round(5.5 * $uiScale, 2);
+            $measuredLegendItems = [];
+
+            if ($amenityLegend !== []) {
+                $totalLegW = 0.0;
+                foreach ($amenityLegend as $idx => $item) {
+                    $label = (string) ($item['label'] ?? '');
+                    $labelW = $this->textRenderer->measureMixedTextWidth($canvas, $label, $font, $legFontSize, $fallbackFont, false, $fallbackBoldFont);
+                    $itemW = $legIconW + $legIconLabelGap + $labelW;
+                    $measuredLegendItems[] = [
+                        'icon_text' => trim((string) $item['icon_text']),
+                        'label' => $label,
+                        'color_hex' => (string) ($item['color_hex'] ?? '#0F766E'),
+                        'width' => $itemW,
+                    ];
+                    $totalLegW += $itemW + ($idx > 0 ? $legItemGap : 0.0);
+                }
+
+                if ($totalLegW > $facContentW && $totalLegW > 0.0) {
+                    $legScale = max(0.72, $facContentW / $totalLegW);
+                    $legIconH = round($legIconH * $legScale, 2);
+                    $legIconW = round($legIconH * 1.65, 2);
+                    $legFontSize = max(4.6, round($legFontSize * $legScale, 2));
+                    $legIconLabelGap = max(1.4, round($legIconLabelGap * $legScale, 2));
+                    $legItemGap = max(2.6, round($legItemGap * $legScale, 2));
+                    foreach ($measuredLegendItems as $i => $mItem) {
+                        $lw = $this->textRenderer->measureMixedTextWidth($canvas, $mItem['label'], $font, $legFontSize, $fallbackFont, false, $fallbackBoldFont);
+                        $measuredLegendItems[$i]['width'] = $legIconW + $legIconLabelGap + $lw;
+                    }
+                }
+
+                $legRowH = max($legIconH + 1.5, $legFontSize + 2.5);
+                $legDividerGap = round(6.5 * $uiScale, 2);
+            }
+
+            $facBoxH = max(16.0, ($legRowH + $legDividerGap) + count($facLines) * $facLineH + $facPadY * 2.0);
             $facBoxY = $py + $ph - $pad - $facBoxH;
 
             $facBg = $this->svgParser->hexToRgb('#F9F2E2');
             $facBorder = $this->svgParser->hexToRgb('#DEC99B');
             $facTextColor = $this->svgParser->hexToRgb('#4A3525');
             $this->shapeHelper->drawRoundedRect($canvas, $px + $pad, $facBoxY, $innerW, $facBoxH, 4.5, $facBg, $facBorder, 0.7);
+
+            $facTextStartY = $facBoxY + $facPadY;
+            if ($measuredLegendItems !== []) {
+                $this->drawAmenityLegendRow(
+                    canvas: $canvas,
+                    font: $font,
+                    items: $measuredLegendItems,
+                    startX: $px + $pad + $facPadX,
+                    centerY: $facTextStartY + $legRowH / 2.0,
+                    iconW: $legIconW,
+                    iconH: $legIconH,
+                    fontSize: $legFontSize,
+                    iconLabelGap: $legIconLabelGap,
+                    itemGap: $legItemGap,
+                    labelColor: $facTextColor,
+                    fallbackFont: $fallbackFont,
+                    fallbackBoldFont: $fallbackBoldFont,
+                );
+                $divY = $facTextStartY + $legRowH + ($legDividerGap / 2.0);
+                $canvas->line($px + $pad + $facPadX, $divY, $px + $pad + $innerW - $facPadX, $divY, $facBorder, 0.5);
+                $facTextStartY += $legRowH + $legDividerGap;
+            }
+
             foreach ($facLines as $lineIdx => $facLine) {
                 $this->textRenderer->drawMixedTextTopAligned(
                     $canvas,
                     $px + $pad + $facPadX,
-                    $facBoxY + $facPadY + $lineIdx * $facLineH,
+                    $facTextStartY + $lineIdx * $facLineH,
                     $facLine,
                     $font,
                     $facSize,
@@ -291,6 +415,76 @@ class VisitorMapLegendRenderer
         if ($rightInfo !== '') {
             $rightX = max($fx + 2.0, $fx + $fw - $rightW - 2.0);
             $this->textRenderer->drawMixedTextTopAligned($canvas, $rightX, $fy + 5.0, $rightInfo, $font, $footerSize, $footerColor, $fallbackFont);
+        }
+    }
+
+    /**
+     * 設備アイコン（カプセル型 WC / 授乳）＋ラベルを1行横並びで描画
+     *
+     * @param  list<array{icon_text: string, label: string, color_hex: string, width: float}>  $items
+     * @param  array{float, float, float}  $labelColor
+     */
+    protected function drawAmenityLegendRow(
+        CPDF $canvas,
+        string $font,
+        array $items,
+        float $startX,
+        float $centerY,
+        float $iconW,
+        float $iconH,
+        float $fontSize,
+        float $iconLabelGap,
+        float $itemGap,
+        array $labelColor,
+        ?string $fallbackFont = null,
+        ?string $fallbackBoldFont = null,
+    ): void {
+        $curX = $startX;
+        $iconY = $centerY - $iconH / 2.0;
+        $rx = $iconH / 2.0;
+
+        foreach ($items as $item) {
+            $iconText = $item['icon_text'];
+            $badgeRgb = $this->svgParser->hexToRgb($item['color_hex']);
+
+            $this->shapeHelper->drawRoundedRect($canvas, $curX, $iconY, $iconW, $iconH, $rx, $badgeRgb, null, 0.0);
+
+            $isAsciiOnly = preg_match('/^[\x20-\x7E]+$/', $iconText) === 1;
+            $iconFontSize = $isAsciiOnly ? ($iconH * 0.56) : ($iconH * 0.50);
+            $measuredW = $this->textRenderer->measureMixedTextWidth($canvas, $iconText, $font, $iconFontSize, $fallbackFont, true, $fallbackBoldFont);
+            $maxIconTextW = max(3.5, $iconW - 2.4);
+            if ($measuredW > $maxIconTextW && $measuredW > 0.0) {
+                $iconFontSize = max(3.2, $iconFontSize * ($maxIconTextW / $measuredW));
+            }
+
+            $this->textRenderer->drawMixedTextCentered(
+                $canvas,
+                $curX + $iconW / 2.0,
+                $centerY,
+                $iconText,
+                $font,
+                $iconFontSize,
+                [1.0, 1.0, 1.0],
+                $fallbackFont,
+                true,
+                $fallbackBoldFont,
+            );
+
+            $labelX = $curX + $iconW + $iconLabelGap;
+            $this->textRenderer->drawMixedTextAtBaseline(
+                $canvas,
+                $labelX,
+                $centerY + $fontSize * 0.35,
+                $item['label'],
+                $font,
+                $fontSize,
+                $labelColor,
+                $fallbackFont,
+                false,
+                $fallbackBoldFont,
+            );
+
+            $curX += $item['width'] + $itemGap;
         }
     }
 }

@@ -23,6 +23,14 @@ enum VisitorSpotToiletType: string
         };
     }
 
+    public function cardIconText(): string
+    {
+        return match ($this) {
+            self::Free => 'WC',
+            self::Paid => 'WC',
+        };
+    }
+
     /**
      * @return list<string>
      */

@@ -122,6 +122,7 @@ class VisitorMapEditorApiTest extends TestCase
 
         $createdSpot = collect($createRes->json('data.spots'))->firstWhere('id', $spotId);
         $this->assertSame(['無料トイレ', '授乳室'], array_column($createdSpot['amenity_badges'], 'label'));
+        $this->assertSame(['WC', '授乳'], array_column($createdSpot['amenity_badges'], 'icon_text'));
 
         // 無料トイレ → 100円トイレへ排他切替
         $paidRes = $this->actingAs($this->operator)->putJson(route('visitor-maps.spots.update', [$map, $spotId]), [
@@ -135,6 +136,7 @@ class VisitorMapEditorApiTest extends TestCase
         ]);
         $paidSpot = collect($paidRes->json('data.spots'))->firstWhere('id', $spotId);
         $this->assertSame(['100円トイレ', '授乳室'], array_column($paidSpot['amenity_badges'], 'label'));
+        $this->assertSame(['WC', '授乳'], array_column($paidSpot['amenity_badges'], 'icon_text'));
 
         // トイレ・授乳室の解除
         $clearRes = $this->actingAs($this->operator)->putJson(route('visitor-maps.spots.update', [$map, $spotId]), [

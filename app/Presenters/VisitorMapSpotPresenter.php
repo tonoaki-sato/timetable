@@ -36,9 +36,9 @@ class VisitorMapSpotPresenter
     }
 
     /**
-     * カード1行目右端に表示する設備バッジ一覧（当日休止時は非表示）
+     * カード右余白レーンに縦並び表示する設備アイコン一覧（当日休止時は非表示）
      *
-     * @return list<array{key: string, label: string, color_hex: string}>
+     * @return list<array{key: string, icon_text: string, label: string, color_hex: string}>
      */
     public function cardAmenityBadges(): array
     {
@@ -50,6 +50,7 @@ class VisitorMapSpotPresenter
         if ($this->spot->toilet_type instanceof VisitorSpotToiletType) {
             $badges[] = [
                 'key' => $this->spot->toilet_type === VisitorSpotToiletType::Free ? 'free_toilet' : 'paid_toilet',
+                'icon_text' => $this->spot->toilet_type->cardIconText(),
                 'label' => $this->spot->toilet_type->label(),
                 'color_hex' => $this->spot->toilet_type->colorHex(),
             ];
@@ -58,6 +59,7 @@ class VisitorMapSpotPresenter
         if ($this->spot->has_nursing_room) {
             $badges[] = [
                 'key' => 'nursing_room',
+                'icon_text' => VisitorFacilityKind::Nursing->cardIconText(),
                 'label' => VisitorFacilityKind::Nursing->label(),
                 'color_hex' => VisitorFacilityKind::Nursing->defaultColor(),
             ];

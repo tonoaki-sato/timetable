@@ -145,9 +145,18 @@ class VisitorMapPrintLayoutCalculatorTest extends TestCase
         $cards = $dto->pages[0]['cards'];
 
         $this->assertSame(['無料トイレ', '授乳室'], array_column($cards[0]['amenity_badges'], 'label'));
+        $this->assertSame(['WC', '授乳'], array_column($cards[0]['amenity_badges'], 'icon_text'));
         $this->assertSame(['#0F766E', '#BE185D'], array_column($cards[0]['amenity_badges'], 'color_hex'));
         $this->assertSame(['100円トイレ'], array_column($cards[1]['amenity_badges'], 'label'));
+        $this->assertSame(['WC'], array_column($cards[1]['amenity_badges'], 'icon_text'));
         $this->assertSame(['#B45309'], array_column($cards[1]['amenity_badges'], 'color_hex'));
         $this->assertSame([], $cards[2]['amenity_badges']);
+
+        $legend = $dto->pages[0]['amenity_legend'];
+        $this->assertSame(['free_toilet', 'paid_toilet', 'nursing_room'], array_column($legend, 'key'));
+        $this->assertSame(['WC', 'WC', '授乳'], array_column($legend, 'icon_text'));
+        $this->assertSame(['無料トイレ', '100円トイレ', '授乳室'], array_column($legend, 'label'));
+        $this->assertSame(['#0F766E', '#B45309', '#BE185D'], array_column($legend, 'color_hex'));
+        $this->assertSame([], $dto->pages[1]['amenity_legend']);
     }
 }

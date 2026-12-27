@@ -69,7 +69,9 @@ function computeActualCardPreviewMetrics(mapMeta, spots, section) {
     const cardWPt = (contentW - gap * Math.max(0, cols - 1)) / cols;
     const titlePt = Math.max(6.6, Math.min(8.6, cardHPt * 0.24));
     const descPt = Math.max(5.8, Math.min(7.2, cardHPt * 0.19));
-    const badgePt = Math.max(4.6, Math.min(6.0, cardHPt * 0.175));
+    const iconHPt = Math.max(6.8, Math.min(10.6, Math.min(titlePt * 1.25, (cardHPt - 5.6) / 2.0)));
+    const iconWPt = Math.round(iconHPt * 1.65 * 100) / 100;
+    const iconGapPt = Math.max(1.6, Math.min(2.4, cardHPt * 0.065));
 
     const widthMm = Math.round(cardWPt * PT_TO_MM);
     const heightMm = Math.round(cardHPt * PT_TO_MM);
@@ -79,7 +81,11 @@ function computeActualCardPreviewMetrics(mapMeta, spots, section) {
         heightPx: Math.round(cardHPt * PT_TO_PX),
         titlePx: Number((titlePt * PT_TO_PX).toFixed(1)),
         descPx: Number((descPt * PT_TO_PX).toFixed(1)),
-        badgePx: Number((badgePt * PT_TO_PX).toFixed(1)),
+        iconHPx: Number((iconHPt * PT_TO_PX).toFixed(1)),
+        iconWPx: Number((iconWPt * PT_TO_PX).toFixed(1)),
+        iconGapPx: Number((iconGapPt * PT_TO_PX).toFixed(1)),
+        iconFontAsciiPx: Number((iconHPt * 0.56 * PT_TO_PX).toFixed(1)),
+        iconFontJpPx: Number((iconHPt * 0.50 * PT_TO_PX).toFixed(1)),
         specLabel: `${paper.label} ${cols}列・実寸約 ${widthMm}×${heightMm}mm`,
     };
 }
@@ -173,11 +179,13 @@ export function initEditorInspector(state, setStatus) {
         cardPreviewDesc.textContent = desc;
         if (cardPreviewBadges) {
             cardPreviewBadges.replaceChildren();
+            cardPreviewBadges.style.width = `${metrics.iconWPx}px`;
+            cardPreviewBadges.style.gap = `${metrics.iconGapPx}px`;
             if (!cancelled) {
                 const amenityDefs = state.data.options?.spot_amenities || {
-                    free_toilet: { label: '無料トイレ', color_hex: '#0F766E' },
-                    paid_toilet: { label: '100円トイレ', color_hex: '#B45309' },
-                    nursing_room: { label: '授乳室', color_hex: '#BE185D' },
+                    free_toilet: { icon_text: 'WC', label: '無料トイレ', color_hex: '#0F766E' },
+                    paid_toilet: { icon_text: 'WC', label: '100円トイレ', color_hex: '#B45309' },
+                    nursing_room: { icon_text: '授乳', label: '授乳室', color_hex: '#BE185D' },
                 };
                 const selectedKeys = [];
                 if (inspHasFreeToilet?.checked) {
@@ -191,11 +199,20 @@ export function initEditorInspector(state, setStatus) {
                 selectedKeys.forEach((key) => {
                     const def = amenityDefs[key];
                     if (!def) return;
+                    const iconText = String(def.icon_text || '').trim();
+                    if (!iconText) return;
                     const badgeEl = document.createElement('span');
-                    badgeEl.className = 'inline-flex items-center rounded px-1.5 py-0.5 font-extrabold text-white leading-none whitespace-nowrap shrink-0';
+                    badgeEl.className = 'inline-flex items-center justify-center rounded-full font-extrabold text-white leading-none whitespace-nowrap shrink-0 box-border';
+                    badgeEl.style.width = `${metrics.iconWPx}px`;
+                    badgeEl.style.height = `${metrics.iconHPx}px`;
                     badgeEl.style.backgroundColor = def.color_hex;
-                    badgeEl.style.fontSize = `${metrics.badgePx}px`;
-                    badgeEl.textContent = def.label;
+                    badgeEl.style.boxShadow = '0 0 0 1px #FFFFFF';
+                    badgeEl.style.fontSize = /^[\x20-\x7E]+$/.test(iconText)
+                        ? `${metrics.iconFontAsciiPx}px`
+                        : `${metrics.iconFontJpPx}px`;
+                    badgeEl.title = def.label;
+                    badgeEl.setAttribute('aria-label', def.label);
+                    badgeEl.textContent = iconText;
                     cardPreviewBadges.appendChild(badgeEl);
                 });
             }

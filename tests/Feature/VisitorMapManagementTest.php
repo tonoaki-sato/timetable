@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Enums\VisitorMap\VisitorMapLayoutTemplate;
+use App\Enums\VisitorMap\VisitorMapPaperSize;
 use App\Models\FestivalEdition;
 use App\Models\User;
 use App\Models\VisitorMap;
@@ -103,12 +105,25 @@ class VisitorMapManagementTest extends TestCase
             ->assertSee('modal-base-map', false)
             ->assertSee('visitor-map-editor', false);
 
-        // 仕上がりプレビュー画面（ブラウザ印刷ボタン・window.print 不在を検証）
+        // 仕上がりプレビュー画面（ブラウザ印刷ボタン・window.print 不在＋絶対配置ステージDOMを検証）
         $previewRes = $this->actingAs($this->viewer)->get(route('visitor-maps.preview', $map));
         $previewRes->assertOk()
             ->assertSee('仕上がりプレビュー')
+            ->assertSee('id="preview-sheet-frame"', false)
+            ->assertSee('id="preview-sheet-outer-border"', false)
+            ->assertSee('id="preview-sheet-inner"', false)
+            ->assertSee('id="preview-left-panel"', false)
+            ->assertSee('id="preview-map-container"', false)
+            ->assertSee('id="preview-map-svg"', false)
+            ->assertSee('id="preview-cards-layer"', false)
+            ->assertSee('id="preview-footer"', false)
+            ->assertSee('id="preview-zoom-fit"', false)
+            ->assertSee('id="preview-sheet-meta"', false)
             ->assertSee('visitor-map-preview', false)
+            ->assertDontSee('id="preview-cards-grid"', false)
             ->assertDontSee('window.print');
+
+        $this->assertPreviewPayloadHasLandscapeLayout($previewRes->getContent());
 
         foreach ([$indexRes, $editorRes] as $formRes) {
             $formHtml = $formRes->getContent();
@@ -198,5 +213,114 @@ class VisitorMapManagementTest extends TestCase
             ->assertRedirect(route('visitor-maps.index', ['festival_edition_id' => $edition->id]));
 
         $this->assertDatabaseMissing('visitor_maps', ['id' => $cloned->id]);
+    }
+
+    public function test_preview_renders_all_layout_templates_with_landscape_coordinates_and_strict_csp(): void
+    {
+        $edition = FestivalEdition::factory()->create(['year' => 2026]);
+        $map = VisitorMap::factory()->create([
+            'festival_edition_id' => $edition->id,
+            'title' => 'レイアウト別プレビュー検証',
+            'created_by' => $this->operator->id,
+        ]);
+        $cat = VisitorMapCategory::factory()->create(['visitor_map_id' => $map->id, 'name' => '飲食']);
+        VisitorMapSpot::factory()->create([
+            'visitor_map_id' => $map->id,
+            'visitor_map_category_id' => $cat->id,
+            'pin_number' => 1,
+            'name' => '検証スポット',
+            'description' => 'プレビュー検証用',
+            'show_on_map' => true,
+            'show_in_card_list' => true,
+            'toilet_type' => 'free',
+            'has_nursing_room' => true,
+            'pin_x' => 200,
+            'pin_y' => 120,
+            'show_leader_line' => true,
+            'label_x' => 200,
+            'label_y' => 90,
+        ]);
+        VisitorMapSpot::factory()->create([
+            'visitor_map_id' => $map->id,
+            'visitor_map_category_id' => $cat->id,
+            'pin_number' => 2,
+            'name' => '有料トイレ協力店',
+            'description' => 'プレビュー凡例検証用',
+            'show_on_map' => true,
+            'show_in_card_list' => true,
+            'toilet_type' => 'paid',
+            'has_nursing_room' => false,
+            'pin_x' => 300,
+            'pin_y' => 120,
+        ]);
+        VisitorMapFacility::factory()->create([
+            'visitor_map_id' => $map->id,
+            'label' => '本部テント',
+            'show_in_legend' => true,
+        ]);
+
+        foreach ([
+            [VisitorMapLayoutTemplate::TwoSideSplit, VisitorMapPaperSize::A4],
+            [VisitorMapLayoutTemplate::Surround6Col, VisitorMapPaperSize::B4],
+            [VisitorMapLayoutTemplate::BottomGrid4Col, VisitorMapPaperSize::A3],
+        ] as [$template, $paperSize]) {
+            $map->update([
+                'layout_template' => $template,
+                'paper_size' => $paperSize,
+            ]);
+
+            $res = $this->actingAs($this->viewer)->get(route('visitor-maps.preview', $map));
+            $res->assertOk()
+                ->assertSee('id="preview-sheet-frame"', false)
+                ->assertSee('id="preview-left-panel"', false)
+                ->assertSee('id="preview-map-container"', false)
+                ->assertSee('id="preview-map-svg"', false)
+                ->assertSee('id="preview-cards-layer"', false)
+                ->assertSee('id="preview-footer"', false)
+                ->assertSee('id="preview-zoom-fit"', false)
+                ->assertSee('id="preview-sheet-meta"', false)
+                ->assertSee('visitor-map-preview', false);
+
+            $html = $res->getContent();
+            $payload = $this->assertPreviewPayloadHasLandscapeLayout($html);
+            $firstPage = $payload['layout']['pages'][0];
+            $this->assertSame(['free_toilet', 'paid_toilet', 'nursing_room'], array_column($firstPage['amenity_legend'], 'key'));
+            $this->assertSame(['WC', 'WC', '授乳'], array_column($firstPage['amenity_legend'], 'icon_text'));
+            $this->assertSame(['WC', '授乳'], array_column($firstPage['cards'][0]['amenity_badges'], 'icon_text'));
+            $this->assertDoesNotMatchRegularExpression('/\sstyle\s*=\s*["\']/i', $html);
+            $this->assertDoesNotMatchRegularExpression('/\son[a-z]+\s*=/i', $html);
+            $this->assertDoesNotMatchRegularExpression('/<script\b(?![^>]*\bsrc=)[^>]*>/i', $html);
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function assertPreviewPayloadHasLandscapeLayout(string $html): array
+    {
+        $this->assertSame(1, preg_match('/data-preview="([^"]+)"/', $html, $matches));
+        $payload = json_decode(html_entity_decode($matches[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'), true);
+        $this->assertIsArray($payload);
+
+        $layout = $payload['layout'] ?? [];
+        $this->assertGreaterThan((float) $layout['page_height_pt'], (float) $layout['page_width_pt']);
+        $this->assertNotEmpty($layout['pages'] ?? []);
+
+        $firstPage = $layout['pages'][0];
+        foreach (['left_panel_rect', 'map_rect', 'footer_rect'] as $rectKey) {
+            $this->assertArrayHasKey($rectKey, $firstPage);
+            $this->assertGreaterThan(0, (float) $firstPage[$rectKey]['width']);
+            $this->assertGreaterThan(0, (float) $firstPage[$rectKey]['height']);
+        }
+
+        $this->assertNotEmpty($firstPage['cards'] ?? []);
+        $firstCard = $firstPage['cards'][0];
+        foreach (['x', 'y', 'width', 'height'] as $coordKey) {
+            $this->assertArrayHasKey($coordKey, $firstCard);
+        }
+        $this->assertGreaterThan(0, (float) $firstCard['width']);
+        $this->assertGreaterThan(0, (float) $firstCard['height']);
+
+        return $payload;
     }
 }

@@ -106,6 +106,7 @@ class VisitorMapPrintLayoutCalculator
                     'height' => $footerH,
                 ],
                 'cards' => $cardRects,
+                'amenity_legend' => $this->buildAmenityLegend($cardRects),
             ];
         }
 
@@ -174,6 +175,7 @@ class VisitorMapPrintLayoutCalculator
                 'height' => $footerH,
             ],
             'cards' => $allCards,
+            'amenity_legend' => $this->buildAmenityLegend($allCards),
         ]];
     }
 
@@ -220,6 +222,7 @@ class VisitorMapPrintLayoutCalculator
                 'height' => $footerH,
             ],
             'cards' => $cards,
+            'amenity_legend' => $this->buildAmenityLegend($cards),
         ]];
     }
 
@@ -270,5 +273,50 @@ class VisitorMapPrintLayoutCalculator
         }
 
         return $cards;
+    }
+
+    /**
+     * ページ内の有効カードに使用されている設備アイコンから規定順・重複なしの凡例リストを生成
+     *
+     * @param  list<array<string, mixed>>  $cards
+     * @return list<array{key: string, icon_text: string, label: string, color_hex: string}>
+     */
+    protected function buildAmenityLegend(array $cards): array
+    {
+        $usedByKey = [];
+        foreach ($cards as $card) {
+            if ((bool) ($card['is_cancelled'] ?? false)) {
+                continue;
+            }
+            $badges = $card['amenity_badges'] ?? [];
+            if (! is_array($badges)) {
+                continue;
+            }
+            foreach ($badges as $badge) {
+                if (! is_array($badge)) {
+                    continue;
+                }
+                $key = (string) ($badge['key'] ?? '');
+                if ($key === '' || array_key_exists($key, $usedByKey)) {
+                    continue;
+                }
+                $usedByKey[$key] = [
+                    'key' => $key,
+                    'icon_text' => (string) ($badge['icon_text'] ?? ''),
+                    'label' => (string) ($badge['label'] ?? ''),
+                    'color_hex' => (string) ($badge['color_hex'] ?? '#0F766E'),
+                ];
+            }
+        }
+
+        $orderedKeys = ['free_toilet', 'paid_toilet', 'nursing_room'];
+        $legend = [];
+        foreach ($orderedKeys as $key) {
+            if (array_key_exists($key, $usedByKey)) {
+                $legend[] = $usedByKey[$key];
+            }
+        }
+
+        return $legend;
     }
 }

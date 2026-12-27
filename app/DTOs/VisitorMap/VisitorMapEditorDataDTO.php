@@ -146,14 +146,17 @@ readonly class VisitorMapEditorDataDTO
                 'statuses' => VisitorMapStatus::options(),
                 'spot_amenities' => [
                     'free_toilet' => [
+                        'icon_text' => VisitorSpotToiletType::Free->cardIconText(),
                         'label' => VisitorSpotToiletType::Free->label(),
                         'color_hex' => VisitorSpotToiletType::Free->colorHex(),
                     ],
                     'paid_toilet' => [
+                        'icon_text' => VisitorSpotToiletType::Paid->cardIconText(),
                         'label' => VisitorSpotToiletType::Paid->label(),
                         'color_hex' => VisitorSpotToiletType::Paid->colorHex(),
                     ],
                     'nursing_room' => [
+                        'icon_text' => VisitorFacilityKind::Nursing->cardIconText(),
                         'label' => VisitorFacilityKind::Nursing->label(),
                         'color_hex' => VisitorFacilityKind::Nursing->defaultColor(),
                     ],
