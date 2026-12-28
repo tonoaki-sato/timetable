@@ -65,7 +65,7 @@
   <rect x="152" y="12" width="152" height="26" rx="13" fill="#1E40AF" stroke="#FBBF24" stroke-width="0.9" />
   <text x="228" y="29" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">↑ 保土ケ谷駅西口方面</text>
 
-  <!-- 郵便局側の支道（NUCパーキング・郵便局の右側） -->
+  <!-- 郵便局側の支道（NJC帷子町パーキング・郵便局の右側） -->
   <rect x="354" y="164" width="26" height="154" fill="#E7E0D0" stroke="#9C8B74" stroke-width="1.1" />
   <text x="367" y="304" text-anchor="middle" font-size="11" font-weight="700" fill="#5C4B3B">支道</text>
 
@@ -115,9 +115,9 @@
   <rect x="868" y="178" width="82" height="26" rx="13" fill="#92400E" stroke="#FBBF24" stroke-width="1" />
   <text x="909" y="195" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">国道1号 →</text>
 
-  <!-- 下側：上段 NUCパーキング ／ 下段 〒 郵便局 -->
+  <!-- 下側：上段 NJC帷子町パーキング ／ 下段 〒 郵便局 -->
   <rect x="214" y="218" width="128" height="46" rx="8" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.4" stroke-dasharray="5 3" />
-  <text x="278" y="239" text-anchor="middle" font-size="12" font-weight="800" fill="#075985">NUCﾊﾟｰｷﾝｸﾞ</text>
+  <text x="278" y="239" text-anchor="middle" font-size="11.5" font-weight="800" fill="#075985">NJC帷子町ﾊﾟｰｷﾝｸﾞ</text>
   <text x="278" y="256" text-anchor="middle" font-size="11" font-weight="600" fill="#0369A1">(郵便局前)</text>
   <rect x="214" y="270" width="128" height="42" rx="6" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.2" />
   <text x="278" y="296" text-anchor="middle" font-size="12.5" font-weight="800" fill="#991B1B">〒 郵便局</text>

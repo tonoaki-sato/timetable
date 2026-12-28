@@ -50,8 +50,8 @@ class VisitorMapSpotRenumberingServiceTest extends TestCase
         $southNull = $create('南・座標なし', VisitorMapSection::South, null, null, 99);
         $southTaxBot = $create('南・税務署下段', VisitorMapSection::South, 450.0, 288.0, 90);
         $southTaxTop = $create('南・税務署上段', VisitorMapSection::South, 500.0, 252.0, 88);
-        $southNucBot = $create('南・NUC下段', VisitorMapSection::South, 240.0, 288.0, 85);
-        $southNucTop = $create('南・NUC上段', VisitorMapSection::South, 260.0, 252.0, 80);
+        $southNjcBot = $create('南・NJC下段', VisitorMapSection::South, 240.0, 288.0, 85);
+        $southNjcTop = $create('南・NJC上段', VisitorMapSection::South, 260.0, 252.0, 80);
         $southBRight = $create('南・B列右', VisitorMapSection::South, 620.0, 184.0, 75);
         $southBLeft = $create('南・B列左', VisitorMapSection::South, 220.0, 192.0, 70);
         $southARight = $create('南・A列右', VisitorMapSection::South, 500.0, 110.0, 65);
@@ -84,8 +84,8 @@ class VisitorMapSpotRenumberingServiceTest extends TestCase
             '南・A列右',
             '南・B列左',
             '南・B列右',
-            '南・NUC上段',
-            '南・NUC下段',
+            '南・NJC上段',
+            '南・NJC下段',
             '南・税務署上段',
             '南・税務署下段',
             '南・座標なし',
