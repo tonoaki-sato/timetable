@@ -583,7 +583,7 @@ class SiteBaseMapViewerTest extends TestCase
         $this->assertSame('geometricPrecision', $root->getAttribute('text-rendering'));
 
         $paths = $dom->getElementsByTagName('path');
-        $this->assertSame(1384, $paths->length);
+        $this->assertSame(1407, $paths->length);
         $hatchCount = 0;
         $foundBoundaries = [];
         $foundBracketMain = false;
@@ -591,12 +591,69 @@ class SiteBaseMapViewerTest extends TestCase
         $foundLionsBoundaries = [];
         $foundLionsBracketMain = false;
         $foundLionsBracketTick = false;
+        $foundOldKitagawaXbox = [];
+        $foundKitagawaPaths = [];
+        $foundOldNiceUrbanDiags = [];
+        $foundNiceUrbanPaths = [];
+        $foundOldParkHomesXbox = [];
+        $foundParkHomesPaths = [];
         $expectedLionsBoundaryDs = [
             'M 286.68 459.12 L 302.82 459.12',
             'M 286.68 488.16 L 309.72 488.16',
             'M 286.68 517.20 L 309.72 517.20',
             'M 286.68 546.24 L 309.72 546.24',
             'M 286.68 575.28 L 302.82 575.28',
+        ];
+        $oldKitagawaXboxDs = [
+            'M 302.82 833.52 L 309.72 833.52 L 302.82 795.48',
+            'M 309.72 795.48 L 302.82 833.52',
+            'M 302.82 795.48 L 309.72 795.48',
+        ];
+        $expectedKitagawaDs = [
+            'M 192.00 746.10 L 192.00 795.48 L 309.72 795.48',
+            'M 72.00 746.10 L 72.00 805.00 L 192.00 805.00 L 192.00 795.48',
+            'M 41.10 879.84 L 41.10 805.00 L 112.00 805.00 L 112.00 879.84',
+            'M 195.00 879.84 L 195.00 833.52 L 309.72 833.52',
+            'M 116.00 844.00 L 116.00 879.84',
+            'M 134.00 844.00 L 134.00 879.84',
+            'M 152.00 844.00 L 152.00 879.84',
+            'M 170.00 844.00 L 170.00 879.84',
+        ];
+        $oldNiceUrbanDiagDs = [
+            'M 309.72 1065.84 L 302.82 1005.36',
+            'M 309.72 1005.36 L 302.82 1065.84',
+        ];
+        $expectedNiceUrbanDs = [
+            'M 286.68 970.00 L 309.72 970.00',
+            'M 286.68 998.46 L 309.72 998.46',
+            'M 286.68 1005.36 L 302.82 1005.36',
+            'M 286.68 1043.34 L 309.72 1043.34',
+            'M 286.68 1065.84 L 302.82 1065.84',
+            'M 309.72 1043.34 L 302.82 1005.36',
+            'M 309.72 1005.36 L 302.82 1043.34',
+            'M 309.72 1065.84 L 302.82 1043.34',
+            'M 309.72 1043.34 L 302.82 1065.84',
+            'M 234.00 959.80 L 230.50 959.80 L 230.50 1063.70 L 234.00 1063.70',
+            'M 230.50 1011.75 L 227.50 1011.75',
+            'M 658.32 143.28 L 674.46 143.28',
+        ];
+        $oldParkHomesXboxDs = [
+            'M 367.80 989.28 L 374.70 989.28',
+            'M 374.70 953.22 L 367.80 989.28',
+            'M 374.70 989.28 L 367.80 953.22',
+        ];
+        $expectedParkHomesDs = [
+            'M 367.80 978.00 L 393.18 978.00',
+            'M 367.80 1014.00 L 393.18 1014.00',
+            'M 367.80 1030.00 L 393.18 1030.00',
+            'M 367.80 1048.00 L 393.18 1048.00',
+            'M 374.70 978.00 L 367.80 1014.00',
+            'M 374.70 1014.00 L 367.80 978.00',
+            'M 374.70 1014.00 L 367.80 1030.00',
+            'M 374.70 1030.00 L 367.80 1014.00',
+            'M 374.70 1030.00 L 374.70 1048.00',
+            'M 435.00 955.30 L 438.50 955.30 L 438.50 1045.90 L 435.00 1045.90',
+            'M 438.50 1000.60 L 441.50 1000.60',
         ];
         foreach ($paths as $pathEl) {
             $d = (string) $pathEl->getAttribute('d');
@@ -624,6 +681,24 @@ class SiteBaseMapViewerTest extends TestCase
             if ($d === 'M 236.50 484.70 L 233.50 484.70') {
                 $foundLionsBracketTick = true;
             }
+            if (in_array($d, $oldKitagawaXboxDs, true)) {
+                $foundOldKitagawaXbox[] = $d;
+            }
+            if (in_array($d, $expectedKitagawaDs, true)) {
+                $foundKitagawaPaths[] = $d;
+            }
+            if (in_array($d, $oldNiceUrbanDiagDs, true)) {
+                $foundOldNiceUrbanDiags[] = $d;
+            }
+            if (in_array($d, $expectedNiceUrbanDs, true)) {
+                $foundNiceUrbanPaths[] = $d;
+            }
+            if (in_array($d, $oldParkHomesXboxDs, true)) {
+                $foundOldParkHomesXbox[] = $d;
+            }
+            if (in_array($d, $expectedParkHomesDs, true)) {
+                $foundParkHomesPaths[] = $d;
+            }
         }
         $this->assertSame(0, $hatchCount, '261228版白地図SVG内に消し忘れの斜線ハッチングが残存してはならない');
         $this->assertEqualsCanonicalizing([
@@ -635,6 +710,12 @@ class SiteBaseMapViewerTest extends TestCase
         $this->assertEqualsCanonicalizing($expectedLionsBoundaryDs, $foundLionsBoundaries);
         $this->assertTrue($foundLionsBracketMain, 'ライオンズマンションの左側括弧パスが存在すること');
         $this->assertTrue($foundLionsBracketTick, 'ライオンズマンションの左側括弧ティックパスが存在すること');
+        $this->assertSame([], $foundOldKitagawaXbox, '北川製粉所の旧X枠3パスが削除されていること');
+        $this->assertEqualsCanonicalizing($expectedKitagawaDs, $foundKitagawaPaths);
+        $this->assertSame([], $foundOldNiceUrbanDiags, 'ナイスアーバンの旧大X枠斜線2本が削除されていること');
+        $this->assertEqualsCanonicalizing($expectedNiceUrbanDs, $foundNiceUrbanPaths);
+        $this->assertSame([], $foundOldParkHomesXbox, '保土ヶ谷パークホームズの旧X枠3パスが削除されていること');
+        $this->assertEqualsCanonicalizing($expectedParkHomesDs, $foundParkHomesPaths);
 
         // 凡例外に 1m x 1.8m ブース矩形が残存しないこと
         preg_match_all('/(M\s+[^Z]+?\s*Z)/', $svgContent, $matches);
@@ -663,7 +744,11 @@ class SiteBaseMapViewerTest extends TestCase
                 'y' => round((float) $textEl->getAttribute('y'), 2),
             ];
         }
-        $this->assertCount(81, $labelEntries);
+        $this->assertCount(90, $labelEntries);
+
+        $labels = array_column($labelEntries, 'text');
+        $this->assertNotContains('北川邸', $labels);
+        $this->assertNotContains('北川さんの家', $labels);
 
         $expectedLabels = [
             'まるお酒場' => [378.06, 385.40],
@@ -675,7 +760,38 @@ class SiteBaseMapViewerTest extends TestCase
             'POLA' => [279.00, 534.52],
             'ｸﾘｰﾆﾝｸﾞ杉田屋' => [245.28, 563.56],
             'ライオンズマンション' => [148.00, 487.48],
+            '北川製粉所' => [228.00, 773.60],
+            '長島駐車場（旧北川駐車場）内' => [82.00, 964.00],
+            'ロックサービス' => [242.00, 987.00],
+            '駐車場出入口' => [255.00, 1027.00],
+            'エントランス' => [255.00, 1057.00],
+            '駐車スペース' => [378.06, 968.20],
+            '駐車場出入り口' => [378.06, 998.60],
+            '駐輪場扉' => [378.06, 1024.60],
+            '変電設備' => [378.06, 1041.60],
         ];
+        $niceUrbanMatches = array_values(array_map(
+            static fn (array $entry): array => [$entry['x'], $entry['y']],
+            array_filter(
+                $labelEntries,
+                static fn (array $entry): bool => $entry['text'] === 'ナイスアーバン'
+            )
+        ));
+        $this->assertEqualsCanonicalizing([
+            [166.00, 1014.50],
+            [582.00, 165.00],
+        ], $niceUrbanMatches, 'ナイスアーバンラベルが左列・右列続きの2件存在すること');
+        $parkHomesMatches = array_values(array_map(
+            static fn (array $entry): array => [$entry['x'], $entry['y']],
+            array_filter(
+                $labelEntries,
+                static fn (array $entry): bool => $entry['text'] === '保土ヶ谷パークホームズ'
+            )
+        ));
+        $this->assertEqualsCanonicalizing([
+            [443.50, 1003.40],
+            [746.00, 169.50],
+        ], $parkHomesMatches, '保土ヶ谷パークホームズラベルが左列・右列続きの2件存在すること');
         foreach ($expectedLabels as $labelText => [$expectedX, $expectedY]) {
             $labelMatches = array_values(array_filter(
                 $labelEntries,
