@@ -55,8 +55,8 @@ class SiteMapConeSeederTest extends TestCase
         $baseMap2026 = SiteBaseMap::where('cad_version', '260813')
             ->where('svg_path', 'maps/shopping_street_base_map_260813.svg')
             ->firstOrFail();
-        $baseMap2027 = SiteBaseMap::where('cad_version', '261227')
-            ->where('svg_path', 'maps/shopping_street_base_map_261227.svg')
+        $baseMap2027 = SiteBaseMap::where('cad_version', '261228')
+            ->where('svg_path', 'maps/shopping_street_base_map_261228.svg')
             ->firstOrFail();
 
         $siteMap2026 = SiteMap::where('festival_edition_id', $timetable2026->festival_edition_id)

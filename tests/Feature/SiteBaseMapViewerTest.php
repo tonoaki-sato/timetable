@@ -554,4 +554,185 @@ class SiteBaseMapViewerTest extends TestCase
         $this->assertStringStartsWith('%PDF-', $pdfBinary);
         $this->assertGreaterThan(20000, strlen($pdfBinary));
     }
+
+    /**
+     * 複製版商店街白地図（261228版）SVG/PDFで西村アパート内3店舗の境界線・括弧・再配置ラベルが反映され、
+     * 構造・サニタイズ・食品衛生凡例判定・ベクターPDF出力が正常動作することを検証
+     */
+    public function test_duplicated_shopping_street_261228_base_map_svg_and_pdf_have_nishimura_apartment_shop_boundaries(): void
+    {
+        $svgPath = public_path('maps/shopping_street_base_map_261228.svg');
+        $pdfPath = public_path('maps/shopping_street_base_map_261228.pdf');
+
+        $this->assertFileExists($svgPath);
+        $this->assertFileExists($pdfPath);
+
+        $pdfOriginal = (string) file_get_contents($pdfPath);
+        $this->assertStringStartsWith('%PDF-', $pdfOriginal);
+        $this->assertGreaterThan(20000, strlen($pdfOriginal));
+
+        $svgContent = (string) file_get_contents($svgPath);
+        $dom = new \DOMDocument('1.0', 'UTF-8');
+        $loaded = $dom->loadXML($svgContent, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $this->assertTrue($loaded, '261228版白地図SVGをXMLとしてパースできること');
+
+        $root = $dom->documentElement;
+        $this->assertNotNull($root);
+        $this->assertSame('0 0 842 1191', $root->getAttribute('viewBox'));
+        $this->assertSame('geometricPrecision', $root->getAttribute('shape-rendering'));
+        $this->assertSame('geometricPrecision', $root->getAttribute('text-rendering'));
+
+        $paths = $dom->getElementsByTagName('path');
+        $this->assertSame(1384, $paths->length);
+        $hatchCount = 0;
+        $foundBoundaries = [];
+        $foundBracketMain = false;
+        $foundBracketTick = false;
+        $foundLionsBoundaries = [];
+        $foundLionsBracketMain = false;
+        $foundLionsBracketTick = false;
+        $expectedLionsBoundaryDs = [
+            'M 286.68 459.12 L 302.82 459.12',
+            'M 286.68 488.16 L 309.72 488.16',
+            'M 286.68 517.20 L 309.72 517.20',
+            'M 286.68 546.24 L 309.72 546.24',
+            'M 286.68 575.28 L 302.82 575.28',
+        ];
+        foreach ($paths as $pathEl) {
+            $d = (string) $pathEl->getAttribute('d');
+            if ($this->isResidualDiagonalHatchPath($d, (float) $pathEl->getAttribute('stroke-width'))) {
+                $hatchCount++;
+            }
+            if (
+                in_array($d, ['M 367.80 393.92 L 393.18 393.92', 'M 367.80 416.50 L 393.18 416.50'], true)
+                && $pathEl->getAttribute('stroke-dasharray') === '2.5 1.5'
+            ) {
+                $foundBoundaries[] = $d;
+            }
+            if ($d === 'M 424.00 373.50 L 427.50 373.50 L 427.50 436.90 L 424.00 436.90') {
+                $foundBracketMain = true;
+            }
+            if ($d === 'M 427.50 405.21 L 430.50 405.21') {
+                $foundBracketTick = true;
+            }
+            if (in_array($d, $expectedLionsBoundaryDs, true) && $pathEl->getAttribute('stroke-dasharray') === '2.5 1.5') {
+                $foundLionsBoundaries[] = $d;
+            }
+            if ($d === 'M 240.00 375.50 L 236.50 375.50 L 236.50 593.90 L 240.00 593.90') {
+                $foundLionsBracketMain = true;
+            }
+            if ($d === 'M 236.50 484.70 L 233.50 484.70') {
+                $foundLionsBracketTick = true;
+            }
+        }
+        $this->assertSame(0, $hatchCount, '261228版白地図SVG内に消し忘れの斜線ハッチングが残存してはならない');
+        $this->assertEqualsCanonicalizing([
+            'M 367.80 393.92 L 393.18 393.92',
+            'M 367.80 416.50 L 393.18 416.50',
+        ], $foundBoundaries);
+        $this->assertTrue($foundBracketMain, '西村アパートの右側括弧パスが存在すること');
+        $this->assertTrue($foundBracketTick, '西村アパートの右側括弧ティックパスが存在すること');
+        $this->assertEqualsCanonicalizing($expectedLionsBoundaryDs, $foundLionsBoundaries);
+        $this->assertTrue($foundLionsBracketMain, 'ライオンズマンションの左側括弧パスが存在すること');
+        $this->assertTrue($foundLionsBracketTick, 'ライオンズマンションの左側括弧ティックパスが存在すること');
+
+        // 凡例外に 1m x 1.8m ブース矩形が残存しないこと
+        preg_match_all('/(M\s+[^Z]+?\s*Z)/', $svgContent, $matches);
+        $residualBoothCount = 0;
+        foreach ($matches[1] as $subpath) {
+            preg_match_all('/([-\d\.]+)\s+([-\d\.]+)/', $subpath, $ptMatches, PREG_SET_ORDER);
+            if (count($ptMatches) >= 3) {
+                $xs = array_map(fn ($p) => (float) $p[1], $ptMatches);
+                $ys = array_map(fn ($p) => (float) $p[2], $ptMatches);
+                $minX = min($xs);
+                $minY = min($ys);
+                $width = max($xs) - $minX;
+                $height = max($ys) - $minY;
+                if ($width >= 5.8 && $width <= 6.6 && $height >= 12.0 && $height <= 13.0 && ($minX > 105 || $minY > 180)) {
+                    $residualBoothCount++;
+                }
+            }
+        }
+        $this->assertSame(0, $residualBoothCount, '261228版白地図SVG内に旧ブース矩形枠線が残存してはならない');
+
+        $labelEntries = [];
+        foreach ($dom->getElementsByTagName('text') as $textEl) {
+            $labelEntries[] = [
+                'text' => trim((string) $textEl->textContent),
+                'x' => round((float) $textEl->getAttribute('x'), 2),
+                'y' => round((float) $textEl->getAttribute('y'), 2),
+            ];
+        }
+        $this->assertCount(81, $labelEntries);
+
+        $expectedLabels = [
+            'まるお酒場' => [378.06, 385.40],
+            'WANDA' => [378.06, 407.98],
+            'ECLAT' => [378.06, 430.56],
+            '西村アパート' => [432.50, 407.98],
+            '花みつ' => [275.34, 476.44],
+            'いとのいろ' => [258.74, 505.48],
+            'POLA' => [279.00, 534.52],
+            'ｸﾘｰﾆﾝｸﾞ杉田屋' => [245.28, 563.56],
+            'ライオンズマンション' => [148.00, 487.48],
+        ];
+        foreach ($expectedLabels as $labelText => [$expectedX, $expectedY]) {
+            $labelMatches = array_values(array_filter(
+                $labelEntries,
+                static fn (array $entry): bool => $entry['text'] === $labelText
+            ));
+            $this->assertCount(1, $labelMatches, "{$labelText} のラベルが1件存在すること");
+            $this->assertSame($expectedX, $labelMatches[0]['x']);
+            $this->assertSame($expectedY, $labelMatches[0]['y']);
+        }
+
+        $sanitized = app(SvgBaseMapSanitizer::class)->sanitizeAndExtract($svgContent);
+        $this->assertSame('0 0 842 1191', $sanitized['viewbox']);
+
+        $renderer = app(BaseMapVectorRenderer::class);
+        $map261228 = SiteBaseMap::create([
+            'name' => '商店街平面図 261228版 A3 1/400',
+            'cad_version' => '261228',
+            'paper_size' => 'A3',
+            'scale_ratio' => 7.0866,
+            'width_meters' => 118.80,
+            'height_meters' => 168.00,
+            'svg_path' => 'maps/shopping_street_base_map_261228.svg',
+            'pdf_path' => 'maps/shopping_street_base_map_261228.pdf',
+            'viewbox' => '0 0 842 1191',
+            'is_default' => true,
+            'is_active' => true,
+        ]);
+
+        $this->assertTrue($renderer->hasWaterSupplyLegend($map261228));
+
+        $siteMap = SiteMap::factory()->boothFacility()->create([
+            'festival_edition_id' => $this->edition->id,
+            'site_base_map_id' => $map261228->id,
+            'title' => '商店街261228版ブース・設備配置図',
+        ]);
+        $area = Area::factory()->create();
+        $waterMaster = BoothFacilityMaster::create([
+            'festival_edition_id' => $this->edition->id,
+            'area_id' => $area->id,
+            'name' => '手洗い設備1',
+            'category' => BoothFacilityCategory::WaterSupply->value,
+        ]);
+        SiteMapPlacement::create([
+            'site_map_id' => $siteMap->id,
+            'booth_facility_master_id' => $waterMaster->id,
+            'shape' => SiteMapShape::WaterSupply->value,
+            'pos_x' => 300.0,
+            'pos_y' => 400.0,
+            'width' => 14.0,
+            'height' => 14.0,
+        ]);
+
+        $response = $this->actingAs($this->user)->get(route('site-maps.pdf', $siteMap));
+        $response->assertOk();
+        $response->assertHeader('Content-Type', 'application/pdf');
+        $pdfBinary = (string) $response->getContent();
+        $this->assertStringStartsWith('%PDF-', $pdfBinary);
+        $this->assertGreaterThan(20000, strlen($pdfBinary));
+    }
 }

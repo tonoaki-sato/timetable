@@ -32,9 +32,13 @@ class SiteMapConeSeeder extends Seeder
             return;
         }
 
-        $baseMap2027 = SiteBaseMap::where('cad_version', '261227')
-            ->where('svg_path', 'maps/shopping_street_base_map_261227.svg')
-            ->first() ?? $baseMap2026;
+        $baseMap2027 = SiteBaseMap::where('cad_version', '261228')
+            ->where('svg_path', 'maps/shopping_street_base_map_261228.svg')
+            ->first()
+            ?? SiteBaseMap::where('cad_version', '261227')
+                ->where('svg_path', 'maps/shopping_street_base_map_261227.svg')
+                ->first()
+            ?? $baseMap2026;
 
         $editions = FestivalEdition::whereIn('year', [2026, 2027])
             ->orderBy('year')
