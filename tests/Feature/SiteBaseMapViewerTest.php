@@ -583,7 +583,7 @@ class SiteBaseMapViewerTest extends TestCase
         $this->assertSame('geometricPrecision', $root->getAttribute('text-rendering'));
 
         $paths = $dom->getElementsByTagName('path');
-        $this->assertSame(1409, $paths->length);
+        $this->assertSame(1416, $paths->length);
         $hatchCount = 0;
         $foundBoundaries = [];
         $foundBracketMain = false;
@@ -599,6 +599,8 @@ class SiteBaseMapViewerTest extends TestCase
         $foundParkHomesPaths = [];
         $foundRemovedRightColPaths = [];
         $foundAddedRightColPaths = [];
+        $foundOldHstPaths = [];
+        $foundHstPaths = [];
         $expectedLionsBoundaryDs = [
             'M 286.68 459.12 L 302.82 459.12',
             'M 286.68 488.16 L 309.72 488.16',
@@ -689,6 +691,19 @@ class SiteBaseMapViewerTest extends TestCase
             'M 658.32 552.84 L 693.36 552.84',
             'M 658.32 579.12 L 693.36 579.12',
         ];
+        $oldHstDs = [
+            'M 739.44 620.00 L 764.76 620.00',
+            'M 746.34 639.18 L 746.34 651.66',
+        ];
+        $expectedHstPaths = [
+            'M 739.44 613.00 L 764.76 613.00',
+            'M 739.44 628.00 L 764.76 628.00',
+            'M 746.34 613.00 L 739.44 628.00',
+            'M 746.34 628.00 L 739.44 613.00',
+            'M 746.34 628.00 L 746.34 639.18',
+            'M 791.50 591.00 L 794.00 591.00 L 794.00 637.20 L 791.50 637.20',
+            'M 794.00 614.10 L 796.50 614.10',
+        ];
         foreach ($paths as $pathEl) {
             $d = (string) $pathEl->getAttribute('d');
             if ($this->isResidualDiagonalHatchPath($d, (float) $pathEl->getAttribute('stroke-width'))) {
@@ -739,6 +754,12 @@ class SiteBaseMapViewerTest extends TestCase
             if (in_array($d, $expectedRightColAddedDs, true)) {
                 $foundAddedRightColPaths[] = $d;
             }
+            if (in_array($d, $oldHstDs, true)) {
+                $foundOldHstPaths[] = $d;
+            }
+            if (in_array($d, $expectedHstPaths, true)) {
+                $foundHstPaths[] = $d;
+            }
         }
         $this->assertSame(0, $hatchCount, '261228版白地図SVG内に消し忘れの斜線ハッチングが残存してはならない');
         $this->assertEqualsCanonicalizing([
@@ -758,6 +779,8 @@ class SiteBaseMapViewerTest extends TestCase
         $this->assertEqualsCanonicalizing($expectedParkHomesDs, $foundParkHomesPaths);
         $this->assertSame([], $foundRemovedRightColPaths, '更地（旧斎藤邸）・帷子ハウス上×印および分割前の右列縦線・未延長横線が削除されていること');
         $this->assertEqualsCanonicalizing($expectedRightColAddedDs, $foundAddedRightColPaths);
+        $this->assertSame([], $foundOldHstPaths, '内藤邸通路に掛かっていた旧HSTⅡ2106パスが削除されていること');
+        $this->assertEqualsCanonicalizing($expectedHstPaths, $foundHstPaths);
 
         // 凡例外に 1m x 1.8m ブース矩形が残存しないこと
         preg_match_all('/(M\s+[^Z]+?\s*Z)/', $svgContent, $matches);
@@ -786,7 +809,7 @@ class SiteBaseMapViewerTest extends TestCase
                 'y' => round((float) $textEl->getAttribute('y'), 2),
             ];
         }
-        $this->assertCount(91, $labelEntries);
+        $this->assertCount(94, $labelEntries);
 
         $labels = array_column($labelEntries, 'text');
         $this->assertNotContains('北川邸', $labels);
@@ -807,12 +830,25 @@ class SiteBaseMapViewerTest extends TestCase
             'ロックサービス' => [242.00, 987.00],
             '駐車場出入口' => [255.00, 1027.00],
             'エントランス' => [255.00, 1057.00],
-            '駐車スペース' => [378.06, 968.20],
             '駐車場出入り口' => [378.06, 998.60],
             '駐輪場扉' => [378.06, 1024.60],
             '変電設備' => [378.06, 1041.60],
             'Aki食品館（閉店？）' => [598.00, 463.80],
+            'HSTⅡ2106' => [798.00, 616.80],
+            'ゴミ置き場' => [748.50, 636.10],
+            '至内藤邸' => [748.50, 648.00],
         ];
+        $parkingSpaceMatches = array_values(array_map(
+            static fn (array $entry): array => [$entry['x'], $entry['y']],
+            array_filter(
+                $labelEntries,
+                static fn (array $entry): bool => $entry['text'] === '駐車スペース'
+            )
+        ));
+        $this->assertEqualsCanonicalizing([
+            [378.06, 968.20],
+            [748.50, 603.50],
+        ], $parkingSpaceMatches, '駐車スペースラベルが保土ヶ谷パークホームズ・HSTⅡ2106の2件存在すること');
         $niceUrbanMatches = array_values(array_map(
             static fn (array $entry): array => [$entry['x'], $entry['y']],
             array_filter(
