@@ -92,6 +92,7 @@ class ManualTest extends TestCase
             'sec-reports',
             'sec-faq',
             'sec-deploy',
+            'sec-backup',
         ];
         foreach ($sectionIds as $sectionId) {
             $response->assertSee('id="'.$sectionId.'"', false);
@@ -163,6 +164,15 @@ class ManualTest extends TestCase
             $response->assertSee('mysqldump');
             $response->assertSee('php artisan migrate --force');
             $response->assertSee('ロールバック');
+            $response->assertSee('id="sec-backup"', false);
+            $response->assertSee('href="#sec-backup"', false);
+            $response->assertSee('本番DB自動バックアップ・リストア運用手順');
+            $response->assertSee('php artisan db:backup');
+            $response->assertSee('php artisan db:backup-decrypt');
+            $response->assertSee('sakura-db-backup.sh');
+            $response->assertSee('DB_BACKUP_ENCRYPTION_KEY');
+            $response->assertSee('openssl enc -d -aes-256-cbc');
+            $response->assertDontSee('aramashi');
         }
 
         $viewer = User::factory()->create([
@@ -178,6 +188,13 @@ class ManualTest extends TestCase
         $viewerResponse->assertDontSee('本番環境デプロイ・サーバー運用手順');
         $viewerResponse->assertDontSee('chmod 600 .env');
         $viewerResponse->assertDontSee('mysqldump');
+        $viewerResponse->assertDontSee('id="sec-backup"', false);
+        $viewerResponse->assertDontSee('href="#sec-backup"', false);
+        $viewerResponse->assertDontSee('本番DB自動バックアップ・リストア運用手順');
+        $viewerResponse->assertDontSee('db:backup');
+        $viewerResponse->assertDontSee('db:backup-decrypt');
+        $viewerResponse->assertDontSee('sakura-db-backup.sh');
+        $viewerResponse->assertDontSee('DB_BACKUP_ENCRYPTION_KEY');
     }
 
     /**

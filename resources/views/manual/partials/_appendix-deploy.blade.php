@@ -55,7 +55,7 @@
                             <span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[11px]">Git 自動同期</span>
                         </td>
                         <td class="px-3.5 py-2.5 font-mono text-[11px]">
-                            app/, config/, database/, resources/, routes/, public/maps/*.svg, resources/fonts/DroidSansFallbackFull.ttf
+                            app/, config/, database/, resources/, routes/, scripts/sakura-db-backup.sh, public/maps/*.svg, resources/fonts/DroidSansFallbackFull.ttf
                         </td>
                         <td class="px-3.5 py-2.5 text-[11px]">
                             本番の <code class="px-1 py-0.5 bg-slate-100 rounded font-mono">git pull origin main</code> で自動反映されます。白地図PDF生成も SVG に一本化済みのため、別途 JSON の手動転送は不要です。
@@ -143,9 +143,11 @@ php artisan down --retry=60</code></pre>
                         📋 コピー
                     </button>
                 </div>
-                <pre class="p-3.5 overflow-x-auto text-[11px] sm:text-xs font-mono leading-relaxed"><code>mkdir -p ~/backups
-mysqldump --single-transaction --routines --triggers -u &lt;DBユーザー&gt; -p &lt;DB名&gt; &gt; ~/backups/timetable_$(date +%Y%m%d_%H%M%S).sql</code></pre>
+                <pre class="p-3.5 overflow-x-auto text-[11px] sm:text-xs font-mono leading-relaxed"><code>/usr/local/bin/php artisan db:backup --no-prune</code></pre>
             </div>
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+                ※ 自動バックアップの設定・暗号化・世代管理・リストア詳細は <a href="#sec-backup" class="text-indigo-600 hover:underline font-bold">付録3 本番DB自動バックアップ・リストア運用手順</a> を参照してください。
+            </p>
 
             <!-- Step 3 -->
             <div data-command-block class="bg-slate-900 text-slate-100 rounded-xl overflow-hidden border border-slate-800">
@@ -243,6 +245,7 @@ rsync -avz --delete public/build/ &lt;契約ユーザー&gt;@&lt;ホスト名&gt
                 </button>
             </div>
             <pre class="p-3.5 overflow-x-auto text-[11px] sm:text-xs font-mono leading-relaxed"><code>chmod 600 .env
+chmod 700 scripts/sakura-db-backup.sh
 find storage bootstrap/cache -type d -exec chmod 700 {} +
 find storage bootstrap/cache -type f -exec chmod 600 {} +
 find public -type d -exec chmod 755 {} +
@@ -410,8 +413,10 @@ git checkout &lt;旧コミットハッシュ&gt;
 composer install --no-dev --optimize-autoloader
 # ローカルで旧コミットの npm run build を実行し、public/build/ を本番へ再転送
 
-# 4. スキーマ変更を伴う場合のみ DB バックアップをリストア
-mysql -u &lt;DBユーザー&gt; -p &lt;DB名&gt; &lt; ~/backups/&lt;バックアップファイル&gt;.sql
+# 4. スキーマ変更を伴う場合のみ DB バックアップをリストア（暗号化時は db:backup-decrypt で復号後）
+# 詳細は「付録3 本番DB自動バックアップ・リストア運用手順」を参照
+/usr/local/bin/php artisan db:backup-decrypt /home/&lt;契約ユーザー&gt;/backups/db/daily/&lt;対象ファイル&gt;.sql.gz.enc --output=/home/&lt;契約ユーザー&gt;/backups/restore_tmp.sql.gz
+gzip -dc /home/&lt;契約ユーザー&gt;/backups/restore_tmp.sql.gz | /usr/local/bin/mysql --defaults-extra-file="$CNF" --default-character-set=utf8mb4 &lt;DB名&gt;
 
 # 5. キャッシュ再構築＆メンテナンス解除
 php artisan optimize:clear &amp;&amp; rm -f storage/framework/views/*.php &amp;&amp; php artisan optimize

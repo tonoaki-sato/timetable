@@ -74,6 +74,9 @@
                 <a href="#sec-deploy" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white font-bold hover:bg-slate-900 transition">
                     🚀 デプロイ手順
                 </a>
+                <a href="#sec-backup" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white font-bold hover:bg-slate-900 transition">
+                    💾 バックアップ・リストア
+                </a>
             @endif
         </div>
 
@@ -150,6 +153,7 @@
                 @include('manual.partials._appendix-faq')
                 @if($canViewDeploymentGuide)
                     @include('manual.partials._appendix-deploy')
+                    @include('manual.partials._appendix-backup')
                 @endif
             </div>
         </div>

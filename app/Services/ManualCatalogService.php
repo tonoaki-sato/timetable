@@ -126,6 +126,13 @@ class ManualCatalogService
                 'title' => '付録2 本番環境デプロイ・サーバー運用手順',
                 'isHighlight' => false,
             ];
+            $tocItems[] = [
+                'id' => 'sec-backup',
+                'badge' => '運用',
+                'label' => '本番DBバックアップ・リストア手順',
+                'title' => '付録3 本番DB自動バックアップ・リストア運用手順',
+                'isHighlight' => false,
+            ];
         }
 
         $reportsByCategory = [];
