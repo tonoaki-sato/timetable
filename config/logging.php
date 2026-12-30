@@ -81,6 +81,15 @@ return [
             'replace_placeholders' => true,
         ],
 
+        'backup' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/db-backup.log'),
+            'level' => env('DB_BACKUP_LOG_LEVEL', 'info'),
+            'days' => 30,
+            'permission' => 0600,
+            'replace_placeholders' => true,
+        ],
+
         'slack' => [
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),
