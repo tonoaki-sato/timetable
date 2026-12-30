@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -41,15 +43,25 @@ class PresentationTest extends TestCase
         $response->assertSee('幹事の皆様に教えていただきたい「3つの情報」');
         $response->assertSee('私（佐藤）が代行');
         $response->assertSee('入力は私が代行');
-        $response->assertSee('本日〜本番直前');
-        $response->assertSee('来週〜更新の都度');
-        $response->assertSee('幹事会都度');
-        $response->assertSee('画面の確認・修正受付');
+        $response->assertSee('令和9年度');
+        $response->assertSee('第35回');
+        $response->assertSee('2027年');
+        $response->assertSee('10月10日〜11日');
+        $response->assertSee('ログインや操作の強制なし');
+        $response->assertSee('紙の印刷物を正本確保');
+        $response->assertSee('個人連絡先はシステムに登録しません');
+        $response->assertDontSee('令和8年度');
+        $response->assertDontSee('携帯番号');
         $response->assertDontSee('入力は私（佐藤）が代行');
         $response->assertDontSee('来週〜再来週');
         $response->assertSee('発表者用トークスクリプト');
+        $response->assertSee('slideSelect');
+        $response->assertSee('toggleNotesBtn');
+        $response->assertSee('toggleFullscreenBtn');
+        $response->assertSee('speakerNotesArea');
         $response->assertSee('exitFullscreenBtn');
         $response->assertSee('全画面解除');
+        $response->assertSee('presentation');
 
         // 電話・無線に関する記述が削除されていること
         $response->assertDontSee('電話');
@@ -73,6 +85,49 @@ class PresentationTest extends TestCase
         // リーダーに原因を帰するような表現が含まれていないこと
         $response->assertDontSee('各リーダーの頭の中にしか');
         $response->assertDontSee('頭の中にしか');
+    }
+
+    /**
+     * 全18スライドが入れ子にならず同一の親要素直下に並列配置されていること
+     */
+    public function test_presentation_slides_are_siblings_without_nesting(): void
+    {
+        $user = User::factory()->create([
+            'role' => 'operator',
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($user)->get(route('presentation.index'));
+        $response->assertStatus(200);
+
+        $dom = new DOMDocument;
+        libxml_use_internal_errors(true);
+        $dom->loadHTML('<?xml encoding="utf-8" ?>'.$response->getContent());
+        libxml_clear_errors();
+
+        $xpath = new DOMXPath($dom);
+        $slides = $xpath->query('//div[contains(concat(" ", normalize-space(@class), " "), " slide-content ")]');
+
+        $this->assertNotFalse($slides);
+        $this->assertSame(18, $slides->length);
+
+        $expectedParent = $slides->item(0)?->parentNode;
+        $this->assertNotNull($expectedParent);
+
+        foreach ($slides as $index => $slide) {
+            $this->assertSame(
+                $expectedParent,
+                $slide->parentNode,
+                sprintf('スライド %02d が同一の親要素直下にありません（閉じタグ不整合の可能性）', $index + 1)
+            );
+            $nestedAncestor = $xpath->query('ancestor::div[contains(concat(" ", normalize-space(@class), " "), " slide-content ")]', $slide);
+            $this->assertNotFalse($nestedAncestor);
+            $this->assertSame(
+                0,
+                $nestedAncestor->length,
+                sprintf('スライド %02d が別のスライド内にネストされています', $index + 1)
+            );
+        }
     }
 
     /**

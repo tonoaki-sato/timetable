@@ -9,7 +9,7 @@
                     <div>
                         <div class="flex items-center space-x-2">
                             <span class="bg-indigo-100 text-indigo-800 text-[10px] font-extrabold px-2 py-0.5 rounded-full">幹事会専用</span>
-                            <span class="text-xs text-slate-500">情報一元管理のご協力提案</span>
+                            <span class="text-xs text-slate-500">令和9年度（2027年・第35回）運行見える化と資料整備のご協力提案</span>
                         </div>
                         <h1 class="text-2xl font-black text-slate-900 tracking-tight mt-0.5">まつり実行委員会 幹事会向けプレゼンテーション</h1>
                     </div>
@@ -99,65 +99,68 @@
                     <div class="text-center py-8 sm:py-12 max-w-4xl mx-auto">
                         <div class="inline-flex items-center space-x-2 bg-indigo-500/20 border border-indigo-500/40 px-3 py-1 rounded-full text-indigo-300 text-xs font-bold mb-4">
                             <span>🏮</span>
-                            <span>令和8年度 まつり実行委員会 幹事会専用資料</span>
+                            <span>令和9年度（2027年・第35回）保土ケ谷宿場まつり 実行委員会 幹事会資料</span>
                         </div>
                         <h2 class="text-2xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight leading-tight">
                             まつり運行の<span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-sky-300 to-indigo-300">「見える化」</span>で<br>
                             より適切な指示と安心の運営を実現するために
                         </h2>
                         <p class="text-sm sm:text-lg text-slate-300 mt-6 leading-relaxed max-w-2xl mx-auto">
-                            〜現場対応に追われながらも的確に動くために、<br class="hidden sm:inline">各部会が持つ運行情報・ノウハウの集約にご協力をお願いします〜
+                            〜システム操作のお願いではなく、<br class="hidden sm:inline">運行の見える化と配布資料の整備にご協力をお願いします〜
                         </p>
-                        <div class="mt-8 pt-6 border-t border-slate-800/80 flex items-center justify-center space-x-6 text-xs text-slate-400">
+                        <div class="mt-8 pt-6 border-t border-slate-800/80 flex flex-wrap items-center justify-center gap-4 text-xs text-slate-400">
                             <div>発表：まつり実行委員会 運営本部（佐藤）</div>
                             <div>•</div>
-                            <div>想定時間：約15分</div>
+                            <div>本番日程：2027年10月10日〜11日</div>
+                            <div>•</div>
+                            <div>想定時間：約12〜15分</div>
                         </div>
                     </div>
                 </div>
 
-                <!-- スライド 02: 本日の目的とゴール -->
-                <div class="slide-content hidden" data-title="本日の目的とゴール" data-section="第1部: 現状の課題">
+                <!-- スライド 02: 本日の目的と3つのお約束 -->
+                <div class="slide-content hidden" data-title="本日の目的と3つのお約束" data-section="第1部: 課題と趣旨">
                     <div class="max-w-4xl mx-auto">
-                        <div class="text-xs text-indigo-400 font-bold uppercase tracking-wider mb-1">Purpose & Goal</div>
-                        <h2 class="text-xl sm:text-3xl font-extrabold text-white">本日の目的とゴール</h2>
-                        <p class="text-xs sm:text-sm text-slate-400 mt-1">まつり全体の運行を見える化し、私自身がより適切な指示を出せるようにする</p>
+                        <div class="text-xs text-indigo-400 font-bold uppercase tracking-wider mb-1">Purpose &amp; Promises</div>
+                        <h2 class="text-xl sm:text-3xl font-extrabold text-white">本日の目的と、最初にお伝えする3つのお約束</h2>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-1">本業の合間でご協力いただく皆様に、新しい操作負担は求めません</p>
 
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-                            <div class="bg-slate-800/80 border border-slate-700 p-5 rounded-2xl">
-                                <div class="flex items-center space-x-2 text-indigo-400 font-bold text-sm mb-3">
-                                    <span>🎯</span>
-                                    <span>本日のゴール</span>
-                                </div>
-                                <ul class="space-y-3 text-xs sm:text-sm text-slate-300">
-                                    <li class="flex items-start space-x-2">
-                                        <span class="text-indigo-400 font-bold">1.</span>
-                                        <span>当日の<strong class="text-white">「私の混乱状況（4つの実態）」</strong>を共有する</span>
-                                    </li>
-                                    <li class="flex items-start space-x-2">
-                                        <span class="text-indigo-400 font-bold">2.</span>
-                                        <span>運行情報を一元化することで<strong class="text-white">「何が変わり、どう指示しやすくなるか」</strong>を知る</span>
-                                    </li>
-                                    <li class="flex items-start space-x-2">
-                                        <span class="text-indigo-400 font-bold">3.</span>
-                                        <span>具体的に提供していただきたい<strong class="text-white">「3つの情報」</strong>と提出方法を共有する</span>
-                                    </li>
-                                </ul>
-                            </div>
-                            <div class="bg-gradient-to-br from-indigo-950/70 to-slate-900 border border-indigo-700/50 p-5 rounded-2xl flex flex-col justify-center text-center">
-                                <span class="text-3xl mb-2">🤝</span>
-                                <div class="text-sm font-bold text-indigo-200">幹事の皆様へのお願い</div>
-                                <p class="text-base sm:text-lg font-black text-white mt-2 leading-relaxed">
-                                    「システムへの直接入力は私が代行します。<br>
-                                    皆様が現場で培われた貴重なノウハウや運行計画を教えてください！」
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
+                            <div class="bg-emerald-950/40 border border-emerald-500/40 p-5 rounded-2xl">
+                                <div class="text-2xl mb-2">📄</div>
+                                <div class="text-xs font-bold text-emerald-300 mb-1">お約束 ①</div>
+                                <h3 class="font-bold text-base text-white">ログインや操作の強制なし</h3>
+                                <p class="text-xs text-slate-300 mt-2 leading-relaxed">
+                                    今まで通り<strong class="text-white">紙とPDFの受け取りだけ</strong>で100%参加できます。操作説明会もありません。
                                 </p>
                             </div>
+                            <div class="bg-indigo-950/40 border border-indigo-500/40 p-5 rounded-2xl">
+                                <div class="text-2xl mb-2">🤝</div>
+                                <div class="text-xs font-bold text-indigo-300 mb-1">お約束 ②</div>
+                                <h3 class="font-bold text-base text-white">入力は私が代行</h3>
+                                <p class="text-xs text-slate-300 mt-2 leading-relaxed">
+                                    新しいツールへの入力作業は不要です。メモや既存資料をもとに<strong class="text-white">登録は私（佐藤）が代行</strong>します。
+                                </p>
+                            </div>
+                            <div class="bg-sky-950/40 border border-sky-500/40 p-5 rounded-2xl">
+                                <div class="text-2xl mb-2">📅</div>
+                                <div class="text-xs font-bold text-sky-300 mb-1">お約束 ③</div>
+                                <h3 class="font-bold text-base text-white">4年かけて無理なく段階導入</h3>
+                                <p class="text-xs text-slate-300 mt-2 leading-relaxed">
+                                    今年（第35回）はまず<strong class="text-white">「資料が見やすくて直しが速い」</strong>ところから。急いで切り替えません。
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="mt-5 bg-slate-800/70 border border-slate-700 p-4 rounded-2xl text-xs sm:text-sm text-slate-300">
+                            <span class="font-bold text-indigo-300">🎯 本日のお話：</span>
+                            ①当日の私の混乱状況の共有 → ②情報集約で楽になること → ③教えていただきたい3つの情報
                         </div>
                     </div>
                 </div>
 
                 <!-- スライド 03: 当日の私の混乱状況 -->
-                <div class="slide-content hidden" data-title="当日の私の混乱状況（実態）" data-section="第1部: 現状の課題">
+                <div class="slide-content hidden" data-title="当日の私の混乱状況（4つの実態）" data-section="第1部: 課題と趣旨">
                     <div class="max-w-4xl mx-auto">
                         <div class="text-xs text-red-400 font-bold uppercase tracking-wider mb-1">Actual Situation</div>
                         <h2 class="text-xl sm:text-3xl font-extrabold text-white">当日の私の混乱状況：現場で直面した4つの負荷</h2>
@@ -197,19 +200,19 @@
                                     <span>④ 多種多様な備品の持ち出し対応と問い合わせ殺到</span>
                                 </div>
                                 <p class="text-xs text-slate-300 leading-relaxed">
-                                    台車の勝手な持ち出し防止（一例）に加え、カラーコーンや交通整理用の棒の持ち出し、ニッパー・ガムテープ等消耗品の問い合わせが本陣裏に次々と寄せられ、日別の搬入出手順の確認にも追われていた。
+                                    台車の勝手な持ち出し防止（一例）に加え、カラーコーンや交通整理用の棒の持ち出し、ニッパー・ガムテープ等消耗品の問い合わせが本陣受付裏に次々と寄せられ、日別の搬入出手順の確認にも追われていた。
                                 </p>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- スライド 04: 見える化されていないことの課題 -->
-                <div class="slide-content hidden" data-title="運行が見えないことによる指示の限界" data-section="第1部: 現状の課題">
+                <!-- スライド 04: なぜ混乱したのか？（構造的ボトルネック） -->
+                <div class="slide-content hidden" data-title="なぜ混乱したのか？（構造的ボトルネック）" data-section="第1部: 課題と趣旨">
                     <div class="max-w-4xl mx-auto">
                         <div class="text-xs text-red-400 font-bold uppercase tracking-wider mb-1">Root Causes</div>
-                        <h2 class="text-xl sm:text-3xl font-extrabold text-white">なぜ混乱したのか？ 受付背後での対応集中と、全体共有の仕組み不足</h2>
-                        <p class="text-xs sm:text-sm text-slate-400 mt-1">各部会の綿密な運行情報が全体に可視化されておらず、本陣裏へのアクセス集中も重なり指示が後手に回った</p>
+                        <h2 class="text-xl sm:text-3xl font-extrabold text-white">なぜ混乱したのか？ 受付裏の環境と、全体共有の仕組み不足</h2>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-1">各部会の綿密な計画が全体に一覧化されておらず、本陣受付裏への対応集中も重なり指示が後手に回った</p>
 
                         <div class="mt-6 overflow-hidden rounded-2xl border border-slate-700 bg-slate-800/60 text-xs sm:text-sm">
                             <table class="w-full text-left">
@@ -222,7 +225,7 @@
                                 <tbody class="divide-y divide-slate-700/60 text-slate-300">
                                     <tr>
                                         <td class="p-3.5 font-bold text-indigo-300">待機場所（本陣受付裏）のオープン性</td>
-                                        <td class="p-3.5">仕切りがなくあらゆる人が直接アクセス可能なため、<strong class="text-red-400">対面応対や挨拶が途切れず、運行指示に専念できない</strong></td>
+                                        <td class="p-3.5">仕切りがなく誰でも直接声をかけられるため、<strong class="text-red-400">対面応対や挨拶が途切れず、運行指示に専念できない</strong></td>
                                     </tr>
                                     <tr>
                                         <td class="p-3.5 font-bold text-indigo-300">紙テーブルと時計を見比べる運用</td>
@@ -234,7 +237,7 @@
                                     </tr>
                                     <tr>
                                         <td class="p-3.5 font-bold text-indigo-300">台車・備品の管理と日別搬入出<br><span class="text-[11px] font-normal text-slate-400">（※台車の管理は一例）</span></td>
-                                        <td class="p-3.5">コーン、誘導棒、ニッパー・テープ等消耗品や日別搬入出が共有されておらず、<strong class="text-red-400">本陣裏へ備品問い合わせが集中し確認に追われる</strong></td>
+                                        <td class="p-3.5">カラーコーン、交通整理用の棒、ニッパー・ガムテープ等の場所や日別搬入出が一覧共有されておらず、<strong class="text-red-400">本陣受付裏へ問い合わせが集中し確認に追われる</strong></td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -242,163 +245,175 @@
                     </div>
                 </div>
 
-                <!-- スライド 05: 私たちが目指す姿（ビジョン） -->
-                <div class="slide-content hidden" data-title="私たちが目指す姿（ビジョン）" data-section="第1部: 現状の課題">
+                <!-- スライド 05: 目指す姿 -->
+                <div class="slide-content hidden" data-title="目指す姿: 紙×見える化のハイブリッド運営" data-section="第1部: 課題と趣旨">
                     <div class="max-w-4xl mx-auto">
                         <div class="text-xs text-emerald-400 font-bold uppercase tracking-wider mb-1">Vision</div>
-                        <h2 class="text-xl sm:text-3xl font-extrabold text-white">目指すのは「状況把握に追われる運営」から<br>「運行の見える化で適切な指示が出せる運営」へ</h2>
-                        <p class="text-xs sm:text-sm text-slate-400 mt-1">画面一つで全体を把握し、ゆとりを持って的確な先回り指示を出す体制へ</p>
+                        <h2 class="text-xl sm:text-3xl font-extrabold text-white">目指すのは「状況把握に追われる運営」から<br>無理なく続ける「紙×見える化」ハイブリッド運営へ</h2>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-1">慣れた紙の配布物を主軸に残しつつ、情報を1か所に集約して把握と指示にゆとりを生みます</p>
 
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
                             <div class="bg-red-950/30 border border-red-500/40 p-5 rounded-2xl">
                                 <div class="flex items-center space-x-2 text-red-400 font-bold text-sm mb-2">
                                     <span>❌</span>
-                                    <span>これまで（状況把握に忙殺）</span>
+                                    <span>これまで（状況把握と確認に忙殺）</span>
                                 </div>
-                                <p class="text-xs text-red-200 mb-2">受付裏で対面応対・備品対応に追われながら紙と時計を見比べ、人を集め、搬入出の確認に奔走</p>
+                                <p class="text-xs text-red-200 mb-3 leading-relaxed">
+                                    受付裏で対面応対・備品対応に追われながら紙と時計を見比べ、資料修正のたびに複数ファイルを直し、搬入出の確認に奔走
+                                </p>
                                 <div class="bg-red-900/40 p-3 rounded-xl border border-red-700/50 text-center font-bold text-red-300 text-xs sm:text-sm">
-                                    「突発対応と状況確認に追われ、指示が後手に回る」
+                                    「確認と資料直しに追われ、指示が後手に回る」
                                 </div>
                             </div>
 
                             <div class="bg-emerald-950/30 border border-emerald-500/40 p-5 rounded-2xl">
                                 <div class="flex items-center space-x-2 text-emerald-400 font-bold text-sm mb-2">
                                     <span>⭕</span>
-                                    <span>これから（運行の見える化と的確な指示）</span>
+                                    <span>これから（紙×見える化のハイブリッド）</span>
                                 </div>
-                                <p class="text-xs text-emerald-200 mb-2">時間軸×レーンのマトリクス画面で現在進行と次のタスクが一目瞭然。通りの変化に先手指示</p>
+                                <p class="text-xs text-emerald-200 mb-3 leading-relaxed">
+                                    情報を1か所に集約し、本部は画面で全体把握・現場や幹事会へは見やすい最新PDF・印刷物をすぐ配布
+                                </p>
                                 <div class="bg-emerald-900/40 p-3 rounded-xl border border-emerald-700/50 text-center font-bold text-emerald-300 text-xs sm:text-sm">
-                                    「全体が見えるから、余裕を持って適切な指示が出せる」
+                                    「全体が見えて資料も揃うから、余裕を持って動ける」
                                 </div>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- スライド 06: 変化① 運行状況の把握が一瞬で完了 -->
-                <div class="slide-content hidden" data-title="変化①: 運行状況の把握が一瞬で完了" data-section="第2部: 見える化による変化">
+                <!-- スライド 06: 変化① 一瞥把握と先手指示 -->
+                <div class="slide-content hidden" data-title="変化①: 一瞥把握と通りの変化への先手指示" data-section="第2部: 4つの実利">
                     <div class="max-w-4xl mx-auto">
-                        <div class="text-xs text-indigo-400 font-bold uppercase tracking-wider mb-1">Advantage 01</div>
-                        <h2 class="text-xl sm:text-3xl font-extrabold text-white">運行状況の把握が一瞬で完了する</h2>
-                        <p class="text-xs sm:text-sm text-slate-400 mt-1">紙テーブルとスマホの時計を睨めっこする必要がなくなります</p>
+                        <div class="text-xs text-indigo-400 font-bold uppercase tracking-wider mb-1">Benefit 01</div>
+                        <h2 class="text-xl sm:text-3xl font-extrabold text-white">運行状況の把握が一瞬になり、通りの変化に先手で指示が出せる</h2>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-1">対面応対の合間でも現在地が一目で分かり、直前に慌てて人を集めずに済みます</p>
 
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
                             <div class="bg-slate-800/80 border border-slate-700 p-5 rounded-2xl">
                                 <span class="text-2xl">👀</span>
                                 <h3 class="font-bold text-sm text-indigo-300 mt-2">一瞥で現在地が分かる</h3>
                                 <p class="text-xs text-slate-300 mt-2 leading-relaxed">
-                                    画面を開くだけで「今どのレーンが進行中か」「予定通りか」が瞬時に判明。紙をめくって探す手間がゼロに。
+                                    紙をめくり時計と見比べる手間を削減。本部画面や整理された進行表PDFで「今どの班が動く時間か」がすぐ判明。
                                 </p>
                             </div>
                             <div class="bg-slate-800/80 border border-slate-700 p-5 rounded-2xl">
-                                <span class="text-2xl">🤝</span>
-                                <h3 class="font-bold text-sm text-indigo-300 mt-2">対面応対の合間に確認</h3>
+                                <span class="text-2xl">🚦</span>
+                                <h3 class="font-bold text-sm text-indigo-300 mt-2">15〜30分前に先手指示</h3>
                                 <p class="text-xs text-slate-300 mt-2 leading-relaxed">
-                                    来場者や出店者への挨拶・問い合わせ対応の合間でも、画面をチラッと見るだけで運行全体の流れを把握。
+                                    通行止め開始・解除やござ市開始・終了など、通りが変わる節目に合わせて余裕を持って人員配置を確認・指示。
                                 </p>
                             </div>
                             <div class="bg-slate-800/80 border border-slate-700 p-5 rounded-2xl">
                                 <span class="text-2xl">🎯</span>
-                                <h3 class="font-bold text-sm text-indigo-300 mt-2">次の指示出しに専念</h3>
+                                <h3 class="font-bold text-sm text-indigo-300 mt-2">配布する紙の質も揃う</h3>
                                 <p class="text-xs text-slate-300 mt-2 leading-relaxed">
-                                    「今何が起きているか」の確認に脳のメモリを奪われず、落ち着いて「次にどう動かすか」の指示出しに集中。
+                                    同じ情報から班別点呼表や配置一覧PDFもそのまま印刷でき、現場へ「誰が何をするか」を迷わず共有可能。
                                 </p>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- スライド 07: 変化② 通りの変化に先手で人員指示 -->
-                <div class="slide-content hidden" data-title="変化②: 通りの変化に先手で人員指示" data-section="第2部: 見える化による変化">
+                <!-- スライド 07: 変化② 台車・備品・搬入出・駐車場 -->
+                <div class="slide-content hidden" data-title="変化②: 台車・備品管理と搬入出・駐車場整理" data-section="第2部: 4つの実利">
                     <div class="max-w-4xl mx-auto">
-                        <div class="text-xs text-indigo-400 font-bold uppercase tracking-wider mb-1">Advantage 02</div>
-                        <h2 class="text-xl sm:text-3xl font-extrabold text-white">通りの変化（通行止め・ござ市）に先手で人員指示が出せる</h2>
-                        <p class="text-xs sm:text-sm text-slate-400 mt-1">節目ごとの必要人員が可視化され、直前に慌てて人を集めずに済みます</p>
-
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-                            <div class="bg-slate-800/60 border border-slate-700 p-5 rounded-2xl">
-                                <div class="text-xs font-bold text-slate-400 mb-2">これまでの現場</div>
-                                <ul class="space-y-2 text-xs sm:text-sm text-slate-300">
-                                    <li>❌ 車両通行止めの開始・解除直前になって「誰がどこに立てるか」慌てて確認</li>
-                                    <li>❌ ござ市の開始・終了時に人手が足りず、直前で人を呼び集めて指示</li>
-                                    <li>❌ 誰がどの持ち場にいるか見えず、指示出しが常に後手に回る</li>
-                                </ul>
-                            </div>
-                            <div class="bg-indigo-950/40 border border-indigo-500/50 p-5 rounded-2xl">
-                                <div class="text-xs font-bold text-indigo-300 mb-2">運行見える化後</div>
-                                <ul class="space-y-2 text-xs sm:text-sm text-slate-200">
-                                    <li>⭕ 通行止めやござ市の前後に<strong class="text-indigo-300">「誰がどこに動くか」事前に時間軸で一覧化</strong></li>
-                                    <li>⭕ ボランティアの手元スマホに担当タスクが表示され、<strong class="text-indigo-300">各自が迷わず持ち場へ移動</strong></li>
-                                    <li>⭕ 指示を出す側も、15分〜30分前の段階で余裕を持って人員配置を確認・指示可能</li>
-                                </ul>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- スライド 08: 変化③ 台車・備品管理の適正化と搬入出のスムーズ化 -->
-                <div class="slide-content hidden" data-title="変化③: 台車・備品管理と搬入出の効率化" data-section="第2部: 見える化による変化">
-                    <div class="max-w-4xl mx-auto">
-                        <div class="text-xs text-indigo-400 font-bold uppercase tracking-wider mb-1">Advantage 03</div>
-                        <h2 class="text-xl sm:text-3xl font-extrabold text-white">台車・各種備品の持ち出し適正化と、日別の搬入出をスムーズに</h2>
-                        <p class="text-xs sm:text-sm text-slate-400 mt-1">備品ルールや搬入出計画が一元化され、本陣裏への問い合わせ集中や確認負担を解消</p>
+                        <div class="text-xs text-indigo-400 font-bold uppercase tracking-wider mb-1">Benefit 02</div>
+                        <h2 class="text-xl sm:text-3xl font-extrabold text-white">台車・各種備品の管理適正化と、日別搬入出・駐車場制約の整理</h2>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-1">備品ルールや搬入出計画が一元化され、本陣受付裏への問い合わせ集中や確認負担を解消</p>
 
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
                             <div class="bg-slate-800/80 border border-slate-700 p-4 sm:p-5 rounded-2xl">
                                 <div class="text-2xl mb-1">🛒</div>
                                 <h3 class="font-bold text-sm text-indigo-300">台車・コーン・誘導棒の管理</h3>
                                 <p class="text-xs text-slate-300 mt-2 leading-relaxed">
-                                    台車の勝手な持ち出し防止（一例）はもちろん、カラーコーンや交通整理用の棒の定位置・利用ルールを事前共有し勝手な持ち出しを防止。
+                                    台車の勝手な持ち出し防止（一例）はもちろん、カラーコーンや交通整理用の棒の定位置・利用ルールを事前共有し混乱を防止。
                                 </p>
                             </div>
                             <div class="bg-slate-800/80 border border-slate-700 p-4 sm:p-5 rounded-2xl">
                                 <div class="text-2xl mb-1">✂️</div>
                                 <h3 class="font-bold text-sm text-indigo-300">ニッパー・テープ等消耗品の定位置化</h3>
                                 <p class="text-xs text-slate-300 mt-2 leading-relaxed">
-                                    「ニッパーどこ？」「ガムテープある？」等の備品保管場所を可視化。本陣受付裏への問い合わせ殺到をゼロに。
+                                    「ニッパーどこ？」「ガムテープある？」等の保管場所を可視化。本陣受付裏への問い合わせ殺到を大幅に削減。
                                 </p>
                             </div>
                             <div class="bg-slate-800/80 border border-slate-700 p-4 sm:p-5 rounded-2xl">
                                 <div class="text-2xl mb-1">📅</div>
                                 <h3 class="font-bold text-sm text-indigo-300">1・2日目搬入出差＆駐車場遵守</h3>
                                 <p class="text-xs text-slate-300 mt-2 leading-relaxed">
-                                    日によって異なる搬入・搬出の場所や時間、貸切駐車場（3箇所）の利用時間を事前一元化。当日の確認負担や近隣トラブルを防止。
+                                    日によって異なる搬入・搬出の場所や時間、貸切駐車場（3箇所）の利用時間を事前一元化。近隣トラブルや確認負担を防止。
                                 </p>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- スライド 09: 幹事のメリット④ 引き継ぎの劇的簡素化 -->
-                <div class="slide-content hidden" data-title="幹事のメリット④: 引き継ぎの劇的簡素化" data-section="第2部: 幹事のメリット">
+                <!-- スライド 08: 変化③ 各部会の資料づくり・転記・届出の手間軽減 -->
+                <div class="slide-content hidden" data-title="変化③: 資料づくり・転記・届出の手間も軽減" data-section="第2部: 4つの実利">
                     <div class="max-w-4xl mx-auto">
-                        <div class="text-xs text-indigo-400 font-bold uppercase tracking-wider mb-1">Benefit 04</div>
-                        <h2 class="text-xl sm:text-3xl font-extrabold text-white">「来年の幹事への引き継ぎ資料作り」から解放されます</h2>
-                        <p class="text-xs sm:text-sm text-slate-400 mt-1">今年のデータがそのまま来年への資産に変わる</p>
+                        <div class="text-xs text-emerald-400 font-bold uppercase tracking-wider mb-1">Benefit 03</div>
+                        <h2 class="text-xl sm:text-3xl font-extrabold text-white">各部会の「資料づくり・転記・届出」の手間も減らせます</h2>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-1">すでに全21種類のPDF帳票を出力できるため、事務負担の重い部会ほど実利を実感できます</p>
 
-                        <div class="bg-gradient-to-r from-indigo-950/60 to-slate-800 border border-indigo-700/60 p-6 rounded-2xl mt-6">
-                            <div class="flex items-center space-x-3 text-indigo-300 font-bold text-base mb-2">
-                                <span class="text-2xl">🔄</span>
-                                <span>年間サイクル・データのワンクリック複製機能</span>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6 text-xs sm:text-sm">
+                            <div class="bg-slate-800/80 border border-slate-700 p-4 rounded-2xl">
+                                <div class="font-bold text-indigo-300 mb-1">🗂️ 運営・組織・スケジュール</div>
+                                <p class="text-xs text-slate-300 leading-relaxed">
+                                    年間スケジュール一覧、組織図、所属スタッフ一覧、2段組名簿、QR付き名札カード。会議後の変更もすぐ改訂版PDFでお届けします。
+                                </p>
                             </div>
-                            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                                今年登録した<strong>「タイムテーブル」「タスク手順」「必要機材」「人員配置パターン」</strong>は、すべて来年度へボタン一つでコピーできます。
-                            </p>
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4 pt-4 border-t border-slate-700/60 text-xs text-slate-300">
-                                <div>✅ 毎年ゼロからWordを作る必要なし</div>
-                                <div>✅ 「去年どうだった？」がすぐ分かる</div>
-                                <div>✅ 幹事が交代してもノウハウが継承される</div>
+                            <div class="bg-slate-800/80 border border-slate-700 p-4 rounded-2xl">
+                                <div class="font-bold text-indigo-300 mb-1">📋 進行・人員配置・現場点呼</div>
+                                <p class="text-xs text-slate-300 leading-relaxed">
+                                    進行表マトリクス（A4横）、担当班体制一覧、班別人員配置・応援一覧、班別現場点呼表（1班1ページ）。
+                                </p>
+                            </div>
+                            <div class="bg-slate-800/80 border border-slate-700 p-4 rounded-2xl">
+                                <div class="font-bold text-emerald-300 mb-1">🏪 ござ市・行政届出（負担大の領域）</div>
+                                <p class="text-xs text-slate-300 leading-relaxed">
+                                    申込一覧、出店・機材・料金一覧、出店許可証一括出力、保健所提出用明細、当日受付・備品貸出・巡回・ゴミ袋販売シート①〜④。
+                                </p>
+                            </div>
+                            <div class="bg-slate-800/80 border border-slate-700 p-4 rounded-2xl">
+                                <div class="font-bold text-sky-300 mb-1">🗺️ 資機材・レンタル・各種図面</div>
+                                <p class="text-xs text-slate-300 leading-relaxed">
+                                    年次資機材必要数・在庫一覧、レンタル数量・料金内訳書、統合白地図ベクターPDF（A3可変）、来場者向けマップPDF。
+                                </p>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- スライド 10: 画面イメージ① 本部全体マトリクス -->
-                <div class="slide-content hidden" data-title="画面イメージ①: 本部全体マトリクス" data-section="第3部: 活用イメージ">
+                <!-- スライド 09: 変化④ 来年（第36回）からはゼロから作り直し不要 -->
+                <div class="slide-content hidden" data-title="変化④: 来年（第36回）からの引き継ぎ資産化" data-section="第2部: 4つの実利">
+                    <div class="max-w-4xl mx-auto">
+                        <div class="text-xs text-indigo-400 font-bold uppercase tracking-wider mb-1">Benefit 04</div>
+                        <h2 class="text-xl sm:text-3xl font-extrabold text-white">来年（第36回）からは「ゼロから作り直し」が不要になります</h2>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-1">今年のデータがそのまま次年度の叩き台・委員会の資産として残ります</p>
+
+                        <div class="bg-gradient-to-r from-indigo-950/60 to-slate-800 border border-indigo-700/60 p-6 rounded-2xl mt-6">
+                            <div class="flex items-center space-x-3 text-indigo-300 font-bold text-base mb-2">
+                                <span class="text-2xl">🔄</span>
+                                <span>前年度実績を叩き台に、毎年の準備をショートカット</span>
+                            </div>
+                            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                                今年まとめた<strong>「タイムテーブル」「担当班体制」「資機材必要数」「レンタル明細」「ブース設備」「来場者マップ」</strong>は、来年度へ引き継いで再利用できます。
+                            </p>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4 pt-4 border-t border-slate-700/60 text-xs text-slate-300">
+                                <div>✅ 毎年ゼロから資料を探さない</div>
+                                <div>✅ 「去年どうだった？」がすぐ分かる</div>
+                                <div>✅ 担当交代でもノウハウが残る</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- スライド 10: 活用イメージ① 本部全体マトリクス -->
+                <div class="slide-content hidden" data-title="活用イメージ①: 本部全体マトリクス" data-section="第3部: 実画面イメージ">
                     <div class="max-w-4xl mx-auto">
                         <div class="text-xs text-indigo-400 font-bold uppercase tracking-wider mb-1">UI Preview 01</div>
-                        <h2 class="text-xl sm:text-3xl font-extrabold text-white">幹事からいただいた情報は、こう「見える化」されます</h2>
-                        <p class="text-xs sm:text-sm text-slate-400 mt-1">時間軸 × 担当レーンで全体の進捗が丸見えになるマトリクス</p>
+                        <h2 class="text-xl sm:text-3xl font-extrabold text-white">いただいた情報は、まず本部全体マトリクスで見える化されます</h2>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-1">時間軸 × 担当班で全体の進捗が一覧表示され、そのままA4横の配布PDFにも出力できます</p>
 
                         <div class="mt-4 border border-slate-700 rounded-2xl overflow-hidden bg-slate-950 shadow-lg">
                             <img src="{{ asset('images/manual/05_timetable_matrix.png') }}"
@@ -406,17 +421,17 @@
                                 class="w-full max-h-[340px] object-cover object-top">
                         </div>
                         <div class="mt-3 flex items-center justify-between text-xs text-slate-400">
-                            <span>💡 遅れている作業や人員の過不足が一目で分かり、本部員全員でフォローできます。</span>
+                            <span>💡 遅れや人員の過不足が一目で分かり、本部で落ち着いて調整できます。印刷した紙でも同じ形で見られます。</span>
                         </div>
                     </div>
                 </div>
 
-                <!-- スライド 11: 画面イメージ② 現場スマホ「マイシフト」 -->
-                <div class="slide-content hidden" data-title="画面イメージ②: 現場スマホ「マイシフト」" data-section="第3部: 活用イメージ">
+                <!-- スライド 11: 活用イメージ② スマホ「マイシフト」（任意・お試し） -->
+                <div class="slide-content hidden" data-title="活用イメージ②: スマホ「マイシフト」（任意補助）" data-section="第3部: 実画面イメージ">
                     <div class="max-w-4xl mx-auto">
                         <div class="text-xs text-indigo-400 font-bold uppercase tracking-wider mb-1">UI Preview 02</div>
-                        <h2 class="text-xl sm:text-3xl font-extrabold text-white">ボランティアの手元に届き、幹事に聞かずに動けます</h2>
-                        <p class="text-xs sm:text-sm text-slate-400 mt-1">QRコードからパスワード不要で即座に専用マイシフトを表示</p>
+                        <h2 class="text-xl sm:text-3xl font-extrabold text-white">将来使える任意機能：ログイン不要のスマホ「マイシフト」</h2>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-1">今年（第35回）は強制なしのお試し紹介に留め、一般会員50名への展開は2028年以降に紙併用で検討します</p>
 
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-4 items-center">
                             <div class="border border-slate-700 rounded-2xl overflow-hidden bg-slate-950 p-2 shadow-lg">
@@ -426,24 +441,24 @@
                             </div>
                             <div class="space-y-4 text-xs sm:text-sm text-slate-300">
                                 <div class="bg-slate-800/80 p-4 rounded-xl border border-slate-700">
-                                    <div class="font-bold text-white mb-1">🔑 ログイン不要</div>
-                                    <p class="text-slate-400">アプリのインストールや面倒なパスワード入力は不要。QRコードをかざすだけ。</p>
+                                    <div class="font-bold text-white mb-1">🔑 ID・パスワードは一生不要</div>
+                                    <p class="text-slate-400 text-xs">アプリのインストールもログインも不要。QRコードを読み取るだけで自分専用の予定が見られます。</p>
                                 </div>
-                                <div class="bg-slate-800/80 p-4 rounded-xl border border-slate-700">
-                                    <div class="font-bold text-white mb-1">🎯 自分だけの情報</div>
-                                    <p class="text-slate-400">「何時に、どこで、誰と、何の仕事をするか」だけが大きく表示されます。</p>
+                                <div class="bg-emerald-950/40 p-4 rounded-xl border border-emerald-700/50">
+                                    <div class="font-bold text-emerald-300 mb-1">🗓️ 段階導入の位置づけ</div>
+                                    <p class="text-slate-300 text-xs">今年（第35回）は<strong class="text-white">「こんなこともできます」という紹介のみ</strong>。見たい人だけ任意で使える補助機能です。</p>
                                 </div>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- スライド 12: 画面イメージ③ QRスタッフ証の印刷 -->
-                <div class="slide-content hidden" data-title="画面イメージ③: QRスタッフ証の発行" data-section="第3部: 活用イメージ">
+                <!-- スライド 12: 活用イメージ③ QR付き会員証／スタッフ証 -->
+                <div class="slide-content hidden" data-title="活用イメージ③: QR付き会員証／スタッフ証" data-section="第3部: 実画面イメージ">
                     <div class="max-w-4xl mx-auto">
                         <div class="text-xs text-indigo-400 font-bold uppercase tracking-wider mb-1">UI Preview 03</div>
-                        <h2 class="text-xl sm:text-3xl font-extrabold text-white">名簿情報から、A4用紙にワンクリック印刷</h2>
-                        <p class="text-xs sm:text-sm text-slate-400 mt-1">前日に切り分けてネームホルダーに入れるだけで準備完了</p>
+                        <h2 class="text-xl sm:text-3xl font-extrabold text-white">名簿からA4用紙8面付けで自動印刷：QR付き会員証／スタッフ証</h2>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-1">まずは幹事の皆様（約20名）へ会員証をお配りし、「こんな画面も見られます」を体験いただく予定です</p>
 
                         <div class="mt-4 border border-slate-700 rounded-2xl overflow-hidden bg-slate-950 shadow-lg">
                             <img src="{{ asset('images/manual/09_staff_print_cards.png') }}"
@@ -451,17 +466,17 @@
                                 class="w-full max-h-[340px] object-cover object-top">
                         </div>
                         <div class="mt-3 text-xs text-slate-400">
-                            <span>💡 名前・所属・個別QRコードが自動印字。前日・当日のスタッフ配布がスムーズになります。</span>
+                            <span>💡 氏名・所属・個別QRコードを自動印字。普段は名札として使え、興味のある方だけスマホで読み取れます（必須運用ではありません）。</span>
                         </div>
                     </div>
                 </div>
 
-                <!-- スライド 13: 幹事にお願いしたい3つの情報 -->
+                <!-- スライド 13: 幹事にお願いしたい「3つの情報」 -->
                 <div class="slide-content hidden" data-title="幹事にお願いしたい「3つの情報」" data-section="第4部: ご協力のお願い">
                     <div class="max-w-4xl mx-auto">
                         <div class="text-xs text-amber-400 font-bold uppercase tracking-wider mb-1">Requests</div>
                         <h2 class="text-xl sm:text-3xl font-extrabold text-white">幹事の皆様に教えていただきたい「3つの情報」</h2>
-                        <p class="text-xs sm:text-sm text-slate-400 mt-1">各部会・リーダーの皆様がお持ちの運行計画や現場ノウハウを共有してください</p>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-1">各部会・リーダーの皆様がお持ちの計画やルールを共有してください（システムへの直接入力は不要です）</p>
 
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
                             <div class="bg-slate-800/90 border-2 border-indigo-500/50 p-5 rounded-2xl">
@@ -472,17 +487,18 @@
                                 </p>
                             </div>
                             <div class="bg-slate-800/90 border-2 border-indigo-500/50 p-5 rounded-2xl">
-                                <div class="text-indigo-400 font-black text-sm mb-1">② 人員・名簿情報</div>
-                                <h3 class="font-bold text-base text-white">誰が・いつ手伝ってくれるか</h3>
+                                <div class="text-indigo-400 font-black text-sm mb-1">② 人員・担当班情報</div>
+                                <h3 class="font-bold text-base text-white">誰が・どの班で参加予定か</h3>
                                 <p class="text-xs text-slate-300 mt-2 leading-relaxed">
-                                    担当スタッフ・ボランティアの氏名、携帯番号、参加可能日・時間帯。
+                                    担当スタッフ・協力者の氏名、フリガナ、所属、参加予定日・担当班。
+                                    <strong class="text-amber-300 block mt-1">※個人連絡先はシステムに登録しません</strong>
                                 </p>
                             </div>
                             <div class="bg-slate-800/90 border-2 border-indigo-500/50 p-5 rounded-2xl">
                                 <div class="text-indigo-400 font-black text-sm mb-1">③ 機材・場所ルール</div>
                                 <h3 class="font-bold text-base text-white">何がどこにあり、どんな制約があるか</h3>
                                 <p class="text-xs text-slate-300 mt-2 leading-relaxed">
-                                    台車・コーン・誘導棒・消耗品等の配置と持ち出しルール、1・2日目で異なる搬入出の場所と時間、駐車場の時間制約。
+                                    台車・カラーコーン・交通整理用の棒・消耗品等の配置と持ち出しルール、1・2日目で異なる搬入出の場所と時間、駐車場の時間制約。
                                 </p>
                             </div>
                         </div>
@@ -494,7 +510,7 @@
                     <div class="max-w-4xl mx-auto">
                         <div class="text-xs text-amber-400 font-bold uppercase tracking-wider mb-1">Details</div>
                         <h2 class="text-xl sm:text-3xl font-extrabold text-white">具体的な内容例（日常メモのままでOKです）</h2>
-                        <p class="text-xs sm:text-sm text-slate-400 mt-1">完璧な形式である必要はありません</p>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-1">きれいな清書は不要です。決まっている範囲から教えてください</p>
 
                         <div class="mt-6 overflow-hidden rounded-2xl border border-slate-700 bg-slate-800/60 text-xs sm:text-sm">
                             <table class="w-full text-left">
@@ -508,23 +524,23 @@
                                     <tr>
                                         <td class="p-3 font-bold text-indigo-300">① 運行・タスク</td>
                                         <td class="p-3">
-                                             ・前日設営の開始時間と手順（看板設置、テント組み立て等）<br>
-                                             ・車両通行止め開始・解除前後の最優先配置と手順<br>
-                                             ・ござ市開始・終了前後の通り状況変化に合わせた人員指示手順
+                                            ・前日設営の開始時間と手順（看板設置、テント組み立て、レンタル立会等）<br>
+                                            ・車両通行止め開始・解除前後の最優先配置と手順<br>
+                                            ・ござ市開始・終了前後の通り状況変化に合わせた人員指示手順
                                         </td>
                                     </tr>
                                     <tr>
-                                        <td class="p-3 font-bold text-indigo-300">② 人員名簿</td>
+                                        <td class="p-3 font-bold text-indigo-300">② 人員・担当班</td>
                                         <td class="p-3">
-                                            ・スタッフの氏名、携帯番号、所属部会<br>
-                                            ・参加可能日（前日・当日・撤収日）と午前/午後などの希望
+                                            ・スタッフの氏名、フリガナ、所属部会・団体（個人連絡先は登録しません）<br>
+                                            ・参加予定日（前日・1日目・2日目）と担当班、集合場所や副班長
                                         </td>
                                     </tr>
                                     <tr>
                                         <td class="p-3 font-bold text-indigo-300">③ 機材・場所</td>
                                         <td class="p-3">
-                                            ・台車、カラーコーン、交通整理用の棒（誘導棒）の定位置と持ち出しルール（勝手な持ち出し防止）<br>
-                                            ・ニッパー、ガムテープなどよく使われる備品・消耗品の保管場所（本陣裏への問い合わせ削減）<br>
+                                            ・台車、カラーコーン、交通整理用の棒（誘導棒）の定位置と持ち出しルール<br>
+                                            ・ニッパー、ガムテープなどよく使われる備品・消耗品の保管場所<br>
                                             ・1日目と2日目で異なる資機材搬入・搬出の場所・時間・順序<br>
                                             ・カラーコーン保管場所（番所地下等）、貸切駐車場3箇所の利用可能時間帯と鍵の担当者
                                         </td>
@@ -535,136 +551,152 @@
                     </div>
                 </div>
 
-                <!-- スライド 15: 入力代行サポート -->
-                <div class="slide-content hidden" data-title="入力代行サポート体制" data-section="第4部: ご協力のお願い">
+                <!-- スライド 15: 負担ゼロ＆安心の3大ガード -->
+                <div class="slide-content hidden" data-title="負担ゼロ＆安心の3大ガード" data-section="第4部: ご協力のお願い">
                     <div class="max-w-4xl mx-auto">
-                        <div class="text-xs text-emerald-400 font-bold uppercase tracking-wider mb-1">Support</div>
-                        <h2 class="text-xl sm:text-3xl font-extrabold text-white">幹事の皆様の入力負担はゼロに近づけます</h2>
-                        <p class="text-xs sm:text-sm text-slate-400 mt-1">パソコンが苦手でも大丈夫！私（佐藤）が全面代行します</p>
+                        <div class="text-xs text-emerald-400 font-bold uppercase tracking-wider mb-1">Support &amp; Safety</div>
+                        <h2 class="text-xl sm:text-3xl font-extrabold text-white">負担ゼロ＆安心してお任せいただくための3大ガード</h2>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-1">入力の手間・個人情報・当日の通信トラブルへの備えを先に固めています</p>
 
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
                             <div class="bg-indigo-950/40 border border-indigo-700/60 p-5 rounded-2xl">
-                                <div class="flex items-center space-x-2 text-indigo-300 font-bold text-sm mb-3">
-                                    <span>📝</span>
-                                    <span>どんな形式でも大歓迎</span>
-                                </div>
-                                <ul class="space-y-3 text-xs sm:text-sm text-slate-300">
-                                    <li>📸 去年の<strong class="text-white">手書きメモ</strong>をスマホで撮ってLINE送信</li>
-                                    <li>📎 お手持ちの<strong class="text-white">Excel・Word・PDF</strong>をそのまま送付</li>
-                                    <li>☕ 私（佐藤）が<strong class="text-white">口頭で15分ヒアリング</strong>（雑談でOK）</li>
+                                <div class="text-2xl mb-2">💻</div>
+                                <h3 class="font-bold text-sm text-indigo-300 mb-2">① 入力は私が代行</h3>
+                                <ul class="space-y-2 text-xs text-slate-300 leading-relaxed">
+                                    <li>・手書きメモを写真でLINE送信OK</li>
+                                    <li>・既存のExcel／Word／PDFをそのまま送付OK</li>
+                                    <li>・口頭で15分ヒアリングでもOK</li>
+                                    <li>・登録は私（佐藤）が代行。皆様はPDF確認のみ</li>
+                                </ul>
+                            </div>
+                            <div class="bg-amber-950/30 border border-amber-600/50 p-5 rounded-2xl">
+                                <div class="text-2xl mb-2">🔒</div>
+                                <h3 class="font-bold text-sm text-amber-300 mb-2">② 個人情報を最小限に保護</h3>
+                                <ul class="space-y-2 text-xs text-slate-300 leading-relaxed">
+                                    <li>・スタッフの個人連絡先は非保持設計</li>
+                                    <li>・管理画面は認証保護＆権限分離</li>
+                                    <li>・閲覧専用アカウントは機微情報を自動マスク</li>
+                                    <li>・定期バックアップでデータ消失を防止</li>
                                 </ul>
                             </div>
                             <div class="bg-emerald-950/40 border border-emerald-700/60 p-5 rounded-2xl">
-                                <div class="flex items-center space-x-2 text-emerald-300 font-bold text-sm mb-3">
-                                    <span>💻</span>
-                                    <span>私（佐藤）が代行します</span>
-                                </div>
-                                <ul class="space-y-3 text-xs sm:text-sm text-slate-300">
-                                    <li>⚙️ いただいた資料をもとに、<strong class="text-emerald-300">システム入力は私が代行</strong></li>
-                                    <li>🖨️ 登録完了後、画面印刷をお渡しします</li>
-                                    <li>👀 幹事の皆様は<strong class="text-emerald-300">「内容に間違いがないかチェック」</strong>するだけ</li>
+                                <div class="text-2xl mb-2">🖨️</div>
+                                <h3 class="font-bold text-sm text-emerald-300 mb-2">③ 紙の印刷物を正本確保</h3>
+                                <ul class="space-y-2 text-xs text-slate-300 leading-relaxed">
+                                    <li>・本番2週間前に確定版PDFを一括固定</li>
+                                    <li>・印刷物一式を常に最終防衛線として用意</li>
+                                    <li>・屋外の電波混雑や端末故障時も安心</li>
+                                    <li>・万一のサーバー障害でも祭りは止まらない</li>
                                 </ul>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- スライド 16: 本番までのスケジュール -->
-                <div class="slide-content hidden" data-title="本番までのスケジュール" data-section="第5部: 今後の進め方">
+                <!-- スライド 16: 第35回（2027年）の進め方と4か年の見通し -->
+                <div class="slide-content hidden" data-title="第35回（2027年）の進め方と4か年の見通し" data-section="第5部: 今後の進め方">
                     <div class="max-w-4xl mx-auto">
-                        <div class="text-xs text-indigo-400 font-bold uppercase tracking-wider mb-1">Schedule</div>
-                        <h2 class="text-xl sm:text-3xl font-extrabold text-white">本番までのスケジュールとマイルストーン</h2>
-                        <p class="text-xs sm:text-sm text-slate-400 mt-1">無理のないステップで確実に進めます</p>
+                        <div class="text-xs text-indigo-400 font-bold uppercase tracking-wider mb-1">Roadmap</div>
+                        <h2 class="text-xl sm:text-3xl font-extrabold text-white">第35回（2027年）の進め方と、4か年の見通し</h2>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-1">今年はまず紙とPDFで価値を実感いただき、4回開催を使ってゆっくり育てます</p>
 
                         <div class="mt-6 space-y-3 text-xs sm:text-sm">
-                            <div class="bg-slate-800/80 border border-indigo-500/40 p-4 rounded-xl flex items-center justify-between">
-                                <div class="flex items-center space-x-3">
+                            <div class="bg-slate-800/80 border border-indigo-500/50 p-4 rounded-xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
                                     <span class="bg-indigo-600 text-white font-bold px-2 py-0.5 rounded text-xs">Step 1</span>
-                                    <span class="font-bold text-white">本日〜本番直前</span>
-                                    <span class="text-slate-300">情報・メモ・名簿の共有受付（私・佐藤宛て）</span>
+                                    <span class="font-bold text-white">2027年4月〜5月（春）</span>
+                                    <span class="text-slate-300">情報共有の受付、入力代行、負担の大きい1〜2部会で個別デモ、幹事へQR会員証のお試し配布</span>
                                 </div>
-                                <span class="text-xs text-indigo-300 font-bold">幹事の皆様</span>
+                                <span class="text-xs text-indigo-300 font-bold shrink-0">紙PDF＋紹介</span>
                             </div>
-                            <div class="bg-slate-800/80 border border-slate-700 p-4 rounded-xl flex items-center justify-between">
-                                <div class="flex items-center space-x-3">
-                                    <span class="bg-slate-700 text-slate-300 font-bold px-2 py-0.5 rounded text-xs">Step 2</span>
-                                    <span class="font-bold text-white">来週〜更新の都度</span>
-                                    <span class="text-slate-300">私によるシステム代行入力・データ化</span>
+                            <div class="bg-slate-800/80 border border-slate-700 p-4 rounded-xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                                    <span class="bg-slate-700 text-slate-200 font-bold px-2 py-0.5 rounded text-xs">Step 2</span>
+                                    <span class="font-bold text-white">2027年6月〜8月（夏）</span>
+                                    <span class="text-slate-300">資機材・レンタル内訳、ござ市審査・許可証・保健所届出、白地図・来場者マップのPDF連動</span>
                                 </div>
-                                <span class="text-xs text-slate-400">佐藤作業</span>
+                                <span class="text-xs text-sky-300 font-bold shrink-0">実務連動</span>
                             </div>
-                            <div class="bg-slate-800/80 border border-slate-700 p-4 rounded-xl flex items-center justify-between">
-                                <div class="flex items-center space-x-3">
-                                    <span class="bg-slate-700 text-slate-300 font-bold px-2 py-0.5 rounded text-xs">Step 3</span>
-                                    <span class="font-bold text-white">幹事会都度</span>
-                                    <span class="text-slate-300">画面の確認・修正受付</span>
+                            <div class="bg-emerald-950/40 border border-emerald-500/40 p-4 rounded-xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                                    <span class="bg-emerald-600 text-white font-bold px-2 py-0.5 rounded text-xs">Step 3</span>
+                                    <span class="font-bold text-white">2027年9月〜10月10日〜11日</span>
+                                    <span class="text-slate-300">確定版PDF一括固定＆印刷物用意、紙を正本としたハイブリッド運行で安全に本番完走</span>
                                 </div>
-                                <span class="text-xs text-indigo-300 font-bold">幹事会全体</span>
+                                <span class="text-xs text-emerald-300 font-bold shrink-0">第35回本番</span>
                             </div>
-                            <div class="bg-emerald-950/40 border border-emerald-500/40 p-4 rounded-xl flex items-center justify-between">
-                                <div class="flex items-center space-x-3">
-                                    <span class="bg-emerald-600 text-white font-bold px-2 py-0.5 rounded text-xs">Step 4</span>
-                                    <span class="font-bold text-white">本番直前〜当日</span>
-                                    <span class="text-slate-300">スタッフ証印刷・前日設営・本番運行</span>
+                            <div class="bg-slate-800/60 border border-slate-700/80 p-4 rounded-xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                                    <span class="bg-slate-700 text-slate-300 font-bold px-2 py-0.5 rounded text-xs">Step 4</span>
+                                    <span class="font-bold text-white">2028年〜2030年（第36〜38回）</span>
+                                    <span class="text-slate-300">次年度複製で準備短縮 → 希望幹事の閲覧・一般会員QRを任意開放 → 協力幹事と分担定着</span>
                                 </div>
-                                <span class="text-xs text-emerald-300 font-bold">安心の本番へ</span>
+                                <span class="text-xs text-slate-400 font-bold shrink-0">段階定着</span>
                             </div>
                         </div>
                     </div>
                 </div>
 
                 <!-- スライド 17: まとめ -->
-                <div class="slide-content hidden" data-title="まとめ: 幹事全員でつくる安心の運営" data-section="第5部: 今後の進め方">
+                <div class="slide-content hidden" data-title="まとめ: まずは紙とPDFが便利になるところから" data-section="第5部: 今後の進め方">
                     <div class="max-w-4xl mx-auto text-center py-6">
                         <div class="text-xs text-indigo-400 font-bold uppercase tracking-wider mb-2">Conclusion</div>
                         <h2 class="text-2xl sm:text-4xl font-black text-white tracking-tight">
-                            幹事全員の知恵を結集し、<br>
+                            まずは「紙とPDFが便利になる」ところから。<br>
                             誰もがゆとりを持って楽しめるまつりへ
                         </h2>
-                        
+
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-8 text-left">
                             <div class="bg-slate-800/80 p-5 rounded-2xl border border-slate-700">
-                                <div class="text-xl mb-1">🛡️</div>
-                                <div class="font-bold text-white text-sm">的確な指示と安心</div>
-                                <p class="text-xs text-slate-400 mt-1">状況把握や確認に追われず、落ち着いて適切な指示出しに専念できます。</p>
+                                <div class="text-xl mb-1">📄</div>
+                                <div class="font-bold text-white text-sm">操作不要・紙のままでOK</div>
+                                <p class="text-xs text-slate-400 mt-1">ログイン強制はありません。見やすく修正の速い資料をお届けすることが今年のゴールです。</p>
                             </div>
                             <div class="bg-slate-800/80 p-5 rounded-2xl border border-slate-700">
                                 <div class="text-xl mb-1">💎</div>
                                 <div class="font-bold text-white text-sm">現場ノウハウは最大の資産</div>
-                                <p class="text-xs text-slate-400 mt-1">各リーダー・部会の皆様がお持ちの綿密な計画こそが、このまつりを支える財産です。</p>
+                                <p class="text-xs text-slate-400 mt-1">各部会・リーダーの皆様がお持ちの計画やルールこそが、安全な運営を支える財産です。</p>
                             </div>
                             <div class="bg-slate-800/80 p-5 rounded-2xl border border-slate-700">
                                 <div class="text-xl mb-1">🤝</div>
                                 <div class="font-bold text-white text-sm">入力は私が代行</div>
-                                <p class="text-xs text-slate-400 mt-1">難しい作業はありません。まずはメモやExcelをお寄せください。</p>
+                                <p class="text-xs text-slate-400 mt-1">難しい作業はありません。まずはお手元のメモや既存Excelをお寄せください。</p>
                             </div>
                         </div>
 
-                        <div class="mt-8 p-4 bg-indigo-950/60 border border-indigo-500/40 rounded-2xl max-w-xl mx-auto">
+                        <div class="mt-8 p-4 bg-indigo-950/60 border border-indigo-500/40 rounded-2xl max-w-2xl mx-auto">
                             <p class="text-sm sm:text-base font-bold text-indigo-200">
-                                「今年みんなで情報を作れば、来年からはずっと楽になります」<br>
-                                ご協力を心よりお願い申し上げます！
+                                「今年みんなで情報を整えれば、来年からはずっと楽になります」<br>
+                                どうか無理のない範囲でご協力をお願いいたします！
                             </p>
                         </div>
                     </div>
                 </div>
 
-                <!-- スライド 18: 質疑応答・ご意見交換 -->
-                <div class="slide-content hidden" data-title="ご意見・ご質問（質疑応答）" data-section="質疑応答">
-                    <div class="max-w-4xl mx-auto text-center py-8">
+                <!-- スライド 18: 質疑応答・よくあるご懸念 -->
+                <div class="slide-content hidden" data-title="ご意見・ご質問（よくあるご懸念）" data-section="質疑応答">
+                    <div class="max-w-4xl mx-auto text-center py-6">
                         <span class="text-4xl mb-3 inline-block">💬</span>
                         <h2 class="text-2xl sm:text-4xl font-black text-white">ご清聴ありがとうございました</h2>
-                        <p class="text-sm sm:text-base text-slate-300 mt-3">ご質問・ご懸念点、何でもお聞かせください</p>
+                        <p class="text-sm sm:text-base text-slate-300 mt-2">ご質問・ご懸念点、どんな小さなことでもお聞かせください</p>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-8 max-w-2xl mx-auto text-left text-xs sm:text-sm">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-8 text-left text-xs sm:text-sm">
                             <div class="bg-slate-800/70 p-4 rounded-xl border border-slate-700">
-                                <div class="font-bold text-indigo-300 mb-1">❓ よくあるご質問例</div>
-                                <p class="text-slate-400">「うちの部会は担当者が直前まで決まらないが大丈夫？」<br>→ 未確定の枠だけ空けておき、直前登録でOKです。</p>
+                                <div class="font-bold text-emerald-300 mb-1">Q. ITが苦手・見る時間がない</div>
+                                <p class="text-xs text-slate-300 leading-relaxed">→ 全く問題ありません。最後まで紙とPDFを受け取るだけで100%運営に参加いただけます。</p>
                             </div>
                             <div class="bg-slate-800/70 p-4 rounded-xl border border-slate-700">
-                                <div class="font-bold text-indigo-300 mb-1">📮 情報の送付先</div>
-                                <p class="text-slate-400">幹事会LINEグループ、または私（佐藤）宛てにお気軽にお送りください。</p>
+                                <div class="font-bold text-indigo-300 mb-1">Q. 担当者が直前まで決まらない</div>
+                                <p class="text-xs text-slate-300 leading-relaxed">→ 未確定の枠は空けて仮置きし、決まった時点で差し替え印刷できるので大丈夫です。</p>
                             </div>
+                            <div class="bg-slate-800/70 p-4 rounded-xl border border-slate-700">
+                                <div class="font-bold text-amber-300 mb-1">Q. まずは一部の部会だけ試せる？</div>
+                                <p class="text-xs text-slate-300 leading-relaxed">→ 大歓迎です。ござ市・資機材レンタル・行政届出など負担の重い所から個別にお手伝いします。</p>
+                            </div>
+                        </div>
+
+                        <div class="mt-6 inline-flex items-center space-x-2 bg-slate-800/70 border border-slate-700 px-4 py-2 rounded-full text-xs text-slate-300">
+                            <span>📮 情報の送付先：幹事会LINEグループ、または佐藤宛てにお気軽にお送りください</span>
                         </div>
                     </div>
                 </div>
