@@ -1,3 +1,5 @@
+import { copyTextToClipboard } from '../utils/clipboard.js';
+
 /**
  * 現場マイタイムテーブル 共通状態・URLコピー・トースト通知
  */
@@ -9,15 +11,15 @@ export function initCopyUrlButton() {
 
     copyUrlBtn.addEventListener('click', async () => {
         const url = window.location.href;
-        try {
-            await navigator.clipboard.writeText(url);
+        const copied = await copyTextToClipboard(url, {
+            fallbackPrompt: '以下のURLをコピーして保存してください:',
+        });
+        if (copied) {
             const originalHtml = copyUrlBtn.innerHTML;
             copyUrlBtn.innerHTML = '<span>✅</span><span>URLをコピーしました！</span>';
             setTimeout(() => {
                 copyUrlBtn.innerHTML = originalHtml;
             }, 2500);
-        } catch {
-            window.prompt('以下のURLをコピーして保存してください:', url);
         }
     });
 }

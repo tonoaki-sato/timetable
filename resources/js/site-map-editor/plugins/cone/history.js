@@ -1,3 +1,5 @@
+import { requestJson } from '../../../utils/api.js';
+
 /**
  * Undo / Redo ヒストリー管理
  */
@@ -67,7 +69,7 @@ export function createSiteMapConeHistory(ctx, deps) {
                     }
                 }
                 deps.renderer.renderAll();
-                const latest = await fetch(ctx.config.dataUrl, { headers: { Accept: 'application/json' } }).then((r) => r.json());
+                const latest = await requestJson(ctx.config.dataUrl, { method: 'GET' });
                 deps.api.applySummary(latest);
             } else {
                 // 始点〜終点を取り直して再作成

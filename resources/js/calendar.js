@@ -1,3 +1,5 @@
+import { requestJson } from './utils/api.js';
+import { copyTextToClipboard } from './utils/clipboard.js';
 import { showToast } from './utils/ui.js';
 import { initScheduleFormModal } from './schedules/form-modal.js';
 
@@ -11,7 +13,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
 function initCalendar(formModal) {
     let currentDetailEvent = null;
-    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
     const eventDetailModal = document.getElementById('eventDetailModal');
 
     // 1. クリックイベント委任（イベント詳細・クイック操作）
@@ -149,14 +150,9 @@ function initCalendar(formModal) {
             location: currentDetailEvent.location,
         };
 
-        fetch(url, {
+        requestJson(url, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': csrfToken,
-                Accept: 'application/json',
-            },
-            body: JSON.stringify(payload),
+            body: payload,
         })
             .then(() => {
                 showToast('主催者を設定しました！', 'success');
@@ -169,9 +165,12 @@ function initCalendar(formModal) {
             });
     }
 
-    function copyDetailLineText() {
+    async function copyDetailLineText() {
         if (!currentDetailEvent || !currentDetailEvent.share_text) return;
-        navigator.clipboard.writeText(currentDetailEvent.share_text).then(() => {
+        const copied = await copyTextToClipboard(currentDetailEvent.share_text, {
+            successMessage: '招集文をクリップボードにコピーしました！',
+        });
+        if (copied) {
             const btn = document.getElementById('copyLineTextBtn');
             if (btn) {
                 const originalHtml = btn.innerHTML;
@@ -182,7 +181,6 @@ function initCalendar(formModal) {
                     btn.classList.replace('bg-emerald-800', 'bg-emerald-600');
                 }, 2000);
             }
-            showToast('招集文をクリップボードにコピーしました！', 'success');
-        });
+        }
     }
 }

@@ -87,10 +87,4 @@ document.addEventListener('DOMContentLoaded', () => {
             detailModal.classList.remove('hidden');
         });
     });
-
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !detailModal.classList.contains('hidden')) {
-            closeModal();
-        }
-    });
 });

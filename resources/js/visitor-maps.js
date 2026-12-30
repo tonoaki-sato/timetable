@@ -1,3 +1,6 @@
+import { closeModal, openModal } from './utils/modal.js';
+import { confirmDialog } from './utils/ui.js';
+
 /**
  * 来場者マップ一覧画面スクリプト（厳格CSP準拠・ES Module）
  */
@@ -24,9 +27,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const fieldCredit = document.getElementById('field-credit-text');
     const fieldFooterNote = document.getElementById('field-footer-note');
 
-    const closeModal = () => {
-        modal.classList.add('hidden');
-        document.body.classList.remove('overflow-hidden');
+    const close = () => {
+        closeModal(modal);
     };
 
     const openCreate = (storeUrl) => {
@@ -64,8 +66,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (fieldThemeStyle) {
             fieldThemeStyle.value = 'shukuba_edo';
         }
-        modal.classList.remove('hidden');
-        document.body.classList.add('overflow-hidden');
+        openModal(modal);
     };
 
     const openEdit = (payload) => {
@@ -113,8 +114,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (fieldFooterNote) {
             fieldFooterNote.value = payload.footer_note || '';
         }
-        modal.classList.remove('hidden');
-        document.body.classList.add('overflow-hidden');
+        openModal(modal);
     };
 
     document.getElementById('btn-open-create-visitor-map')?.addEventListener('click', (e) => {
@@ -136,13 +136,23 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     document.querySelectorAll('.js-close-visitor-map-modal').forEach((btn) => {
-        btn.addEventListener('click', closeModal);
+        btn.addEventListener('click', close);
     });
 
     document.querySelectorAll('.js-confirm-delete-map').forEach((delForm) => {
-        delForm.addEventListener('submit', (e) => {
-            if (!window.confirm('この来場者マップを削除しますか？（元に戻せません）')) {
-                e.preventDefault();
+        delForm.addEventListener('submit', async (e) => {
+            if (delForm.dataset.confirmBypassed === '1') {
+                delete delForm.dataset.confirmBypassed;
+                return;
+            }
+            e.preventDefault();
+            const ok = await confirmDialog('この来場者マップを削除しますか？（元に戻せません）', {
+                variant: 'danger',
+                confirmText: '削除する',
+            });
+            if (ok) {
+                delForm.dataset.confirmBypassed = '1';
+                delForm.submit();
             }
         });
     });

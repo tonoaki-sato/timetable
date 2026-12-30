@@ -1,4 +1,5 @@
-import { openModal, parseRowPayload } from './modal-utils.js';
+import { parseJsonDataset } from '../utils/dom.js';
+import { openModal } from '../utils/modal.js';
 
 /**
  * スタッフ削除確認モーダル
@@ -18,7 +19,7 @@ export function initStaffDeleteModal() {
             return;
         }
 
-        const staff = parseRowPayload(deleteBtn);
+        const staff = parseJsonDataset(deleteBtn.closest('tr.staff-row'), 'staff');
         if (!staff) {
             return;
         }

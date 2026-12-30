@@ -1,4 +1,5 @@
-import { openModal, parseRowPayload } from './modal-utils.js';
+import { parseJsonDataset } from '../utils/dom.js';
+import { openModal } from '../utils/modal.js';
 
 /**
  * スタッフ閲覧専用 詳細モーダル
@@ -61,7 +62,7 @@ export function initStaffDetailModal() {
         if (!viewBtn) {
             return;
         }
-        const staff = parseRowPayload(viewBtn);
+        const staff = parseJsonDataset(viewBtn.closest('tr.staff-row'), 'staff');
         if (staff) {
             openDetail(staff);
         }
@@ -72,7 +73,7 @@ export function initStaffDetailModal() {
         if (!row) {
             return;
         }
-        const staff = parseRowPayload(row);
+        const staff = parseJsonDataset(row, 'staff');
         if (staff) {
             openDetail(staff);
         }

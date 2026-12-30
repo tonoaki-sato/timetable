@@ -1,14 +1,23 @@
+import { requestJsonResult } from '../utils/api.js';
 import { showToast } from '../utils/ui.js';
+
+let quickSearchController = null;
 
 /**
  * グローバル横断検索モーダル (Ctrl+K / Cmd+K)
  */
 export function initQuickSearch() {
+    if (quickSearchController) {
+        return quickSearchController;
+    }
+
     const modal = document.getElementById('quickSearchModal');
     const input = document.getElementById('quick-search-input');
     const resultsEl = document.getElementById('quick-search-results');
     const statusEl = document.getElementById('quick-search-status');
-    if (!modal || !input || !resultsEl) return;
+    if (!modal || !input || !resultsEl) {
+        return null;
+    }
 
     const searchUrl = modal.dataset.searchUrl || '/search/quick';
     let debounceTimer = null;
@@ -30,6 +39,14 @@ export function initQuickSearch() {
     const closeModal = () => {
         modal.classList.add('hidden');
         selectedIndex = -1;
+    };
+
+    const toggleModal = () => {
+        if (modal.classList.contains('hidden')) {
+            openModal();
+        } else {
+            closeModal();
+        }
     };
 
     const updateActiveHighlight = () => {
@@ -126,17 +143,12 @@ export function initQuickSearch() {
 
         try {
             const url = trimmed === '' ? searchUrl : `${searchUrl}?q=${encodeURIComponent(trimmed)}`;
-            const res = await fetch(url, {
-                headers: {
-                    Accept: 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                },
-                credentials: 'same-origin',
+            const result = await requestJsonResult(url, {
+                method: 'GET',
                 signal: activeController.signal,
             });
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            const data = await res.json();
-            renderResults(data);
+            if (!result.ok) throw new Error(result.message || `HTTP ${result.status}`);
+            renderResults(result.data);
         } catch (err) {
             if (err.name === 'AbortError') return;
             renderEmptyPrompt('検索中にエラーが発生しました。');
@@ -145,23 +157,8 @@ export function initQuickSearch() {
     };
 
     document.addEventListener('click', (e) => {
-        if (e.target.closest('[data-action="open-quick-search"]')) {
-            openModal();
-            return;
-        }
         if (e.target.closest('[data-close-quick-search]')) {
             closeModal();
-        }
-    });
-
-    document.addEventListener('keydown', (e) => {
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-            e.preventDefault();
-            if (modal.classList.contains('hidden')) {
-                openModal();
-            } else {
-                closeModal();
-            }
         }
     });
 
@@ -189,4 +186,7 @@ export function initQuickSearch() {
             window.location.href = links[selectedIndex].href;
         }
     });
+
+    quickSearchController = { openModal, closeModal, toggleModal };
+    return quickSearchController;
 }

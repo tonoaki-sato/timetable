@@ -241,12 +241,6 @@ export function initScheduleFormModal() {
         }
     });
 
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
-            close();
-        }
-    });
-
     form.addEventListener('change', (e) => {
         if (e.target.name === 'category') {
             handleCategoryChange(e.target.value);

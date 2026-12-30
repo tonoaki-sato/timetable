@@ -1,10 +1,13 @@
+import { requestJsonResult } from '../utils/api.js';
+import { copyTextToClipboard } from '../utils/clipboard.js';
+import { parseJsonDataset } from '../utils/dom.js';
+import { openModal } from '../utils/modal.js';
 import { confirmDialog, showToast } from '../utils/ui.js';
-import { openModal, parseRowPayload } from './modal-utils.js';
 
 /**
  * スタッフ QRコード・URL表示・名札PDFダウンロード・再発行モーダル
  */
-export function initStaffQrModal(csrfToken) {
+export function initStaffQrModal() {
     const modal = document.getElementById('modal-staff-qr');
     if (!modal) {
         return;
@@ -113,7 +116,7 @@ export function initStaffQrModal(csrfToken) {
 
     const openQrModal = async (triggerBtn) => {
         const qrUrl = triggerBtn.dataset.qrUrl;
-        currentStaffPayload = parseRowPayload(triggerBtn);
+        currentStaffPayload = parseJsonDataset(triggerBtn.closest('tr.staff-row'), 'staff');
         currentQrData = null;
 
         if (!qrUrl) {
@@ -132,14 +135,10 @@ export function initStaffQrModal(csrfToken) {
         openModal(modal);
 
         try {
-            const response = await fetch(qrUrl, {
-                headers: {
-                    Accept: 'application/json',
-                },
-            });
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok || !data.success) {
-                throw new Error(data.message || 'QRコード情報の取得に失敗しました。');
+            const result = await requestJsonResult(qrUrl, { method: 'GET' });
+            const data = result.data;
+            if (!result.ok || !data.success) {
+                throw new Error(result.message || 'QRコード情報の取得に失敗しました。');
             }
             renderQrData(data, { showReissueBanner: false });
         } catch (err) {
@@ -161,16 +160,17 @@ export function initStaffQrModal(csrfToken) {
         if (!shiftUrlInput || !shiftUrlInput.value) {
             return;
         }
-        try {
-            await navigator.clipboard.writeText(shiftUrlInput.value);
+        const copied = await copyTextToClipboard(shiftUrlInput.value, {
+            successMessage: 'マイタイムテーブルURLをコピーしました。',
+        });
+        if (copied) {
             if (copyUrlTextEl) {
                 copyUrlTextEl.textContent = 'コピー完了！';
                 setTimeout(() => {
                     copyUrlTextEl.textContent = 'URLコピー';
                 }, 2000);
             }
-            showToast('マイタイムテーブルURLをコピーしました。', 'success');
-        } catch {
+        } else {
             shiftUrlInput.select();
         }
     });
@@ -198,16 +198,10 @@ export function initStaffQrModal(csrfToken) {
         reissueBtn.disabled = true;
 
         try {
-            const response = await fetch(currentQrData.regenerate_token_url, {
-                method: 'POST',
-                headers: {
-                    Accept: 'application/json',
-                    'X-CSRF-TOKEN': csrfToken,
-                },
-            });
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok || !data.success) {
-                throw new Error(data.message || 'トークンの再発行に失敗しました。');
+            const result = await requestJsonResult(currentQrData.regenerate_token_url, { method: 'POST' });
+            const data = result.data;
+            if (!result.ok || !data.success) {
+                throw new Error(result.message || 'トークンの再発行に失敗しました。');
             }
 
             syncRowPayloadAfterReissue(data.staff_id, data);

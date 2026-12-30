@@ -62,13 +62,6 @@ export function initLocationModals() {
         });
     });
 
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-            closeModal(detailModal);
-            closeModal(formModal);
-        }
-    });
-
     const btnCreate = document.getElementById('btn-open-create-location');
     if (btnCreate) {
         btnCreate.addEventListener('click', () => {

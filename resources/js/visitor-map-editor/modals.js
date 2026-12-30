@@ -1,4 +1,5 @@
-import { requestFormData, requestJson } from './api.js';
+import { requestFormData, requestJson } from '../utils/api.js';
+import { closeModal, openModal } from '../utils/modal.js';
 
 /**
  * 会場配置差分同期モーダル・ベースマップ/キャラクター画像設定モーダル
@@ -11,9 +12,8 @@ export function initEditorModals(state, setStatus) {
     const syncProtectCheckbox = document.getElementById('sync-protect-manual');
 
     const closeAllModals = () => {
-        syncModal?.classList.add('hidden');
-        baseMapModal?.classList.add('hidden');
-        document.body.classList.remove('overflow-hidden');
+        closeModal(syncModal);
+        closeModal(baseMapModal);
     };
 
     document.querySelectorAll('.js-close-editor-modal').forEach((btn) => {
@@ -26,7 +26,7 @@ export function initEditorModals(state, setStatus) {
         syncListEl.innerHTML = '';
 
         try {
-            const res = await requestJson(state.routes.syncPreview);
+            const res = await requestJson(state.routes.syncPreview, { method: 'GET' });
             const diff = res.diff;
             const s = diff.summary || {};
             syncSummaryEl.textContent = `${diff.festival_edition_name} との差分: 新規 ${s.added || 0} / 位置・変更 ${s.moved || 0} / 情報更新 ${s.updated || 0} / 取消 ${s.removed || 0}`;
@@ -78,8 +78,7 @@ export function initEditorModals(state, setStatus) {
     };
 
     document.getElementById('btn-open-sync-modal')?.addEventListener('click', () => {
-        syncModal?.classList.remove('hidden');
-        document.body.classList.add('overflow-hidden');
+        openModal(syncModal);
         loadSyncDiff();
     });
 
@@ -89,10 +88,13 @@ export function initEditorModals(state, setStatus) {
         const selectedKeys = Array.from(document.querySelectorAll('.js-sync-diff-checkbox:checked')).map((el) => el.value);
         try {
             setStatus('差分を同期中...');
-            const res = await requestJson(state.routes.syncApply, 'POST', {
-                selected_keys: selectedKeys,
-                protect_manual_edits: Boolean(syncProtectCheckbox?.checked),
-                sync_facilities: true,
+            const res = await requestJson(state.routes.syncApply, {
+                method: 'POST',
+                body: {
+                    selected_keys: selectedKeys,
+                    protect_manual_edits: Boolean(syncProtectCheckbox?.checked),
+                    sync_facilities: true,
+                },
             });
             state.setData(res.data, 'sync-applied');
             closeAllModals();
@@ -119,8 +121,7 @@ export function initEditorModals(state, setStatus) {
             bmSelect.value = state.data.map?.base_map_source || 'builtin';
         }
         syncBmSelectVisibility();
-        baseMapModal?.classList.remove('hidden');
-        document.body.classList.add('overflow-hidden');
+        openModal(baseMapModal);
     });
 
     bmForm?.addEventListener('submit', async (e) => {
@@ -128,7 +129,7 @@ export function initEditorModals(state, setStatus) {
         const formData = new FormData(bmForm);
         try {
             setStatus('ベース地図・キャラ画像更新中...');
-            const res = await requestFormData(state.routes.baseMap, formData, 'PATCH');
+            const res = await requestFormData(state.routes.baseMap, formData, { methodOverride: 'PATCH' });
             state.setData(res.data, 'base-map-updated');
             closeAllModals();
             setStatus(res.message || '更新しました');

@@ -1,3 +1,5 @@
+import { closeModal, openModal } from './utils/modal.js';
+
 /**
  * ござ市 料金・貸出品・当日販売品単価設定（随時改定）スクリプト (CSP準拠・外部ESモジュール)
  */
@@ -35,24 +37,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const closeAllModals = () => {
-        [feeModal, rentalModal].forEach((m) => m?.classList.add('hidden'));
-        document.body.classList.remove('overflow-hidden');
-    };
-
-    const openModal = (modal) => {
-        if (!modal) return;
-        modal.classList.remove('hidden');
-        document.body.classList.add('overflow-hidden');
+        [feeModal, rentalModal].forEach((m) => closeModal(m));
     };
 
     document.querySelectorAll('.btn-close-modal, .modal-backdrop').forEach((el) => {
         el.addEventListener('click', closeAllModals);
-    });
-
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-            closeAllModals();
-        }
     });
 
     // 1. 出店料改定モーダル

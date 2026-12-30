@@ -1,4 +1,5 @@
-import { requestJson } from './visitor-map-editor/api.js';
+import { requestJson } from './utils/api.js';
+import { confirmDialog } from './utils/ui.js';
 import { initEditorCanvas } from './visitor-map-editor/canvas.js';
 import { initEditorInspector } from './visitor-map-editor/inspector.js';
 import { initEditorModals } from './visitor-map-editor/modals.js';
@@ -93,8 +94,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!canEdit) return;
         try {
             setStatus('横列整列・重なり解消中...');
-            const res = await requestJson(routes.autoAlign, 'POST', {
-                map_section: state.activeSection,
+            const res = await requestJson(routes.autoAlign, {
+                method: 'POST',
+                body: {
+                    map_section: state.activeSection,
+                },
             });
             if (res.previous_positions) {
                 state.pushUndo({
@@ -119,13 +123,20 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     document.getElementById('btn-renumber-spots')?.addEventListener('click', async () => {
-        if (!canEdit || !window.confirm('全スポットを地図の配置順（北側→南側、A列→B列→駐車場の左→右）で 1 から連番整理しますか？\n※ピン・カードともに非表示のスポットは番号を詰めて末尾へ退避します（↩ 元に戻す可）。')) {
+        if (!canEdit) {
+            return;
+        }
+        const ok = await confirmDialog(
+            '全スポットを地図の配置順（北側→南側、A列→B列→駐車場の左→右）で 1 から連番整理しますか？\n※ピン・カードともに非表示のスポットは番号を詰めて末尾へ退避します（↩ 元に戻す可）。',
+            { variant: 'primary', confirmText: '連番整理する' },
+        );
+        if (!ok) {
             return;
         }
 
         try {
             setStatus('連番整理中...');
-            const res = await requestJson(routes.spotsRenumber, 'POST', {});
+            const res = await requestJson(routes.spotsRenumber, { method: 'POST', body: {} });
             if (Array.isArray(res.previous_numbers) && res.previous_numbers.length > 0) {
                 state.pushUndo({
                     type: 'bulk-numbers',
@@ -145,29 +156,41 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             setStatus('元に戻しています...');
             if (entry.type === 'move-spot') {
-                const res = await requestJson(`${routes.spotsBaseUrl}/${entry.id}`, 'PUT', {
-                    pin_x: entry.pin_x,
-                    pin_y: entry.pin_y,
+                const res = await requestJson(`${routes.spotsBaseUrl}/${entry.id}`, {
+                    method: 'PUT',
+                    body: {
+                        pin_x: entry.pin_x,
+                        pin_y: entry.pin_y,
+                    },
                 });
                 state.setData(res.data, 'undo-move');
             } else if (entry.type === 'move-facility') {
-                const res = await requestJson(`${routes.facilitiesBaseUrl}/${entry.id}`, 'PUT', {
-                    pos_x: entry.pos_x,
-                    pos_y: entry.pos_y,
+                const res = await requestJson(`${routes.facilitiesBaseUrl}/${entry.id}`, {
+                    method: 'PUT',
+                    body: {
+                        pos_x: entry.pos_x,
+                        pos_y: entry.pos_y,
+                    },
                 });
                 state.setData(res.data, 'undo-move');
             } else if (entry.type === 'swap') {
-                const res = await requestJson(routes.spotsSwap, 'POST', {
-                    first_spot_id: entry.first_spot_id,
-                    second_spot_id: entry.second_spot_id,
+                const res = await requestJson(routes.spotsSwap, {
+                    method: 'POST',
+                    body: {
+                        first_spot_id: entry.first_spot_id,
+                        second_spot_id: entry.second_spot_id,
+                    },
                 });
                 state.setData(res.data, 'undo-swap');
             } else if (entry.type === 'bulk-positions' && entry.previous) {
-                const res = await requestJson(routes.restorePositions, 'POST', entry.previous);
+                const res = await requestJson(routes.restorePositions, { method: 'POST', body: entry.previous });
                 state.setData(res.data, 'undo-align');
             } else if (entry.type === 'bulk-numbers' && Array.isArray(entry.previous) && entry.previous.length > 0) {
-                const res = await requestJson(routes.spotsRestoreNumbers, 'POST', {
-                    spots: entry.previous,
+                const res = await requestJson(routes.spotsRestoreNumbers, {
+                    method: 'POST',
+                    body: {
+                        spots: entry.previous,
+                    },
                 });
                 state.setData(res.data, 'undo-renumber');
             }
@@ -185,17 +208,20 @@ document.addEventListener('DOMContentLoaded', () => {
         const map = state.data.map || {};
         try {
             setStatus('フッター注記更新中...');
-            const res = await requestJson(routes.updateMap, 'PUT', {
-                title: map.title,
-                subtitle: map.subtitle,
-                status: map.status,
-                layout_template: map.layout_template,
-                paper_size: map.paper_size,
-                theme_style: map.theme_style,
-                theme_bg_color: map.theme_bg_color,
-                show_legend: map.show_legend,
-                credit_text: map.credit_text,
-                footer_note: stamp,
+            const res = await requestJson(routes.updateMap, {
+                method: 'PUT',
+                body: {
+                    title: map.title,
+                    subtitle: map.subtitle,
+                    status: map.status,
+                    layout_template: map.layout_template,
+                    paper_size: map.paper_size,
+                    theme_style: map.theme_style,
+                    theme_bg_color: map.theme_bg_color,
+                    show_legend: map.show_legend,
+                    credit_text: map.credit_text,
+                    footer_note: stamp,
+                },
             });
             state.setData(res.data, 'footer-updated');
             const footerPreview = document.getElementById('editor-footer-preview');

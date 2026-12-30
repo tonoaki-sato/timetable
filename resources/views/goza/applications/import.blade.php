@@ -76,7 +76,7 @@
 
             <!-- 2. プレビュー＆クレンジング一覧 -->
             @if($previewToken && count($previewRows) > 0)
-            <form id="form-goza-csv-commit" method="POST" action="{{ route('goza.applications.import.commit') }}" class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
+            <form id="form-goza-csv-commit" method="POST" action="{{ route('goza.applications.import.commit') }}" data-disable-on-submit="取り込み中..." class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
                 @csrf
                 <input type="hidden" name="preview_token" value="{{ $previewToken }}">
 
@@ -170,6 +170,4 @@
             @endif
 
         </div>
-
-        @vite(['resources/js/goza-csv-import.js'])
 </x-layouts.app>

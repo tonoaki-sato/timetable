@@ -1,3 +1,5 @@
+import { closeModal, openModal } from './utils/modal.js';
+
 /**
  * 年次 資機材必要数・在庫管理スクリプト (CSP準拠・外部JavaScriptモジュール)
  */
@@ -54,23 +56,8 @@ function initCloneEditionModal() {
     const openBtn = document.getElementById('btn-open-edition-equipment-clone');
     if (!modal || !openBtn) return;
 
-    const openModal = () => {
-        modal.classList.remove('hidden');
-        document.body.classList.add('overflow-hidden');
-    };
-
-    const closeModal = () => {
-        modal.classList.add('hidden');
-        document.body.classList.remove('overflow-hidden');
-    };
-
-    openBtn.addEventListener('click', openModal);
+    openBtn.addEventListener('click', () => openModal(modal));
     modal.querySelectorAll('.btn-close-modal, .modal-backdrop').forEach((el) => {
-        el.addEventListener('click', closeModal);
-    });
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
-            closeModal();
-        }
+        el.addEventListener('click', () => closeModal(modal));
     });
 }

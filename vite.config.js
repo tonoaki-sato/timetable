@@ -38,7 +38,6 @@ export default defineConfig({
                 'resources/js/goza-pricing.js',
                 'resources/js/goza-applications.js',
                 'resources/js/goza-roster.js',
-                'resources/js/goza-csv-import.js',
                 'resources/js/goza-checkin.js',
                 'resources/js/goza-incidents.js',
                 'resources/js/visitor-maps.js',
@@ -54,6 +53,20 @@ export default defineConfig({
         }),
         tailwindcss(),
     ],
+    build: {
+        rolldownOptions: {
+            output: {
+                codeSplitting: {
+                    groups: [
+                        {
+                            name: 'app-utils',
+                            test: /\/resources\/js\/utils\//,
+                        },
+                    ],
+                },
+            },
+        },
+    },
     server: {
         watch: {
             ignored: ['**/storage/framework/views/**'],

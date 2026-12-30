@@ -7,8 +7,9 @@ import { createInspector } from './inspector.js';
 import { createInteractions } from './interactions.js';
 import { createSvgRenderer } from './svg-renderer.js';
 
-export function initBoothFacilityPlugin(appEl) {
+export function initBoothFacilityPlugin(appEl, options = {}) {
     const ctx = createBoothEditorContext(appEl);
+    ctx.prefetchedSvgPromise = options.prefetchedSvgPromise || null;
     ctx.getSvgCoords = (clientX, clientY) => getSvgCoords(ctx, clientX, clientY);
 
     const deps = {};

@@ -3,7 +3,6 @@ export function initSnapshotModals() {
     bindCreateSnapshotModal();
     bindBulkSnapshotModal();
     bindEditSnapshotModal();
-    bindEscapeClose();
 }
 
 function bindDetailModal() {
@@ -188,24 +187,6 @@ function bindEditSnapshotModal() {
             }
 
             modal.classList.remove('hidden');
-        });
-    });
-}
-
-function bindEscapeClose() {
-    const modalIds = [
-        'modal-report-detail',
-        'modal-create-snapshot',
-        'modal-bulk-snapshot',
-        'modal-edit-snapshot',
-    ];
-
-    document.addEventListener('keydown', (e) => {
-        if (e.key !== 'Escape') {
-            return;
-        }
-        modalIds.forEach((id) => {
-            document.getElementById(id)?.classList.add('hidden');
         });
     });
 }

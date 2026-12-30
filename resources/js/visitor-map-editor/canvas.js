@@ -1,6 +1,8 @@
-import { requestJson } from './api.js';
-import { PIN_RADIUS, computeSnappedPosition } from './snapping.js';
+import { requestJson } from '../utils/api.js';
+import { computeSnappedPosition } from './snapping.js';
 import { createSvgEl as svgEl } from '../site-map-editor/shared/svg-dom.js';
+import { clearGuides as clearLayerGuides, renderGuides as renderLayerGuides } from './canvas-guides.js';
+import { applyGrabVisuals, createCanvasNodeFactories } from './canvas-nodes.js';
 
 /**
  * ネイティブSVGベクターキャンバス
@@ -69,7 +71,7 @@ export function initEditorCanvas(state, setStatus) {
             return;
         }
         loadedBaseUrl = url;
-        layerBase.innerHTML = '';
+        layerBase.replaceChildren();
         layerBase.appendChild(svgEl('image', {
             href: url,
             x: vb.minX,
@@ -91,371 +93,24 @@ export function initEditorCanvas(state, setStatus) {
         };
     };
 
-    const clearGuides = () => {
-        layerGuides.innerHTML = '';
-    };
+    const clearGuides = () => clearLayerGuides(layerGuides);
+    const renderGuides = (snapped) => renderLayerGuides(layerGuides, getViewBox(), snapped);
 
-    const renderGuides = (snapped) => {
-        layerGuides.innerHTML = '';
-        if (!snapped) {
-            return;
-        }
-        const vb = getViewBox();
-        const x0 = Number(vb.minX || 0) + 16;
-        const x1 = Number(vb.minX || 0) + Number(vb.width || 960) - 16;
-        const y0 = Number(vb.minY || 0) + 12;
-        const y1 = Number(vb.minY || 0) + Number(vb.height || 330) - 12;
-
-        if (snapped.guideY !== null) {
-            layerGuides.appendChild(svgEl('line', {
-                x1: x0,
-                y1: snapped.guideY,
-                x2: x1,
-                y2: snapped.guideY,
-                stroke: snapped.displaced ? '#D97706' : '#4F46E5',
-                'stroke-width': 1.6,
-                'stroke-dasharray': '6 4',
-                'stroke-opacity': 0.85,
-            }));
-
-            const pillText = snapped.displaced
-                ? `${snapped.guideLabel || '横列'}（重なり回避）`
-                : (snapped.guideLabel || '水平揃え');
-            const pw = Math.max(96, pillText.length * 9.5 + 18);
-            const pillX = Math.min(x1 - pw - 4, Math.max(x0 + 4, snapped.x - pw / 2));
-            const pillY = snapped.guideY < 60 ? snapped.guideY + 18 : snapped.guideY - 22;
-
-            layerGuides.appendChild(svgEl('rect', {
-                x: pillX,
-                y: pillY - 11,
-                width: pw,
-                height: 18,
-                rx: 9,
-                fill: snapped.displaced ? '#FEF3C7' : '#EEF2FF',
-                stroke: snapped.displaced ? '#D97706' : '#4F46E5',
-                'stroke-width': 1,
-            }));
-            layerGuides.appendChild(svgEl('text', {
-                x: pillX + pw / 2,
-                y: pillY + 1.5,
-                'text-anchor': 'middle',
-                'font-size': 9.5,
-                'font-weight': '800',
-                fill: snapped.displaced ? '#92400E' : '#3730A3',
-            }, pillText));
-        }
-
-        if (snapped.guideX !== null) {
-            layerGuides.appendChild(svgEl('line', {
-                x1: snapped.guideX,
-                y1: y0,
-                x2: snapped.guideX,
-                y2: y1,
-                stroke: '#0D9488',
-                'stroke-width': 1.4,
-                'stroke-dasharray': '4 3',
-                'stroke-opacity': 0.8,
-            }));
-        }
-
-        if (snapped.displaced && snapped.collidedObstacle) {
-            layerGuides.appendChild(svgEl('circle', {
-                cx: snapped.collidedObstacle.x,
-                cy: snapped.collidedObstacle.y,
-                r: PIN_RADIUS + 4,
-                fill: 'none',
-                stroke: '#F59E0B',
-                'stroke-width': 2,
-                'stroke-dasharray': '3 2',
-            }));
-        }
-    };
-
-    const applyGrabVisuals = (node, type, active) => {
-        if (!node) return;
-        const grabRing = node.querySelector('.js-grab-ring');
-        const bodyGroup = node.querySelector('.js-pin-body');
-        if (grabRing) {
-            grabRing.setAttribute('display', active ? 'inline' : 'none');
-        }
-        if (bodyGroup) {
-            bodyGroup.setAttribute('transform', active ? 'scale(1.12)' : 'scale(1)');
-        }
-        if (active) {
-            svg.classList.add('cursor-grabbing');
-            if (node.parentNode) {
-                node.parentNode.appendChild(node);
-            }
-        } else {
-            svg.classList.remove('cursor-grabbing');
-        }
-    };
-
-    const createFacilityNode = (facId) => {
-        const g = svgEl('g', { 'data-fac-id': facId });
-        g.style.touchAction = 'none';
-
-        const selectRect = svgEl('rect', {
-            class: 'js-select-ring',
-            rx: 7,
-            fill: 'none',
-            stroke: '#4F46E5',
-            'stroke-width': 2.5,
-            'stroke-dasharray': '4 2',
-            display: 'none',
-        });
-        const grabRect = svgEl('rect', {
-            class: 'js-grab-ring',
-            rx: 8,
-            fill: 'rgba(79, 70, 229, 0.14)',
-            stroke: '#4F46E5',
-            'stroke-width': 1.5,
-            display: 'none',
-        });
-        const bodyGroup = svgEl('g', { class: 'js-pin-body' });
-        const boxRect = svgEl('rect', {
-            class: 'js-fac-box',
-            rx: 5,
-            stroke: '#FFFFFF',
-            'stroke-width': 1.8,
-        });
-        const txt = svgEl('text', {
-            class: 'js-fac-text',
-            x: 0,
-            y: 4.5,
-            'text-anchor': 'middle',
-            'font-size': 11.5,
-            'font-weight': '800',
-            fill: '#FFFFFF',
-        });
-        bodyGroup.appendChild(boxRect);
-        bodyGroup.appendChild(txt);
-        g.appendChild(grabRect);
-        g.appendChild(selectRect);
-        g.appendChild(bodyGroup);
-
-        g.addEventListener('pointerdown', (e) => {
-            const fac = (state.data.facilities || []).find((f) => f.id === facId);
-            if (!fac) return;
-
-            e.preventDefault();
-            e.stopPropagation();
-
-            state.selectedSpotId = null;
-            state.selectedFacilityId = fac.id;
-            state.notify('selection');
-
-            if (!state.canEdit) {
-                return;
-            }
-            const pt = clientToSvgCoords(e.clientX, e.clientY);
-            dragState = {
-                type: 'facility',
-                id: fac.id,
-                pointerId: e.pointerId,
-                startMouseX: pt.x,
-                startMouseY: pt.y,
-                origX: Number(fac.pos_x),
-                origY: Number(fac.pos_y),
-                curX: Number(fac.pos_x),
-                curY: Number(fac.pos_y),
-                scale: Number(fac.scale || 1),
-                moved: false,
-                node: g,
-            };
-
-            try {
-                svg.setPointerCapture(e.pointerId);
-            } catch {
-                // キャプチャ未対応ブラウザ時はwindowリスナーで継続
-            }
-            applyGrabVisuals(g, 'facility', true);
-        });
-
-        return g;
-    };
-
-    const createSpotNode = (spotId) => {
-        const g = svgEl('g', { 'data-spot-id': spotId });
-        g.style.touchAction = 'none';
-
-        const grabCircle = svgEl('circle', {
-            class: 'js-grab-ring',
-            cx: 0,
-            cy: 0,
-            r: PIN_RADIUS + 6.5,
-            fill: 'rgba(79, 70, 229, 0.16)',
-            stroke: '#4F46E5',
-            'stroke-width': 1.6,
-            display: 'none',
-        });
-        const selectCircle = svgEl('circle', {
-            class: 'js-select-ring',
-            cx: 0,
-            cy: 0,
-            r: PIN_RADIUS + 4.2,
-            fill: 'none',
-            stroke: '#4F46E5',
-            'stroke-width': 2.8,
-            display: 'none',
-        });
-        const bodyGroup = svgEl('g', { class: 'js-pin-body' });
-        const mainCircle = svgEl('circle', {
-            class: 'js-pin-circle',
-            cx: 0,
-            cy: 0,
-            r: PIN_RADIUS,
-            stroke: '#FFFFFF',
-            'stroke-width': 2.2,
-        });
-        const txt = svgEl('text', {
-            class: 'js-pin-text',
-            x: 0,
-            y: 4.8,
-            'text-anchor': 'middle',
-            'font-weight': '800',
-            fill: '#FFFFFF',
-        });
-        bodyGroup.appendChild(mainCircle);
-        bodyGroup.appendChild(txt);
-        g.appendChild(grabCircle);
-        g.appendChild(selectCircle);
-        g.appendChild(bodyGroup);
-
-        g.addEventListener('pointerdown', async (e) => {
-            const spot = (state.data.spots || []).find((s) => s.id === spotId);
-            if (!spot) return;
-
-            e.preventDefault();
-            e.stopPropagation();
-
-            if (state.swapMode && state.canEdit) {
-                if (!state.swapFirstSpotId) {
-                    state.swapFirstSpotId = spot.id;
-                    if (bannerEl) {
-                        bannerEl.textContent = `入替元 #${spot.pin_number} を選択済み — 入替先のピンをクリックしてください`;
-                    }
-                    state.notify('swap-select');
-                    return;
-                }
-                if (state.swapFirstSpotId !== spot.id) {
-                    const firstId = state.swapFirstSpotId;
-                    state.swapFirstSpotId = null;
-                    state.swapMode = false;
-                    try {
-                        setStatus('位置入替中...');
-                        const res = await requestJson(state.routes.spotsSwap, 'POST', {
-                            first_spot_id: firstId,
-                            second_spot_id: spot.id,
-                        });
-                        state.pushUndo({ type: 'swap', first_spot_id: firstId, second_spot_id: spot.id });
-                        state.setData(res.data, 'swap-done');
-                        setStatus(res.message || '位置を入れ替えました');
-                    } catch (err) {
-                        setStatus(err.message, true);
-                    }
-                }
-                return;
-            }
-
-            state.selectedFacilityId = null;
-            state.selectedSpotId = spot.id;
-            state.notify('selection');
-
-            if (!state.canEdit) {
-                return;
-            }
-
-            const pt = clientToSvgCoords(e.clientX, e.clientY);
-            const curPx = Number(spot.pin_x);
-            const curPy = Number(spot.pin_y);
-
-            dragState = {
-                type: 'spot',
-                id: spot.id,
-                pointerId: e.pointerId,
-                startMouseX: pt.x,
-                startMouseY: pt.y,
-                origX: curPx,
-                origY: curPy,
-                curX: curPx,
-                curY: curPy,
-                moved: false,
-                node: g,
-            };
-
-            try {
-                svg.setPointerCapture(e.pointerId);
-            } catch {
-                // キャプチャ未対応ブラウザ時はwindowリスナーで継続
-            }
-            applyGrabVisuals(g, 'spot', true);
-        });
-
-        return g;
-    };
-
-    const createLabelNode = (spotId) => {
-        const lblGroup = svgEl('g', { 'data-label-spot-id': spotId });
-        lblGroup.style.touchAction = 'none';
-
-        const rect = svgEl('rect', {
-            class: 'js-lbl-rect',
-            y: -11,
-            height: 22,
-            rx: 5,
-            fill: '#FFFDF8',
-            'stroke-width': 1.3,
-        });
-        const txt = svgEl('text', {
-            class: 'js-lbl-text',
-            x: 0,
-            y: 4,
-            'text-anchor': 'middle',
-            'font-size': 10.5,
-            'font-weight': '700',
-            fill: '#1E293B',
-        });
-        lblGroup.appendChild(rect);
-        lblGroup.appendChild(txt);
-
-        lblGroup.addEventListener('pointerdown', (e) => {
-            const spot = (state.data.spots || []).find((s) => s.id === spotId);
-            if (!spot || !state.canEdit || spot.label_x === null || spot.label_y === null) {
-                return;
-            }
-            e.preventDefault();
-            e.stopPropagation();
-            const lx = Number(spot.label_x);
-            const ly = Number(spot.label_y);
-            const pt = clientToSvgCoords(e.clientX, e.clientY);
-            dragState = {
-                type: 'label',
-                id: spot.id,
-                pointerId: e.pointerId,
-                startMouseX: pt.x,
-                startMouseY: pt.y,
-                origX: lx,
-                origY: ly,
-                curX: lx,
-                curY: ly,
-                moved: false,
-                node: lblGroup,
-            };
-            try {
-                svg.setPointerCapture(e.pointerId);
-            } catch {
-                // Fallback
-            }
-        });
-
-        return lblGroup;
-    };
+    const { createFacilityNode, createSpotNode, createLabelNode } = createCanvasNodeFactories({
+        state,
+        svg,
+        bannerEl,
+        setStatus,
+        clientToSvgCoords,
+        onStartDrag: (nextDragState) => {
+            dragState = nextDragState;
+        },
+    });
 
     const resetSectionDomMaps = () => {
-        layerLines.innerHTML = '';
-        layerFacilities.innerHTML = '';
-        layerSpots.innerHTML = '';
+        layerLines.replaceChildren();
+        layerFacilities.replaceChildren();
+        layerSpots.replaceChildren();
         clearGuides();
         spotNodes.clear();
         facilityNodes.clear();
@@ -735,7 +390,7 @@ export function initEditorCanvas(state, setStatus) {
         }
 
         clearGuides();
-        applyGrabVisuals(finished.node, finished.type, false);
+        applyGrabVisuals(svg, finished.node, finished.type, false);
 
         if (cancelled || !finished.moved) {
             renderOverlays();
@@ -764,9 +419,12 @@ export function initEditorCanvas(state, setStatus) {
         try {
             setStatus('座標保存中...');
             if (finished.type === 'spot') {
-                const res = await requestJson(`${state.routes.spotsBaseUrl}/${finished.id}`, 'PUT', {
-                    pin_x: finished.curX,
-                    pin_y: finished.curY,
+                const res = await requestJson(`${state.routes.spotsBaseUrl}/${finished.id}`, {
+                    method: 'PUT',
+                    body: {
+                        pin_x: finished.curX,
+                        pin_y: finished.curY,
+                    },
                 });
                 state.pushUndo({
                     type: 'move-spot',
@@ -776,15 +434,21 @@ export function initEditorCanvas(state, setStatus) {
                 });
                 state.setData(res.data, 'spot-moved');
             } else if (finished.type === 'label') {
-                const res = await requestJson(`${state.routes.spotsBaseUrl}/${finished.id}`, 'PUT', {
-                    label_x: finished.curX,
-                    label_y: finished.curY,
+                const res = await requestJson(`${state.routes.spotsBaseUrl}/${finished.id}`, {
+                    method: 'PUT',
+                    body: {
+                        label_x: finished.curX,
+                        label_y: finished.curY,
+                    },
                 });
                 state.setData(res.data, 'label-moved');
             } else if (finished.type === 'facility') {
-                const res = await requestJson(`${state.routes.facilitiesBaseUrl}/${finished.id}`, 'PUT', {
-                    pos_x: finished.curX,
-                    pos_y: finished.curY,
+                const res = await requestJson(`${state.routes.facilitiesBaseUrl}/${finished.id}`, {
+                    method: 'PUT',
+                    body: {
+                        pos_x: finished.curX,
+                        pos_y: finished.curY,
+                    },
                 });
                 state.pushUndo({
                     type: 'move-facility',
@@ -860,7 +524,10 @@ export function initEditorCanvas(state, setStatus) {
             const nx = Math.round((Number(spot.pin_x || 0) + dx) * 100) / 100;
             const ny = Math.round((Number(spot.pin_y || 0) + dy) * 100) / 100;
             try {
-                const res = await requestJson(`${state.routes.spotsBaseUrl}/${spot.id}`, 'PUT', { pin_x: nx, pin_y: ny });
+                const res = await requestJson(`${state.routes.spotsBaseUrl}/${spot.id}`, {
+                    method: 'PUT',
+                    body: { pin_x: nx, pin_y: ny },
+                });
                 state.setData(res.data, 'spot-nudge');
                 setStatus('微調整を保存');
             } catch (err) {

@@ -45,12 +45,6 @@ export function initTimetableFormModal() {
         el.addEventListener('click', closeModal);
     });
 
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
-            closeModal();
-        }
-    });
-
     const btnCreate = document.getElementById('btn-open-create-timetable');
     if (btnCreate) {
         btnCreate.addEventListener('click', () => {

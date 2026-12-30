@@ -1,4 +1,5 @@
-import { openModal } from './dom.js';
+import { openModal } from '../utils/modal.js';
+import { confirmDialog } from '../utils/ui.js';
 
 export function initPlanning() {
     // 未配置スタッフ検索・属性フィルタ
@@ -154,10 +155,17 @@ export function initPlanning() {
 
     // 解除確認ダイアログ
     document.querySelectorAll('.js-confirm-submit').forEach((form) => {
-        form.addEventListener('submit', (e) => {
+        form.addEventListener('submit', async (e) => {
+            if (form.dataset.confirmBypassed === '1') {
+                delete form.dataset.confirmBypassed;
+                return;
+            }
+            e.preventDefault();
             const message = form.dataset.confirmMessage || 'この操作を実行しますか？';
-            if (!window.confirm(message)) {
-                e.preventDefault();
+            const ok = await confirmDialog(message, { variant: 'danger' });
+            if (ok) {
+                form.dataset.confirmBypassed = '1';
+                form.submit();
             }
         });
     });

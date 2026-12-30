@@ -1,3 +1,5 @@
+import { bindDebouncedSearchInput } from '../utils/filters.js';
+
 /**
  * タスク管理画面の自動反映フィルターを初期化する
  */
@@ -24,40 +26,5 @@ export function initTaskFilters() {
     dateToInput?.addEventListener('change', submitForm);
     sectionSelect?.addEventListener('change', submitForm);
 
-    if (searchInput) {
-        let debounceTimer = null;
-        let isComposing = false;
-        let lastSubmittedValue = searchInput.value;
-
-        const submitIfChanged = () => {
-            if (searchInput.value === lastSubmittedValue) {
-                return;
-            }
-            lastSubmittedValue = searchInput.value;
-            submitForm();
-        };
-
-        searchInput.addEventListener('compositionstart', () => {
-            isComposing = true;
-        });
-
-        searchInput.addEventListener('compositionend', () => {
-            isComposing = false;
-            window.clearTimeout(debounceTimer);
-            debounceTimer = window.setTimeout(submitIfChanged, 350);
-        });
-
-        searchInput.addEventListener('input', () => {
-            if (isComposing) {
-                return;
-            }
-            window.clearTimeout(debounceTimer);
-            debounceTimer = window.setTimeout(submitIfChanged, 350);
-        });
-
-        searchInput.addEventListener('search', () => {
-            window.clearTimeout(debounceTimer);
-            submitIfChanged();
-        });
-    }
+    bindDebouncedSearchInput(searchInput, submitForm);
 }

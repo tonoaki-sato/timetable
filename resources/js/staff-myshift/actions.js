@@ -1,4 +1,4 @@
-import { getCsrfToken } from '../utils/api.js';
+import { requestFormDataResult } from '../utils/api.js';
 import {
     applyLeaderSectionTab,
     applyLeaderReqTab,
@@ -82,24 +82,14 @@ export function initMyShiftActions(state, { fetchRealtimeTimeline }) {
         }
 
         try {
-            const formData = new FormData(form);
-            const response = await fetch(form.action, {
-                method: 'POST',
-                headers: {
-                    'X-CSRF-TOKEN': getCsrfToken(),
-                    Accept: 'application/json',
-                },
-                body: formData,
-            });
+            const result = await requestFormDataResult(form.action, new FormData(form));
 
-            if (response.ok) {
-                const data = await response.json().catch(() => ({}));
+            if (result.ok) {
                 form.reset();
                 await fetchRealtimeTimeline({ skipLeaderPanelIfFocused: false });
-                state.showToast(data.message || '管理者（本部）へ送信しました。');
+                state.showToast(result.data.message || '管理者（本部）へ送信しました。');
             } else {
-                const err = await response.json().catch(() => ({}));
-                state.showToast(err.message || '申請の送信に失敗しました。入力内容をご確認ください。', true);
+                state.showToast(result.message || '申請の送信に失敗しました。入力内容をご確認ください。', true);
                 if (submitBtn) {
                     submitBtn.disabled = false;
                     submitBtn.textContent = originalBtnText;

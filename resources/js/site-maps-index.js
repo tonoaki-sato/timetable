@@ -34,12 +34,6 @@ function initCreateModal() {
     openBtn?.addEventListener('click', open);
     modal.querySelectorAll('.btn-close-modal, .modal-backdrop').forEach((el) => el.addEventListener('click', close));
 
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
-            close();
-        }
-    });
-
     if (modal.dataset.reopenOnError === '1') {
         open();
     }
@@ -87,12 +81,6 @@ function initEditModal() {
     });
 
     modal.querySelectorAll('.btn-close-modal, .modal-backdrop').forEach((el) => el.addEventListener('click', close));
-
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
-            close();
-        }
-    });
 
     if (modal.dataset.reopenOnError === '1') {
         const oldId = modal.dataset.oldSiteMapId;

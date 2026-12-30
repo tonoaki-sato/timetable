@@ -1,3 +1,4 @@
+import { syncBodyScrollLock } from '../utils/modal.js';
 import { confirmDialog } from '../utils/ui.js';
 
 /**
@@ -111,9 +112,7 @@ export function initGlobalEventHandlers() {
         if (closeBtn) {
             const selector = closeBtn.getAttribute('data-close-target');
             if (selector) document.querySelector(selector)?.classList.add('hidden');
-            if (document.querySelectorAll('[role="dialog"]:not(.hidden)').length === 0) {
-                document.body.classList.remove('overflow-hidden');
-            }
+            syncBodyScrollLock();
             return;
         }
 

@@ -1,10 +1,9 @@
+import { copyTextToClipboard } from './utils/clipboard.js';
 import { initStaffDeleteModal } from './staff/delete-modal.js';
 import { initStaffDetailModal } from './staff/detail-modal.js';
 import { initStaffFilters } from './staff/filters.js';
 import { initStaffFormModal } from './staff/form-modal.js';
-import { closeModal } from './staff/modal-utils.js';
 import { initStaffQrModal } from './staff/qr-modal.js';
-import { showToast } from './utils/ui.js';
 
 /**
  * 現場スタッフ・ボランティア管理画面エントリポイント (CSP準拠・Vite ES Module)
@@ -15,33 +14,18 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
     }
 
-    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     const storeUrl = app.dataset.storeUrl || '';
 
-    initEscapeModalClose();
     initInviteCopyButton();
     initStaffFilters(app);
 
     const detailModal = initStaffDetailModal();
-    initStaffFormModal(storeUrl, csrfToken);
-    initStaffQrModal(csrfToken);
+    initStaffFormModal(storeUrl);
+    initStaffQrModal();
     initStaffDeleteModal();
 
     handleInitialDetailQuery(detailModal);
 });
-
-function initEscapeModalClose() {
-    document.addEventListener('keydown', (e) => {
-        if (e.key !== 'Escape') {
-            return;
-        }
-        document.querySelectorAll('[role="dialog"]:not(.hidden)').forEach((modal) => {
-            if (modal.id !== 'appConfirmModal') {
-                closeModal(modal);
-            }
-        });
-    });
-}
 
 function initInviteCopyButton() {
     const copyInviteBtn = document.getElementById('copyInviteBtn');
@@ -63,12 +47,10 @@ function initInviteCopyButton() {
             'ご協力よろしくお願いいたします！',
         ].join('\n');
 
-        try {
-            await navigator.clipboard.writeText(message);
-            showToast('募集案内文をクリップボードにコピーしました。', 'success');
-        } catch {
-            prompt('以下の案内文をコピーして共有してください:', message);
-        }
+        await copyTextToClipboard(message, {
+            successMessage: '募集案内文をクリップボードにコピーしました。',
+            fallbackPrompt: '以下の案内文をコピーして共有してください:',
+        });
     });
 }
 

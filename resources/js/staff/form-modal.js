@@ -1,10 +1,12 @@
+import { requestFormDataResult } from '../utils/api.js';
+import { parseJsonDataset } from '../utils/dom.js';
 import { escapeHtml } from '../utils/html.js';
-import { openModal, parseRowPayload } from './modal-utils.js';
+import { openModal } from '../utils/modal.js';
 
 /**
  * スタッフ新規登録・編集共通モーダル
  */
-export function initStaffFormModal(storeUrl, csrfToken) {
+export function initStaffFormModal(storeUrl) {
     const modal = document.getElementById('modal-staff-form');
     const form = document.getElementById('staff-mutation-form');
     if (!modal || !form) {
@@ -78,7 +80,7 @@ export function initStaffFormModal(storeUrl, csrfToken) {
         if (!editBtn) {
             return;
         }
-        const staff = parseRowPayload(editBtn);
+        const staff = parseJsonDataset(editBtn.closest('tr.staff-row'), 'staff');
         if (staff) {
             openEditModal(staff);
         }
@@ -93,17 +95,9 @@ export function initStaffFormModal(storeUrl, csrfToken) {
         }
 
         try {
-            const response = await fetch(form.action, {
-                method: 'POST',
-                headers: {
-                    Accept: 'application/json',
-                    'X-CSRF-TOKEN': csrfToken,
-                },
-                body: new FormData(form),
-            });
-
-            const data = await response.json().catch(() => ({}));
-            if (response.ok && data.success) {
+            const result = await requestFormDataResult(form.action, new FormData(form));
+            const data = result.data;
+            if (result.ok && data.success) {
                 window.location.reload();
                 return;
             }
@@ -116,8 +110,8 @@ export function initStaffFormModal(storeUrl, csrfToken) {
                     }
                 });
             }
-            if (messages.length === 0 && data.message) {
-                messages.push(data.message);
+            if (messages.length === 0 && result.message) {
+                messages.push(result.message);
             }
             if (messages.length === 0) {
                 messages.push('保存に失敗しました。入力内容をご確認ください。');

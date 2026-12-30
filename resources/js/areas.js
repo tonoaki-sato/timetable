@@ -110,12 +110,6 @@ function initAreaDetailModal() {
     modal.querySelectorAll('.btn-close-modal, .modal-backdrop').forEach((el) => {
         el.addEventListener('click', closeModal);
     });
-
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
-            closeModal();
-        }
-    });
 }
 
 /**
@@ -238,12 +232,6 @@ function initAreaFormModal() {
 
     modal.querySelectorAll('.btn-close-modal, .modal-backdrop').forEach((el) => {
         el.addEventListener('click', closeModal);
-    });
-
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
-            closeModal();
-        }
     });
 
     if (modal.dataset.reopenOnError === '1') {

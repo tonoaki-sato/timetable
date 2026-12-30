@@ -1,31 +1,10 @@
+import { closeModal, openModal } from './utils/modal.js';
+import { confirmDialog } from './utils/ui.js';
 import { initTaskFilters } from './tasks/filter.js';
 import { initGroupModals } from './tasks/group-modals.js';
 import { initAssignSectionModal } from './tasks/assign-section-modal.js';
 import { initSingleTaskModals } from './tasks/single-modals.js';
 import { initCommonCreateModal } from './tasks/common-create-modal.js';
-
-function openModal(modalId) {
-    const el = document.getElementById(modalId);
-    if (!el) {
-        return;
-    }
-    el.classList.remove('hidden');
-    document.body.classList.add('overflow-hidden');
-}
-
-function closeModal(modalId) {
-    const el = document.getElementById(modalId);
-    if (!el) {
-        return;
-    }
-    el.classList.add('hidden');
-    const anyVisible = Array.from(document.querySelectorAll('[role="dialog"]')).some(
-        (dialog) => !dialog.classList.contains('hidden')
-    );
-    if (!anyVisible) {
-        document.body.classList.remove('overflow-hidden');
-    }
-}
 
 document.addEventListener('DOMContentLoaded', () => {
     const ctx = { openModal, closeModal };
@@ -39,21 +18,21 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-            document.querySelectorAll('[role="dialog"]:not(.hidden)').forEach((dialog) => {
-                if (dialog.id) {
-                    closeModal(dialog.id);
-                }
-            });
-        }
-    });
-
     document.querySelectorAll('.js-task-delete-form').forEach((form) => {
-        form.addEventListener('submit', (e) => {
+        form.addEventListener('submit', async (e) => {
+            if (form.dataset.confirmBypassed === '1') {
+                delete form.dataset.confirmBypassed;
+                return;
+            }
+            e.preventDefault();
             const title = form.dataset.taskTitle || 'このタスク';
-            if (!window.confirm(`作業タスク「${title}」を削除しますか？`)) {
-                e.preventDefault();
+            const ok = await confirmDialog(`作業タスク「${title}」を削除しますか？`, {
+                variant: 'danger',
+                confirmText: '削除する',
+            });
+            if (ok) {
+                form.dataset.confirmBypassed = '1';
+                form.submit();
             }
         });
     });

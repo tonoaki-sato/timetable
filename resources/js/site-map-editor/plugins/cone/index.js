@@ -6,8 +6,9 @@ import { createSiteMapConeInspector } from './inspector.js';
 import { createSiteMapConeInteractions } from './interactions.js';
 import { createSiteMapConeRenderer } from './svg-renderer.js';
 
-export function initConePlugin(appEl) {
+export function initConePlugin(appEl, options = {}) {
     const ctx = createConeEditorContext(appEl);
+    ctx.prefetchedSvgPromise = options.prefetchedSvgPromise || null;
     const deps = {};
 
     deps.inspector = createSiteMapConeInspector(ctx, deps);

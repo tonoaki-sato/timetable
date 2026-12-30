@@ -1,8 +1,18 @@
-import { BARRICADE_SPECS, STREET_RAILS_X } from './constants.js';
-import { selectionKey, showToast } from './context.js';
-import { fitToScreen, getSvgCoords, updateTransform, zoomAround } from '../../../shared/svg-map-viewport.js';
+import { selectionKey } from './context.js';
+import { alignSelectedCones as alignCones, duplicateSelected as dupSelected } from './cone-actions.js';
 import {
+    computeLinePreviewPoints as computePreview,
+    computeSnapPoint as computeSnap,
+    findNearestCone as findNearest,
+} from './geometry.js';
+import { fitToScreen, getSvgCoords, updateTransform } from '../../../shared/svg-map-viewport.js';
+import {
+    bindSpaceReleaseListeners,
+    bindWheelZoom,
     bindZoomButtons,
+    handleSpaceKeyDown,
+} from '../../core/canvas-controller.js';
+import {
     finishCanvasPan,
     isInteractiveControlTarget,
     moveCanvasPan,
@@ -14,76 +24,11 @@ import {
  * キャンバス操作・スナップ・連結プレビュー・D&D・ショートカット管理
  */
 export function createSiteMapConeInteractions(ctx, deps) {
-    const { scaleRatio } = ctx.config;
-
-    function computeSnapPoint(rawX, rawY, excludeIds = new Set()) {
-        deps.renderer.clearOverlays();
-        if (!ctx.state.snapEnabled) return { x: rawX, y: rawY };
-
-        let sx = rawX;
-        let sy = rawY;
-        const thresh = 2.0;
-
-        for (const railX of STREET_RAILS_X) {
-            if (Math.abs(rawX - railX) <= thresh) {
-                sx = railX;
-                deps.renderer.drawGuideLine(railX, 80, railX, 1100);
-                break;
-            }
-        }
-
-        for (const other of ctx.state.cones) {
-            if (excludeIds.has(other.id)) continue;
-            const ox = parseFloat(other.pos_x);
-            const oy = parseFloat(other.pos_y);
-            if (Math.abs(ox - rawX) <= thresh) {
-                sx = ox;
-                deps.renderer.drawGuideLine(ox, Math.min(sy, oy) - 12, ox, Math.max(sy, oy) + 12);
-            }
-            if (Math.abs(oy - rawY) <= thresh) {
-                sy = oy;
-                deps.renderer.drawGuideLine(Math.min(sx, ox) - 12, oy, Math.max(sx, ox) + 12, oy);
-            }
-        }
-
-        return { x: Math.round(sx * 100) / 100, y: Math.round(sy * 100) / 100 };
-    }
-
-    function computeLinePreviewPoints(startX, startY, endX, endY) {
-        const dx = endX - startX;
-        const dy = endY - startY;
-        const distPt = Math.hypot(dx, dy);
-        const distM = distPt / scaleRatio;
-        const barLenPt = 2.0 * scaleRatio;
-
-        let ux = 1;
-        let uy = 0;
-        if (distPt >= 0.5) {
-            ux = dx / distPt;
-            uy = dy / distPt;
-        }
-
-        const points = [];
-        if (ctx.state.selectedPitchMode === 'fixed_2m') {
-            const spans = Math.min(40, Math.max(1, Math.round(distM / 2.0)));
-            for (let i = 0; i <= spans; i++) {
-                points.push({
-                    x: Math.round((startX + ux * (i * barLenPt)) * 100) / 100,
-                    y: Math.round((startY + uy * (i * barLenPt)) * 100) / 100,
-                });
-            }
-        } else {
-            const spans = Math.min(40, Math.max(1, Math.ceil(distM / 2.0)));
-            for (let i = 0; i <= spans; i++) {
-                const t = i / spans;
-                points.push({
-                    x: Math.round((startX + dx * t) * 100) / 100,
-                    y: Math.round((startY + dy * t) * 100) / 100,
-                });
-            }
-        }
-        return points;
-    }
+    const computeSnapPoint = (rawX, rawY, excludeIds = new Set()) => computeSnap(ctx, deps, rawX, rawY, excludeIds);
+    const computeLinePreviewPoints = (startX, startY, endX, endY) => computePreview(ctx, startX, startY, endX, endY);
+    const findNearestCone = (svgX, svgY, maxDistPt = 6.0) => findNearest(ctx, svgX, svgY, maxDistPt);
+    const duplicateSelected = () => dupSelected(ctx, deps);
+    const alignSelectedCones = (mode) => alignCones(ctx, deps, mode);
 
     function updateModeBanner(customText = null) {
         const { modeBanner } = ctx.dom;
@@ -147,19 +92,6 @@ export function createSiteMapConeInteractions(ctx, deps) {
         });
 
         updateModeBanner();
-    }
-
-    function findNearestCone(svgX, svgY, maxDistPt = 6.0) {
-        let best = null;
-        let bestDist = maxDistPt;
-        for (const c of ctx.state.cones) {
-            const d = Math.hypot(parseFloat(c.pos_x) - svgX, parseFloat(c.pos_y) - svgY);
-            if (d <= bestDist) {
-                bestDist = d;
-                best = c;
-            }
-        }
-        return best;
     }
 
     function handleNodeMouseDown(e, kind, entity) {
@@ -250,95 +182,6 @@ export function createSiteMapConeInteractions(ctx, deps) {
     function handleCalloutAnchorMouseDown(e, callout) {
         deps.inspector.setSingleSelection('callout', callout.id);
         ctx.state.calloutAnchorDragId = callout.id;
-    }
-
-    async function duplicateSelected() {
-        if (ctx.state.selectedItems.size !== 1) return;
-        const { kind, id } = [...ctx.state.selectedItems.values()][0];
-        const entity = deps.inspector.findEntity(kind, id);
-        if (!entity) return;
-
-        if (kind === 'cone') {
-            await deps.api.createCone(
-                {
-                    pos_x: Math.round((parseFloat(entity.pos_x) + 2.0 * scaleRatio) * 100) / 100,
-                    pos_y: parseFloat(entity.pos_y),
-                    color: entity.color,
-                    label: entity.label || null,
-                    notes: entity.notes || null,
-                },
-                true,
-            );
-        } else if (kind === 'barricade') {
-            const spec = BARRICADE_SPECS[entity.barricade_type] || BARRICADE_SPECS.type_a;
-            const rad = ((parseInt(entity.rotation, 10) || 0) * Math.PI) / 180;
-            const step = spec.lengthM * scaleRatio;
-            await deps.api.createBarricade(
-                {
-                    barricade_type: entity.barricade_type,
-                    pos_x: Math.round((parseFloat(entity.pos_x) + Math.cos(rad) * step) * 100) / 100,
-                    pos_y: Math.round((parseFloat(entity.pos_y) + Math.sin(rad) * step) * 100) / 100,
-                    rotation: parseInt(entity.rotation, 10) || 0,
-                    label: entity.label || null,
-                    notes: entity.notes || null,
-                },
-                true,
-            );
-        } else if (kind === 'callout') {
-            await deps.api.createCallout(
-                {
-                    show_leader: entity.show_leader !== false,
-                    anchor_x: Math.round((parseFloat(entity.anchor_x) + 18) * 100) / 100,
-                    anchor_y: Math.round((parseFloat(entity.anchor_y) + 18) * 100) / 100,
-                    box_x: Math.round((parseFloat(entity.box_x) + 18) * 100) / 100,
-                    box_y: Math.round((parseFloat(entity.box_y) + 18) * 100) / 100,
-                    box_width: parseFloat(entity.box_width) || 76,
-                    box_height: parseFloat(entity.box_height) || 28,
-                    title: entity.title || null,
-                    body: entity.body || '注意事項',
-                    color_theme: entity.color_theme || 'amber',
-                    font_size: entity.font_size || null,
-                },
-                true,
-            );
-        }
-    }
-
-    async function alignSelectedCones(mode) {
-        const cones = [...ctx.state.selectedItems.values()]
-            .filter((s) => s.kind === 'cone')
-            .map((s) => deps.inspector.findEntity('cone', s.id))
-            .filter(Boolean);
-        if (cones.length < 2) return;
-
-        const before = cones.map((c) => ({ id: c.id, pos_x: c.pos_x, pos_y: c.pos_y }));
-        const items = [];
-
-        if (mode === 'left') {
-            const minX = Math.min(...cones.map((c) => parseFloat(c.pos_x)));
-            cones.forEach((c) => items.push({ id: c.id, pos_x: minX, pos_y: c.pos_y }));
-        } else if (mode === 'top') {
-            const minY = Math.min(...cones.map((c) => parseFloat(c.pos_y)));
-            cones.forEach((c) => items.push({ id: c.id, pos_x: c.pos_x, pos_y: minY }));
-        } else if (mode === '2m') {
-            const dxTotal = Math.max(...cones.map((c) => parseFloat(c.pos_x))) - Math.min(...cones.map((c) => parseFloat(c.pos_x)));
-            const dyTotal = Math.max(...cones.map((c) => parseFloat(c.pos_y))) - Math.min(...cones.map((c) => parseFloat(c.pos_y)));
-            const horizontal = dxTotal >= dyTotal;
-            const sorted = [...cones].sort((a, b) => (horizontal ? a.pos_x - b.pos_x : a.pos_y - b.pos_y));
-            const step = 2.0 * scaleRatio;
-            const baseX = parseFloat(sorted[0].pos_x);
-            const baseY = parseFloat(sorted[0].pos_y);
-            sorted.forEach((c, idx) => {
-                items.push({
-                    id: c.id,
-                    pos_x: horizontal ? Math.round((baseX + idx * step) * 100) / 100 : baseX,
-                    pos_y: horizontal ? baseY : Math.round((baseY + idx * step) * 100) / 100,
-                });
-            });
-        }
-
-        await deps.api.bulkUpdateCones(items, true, before);
-        showToast(ctx, '整列を適用しました');
     }
 
     function bindInteractionEvents() {
@@ -702,14 +545,7 @@ export function createSiteMapConeInteractions(ctx, deps) {
             }
         });
 
-        canvasContainer.addEventListener(
-            'wheel',
-            (e) => {
-                e.preventDefault();
-                zoomAround(ctx, e.deltaY < 0 ? 1.15 : 0.85, e.clientX, e.clientY);
-            },
-            { passive: false },
-        );
+        bindWheelZoom(ctx);
 
         // パレット D&D / クリック連携
         ctx.dom.paletteItems.forEach((item) => {
@@ -791,10 +627,8 @@ export function createSiteMapConeInteractions(ctx, deps) {
             const tag = document.activeElement?.tagName?.toLowerCase();
             if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
 
-            if (e.code === 'Space' && !state.spacePressed) {
-                e.preventDefault();
-                state.spacePressed = true;
-                updateCanvasCursor();
+            if (handleSpaceKeyDown(ctx, e, updateCanvasCursor)) {
+                return;
             } else if (e.key === 'v' || e.key === 'V') {
                 setToolMode('select');
             } else if (e.key === 'c' || e.key === 'C') {
@@ -902,19 +736,7 @@ export function createSiteMapConeInteractions(ctx, deps) {
             }
         });
 
-        window.addEventListener('keyup', (e) => {
-            if (e.code === 'Space') {
-                state.spacePressed = false;
-                updateCanvasCursor();
-            }
-        });
-
-        window.addEventListener('blur', () => {
-            if (state.spacePressed) {
-                state.spacePressed = false;
-                updateCanvasCursor();
-            }
-        });
+        bindSpaceReleaseListeners(ctx, updateCanvasCursor);
 
         // ツールバーボタン
         ctx.dom.modeButtons.forEach((btn) => {

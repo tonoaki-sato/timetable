@@ -106,15 +106,4 @@ export function initLocationTypesModals() {
             }
         });
     }
-
-    document.addEventListener('keydown', (e) => {
-        if (e.key !== 'Escape') return;
-        if (typeModal && !typeModal.classList.contains('hidden')) {
-            closeTypeModal();
-            return;
-        }
-        if (managerModal && !managerModal.classList.contains('hidden')) {
-            closeManager();
-        }
-    });
 }

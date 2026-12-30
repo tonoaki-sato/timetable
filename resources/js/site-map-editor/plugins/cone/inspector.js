@@ -1,3 +1,4 @@
+import { hideTooltip, moveTooltip, showTextTooltip } from '../../core/tooltip.js';
 import { bindCalloutInspectorEvents, populateCalloutInspector } from '../../shared/callout-inspector.js';
 import { openInlineCalloutBodyEditor } from '../../shared/callout-renderer.js';
 import { BARRICADE_SPECS, CALLOUT_COLORS, CONE_COLORS } from './constants.js';
@@ -294,8 +295,7 @@ export function createSiteMapConeInspector(ctx, deps) {
     }
 
     function showHoverTooltip(e, kind, entity) {
-        const { hoverTooltip } = ctx.dom;
-        if (!hoverTooltip || ctx.state.isMoving || ctx.state.calloutAnchorDragId || ctx.state.calloutResizeId) return;
+        if (ctx.state.isMoving || ctx.state.calloutAnchorDragId || ctx.state.calloutResizeId) return;
 
         let text = '';
         if (kind === 'cone') {
@@ -313,22 +313,11 @@ export function createSiteMapConeInspector(ctx, deps) {
             text = `${entity.title ? entity.title + ': ' : ''}${entity.body || ''}`;
         }
 
-        hoverTooltip.textContent = text;
-        hoverTooltip.classList.remove('hidden');
-        moveHoverTooltip(e);
+        showTextTooltip(ctx, e, text);
     }
 
-    function moveHoverTooltip(e) {
-        const { hoverTooltip, canvasContainer } = ctx.dom;
-        if (!hoverTooltip || hoverTooltip.classList.contains('hidden')) return;
-        const rect = canvasContainer.getBoundingClientRect();
-        hoverTooltip.style.left = `${e.clientX - rect.left + 12}px`;
-        hoverTooltip.style.top = `${e.clientY - rect.top + 12}px`;
-    }
-
-    function hideHoverTooltip() {
-        if (ctx.dom.hoverTooltip) ctx.dom.hoverTooltip.classList.add('hidden');
-    }
+    const moveHoverTooltip = (e) => moveTooltip(ctx, e);
+    const hideHoverTooltip = () => hideTooltip(ctx);
 
     function bindInspectorEvents() {
         const single = () => (ctx.state.selectedItems.size === 1 ? [...ctx.state.selectedItems.values()][0] : null);

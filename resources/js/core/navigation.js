@@ -1,3 +1,5 @@
+import { closeVisibleDialogs, syncBodyScrollLock } from '../utils/modal.js';
+
 /**
  * ヘッダーナビゲーション（ドロップダウン & Escキー制御）
  */
@@ -24,11 +26,13 @@ export function initNavigation() {
     });
 
     // 外側クリックでドロップダウンを閉じる
-    document.addEventListener('click', function (e) {
-        if (!e.target.closest('.nav-dropdown')) {
-            document.querySelectorAll('.dropdown-menu').forEach((m) => m.classList.add('hidden'));
-        }
-    });
+    if (dropdowns.length > 0) {
+        document.addEventListener('click', function (e) {
+            if (!e.target.closest('.nav-dropdown')) {
+                document.querySelectorAll('.dropdown-menu').forEach((m) => m.classList.add('hidden'));
+            }
+        });
+    }
 
     // Escキーで閉じる（ドロップダウン / モバイルメニュー / 汎用ダイアログモーダル）
     document.addEventListener('keydown', function (e) {
@@ -36,10 +40,8 @@ export function initNavigation() {
             document.querySelectorAll('.dropdown-menu').forEach((m) => m.classList.add('hidden'));
             const mobileMenu = document.getElementById('mobileMenuModal');
             if (mobileMenu) mobileMenu.classList.add('hidden');
-            document.querySelectorAll('[role="dialog"].fixed.inset-0:not(.hidden)').forEach((dialog) => {
-                if (dialog.id === 'mobileMenuModal' || dialog.id === 'appConfirmModal') return;
-                dialog.classList.add('hidden');
-            });
+            closeVisibleDialogs();
+            syncBodyScrollLock();
         }
     });
 }

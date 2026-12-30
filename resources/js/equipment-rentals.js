@@ -1,3 +1,6 @@
+import { closeModal, openModal } from './utils/modal.js';
+import { confirmDialog } from './utils/ui.js';
+
 /**
  * レンタル資機材 数量・レンタル料管理スクリプト (CSP準拠・外部JavaScriptモジュール)
  */
@@ -10,27 +13,10 @@ document.addEventListener('DOMContentLoaded', () => {
     initRealtimeSubtotalPreview();
 });
 
-function openModal(modal) {
-    if (!modal) return;
-    modal.classList.remove('hidden');
-    document.body.classList.add('overflow-hidden');
-}
-
-function closeModal(modal) {
-    if (!modal) return;
-    modal.classList.add('hidden');
-    document.body.classList.remove('overflow-hidden');
-}
-
 function bindModalCloseHandlers(modal) {
     if (!modal) return;
     modal.querySelectorAll('.btn-close-modal, .modal-backdrop').forEach((el) => {
         el.addEventListener('click', () => closeModal(modal));
-    });
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
-            closeModal(modal);
-        }
     });
 }
 
@@ -208,11 +194,15 @@ function initDeleteLineButtons() {
     if (!deleteForm) return;
 
     document.querySelectorAll('.btn-delete-rental-line').forEach((btn) => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', async () => {
             const url = btn.dataset.deleteUrl;
             const name = btn.dataset.lineName || 'この明細';
             if (!url) return;
-            if (!window.confirm(`「${name}」を削除しますか？`)) return;
+            const ok = await confirmDialog(`「${name}」を削除しますか？`, {
+                variant: 'danger',
+                confirmText: '削除する',
+            });
+            if (!ok) return;
 
             deleteForm.action = url;
             deleteForm.submit();

@@ -111,7 +111,9 @@ class GozaWebCsvImportTest extends TestCase
         $pageRes->assertDontSee('レンタル料再計算差異あり');
         $pageRes->assertSee('テスト申込候補');
         $pageRes->assertSee('要注意・出禁フラグ');
-        $this->assertMatchesRegularExpression('/goza-csv-import(?:-[a-zA-Z0-9_-]+)?\.js/', (string) $pageRes->getContent());
+        $pageRes->assertSee('data-disable-on-submit="取り込み中..."', false);
+        $pageRes->assertDontSee('goza-csv-import', false);
+        $this->assertMatchesRegularExpression('/assets\/app-[^"\']+\.js/', (string) $pageRes->getContent());
 
         // 一括確定コミット
         $commitRes = $this->actingAs($this->operator)->post(route('goza.applications.import.commit'), [

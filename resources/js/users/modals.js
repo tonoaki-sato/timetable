@@ -1,3 +1,5 @@
+import { closeModal, openModal } from '../utils/modal.js';
+
 /**
  * ユーザー詳細（閲覧専用）・新規登録・編集モーダル制御
  */
@@ -8,25 +10,12 @@ export function initUserModals(app) {
     const actorIsAdmin = app?.dataset.actorIsAdmin === '1';
 
     const closeAllModals = () => {
-        detailModal?.classList.add('hidden');
-        formModal?.classList.add('hidden');
-        document.body.classList.remove('overflow-hidden');
-    };
-
-    const openModal = (modal) => {
-        if (!modal) return;
-        modal.classList.remove('hidden');
-        document.body.classList.add('overflow-hidden');
+        closeModal(detailModal);
+        closeModal(formModal);
     };
 
     document.querySelectorAll('.btn-close-modal, .modal-backdrop').forEach((el) => {
         el.addEventListener('click', closeAllModals);
-    });
-
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-            closeAllModals();
-        }
     });
 
     // 1. 閲覧専用詳細モーダル

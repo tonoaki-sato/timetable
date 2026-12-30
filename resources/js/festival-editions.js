@@ -1,3 +1,5 @@
+import { closeModal, openModal } from './utils/modal.js';
+
 /**
  * 開催回次管理スクリプト (CSP準拠・外部ESモジュール)
  */
@@ -7,25 +9,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const form = document.getElementById('form-edition-mutation');
 
     const closeAllModals = () => {
-        detailModal?.classList.add('hidden');
-        formModal?.classList.add('hidden');
-        document.body.classList.remove('overflow-hidden');
-    };
-
-    const openModal = (modal) => {
-        if (!modal) return;
-        modal.classList.remove('hidden');
-        document.body.classList.add('overflow-hidden');
+        closeModal(detailModal);
+        closeModal(formModal);
     };
 
     document.querySelectorAll('.btn-close-modal, .modal-backdrop').forEach((el) => {
         el.addEventListener('click', closeAllModals);
-    });
-
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-            closeAllModals();
-        }
     });
 
     // 詳細モーダル

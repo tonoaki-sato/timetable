@@ -1,5 +1,7 @@
+import { requestJsonResult } from '../utils/api.js';
+import { copyTextToClipboard } from '../utils/clipboard.js';
+import { openModal } from '../utils/modal.js';
 import { showToast } from '../utils/ui.js';
-import { getCsrfToken, openModal } from './dom.js';
 
 export function initCheckin(workspace) {
     const editionId = workspace.dataset.editionId || '';
@@ -92,25 +94,19 @@ export function initCheckin(workspace) {
     });
 
     const postCheckin = async (staffId, payload) => {
-        const res = await fetch(checkinUrl, {
+        const result = await requestJsonResult(checkinUrl, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
-                'X-CSRF-TOKEN': getCsrfToken(),
-            },
-            body: JSON.stringify({
+            body: {
                 festival_edition_id: Number(editionId),
                 target_date: targetDate,
                 staff_id: Number(staffId),
                 ...payload,
-            }),
+            },
         });
-        const data = await res.json();
-        if (!res.ok || !data.success) {
-            throw new Error(data.message || '受付情報の更新に失敗しました。');
+        if (!result.ok || !result.data.success) {
+            throw new Error(result.message || '受付情報の更新に失敗しました。');
         }
-        return data;
+        return result.data;
     };
 
     // 出席ステータス ワンタップ更新
@@ -201,11 +197,11 @@ export function initCheckin(workspace) {
             openModal('modal-staff-qr');
 
             try {
-                const res = await fetch(qrUrlTemplate.replace('__STAFF_ID__', staffId), {
-                    headers: { Accept: 'application/json' },
+                const result = await requestJsonResult(qrUrlTemplate.replace('__STAFF_ID__', staffId), {
+                    method: 'GET',
                 });
-                const data = await res.json();
-                if (!res.ok || !data.success) {
+                const data = result.data;
+                if (!result.ok || !data.success) {
                     throw new Error('QRコードの取得に失敗しました。');
                 }
                 currentQrUrl = data.shift_url || '';
@@ -228,12 +224,10 @@ export function initCheckin(workspace) {
         if (!currentQrUrl) {
             return;
         }
-        try {
-            await navigator.clipboard.writeText(currentQrUrl);
-            showToast('マイシフトURLをコピーしました。', 'success');
-        } catch {
-            showToast('URLのコピーに失敗しました。', 'error');
-        }
+        await copyTextToClipboard(currentQrUrl, {
+            successMessage: 'マイシフトURLをコピーしました。',
+            errorMessage: 'URLのコピーに失敗しました。',
+        });
     });
 
     // 当日飛び込み登録＆即時配置モーダル
@@ -277,18 +271,13 @@ export function initCheckin(workspace) {
                 notes: String(formData.get('notes') || ''),
             };
 
-            const res = await fetch(walkInUrl, {
+            const result = await requestJsonResult(walkInUrl, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Accept: 'application/json',
-                    'X-CSRF-TOKEN': getCsrfToken(),
-                },
-                body: JSON.stringify(payload),
+                body: payload,
             });
-            const data = await res.json();
-            if (!res.ok || !data.success) {
-                throw new Error(data.message || '登録に失敗しました。');
+            const data = result.data;
+            if (!result.ok || !data.success) {
+                throw new Error(result.message || '登録に失敗しました。');
             }
 
             const staff = data.staff || {};
@@ -320,12 +309,10 @@ export function initCheckin(workspace) {
         if (!lastWalkInUrl) {
             return;
         }
-        try {
-            await navigator.clipboard.writeText(lastWalkInUrl);
-            showToast('マイシフトURLをコピーしました。', 'success');
-        } catch {
-            showToast('URLのコピーに失敗しました。', 'error');
-        }
+        await copyTextToClipboard(lastWalkInUrl, {
+            successMessage: 'マイシフトURLをコピーしました。',
+            errorMessage: 'URLのコピーに失敗しました。',
+        });
     });
 
     document.getElementById('walk-in-done-reload-btn')?.addEventListener('click', () => {

@@ -127,12 +127,6 @@ export function initScheduleDetailModal({ onOpenShare } = {}) {
         }
     });
 
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
-            close();
-        }
-    });
-
     return {
         openDetail,
         close,
