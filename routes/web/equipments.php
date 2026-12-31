@@ -29,6 +29,7 @@ Route::prefix('equipments/rentals')->name('equipments.rentals.')->group(function
 // 年次必要資機材集計
 Route::get('equipments/requirements', [EquipmentRequirementController::class, 'index'])->name('equipments.requirements.index');
 Route::post('equipments/requirements/bulk-save', [EquipmentRequirementController::class, 'bulkSave'])->name('equipments.requirements.bulk-save');
+Route::put('equipments/requirements/items/{equipment}', [EquipmentRequirementController::class, 'updateItem'])->name('equipments.requirements.items.update');
 Route::post('equipments/requirements/sync-auto', [EquipmentRequirementController::class, 'syncAuto'])->name('equipments.requirements.sync-auto');
 Route::post('equipments/requirements/clone-edition', [EquipmentRequirementController::class, 'cloneFromEdition'])->name('equipments.requirements.clone-edition');
 Route::get('equipments/requirements/export-csv', [EquipmentRequirementController::class, 'exportCsv'])->name('equipments.requirements.export-csv');

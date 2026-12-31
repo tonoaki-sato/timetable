@@ -54,40 +54,86 @@ class FestivalEditionEquipmentService
                     continue;
                 }
 
-                $requiredQty = $this->normalizeNullableInt($row['required_quantity'] ?? null);
-                $stockQty = $equipment->isCommittee()
-                    ? $this->normalizeNullableInt($row['stock_quantity'] ?? null)
-                    : null;
-                $bringInQty = $equipment->isPersonal()
-                    ? $this->normalizeNullableInt($row['bring_in_quantity'] ?? null)
-                    : null;
-                $notes = isset($row['notes']) && trim((string) $row['notes']) !== ''
-                    ? trim((string) $row['notes'])
-                    : null;
+                /** @var FestivalEditionEquipment|null $existing */
+                $existing = $existingMap->get($equipmentId);
 
-                if ($requiredQty === null && $stockQty === null && $bringInQty === null && $notes === null) {
-                    /** @var FestivalEditionEquipment|null $existing */
-                    $existing = $existingMap->get($equipmentId);
-                    if ($existing !== null) {
-                        $existing->delete();
-                        $savedCount++;
-                    }
-
-                    continue;
+                if ($this->persistEditionItem($edition, $equipment, $row, $existing, $userId)) {
+                    $savedCount++;
                 }
-
-                $this->editionEquipmentRepository->upsertForEdition($edition, $equipmentId, [
-                    'required_quantity' => $requiredQty,
-                    'stock_quantity' => $stockQty,
-                    'bring_in_quantity' => $bringInQty,
-                    'notes' => $notes,
-                    'updated_by' => $userId,
-                ]);
-                $savedCount++;
             }
 
             return $savedCount;
         });
+    }
+
+    /**
+     * 開催年次×単一資機材の必要数量・在庫数・持込数・年次メモを保存
+     *
+     * @param  array{required_quantity?: int|string|null, stock_quantity?: int|string|null, bring_in_quantity?: int|string|null, notes?: string|null}  $data
+     */
+    public function saveSingleItem(
+        FestivalEdition $edition,
+        Equipment $equipment,
+        array $data,
+        ?int $userId = null
+    ): void {
+        DB::transaction(function () use ($edition, $equipment, $data, $userId): void {
+            /** @var FestivalEditionEquipment|null $existing */
+            $existing = $this->editionEquipmentRepository
+                ->getMapByEquipmentId($edition)
+                ->get($equipment->id);
+
+            $this->persistEditionItem($edition, $equipment, $data, $existing, $userId);
+        });
+    }
+
+    /**
+     * 単一資機材の年次データを正規化して永続化（全項目 null 時は既存レコード削除）
+     *
+     * @param  array{required_quantity?: int|string|null, stock_quantity?: int|string|null, bring_in_quantity?: int|string|null, notes?: string|null}  $row
+     */
+    protected function persistEditionItem(
+        FestivalEdition $edition,
+        Equipment $equipment,
+        array $row,
+        ?FestivalEditionEquipment $existing,
+        ?int $userId
+    ): bool {
+        $requiredQty = $this->normalizeNullableInt($row['required_quantity'] ?? null);
+        $stockQty = $equipment->isCommittee()
+            ? $this->normalizeNullableInt($row['stock_quantity'] ?? null)
+            : null;
+        $bringInQty = $equipment->isPersonal()
+            ? $this->normalizeNullableInt($row['bring_in_quantity'] ?? null)
+            : null;
+
+        if (array_key_exists('notes', $row)) {
+            $notes = isset($row['notes']) && trim((string) $row['notes']) !== ''
+                ? trim((string) $row['notes'])
+                : null;
+        } else {
+            $notes = $existing?->notes;
+        }
+
+        if ($requiredQty === null && $stockQty === null && $bringInQty === null && $notes === null) {
+            if ($existing !== null) {
+                $existing->delete();
+
+                return true;
+            }
+
+            return false;
+        }
+
+        $this->editionEquipmentRepository->upsertForEdition($edition, $equipment->id, [
+            'required_quantity' => $requiredQty,
+            'stock_quantity' => $stockQty,
+            'bring_in_quantity' => $bringInQty,
+            'notes' => $notes,
+            'updated_by' => $userId,
+        ]);
+
+        return true;
     }
 
     /**

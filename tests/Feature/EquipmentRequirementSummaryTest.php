@@ -298,6 +298,8 @@ class EquipmentRequirementSummaryTest extends TestCase
     {
         $service = app(EquipmentRequirementAggregationService::class);
         $result2026 = $service->aggregateForEdition($this->edition2026);
+        $this->assertArrayNotHasKey('daily_breakdown', $result2026);
+        $this->assertArrayNotHasKey('daily_breakdown', $service->aggregateForEdition(null));
 
         $all2026 = collect(array_merge($result2026['committee_items'], $result2026['rental_items'], $result2026['personal_items']))
             ->keyBy('equipmentId');
@@ -367,6 +369,11 @@ class EquipmentRequirementSummaryTest extends TestCase
         $this->assertStringNotContainsString('エリアマスター', $tabNavMatches[0]);
         $this->assertStringNotContainsString('白地図マスター', $tabNavMatches[0]);
         $res->assertSee('カラーコーン合計');
+        $res->assertSee('参考税抜');
+        $res->assertDontSee('開催日別 自動算定サマリー');
+        $res->assertDontSee('見積へ →');
+        $res->assertDontSee('レンタル数量・料金管理（発注書・諸経費）へ →');
+        $res->assertDontSee('<span>機材・備品一覧</span>', false);
         $res->assertSee('1日目カラーコーン配置図');
         $res->assertSee('2日目カラーコーン配置図');
         $res->assertSee('=テスト大型テント');
@@ -615,8 +622,235 @@ class EquipmentRequirementSummaryTest extends TestCase
         $this->get(route('equipments.requirements.export-csv', ['festival_edition_id' => $this->edition2026->id]))->assertRedirect(route('login'));
         $this->get(route('equipments.requirements.pdf', ['festival_edition_id' => $this->edition2026->id]))->assertRedirect(route('login'));
         $this->post(route('equipments.requirements.bulk-save'))->assertRedirect(route('login'));
+        $this->put(route('equipments.requirements.items.update', $this->gozaWeight))->assertRedirect(route('login'));
         $this->post(route('equipments.requirements.sync-auto'))->assertRedirect(route('login'));
         $this->post(route('equipments.requirements.clone-edition'))->assertRedirect(route('login'));
+    }
+
+    public function test_requirements_table_columns_detail_modal_and_role_visibility(): void
+    {
+        FestivalEditionEquipment::factory()->create([
+            'festival_edition_id' => $this->edition2026->id,
+            'equipment_id' => $this->gozaWeight->id,
+            'required_quantity' => 12,
+            'stock_quantity' => 8,
+            'notes' => 'ウエイト4個不足のため買い足し検討',
+        ]);
+
+        // viewer 閲覧時
+        $viewerRes = $this->actingAs($this->viewer)
+            ->get(route('equipments.requirements.index', ['festival_edition_id' => $this->edition2026->id]));
+        $viewerRes->assertStatus(200);
+        $viewerHtml = (string) $viewerRes->getContent();
+
+        $this->assertSame(
+            ['品名', '規格・寸法', '自動算定', '必要数量', '在庫数', '過不足'],
+            $this->extractTableHeaders($viewerHtml, 'committee')
+        );
+        $this->assertSame(
+            ['品名', '規格・寸法', '自動算定', '必要数量', '単価 / 概算(税抜)'],
+            $this->extractTableHeaders($viewerHtml, 'rental')
+        );
+        $this->assertSame(
+            ['品名', '規格・寸法', '所有者 / 保管場所', '自動算定', '必要数量', '持込数', '過不足'],
+            $this->extractTableHeaders($viewerHtml, 'personal')
+        );
+
+        $viewerRes->assertDontSee('btn-edit-requirement', false);
+        $viewerRes->assertDontSee('id="modal-equipment-requirement-edit"', false);
+        $viewerRes->assertSee('id="modal-equipment-requirement-detail"', false);
+        $viewerRes->assertSee('title="年次メモあり"', false);
+
+        // 閲覧専用詳細モーダル内にフォームや編集・削除ボタンがないこと
+        $dom = new \DOMDocument;
+        libxml_use_internal_errors(true);
+        $dom->loadHTML('<?xml encoding="UTF-8">'.$viewerHtml);
+        libxml_clear_errors();
+        $xpath = new \DOMXPath($dom);
+        $detailModalNode = $xpath->query('//*[@id="modal-equipment-requirement-detail"]')->item(0);
+        $this->assertNotNull($detailModalNode);
+        $detailModalHtml = (string) $dom->saveHTML($detailModalNode);
+        $this->assertSame(0, $xpath->query('.//form', $detailModalNode)->length);
+        $this->assertSame(0, $xpath->query('.//*[contains(@class, "btn-edit-requirement")]', $detailModalNode)->length);
+        $this->assertStringNotContainsString('削除', $detailModalHtml);
+
+        // data-requirement JSON に詳細項目（コード・保管場所・年次メモ・自動算定内訳）が含まれること
+        $this->assertMatchesRegularExpression('/data-requirement="([^"]*goza_weight[^"]*)"/u', $viewerHtml);
+        preg_match_all('/data-requirement="([^"]+)"/u', $viewerHtml, $payloadMatches);
+        $payloadsByCode = [];
+        foreach ($payloadMatches[1] as $encoded) {
+            $decoded = json_decode(html_entity_decode($encoded, ENT_QUOTES | ENT_HTML5, 'UTF-8'), true);
+            if (is_array($decoded) && isset($decoded['code'])) {
+                $payloadsByCode[$decoded['code']] = $decoded;
+            }
+        }
+
+        $weightPayload = $payloadsByCode['goza_weight'] ?? null;
+        $this->assertNotNull($weightPayload);
+        $this->assertSame('番所地下倉庫', $weightPayload['storage_location_name']);
+        $this->assertSame('ウエイト4個不足のため買い足し検討', $weightPayload['edition_notes']);
+        $this->assertNotEmpty($weightPayload['breakdowns']);
+
+        $tentPayload = $payloadsByCode['EQ-TENT'] ?? null;
+        $this->assertNotNull($tentPayload);
+        $this->assertSame(10000, $tentPayload['latest_rental_unit_price']);
+        $this->assertNotEmpty($tentPayload['breakdowns']);
+
+        $brushPayload = $payloadsByCode['deck_brush'] ?? null;
+        $this->assertNotNull($brushPayload);
+        $this->assertSame('佐藤 外亮', $brushPayload['owner_staff_name']);
+
+        // Strict CSP & Vite アセット検証 (viewer)
+        $this->assertMatchesRegularExpression('/equipment-requirements(?:-[a-zA-Z0-9_-]+)?\.js/', $viewerHtml);
+        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*(?:\bsrc=|\bnonce=))[^>]*>/i', $viewerHtml);
+        $this->assertDoesNotMatchRegularExpression('/\son[a-z]+=/i', $viewerHtml);
+        $this->assertDoesNotMatchRegularExpression('/\sstyle=/i', $viewerHtml);
+
+        // admin 閲覧時（操作列・編集ボタン・編集モーダルあり）
+        $adminRes = $this->actingAs($this->admin)
+            ->get(route('equipments.requirements.index', ['festival_edition_id' => $this->edition2026->id]));
+        $adminRes->assertStatus(200);
+        $adminHtml = (string) $adminRes->getContent();
+
+        $this->assertSame(
+            ['品名', '規格・寸法', '自動算定', '必要数量', '在庫数', '過不足', '操作'],
+            $this->extractTableHeaders($adminHtml, 'committee')
+        );
+        $this->assertSame(
+            ['品名', '規格・寸法', '自動算定', '必要数量', '単価 / 概算(税抜)', '操作'],
+            $this->extractTableHeaders($adminHtml, 'rental')
+        );
+        $this->assertSame(
+            ['品名', '規格・寸法', '所有者 / 保管場所', '自動算定', '必要数量', '持込数', '過不足', '操作'],
+            $this->extractTableHeaders($adminHtml, 'personal')
+        );
+
+        $adminRes->assertSee('btn-edit-requirement', false);
+        $adminRes->assertSee('id="modal-equipment-requirement-edit"', false);
+        $this->assertMatchesRegularExpression('/equipment-requirements(?:-[a-zA-Z0-9_-]+)?\.js/', $adminHtml);
+        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*(?:\bsrc=|\bnonce=))[^>]*>/i', $adminHtml);
+        $this->assertDoesNotMatchRegularExpression('/\son[a-z]+=/i', $adminHtml);
+        $this->assertDoesNotMatchRegularExpression('/\sstyle=/i', $adminHtml);
+    }
+
+    public function test_update_item_endpoint_and_bulk_save_preserves_existing_notes(): void
+    {
+        // viewer は 403
+        $this->actingAs($this->viewer)
+            ->put(route('equipments.requirements.items.update', $this->gozaWeight), [
+                'festival_edition_id' => $this->edition2026->id,
+                'required_quantity' => 15,
+                'stock_quantity' => 10,
+                'notes' => '不正更新',
+            ])->assertForbidden();
+
+        // 実行委員会備品: 個別更新（区分外の bring_in_quantity は null 正規化、only_needed 維持）
+        $committeeRes = $this->actingAs($this->admin)
+            ->put(route('equipments.requirements.items.update', $this->gozaWeight), [
+                'festival_edition_id' => $this->edition2026->id,
+                'only_needed' => '1',
+                'required_quantity' => 14,
+                'stock_quantity' => 9,
+                'bring_in_quantity' => 99,
+                'notes' => '倉庫棚Bで保管',
+            ]);
+        $committeeRes->assertRedirect(route('equipments.requirements.index', [
+            'festival_edition_id' => $this->edition2026->id,
+            'only_needed' => 1,
+        ]));
+        $this->assertDatabaseHas('festival_edition_equipments', [
+            'festival_edition_id' => $this->edition2026->id,
+            'equipment_id' => $this->gozaWeight->id,
+            'required_quantity' => 14,
+            'stock_quantity' => 9,
+            'bring_in_quantity' => null,
+            'notes' => '倉庫棚Bで保管',
+        ]);
+
+        // レンタル機材: 個別更新（stock / bring_in は null 正規化）
+        $this->actingAs($this->admin)
+            ->put(route('equipments.requirements.items.update', $this->pipeTent), [
+                'festival_edition_id' => $this->edition2026->id,
+                'required_quantity' => 6,
+                'stock_quantity' => 50,
+                'bring_in_quantity' => 50,
+                'notes' => '予備2張追加手配',
+            ])->assertRedirect();
+        $this->assertDatabaseHas('festival_edition_equipments', [
+            'festival_edition_id' => $this->edition2026->id,
+            'equipment_id' => $this->pipeTent->id,
+            'required_quantity' => 6,
+            'stock_quantity' => null,
+            'bring_in_quantity' => null,
+            'notes' => '予備2張追加手配',
+        ]);
+
+        // 個人持込機材: 個別更新（stock は null 正規化）
+        $this->actingAs($this->admin)
+            ->put(route('equipments.requirements.items.update', $this->personalBrush), [
+                'festival_edition_id' => $this->edition2026->id,
+                'required_quantity' => 4,
+                'stock_quantity' => 50,
+                'bring_in_quantity' => 3,
+                'notes' => '前日夕方搬入',
+            ])->assertRedirect();
+        $this->assertDatabaseHas('festival_edition_equipments', [
+            'festival_edition_id' => $this->edition2026->id,
+            'equipment_id' => $this->personalBrush->id,
+            'required_quantity' => 4,
+            'stock_quantity' => null,
+            'bring_in_quantity' => 3,
+            'notes' => '前日夕方搬入',
+        ]);
+
+        // notes キーを含まない bulk-save では既存の年次メモが保持されること
+        $this->actingAs($this->admin)
+            ->post(route('equipments.requirements.bulk-save'), [
+                'festival_edition_id' => $this->edition2026->id,
+                'items' => [
+                    [
+                        'equipment_id' => $this->gozaWeight->id,
+                        'required_quantity' => 16,
+                        'stock_quantity' => 11,
+                    ],
+                ],
+            ])->assertRedirect();
+        $this->assertDatabaseHas('festival_edition_equipments', [
+            'festival_edition_id' => $this->edition2026->id,
+            'equipment_id' => $this->gozaWeight->id,
+            'required_quantity' => 16,
+            'stock_quantity' => 11,
+            'notes' => '倉庫棚Bで保管',
+        ]);
+
+        // 全項目空で個別保存するとレコードが削除されること
+        $this->actingAs($this->admin)
+            ->put(route('equipments.requirements.items.update', $this->gozaWeight), [
+                'festival_edition_id' => $this->edition2026->id,
+                'required_quantity' => '',
+                'stock_quantity' => '',
+                'notes' => '',
+            ])->assertRedirect();
+        $this->assertDatabaseMissing('festival_edition_equipments', [
+            'festival_edition_id' => $this->edition2026->id,
+            'equipment_id' => $this->gozaWeight->id,
+        ]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected function extractTableHeaders(string $html, string $section): array
+    {
+        preg_match('/<table[^>]*data-section="'.preg_quote($section, '/').'".*?<thead>(.*?)<\/thead>/s', $html, $tableMatches);
+        $this->assertNotEmpty($tableMatches, "Table for section '{$section}' was not found.");
+
+        preg_match_all('/<th[^>]*>(.*?)<\/th>/s', $tableMatches[1], $thMatches);
+
+        return array_map(
+            static fn (string $raw): string => trim(preg_replace('/\s+/u', ' ', strip_tags($raw)) ?? ''),
+            $thMatches[1]
+        );
     }
 
     public function test_booth_peak_aggregation_handles_day1_day2_and_both_participation_schedules(): void

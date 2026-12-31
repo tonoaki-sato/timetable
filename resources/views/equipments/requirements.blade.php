@@ -44,10 +44,6 @@
                         <span>必要数PDF</span>
                     </x-ui.button>
                 @endif
-                <x-ui.button variant="header-action" :href="route('equipments.index')">
-                    <span>🔧</span>
-                    <span>機材・備品一覧</span>
-                </x-ui.button>
             </x-slot:actions>
         </x-page-header>
 
@@ -64,6 +60,7 @@
         @else
             @php
                 $canEdit = auth()->user()?->can('update', App\Models\Equipment::class) ?? false;
+                $hasAnyItems = count($committeeItems) > 0 || count($rentalItems) > 0 || count($personalItems) > 0;
                 $rowIndex = 0;
             @endphp
 
@@ -74,7 +71,7 @@
                         ※ 自動算定 = <strong>全ブース・設備マスター（開催日ピーク最大） ＋ 全カラーコーン配置図（合計）</strong>
                     </div>
                     <div class="text-slate-500">
-                        確定必要数が空欄の品目は自動算定値をそのまま使用します。手入力または「自動算定を必要数量へ反映」で年次値として保存できます。
+                        確定必要数が空欄の品目は自動算定値をそのまま使用します。品名クリックで詳細（コード・年次メモ・自動算定の内訳）を確認できます。
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -101,10 +98,12 @@
                             </button>
                         </form>
 
-                        <button type="submit" form="form-edition-equipments-bulk-save"
-                            class="px-3 py-1 rounded-lg font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-2xs transition cursor-pointer">
-                            💾 年次数量・在庫を一括保存
-                        </button>
+                        @if($hasAnyItems)
+                            <button type="submit" form="form-edition-equipments-bulk-save"
+                                class="px-3 py-1 rounded-lg font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-2xs transition cursor-pointer">
+                                💾 年次数量・在庫を一括保存
+                            </button>
+                        @endif
                     @endif
                 </div>
             </div>
@@ -152,9 +151,8 @@
                         <span class="text-2xl font-bold font-mono text-sky-700">{{ number_format($summary->rentalTotalQuantity) }}</span>
                         <span class="text-xs text-slate-500">点（{{ $summary->rentalItemCount }}品目）</span>
                     </div>
-                    <div class="mt-1 text-[10px] text-slate-500 flex items-center justify-between">
-                        <span>参考税抜: ¥{{ number_format($summary->rentalEstimatedSubtotalExclTax) }}</span>
-                        <a href="{{ route('equipments.rentals.index', ['festival_edition_id' => $selectedEdition->id]) }}" class="text-indigo-600 font-bold hover:underline">見積へ →</a>
+                    <div class="mt-1 text-[10px] text-slate-500">
+                        参考税抜: ¥{{ number_format($summary->rentalEstimatedSubtotalExclTax) }}
                     </div>
                 </div>
 
@@ -171,13 +169,15 @@
                 </div>
             </div>
 
-            @if($canEdit)
+            @if($canEdit && $hasAnyItems)
                 <form id="form-edition-equipments-bulk-save" method="POST" action="{{ route('equipments.requirements.bulk-save') }}" class="space-y-4">
                     @csrf
                     <input type="hidden" name="festival_edition_id" value="{{ $selectedEdition->id }}">
                     @if($onlyNeeded)
                         <input type="hidden" name="only_needed" value="1">
                     @endif
+            @else
+                <div class="space-y-4">
             @endif
 
             <!-- セクション1: 実行委員会備品 -->
@@ -188,46 +188,57 @@
                         <span>実行委員会備品 — 年次必要数・在庫管理</span>
                     </span>
                     <span class="text-[11px] text-slate-500">
-                        保管場所ごとの年次在庫数と必要数量を突合し、不足・余剰を判定します
+                        年次在庫数と必要数量を突合し、不足・余剰を判定します（保管場所・コード・メモ・内訳は品名クリックで表示）
                     </span>
                 </div>
 
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-xs border-collapse">
+                    <table class="w-full text-left text-xs border-collapse" data-section="committee">
                         <thead>
                             <tr class="bg-slate-50/80 border-b border-slate-200 text-slate-600 font-semibold">
-                                <th class="py-2.5 px-3">品名 / 規格・寸法</th>
-                                <th class="py-2.5 px-3">保管場所</th>
+                                <th class="py-2.5 px-3">品名</th>
+                                <th class="py-2.5 px-3">規格・寸法</th>
                                 <th class="py-2.5 px-3 text-right">自動算定</th>
                                 <th class="py-2.5 px-3 text-right">必要数量</th>
                                 <th class="py-2.5 px-3 text-right">在庫数</th>
                                 <th class="py-2.5 px-3 text-center">過不足</th>
-                                <th class="py-2.5 px-3">年次メモ</th>
-                                <th class="py-2.5 px-3">自動算定の内訳</th>
+                                @if($canEdit)
+                                    <th class="py-2.5 px-3 text-right">操作</th>
+                                @endif
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             @forelse($committeeItems as $item)
                                 @php
                                     $idx = $rowIndex++;
+                                    $presenter = \App\Presenters\EquipmentRequirementItemPresenter::make($item);
+                                    $detailPayloadJson = json_encode($presenter->toDetailModalPayload(), JSON_UNESCAPED_UNICODE);
+                                    $editPayloadJson = $canEdit ? json_encode($presenter->toEditModalPayload(), JSON_UNESCAPED_UNICODE) : null;
                                 @endphp
-                                <tr class="hover:bg-slate-50/60 transition edition-equip-row" data-auto-qty="{{ $item->autoRequiredQuantity }}">
+                                <tr class="hover:bg-slate-50/60 transition edition-equip-row"
+                                    data-equipment-id="{{ $item->equipmentId }}"
+                                    data-auto-qty="{{ $item->autoRequiredQuantity }}">
                                     <td class="py-2.5 px-3">
                                         @if($canEdit)
                                             <input type="hidden" name="items[{{ $idx }}][equipment_id]" value="{{ $item->equipmentId }}">
                                         @endif
-                                        <div class="flex items-center space-x-1.5">
-                                            @if($item->code)
-                                                <span class="font-mono text-[10px] px-1.5 py-0.2 rounded bg-slate-100 border border-slate-300 text-slate-700">{{ $item->code }}</span>
+                                        <div class="inline-flex items-center space-x-1.5">
+                                            <button type="button"
+                                                class="btn-view-requirement font-bold text-slate-800 hover:text-indigo-600 hover:underline transition cursor-pointer text-left"
+                                                data-requirement="{{ $detailPayloadJson }}">
+                                                {{ $item->name }}
+                                            </button>
+                                            @if($presenter->hasEditionNotes())
+                                                <span class="text-[11px] text-slate-400 shrink-0" title="年次メモあり">📝</span>
                                             @endif
-                                            <span class="font-bold text-slate-900">{{ $item->name }}</span>
                                         </div>
-                                        @if($item->specification)
-                                            <div class="text-[10px] text-slate-500 mt-0.5">{{ $item->specification }}</div>
-                                        @endif
                                     </td>
-                                    <td class="py-2.5 px-3 text-[11px] text-slate-600 whitespace-nowrap">
-                                        {{ $item->storageLocationName }}
+                                    <td class="py-2.5 px-3 font-mono text-[11px] text-slate-600">
+                                        @if($item->specification)
+                                            {{ $item->specification }}
+                                        @else
+                                            <span class="text-slate-300">—</span>
+                                        @endif
                                     </td>
                                     <td class="py-2.5 px-3 text-right font-mono text-slate-500 whitespace-nowrap">
                                         {{ number_format($item->autoRequiredQuantity) }} {{ $item->unit }}
@@ -269,50 +280,24 @@
                                         @endif
                                     </td>
                                     <td class="py-2.5 px-3 text-center whitespace-nowrap">
-                                        <span class="badge-balance inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-bold border {{ $item->shortageOrSurplus === null ? 'bg-slate-50 text-slate-400 border-slate-200' : ($item->shortageOrSurplus < 0 ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200') }}">
-                                            @if($item->shortageOrSurplus === null)
-                                                —
-                                            @elseif($item->shortageOrSurplus > 0)
-                                                +{{ $item->shortageOrSurplus }}
-                                            @else
-                                                {{ $item->shortageOrSurplus }}
-                                            @endif
+                                        <span class="badge-balance inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-bold border {{ $presenter->shortageBadgeClasses() }}">
+                                            {{ $presenter->formattedShortageOrSurplus() }}
                                         </span>
                                     </td>
-                                    <td class="py-2.5 px-3">
-                                        @if($canEdit)
-                                            <input type="text"
-                                                name="items[{{ $idx }}][notes]"
-                                                value="{{ $item->editionNotes }}"
-                                                maxlength="255"
-                                                placeholder="破損・買足し等"
-                                                class="w-36 px-2 py-1 bg-white border border-slate-300 rounded-md text-[11px] text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                                        @else
-                                            <span class="text-[11px] text-slate-600">{{ $item->editionNotes ?: '—' }}</span>
-                                        @endif
-                                    </td>
-                                    <td class="py-2.5 px-3 text-[11px] text-slate-600 space-y-0.5">
-                                        @forelse($item->breakdowns as $b)
-                                            <div>
-                                                •
-                                                @if(!empty($b['url']))
-                                                    <a href="{{ $b['url'] }}" class="text-indigo-700 hover:underline font-medium">{{ $b['label'] }}</a>
-                                                @else
-                                                    <span class="font-medium">{{ $b['label'] }}</span>
-                                                @endif
-                                                : <strong class="font-mono text-slate-900">{{ $b['quantity'] }}{{ $b['unit'] }}</strong>
-                                                @if(!empty($b['detail']))
-                                                    <span class="text-[10px] text-slate-400">({{ $b['detail'] }})</span>
-                                                @endif
-                                            </div>
-                                        @empty
-                                            <span class="text-slate-400">使用計画なし</span>
-                                        @endforelse
-                                    </td>
+                                    @if($canEdit)
+                                        <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                                            <button type="button"
+                                                class="btn-edit-requirement inline-flex items-center space-x-1 px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-lg text-xs font-bold transition cursor-pointer"
+                                                data-edit-requirement="{{ $editPayloadJson }}">
+                                                <span>✏️</span>
+                                                <span>編集</span>
+                                            </button>
+                                        </td>
+                                    @endif
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="8" class="py-6 text-center text-slate-400">該当する実行委員会備品はありません。</td>
+                                    <td colspan="{{ $canEdit ? 7 : 6 }}" class="py-6 text-center text-slate-400">該当する実行委員会備品はありません。</td>
                                 </tr>
                             @endforelse
                         </tbody>
@@ -322,47 +307,62 @@
 
             <!-- セクション2: レンタル機材 -->
             <div class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
-                <div class="px-4 py-3 border-b border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <div class="px-4 py-3 border-b border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs">
                     <span class="font-bold text-slate-800 flex items-center space-x-1.5">
                         <span>🏢</span>
                         <span>レンタル機材 — 年次必要数量・単価確認</span>
                     </span>
-                    <a href="{{ route('equipments.rentals.index', ['festival_edition_id' => $selectedEdition->id]) }}"
-                        class="text-[11px] font-bold text-indigo-700 hover:text-indigo-900 hover:underline">
-                        💴 レンタル数量・料金管理（発注書・諸経費）へ →
-                    </a>
+                    <span class="text-[11px] text-slate-500">
+                        年次必要数量と現行参考単価の概算を確認します（コード・メモ・内訳は品名クリックで表示）
+                    </span>
                 </div>
 
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-xs border-collapse">
+                    <table class="w-full text-left text-xs border-collapse" data-section="rental">
                         <thead>
                             <tr class="bg-slate-50/80 border-b border-slate-200 text-slate-600 font-semibold">
-                                <th class="py-2.5 px-3">品名 / 規格・寸法</th>
+                                <th class="py-2.5 px-3">品名</th>
+                                <th class="py-2.5 px-3">規格・寸法</th>
                                 <th class="py-2.5 px-3 text-right">自動算定</th>
                                 <th class="py-2.5 px-3 text-right">必要数量</th>
                                 <th class="py-2.5 px-3 text-right">単価 / 概算(税抜)</th>
-                                <th class="py-2.5 px-3">年次メモ</th>
-                                <th class="py-2.5 px-3">自動算定の内訳</th>
+                                @if($canEdit)
+                                    <th class="py-2.5 px-3 text-right">操作</th>
+                                @endif
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             @forelse($rentalItems as $item)
                                 @php
                                     $idx = $rowIndex++;
+                                    $presenter = \App\Presenters\EquipmentRequirementItemPresenter::make($item);
+                                    $detailPayloadJson = json_encode($presenter->toDetailModalPayload(), JSON_UNESCAPED_UNICODE);
+                                    $editPayloadJson = $canEdit ? json_encode($presenter->toEditModalPayload(), JSON_UNESCAPED_UNICODE) : null;
                                 @endphp
-                                <tr class="hover:bg-slate-50/60 transition edition-equip-row" data-auto-qty="{{ $item->autoRequiredQuantity }}">
+                                <tr class="hover:bg-slate-50/60 transition edition-equip-row"
+                                    data-equipment-id="{{ $item->equipmentId }}"
+                                    data-auto-qty="{{ $item->autoRequiredQuantity }}"
+                                    data-unit-price="{{ $item->latestRentalUnitPrice ?? '' }}">
                                     <td class="py-2.5 px-3">
                                         @if($canEdit)
                                             <input type="hidden" name="items[{{ $idx }}][equipment_id]" value="{{ $item->equipmentId }}">
                                         @endif
-                                        <div class="flex items-center space-x-1.5">
-                                            @if($item->code)
-                                                <span class="font-mono text-[10px] px-1.5 py-0.2 rounded bg-slate-100 border border-slate-300 text-slate-700">{{ $item->code }}</span>
+                                        <div class="inline-flex items-center space-x-1.5">
+                                            <button type="button"
+                                                class="btn-view-requirement font-bold text-slate-800 hover:text-indigo-600 hover:underline transition cursor-pointer text-left"
+                                                data-requirement="{{ $detailPayloadJson }}">
+                                                {{ $item->name }}
+                                            </button>
+                                            @if($presenter->hasEditionNotes())
+                                                <span class="text-[11px] text-slate-400 shrink-0" title="年次メモあり">📝</span>
                                             @endif
-                                            <span class="font-bold text-slate-900">{{ $item->name }}</span>
                                         </div>
+                                    </td>
+                                    <td class="py-2.5 px-3 font-mono text-[11px] text-slate-600">
                                         @if($item->specification)
-                                            <div class="text-[10px] text-slate-500 mt-0.5">{{ $item->specification }}</div>
+                                            {{ $item->specification }}
+                                        @else
+                                            <span class="text-slate-300">—</span>
                                         @endif
                                     </td>
                                     <td class="py-2.5 px-3 text-right font-mono text-slate-500 whitespace-nowrap">
@@ -389,47 +389,27 @@
                                     <td class="py-2.5 px-3 text-right font-mono text-slate-700 whitespace-nowrap">
                                         @if($item->latestRentalUnitPrice !== null)
                                             <div>¥{{ number_format($item->latestRentalUnitPrice) }} / {{ $item->unit }}</div>
-                                            @if($item->totalRequiredQuantity > 0)
-                                                <div class="text-[10px] text-slate-500">概算 ¥{{ number_format($item->estimatedRentalSubtotal) }}</div>
-                                            @endif
+                                            <div class="rental-est-subtotal text-[10px] text-slate-500 {{ $item->totalRequiredQuantity > 0 ? '' : 'hidden' }}">
+                                                概算 ¥{{ number_format($item->estimatedRentalSubtotal) }}
+                                            </div>
                                         @else
                                             <span class="text-slate-400">単価未設定</span>
                                         @endif
                                     </td>
-                                    <td class="py-2.5 px-3">
-                                        @if($canEdit)
-                                            <input type="text"
-                                                name="items[{{ $idx }}][notes]"
-                                                value="{{ $item->editionNotes }}"
-                                                maxlength="255"
-                                                placeholder="手配補足・メモ"
-                                                class="w-36 px-2 py-1 bg-white border border-slate-300 rounded-md text-[11px] text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                                        @else
-                                            <span class="text-[11px] text-slate-600">{{ $item->editionNotes ?: '—' }}</span>
-                                        @endif
-                                    </td>
-                                    <td class="py-2.5 px-3 text-[11px] text-slate-600 space-y-0.5">
-                                        @forelse($item->breakdowns as $b)
-                                            <div>
-                                                •
-                                                @if(!empty($b['url']))
-                                                    <a href="{{ $b['url'] }}" class="text-indigo-700 hover:underline font-medium">{{ $b['label'] }}</a>
-                                                @else
-                                                    <span class="font-medium">{{ $b['label'] }}</span>
-                                                @endif
-                                                : <strong class="font-mono text-slate-900">{{ $b['quantity'] }}{{ $b['unit'] }}</strong>
-                                                @if(!empty($b['detail']))
-                                                    <span class="text-[10px] text-slate-400">({{ $b['detail'] }})</span>
-                                                @endif
-                                            </div>
-                                        @empty
-                                            <span class="text-slate-400">使用計画なし</span>
-                                        @endforelse
-                                    </td>
+                                    @if($canEdit)
+                                        <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                                            <button type="button"
+                                                class="btn-edit-requirement inline-flex items-center space-x-1 px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-lg text-xs font-bold transition cursor-pointer"
+                                                data-edit-requirement="{{ $editPayloadJson }}">
+                                                <span>✏️</span>
+                                                <span>編集</span>
+                                            </button>
+                                        </td>
+                                    @endif
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6" class="py-6 text-center text-slate-400">該当するレンタル機材はありません。</td>
+                                    <td colspan="{{ $canEdit ? 6 : 5 }}" class="py-6 text-center text-slate-400">該当するレンタル機材はありません。</td>
                                 </tr>
                             @endforelse
                         </tbody>
@@ -449,32 +429,52 @@
                     </span>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-xs border-collapse">
+                    <table class="w-full text-left text-xs border-collapse" data-section="personal">
                         <thead>
                             <tr class="bg-slate-50/80 border-b border-slate-200 text-slate-600 font-semibold">
-                                <th class="py-2.5 px-3">品名 / 規格・寸法</th>
+                                <th class="py-2.5 px-3">品名</th>
+                                <th class="py-2.5 px-3">規格・寸法</th>
                                 <th class="py-2.5 px-3">所有者 / 保管場所</th>
                                 <th class="py-2.5 px-3 text-right">自動算定</th>
                                 <th class="py-2.5 px-3 text-right">必要数量</th>
                                 <th class="py-2.5 px-3 text-right">持込数</th>
                                 <th class="py-2.5 px-3 text-center">過不足</th>
-                                <th class="py-2.5 px-3">年次メモ</th>
-                                <th class="py-2.5 px-3">自動算定の内訳</th>
+                                @if($canEdit)
+                                    <th class="py-2.5 px-3 text-right">操作</th>
+                                @endif
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             @forelse($personalItems as $item)
                                 @php
                                     $idx = $rowIndex++;
+                                    $presenter = \App\Presenters\EquipmentRequirementItemPresenter::make($item);
+                                    $detailPayloadJson = json_encode($presenter->toDetailModalPayload(), JSON_UNESCAPED_UNICODE);
+                                    $editPayloadJson = $canEdit ? json_encode($presenter->toEditModalPayload(), JSON_UNESCAPED_UNICODE) : null;
                                 @endphp
-                                <tr class="hover:bg-slate-50/60 transition edition-equip-row" data-auto-qty="{{ $item->autoRequiredQuantity }}">
+                                <tr class="hover:bg-slate-50/60 transition edition-equip-row"
+                                    data-equipment-id="{{ $item->equipmentId }}"
+                                    data-auto-qty="{{ $item->autoRequiredQuantity }}">
                                     <td class="py-2.5 px-3">
                                         @if($canEdit)
                                             <input type="hidden" name="items[{{ $idx }}][equipment_id]" value="{{ $item->equipmentId }}">
                                         @endif
-                                        <span class="font-bold text-slate-900">{{ $item->name }}</span>
+                                        <div class="inline-flex items-center space-x-1.5">
+                                            <button type="button"
+                                                class="btn-view-requirement font-bold text-slate-800 hover:text-indigo-600 hover:underline transition cursor-pointer text-left"
+                                                data-requirement="{{ $detailPayloadJson }}">
+                                                {{ $item->name }}
+                                            </button>
+                                            @if($presenter->hasEditionNotes())
+                                                <span class="text-[11px] text-slate-400 shrink-0" title="年次メモあり">📝</span>
+                                            @endif
+                                        </div>
+                                    </td>
+                                    <td class="py-2.5 px-3 font-mono text-[11px] text-slate-600">
                                         @if($item->specification)
-                                            <div class="text-[10px] text-slate-500 mt-0.5">{{ $item->specification }}</div>
+                                            {{ $item->specification }}
+                                        @else
+                                            <span class="text-slate-300">—</span>
                                         @endif
                                     </td>
                                     <td class="py-2.5 px-3 text-[11px] text-slate-600">
@@ -521,39 +521,24 @@
                                         @endif
                                     </td>
                                     <td class="py-2.5 px-3 text-center whitespace-nowrap">
-                                        <span class="badge-balance inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-bold border {{ $item->shortageOrSurplus === null ? 'bg-slate-50 text-slate-400 border-slate-200' : ($item->shortageOrSurplus < 0 ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200') }}">
-                                            @if($item->shortageOrSurplus === null)
-                                                —
-                                            @elseif($item->shortageOrSurplus > 0)
-                                                +{{ $item->shortageOrSurplus }}
-                                            @else
-                                                {{ $item->shortageOrSurplus }}
-                                            @endif
+                                        <span class="badge-balance inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-bold border {{ $presenter->shortageBadgeClasses() }}">
+                                            {{ $presenter->formattedShortageOrSurplus() }}
                                         </span>
                                     </td>
-                                    <td class="py-2.5 px-3">
-                                        @if($canEdit)
-                                            <input type="text"
-                                                name="items[{{ $idx }}][notes]"
-                                                value="{{ $item->editionNotes }}"
-                                                maxlength="255"
-                                                placeholder="持込方法等"
-                                                class="w-36 px-2 py-1 bg-white border border-slate-300 rounded-md text-[11px] text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                                        @else
-                                            <span class="text-[11px] text-slate-600">{{ $item->editionNotes ?: '—' }}</span>
-                                        @endif
-                                    </td>
-                                    <td class="py-2.5 px-3 text-[11px] text-slate-600">
-                                        @forelse($item->breakdowns as $b)
-                                            <div>• {{ $b['label'] }}: <strong class="font-mono">{{ $b['quantity'] }}{{ $b['unit'] }}</strong></div>
-                                        @empty
-                                            <span class="text-slate-400">使用計画なし</span>
-                                        @endforelse
-                                    </td>
+                                    @if($canEdit)
+                                        <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                                            <button type="button"
+                                                class="btn-edit-requirement inline-flex items-center space-x-1 px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-lg text-xs font-bold transition cursor-pointer"
+                                                data-edit-requirement="{{ $editPayloadJson }}">
+                                                <span>✏️</span>
+                                                <span>編集</span>
+                                            </button>
+                                        </td>
+                                    @endif
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="8" class="py-6 text-center text-slate-400">該当する個人持込機材はありません。</td>
+                                    <td colspan="{{ $canEdit ? 8 : 7 }}" class="py-6 text-center text-slate-400">該当する個人持込機材はありません。</td>
                                 </tr>
                             @endforelse
                         </tbody>
@@ -561,7 +546,7 @@
                 </div>
             </div>
 
-            @if($canEdit)
+            @if($canEdit && $hasAnyItems)
                     <div class="flex justify-end">
                         <button type="submit"
                             class="px-4 py-2 rounded-xl font-bold text-xs bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition cursor-pointer">
@@ -569,81 +554,15 @@
                         </button>
                     </div>
                 </form>
-            @endif
-
-            <!-- 開催日別 自動算定サマリー -->
-            @if(!empty($dailyBreakdown))
-                <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-2.5 text-xs">
-                    <div class="font-bold text-slate-800 flex items-center space-x-1.5">
-                        <span>📐</span>
-                        <span>開催日別 自動算定サマリー（会場配置・カラーコーン配置図）</span>
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        @foreach($dailyBreakdown as $day)
-                            <div class="p-3 rounded-lg border border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
-                                <div>
-                                    <div class="font-bold text-slate-800">
-                                        {{ $day['target_date'] ? substr($day['target_date'], 5).' ' : '' }}{{ $day['name'] }}
-                                    </div>
-                                    <div class="text-[11px] text-slate-500 mt-0.5">
-                                        ブース・設備機材: <strong class="font-mono text-slate-800">{{ $day['booth_equipment_qty'] }}点</strong>
-                                        ／ コーン配置合計: <strong class="font-mono text-slate-800">{{ $day['cone_counts']['safety_cone'] ?? 0 }}個</strong>
-                                    </div>
-                                </div>
-                                <div class="flex items-center space-x-1.5 text-[11px] font-bold">
-                                    <a href="{{ route('booth-facility-masters.index', ['festival_edition_id' => $selectedEdition->id]) }}" class="px-2 py-1 rounded bg-white border border-slate-300 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">マスター管理</a>
-                                    <a href="{{ route('site-maps.index', ['festival_edition_id' => $selectedEdition->id, 'map_type' => 'cone']) }}" class="px-2 py-1 rounded bg-white border border-slate-300 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition">コーン図面</a>
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
+            @else
                 </div>
             @endif
         @endif
 
     </div>
 
-    @if($selectedEdition && auth()->user()?->can('update', App\Models\Equipment::class) && $sourceEditions->isNotEmpty())
-        <!-- 過去回次からコピー モーダル -->
-        <div id="modal-edition-equipments-clone" class="hidden fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="edition-equipments-clone-title">
-            <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity modal-backdrop"></div>
-            <div class="flex min-h-full items-center justify-center p-4">
-                <div class="relative w-full max-w-md rounded-2xl bg-white shadow-xl border border-slate-200 overflow-hidden">
-                    <form method="POST" action="{{ route('equipments.requirements.clone-edition') }}">
-                        @csrf
-                        <input type="hidden" name="festival_edition_id" value="{{ $selectedEdition->id }}">
-
-                        <div class="px-5 py-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
-                            <h3 id="edition-equipments-clone-title" class="text-sm font-bold text-slate-800">🔁 過去回次から年次数量・在庫をコピー</h3>
-                            <button type="button" class="btn-close-modal text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
-                        </div>
-
-                        <div class="p-5 space-y-3.5 text-xs">
-                            <div>
-                                <label for="clone_source_edition_id" class="block font-bold text-slate-700 mb-1">
-                                    コピー元開催回次 <span class="text-red-500">*</span>
-                                </label>
-                                <select id="clone_source_edition_id" name="source_edition_id" required
-                                    class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900">
-                                    @foreach($sourceEditions as $src)
-                                        <option value="{{ $src->id }}">{{ $src->name }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <label class="inline-flex items-center space-x-2 cursor-pointer">
-                                <input type="checkbox" name="overwrite" value="1" class="rounded border-slate-300 text-indigo-600">
-                                <span class="text-slate-700 font-medium">既に登録済みの品目も上書きコピーする</span>
-                            </label>
-                        </div>
-
-                        <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end space-x-2">
-                            <x-ui.button variant="secondary" size="sm" type="button" class="btn-close-modal">キャンセル</x-ui.button>
-                            <x-ui.button variant="primary" size="sm" type="submit">コピーを実行する</x-ui.button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
+    @if($selectedEdition)
+        @include('equipments.partials.requirement-modals')
     @endif
 
     @vite(['resources/js/equipment-requirements.js'])

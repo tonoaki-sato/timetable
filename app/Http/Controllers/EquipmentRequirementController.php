@@ -6,6 +6,7 @@ use App\Actions\Equipment\DownloadEquipmentRequirementsPdfAction;
 use App\Actions\Equipment\ExportEquipmentRequirementsCsvAction;
 use App\Http\Requests\BulkSaveFestivalEditionEquipmentsRequest;
 use App\Http\Requests\CloneFestivalEditionEquipmentsRequest;
+use App\Http\Requests\UpdateFestivalEditionEquipmentRequest;
 use App\Models\Equipment;
 use App\Models\FestivalEdition;
 use App\Services\EquipmentRequirementAggregationService;
@@ -62,7 +63,6 @@ class EquipmentRequirementController extends Controller
             'committeeItems' => $filterItems($aggregated['committee_items']),
             'rentalItems' => $filterItems($aggregated['rental_items']),
             'personalItems' => $filterItems($aggregated['personal_items']),
-            'dailyBreakdown' => $aggregated['daily_breakdown'],
             'summary' => $aggregated['summary'],
         ]);
     }
@@ -87,6 +87,29 @@ class EquipmentRequirementController extends Controller
                 'only_needed' => $request->boolean('only_needed') ? 1 : null,
             ])
             ->with('status', "{$savedCount} 件の年次機材数量・在庫情報を保存しました。");
+    }
+
+    /**
+     * 単一資機材の年次数量・在庫数・持込数・年次メモの個別更新
+     */
+    public function updateItem(UpdateFestivalEditionEquipmentRequest $request, Equipment $equipment): RedirectResponse
+    {
+        $validated = $request->validated();
+        $edition = FestivalEdition::findOrFail((int) $validated['festival_edition_id']);
+
+        $this->editionEquipmentService->saveSingleItem(
+            $edition,
+            $equipment,
+            $validated,
+            $request->user()?->id
+        );
+
+        return redirect()
+            ->route('equipments.requirements.index', [
+                'festival_edition_id' => $edition->id,
+                'only_needed' => $request->boolean('only_needed') ? 1 : null,
+            ])
+            ->with('status', "「{$equipment->name}」の年次数量・在庫・メモを保存しました。");
     }
 
     /**

@@ -65,13 +65,6 @@ class EquipmentRequirementAggregationService
      *   committee_items: array<int, EquipmentRequirementItemDTO>,
      *   rental_items: array<int, EquipmentRequirementItemDTO>,
      *   personal_items: array<int, EquipmentRequirementItemDTO>,
-     *   daily_breakdown: array<int, array{
-     *     timetable_id: int,
-     *     name: string,
-     *     target_date: ?string,
-     *     cone_counts: array<string, int>,
-     *     booth_equipment_qty: int
-     *   }>,
      *   summary: EquipmentRequirementSummaryDTO
      * }
      */
@@ -94,7 +87,6 @@ class EquipmentRequirementAggregationService
         // 2. 全ブース・現場設備（booth_facility_master_equipments）を参加日程に応じて運行日ごとに集計
         $boothUsage = $this->collectBoothUsageByEdition($edition, $timetables);
         $boothByDayEquip = $boothUsage['booth_by_day_equip'];
-        $boothTotalByDay = $boothUsage['booth_total_by_day'];
         $editionFallbackByEquip = $boothUsage['edition_fallback_by_equip'];
 
         // 3. カラーコーン配置図（開催年次の全カラーコーン図面から機材別合計値を取得）
@@ -246,18 +238,6 @@ class EquipmentRequirementAggregationService
             };
         }
 
-        // 5. 開催日別サマリー配列構築
-        $dailyBreakdown = [];
-        foreach ($timetables as $tt) {
-            $dailyBreakdown[] = [
-                'timetable_id' => $tt->id,
-                'name' => $tt->name,
-                'target_date' => $tt->target_date?->format('Y-m-d'),
-                'cone_counts' => $coneSummary['total_by_code'] ?? [],
-                'booth_equipment_qty' => (int) ($boothTotalByDay[$tt->id] ?? 0),
-            ];
-        }
-
         $activeCommittee = array_filter($committeeItems, static fn (EquipmentRequirementItemDTO $i): bool => $i->totalRequiredQuantity > 0);
         $activeRental = array_filter($rentalItems, static fn (EquipmentRequirementItemDTO $i): bool => $i->totalRequiredQuantity > 0);
         $activePersonal = array_filter($personalItems, static fn (EquipmentRequirementItemDTO $i): bool => $i->totalRequiredQuantity > 0);
@@ -290,7 +270,6 @@ class EquipmentRequirementAggregationService
             'committee_items' => $committeeItems,
             'rental_items' => $rentalItems,
             'personal_items' => $personalItems,
-            'daily_breakdown' => $dailyBreakdown,
             'summary' => $summary,
         ];
     }
@@ -301,7 +280,6 @@ class EquipmentRequirementAggregationService
      * @param  Collection<int, Timetable>  $timetables
      * @return array{
      *   booth_by_day_equip: array<int, array<int, array{qty: int, items: list<array{label: string, quantity: int, unit: string, notes: ?string}>}>>,
-     *   booth_total_by_day: array<int, int>,
      *   edition_fallback_by_equip: array<int, array{qty: int, items: list<array{label: string, quantity: int, unit: string, notes: ?string}>}>
      * }
      */
@@ -315,7 +293,6 @@ class EquipmentRequirementAggregationService
             ->get();
 
         $boothByDayEquip = [];
-        $boothTotalByDay = [];
         $editionFallbackByEquip = [];
 
         if ($timetables->isEmpty()) {
@@ -339,14 +316,12 @@ class EquipmentRequirementAggregationService
 
             return [
                 'booth_by_day_equip' => $boothByDayEquip,
-                'booth_total_by_day' => $boothTotalByDay,
                 'edition_fallback_by_equip' => $editionFallbackByEquip,
             ];
         }
 
         foreach ($timetables->values() as $dayIndex => $tt) {
             $dayNumber = $dayIndex + 1;
-            $boothTotalByDay[$tt->id] = 0;
 
             foreach ($editionMasters as $master) {
                 if (! $master->participationDayEnum()->appliesToDayNumber($dayNumber)) {
@@ -367,14 +342,12 @@ class EquipmentRequirementAggregationService
                         'unit' => $le->equipment?->unit ?: '個',
                         'notes' => $le->notes,
                     ];
-                    $boothTotalByDay[$tt->id] += $qty;
                 }
             }
         }
 
         return [
             'booth_by_day_equip' => $boothByDayEquip,
-            'booth_total_by_day' => $boothTotalByDay,
             'edition_fallback_by_equip' => $editionFallbackByEquip,
         ];
     }
@@ -385,7 +358,6 @@ class EquipmentRequirementAggregationService
      *   committee_items: array<int, EquipmentRequirementItemDTO>,
      *   rental_items: array<int, EquipmentRequirementItemDTO>,
      *   personal_items: array<int, EquipmentRequirementItemDTO>,
-     *   daily_breakdown: array<int, array<string, mixed>>,
      *   summary: EquipmentRequirementSummaryDTO
      * }
      */
@@ -396,7 +368,6 @@ class EquipmentRequirementAggregationService
             'committee_items' => [],
             'rental_items' => [],
             'personal_items' => [],
-            'daily_breakdown' => [],
             'summary' => new EquipmentRequirementSummaryDTO,
         ];
     }
