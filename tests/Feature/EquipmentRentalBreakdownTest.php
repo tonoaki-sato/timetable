@@ -1,0 +1,335 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Actions\Rental\DownloadRentalBreakdownPdfAction;
+use App\Enums\BoothFacilityCategory;
+use App\Enums\EquipmentType;
+use App\Enums\ParticipationDay;
+use App\Enums\PdfReportKey;
+use App\Enums\RentalBreakdownAggregationMode;
+use App\Enums\RentalBreakdownDisplayMode;
+use App\Enums\RentalLineType;
+use App\Enums\UserRole;
+use App\Models\BoothFacilityMaster;
+use App\Models\BoothFacilityMasterEquipment;
+use App\Models\EditionPdfSnapshot;
+use App\Models\Equipment;
+use App\Models\EquipmentRentalPrice;
+use App\Models\FestivalEdition;
+use App\Models\RentalBreakdownGroup;
+use App\Models\RentalOrder;
+use App\Models\RentalOrderLine;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class EquipmentRentalBreakdownTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected User $admin;
+
+    protected User $viewer;
+
+    protected FestivalEdition $edition;
+
+    protected Equipment $tent;
+
+    protected Equipment $table;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->admin = User::factory()->create([
+            'role' => UserRole::Admin->value,
+            'is_active' => true,
+        ]);
+        $this->viewer = User::factory()->create([
+            'role' => UserRole::Viewer->value,
+            'is_active' => true,
+        ]);
+        $this->edition = FestivalEdition::factory()->create([
+            'year' => 2026,
+            'name' => '第34回 テストまつり',
+        ]);
+
+        $this->tent = Equipment::factory()->create([
+            'name' => 'パイプテント',
+            'specification' => '1.5k×2k',
+            'type' => EquipmentType::Rental->value,
+            'unit' => '張',
+        ]);
+        EquipmentRentalPrice::create([
+            'equipment_id' => $this->tent->id,
+            'unit_price' => 8000,
+            'revised_at' => '2026-10-01',
+        ]);
+
+        $this->table = Equipment::factory()->create([
+            'name' => 'ベニヤテーブル',
+            'specification' => '1800×600',
+            'type' => EquipmentType::Rental->value,
+            'unit' => '台',
+        ]);
+        EquipmentRentalPrice::create([
+            'equipment_id' => $this->table->id,
+            'unit_price' => 1200,
+            'revised_at' => '2026-10-01',
+        ]);
+    }
+
+    public function test_group_crud_duplicate_validation_reorder_and_viewer_rbac(): void
+    {
+        $booth = BoothFacilityMaster::create([
+            'festival_edition_id' => $this->edition->id,
+            'name' => '企業ブースA',
+            'category' => BoothFacilityCategory::CorporateBooth->value,
+            'participation_days' => ParticipationDay::Both->value,
+        ]);
+
+        // viewerはグループ作成不可
+        $this->actingAs($this->viewer)->post(route('equipments.rentals.breakdown.groups.store'), [
+            'festival_edition_id' => $this->edition->id,
+            'name' => '閲覧者不可グループ',
+            'display_mode' => RentalBreakdownDisplayMode::Expand->value,
+        ])->assertForbidden();
+
+        // グループA作成（ブース所属）
+        $this->actingAs($this->admin)->post(route('equipments.rentals.breakdown.groups.store'), [
+            'festival_edition_id' => $this->edition->id,
+            'sub_label' => '◆企業',
+            'name' => '北川駐車場',
+            'display_mode' => RentalBreakdownDisplayMode::Expand->value,
+            'aggregation_mode' => RentalBreakdownAggregationMode::Sum->value,
+            'show_summary_column' => 1,
+            'is_visible' => 1,
+            'booth_facility_master_ids' => [$booth->id],
+        ])->assertRedirect(route('equipments.rentals.breakdown', ['festival_edition_id' => $this->edition->id]));
+
+        // 別グループへの同一ブース二重所属を拒否
+        $this->actingAs($this->admin)->post(route('equipments.rentals.breakdown.groups.store'), [
+            'festival_edition_id' => $this->edition->id,
+            'name' => '重複テスト',
+            'display_mode' => RentalBreakdownDisplayMode::Expand->value,
+            'booth_facility_master_ids' => [$booth->id],
+        ])->assertSessionHasErrors('booth_facility_master_ids');
+
+        // ござ市自動対象グループ作成 & 重複拒否
+        $this->actingAs($this->admin)->post(route('equipments.rentals.breakdown.groups.store'), [
+            'festival_edition_id' => $this->edition->id,
+            'sub_label' => '※ござ市',
+            'name' => '出店者用貸与品',
+            'display_mode' => RentalBreakdownDisplayMode::Aggregate->value,
+            'aggregation_mode' => RentalBreakdownAggregationMode::PeakDay->value,
+            'auto_include_goza' => 1,
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($this->admin)->post(route('equipments.rentals.breakdown.groups.store'), [
+            'festival_edition_id' => $this->edition->id,
+            'name' => 'ござ市重複',
+            'display_mode' => RentalBreakdownDisplayMode::Aggregate->value,
+            'auto_include_goza' => 1,
+        ])->assertSessionHasErrors('auto_include_goza');
+
+        // 並び替え
+        $groups = RentalBreakdownGroup::where('festival_edition_id', $this->edition->id)->ordered()->get();
+        $this->assertCount(2, $groups);
+
+        $this->actingAs($this->admin)->postJson(route('equipments.rentals.breakdown.groups.reorder'), [
+            'festival_edition_id' => $this->edition->id,
+            'group_ids' => [$groups[1]->id, $groups[0]->id],
+        ])->assertOk()->assertJson(['success' => true]);
+
+        $reorderedIds = RentalBreakdownGroup::where('festival_edition_id', $this->edition->id)->ordered()->pluck('id')->all();
+        $this->assertSame([$groups[1]->id, $groups[0]->id], $reorderedIds);
+
+        // viewerは閲覧・PDF出力可
+        $this->actingAs($this->viewer)->get(route('equipments.rentals.breakdown', [
+            'festival_edition_id' => $this->edition->id,
+        ]))->assertOk();
+
+        $this->actingAs($this->viewer)->get(route('equipments.rentals.breakdown.pdf', [
+            'festival_edition_id' => $this->edition->id,
+        ]))->assertOk();
+    }
+
+    public function test_breakdown_page_renders_strict_csp_assets_modals_and_alerts(): void
+    {
+        $order = RentalOrder::create([
+            'festival_edition_id' => $this->edition->id,
+            'vendor_name' => '株式会社テスト',
+            'tax_rate' => 10.0,
+        ]);
+        RentalOrderLine::create([
+            'rental_order_id' => $order->id,
+            'line_type' => RentalLineType::Equipment->value,
+            'equipment_id' => $this->tent->id,
+            'name' => $this->tent->name,
+            'unit' => '張',
+            'quantity' => 5,
+            'unit_price' => 8000,
+            'display_order' => 10,
+        ]);
+        RentalOrderLine::create([
+            'rental_order_id' => $order->id,
+            'line_type' => RentalLineType::Expense->value,
+            'name' => '運搬費',
+            'unit' => '回',
+            'quantity' => 1,
+            'unit_price' => 30000,
+            'display_order' => 20,
+        ]);
+        RentalOrderLine::create([
+            'rental_order_id' => $order->id,
+            'line_type' => RentalLineType::Overhead->value,
+            'name' => '営業経費',
+            'unit' => '式',
+            'quantity' => 1,
+            'unit_price' => 0,
+            'rate' => 10.0,
+            'display_order' => 30,
+        ]);
+        RentalOrderLine::create([
+            'rental_order_id' => $order->id,
+            'line_type' => RentalLineType::Discount->value,
+            'name' => '特別値引き',
+            'unit' => '式',
+            'quantity' => 1,
+            'unit_price' => -5000,
+            'display_order' => 40,
+        ]);
+
+        $assigned = BoothFacilityMaster::create([
+            'festival_edition_id' => $this->edition->id,
+            'name' => '割当済ブース',
+            'category' => BoothFacilityCategory::CorporateBooth->value,
+            'participation_days' => ParticipationDay::Both->value,
+        ]);
+        BoothFacilityMasterEquipment::create([
+            'booth_facility_master_id' => $assigned->id,
+            'equipment_id' => $this->tent->id,
+            'quantity' => 2,
+        ]);
+
+        $unassigned = BoothFacilityMaster::create([
+            'festival_edition_id' => $this->edition->id,
+            'name' => '未割当ブースX',
+            'category' => BoothFacilityCategory::SpecialEvent->value,
+            'participation_days' => ParticipationDay::Both->value,
+        ]);
+        BoothFacilityMasterEquipment::create([
+            'booth_facility_master_id' => $unassigned->id,
+            'equipment_id' => $this->table->id,
+            'quantity' => 3,
+        ]);
+
+        $group = RentalBreakdownGroup::factory()->create([
+            'festival_edition_id' => $this->edition->id,
+            'sub_label' => '◆企業',
+            'name' => '北川駐車場',
+        ]);
+        $group->boothFacilityMasters()->attach([$assigned->id => ['display_order' => 10]]);
+
+        $response = $this->actingAs($this->admin)->get(route('equipments.rentals.breakdown', [
+            'festival_edition_id' => $this->edition->id,
+        ]));
+
+        $response->assertOk();
+        $response->assertSee('レンタル資機材 数量・レンタル料内訳表');
+        $response->assertSee('equipment-rental-breakdown', false);
+        $response->assertSee('modal-breakdown-group-manager', false);
+        $response->assertSee('modal-breakdown-group-form', false);
+        $response->assertSee('未割当ブースX');
+        $response->assertSee('発注5 / 内訳2');
+
+        $html = (string) $response->getContent();
+        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*(?:\bsrc=|\bnonce=))[^>]*>/i', $html);
+        $this->assertDoesNotMatchRegularExpression('/\son[a-z]+=/i', $html);
+        $this->assertDoesNotMatchRegularExpression('/\sstyle=/i', $html);
+    }
+
+    public function test_breakdown_pdf_downloads_with_margins_and_multiple_pages(): void
+    {
+        $order = RentalOrder::create([
+            'festival_edition_id' => $this->edition->id,
+            'vendor_name' => '株式会社テスト',
+            'tax_rate' => 10.0,
+        ]);
+        RentalOrderLine::create([
+            'rental_order_id' => $order->id,
+            'line_type' => RentalLineType::Equipment->value,
+            'equipment_id' => $this->tent->id,
+            'name' => $this->tent->name,
+            'unit' => '張',
+            'quantity' => 6,
+            'unit_price' => 8000,
+            'display_order' => 10,
+        ]);
+
+        $group = RentalBreakdownGroup::factory()->create([
+            'festival_edition_id' => $this->edition->id,
+            'sub_label' => '◆特設',
+            'name' => '多列テスト',
+            'display_mode' => RentalBreakdownDisplayMode::Expand->value,
+            'show_summary_column' => true,
+        ]);
+
+        $attach = [];
+        for ($i = 1; $i <= 6; $i++) {
+            $b = BoothFacilityMaster::create([
+                'festival_edition_id' => $this->edition->id,
+                'name' => "ブース{$i}",
+                'category' => BoothFacilityCategory::SpecialEvent->value,
+                'participation_days' => ParticipationDay::Both->value,
+            ]);
+            BoothFacilityMasterEquipment::create([
+                'booth_facility_master_id' => $b->id,
+                'equipment_id' => $this->tent->id,
+                'quantity' => 1,
+            ]);
+            $attach[$b->id] = ['display_order' => $i * 10];
+        }
+        $group->boothFacilityMasters()->attach($attach);
+
+        $response = $this->actingAs($this->admin)->get(route('equipments.rentals.breakdown.pdf', [
+            'festival_edition_id' => $this->edition->id,
+        ]));
+
+        $response->assertOk();
+        $this->assertSame('application/pdf', $response->headers->get('Content-Type'));
+        $this->assertStringStartsWith('%PDF-', (string) $response->getContent());
+
+        $dompdf = app(DownloadRentalBreakdownPdfAction::class)->renderDompdf($this->edition);
+        $this->assertGreaterThan(0, $dompdf->getCss()->get_page_styles()['base']->margin_top);
+        $this->assertGreaterThanOrEqual(2, $dompdf->getCanvas()->get_page_count());
+    }
+
+    public function test_pdf_report_center_lists_and_snapshots_rental_order_breakdown(): void
+    {
+        Storage::fake('local');
+
+        $this->actingAs($this->admin)->get(route('pdf-reports.index', [
+            'festival_edition_id' => $this->edition->id,
+        ]))
+            ->assertOk()
+            ->assertSee(PdfReportKey::RentalOrderBreakdown->label());
+
+        $response = $this->actingAs($this->admin)->post(route('pdf-reports.snapshots.store'), [
+            'festival_edition_id' => $this->edition->id,
+            'report_key' => PdfReportKey::RentalOrderBreakdown->value,
+            'version_label' => '内訳表テスト確定版',
+        ]);
+
+        $response->assertRedirect(route('pdf-reports.index', [
+            'festival_edition_id' => $this->edition->id,
+            'tab' => 'snapshots',
+        ]));
+
+        $snapshot = EditionPdfSnapshot::where('report_key', PdfReportKey::RentalOrderBreakdown->value)->firstOrFail();
+        $this->assertTrue(Storage::disk('local')->exists($snapshot->storage_path));
+        $this->assertStringStartsWith('%PDF-', (string) Storage::disk('local')->get($snapshot->storage_path));
+    }
+}

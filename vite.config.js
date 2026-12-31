@@ -23,6 +23,7 @@ export default defineConfig({
                 'resources/js/equipments.js',
                 'resources/js/equipment-requirements.js',
                 'resources/js/equipment-rentals.js',
+                'resources/js/equipment-rental-breakdown.js',
                 'resources/js/staff.js',
                 'resources/js/staff-myshift.js',
                 'resources/js/organizations.js',

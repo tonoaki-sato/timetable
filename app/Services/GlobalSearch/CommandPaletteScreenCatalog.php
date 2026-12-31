@@ -311,6 +311,18 @@ class CommandPaletteScreenCatalog
                 'plan_priority' => 17,
             ],
             [
+                'key' => 'equipment_rental_breakdown',
+                'icon' => '📊',
+                'title' => 'レンタル料内訳表',
+                'subtitle' => '設定グループ・ブース／設備別マトリクスとA4横PDF出力',
+                'url' => route('equipments.rentals.breakdown', $edQuery),
+                'badge' => '資機材手配',
+                'keywords' => '内訳表 ブース 設備 グループ マトリクス レンタル pdf',
+                'allowed' => $user->can('viewAny', Equipment::class),
+                'ops_priority' => 60,
+                'plan_priority' => 17,
+            ],
+            [
                 'key' => 'equipment_requirements',
                 'icon' => '🧮',
                 'title' => '年次 資機材必要数一覧',

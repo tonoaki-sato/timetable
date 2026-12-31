@@ -8,12 +8,19 @@ use App\Http\Controllers\EquipmentRentalController;
 use App\Http\Controllers\EquipmentRequirementController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\LocationTypeController;
+use App\Http\Controllers\RentalBreakdownGroupController;
 use App\Http\Controllers\SiteBaseMapController;
 use Illuminate\Support\Facades\Route;
 
 // レンタル資機材 数量・レンタル料管理（resource equipments より前に定義）
 Route::prefix('equipments/rentals')->name('equipments.rentals.')->group(function () {
     Route::get('/', [EquipmentRentalController::class, 'index'])->name('index');
+    Route::get('/breakdown', [EquipmentRentalController::class, 'breakdown'])->name('breakdown');
+    Route::get('/breakdown/pdf', [EquipmentRentalController::class, 'exportBreakdownPdf'])->name('breakdown.pdf');
+    Route::post('/breakdown/groups', [RentalBreakdownGroupController::class, 'store'])->name('breakdown.groups.store');
+    Route::put('/breakdown/groups/{group}', [RentalBreakdownGroupController::class, 'update'])->name('breakdown.groups.update');
+    Route::delete('/breakdown/groups/{group}', [RentalBreakdownGroupController::class, 'destroy'])->name('breakdown.groups.destroy');
+    Route::post('/breakdown/groups/reorder', [RentalBreakdownGroupController::class, 'reorder'])->name('breakdown.groups.reorder');
     Route::put('/order', [EquipmentRentalController::class, 'updateOrder'])->name('order.update');
     Route::post('/initialize', [EquipmentRentalController::class, 'initializeMaster'])->name('initialize');
     Route::post('/lines', [EquipmentRentalController::class, 'storeLine'])->name('lines.store');

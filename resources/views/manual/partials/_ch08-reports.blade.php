@@ -19,7 +19,7 @@
         </span>
     </div>
 
-    <!-- 5カテゴリ・全21種PDF一覧（Enum自動連動） -->
+    <!-- 5カテゴリ・全{{ $totalPdfReportTypes }}種PDF一覧（Enum自動連動） -->
     <div class="space-y-5">
         @foreach($pdfReportGroups as $group)
             @php

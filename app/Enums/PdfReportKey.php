@@ -17,6 +17,7 @@ enum PdfReportKey: string
 
     case EquipmentRequirements = 'equipment_requirements';
     case RentalOrder = 'rental_order';
+    case RentalOrderBreakdown = 'rental_order_breakdown';
 
     case GozaApplications = 'goza_applications';
     case GozaRoster = 'goza_roster';
@@ -44,6 +45,7 @@ enum PdfReportKey: string
             self::SectionRollCall => '班別 現場点呼表（全班一括）',
             self::EquipmentRequirements => '年次 資機材必要数・在庫一覧表',
             self::RentalOrder => 'レンタル資機材 数量・レンタル料内訳書',
+            self::RentalOrderBreakdown => 'レンタル資機材 数量・レンタル料内訳表',
             self::GozaApplications => 'ござ市 申込一覧表（ブース・設備登録用）',
             self::GozaRoster => 'ござ市 出店・機材・料金一覧',
             self::GozaPermits => 'ござ市 出店許可証 一括出力',
@@ -72,7 +74,8 @@ enum PdfReportKey: string
             self::SectionRollCall => PdfReportCategory::Timetable,
 
             self::EquipmentRequirements,
-            self::RentalOrder => PdfReportCategory::Equipment,
+            self::RentalOrder,
+            self::RentalOrderBreakdown => PdfReportCategory::Equipment,
 
             self::GozaApplications,
             self::GozaRoster,
@@ -110,6 +113,7 @@ enum PdfReportKey: string
             self::TimetableMatrix,
             self::Sections,
             self::TimetableAssignments,
+            self::RentalOrderBreakdown,
             self::GozaApplications,
             self::GozaRoster,
             self::GozaHealthCenter,
@@ -146,6 +150,7 @@ enum PdfReportKey: string
             self::SectionRollCall => '集合時の現場点呼・到着確認、班長による出欠チェック',
             self::EquipmentRequirements => '年次の資機材必要数・在庫過不足の棚卸および発注検討',
             self::RentalOrder => 'レンタル業者への発注確認・見積突合・予算決裁資料',
+            self::RentalOrderBreakdown => 'ユーザー設定グループ／ブース・設備別のレンタル資機材配分・金額内訳確認資料',
             self::GozaApplications => '審査結果の横断確認およびブース・設備マスターへの手動転記',
             self::GozaRoster => '確定出店者の機材内訳・請求金額一覧および運営台帳',
             self::GozaPermits => '当日ブースに掲示する出店許可証の配布印刷',
@@ -173,6 +178,7 @@ enum PdfReportKey: string
             self::SectionRollCall => '1班1ページ。点呼チェック・到着時刻・応援/飛び込み記入欄付き。',
             self::EquipmentRequirements => '実行委保有・レンタル品・個人持込の3セクション構成。算出内訳・年次メモ付き。',
             self::RentalOrder => '資機材明細・諸経費/値引き明細・小計/消費税/税込合計ブロック。',
+            self::RentalOrderBreakdown => '左端に全体合計（資機材・労務費等・営業経費・値引き・税込合計）、右側に設定済みグループ／ブース・設備列を横展開（A4横・複数ページ自動分割）。',
             self::GozaApplications => '件数・区画数・請求合計サマリ＋申込明細＋末尾に貸出機材集計表。機微情報制御対応。',
             self::GozaRoster => '出店者情報に貸出機材品目ごとの数量列を横展開し、出店料・レンタル料・合計金額を表示。',
             self::GozaPermits => '確定申込ごとに許可証カードを出力。コマ番号枠・火気設定・会場遵守事項を集約。',

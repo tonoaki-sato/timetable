@@ -416,6 +416,29 @@ class PdfReportCatalogService
                 snapshotCount: $metaRental['count'],
                 supportsSensitive: false,
             ));
+
+            $metaRentalBreakdown = $makeSnapshotMeta(PdfReportKey::RentalOrderBreakdown);
+            $addItem(new PdfReportCatalogItemDTO(
+                key: PdfReportKey::RentalOrderBreakdown,
+                targetType: null,
+                targetId: null,
+                title: PdfReportKey::RentalOrderBreakdown->label(),
+                subtitle: null,
+                paperLabel: PdfReportKey::RentalOrderBreakdown->paperLabel(),
+                purpose: PdfReportKey::RentalOrderBreakdown->purpose(),
+                specSummary: PdfReportKey::RentalOrderBreakdown->specSummary(),
+                scope: PdfReportKey::RentalOrderBreakdown->scope(),
+                downloadUrl: route('equipments.rentals.breakdown.pdf', $editionQuery),
+                previewUrl: null,
+                recordCount: $rentalLineCount,
+                countLabel: "{$rentalLineCount}明細",
+                isAvailable: true,
+                unavailableReason: null,
+                manageUrl: route('equipments.rentals.breakdown', $editionQuery),
+                latestSnapshot: $metaRentalBreakdown['latest'],
+                snapshotCount: $metaRentalBreakdown['count'],
+                supportsSensitive: false,
+            ));
         }
 
         // 4. ござ市運営・届出

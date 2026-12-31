@@ -13,6 +13,7 @@ use App\Actions\Goza\DownloadGozaRosterPdfAction;
 use App\Actions\Goza\DownloadGozaSetupPatrolSheetPdfAction;
 use App\Actions\Organization\DownloadOrganizationPdfAction;
 use App\Actions\Organization\DownloadOrganizationStaffListPdfAction;
+use App\Actions\Rental\DownloadRentalBreakdownPdfAction;
 use App\Actions\Rental\DownloadRentalOrderPdfAction;
 use App\Actions\Schedule\DownloadSchedulesPdfAction;
 use App\Actions\Section\DownloadSectionRollCallPdfAction;
@@ -137,6 +138,11 @@ class PdfReportGeneratorService
             case PdfReportKey::RentalOrder:
                 $response = $this->resolve(DownloadRentalOrderPdfAction::class)->execute($edition);
                 [$binary, $filename] = $this->extractFromResponse($response, "rental_order_{$edition->year}.pdf");
+                break;
+
+            case PdfReportKey::RentalOrderBreakdown:
+                $response = $this->resolve(DownloadRentalBreakdownPdfAction::class)->execute($edition);
+                [$binary, $filename] = $this->extractFromResponse($response, "rental_breakdown_{$edition->year}.pdf");
                 break;
 
             case PdfReportKey::GozaApplications:

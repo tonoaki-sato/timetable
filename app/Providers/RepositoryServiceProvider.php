@@ -19,6 +19,7 @@ use App\Repositories\Contracts\LocationScheduleRepositoryInterface;
 use App\Repositories\Contracts\LocationTypeRepositoryInterface;
 use App\Repositories\Contracts\OrganizationUnitRepositoryInterface;
 use App\Repositories\Contracts\PdfReportMetricsRepositoryInterface;
+use App\Repositories\Contracts\RentalBreakdownGroupRepositoryInterface;
 use App\Repositories\Contracts\RentalOrderRepositoryInterface;
 use App\Repositories\Contracts\ScheduleRepositoryInterface;
 use App\Repositories\Contracts\SectionDispatchRepositoryInterface;
@@ -57,6 +58,7 @@ use App\Repositories\Eloquent\LocationScheduleRepository;
 use App\Repositories\Eloquent\LocationTypeRepository;
 use App\Repositories\Eloquent\OrganizationUnitRepository;
 use App\Repositories\Eloquent\PdfReportMetricsRepository;
+use App\Repositories\Eloquent\RentalBreakdownGroupRepository;
 use App\Repositories\Eloquent\RentalOrderRepository;
 use App\Repositories\Eloquent\ScheduleRepository;
 use App\Repositories\Eloquent\SectionDispatchRepository;
@@ -109,6 +111,7 @@ class RepositoryServiceProvider extends ServiceProvider
         EquipmentRepositoryInterface::class => EquipmentRepository::class,
         FestivalEditionEquipmentRepositoryInterface::class => FestivalEditionEquipmentRepository::class,
         RentalOrderRepositoryInterface::class => RentalOrderRepository::class,
+        RentalBreakdownGroupRepositoryInterface::class => RentalBreakdownGroupRepository::class,
         UserRepositoryInterface::class => UserRepository::class,
         SectionRequestRepositoryInterface::class => SectionRequestRepository::class,
         LocationTypeRepositoryInterface::class => LocationTypeRepository::class,

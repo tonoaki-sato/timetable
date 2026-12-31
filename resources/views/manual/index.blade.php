@@ -8,7 +8,7 @@
         <x-page-header
             title="システム操作マニュアル"
             icon="📖"
-            description="左サイドバー4ワークスペース完全準拠・全機能カタログ／実践シナリオ10選／全21種PDF帳票総覧"
+            :description="'左サイドバー4ワークスペース完全準拠・全機能カタログ／実践シナリオ10選／全' . $totalPdfReportTypes . '種PDF帳票総覧'"
             class="pb-4 border-b border-slate-200">
             <x-slot:breadcrumbs>
                 <span class="text-slate-500">❓ ヘルプ・資料</span>

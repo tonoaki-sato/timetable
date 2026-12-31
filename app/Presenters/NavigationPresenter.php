@@ -68,6 +68,7 @@ class NavigationPresenter
     public function shouldDefaultCollapseSidebar(): bool
     {
         return request()->routeIs('timetable.index')
+            || request()->routeIs('equipments.rentals.breakdown')
             || request()->routeIs('site-maps.editor')
             || request()->routeIs('visitor-maps.editor')
             || request()->routeIs('visitor-maps.preview');
@@ -224,6 +225,7 @@ class NavigationPresenter
         return [
             ['key' => 'requirements', 'label' => '年次必要数・在庫', 'icon' => '🧮', 'url' => route('equipments.requirements.index', $editionQuery)],
             ['key' => 'rentals', 'label' => 'レンタル数量・料金', 'icon' => '💴', 'url' => route('equipments.rentals.index', $editionQuery)],
+            ['key' => 'rental-breakdown', 'label' => 'レンタル料内訳表', 'icon' => '📊', 'url' => route('equipments.rentals.breakdown', $editionQuery)],
         ];
     }
 

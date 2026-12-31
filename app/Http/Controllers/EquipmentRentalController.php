@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Rental\CloneRentalOrderAction;
+use App\Actions\Rental\DownloadRentalBreakdownPdfAction;
 use App\Actions\Rental\DownloadRentalOrderPdfAction;
 use App\Actions\Rental\ExportRentalOrderCsvAction;
 use App\Http\Requests\Rental\BulkSaveRentalOrderLinesRequest;
@@ -15,6 +16,8 @@ use App\Http\Requests\Rental\UpdateRentalOrderRequest;
 use App\Models\FestivalEdition;
 use App\Models\RentalOrder;
 use App\Models\RentalOrderLine;
+use App\Services\Rental\RentalBreakdownGroupManager;
+use App\Services\Rental\RentalBreakdownService;
 use App\Services\RentalOrderService;
 use App\Services\WorkspaceContextService;
 use Illuminate\Http\JsonResponse;
@@ -32,6 +35,9 @@ class EquipmentRentalController extends Controller
         protected CloneRentalOrderAction $cloneRentalOrderAction,
         protected ExportRentalOrderCsvAction $exportRentalOrderCsvAction,
         protected DownloadRentalOrderPdfAction $downloadRentalOrderPdfAction,
+        protected RentalBreakdownService $rentalBreakdownService,
+        protected RentalBreakdownGroupManager $rentalBreakdownGroupManager,
+        protected DownloadRentalBreakdownPdfAction $downloadRentalBreakdownPdfAction,
     ) {}
 
     /**
@@ -268,6 +274,57 @@ class EquipmentRentalController extends Controller
         abort_if($edition === null, 404, '開催回次が見つかりません。');
 
         return $this->downloadRentalOrderPdfAction->execute($edition);
+    }
+
+    /**
+     * レンタル資機材 数量・レンタル料内訳表画面の表示
+     */
+    public function breakdown(Request $request): View
+    {
+        $this->authorize('viewAny', RentalOrder::class);
+
+        $edition = $this->resolveEdition(
+            $request->integer('festival_edition_id') ?: null,
+            $request
+        );
+
+        if ($edition === null) {
+            return view('equipments.rental_breakdown', [
+                'edition' => null,
+                'matrix' => null,
+                'editorPayload' => null,
+            ]);
+        }
+
+        $includeZeroColumns = $request->has('include_zero_columns')
+            ? $request->boolean('include_zero_columns')
+            : true;
+
+        return view('equipments.rental_breakdown', [
+            'edition' => $edition,
+            'matrix' => $this->rentalBreakdownService->buildMatrix($edition, $includeZeroColumns),
+            'editorPayload' => $request->user()?->can('update', RentalOrder::class)
+                ? $this->rentalBreakdownGroupManager->getEditorPayload($edition)
+                : null,
+        ]);
+    }
+
+    /**
+     * レンタル資機材 数量・レンタル料内訳表 A4横複数ページPDFダウンロード
+     */
+    public function exportBreakdownPdf(Request $request): Response
+    {
+        $this->authorize('viewAny', RentalOrder::class);
+
+        $editionId = $request->integer('festival_edition_id');
+        $edition = $this->resolveEdition($editionId > 0 ? $editionId : null, $request);
+        abort_if($edition === null, 404, '開催回次が見つかりません。');
+
+        $includeZeroColumns = $request->has('include_zero_columns')
+            ? $request->boolean('include_zero_columns')
+            : true;
+
+        return $this->downloadRentalBreakdownPdfAction->execute($edition, $includeZeroColumns);
     }
 
     /**

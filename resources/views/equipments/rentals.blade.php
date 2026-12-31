@@ -36,6 +36,14 @@
                     <span>📄</span>
                     <span>内訳書PDF</span>
                 </x-ui.button>
+                <x-ui.button variant="header-action" :href="route('equipments.rentals.breakdown', ['festival_edition_id' => $edition->id])">
+                    <span>📊</span>
+                    <span>内訳表</span>
+                </x-ui.button>
+                <x-ui.button variant="header-action" :href="route('equipments.rentals.breakdown.pdf', ['festival_edition_id' => $edition->id])" target="_blank">
+                    <span>📑</span>
+                    <span>内訳表PDF</span>
+                </x-ui.button>
                 @can('update', \App\Models\RentalOrder::class)
                     <x-ui.button variant="header-action" id="btn-open-rental-order-meta">
                         <span>⚙️</span>

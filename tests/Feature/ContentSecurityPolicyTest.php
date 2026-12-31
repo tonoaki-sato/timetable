@@ -23,6 +23,7 @@ use App\Models\GozaItem;
 use App\Models\Location;
 use App\Models\LocationSchedule;
 use App\Models\OrganizationUnit;
+use App\Models\RentalBreakdownGroup;
 use App\Models\RentalOrder;
 use App\Models\RentalOrderLine;
 use App\Models\Section;
@@ -305,6 +306,13 @@ class ContentSecurityPolicyTest extends TestCase
             'notes' => 'CSP検証メモ',
             'updated_by' => $user->id,
         ]);
+        RentalBreakdownGroup::factory()->create([
+            'festival_edition_id' => $edition->id,
+            'sub_label' => '◆全体',
+            'name' => 'CSP検証グループ',
+            'show_summary_column' => true,
+            'is_visible' => true,
+        ]);
         RentalOrderLine::create([
             'rental_order_id' => $cspRentalOrder->id,
             'line_type' => 'equipment',
@@ -482,6 +490,7 @@ class ContentSecurityPolicyTest extends TestCase
             route('areas.index'),
             route('booth-facility-masters.index', ['festival_edition_id' => $edition->id]),
             route('equipments.rentals.index', ['festival_edition_id' => $edition->id]),
+            route('equipments.rentals.breakdown', ['festival_edition_id' => $edition->id]),
             route('site-maps.index'),
             route('site-maps.editor', $boothSiteMap),
             route('site-maps.editor', $coneSiteMap),
