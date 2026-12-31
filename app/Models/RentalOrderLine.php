@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'unit',
     'quantity',
     'unit_price',
+    'rate',
     'notes',
     'display_order',
 ])]
@@ -44,6 +45,7 @@ class RentalOrderLine extends Model
             'equipment_id' => 'integer',
             'quantity' => 'integer',
             'unit_price' => 'integer',
+            'rate' => 'float',
             'display_order' => 'integer',
         ];
     }
@@ -54,7 +56,8 @@ class RentalOrderLine extends Model
     }
 
     /**
-     * 行税抜小計（確定数量 × 適用単価）
+     * 固定額行の税抜小計（確定数量 × 適用単価）
+     * 定率経費（overhead）行の金額は RentalOrderTotalsDTO::lineSubtotal() で算出する。
      */
     public function getSubtotalAttribute(): int
     {
@@ -64,6 +67,21 @@ class RentalOrderLine extends Model
     public function isEquipment(): bool
     {
         return $this->line_type_enum === RentalLineType::Equipment;
+    }
+
+    public function isExpense(): bool
+    {
+        return $this->line_type_enum === RentalLineType::Expense;
+    }
+
+    public function isOverhead(): bool
+    {
+        return $this->line_type_enum === RentalLineType::Overhead;
+    }
+
+    public function isDiscount(): bool
+    {
+        return $this->line_type_enum === RentalLineType::Discount;
     }
 
     /**

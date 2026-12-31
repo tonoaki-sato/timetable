@@ -177,6 +177,9 @@ class RentalOrderService
                 ? (int) $validated['unit_price']
                 : null;
 
+            $quantity = max(0, (int) ($validated['quantity'] ?? 0));
+            $rate = null;
+
             if ($lineType === RentalLineType::Equipment) {
                 $rawEquipId = isset($validated['equipment_id']) && $validated['equipment_id'] !== ''
                     ? (int) $validated['equipment_id']
@@ -214,6 +217,10 @@ class RentalOrderService
                 $unitPrice = max(0, $unitPrice);
             } elseif ($lineType === RentalLineType::Expense) {
                 $unitPrice = abs((int) ($unitPrice ?? 0));
+            } elseif ($lineType === RentalLineType::Overhead) {
+                $quantity = 1;
+                $unitPrice = 0;
+                $rate = round((float) ($validated['rate'] ?? 0), 2);
             } else {
                 $unitPrice = -abs((int) ($unitPrice ?? 0));
             }
@@ -222,15 +229,25 @@ class RentalOrderService
                 $unit = $lineType === RentalLineType::Equipment ? '個' : '式';
             }
 
-            $maxOrder = $this->rentalOrderRepository->getMaxLineDisplayOrder($order, $lineType->value);
+            $maxOrder = $this->rentalOrderRepository->getMaxLineDisplayOrder(
+                $order,
+                $lineType === RentalLineType::Equipment
+                    ? RentalLineType::Equipment->value
+                    : [
+                        RentalLineType::Expense->value,
+                        RentalLineType::Overhead->value,
+                        RentalLineType::Discount->value,
+                    ]
+            );
 
             $line = $this->rentalOrderRepository->createLine($order, [
                 'line_type' => $lineType->value,
                 'equipment_id' => $equipmentId,
                 'name' => $name,
                 'unit' => $unit,
-                'quantity' => max(0, (int) ($validated['quantity'] ?? 0)),
+                'quantity' => $quantity,
                 'unit_price' => $unitPrice,
+                'rate' => $rate,
                 'notes' => isset($validated['notes']) && trim((string) $validated['notes']) !== ''
                     ? trim((string) $validated['notes'])
                     : null,
@@ -259,22 +276,44 @@ class RentalOrderService
                 ]);
             }
 
-            $rawPrice = (int) ($validated['unit_price'] ?? 0);
-            $unitPrice = match ($lineType) {
-                RentalLineType::Equipment, RentalLineType::Expense => abs($rawPrice),
-                RentalLineType::Discount => -abs($rawPrice),
-            };
+            if (! $line->isEquipment() && $lineType === RentalLineType::Equipment) {
+                throw ValidationException::withMessages([
+                    'line_type' => ['労務費等・定率経費・値引き行を資機材種別へ変更できません。'],
+                ]);
+            }
 
-            $this->rentalOrderRepository->updateLine($line, [
-                'line_type' => $lineType->value,
-                'name' => trim((string) $validated['name']),
-                'unit' => trim((string) $validated['unit']),
-                'quantity' => max(0, (int) $validated['quantity']),
-                'unit_price' => $unitPrice,
-                'notes' => isset($validated['notes']) && trim((string) $validated['notes']) !== ''
-                    ? trim((string) $validated['notes'])
-                    : null,
-            ]);
+            if ($lineType === RentalLineType::Overhead) {
+                $unit = trim((string) ($validated['unit'] ?? ''));
+                $this->rentalOrderRepository->updateLine($line, [
+                    'line_type' => $lineType->value,
+                    'name' => trim((string) $validated['name']),
+                    'unit' => $unit !== '' ? $unit : '式',
+                    'quantity' => 1,
+                    'unit_price' => 0,
+                    'rate' => round((float) ($validated['rate'] ?? 0), 2),
+                    'notes' => isset($validated['notes']) && trim((string) $validated['notes']) !== ''
+                        ? trim((string) $validated['notes'])
+                        : null,
+                ]);
+            } else {
+                $rawPrice = (int) ($validated['unit_price'] ?? 0);
+                $unitPrice = match ($lineType) {
+                    RentalLineType::Equipment, RentalLineType::Expense => abs($rawPrice),
+                    RentalLineType::Discount => -abs($rawPrice),
+                };
+
+                $this->rentalOrderRepository->updateLine($line, [
+                    'line_type' => $lineType->value,
+                    'name' => trim((string) $validated['name']),
+                    'unit' => trim((string) $validated['unit']),
+                    'quantity' => max(0, (int) $validated['quantity']),
+                    'unit_price' => $unitPrice,
+                    'rate' => null,
+                    'notes' => isset($validated['notes']) && trim((string) $validated['notes']) !== ''
+                        ? trim((string) $validated['notes'])
+                        : null,
+                ]);
+            }
 
             if ($line->rentalOrder !== null) {
                 $this->rentalOrderRepository->updateOrder($line->rentalOrder, ['updated_by' => $userId]);

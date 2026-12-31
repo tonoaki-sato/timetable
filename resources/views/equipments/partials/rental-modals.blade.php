@@ -225,57 +225,81 @@
         </div>
     </div>
 
-    <!-- モーダル4: 諸経費・値引き 追加／編集兼用 -->
+    <!-- モーダル4: 労務費等・営業経費・値引き 追加／編集兼用 -->
     <div id="modal-rental-expense-form" class="hidden fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="rental-expense-modal-title">
         <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity modal-backdrop"></div>
         <div class="flex min-h-full items-center justify-center p-4">
             <div class="relative w-full sm:max-w-lg rounded-2xl bg-white text-left shadow-xl border border-slate-200 overflow-hidden">
                 <form id="form-rental-expense-mutation" method="POST" action="{{ route('equipments.rentals.lines.store') }}"
-                    data-store-url="{{ route('equipments.rentals.lines.store') }}">
+                    data-store-url="{{ route('equipments.rentals.lines.store') }}"
+                    data-equipment-subtotal="{{ $totals->equipmentSubtotal }}"
+                    data-labor-expense-subtotal="{{ $totals->laborExpenseSubtotal }}">
                     @csrf
                     <input type="hidden" id="expense-form-method" name="_method" value="POST">
                     <input type="hidden" name="festival_edition_id" value="{{ $edition->id }}">
 
                     <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-                        <h3 id="rental-expense-modal-title" class="text-sm font-bold text-slate-800">🚚 諸経費・値引きの追加</h3>
+                        <h3 id="rental-expense-modal-title" class="text-sm font-bold text-slate-800">🚚 労務費等・営業経費・値引きの追加</h3>
                         <button type="button" class="btn-close-modal text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">✕</button>
                     </div>
 
                     <div class="p-4 sm:p-5 space-y-3.5 text-xs">
-                        <div class="grid grid-cols-3 gap-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div>
                                 <label for="expense_line_type" class="block font-bold text-slate-700 mb-1">種別 <span class="text-red-500">*</span></label>
                                 <select id="expense_line_type" name="line_type" required
                                     class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800">
-                                    <option value="expense">🚚 諸経費</option>
+                                    <option value="expense">🚚 労務費等</option>
+                                    <option value="overhead">📊 定率経費（営業経費等）</option>
                                     <option value="discount">🏷️ 値引き・調整</option>
                                 </select>
                             </div>
-                            <div class="col-span-2">
+                            <div class="sm:col-span-2">
                                 <label for="expense_name" class="block font-bold text-slate-700 mb-1">項目名 <span class="text-red-500">*</span></label>
                                 <input type="text" id="expense_name" name="name" required maxlength="255"
-                                    placeholder="例: 運搬搬入出費、設営撤去作業費、特別値引き"
+                                    placeholder="例: 運搬搬入出費、設営撤去作業費、営業経費、特別値引き"
                                     class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900">
                             </div>
                         </div>
-                        <div class="grid grid-cols-3 gap-3">
-                            <div>
-                                <label for="expense_quantity" class="block font-bold text-slate-700 mb-1">数量 <span class="text-red-500">*</span></label>
-                                <input type="number" id="expense_quantity" name="quantity" value="1" required min="1" max="100000"
-                                    class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900">
+
+                        <div id="expense-fixed-fields" class="space-y-2.5">
+                            <div class="grid grid-cols-3 gap-3">
+                                <div>
+                                    <label for="expense_quantity" class="block font-bold text-slate-700 mb-1">数量 <span class="text-red-500">*</span></label>
+                                    <input type="number" id="expense_quantity" name="quantity" value="1" required min="1" max="100000"
+                                        class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900">
+                                </div>
+                                <div>
+                                    <label for="expense_unit" class="block font-bold text-slate-700 mb-1">単位 <span class="text-red-500">*</span></label>
+                                    <input type="text" id="expense_unit" name="unit" value="式" required maxlength="20"
+                                        class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900">
+                                </div>
+                                <div>
+                                    <label for="expense_unit_price" class="block font-bold text-slate-700 mb-1">金額/単価(税抜) <span class="text-red-500">*</span></label>
+                                    <input type="number" id="expense_unit_price" name="unit_price" value="0" required min="0" max="99999999"
+                                        class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900">
+                                </div>
                             </div>
-                            <div>
-                                <label for="expense_unit" class="block font-bold text-slate-700 mb-1">単位 <span class="text-red-500">*</span></label>
-                                <input type="text" id="expense_unit" name="unit" value="式" required maxlength="20"
-                                    class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900">
-                            </div>
-                            <div>
-                                <label for="expense_unit_price" class="block font-bold text-slate-700 mb-1">金額/単価(税抜) <span class="text-red-500">*</span></label>
-                                <input type="number" id="expense_unit_price" name="unit_price" value="0" required min="0" max="99999999"
-                                    class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900">
-                            </div>
+                            <p id="expense-discount-hint" class="hidden text-[11px] text-rose-700">※ 「値引き・調整」を選択した場合は正の金額を入力しても自動でマイナス計上されます（営業経費の算定対象外）。</p>
                         </div>
-                        <p class="text-[11px] text-slate-500">※ 「値引き・調整」を選択した場合は正の金額を入力しても自動でマイナス計上されます。</p>
+
+                        <div id="expense-overhead-fields" class="hidden space-y-2.5">
+                            <div class="grid grid-cols-3 gap-3 items-end">
+                                <div>
+                                    <label for="expense_rate" class="block font-bold text-slate-700 mb-1">料率（%） <span class="text-red-500">*</span></label>
+                                    <div class="flex items-center space-x-1.5">
+                                        <input type="number" id="expense_rate" name="rate" value="10" min="0" max="100" step="0.01" disabled
+                                            class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold text-right text-slate-900">
+                                        <span class="font-bold text-slate-600">%</span>
+                                    </div>
+                                </div>
+                                <div class="col-span-2">
+                                    <div id="expense-overhead-preview" class="bg-violet-50 border border-violet-200 rounded-lg p-2.5 text-[11px] font-mono text-violet-900"></div>
+                                </div>
+                            </div>
+                            <p class="text-[11px] text-slate-500">※ 資機材費 計と労務費等 計の合算額に料率を掛けて自動算出します（1円未満切り捨て・値引きは対象外）。資機材や労務費等を変更すると金額も自動連動します。</p>
+                        </div>
+
                         <div>
                             <label for="expense_notes" class="block font-bold text-slate-700 mb-1">積算根拠・備考</label>
                             <input type="text" id="expense_notes" name="notes" maxlength="255"
@@ -329,7 +353,7 @@
                                 <label class="inline-flex items-center space-x-2 cursor-pointer">
                                     <input type="hidden" name="include_expenses" value="0">
                                     <input type="checkbox" name="include_expenses" value="1" checked class="rounded border-slate-300 text-indigo-600">
-                                    <span class="font-bold text-slate-700">諸経費・値引き行も一緒にコピーする</span>
+                                    <span class="font-bold text-slate-700">労務費等・営業経費・値引き行も一緒にコピーする</span>
                                 </label>
                                 <label class="flex items-center space-x-2 cursor-pointer">
                                     <input type="checkbox" name="overwrite" value="1" class="rounded border-slate-300 text-rose-600">

@@ -63,10 +63,12 @@ class RentalOrderRepository implements RentalOrderRepositoryInterface
     }
 
     #[Override]
-    public function getMaxLineDisplayOrder(RentalOrder $order, ?string $lineType = null): int
+    public function getMaxLineDisplayOrder(RentalOrder $order, array|string|null $lineType = null): int
     {
         $query = $order->lines();
-        if ($lineType !== null) {
+        if (is_array($lineType)) {
+            $query->whereIn('line_type', $lineType);
+        } elseif ($lineType !== null) {
             $query->where('line_type', $lineType);
         }
 
@@ -100,6 +102,7 @@ class RentalOrderRepository implements RentalOrderRepositoryInterface
         } else {
             $query->whereIn('line_type', [
                 RentalLineType::Expense->value,
+                RentalLineType::Overhead->value,
                 RentalLineType::Discount->value,
             ]);
         }

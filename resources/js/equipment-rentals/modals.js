@@ -197,20 +197,98 @@ export function initExpenseFormModal() {
     const qtyEl = document.getElementById('expense_quantity');
     const unitEl = document.getElementById('expense_unit');
     const priceEl = document.getElementById('expense_unit_price');
+    const rateEl = document.getElementById('expense_rate');
     const notesEl = document.getElementById('expense_notes');
+    const fixedFields = document.getElementById('expense-fixed-fields');
+    const overheadFields = document.getElementById('expense-overhead-fields');
+    const discountHint = document.getElementById('expense-discount-hint');
+    const previewEl = document.getElementById('expense-overhead-preview');
+
+    const formatYen = (val) => `¥${val.toLocaleString('ja-JP')}`;
+
+    const updateOverheadPreview = () => {
+        if (!previewEl || !rateEl) return;
+        const eqSubtotal = Math.max(0, parseInt(form.dataset.equipmentSubtotal || '0', 10) || 0);
+        const laborSubtotal = Math.max(0, parseInt(form.dataset.laborExpenseSubtotal || '0', 10) || 0);
+        const base = eqSubtotal + laborSubtotal;
+        const rate = Math.max(0, Math.min(100, parseFloat(rateEl.value || '0') || 0));
+        const rateBp = Math.round(rate * 100);
+        const amount = (base <= 0 || rateBp <= 0) ? 0 : Math.floor((base * rateBp) / 10000);
+        const rateLabel = Number.isInteger(rate) ? String(rate) : String(Math.round(rate * 100) / 100);
+
+        previewEl.textContent = `算出プレビュー: (資機材費 ${formatYen(eqSubtotal)} ＋ 労務費等 ${formatYen(laborSubtotal)}) × ${rateLabel}% = ${formatYen(amount)}（円未満切り捨て）`;
+    };
+
+    const syncFieldsByType = () => {
+        if (!typeEl) return;
+        const isOverhead = typeEl.value === 'overhead';
+        const isDiscount = typeEl.value === 'discount';
+
+        if (fixedFields) fixedFields.classList.toggle('hidden', isOverhead);
+        if (overheadFields) overheadFields.classList.toggle('hidden', !isOverhead);
+        if (discountHint) discountHint.classList.toggle('hidden', !isDiscount);
+
+        [qtyEl, unitEl, priceEl].forEach((el) => {
+            if (!el) return;
+            el.disabled = isOverhead;
+            el.required = !isOverhead;
+        });
+
+        if (rateEl) {
+            rateEl.disabled = !isOverhead;
+            rateEl.required = isOverhead;
+        }
+
+        if (isOverhead) {
+            updateOverheadPreview();
+        }
+    };
+
+    if (typeEl) {
+        typeEl.addEventListener('change', () => {
+            if (typeEl.value === 'overhead' && nameEl && nameEl.value.trim() === '') {
+                nameEl.value = '営業経費';
+            }
+            syncFieldsByType();
+        });
+    }
+
+    if (rateEl) {
+        rateEl.addEventListener('input', updateOverheadPreview);
+    }
 
     const createBtn = document.getElementById('btn-open-add-expense-line');
     if (createBtn) {
         createBtn.addEventListener('click', () => {
             form.action = form.dataset.storeUrl || form.action;
             if (methodEl) methodEl.value = 'POST';
-            if (titleEl) titleEl.textContent = '🚚 諸経費・値引きの追加';
+            if (titleEl) titleEl.textContent = '🚚 労務費等・営業経費・値引きの追加';
             if (typeEl) typeEl.value = 'expense';
             if (nameEl) nameEl.value = '';
             if (qtyEl) qtyEl.value = '1';
             if (unitEl) unitEl.value = '式';
             if (priceEl) priceEl.value = '0';
+            if (rateEl) rateEl.value = '10';
             if (notesEl) notesEl.value = '';
+            syncFieldsByType();
+            openModal(modal);
+        });
+    }
+
+    const createOverheadBtn = document.getElementById('btn-open-add-overhead-line');
+    if (createOverheadBtn) {
+        createOverheadBtn.addEventListener('click', () => {
+            form.action = form.dataset.storeUrl || form.action;
+            if (methodEl) methodEl.value = 'POST';
+            if (titleEl) titleEl.textContent = '📊 営業経費（定率経費）の追加';
+            if (typeEl) typeEl.value = 'overhead';
+            if (nameEl) nameEl.value = '営業経費';
+            if (qtyEl) qtyEl.value = '1';
+            if (unitEl) unitEl.value = '式';
+            if (priceEl) priceEl.value = '0';
+            if (rateEl) rateEl.value = '10';
+            if (notesEl) notesEl.value = '';
+            syncFieldsByType();
             openModal(modal);
         });
     }
@@ -227,13 +305,15 @@ export function initExpenseFormModal() {
 
             if (payload.update_url) form.action = payload.update_url;
             if (methodEl) methodEl.value = 'PUT';
-            if (titleEl) titleEl.textContent = '✏️ 諸経費・値引きの編集';
+            if (titleEl) titleEl.textContent = '✏️ 労務費等・営業経費・値引きの編集';
             if (typeEl) typeEl.value = payload.line_type || 'expense';
             if (nameEl) nameEl.value = payload.name || '';
             if (qtyEl) qtyEl.value = String(payload.quantity ?? 1);
             if (unitEl) unitEl.value = payload.unit || '式';
             if (priceEl) priceEl.value = String(payload.unit_price ?? 0);
+            if (rateEl) rateEl.value = payload.rate !== null && payload.rate !== undefined ? String(payload.rate) : '10';
             if (notesEl) notesEl.value = payload.notes || '';
+            syncFieldsByType();
             openModal(modal);
         });
     });

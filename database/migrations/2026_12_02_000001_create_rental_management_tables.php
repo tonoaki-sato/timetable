@@ -41,12 +41,13 @@ return new class extends Migration
         Schema::create('rental_order_lines', function (Blueprint $table) {
             $table->id();
             $table->foreignId('rental_order_id')->constrained('rental_orders')->cascadeOnDelete();
-            $table->string('line_type', 20)->default('equipment')->comment('明細種別: equipment, expense, discount');
+            $table->string('line_type', 20)->default('equipment')->comment('明細種別: equipment, expense, overhead, discount');
             $table->foreignId('equipment_id')->nullable()->constrained('equipments')->nullOnDelete()->comment('資機材マスターID（自由品目・諸経費等はNULL）');
             $table->string('name', 255)->comment('品目名・項目名スナップショット');
             $table->string('unit', 20)->default('個')->comment('単位スナップショット');
             $table->unsignedInteger('quantity')->default(0)->comment('発注数量');
             $table->integer('unit_price')->default(0)->comment('適用税抜単価（スナップショット・値引きは負数）');
+            $table->decimal('rate', 5, 2)->nullable()->comment('定率経費の料率（%・line_type=overhead時のみ使用）');
             $table->string('notes', 255)->nullable()->comment('備考・根拠メモ');
             $table->unsignedInteger('display_order')->default(0)->comment('表示順');
             $table->dateTime('created_at')->nullable();

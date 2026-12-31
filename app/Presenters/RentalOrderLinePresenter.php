@@ -87,7 +87,21 @@ class RentalOrderLinePresenter
     }
 
     /**
-     * 諸経費・値引き行の編集モーダル用JSONペイロード
+     * 料率（%）の末尾不要ゼロを除去した表示文字列を返す
+     */
+    public function formattedRate(): string
+    {
+        if ($this->line->rate === null) {
+            return '0';
+        }
+
+        $formatted = rtrim(rtrim(number_format((float) $this->line->rate, 2, '.', ''), '0'), '.');
+
+        return $formatted === '' ? '0' : $formatted;
+    }
+
+    /**
+     * 労務費等・定率経費・値引き行の編集モーダル用JSONペイロード
      *
      * @return array{
      *   id: int,
@@ -96,6 +110,8 @@ class RentalOrderLinePresenter
      *   unit: string,
      *   quantity: int,
      *   unit_price: int,
+     *   rate: ?float,
+     *   formatted_rate: string,
      *   notes: string,
      *   update_url: string
      * }
@@ -109,6 +125,8 @@ class RentalOrderLinePresenter
             'unit' => (string) $this->line->unit,
             'quantity' => (int) $this->line->quantity,
             'unit_price' => abs((int) $this->line->unit_price),
+            'rate' => $this->line->rate !== null ? (float) $this->line->rate : null,
+            'formatted_rate' => $this->formattedRate(),
             'notes' => (string) ($this->line->notes ?? ''),
             'update_url' => route('equipments.rentals.lines.update', $this->line),
         ];

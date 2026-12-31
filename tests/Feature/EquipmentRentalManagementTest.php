@@ -89,6 +89,9 @@ class EquipmentRentalManagementTest extends TestCase
         $response->assertSee('id="modal-rental-add-equipment"', false);
         $response->assertSee('id="modal-rental-edit-equipment"', false);
         $response->assertSee('id="modal-rental-expense-form"', false);
+        $response->assertSee('id="btn-open-add-overhead-line"', false);
+        $response->assertSee('id="expense-overhead-fields"', false);
+        $response->assertSee('営業経費(10%)を追加');
         $response->assertSee('年次必要数から数量を取込');
 
         // 廃止済みステータスおよび古いござ市文言が一切表示されないこと
@@ -159,7 +162,7 @@ class EquipmentRentalManagementTest extends TestCase
             ],
         ])->assertRedirect(route('equipments.rentals.index', ['festival_edition_id' => $this->edition->id]));
 
-        // 諸経費を追加 (+15,000円)
+        // 労務費等を追加 (+15,000円)
         $this->post(route('equipments.rentals.lines.store'), [
             'festival_edition_id' => $this->edition->id,
             'line_type' => RentalLineType::Expense->value,
@@ -170,7 +173,16 @@ class EquipmentRentalManagementTest extends TestCase
             'notes' => '2トン車往復',
         ])->assertRedirect();
 
-        // 値引き行を追加 (正数 2450 を渡しても自動で -2450 に正規化されること)
+        // 営業経費(10%)を追加（対象: 資機材 87500 + 労務費等 15000 = 102500 -> 10250円）
+        $this->post(route('equipments.rentals.lines.store'), [
+            'festival_edition_id' => $this->edition->id,
+            'line_type' => RentalLineType::Overhead->value,
+            'name' => '営業経費',
+            'rate' => 10,
+            'notes' => '資機材費＋労務費等の10%',
+        ])->assertRedirect();
+
+        // 値引き行を追加 (正数 2450 を渡しても自動で -2450 に正規化され、営業経費の算定対象外)
         $this->post(route('equipments.rentals.lines.store'), [
             'festival_edition_id' => $this->edition->id,
             'line_type' => RentalLineType::Discount->value,
@@ -181,9 +193,9 @@ class EquipmentRentalManagementTest extends TestCase
             'notes' => '端数調整',
         ])->assertRedirect();
 
-        // 消費税率を 8.5% へ変更し端数切り捨て検証（statusなし）
-        // 税抜合計 = 87500 + 15000 - 2450 = 100050
-        // 税8.5% = floor(100050 * 0.085) = floor(8504.25) = 8504, 税込 = 108554
+        // 消費税率を 8.5% へ変更し端数切り捨て検証
+        // 税抜合計 = 87500 + 15000 + 10250 - 2450 = 110300
+        // 税8.5% = intdiv(110300 * 85, 1000) = 9375, 税込 = 119675
         $this->put(route('equipments.rentals.order.update'), [
             'festival_edition_id' => $this->edition->id,
             'vendor_name' => '株式会社オーバーカム',
@@ -194,10 +206,218 @@ class EquipmentRentalManagementTest extends TestCase
         $res = $this->get(route('equipments.rentals.index', ['festival_edition_id' => $this->edition->id]));
         $res->assertStatus(200);
         $res->assertSee('¥87,500');
-        $res->assertSee('¥12,550');
-        $res->assertSee('¥100,050');
-        $res->assertSee('¥8,504');
-        $res->assertSee('¥108,554');
+        $res->assertSee('¥15,000');
+        $res->assertSee('¥10,250');
+        $res->assertSee('-¥2,450');
+        $res->assertSee('¥110,300');
+        $res->assertSee('¥9,375');
+        $res->assertSee('¥119,675');
+        $res->assertSee('id="kpi-rental-overhead-subtotal"', false);
+        $res->assertSee('id="summary-overhead-subtotal"', false);
+        $html = (string) $res->getContent();
+        $this->assertDoesNotMatchRegularExpression('/\sstyle\s*=/i', $html);
+        $this->assertDoesNotMatchRegularExpression('/\son[a-z]+\s*=/i', $html);
+    }
+
+    public function test_overhead_floor_rounding_float_precision_and_recalculation_on_bulk_save(): void
+    {
+        $this->actingAs($this->operator);
+
+        $order = RentalOrder::create([
+            'festival_edition_id' => $this->edition->id,
+            'vendor_name' => '株式会社オーバーカム',
+            'tax_rate' => 10.0,
+        ]);
+
+        // 資機材費: 87,505円、労務費等: 15,000円 -> 合算 102,505円
+        $tentLine = $order->lines()->create([
+            'line_type' => RentalLineType::Equipment->value,
+            'equipment_id' => $this->tent->id,
+            'name' => $this->tent->name,
+            'unit' => '張',
+            'quantity' => 1,
+            'unit_price' => 87505,
+            'display_order' => 10,
+        ]);
+        $order->lines()->create([
+            'line_type' => RentalLineType::Expense->value,
+            'equipment_id' => null,
+            'name' => '設営労務費',
+            'unit' => '式',
+            'quantity' => 1,
+            'unit_price' => 15000,
+            'display_order' => 10,
+        ]);
+        $overheadLine = $order->lines()->create([
+            'line_type' => RentalLineType::Overhead->value,
+            'equipment_id' => null,
+            'name' => '営業経費',
+            'unit' => '式',
+            'quantity' => 1,
+            'unit_price' => 0,
+            'rate' => 10.0,
+            'display_order' => 20,
+        ]);
+        $order->lines()->create([
+            'line_type' => RentalLineType::Discount->value,
+            'equipment_id' => null,
+            'name' => '値引き',
+            'unit' => '式',
+            'quantity' => 1,
+            'unit_price' => -2450,
+            'display_order' => 30,
+        ]);
+
+        // floor(102505 * 10%) = 10250（値引き -2450 は対象外）
+        // 税抜 = 87505 + 15000 + 10250 - 2450 = 110305, 税10% = 11030, 税込 = 121335
+        $res = $this->get(route('equipments.rentals.index', ['festival_edition_id' => $this->edition->id]));
+        $res->assertStatus(200);
+        $res->assertSee('¥10,250');
+        $res->assertSee('¥110,305');
+        $res->assertSee('¥11,030');
+        $res->assertSee('¥121,335');
+
+        // 浮動小数点誤差回避検証: ベース 1,000円 × 29% = 290円（float の floor(1000 * 0.29) = 289 にならないこと）
+        $this->post(route('equipments.rentals.lines.bulk-save'), [
+            'festival_edition_id' => $this->edition->id,
+            'lines' => [
+                ['id' => $tentLine->id, 'quantity' => 1, 'unit_price' => 1000, 'notes' => ''],
+            ],
+        ])->assertRedirect();
+
+        $order->lines()->where('line_type', RentalLineType::Expense->value)->delete();
+        $order->lines()->where('line_type', RentalLineType::Discount->value)->delete();
+
+        $this->put(route('equipments.rentals.lines.update', $overheadLine), [
+            'name' => '営業経費（29%）',
+            'rate' => 29,
+        ])->assertRedirect();
+
+        $this->assertSame(0, $overheadLine->fresh()->unit_price);
+        $this->assertSame(1, $overheadLine->fresh()->quantity);
+
+        $floatRes = $this->get(route('equipments.rentals.index', ['festival_edition_id' => $this->edition->id]));
+        $floatRes->assertStatus(200);
+        $floatRes->assertSee('¥290');
+        $floatRes->assertSee('¥1,290');
+        $floatRes->assertSee('¥129');
+        $floatRes->assertSee('¥1,419');
+
+        // 複数定率経費行（10% と 12.5%）を個別算出して合算（1000*10%=100, 1000*12.5%=125 -> 計225）
+        $this->post(route('equipments.rentals.lines.store'), [
+            'festival_edition_id' => $this->edition->id,
+            'line_type' => RentalLineType::Overhead->value,
+            'name' => '特別管理費',
+            'rate' => 12.5,
+        ])->assertRedirect();
+        $this->put(route('equipments.rentals.lines.update', $overheadLine), [
+            'name' => '営業経費',
+            'rate' => 10,
+        ])->assertRedirect();
+
+        $multiRes = $this->get(route('equipments.rentals.index', ['festival_edition_id' => $this->edition->id]));
+        $multiRes->assertStatus(200);
+        $multiRes->assertSee('¥100');
+        $multiRes->assertSee('¥125');
+        $multiRes->assertSee('¥225');
+        $multiRes->assertSee('¥1,225');
+    }
+
+    public function test_overhead_validation_type_switching_and_reordering(): void
+    {
+        $this->actingAs($this->operator);
+
+        // overhead で rate 未指定はエラー
+        $this->post(route('equipments.rentals.lines.store'), [
+            'festival_edition_id' => $this->edition->id,
+            'line_type' => RentalLineType::Overhead->value,
+            'name' => '営業経費',
+        ])->assertSessionHasErrors('rate');
+
+        // overhead で rate が 100 超・負数はエラー
+        $this->post(route('equipments.rentals.lines.store'), [
+            'festival_edition_id' => $this->edition->id,
+            'line_type' => RentalLineType::Overhead->value,
+            'name' => '営業経費',
+            'rate' => 100.5,
+        ])->assertSessionHasErrors('rate');
+
+        $this->post(route('equipments.rentals.lines.store'), [
+            'festival_edition_id' => $this->edition->id,
+            'line_type' => RentalLineType::Overhead->value,
+            'name' => '営業経費',
+            'rate' => -1,
+        ])->assertSessionHasErrors('rate');
+
+        // 労務費等を作成 -> overhead へ切替 -> 再度 expense へ切替
+        $this->post(route('equipments.rentals.lines.store'), [
+            'festival_edition_id' => $this->edition->id,
+            'line_type' => RentalLineType::Expense->value,
+            'name' => '運搬費',
+            'quantity' => 2,
+            'unit' => '台',
+            'unit_price' => 5000,
+        ])->assertRedirect();
+
+        $order = RentalOrder::where('festival_edition_id', $this->edition->id)->firstOrFail();
+        $expLine = $order->lines()->firstOrFail();
+
+        $this->post(route('equipments.rentals.lines.store'), [
+            'festival_edition_id' => $this->edition->id,
+            'line_type' => RentalLineType::Overhead->value,
+            'name' => '営業経費',
+            'rate' => 10,
+        ])->assertRedirect();
+
+        $overheadLine = $order->lines()->where('line_type', RentalLineType::Overhead->value)->firstOrFail();
+        $this->assertSame(10, $expLine->display_order);
+        $this->assertSame(20, $overheadLine->display_order);
+
+        // 非資機材行を資機材種別へ変更できないこと
+        $this->put(route('equipments.rentals.lines.update', $expLine), [
+            'line_type' => RentalLineType::Equipment->value,
+            'name' => '不正変更',
+            'unit' => '式',
+            'quantity' => 1,
+            'unit_price' => 1000,
+        ])->assertSessionHasErrors('line_type');
+
+        // expense -> overhead に種別変更すると quantity=1, unit_price=0, rate=8.5 に正規化
+        $this->put(route('equipments.rentals.lines.update', $expLine), [
+            'line_type' => RentalLineType::Overhead->value,
+            'name' => '管理経費',
+            'rate' => 8.5,
+        ])->assertRedirect();
+
+        $expLine->refresh();
+        $this->assertSame(RentalLineType::Overhead->value, $expLine->line_type);
+        $this->assertSame(1, $expLine->quantity);
+        $this->assertSame(0, $expLine->unit_price);
+        $this->assertSame(8.5, $expLine->rate);
+
+        // overhead -> expense に戻すと rate=null に正規化
+        $this->put(route('equipments.rentals.lines.update', $expLine), [
+            'line_type' => RentalLineType::Expense->value,
+            'name' => '運搬費',
+            'unit' => '式',
+            'quantity' => 1,
+            'unit_price' => 12000,
+        ])->assertRedirect();
+
+        $expLine->refresh();
+        $this->assertSame(RentalLineType::Expense->value, $expLine->line_type);
+        $this->assertNull($expLine->rate);
+        $this->assertSame(12000, $expLine->unit_price);
+
+        // overhead 行を含む非資機材グループの並び替えが永続化されること
+        $this->postJson(route('equipments.rentals.lines.reorder'), [
+            'festival_edition_id' => $this->edition->id,
+            'group' => 'expense',
+            'line_ids' => [$overheadLine->id, $expLine->id],
+        ])->assertOk()->assertJson(['success' => true]);
+
+        $this->assertSame(10, $overheadLine->fresh()->display_order);
+        $this->assertSame(20, $expLine->fresh()->display_order);
     }
 
     public function test_snapshot_protects_existing_order_when_master_price_changes_until_explicit_apply(): void
@@ -429,6 +649,16 @@ class EquipmentRentalManagementTest extends TestCase
             'unit_price' => 10000,
             'display_order' => 20,
         ]);
+        $pastOrder->lines()->create([
+            'line_type' => RentalLineType::Overhead->value,
+            'equipment_id' => null,
+            'name' => '営業経費',
+            'unit' => '式',
+            'quantity' => 1,
+            'unit_price' => 0,
+            'rate' => 10.0,
+            'display_order' => 30,
+        ]);
 
         // 1. current_master モード + include_expenses=1 でコピー
         $this->post(route('equipments.rentals.clone-edition'), [
@@ -444,6 +674,12 @@ class EquipmentRentalManagementTest extends TestCase
         $this->assertSame(8, $clonedTent->quantity);
         $this->assertSame(8000, $clonedTent->unit_price);
         $this->assertSame(1, $newOrder->lines()->where('line_type', RentalLineType::Expense->value)->count());
+        $clonedOverhead = $newOrder->lines()->where('line_type', RentalLineType::Overhead->value)->firstOrFail();
+        $this->assertSame(10.0, $clonedOverhead->rate);
+
+        // current_master 単価ベースで再計算されること: (8*8000 + 10000)*10% = 7400
+        $clonedRes = $this->get(route('equipments.rentals.index', ['festival_edition_id' => $this->edition->id]));
+        $clonedRes->assertSee('¥7,400');
 
         // 2. 既存明細ありで overwrite=0 はバリデーションエラー
         $this->post(route('equipments.rentals.clone-edition'), [
@@ -495,16 +731,36 @@ class EquipmentRentalManagementTest extends TestCase
             'unit_price' => 5000,
             'display_order' => 20,
         ]);
+        $order->lines()->create([
+            'line_type' => RentalLineType::Overhead->value,
+            'equipment_id' => null,
+            'name' => '営業経費',
+            'unit' => '式',
+            'quantity' => 1,
+            'unit_price' => 0,
+            'rate' => 10.0,
+            'display_order' => 30,
+        ]);
 
         // CSV 出力（viewer も閲覧・出力可）
+        // 資機材 32000 + 労務費等 5000 = 37000 -> 営業経費 10% = 3700
+        // 税抜合計 40700, 税10% 4070, 税込 44770
         $csvRes = $this->get(route('equipments.rentals.export-csv', ['festival_edition_id' => $this->edition->id]));
         $csvRes->assertStatus(200);
         $csv = $csvRes->streamedContent();
         $this->assertStringStartsWith("\xEF\xBB\xBF", $csv);
         $this->assertStringContainsString("'=DANGEROUS_TENT", $csv);
         $this->assertStringContainsString("'+FORMULA_NOTE", $csv);
+        $this->assertStringContainsString('定率経費', $csv);
+        $this->assertStringContainsString('10%', $csv);
+        $this->assertStringContainsString('資機材費 計 (税抜)', $csv);
+        $this->assertStringContainsString('労務費等 計 (税抜)', $csv);
+        $this->assertStringContainsString('営業経費 計 (税抜)', $csv);
+        $this->assertStringContainsString('値引き・調整 計 (税抜)', $csv);
         $this->assertStringContainsString('32000', $csv);
+        $this->assertStringContainsString('3700', $csv);
         $this->assertStringContainsString('40700', $csv);
+        $this->assertStringContainsString('44770', $csv);
 
         // PDF 出力
         $pdfRes = $this->get(route('equipments.rentals.pdf', ['festival_edition_id' => $this->edition->id]));
@@ -512,11 +768,15 @@ class EquipmentRentalManagementTest extends TestCase
         $this->assertStringContainsString('application/pdf', (string) $pdfRes->headers->get('Content-Type'));
         $this->assertStringStartsWith('%PDF-', (string) $pdfRes->getContent());
 
-        // PDF レンダリングビューにステータス表記が含まれないこと
+        // PDF レンダリングビューにステータス表記が含まれず、営業経費・各小計が表示されること
         $pdfHtml = view('pdf.rental_order', app(DownloadRentalOrderPdfAction::class)->buildViewData($this->edition) + [
             'japaneseFontPath' => 'file:///tmp/dummy.ttf',
         ])->render();
         $this->assertStringNotContainsString('ステータス', $pdfHtml);
+        $this->assertStringContainsString('労務費等・営業経費・値引き調整', $pdfHtml);
+        $this->assertStringContainsString('営業経費 計 (税抜)', $pdfHtml);
+        $this->assertStringContainsString('¥3,700', $pdfHtml);
+        $this->assertStringContainsString('¥44,770', $pdfHtml);
 
         // DomPDF ページ余白が0にリセットされず維持されていることを検証
         $dompdf = app(DownloadRentalOrderPdfAction::class)->renderDompdf($this->edition);

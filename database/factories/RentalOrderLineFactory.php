@@ -28,6 +28,7 @@ class RentalOrderLineFactory extends Factory
             'unit' => '台',
             'quantity' => fake()->numberBetween(1, 10),
             'unit_price' => 2000,
+            'rate' => null,
             'notes' => null,
             'display_order' => 10,
         ];
@@ -52,6 +53,20 @@ class RentalOrderLineFactory extends Factory
             'unit' => '式',
             'quantity' => 1,
             'unit_price' => 15000,
+            'rate' => null,
+        ]);
+    }
+
+    public function overhead(float $rate = 10.0): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'line_type' => RentalLineType::Overhead->value,
+            'equipment_id' => null,
+            'name' => '営業経費',
+            'unit' => '式',
+            'quantity' => 1,
+            'unit_price' => 0,
+            'rate' => $rate,
         ]);
     }
 
@@ -64,6 +79,7 @@ class RentalOrderLineFactory extends Factory
             'unit' => '式',
             'quantity' => 1,
             'unit_price' => -5000,
+            'rate' => null,
         ]);
     }
 }

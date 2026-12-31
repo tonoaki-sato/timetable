@@ -25,7 +25,10 @@ interface RentalOrderRepositoryInterface
      */
     public function getCloneSourceEditions(int $excludeEditionId): Collection;
 
-    public function getMaxLineDisplayOrder(RentalOrder $order, ?string $lineType = null): int;
+    /**
+     * @param  array<int, string>|string|null  $lineType
+     */
+    public function getMaxLineDisplayOrder(RentalOrder $order, array|string|null $lineType = null): int;
 
     /**
      * @param  array<string, mixed>  $attributes

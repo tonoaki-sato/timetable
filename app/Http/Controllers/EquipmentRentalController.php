@@ -99,7 +99,7 @@ class EquipmentRentalController extends Controller
     }
 
     /**
-     * 明細行（資機材／諸経費／値引き）を新規追加
+     * 明細行（資機材／労務費等／定率経費／値引き）を新規追加
      */
     public function storeLine(StoreRentalOrderLineRequest $request): RedirectResponse
     {
@@ -238,7 +238,7 @@ class EquipmentRentalController extends Controller
             ->route('equipments.rentals.index', ['festival_edition_id' => $targetEdition->id])
             ->with(
                 'status',
-                "「{$sourceEdition->name}」から資機材 {$result['equipment_count']} 件・諸経費/調整 {$result['expense_count']} 件をコピーしました。"
+                "「{$sourceEdition->name}」から資機材 {$result['equipment_count']} 件・労務費等/営業経費/調整 {$result['expense_count']} 件をコピーしました。"
             );
     }
 

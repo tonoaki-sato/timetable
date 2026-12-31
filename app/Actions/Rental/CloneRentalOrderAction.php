@@ -85,6 +85,7 @@ class CloneRentalOrderAction
                         'unit' => $srcLine->unit,
                         'quantity' => (int) $srcLine->quantity,
                         'unit_price' => max(0, $appliedPrice),
+                        'rate' => null,
                         'notes' => $srcLine->notes,
                         'display_order' => $srcLine->display_order,
                     ]);
@@ -97,6 +98,7 @@ class CloneRentalOrderAction
                         'unit' => $srcLine->unit,
                         'quantity' => (int) $srcLine->quantity,
                         'unit_price' => (int) $srcLine->unit_price,
+                        'rate' => $srcLine->rate,
                         'notes' => $srcLine->notes,
                         'display_order' => $srcLine->display_order,
                     ]);

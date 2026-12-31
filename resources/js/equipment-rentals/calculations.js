@@ -33,19 +33,25 @@ export function initRealtimeCalculations() {
     if (!bulkForm) return;
 
     const taxRate = parseFloat(bulkForm.dataset.taxRate || '10');
-    const expenseSubtotal = parseInt(bulkForm.dataset.expenseSubtotal || '0', 10);
+    const laborExpenseSubtotal = parseInt(bulkForm.dataset.laborExpenseSubtotal || '0', 10);
+    const discountSubtotal = parseInt(bulkForm.dataset.discountSubtotal || '0', 10);
+
+    // モーダルのプレビュー計算参照用
+    const expenseMutationForm = document.getElementById('form-rental-expense-mutation');
 
     // 下部サマリー
     const eqSubEl = document.getElementById('summary-equipment-subtotal');
+    const overheadSubEl = document.getElementById('summary-overhead-subtotal');
     const exclEl = document.getElementById('summary-subtotal-excl-tax');
     const taxEl = document.getElementById('summary-tax-amount');
     const inclEl = document.getElementById('summary-total-incl-tax');
 
-    // KPI 1 & KPI 2
+    // KPI カード
     const kpiInclEl = document.getElementById('kpi-rental-total-incl-tax');
     const kpiExclEl = document.getElementById('kpi-rental-subtotal-excl-tax');
     const kpiTaxEl = document.getElementById('kpi-rental-tax-amount');
     const kpiEqSubEl = document.getElementById('kpi-rental-equipment-subtotal');
+    const kpiOverheadEl = document.getElementById('kpi-rental-overhead-subtotal');
     const kpiOrderedCountEl = document.getElementById('kpi-rental-ordered-count');
     const kpiTotalQtyEl = document.getElementById('kpi-rental-total-qty');
 
@@ -93,11 +99,34 @@ export function initRealtimeCalculations() {
             if (qty > 0) orderedItemCount++;
         });
 
-        const exclTotal = Math.max(0, equipSubtotal + expenseSubtotal);
-        const taxAmount = Math.floor(exclTotal * (taxRate / 100));
+        const overheadBase = equipSubtotal + laborExpenseSubtotal;
+        let overheadSubtotal = 0;
+        document
+            .querySelectorAll('#rental-expense-tbody .rental-expense-row[data-line-type="overhead"]')
+            .forEach((row) => {
+                const rate = Math.max(0, parseFloat(row.dataset.rate || '0') || 0);
+                const rateBasisPoints = Math.round(rate * 100);
+                const amount = (overheadBase <= 0 || rateBasisPoints <= 0)
+                    ? 0
+                    : Math.floor((overheadBase * rateBasisPoints) / 10000);
+                const amountCell = row.querySelector('.cell-overhead-amount');
+                if (amountCell) amountCell.textContent = formatYen(amount);
+                overheadSubtotal += amount;
+            });
+
+        if (expenseMutationForm) {
+            expenseMutationForm.dataset.equipmentSubtotal = String(equipSubtotal);
+        }
+
+        const exclTotal = Math.max(0, equipSubtotal + laborExpenseSubtotal + overheadSubtotal + discountSubtotal);
+        const taxRateTenths = Math.round(taxRate * 10);
+        const taxAmount = (exclTotal <= 0 || taxRateTenths <= 0)
+            ? 0
+            : Math.floor((exclTotal * taxRateTenths) / 1000);
         const inclTotal = exclTotal + taxAmount;
 
         if (eqSubEl) eqSubEl.textContent = formatYen(equipSubtotal);
+        if (overheadSubEl) overheadSubEl.textContent = formatYen(overheadSubtotal);
         if (exclEl) exclEl.textContent = formatYen(exclTotal);
         if (taxEl) taxEl.textContent = formatYen(taxAmount);
         if (inclEl) inclEl.textContent = formatYen(inclTotal);
@@ -106,6 +135,7 @@ export function initRealtimeCalculations() {
         if (kpiExclEl) kpiExclEl.textContent = formatYen(exclTotal);
         if (kpiTaxEl) kpiTaxEl.textContent = formatYen(taxAmount);
         if (kpiEqSubEl) kpiEqSubEl.textContent = formatYen(equipSubtotal);
+        if (kpiOverheadEl) kpiOverheadEl.textContent = formatYen(overheadSubtotal);
         if (kpiOrderedCountEl) kpiOrderedCountEl.textContent = String(orderedItemCount);
         if (kpiTotalQtyEl) kpiTotalQtyEl.textContent = totalQty.toLocaleString('ja-JP');
         if (filterOrderedCountEl) filterOrderedCountEl.textContent = String(orderedItemCount);

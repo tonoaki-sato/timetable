@@ -145,6 +145,11 @@
             font-size: 10pt;
             color: #1e3a8a;
         }
+        .sub-note {
+            font-size: 7pt;
+            color: #475569;
+            margin-top: 1pt;
+        }
         .text-right { text-align: right; }
         .text-danger { color: #be123c; }
         .note-box {
@@ -207,29 +212,42 @@
     </table>
 
     @if($expenseLines->isNotEmpty())
-        <div class="section-title">2. 諸経費・運搬設営費・値引き調整</div>
+        <div class="section-title">2. 労務費等・営業経費・値引き調整</div>
         <table class="expense-table">
             <thead>
                 <tr>
                     <th class="col-exp-type">区分</th>
                     <th class="col-exp-name">項目名</th>
                     <th class="col-exp-qty">数量</th>
-                    <th class="col-exp-price">単価(税抜)</th>
+                    <th class="col-exp-price">単価 / 料率</th>
                     <th class="col-exp-amount">金額(税抜)</th>
                     <th class="col-exp-notes">備考</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach($expenseLines as $exp)
+                    @php
+                        $expAmount = $totals->lineSubtotal($exp);
+                        $expFormattedRate = $exp->isOverhead() ? $exp->presenter()->formattedRate() : '';
+                    @endphp
                     <tr>
                         <td>{{ $exp->line_type_enum->label() }}</td>
-                        <td><strong>{{ $exp->name }}</strong></td>
+                        <td>
+                            <strong>{{ $exp->name }}</strong>
+                            @if($exp->isOverhead())
+                                <div class="sub-note">（資機材費 計＋労務費等 計）× {{ $expFormattedRate }}%</div>
+                            @endif
+                        </td>
                         <td class="text-right">{{ number_format($exp->quantity) }} {{ $exp->unit }}</td>
                         <td class="text-right {{ $exp->unit_price < 0 ? 'text-danger' : '' }}">
-                            {{ $exp->unit_price < 0 ? '-¥' . number_format(abs($exp->unit_price)) : '¥' . number_format($exp->unit_price) }}
+                            @if($exp->isOverhead())
+                                {{ $expFormattedRate }}%
+                            @else
+                                {{ $exp->unit_price < 0 ? '-¥' . number_format(abs($exp->unit_price)) : '¥' . number_format($exp->unit_price) }}
+                            @endif
                         </td>
-                        <td class="text-right {{ $exp->subtotal < 0 ? 'text-danger' : '' }}">
-                            <strong>{{ $exp->subtotal < 0 ? '-¥' . number_format(abs($exp->subtotal)) : '¥' . number_format($exp->subtotal) }}</strong>
+                        <td class="text-right {{ $expAmount < 0 ? 'text-danger' : '' }}">
+                            <strong>{{ $expAmount < 0 ? '-¥' . number_format(abs($expAmount)) : '¥' . number_format($expAmount) }}</strong>
                         </td>
                         <td>{{ $exp->notes ?: '' }}</td>
                     </tr>
@@ -240,13 +258,27 @@
 
     <table class="summary-table">
         <tr>
-            <th>資機材 税抜小計</th>
+            <th>資機材費 計 (税抜)</th>
             <td>¥{{ number_format($totals->equipmentSubtotal) }}</td>
         </tr>
         <tr>
-            <th>諸経費・値引き 税抜小計</th>
-            <td>{{ $totals->expenseSubtotal < 0 ? '-¥' . number_format(abs($totals->expenseSubtotal)) : '¥' . number_format($totals->expenseSubtotal) }}</td>
+            <th>労務費等 計 (税抜)</th>
+            <td>¥{{ number_format($totals->laborExpenseSubtotal) }}</td>
         </tr>
+        @if($totals->overheadLineCount > 0)
+            <tr>
+                <th>営業経費 計 (税抜)</th>
+                <td>¥{{ number_format($totals->overheadSubtotal) }}</td>
+            </tr>
+        @endif
+        @if($totals->discountLineCount > 0)
+            <tr>
+                <th>値引き・調整 計 (税抜)</th>
+                <td class="{{ $totals->discountSubtotal < 0 ? 'text-danger' : '' }}">
+                    {{ $totals->discountSubtotal < 0 ? '-¥' . number_format(abs($totals->discountSubtotal)) : '¥' . number_format($totals->discountSubtotal) }}
+                </td>
+            </tr>
+        @endif
         <tr>
             <th>税抜合計</th>
             <td>¥{{ number_format($totals->subtotalExclTax) }}</td>

@@ -19,10 +19,12 @@ class StoreRentalOrderLineRequest extends FormRequest
     {
         $rawEquipId = $this->input('equipment_id');
         $rawUnitPrice = $this->input('unit_price');
+        $rawRate = $this->input('rate');
 
         $this->merge([
             'equipment_id' => ($rawEquipId === '' || $rawEquipId === null) ? null : $rawEquipId,
             'unit_price' => ($rawUnitPrice === '' || $rawUnitPrice === null) ? null : $rawUnitPrice,
+            'rate' => ($rawRate === '' || $rawRate === null) ? null : $rawRate,
         ]);
     }
 
@@ -37,8 +39,9 @@ class StoreRentalOrderLineRequest extends FormRequest
             'equipment_id' => ['nullable', 'integer', 'exists:equipments,id'],
             'name' => ['required_without:equipment_id', 'nullable', 'string', 'max:255'],
             'unit' => ['nullable', 'string', 'max:20'],
-            'quantity' => ['required', 'integer', 'min:0', 'max:100000'],
+            'quantity' => ['required_unless:line_type,overhead', 'nullable', 'integer', 'min:0', 'max:100000'],
             'unit_price' => ['nullable', 'integer', 'min:-99999999', 'max:99999999'],
+            'rate' => ['required_if:line_type,overhead', 'nullable', 'numeric', 'min:0', 'max:100'],
             'notes' => ['nullable', 'string', 'max:255'],
         ];
     }
@@ -56,6 +59,7 @@ class StoreRentalOrderLineRequest extends FormRequest
             'unit' => '単位',
             'quantity' => '数量',
             'unit_price' => '適用単価（税抜）',
+            'rate' => '料率（%）',
             'notes' => '備考',
         ];
     }

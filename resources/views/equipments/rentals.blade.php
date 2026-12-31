@@ -5,7 +5,7 @@
     <x-page-header
         title="レンタル資機材 数量・レンタル料"
         icon="💴"
-        :description="$edition ? '「' . $edition->name . '」のレンタル手配数量および単価・諸経費・消費税を管理し、内訳書を出力します。' : '開催回次ごとのレンタル数量・料金を管理します。'">
+        :description="$edition ? '「' . $edition->name . '」のレンタル手配数量および単価・労務費等・営業経費・消費税を管理し、内訳書を出力します。' : '開催回次ごとのレンタル数量・料金を管理します。'">
         <x-slot:breadcrumbs>
             <span class="text-slate-500">⏱️ 運行・人員・資機材</span>
             <span class="text-slate-300">/</span>
@@ -62,8 +62,8 @@
             </div>
         </div>
     @else
-        <!-- 2. 3列 KPI サマリーカード -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <!-- 2. 4列 KPI サマリーカード -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
                 <div class="text-[11px] font-bold text-slate-500 flex items-center justify-between">
                     <span>レンタル料 税込合計</span>
@@ -79,7 +79,7 @@
 
             <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
                 <div class="text-[11px] font-bold text-slate-500 flex items-center justify-between">
-                    <span>資機材 税抜小計 / 数量</span>
+                    <span>資機材費 計（税抜）</span>
                     <span class="text-base">⛺</span>
                 </div>
                 <div class="mt-1 flex items-baseline space-x-1.5">
@@ -92,16 +92,27 @@
 
             <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
                 <div class="text-[11px] font-bold text-slate-500 flex items-center justify-between">
-                    <span>諸経費・値引き（税抜）</span>
+                    <span>労務費等 計（税抜）</span>
                     <span class="text-base">🚚</span>
                 </div>
                 <div class="mt-1 flex items-baseline space-x-1.5">
-                    <span class="text-2xl font-bold font-mono {{ $totals->expenseSubtotal < 0 ? 'text-rose-700' : 'text-amber-700' }}">
-                        {{ $totals->expenseSubtotal < 0 ? '-¥' . number_format(abs($totals->expenseSubtotal)) : '¥' . number_format($totals->expenseSubtotal) }}
-                    </span>
+                    <span class="text-2xl font-bold font-mono text-amber-700">¥{{ number_format($totals->laborExpenseSubtotal) }}</span>
                 </div>
                 <div class="mt-1 text-[10px] text-slate-500">
-                    運搬・設営撤去・調整 {{ $totals->expenseLineCount }} 件
+                    運搬・設営撤去・労務 {{ $totals->laborExpenseLineCount }} 件
+                </div>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
+                <div class="text-[11px] font-bold text-slate-500 flex items-center justify-between">
+                    <span>営業経費・値引き（税抜）</span>
+                    <span class="text-base">📊</span>
+                </div>
+                <div class="mt-1 flex items-baseline space-x-1.5">
+                    <span id="kpi-rental-overhead-subtotal" class="text-2xl font-bold font-mono text-violet-700">¥{{ number_format($totals->overheadSubtotal) }}</span>
+                </div>
+                <div class="mt-1 text-[10px] text-slate-500 font-mono">
+                    定率 {{ $totals->overheadLineCount }} 件 ／ 値引き {{ $totals->discountSubtotal < 0 ? '-¥' . number_format(abs($totals->discountSubtotal)) : '¥' . number_format($totals->discountSubtotal) }}
                 </div>
             </div>
         </div>
@@ -175,7 +186,8 @@
         <section class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
             <form method="POST" action="{{ route('equipments.rentals.lines.bulk-save') }}" id="form-rental-bulk-save"
                 data-tax-rate="{{ $totals->taxRate }}"
-                data-expense-subtotal="{{ $totals->expenseSubtotal }}">
+                data-labor-expense-subtotal="{{ $totals->laborExpenseSubtotal }}"
+                data-discount-subtotal="{{ $totals->discountSubtotal }}">
                 @csrf
                 <input type="hidden" name="festival_edition_id" value="{{ $edition->id }}">
 
@@ -186,7 +198,7 @@
                             <span>レンタル資機材 数量・適用単価明細</span>
                         </h2>
                         <p class="text-[11px] text-slate-500 mt-0.5">
-                            開催回次ごとのスナップショット単価（税抜）を保持します。マスター単価を改定しても過去の単価は自動変更されません。※ CSV / PDF 内訳書には数量が1以上の資機材と諸経費・値引きが出力されます。
+                            開催回次ごとのスナップショット単価（税抜）を保持します。マスター単価を改定しても過去の単価は自動変更されません。※ CSV / PDF 内訳書には数量が1以上の資機材と労務費等・営業経費・値引きが出力されます。
                         </p>
                     </div>
 
@@ -392,23 +404,29 @@
             </form>
         </section>
 
-        <!-- 5. 諸経費・値引き・調整明細テーブル -->
+        <!-- 5. 労務費等・営業経費・値引き調整明細テーブル -->
         <section class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
             <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h2 class="text-sm font-bold text-slate-800 flex items-center space-x-1.5">
                         <span>🚚</span>
-                        <span>諸経費・運搬設営費・値引き調整</span>
+                        <span>労務費等・営業経費・値引き調整</span>
                     </h2>
                     <p class="text-[11px] text-slate-500 mt-0.5">
-                        資機材本体以外にかかる運搬費・設営撤去費・消費税調整や値引き行（税抜）を管理します。
+                        運搬・設営撤去などの労務費等、定率自動計算の営業経費（（資機材費 計＋労務費等 計）× 料率％・円未満切り捨て）、および値引き調整（税抜）を管理します。
                     </p>
                 </div>
                 @can('update', \App\Models\RentalOrder::class)
-                    <x-ui.button variant="header-action" id="btn-open-add-expense-line">
-                        <span>➕</span>
-                        <span>諸経費・値引きを追加</span>
-                    </x-ui.button>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <x-ui.button variant="header-action" id="btn-open-add-overhead-line">
+                            <span>📊</span>
+                            <span>営業経費(10%)を追加</span>
+                        </x-ui.button>
+                        <x-ui.button variant="header-action" id="btn-open-add-expense-line">
+                            <span>➕</span>
+                            <span>労務費等・経費を追加</span>
+                        </x-ui.button>
+                    </div>
                 @endcan
             </div>
 
@@ -419,7 +437,7 @@
                             <th class="px-3 py-2.5">区分</th>
                             <th class="px-3 py-2.5">項目名</th>
                             <th class="px-3 py-2.5 text-right">数量 / 単位</th>
-                            <th class="px-3 py-2.5 text-right">単価(税抜)</th>
+                            <th class="px-3 py-2.5 text-right">単価 / 料率</th>
                             <th class="px-3 py-2.5 text-right">金額(税抜)</th>
                             <th class="px-3 py-2.5">備考</th>
                             <th class="px-3 py-2.5 text-right">操作</th>
@@ -432,21 +450,39 @@
                         data-reorder-group="expense">
                         @forelse($expenseLines as $exp)
                             @php
+                                $expAmount = $totals->lineSubtotal($exp);
                                 $expPayload = json_encode($exp->presenter()->toExpenseEditPayload(), JSON_UNESCAPED_UNICODE);
+                                $expFormattedRate = $exp->isOverhead() ? $exp->presenter()->formattedRate() : '';
                             @endphp
-                            <tr class="hover:bg-slate-50/50 transition rental-expense-row" data-line-id="{{ $exp->id }}">
+                            <tr class="hover:bg-slate-50/50 transition rental-expense-row"
+                                data-line-id="{{ $exp->id }}"
+                                data-line-type="{{ $exp->line_type }}"
+                                @if($exp->isOverhead()) data-rate="{{ $exp->rate }}" @endif>
                                 <td class="px-3 py-2.5 whitespace-nowrap">
                                     <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border {{ $exp->line_type_enum->badgeClasses() }}">
                                         {{ $exp->line_type_enum->icon() }} {{ $exp->line_type_enum->label() }}
                                     </span>
                                 </td>
-                                <td class="px-3 py-2.5 font-bold text-slate-800">{{ $exp->name }}</td>
+                                <td class="px-3 py-2.5 font-bold text-slate-800">
+                                    <div>{{ $exp->name }}</div>
+                                    @if($exp->isOverhead())
+                                        <div class="text-[10px] font-normal text-violet-700 mt-0.5">（資機材費 計 ＋ 労務費等 計）× {{ $expFormattedRate }}%</div>
+                                    @endif
+                                </td>
                                 <td class="px-3 py-2.5 text-right font-mono text-slate-700 whitespace-nowrap">{{ number_format($exp->quantity) }} {{ $exp->unit }}</td>
                                 <td class="px-3 py-2.5 text-right font-mono {{ $exp->unit_price < 0 ? 'text-rose-700' : 'text-slate-800' }} whitespace-nowrap">
-                                    {{ $exp->unit_price < 0 ? '-¥' . number_format(abs($exp->unit_price)) : '¥' . number_format($exp->unit_price) }}
+                                    @if($exp->isOverhead())
+                                        <span class="font-bold text-violet-700">{{ $expFormattedRate }}%</span>
+                                    @else
+                                        {{ $exp->unit_price < 0 ? '-¥' . number_format(abs($exp->unit_price)) : '¥' . number_format($exp->unit_price) }}
+                                    @endif
                                 </td>
-                                <td class="px-3 py-2.5 text-right font-mono font-bold {{ $exp->subtotal < 0 ? 'text-rose-700' : 'text-slate-900' }} whitespace-nowrap">
-                                    {{ $exp->subtotal < 0 ? '-¥' . number_format(abs($exp->subtotal)) : '¥' . number_format($exp->subtotal) }}
+                                <td class="px-3 py-2.5 text-right font-mono font-bold {{ $expAmount < 0 ? 'text-rose-700' : 'text-slate-900' }} whitespace-nowrap">
+                                    @if($exp->isOverhead())
+                                        <span class="cell-overhead-amount text-violet-800">¥{{ number_format($expAmount) }}</span>
+                                    @else
+                                        {{ $expAmount < 0 ? '-¥' . number_format(abs($expAmount)) : '¥' . number_format($expAmount) }}
+                                    @endif
                                 </td>
                                 <td class="px-3 py-2.5 text-[11px] text-slate-600">{{ $exp->notes ?: '—' }}</td>
                                 <td class="px-3 py-2.5 text-right whitespace-nowrap">
@@ -486,7 +522,7 @@
                         @empty
                             <tr>
                                 <td colspan="7" class="px-4 py-6 text-center text-slate-400">
-                                    諸経費・値引き行はまだ登録されていません。
+                                    労務費等・営業経費・値引き行はまだ登録されていません。
                                 </td>
                             </tr>
                         @endforelse
@@ -497,23 +533,31 @@
 
         <!-- 6. 見積金額合計サマリーパネル -->
         <section class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div class="text-xs text-slate-600 space-y-1">
+            <div class="space-y-3">
+                <div class="flex flex-wrap items-baseline justify-between gap-2 text-xs text-slate-600">
                     <div class="font-bold text-slate-800">💴 レンタル料 積算サマリー（{{ $edition->name }}）</div>
                     <p class="text-[11px] text-slate-500">
-                        消費税額は税抜合計 × {{ number_format($totals->taxRate, 1) }}%（円未満切り捨て）で自動算出されます。
+                        営業経費は（資機材費 計＋労務費等 計）× 料率％、消費税額は税抜合計 × {{ number_format($totals->taxRate, 1) }}%（いずれも円未満切り捨て）で自動算出されます。
                     </p>
                 </div>
 
-                <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-right text-xs">
+                <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-right text-xs">
                     <div class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
-                        <div class="text-[10px] text-slate-500">資機材小計(税抜)</div>
+                        <div class="text-[10px] text-slate-500">資機材費 計(税抜)</div>
                         <div id="summary-equipment-subtotal" class="font-mono font-bold text-slate-900 mt-0.5">¥{{ number_format($totals->equipmentSubtotal) }}</div>
                     </div>
                     <div class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
-                        <div class="text-[10px] text-slate-500">諸経費・値引(税抜)</div>
-                        <div id="summary-expense-subtotal" class="font-mono font-bold text-slate-900 mt-0.5">
-                            {{ $totals->expenseSubtotal < 0 ? '-¥' . number_format(abs($totals->expenseSubtotal)) : '¥' . number_format($totals->expenseSubtotal) }}
+                        <div class="text-[10px] text-slate-500">労務費等 計(税抜)</div>
+                        <div id="summary-labor-expense-subtotal" class="font-mono font-bold text-slate-900 mt-0.5">¥{{ number_format($totals->laborExpenseSubtotal) }}</div>
+                    </div>
+                    <div class="bg-violet-50 border border-violet-200 rounded-lg px-3 py-2">
+                        <div class="text-[10px] text-violet-700">営業経費(税抜)</div>
+                        <div id="summary-overhead-subtotal" class="font-mono font-bold text-violet-800 mt-0.5">¥{{ number_format($totals->overheadSubtotal) }}</div>
+                    </div>
+                    <div class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+                        <div class="text-[10px] text-slate-500">値引き・調整(税抜)</div>
+                        <div id="summary-discount-subtotal" class="font-mono font-bold {{ $totals->discountSubtotal < 0 ? 'text-rose-700' : 'text-slate-900' }} mt-0.5">
+                            {{ $totals->discountSubtotal < 0 ? '-¥' . number_format(abs($totals->discountSubtotal)) : '¥' . number_format($totals->discountSubtotal) }}
                         </div>
                     </div>
                     <div class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
