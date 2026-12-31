@@ -46,10 +46,13 @@
                 </div>
 
                 <!-- 受付終了日時 -->
+                @php
+                    $selfRegistrationMaxWindowDays = max(1, (int) config('security.self_registration.max_window_days', 30));
+                @endphp
                 <div>
                     <div class="flex items-center justify-between mb-1">
                         <label for="closed_at" class="block text-xs font-bold text-slate-700">
-                            受付終了日時（日本時間・未指定時は無期限）
+                            受付終了日時（日本時間・有効化時は必須／最大{{ $selfRegistrationMaxWindowDays }}日）
                         </label>
                         <button type="button" data-clear-target="closed_at" class="text-[10px] text-indigo-600 hover:text-indigo-800 font-medium cursor-pointer">
                             ✕ クリア
@@ -58,6 +61,7 @@
                     <input type="datetime-local" id="closed_at" name="closed_at"
                         value="{{ old('closed_at', $selfRegistrationSetting->closed_at?->timezone('Asia/Tokyo')->format('Y-m-d\TH:i')) }}"
                         class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <p class="mt-1 text-[10px] text-slate-500">閉じ忘れ防止のため、有効化時は現在時刻より未来かつ最大{{ $selfRegistrationMaxWindowDays }}日以内の終了日時を指定してください。</p>
                 </div>
 
                 <!-- 停止時・期間外メッセージ -->

@@ -2,6 +2,7 @@
 
 namespace App\Repositories\Eloquent;
 
+use App\Enums\PdfReportKey;
 use App\Models\EditionPdfSnapshot;
 use App\Repositories\Contracts\EditionPdfSnapshotRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -151,5 +152,13 @@ class EditionPdfSnapshotRepository implements EditionPdfSnapshotRepositoryInterf
     public function delete(EditionPdfSnapshot $snapshot): bool
     {
         return (bool) $snapshot->delete();
+    }
+
+    #[Override]
+    public function countByReportKey(PdfReportKey $reportKey): int
+    {
+        return EditionPdfSnapshot::query()
+            ->where('report_key', $reportKey->value)
+            ->count();
     }
 }

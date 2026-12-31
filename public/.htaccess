@@ -5,6 +5,9 @@
 
     RewriteEngine On
 
+    # HTTPS enforcement is handled by Laravel ForceHttps middleware (APP_FORCE_HTTPS=true)
+    # to avoid breaking local HTTP development and to support Sakura SNI SSL proxy headers.
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

@@ -324,4 +324,25 @@ class ManualTest extends TestCase
         $response->assertSee(route('manual.index'));
         $response->assertSee('操作マニュアル');
     }
+
+    /**
+     * 付録2に本番セキュリティ運用コマンド（診断・トークンローテーション・ログマスク・期限切れ自動停止）が記載されていること
+     */
+    public function test_appendix_deploy_includes_production_security_hardening_commands(): void
+    {
+        $user = User::factory()->create([
+            'role' => UserRole::Admin->value,
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($user)->get(route('manual.index'));
+
+        $response->assertStatus(200);
+        $response->assertSee('scripts/sakura-harden-permissions.sh --confirm-production');
+        $response->assertSee('security:check-production');
+        $response->assertSee('staff:rotate-tokens');
+        $response->assertSee('security:sanitize-log');
+        $response->assertSee('feature:close-expired');
+        $response->assertSee('git filter-repo');
+    }
 }

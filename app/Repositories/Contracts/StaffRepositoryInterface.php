@@ -138,4 +138,17 @@ interface StaffRepositoryInterface
      * @return Collection<int, Staff>
      */
     public function getActiveStaffMinimal(): Collection;
+
+    /**
+     * トークン一括ローテーション対象スタッフを取得（id昇順）
+     *
+     * @param  list<int>|null  $staffIds
+     * @return Collection<int, Staff>
+     */
+    public function getForTokenRotation(bool $onlyActive = false, ?array $staffIds = null): Collection;
+
+    /**
+     * 指定アクセストークンが既存スタッフに使用されているか確認
+     */
+    public function existsByAccessToken(string $token): bool;
 }

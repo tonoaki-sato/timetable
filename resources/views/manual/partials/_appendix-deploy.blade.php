@@ -55,7 +55,7 @@
                             <span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[11px]">Git 自動同期</span>
                         </td>
                         <td class="px-3.5 py-2.5 font-mono text-[11px]">
-                            app/, config/, database/, resources/, routes/, scripts/sakura-db-backup.sh, public/maps/*.svg, resources/fonts/DroidSansFallbackFull.ttf
+                            app/, config/, database/, resources/, routes/, scripts/sakura-db-backup.sh, scripts/sakura-harden-permissions.sh, public/maps/*.svg, resources/fonts/DroidSansFallbackFull.ttf
                         </td>
                         <td class="px-3.5 py-2.5 text-[11px]">
                             本番の <code class="px-1 py-0.5 bg-slate-100 rounded font-mono">git pull origin main</code> で自動反映されます。白地図PDF生成も SVG に一本化済みのため、別途 JSON の手動転送は不要です。
@@ -244,17 +244,13 @@ rsync -avz --delete public/build/ &lt;契約ユーザー&gt;@&lt;ホスト名&gt
                     📋 コピー
                 </button>
             </div>
-            <pre class="p-3.5 overflow-x-auto text-[11px] sm:text-xs font-mono leading-relaxed"><code>chmod 600 .env
-chmod 700 scripts/sakura-db-backup.sh
-find storage bootstrap/cache -type d -exec chmod 700 {} +
-find storage bootstrap/cache -type f -exec chmod 600 {} +
-find public -type d -exec chmod 755 {} +
-find public -type f -exec chmod 644 {} +
+            <pre class="p-3.5 overflow-x-auto text-[11px] sm:text-xs font-mono leading-relaxed"><code>sh scripts/sakura-harden-permissions.sh --confirm-production
+/usr/local/bin/php artisan security:check-production
 ls -la .env</code></pre>
         </div>
 
         <p class="text-[11px] text-slate-500">
-            確認ポイント: <code class="px-1 py-0.5 bg-slate-100 rounded font-mono">ls -la .env</code> の先頭が <code class="px-1 py-0.5 bg-slate-100 rounded font-mono font-bold">-rw-------</code> になっていること。
+            確認ポイント: <code class="px-1 py-0.5 bg-slate-100 rounded font-mono">ls -la .env</code> の先頭が <code class="px-1 py-0.5 bg-slate-100 rounded font-mono font-bold">-rw-------</code> になっており、<code class="px-1 py-0.5 bg-slate-100 rounded font-mono">security:check-production</code> で <code class="px-1 py-0.5 bg-slate-100 rounded font-mono">FAIL=0</code> であること。
         </p>
     </div>
 
@@ -307,12 +303,78 @@ ls -la .env</code></pre>
                         <td class="px-3.5 py-2 font-mono text-[11px] text-emerald-700 font-bold">lax</td>
                         <td class="px-3.5 py-2 text-[11px]">クロスサイトリクエストからの Cookie 送出制御</td>
                     </tr>
+                    <tr>
+                        <td class="px-3.5 py-2 font-mono text-[11px] font-bold">APP_FORCE_HTTPS</td>
+                        <td class="px-3.5 py-2 font-mono text-[11px] text-emerald-700 font-bold">true</td>
+                        <td class="px-3.5 py-2 text-[11px]">HTTP アクセスを HTTPS へ強制リダイレクトし、生成 URL・QR を https:// に統一</td>
+                    </tr>
+                    <tr>
+                        <td class="px-3.5 py-2 font-mono text-[11px] font-bold">APP_TRUST_SAKURA_SSL_PROXY</td>
+                        <td class="px-3.5 py-2 font-mono text-[11px] text-emerald-700 font-bold">true</td>
+                        <td class="px-3.5 py-2 text-[11px]">さくらの SNI SSL（X-Sakura-Forwarded-For）を HTTPS と正しく認識しリダイレクトループを防止</td>
+                    </tr>
+                    <tr>
+                        <td class="px-3.5 py-2 font-mono text-[11px] font-bold">SELF_REGISTRATION_MAX_WINDOW_DAYS</td>
+                        <td class="px-3.5 py-2 font-mono text-[11px] text-emerald-700 font-bold">30</td>
+                        <td class="px-3.5 py-2 text-[11px]">Web セルフ登録（/join）有効化時に許容する最大受付日数</td>
+                    </tr>
+                    <tr>
+                        <td class="px-3.5 py-2 font-mono text-[11px] font-bold">SECURITY_LOG_MASKING</td>
+                        <td class="px-3.5 py-2 font-mono text-[11px] text-emerald-700 font-bold">true</td>
+                        <td class="px-3.5 py-2 text-[11px]">アプリログ出力時に /my/shift/* トークン・機微キーを自動マスク</td>
+                    </tr>
                 </tbody>
             </table>
         </div>
 
         <p class="text-[11px] text-slate-600 leading-relaxed">
-            ※ 運用確認：ボランティア募集期間外は「スタッフ名簿（/staff）」で <strong>Webセルフ登録（/join）</strong> を必ず OFF にしてください。
+            ※ 運用確認：ボランティア募集期間外は「スタッフ名簿（/staff）」で <strong>Webセルフ登録（/join）</strong> を必ず OFF にしてください。有効化時は閉じ忘れ防止のため終了日時（最大30日）の指定が必須です。
+        </p>
+    </div>
+
+    <!-- 4.5 本番セキュリティ運用（トークン一括ローテーション・ログマスク・/join 自動停止・実データ分離） -->
+    <div class="pt-4 border-t border-slate-200 space-y-3">
+        <h3 class="text-base sm:text-lg font-bold text-slate-900">🔐 本番セキュリティ運用（トークンローテーション・ログマスク・/join 自動停止）</h3>
+        <div data-command-block class="bg-slate-900 text-slate-100 rounded-xl overflow-hidden border border-slate-800">
+            <div class="flex items-center justify-between px-3.5 py-2 bg-slate-800/80 border-b border-slate-700 text-[11px]">
+                <span class="font-bold text-slate-200">1) 既存 access_token 一括ローテーション（初回切替時は --silent-reissue 推奨）</span>
+                <button type="button" data-action="copy-command" data-default-label="📋 コピー"
+                    class="px-2 py-0.5 rounded-md bg-slate-700 hover:bg-slate-600 text-slate-100 font-bold transition cursor-pointer print:hidden">
+                    📋 コピー
+                </button>
+            </div>
+            <pre class="p-3.5 overflow-x-auto text-[11px] sm:text-xs font-mono leading-relaxed"><code>/usr/local/bin/php artisan db:backup --no-prune
+/usr/local/bin/php artisan staff:rotate-tokens --dry-run
+/usr/local/bin/php artisan staff:rotate-tokens --silent-reissue --force</code></pre>
+        </div>
+        <p class="text-[11px] text-slate-600 leading-relaxed">
+            ※ ローテーション後は旧 QR コード・マイシフト URL が即時 404 となります。名札 PDF（<code class="px-1 py-0.5 bg-slate-100 rounded font-mono">staff_cards</code>）の確定スナップショットが残っている場合は再生成・差し替えを行ってください。
+        </p>
+
+        <div data-command-block class="bg-slate-900 text-slate-100 rounded-xl overflow-hidden border border-slate-800">
+            <div class="flex items-center justify-between px-3.5 py-2 bg-slate-800/80 border-b border-slate-700 text-[11px]">
+                <span class="font-bold text-slate-200">2) 外部共有前のアクセスログ洗浄（/my/shift/* トークン・メールアドレスのマスク）</span>
+                <button type="button" data-action="copy-command" data-default-label="📋 コピー"
+                    class="px-2 py-0.5 rounded-md bg-slate-700 hover:bg-slate-600 text-slate-100 font-bold transition cursor-pointer print:hidden">
+                    📋 コピー
+                </button>
+            </div>
+            <pre class="p-3.5 overflow-x-auto text-[11px] sm:text-xs font-mono leading-relaxed"><code>/usr/local/bin/php artisan security:sanitize-log &lt;アクセスログパス&gt; --output=/home/&lt;契約ユーザー&gt;/backups/sanitized_access.log --mask-emails</code></pre>
+        </div>
+
+        <div data-command-block class="bg-slate-900 text-slate-100 rounded-xl overflow-hidden border border-slate-800">
+            <div class="flex items-center justify-between px-3.5 py-2 bg-slate-800/80 border-b border-slate-700 text-[11px]">
+                <span class="font-bold text-slate-200">3) /join 期限切れ自動停止（さくらの日次 CRON 登録推奨）</span>
+                <button type="button" data-action="copy-command" data-default-label="📋 コピー"
+                    class="px-2 py-0.5 rounded-md bg-slate-700 hover:bg-slate-600 text-slate-100 font-bold transition cursor-pointer print:hidden">
+                    📋 コピー
+                </button>
+            </div>
+            <pre class="p-3.5 overflow-x-auto text-[11px] sm:text-xs font-mono leading-relaxed"><code>/usr/local/bin/php &lt;デプロイ先ディレクトリ&gt;/artisan feature:close-expired --silent-on-success</code></pre>
+        </div>
+
+        <p class="text-[11px] text-slate-600 leading-relaxed">
+            ※ <strong>実データ分離方針</strong>: Git 追跡下の <code class="px-1 py-0.5 bg-slate-100 rounded font-mono">database/seeders/*</code> には匿名サンプルデータのみを保持します。実在データの保全・別環境移行は <code class="px-1 py-0.5 bg-slate-100 rounded font-mono">db:backup</code>（暗号化バックアップ）＋ <code class="px-1 py-0.5 bg-slate-100 rounded font-mono">db:backup-decrypt</code> を使用してください。過去の Git コミット履歴に残る旧トークン・実データの浄化（<code class="px-1 py-0.5 bg-slate-100 rounded font-mono">git filter-repo</code>）は別タスクで実施します。
         </p>
     </div>
 

@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -43,6 +44,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if (config('security.force_https')) {
+            URL::forceScheme('https');
+        }
+
         Gate::policy(EditionPdfSnapshot::class, EditionPdfSnapshotPolicy::class);
         Gate::policy(GozaFeeMaster::class, GozaPricingMasterPolicy::class);
         Gate::policy(GozaItem::class, GozaPricingMasterPolicy::class);

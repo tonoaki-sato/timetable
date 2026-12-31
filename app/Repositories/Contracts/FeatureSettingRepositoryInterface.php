@@ -3,6 +3,7 @@
 namespace App\Repositories\Contracts;
 
 use App\Models\FeatureSetting;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 
 interface FeatureSettingRepositoryInterface
@@ -27,4 +28,9 @@ interface FeatureSettingRepositoryInterface
      * @return Collection<int, FeatureSetting>
      */
     public function getAll(): Collection;
+
+    /**
+     * 受付終了日時（closed_at）を過ぎた有効な機能設定を無効化し、件数を返す
+     */
+    public function disableExpiredEnabledFeatures(CarbonInterface $now): int;
 }

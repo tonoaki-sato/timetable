@@ -2,6 +2,7 @@
 
 namespace App\Repositories\Contracts;
 
+use App\Enums\PdfReportKey;
 use App\Models\EditionPdfSnapshot;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
@@ -66,4 +67,9 @@ interface EditionPdfSnapshotRepositoryInterface
     public function update(EditionPdfSnapshot $snapshot, array $attributes): bool;
 
     public function delete(EditionPdfSnapshot $snapshot): bool;
+
+    /**
+     * 指定帳票キーに一致する全開催回次スナップショット件数を取得
+     */
+    public function countByReportKey(PdfReportKey $reportKey): int;
 }

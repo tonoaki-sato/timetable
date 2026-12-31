@@ -1,5 +1,6 @@
 <?php
 
+use App\Logging\MaskSensitiveDataTap;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -62,6 +63,8 @@ return [
             'driver' => 'single',
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
+            'tap' => [MaskSensitiveDataTap::class],
+            'tap' => [MaskSensitiveDataTap::class],
             'replace_placeholders' => true,
         ],
 
@@ -70,6 +73,8 @@ return [
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
             'max_files' => env('LOG_DAILY_DAYS', 14),
+            'tap' => [MaskSensitiveDataTap::class],
+            'tap' => [MaskSensitiveDataTap::class],
             'replace_placeholders' => true,
         ],
 
@@ -78,6 +83,8 @@ return [
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
             'max_files' => 3,
+            'tap' => [MaskSensitiveDataTap::class],
+            'tap' => [MaskSensitiveDataTap::class],
             'replace_placeholders' => true,
         ],
 
@@ -87,6 +94,8 @@ return [
             'level' => env('DB_BACKUP_LOG_LEVEL', 'info'),
             'days' => 30,
             'permission' => 0600,
+            'tap' => [MaskSensitiveDataTap::class],
+            'tap' => [MaskSensitiveDataTap::class],
             'replace_placeholders' => true,
         ],
 
@@ -119,6 +128,8 @@ return [
                 'stream' => 'php://stderr',
             ],
             'formatter' => env('LOG_STDERR_FORMATTER'),
+            'tap' => [MaskSensitiveDataTap::class],
+            'tap' => [MaskSensitiveDataTap::class],
             'processors' => [PsrLogMessageProcessor::class],
         ],
 

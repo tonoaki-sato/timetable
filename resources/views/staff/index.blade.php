@@ -89,6 +89,9 @@
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                     <span>受付中</span>
                 </span>
+                @if($selfRegistrationSetting->closed_at === null)
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">⚠ 終了日時未設定</span>
+                @endif
             @elseif($selfRegistrationStatus['status'] === 'upcoming')
                 <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">受付前(予約)</span>
             @elseif($selfRegistrationStatus['status'] === 'closed')
@@ -102,20 +105,31 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5">
-            @if($selfRegistrationStatus['status'] !== 'closed')
+            @php
+                $canQuickResumeSelfRegistration = $selfRegistrationSetting->closed_at !== null
+                    && $selfRegistrationSetting->closed_at->isFuture();
+            @endphp
+            @if($selfRegistrationSetting->is_enabled && $selfRegistrationStatus['status'] !== 'closed')
                 <form action="{{ route('feature-settings.toggle', 'staff_self_registration') }}" method="POST" class="inline">
                     @csrf
                     @method('PATCH')
-                    @if($selfRegistrationSetting->is_enabled)
-                        <button type="submit" class="px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-lg text-[11px] font-bold transition cursor-pointer">
-                            ⏹️ {{ $selfRegistrationStatus['status'] === 'upcoming' ? '受付予約を停止' : '即時停止' }}
-                        </button>
-                    @else
-                        <button type="submit" class="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-[11px] font-bold transition cursor-pointer">
-                            ▶️ 即時再開
-                        </button>
-                    @endif
+                    <button type="submit" class="px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-lg text-[11px] font-bold transition cursor-pointer">
+                        ⏹️ {{ $selfRegistrationStatus['status'] === 'upcoming' ? '受付予約を停止' : '即時停止' }}
+                    </button>
                 </form>
+            @elseif(! $selfRegistrationSetting->is_enabled && $canQuickResumeSelfRegistration)
+                <form action="{{ route('feature-settings.toggle', 'staff_self_registration') }}" method="POST" class="inline">
+                    @csrf
+                    @method('PATCH')
+                    <button type="submit" class="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-[11px] font-bold transition cursor-pointer">
+                        ▶️ 即時再開
+                    </button>
+                </form>
+            @elseif(! $selfRegistrationSetting->is_enabled)
+                <button type="button" data-toggle-target="#registrationSettingModal"
+                    class="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-[11px] font-bold transition cursor-pointer">
+                    📅 受付期間を設定して開始
+                </button>
             @endif
             <button type="button" data-toggle-target="#registrationSettingModal"
                 class="px-2.5 py-1 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-[11px] font-bold transition cursor-pointer">

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\ToggleFeatureSettingRequest;
 use App\Http\Requests\UpdateFeatureSettingRequest;
 use App\Services\FeatureSettingService;
+use DomainException;
 use Illuminate\Http\RedirectResponse;
 
 class FeatureSettingController extends Controller
@@ -30,7 +31,12 @@ class FeatureSettingController extends Controller
      */
     public function toggle(ToggleFeatureSettingRequest $request, string $featureKey): RedirectResponse
     {
-        $feature = $this->featureSettingService->toggleFeature($featureKey);
+        try {
+            $feature = $this->featureSettingService->toggleFeature($featureKey);
+        } catch (DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
         $status = $this->featureSettingService->getFeatureStatus($featureKey);
         $stateText = $status['label'];
 

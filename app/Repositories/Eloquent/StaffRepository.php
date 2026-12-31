@@ -287,4 +287,26 @@ class StaffRepository implements StaffRepositoryInterface
             ->orderBy('name')
             ->get(['id', 'name', 'kana', 'staff_attribute']);
     }
+
+    #[Override]
+    public function getForTokenRotation(bool $onlyActive = false, ?array $staffIds = null): Collection
+    {
+        $query = Staff::query();
+
+        if ($onlyActive) {
+            $query->where('is_active', true);
+        }
+
+        if ($staffIds !== null && $staffIds !== []) {
+            $query->whereIn('id', $staffIds);
+        }
+
+        return $query->orderBy('id')->get();
+    }
+
+    #[Override]
+    public function existsByAccessToken(string $token): bool
+    {
+        return Staff::query()->where('access_token', $token)->exists();
+    }
 }

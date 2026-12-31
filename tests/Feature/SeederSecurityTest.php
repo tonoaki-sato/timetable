@@ -100,4 +100,36 @@ class SeederSecurityTest extends TestCase
             config()->set('festival.seed_admin.password', $originalPassword);
         }
     }
+
+    public function test_seeders_and_seeder_tests_contain_no_real_phone_numbers_or_non_reserved_emails(): void
+    {
+        $targets = array_merge(
+            glob(database_path('seeders/*.php')) ?: [],
+            glob(base_path('tests/Feature/*SeederTest.php')) ?: [],
+        );
+
+        $this->assertNotEmpty($targets);
+
+        $phoneViolations = [];
+        $emailViolations = [];
+
+        foreach ($targets as $file) {
+            $source = (string) file_get_contents($file);
+
+            if (preg_match_all('/\b0[789]0-?(?!0000)\d{4}-?\d{4}\b/', $source, $phoneMatches)) {
+                $phoneViolations[basename($file)] = $phoneMatches[0];
+            }
+
+            if (preg_match_all(
+                '/[A-Za-z0-9._%+\-]+@(?!example\.(?:com|org|net|test)\b)[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/i',
+                $source,
+                $emailMatches,
+            )) {
+                $emailViolations[basename($file)] = $emailMatches[0];
+            }
+        }
+
+        $this->assertSame([], $phoneViolations, 'Real mobile phone numbers must not be committed in seeders/tests.');
+        $this->assertSame([], $emailViolations, 'Non-reserved email addresses must not be committed in seeders/tests.');
+    }
 }

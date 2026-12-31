@@ -5,7 +5,9 @@ namespace App\Services;
 use App\Models\FeatureSetting;
 use App\Repositories\Contracts\FeatureSettingRepositoryInterface;
 use App\Support\NavigationCache;
+use Carbon\Carbon;
 use Carbon\CarbonInterface;
+use DomainException;
 
 class FeatureSettingService
 {
@@ -77,13 +79,40 @@ class FeatureSettingService
 
     /**
      * 機能の即時有効/無効切り替え（トグル）
+     *
+     * @throws DomainException
      */
     public function toggleFeature(string $featureKey): FeatureSetting
     {
         $feature = $this->getFeature($featureKey);
 
+        if (! $feature->is_enabled && $featureKey === FeatureSetting::FEATURE_STAFF_SELF_REGISTRATION) {
+            $now = Carbon::now('Asia/Tokyo');
+            $closedAt = $feature->closed_at?->timezone('Asia/Tokyo');
+
+            if ($closedAt === null || $closedAt->lte($now)) {
+                throw new DomainException('スタッフセルフ登録を開始するには、受付設定から終了日時（未来の日時）を指定してください。');
+            }
+
+            $maxWindowDays = max(1, (int) config('security.self_registration.max_window_days', 30));
+            $windowStart = $feature->opened_at?->timezone('Asia/Tokyo') ?? $now;
+            if ($closedAt->gt($windowStart->copy()->addDays($maxWindowDays))) {
+                throw new DomainException("スタッフセルフ登録の受付終了日時は開始日時から {$maxWindowDays} 日以内に設定してください。");
+            }
+        }
+
         return $this->featureSettingRepository->updateByKey($featureKey, [
             'is_enabled' => ! $feature->is_enabled,
         ]);
+    }
+
+    /**
+     * 受付終了日時（closed_at）を過ぎた有効な機能設定を自動停止する
+     */
+    public function closeExpiredFeatures(?CarbonInterface $now = null): int
+    {
+        return $this->featureSettingRepository->disableExpiredEnabledFeatures(
+            $now ?? Carbon::now('Asia/Tokyo')
+        );
     }
 }

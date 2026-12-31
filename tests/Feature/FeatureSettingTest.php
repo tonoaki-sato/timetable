@@ -256,7 +256,11 @@ class FeatureSettingTest extends TestCase
 
         $feature = FeatureSetting::firstOrCreate(
             ['feature_key' => FeatureSetting::FEATURE_STAFF_SELF_REGISTRATION],
-            ['name' => 'スタッフセルフ登録', 'is_enabled' => true]
+            [
+                'name' => 'スタッフセルフ登録',
+                'is_enabled' => true,
+                'closed_at' => now()->addDays(7),
+            ]
         );
         $this->assertTrue($feature->is_enabled);
 
@@ -404,9 +408,25 @@ class FeatureSettingTest extends TestCase
         );
         $resDisabled = $this->get(route('staff.index'));
         $resDisabled->assertStatus(200);
-        $resDisabled->assertSee('即時再開');
+        $resDisabled->assertSee('受付期間を設定して開始');
+        $resDisabled->assertDontSee('即時再開');
         $resDisabled->assertSee('停止中(手動)');
         $resDisabled->assertDontSee('⚠️ 停止中（手動）');
+
+        // D. disabled with future closed_at（期間設定済みの手動停止は即時再開可）
+        FeatureSetting::updateOrCreate(
+            ['feature_key' => FeatureSetting::FEATURE_STAFF_SELF_REGISTRATION],
+            [
+                'name' => 'スタッフセルフ登録',
+                'is_enabled' => false,
+                'opened_at' => null,
+                'closed_at' => now()->addDays(3),
+            ]
+        );
+        $resPaused = $this->get(route('staff.index'));
+        $resPaused->assertStatus(200);
+        $resPaused->assertSee('即時再開');
+        $resPaused->assertSee('停止中(手動)');
     }
 
     /**
