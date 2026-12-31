@@ -301,7 +301,6 @@ class ContentSecurityPolicyTest extends TestCase
         $cspRentalOrder = RentalOrder::create([
             'festival_edition_id' => $edition->id,
             'vendor_name' => '株式会社オーバーカム',
-            'status' => 'quoted',
             'tax_rate' => 10.0,
             'notes' => 'CSP検証メモ',
             'updated_by' => $user->id,

@@ -16,8 +16,8 @@ class CloneRentalOrderRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
-            'include_expenses' => $this->boolean('include_expenses', true),
-            'overwrite' => $this->boolean('overwrite', false),
+            'include_expenses' => $this->boolean('include_expenses'),
+            'overwrite' => $this->boolean('overwrite'),
         ]);
     }
 

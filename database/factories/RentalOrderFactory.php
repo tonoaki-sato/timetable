@@ -2,7 +2,6 @@
 
 namespace Database\Factories;
 
-use App\Enums\RentalOrderStatus;
 use App\Models\FestivalEdition;
 use App\Models\RentalOrder;
 use App\Models\User;
@@ -23,7 +22,6 @@ class RentalOrderFactory extends Factory
         return [
             'festival_edition_id' => FestivalEdition::factory(),
             'vendor_name' => (string) config('festival.default_rental_vendor', ''),
-            'status' => RentalOrderStatus::Draft->value,
             'tax_rate' => 10.0,
             'notes' => null,
             'updated_by' => User::factory(),

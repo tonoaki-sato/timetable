@@ -4,10 +4,10 @@ namespace Tests\Feature;
 
 use App\Actions\Rental\DownloadRentalOrderPdfAction;
 use App\Enums\RentalLineType;
-use App\Enums\RentalOrderStatus;
 use App\Models\Equipment;
 use App\Models\EquipmentRentalPrice;
 use App\Models\FestivalEdition;
+use App\Models\FestivalEditionEquipment;
 use App\Models\RentalOrder;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -87,7 +87,18 @@ class EquipmentRentalManagementTest extends TestCase
         $response->assertSee('id="modal-rental-line-detail"', false);
         $response->assertSee('id="modal-rental-order-meta"', false);
         $response->assertSee('id="modal-rental-add-equipment"', false);
+        $response->assertSee('id="modal-rental-edit-equipment"', false);
         $response->assertSee('id="modal-rental-expense-form"', false);
+        $response->assertSee('年次必要数から数量を取込');
+
+        // 廃止済みステータスおよび古いござ市文言が一切表示されないこと
+        $response->assertDontSee('運営分＋ござ市分');
+        $response->assertDontSee('ござ市確定数を取込');
+        $response->assertDontSee('試算中');
+        $response->assertDontSee('見積取得済');
+        $response->assertDontSee('発注済');
+        $response->assertDontSee('実績確定');
+        $response->assertDontSee('id="rental_order_status"', false);
 
         $html = (string) $response->getContent();
         $this->assertMatchesRegularExpression('/equipment-rentals(?:-[a-zA-Z0-9_-]+)?\.js/', $html);
@@ -111,6 +122,20 @@ class EquipmentRentalManagementTest extends TestCase
             'equipment_id' => $this->chair->id,
             'unit_price' => 0,
         ]);
+
+        // 行が描画された状態でも CSP 違反要素がないこと、編集ボタン・未保存バッジ・KPI DOM が存在すること
+        $afterRes = $this->get(route('equipments.rentals.index', ['festival_edition_id' => $this->edition->id]));
+        $afterRes->assertStatus(200);
+        $afterRes->assertSee('id="rental-unsaved-badge"', false);
+        $afterRes->assertSee('btn-edit-equipment-line', false);
+        $afterRes->assertSee('id="kpi-rental-subtotal-excl-tax"', false);
+        $afterRes->assertSee('id="kpi-rental-tax-amount"', false);
+        $afterRes->assertSee('id="kpi-rental-equipment-subtotal"', false);
+        $afterRes->assertSee('id="kpi-rental-ordered-count"', false);
+        $afterRes->assertSee('id="kpi-rental-total-qty"', false);
+        $afterHtml = (string) $afterRes->getContent();
+        $this->assertDoesNotMatchRegularExpression('/\sstyle\s*=/i', $afterHtml);
+        $this->assertDoesNotMatchRegularExpression('/\son[a-z]+\s*=/i', $afterHtml);
     }
 
     public function test_bulk_save_expenses_discounts_and_variable_tax_calculation(): void
@@ -156,14 +181,12 @@ class EquipmentRentalManagementTest extends TestCase
             'notes' => '端数調整',
         ])->assertRedirect();
 
-        // 消費税率を 8.0% へ変更し端数切り捨て検証
+        // 消費税率を 8.5% へ変更し端数切り捨て検証（statusなし）
         // 税抜合計 = 87500 + 15000 - 2450 = 100050
-        // 税8% = floor(100050 * 0.08) = floor(8004.0) = 8004, 税込 = 108054
-        // 更に端数確認のため、税率を 8.5% に設定: floor(100050 * 0.085) = floor(8504.25) = 8504
+        // 税8.5% = floor(100050 * 0.085) = floor(8504.25) = 8504, 税込 = 108554
         $this->put(route('equipments.rentals.order.update'), [
             'festival_edition_id' => $this->edition->id,
             'vendor_name' => '株式会社オーバーカム',
-            'status' => RentalOrderStatus::Quoted->value,
             'tax_rate' => 8.5,
             'notes' => '見積番号 Q-2026-01',
         ])->assertRedirect();
@@ -175,7 +198,6 @@ class EquipmentRentalManagementTest extends TestCase
         $res->assertSee('¥100,050');
         $res->assertSee('¥8,504');
         $res->assertSee('¥108,554');
-        $res->assertSee('見積取得済');
     }
 
     public function test_snapshot_protects_existing_order_when_master_price_changes_until_explicit_apply(): void
@@ -207,7 +229,7 @@ class EquipmentRentalManagementTest extends TestCase
         $this->assertTrue($tentLine->hasMasterPriceDrift());
 
         $viewRes = $this->get(route('equipments.rentals.index', ['festival_edition_id' => $this->edition->id]));
-        $viewRes->assertSee('現行マスター: ¥9,200');
+        $viewRes->assertSee('現行マスター: ¥9,200 を反映');
 
         // 明示的に「現行マスター単価を反映」を実行した場合のみ更新されること
         $this->post(route('equipments.rentals.apply-master-prices'), [
@@ -219,7 +241,162 @@ class EquipmentRentalManagementTest extends TestCase
         $this->assertFalse($tentLine->hasMasterPriceDrift());
     }
 
-    public function test_clone_from_edition_supports_current_master_and_keep_source_modes(): void
+    public function test_sync_from_requirements_performs_full_sync_preserving_price_notes_and_spot_lines(): void
+    {
+        $this->actingAs($this->operator);
+
+        // 年次必要数: テント=12, テーブル=0, イス=40
+        FestivalEditionEquipment::create([
+            'festival_edition_id' => $this->edition->id,
+            'equipment_id' => $this->tent->id,
+            'required_quantity' => 12,
+        ]);
+        FestivalEditionEquipment::create([
+            'festival_edition_id' => $this->edition->id,
+            'equipment_id' => $this->chair->id,
+            'required_quantity' => 40,
+        ]);
+
+        // 既存明細: テント(数量5, カスタム単価7500, メモ保持対象), テーブル(数量3 -> 0に更新されるべき), スポット品目(非破壊)
+        $order = RentalOrder::create([
+            'festival_edition_id' => $this->edition->id,
+            'vendor_name' => '株式会社オーバーカム',
+            'tax_rate' => 10.0,
+        ]);
+        $tentLine = $order->lines()->create([
+            'line_type' => RentalLineType::Equipment->value,
+            'equipment_id' => $this->tent->id,
+            'name' => $this->tent->name,
+            'unit' => '張',
+            'quantity' => 5,
+            'unit_price' => 7500,
+            'notes' => '特別割引単価',
+            'display_order' => 10,
+        ]);
+        $tableLine = $order->lines()->create([
+            'line_type' => RentalLineType::Equipment->value,
+            'equipment_id' => $this->table->id,
+            'name' => $this->table->name,
+            'unit' => '台',
+            'quantity' => 3,
+            'unit_price' => 1500,
+            'notes' => '予備',
+            'display_order' => 20,
+        ]);
+        $spotLine = $order->lines()->create([
+            'line_type' => RentalLineType::Equipment->value,
+            'equipment_id' => null,
+            'name' => 'スポット照明',
+            'unit' => '灯',
+            'quantity' => 4,
+            'unit_price' => 2000,
+            'notes' => '本部依頼分',
+            'display_order' => 30,
+        ]);
+
+        // 画面上に過不足バッジ（テント不足 -7 / テーブル余剰 +3）が表示されること
+        $indexRes = $this->get(route('equipments.rentals.index', ['festival_edition_id' => $this->edition->id]));
+        $indexRes->assertStatus(200);
+        $indexRes->assertSee('不足 -7');
+        $indexRes->assertSee('余剰 +3');
+
+        // 同期実行（案A: 完全同期）
+        $this->post(route('equipments.rentals.sync-requirements'), [
+            'festival_edition_id' => $this->edition->id,
+        ])->assertRedirect(route('equipments.rentals.index', ['festival_edition_id' => $this->edition->id]));
+
+        // テントは数量12へ更新、単価7500と備考は保持
+        $tentLine->refresh();
+        $this->assertSame(12, $tentLine->quantity);
+        $this->assertSame(7500, $tentLine->unit_price);
+        $this->assertSame('特別割引単価', $tentLine->notes);
+
+        // テーブルは案Aにより必要数0で上書き、行・単価・備考は保持
+        $tableLine->refresh();
+        $this->assertSame(0, $tableLine->quantity);
+        $this->assertSame(1500, $tableLine->unit_price);
+        $this->assertSame('予備', $tableLine->notes);
+
+        // イスは未登録かつ必要数40のため新規追加（単価未設定なので0）
+        $this->assertDatabaseHas('rental_order_lines', [
+            'rental_order_id' => $order->id,
+            'equipment_id' => $this->chair->id,
+            'quantity' => 40,
+            'unit_price' => 0,
+        ]);
+
+        // スポット追加品目は非破壊
+        $spotLine->refresh();
+        $this->assertSame(4, $spotLine->quantity);
+        $this->assertSame(2000, $spotLine->unit_price);
+    }
+
+    public function test_edit_spot_equipment_line_and_reorder_reflects_in_csv_and_pdf(): void
+    {
+        $this->actingAs($this->operator);
+
+        $order = RentalOrder::create([
+            'festival_edition_id' => $this->edition->id,
+            'vendor_name' => '株式会社オーバーカム',
+            'tax_rate' => 10.0,
+        ]);
+        $lineA = $order->lines()->create([
+            'line_type' => RentalLineType::Equipment->value,
+            'equipment_id' => $this->tent->id,
+            'name' => $this->tent->name,
+            'unit' => '張',
+            'quantity' => 2,
+            'unit_price' => 8000,
+            'display_order' => 10,
+        ]);
+        $lineB = $order->lines()->create([
+            'line_type' => RentalLineType::Equipment->value,
+            'equipment_id' => null,
+            'name' => '仮スポット品目',
+            'unit' => '個',
+            'quantity' => 1,
+            'unit_price' => 3000,
+            'display_order' => 20,
+        ]);
+
+        // スポット品目の品名・単位・数量・単価・備考を個別編集
+        $this->put(route('equipments.rentals.lines.update', $lineB), [
+            'line_type' => RentalLineType::Equipment->value,
+            'name' => 'LED投光器',
+            'unit' => '基',
+            'quantity' => 3,
+            'unit_price' => 4000,
+            'notes' => '夜間撤収用',
+        ])->assertRedirect();
+
+        $lineB->refresh();
+        $this->assertSame('LED投光器', $lineB->name);
+        $this->assertSame('基', $lineB->unit);
+        $this->assertSame(3, $lineB->quantity);
+        $this->assertSame(4000, $lineB->unit_price);
+        $this->assertSame('夜間撤収用', $lineB->notes);
+
+        // 表示順を [lineB, lineA] に並び替え
+        $this->postJson(route('equipments.rentals.lines.reorder'), [
+            'festival_edition_id' => $this->edition->id,
+            'group' => 'equipment',
+            'line_ids' => [$lineB->id, $lineA->id],
+        ])->assertOk()->assertJson(['success' => true]);
+
+        $this->assertSame(10, $lineB->fresh()->display_order);
+        $this->assertSame(20, $lineA->fresh()->display_order);
+
+        // CSV 出力順にも反映されること
+        $csvRes = $this->get(route('equipments.rentals.export-csv', ['festival_edition_id' => $this->edition->id]));
+        $csv = $csvRes->streamedContent();
+        $posLed = strpos($csv, 'LED投光器');
+        $posTent = strpos($csv, 'パイプテント【天幕カラー】');
+        $this->assertNotFalse($posLed);
+        $this->assertNotFalse($posTent);
+        $this->assertLessThan($posTent, $posLed);
+    }
+
+    public function test_clone_from_edition_supports_price_modes_and_respects_omitted_include_expenses(): void
     {
         $this->actingAs($this->operator);
 
@@ -231,7 +408,6 @@ class EquipmentRentalManagementTest extends TestCase
         $pastOrder = RentalOrder::create([
             'festival_edition_id' => $pastEdition->id,
             'vendor_name' => '株式会社オーバーカム',
-            'status' => RentalOrderStatus::Confirmed->value,
             'tax_rate' => 10.0,
             'notes' => '2025年メモ',
         ]);
@@ -254,7 +430,7 @@ class EquipmentRentalManagementTest extends TestCase
             'display_order' => 20,
         ]);
 
-        // 1. current_master モードでコピー
+        // 1. current_master モード + include_expenses=1 でコピー
         $this->post(route('equipments.rentals.clone-edition'), [
             'festival_edition_id' => $this->edition->id,
             'source_edition_id' => $pastEdition->id,
@@ -264,7 +440,6 @@ class EquipmentRentalManagementTest extends TestCase
         ])->assertRedirect();
 
         $newOrder = RentalOrder::where('festival_edition_id', $this->edition->id)->firstOrFail();
-        $this->assertSame(RentalOrderStatus::Draft->value, $newOrder->status);
         $clonedTent = $newOrder->lines()->where('equipment_id', $this->tent->id)->firstOrFail();
         $this->assertSame(8, $clonedTent->quantity);
         $this->assertSame(8000, $clonedTent->unit_price);
@@ -275,16 +450,14 @@ class EquipmentRentalManagementTest extends TestCase
             'festival_edition_id' => $this->edition->id,
             'source_edition_id' => $pastEdition->id,
             'price_mode' => 'keep_source',
-            'include_expenses' => '0',
             'overwrite' => '0',
         ])->assertSessionHasErrors('overwrite');
 
-        // 3. keep_source + overwrite=1 + include_expenses=0
+        // 3. include_expenses キー未送信（チェック外し）でも諸経費がコピーされないこと
         $this->post(route('equipments.rentals.clone-edition'), [
             'festival_edition_id' => $this->edition->id,
             'source_edition_id' => $pastEdition->id,
             'price_mode' => 'keep_source',
-            'include_expenses' => '0',
             'overwrite' => '1',
         ])->assertRedirect();
 
@@ -301,7 +474,6 @@ class EquipmentRentalManagementTest extends TestCase
         $order = RentalOrder::create([
             'festival_edition_id' => $this->edition->id,
             'vendor_name' => '株式会社オーバーカム',
-            'status' => RentalOrderStatus::Ordered->value,
             'tax_rate' => 10.0,
         ]);
         $order->lines()->create([
@@ -340,6 +512,12 @@ class EquipmentRentalManagementTest extends TestCase
         $this->assertStringContainsString('application/pdf', (string) $pdfRes->headers->get('Content-Type'));
         $this->assertStringStartsWith('%PDF-', (string) $pdfRes->getContent());
 
+        // PDF レンダリングビューにステータス表記が含まれないこと
+        $pdfHtml = view('pdf.rental_order', app(DownloadRentalOrderPdfAction::class)->buildViewData($this->edition) + [
+            'japaneseFontPath' => 'file:///tmp/dummy.ttf',
+        ])->render();
+        $this->assertStringNotContainsString('ステータス', $pdfHtml);
+
         // DomPDF ページ余白が0にリセットされず維持されていることを検証
         $dompdf = app(DownloadRentalOrderPdfAction::class)->renderDompdf($this->edition);
         $basePageStyle = $dompdf->getCss()->get_page_styles()['base'] ?? null;
@@ -352,7 +530,6 @@ class EquipmentRentalManagementTest extends TestCase
         $order = RentalOrder::create([
             'festival_edition_id' => $this->edition->id,
             'vendor_name' => '株式会社オーバーカム',
-            'status' => RentalOrderStatus::Confirmed->value,
             'tax_rate' => 10.0,
         ]);
         $line = $order->lines()->create([
@@ -381,6 +558,21 @@ class EquipmentRentalManagementTest extends TestCase
     {
         $staffUser = User::factory()->create(['role' => 'staff', 'is_active' => true]);
 
+        $order = RentalOrder::create([
+            'festival_edition_id' => $this->edition->id,
+            'vendor_name' => '株式会社オーバーカム',
+            'tax_rate' => 10.0,
+        ]);
+        $line = $order->lines()->create([
+            'line_type' => RentalLineType::Equipment->value,
+            'equipment_id' => $this->tent->id,
+            'name' => $this->tent->name,
+            'unit' => '張',
+            'quantity' => 1,
+            'unit_price' => 8000,
+            'display_order' => 10,
+        ]);
+
         foreach ([$this->viewer, $staffUser] as $user) {
             $this->actingAs($user);
 
@@ -390,12 +582,21 @@ class EquipmentRentalManagementTest extends TestCase
             $this->put(route('equipments.rentals.order.update'), [
                 'festival_edition_id' => $this->edition->id,
                 'vendor_name' => '不正更新',
-                'status' => 'draft',
                 'tax_rate' => 10.0,
             ])->assertForbidden();
 
             $this->post(route('equipments.rentals.initialize'), [
                 'festival_edition_id' => $this->edition->id,
+            ])->assertForbidden();
+
+            $this->post(route('equipments.rentals.sync-requirements'), [
+                'festival_edition_id' => $this->edition->id,
+            ])->assertForbidden();
+
+            $this->postJson(route('equipments.rentals.lines.reorder'), [
+                'festival_edition_id' => $this->edition->id,
+                'group' => 'equipment',
+                'line_ids' => [$line->id],
             ])->assertForbidden();
         }
     }

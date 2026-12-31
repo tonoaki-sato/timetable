@@ -165,7 +165,7 @@
             </td>
             <td class="header-meta">
                 <div><strong>手配先:</strong> {{ $vendorName }} 御中</div>
-                <div><strong>ステータス:</strong> {{ $statusLabel }} ／ 出力日時: {{ $generatedAt }}</div>
+                <div><strong>出力日時:</strong> {{ $generatedAt }}</div>
             </td>
         </tr>
     </table>

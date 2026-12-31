@@ -38,4 +38,11 @@ interface RentalOrderRepositoryInterface
     public function updateLine(RentalOrderLine $line, array $attributes): bool;
 
     public function deleteLine(RentalOrderLine $line): bool;
+
+    /**
+     * 明細行の表示順を一括更新
+     *
+     * @param  array<int, int|string>  $orderedLineIds
+     */
+    public function reorderLines(RentalOrder $order, array $orderedLineIds, string $group): int;
 }

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\RentalLineType;
+use App\Presenters\RentalOrderLinePresenter;
 use Database\Factories\RentalOrderLineFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,6 +26,13 @@ class RentalOrderLine extends Model
 {
     /** @use HasFactory<RentalOrderLineFactory> */
     use HasFactory;
+
+    protected ?RentalOrderLinePresenter $presenterInstance = null;
+
+    public function presenter(): RentalOrderLinePresenter
+    {
+        return $this->presenterInstance ??= new RentalOrderLinePresenter($this);
+    }
 
     /**
      * @return array<string, string>

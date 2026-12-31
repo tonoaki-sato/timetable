@@ -15,10 +15,14 @@
                         <span id="detail-rental-spec" class="font-mono text-slate-500 text-[11px] block"></span>
                     </div>
                     <div>
-                        <span class="text-slate-400 block text-[11px]">数量内訳</span>
+                        <span class="text-slate-400 block text-[11px]">手配数量</span>
                         <span id="detail-rental-qty" class="font-mono font-bold text-slate-800 block mt-0.5">—</span>
                     </div>
                     <div>
+                        <span class="text-slate-400 block text-[11px]">年次必要数（過不足）</span>
+                        <span id="detail-rental-required" class="font-mono font-bold text-slate-700 block mt-0.5">—</span>
+                    </div>
+                    <div class="col-span-2">
                         <span class="text-slate-400 block text-[11px]">適用単価 / 税抜小計</span>
                         <span id="detail-rental-price" class="font-mono font-bold text-indigo-800 block mt-0.5">—</span>
                     </div>
@@ -55,28 +59,17 @@
                     <input type="hidden" name="festival_edition_id" value="{{ $edition->id }}">
 
                     <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-                        <h3 id="rental-order-meta-title" class="text-sm font-bold text-slate-800">⚙️ レンタル発注 基本設定・消費税率</h3>
+                        <h3 id="rental-order-meta-title" class="text-sm font-bold text-slate-800">⚙️ レンタル手配 基本設定・消費税率</h3>
                         <button type="button" class="btn-close-modal text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">✕</button>
                     </div>
 
                     <div class="p-4 sm:p-5 space-y-3.5 text-xs">
-                        <div>
-                            <label for="rental_vendor_name" class="block font-bold text-slate-700 mb-1">手配先レンタル会社名 <span class="text-red-500">*</span></label>
-                            <input type="text" id="rental_vendor_name" name="vendor_name" required maxlength="120"
-                                value="{{ old('vendor_name', ($order?->vendor_name ?? '') !== '' ? $order->vendor_name : config('festival.default_rental_vendor')) }}"
-                                class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900">
-                        </div>
-                        <div class="grid grid-cols-2 gap-3">
-                            <div>
-                                <label for="rental_order_status" class="block font-bold text-slate-700 mb-1">ステータス <span class="text-red-500">*</span></label>
-                                <select id="rental_order_status" name="status" required
-                                    class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800">
-                                    @foreach(\App\Enums\RentalOrderStatus::cases() as $st)
-                                        <option value="{{ $st->value }}" {{ old('status', $order?->status ?? 'draft') === $st->value ? 'selected' : '' }}>
-                                            {{ $st->icon() }} {{ $st->label() }}
-                                        </option>
-                                    @endforeach
-                                </select>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div class="sm:col-span-2">
+                                <label for="rental_vendor_name" class="block font-bold text-slate-700 mb-1">手配先レンタル会社名 <span class="text-red-500">*</span></label>
+                                <input type="text" id="rental_vendor_name" name="vendor_name" required maxlength="120"
+                                    value="{{ old('vendor_name', ($order?->vendor_name ?? '') !== '' ? $order->vendor_name : config('festival.default_rental_vendor')) }}"
+                                    class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900">
                             </div>
                             <div>
                                 <label for="rental_tax_rate" class="block font-bold text-slate-700 mb-1">適用消費税率（%） <span class="text-red-500">*</span></label>
@@ -86,9 +79,9 @@
                             </div>
                         </div>
                         <div>
-                            <label for="rental_order_notes" class="block font-bold text-slate-700 mb-1">見積番号・発注日・条件メモ</label>
+                            <label for="rental_order_notes" class="block font-bold text-slate-700 mb-1">見積番号・条件・全体メモ</label>
                             <textarea id="rental_order_notes" name="notes" rows="3" maxlength="2000"
-                                placeholder="例: 見積番号 Q-2026-101 / 発注日 2026-09-20 / 雨天時増減条件など"
+                                placeholder="例: 見積番号 Q-2026-101 / 搬入日時 / 雨天時増減条件など"
                                 class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900">{{ old('notes', $order?->notes) }}</textarea>
                         </div>
                     </div>
@@ -169,6 +162,63 @@
                     <div class="px-4 py-3 bg-slate-50 border-t border-slate-100 flex justify-end space-x-2">
                         <x-ui.button variant="secondary" size="sm" type="button" class="btn-close-modal">キャンセル</x-ui.button>
                         <x-ui.button variant="primary" size="sm" type="submit">追加する</x-ui.button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- モーダル3b: 資機材行 編集 -->
+    <div id="modal-rental-edit-equipment" class="hidden fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="rental-edit-equipment-title">
+        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity modal-backdrop"></div>
+        <div class="flex min-h-full items-center justify-center p-4">
+            <div class="relative w-full sm:max-w-lg rounded-2xl bg-white text-left shadow-xl border border-slate-200 overflow-hidden">
+                <form id="form-rental-edit-equipment" method="POST" action="">
+                    @csrf
+                    @method('PUT')
+                    <input type="hidden" name="line_type" value="equipment">
+
+                    <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                        <h3 id="rental-edit-equipment-title" class="text-sm font-bold text-slate-800">✏️ レンタル資機材明細の編集</h3>
+                        <button type="button" class="btn-close-modal text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">✕</button>
+                    </div>
+
+                    <div class="p-4 sm:p-5 space-y-3.5 text-xs">
+                        <div id="edit_equip_master_info" class="hidden bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-[11px] text-slate-600"></div>
+                        <div class="grid grid-cols-3 gap-3">
+                            <div class="col-span-2">
+                                <label for="edit_equip_name" class="block font-bold text-slate-700 mb-1">品目名 <span class="text-red-500">*</span></label>
+                                <input type="text" id="edit_equip_name" name="name" required maxlength="255"
+                                    class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900">
+                            </div>
+                            <div>
+                                <label for="edit_equip_unit" class="block font-bold text-slate-700 mb-1">単位 <span class="text-red-500">*</span></label>
+                                <input type="text" id="edit_equip_unit" name="unit" required maxlength="20"
+                                    class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label for="edit_equip_qty" class="block font-bold text-slate-700 mb-1">数量 <span class="text-red-500">*</span></label>
+                                <input type="number" id="edit_equip_qty" name="quantity" required min="0" max="100000"
+                                    class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900">
+                            </div>
+                            <div>
+                                <label for="edit_equip_price" class="block font-bold text-slate-700 mb-1">適用単価(税抜・円) <span class="text-red-500">*</span></label>
+                                <input type="number" id="edit_equip_price" name="unit_price" required min="0" max="99999999"
+                                    class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900">
+                            </div>
+                        </div>
+                        <div>
+                            <label for="edit_equip_notes" class="block font-bold text-slate-700 mb-1">備考</label>
+                            <input type="text" id="edit_equip_notes" name="notes" maxlength="255"
+                                class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900">
+                        </div>
+                    </div>
+
+                    <div class="px-4 py-3 bg-slate-50 border-t border-slate-100 flex justify-end space-x-2">
+                        <x-ui.button variant="secondary" size="sm" type="button" class="btn-close-modal">キャンセル</x-ui.button>
+                        <x-ui.button variant="primary" size="sm" type="submit">更新する</x-ui.button>
                     </div>
                 </form>
             </div>
@@ -277,6 +327,7 @@
                             </div>
                             <div class="space-y-2">
                                 <label class="inline-flex items-center space-x-2 cursor-pointer">
+                                    <input type="hidden" name="include_expenses" value="0">
                                     <input type="checkbox" name="include_expenses" value="1" checked class="rounded border-slate-300 text-indigo-600">
                                     <span class="font-bold text-slate-700">諸経費・値引き行も一緒にコピーする</span>
                                 </label>
@@ -286,7 +337,7 @@
                                 </label>
                             </div>
                             <p class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-2.5">
-                                ※ コピー時は「全体運営分数量」のみ引き継がれ、「ござ市分数量」は0に初期化されます。コピー後に「ござ市確定数を取込」で最新申込数を反映できます。
+                                ※ コピー元の数量・構成を引き継ぎます。コピー後に「年次必要数から数量を取込」で最新の必要数量を反映することもできます。
                             </p>
                         </div>
 

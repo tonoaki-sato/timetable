@@ -20,6 +20,8 @@ Route::prefix('equipments/rentals')->name('equipments.rentals.')->group(function
     Route::put('/lines/{line}', [EquipmentRentalController::class, 'updateLine'])->name('lines.update');
     Route::delete('/lines/{line}', [EquipmentRentalController::class, 'destroyLine'])->name('lines.destroy');
     Route::post('/lines/bulk-save', [EquipmentRentalController::class, 'bulkSaveLines'])->name('lines.bulk-save');
+    Route::post('/lines/reorder', [EquipmentRentalController::class, 'reorderLines'])->name('lines.reorder');
+    Route::post('/sync-requirements', [EquipmentRentalController::class, 'syncFromRequirements'])->name('sync-requirements');
     Route::post('/apply-master-prices', [EquipmentRentalController::class, 'applyMasterPrices'])->name('apply-master-prices');
     Route::post('/clone-edition', [EquipmentRentalController::class, 'cloneFromEdition'])->name('clone-edition');
     Route::get('/export-csv', [EquipmentRentalController::class, 'exportCsv'])->name('export-csv');

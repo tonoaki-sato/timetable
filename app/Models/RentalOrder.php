@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\RentalOrderStatus;
 use Database\Factories\RentalOrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,7 +12,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable([
     'festival_edition_id',
     'vendor_name',
-    'status',
     'tax_rate',
     'notes',
     'updated_by',
@@ -33,11 +31,6 @@ class RentalOrder extends Model
             'tax_rate' => 'float',
             'updated_by' => 'integer',
         ];
-    }
-
-    public function getStatusEnumAttribute(): RentalOrderStatus
-    {
-        return RentalOrderStatus::tryFrom((string) $this->status) ?? RentalOrderStatus::Draft;
     }
 
     public function festivalEdition(): BelongsTo

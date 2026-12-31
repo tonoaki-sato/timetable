@@ -7,6 +7,8 @@ use App\Actions\Rental\DownloadRentalOrderPdfAction;
 use App\Actions\Rental\ExportRentalOrderCsvAction;
 use App\Http\Requests\Rental\BulkSaveRentalOrderLinesRequest;
 use App\Http\Requests\Rental\CloneRentalOrderRequest;
+use App\Http\Requests\Rental\RentalEditionActionRequest;
+use App\Http\Requests\Rental\ReorderRentalOrderLinesRequest;
 use App\Http\Requests\Rental\StoreRentalOrderLineRequest;
 use App\Http\Requests\Rental\UpdateRentalOrderLineRequest;
 use App\Http\Requests\Rental\UpdateRentalOrderRequest;
@@ -15,6 +17,7 @@ use App\Models\RentalOrder;
 use App\Models\RentalOrderLine;
 use App\Services\RentalOrderService;
 use App\Services\WorkspaceContextService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -53,6 +56,9 @@ class EquipmentRentalController extends Controller
                 'availableEquipments' => collect(),
                 'missingMasterCount' => 0,
                 'priceDriftCount' => 0,
+                'requiredQtyByEquipmentId' => [],
+                'requirementDiffCount' => 0,
+                'missingRequiredCount' => 0,
                 'sourceEditions' => collect(),
             ]);
         }
@@ -61,7 +67,7 @@ class EquipmentRentalController extends Controller
     }
 
     /**
-     * 発注基本情報（発注先・ステータス・消費税率・全体メモ）を更新
+     * 手配先・消費税率・全体メモを更新
      */
     public function updateOrder(UpdateRentalOrderRequest $request): RedirectResponse
     {
@@ -72,19 +78,15 @@ class EquipmentRentalController extends Controller
 
         return redirect()
             ->route('equipments.rentals.index', ['festival_edition_id' => $edition->id])
-            ->with('status', 'レンタル発注の基本設定・消費税率を更新しました。');
+            ->with('status', 'レンタル手配の基本設定・消費税率を更新しました。');
     }
 
     /**
      * 資機材マスターのレンタル区分品目のうち未登録分を一括追加
      */
-    public function initializeMaster(Request $request): RedirectResponse
+    public function initializeMaster(RentalEditionActionRequest $request): RedirectResponse
     {
-        $this->authorize('update', RentalOrder::class);
-
-        $editionId = $request->integer('festival_edition_id');
-        $edition = $this->resolveEdition($editionId > 0 ? $editionId : null, $request);
-        abort_if($edition === null, 404, '開催回次が見つかりません。');
+        $edition = FestivalEdition::findOrFail((int) $request->validated('festival_edition_id'));
 
         $added = $this->rentalOrderService->initializeMissingMasterLines($edition, $request->user()?->id);
         $message = $added > 0
@@ -162,13 +164,9 @@ class EquipmentRentalController extends Controller
     /**
      * 現行マスター単価を回次明細へ一括反映
      */
-    public function applyMasterPrices(Request $request): RedirectResponse
+    public function applyMasterPrices(RentalEditionActionRequest $request): RedirectResponse
     {
-        $this->authorize('update', RentalOrder::class);
-
-        $editionId = $request->integer('festival_edition_id');
-        $edition = $this->resolveEdition($editionId > 0 ? $editionId : null, $request);
-        abort_if($edition === null, 404, '開催回次が見つかりません。');
+        $edition = FestivalEdition::findOrFail((int) $request->validated('festival_edition_id'));
 
         $updated = $this->rentalOrderService->applyCurrentMasterPrices($edition, $request->user()?->id);
         $message = $updated > 0
@@ -178,6 +176,44 @@ class EquipmentRentalController extends Controller
         return redirect()
             ->route('equipments.rentals.index', ['festival_edition_id' => $edition->id])
             ->with('status', $message);
+    }
+
+    /**
+     * 年次資機材必要数・在庫管理のレンタル必要数から数量を一括同期（案A）
+     */
+    public function syncFromRequirements(RentalEditionActionRequest $request): RedirectResponse
+    {
+        $edition = FestivalEdition::findOrFail((int) $request->validated('festival_edition_id'));
+
+        $result = $this->rentalOrderService->syncFromRequirements($edition, $request->user()?->id);
+        $message = ($result['added'] === 0 && $result['updated'] === 0)
+            ? '年次必要数と既に一致しているため、変更はありませんでした。'
+            : "年次必要数から資機材を同期しました（新規追加 {$result['added']} 件・数量更新 {$result['updated']} 件）。";
+
+        return redirect()
+            ->route('equipments.rentals.index', ['festival_edition_id' => $edition->id])
+            ->with('status', $message);
+    }
+
+    /**
+     * 明細行の表示順を一括更新
+     */
+    public function reorderLines(ReorderRentalOrderLinesRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+        $edition = FestivalEdition::findOrFail((int) $validated['festival_edition_id']);
+
+        $this->rentalOrderService->reorderLines(
+            $edition,
+            (string) $validated['group'],
+            $validated['line_ids'],
+            $request->user()?->id
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => '明細の表示順を更新しました。',
+        ]);
     }
 
     /**

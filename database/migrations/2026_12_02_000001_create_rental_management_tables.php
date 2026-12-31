@@ -30,7 +30,6 @@ return new class extends Migration
             $table->id();
             $table->foreignId('festival_edition_id')->unique()->constrained('festival_editions')->cascadeOnDelete();
             $table->string('vendor_name', 120)->default('')->comment('手配先レンタル会社名');
-            $table->string('status', 20)->default('draft')->comment('ステータス: draft, quoted, ordered, confirmed');
             $table->decimal('tax_rate', 4, 1)->default(10.0)->comment('適用消費税率（%・スナップショット）');
             $table->text('notes')->nullable()->comment('見積番号・見積日・発注日・条件メモ');
             $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete()->comment('最終更新者');

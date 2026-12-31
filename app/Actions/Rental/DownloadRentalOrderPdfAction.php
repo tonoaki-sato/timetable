@@ -2,7 +2,6 @@
 
 namespace App\Actions\Rental;
 
-use App\Enums\RentalOrderStatus;
 use App\Models\FestivalEdition;
 use App\Models\RentalOrderLine;
 use App\Repositories\Contracts\RentalOrderRepositoryInterface;
@@ -61,7 +60,6 @@ class DownloadRentalOrderPdfAction
             'edition' => $edition,
             'order' => $order,
             'vendorName' => ($order?->vendor_name !== null && $order->vendor_name !== '') ? $order->vendor_name : (string) config('festival.default_rental_vendor', ''),
-            'statusLabel' => ($order?->status_enum ?? RentalOrderStatus::Draft)->label(),
             'equipmentLines' => $equipmentLines,
             'expenseLines' => $expenseLines,
             'totals' => $totals,

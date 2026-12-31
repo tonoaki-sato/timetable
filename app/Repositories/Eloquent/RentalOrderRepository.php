@@ -2,7 +2,7 @@
 
 namespace App\Repositories\Eloquent;
 
-use App\Enums\RentalOrderStatus;
+use App\Enums\RentalLineType;
 use App\Models\FestivalEdition;
 use App\Models\RentalOrder;
 use App\Models\RentalOrderLine;
@@ -33,7 +33,6 @@ class RentalOrderRepository implements RentalOrderRepositoryInterface
             ['festival_edition_id' => $edition->id],
             [
                 'vendor_name' => (string) config('festival.default_rental_vendor', ''),
-                'status' => RentalOrderStatus::Draft->value,
                 'tax_rate' => 10.0,
                 'updated_by' => $userId,
             ]
@@ -90,5 +89,54 @@ class RentalOrderRepository implements RentalOrderRepositoryInterface
     public function deleteLine(RentalOrderLine $line): bool
     {
         return (bool) $line->delete();
+    }
+
+    #[Override]
+    public function reorderLines(RentalOrder $order, array $orderedLineIds, string $group): int
+    {
+        $query = $order->lines()->reorder()->ordered();
+        if ($group === 'equipment') {
+            $query->where('line_type', RentalLineType::Equipment->value);
+        } else {
+            $query->whereIn('line_type', [
+                RentalLineType::Expense->value,
+                RentalLineType::Discount->value,
+            ]);
+        }
+
+        $targetLines = $query->get()->keyBy('id');
+        $displayOrder = 0;
+        $updated = 0;
+        $handledIds = [];
+
+        foreach ($orderedLineIds as $rawId) {
+            $lineId = (int) $rawId;
+            /** @var RentalOrderLine|null $line */
+            $line = $targetLines->get($lineId);
+            if ($line === null || isset($handledIds[$lineId])) {
+                continue;
+            }
+
+            $displayOrder += 10;
+            $handledIds[$lineId] = true;
+            if ((int) $line->display_order !== $displayOrder) {
+                $line->update(['display_order' => $displayOrder]);
+                $updated++;
+            }
+        }
+
+        foreach ($targetLines as $lineId => $line) {
+            if (isset($handledIds[$lineId])) {
+                continue;
+            }
+
+            $displayOrder += 10;
+            if ((int) $line->display_order !== $displayOrder) {
+                $line->update(['display_order' => $displayOrder]);
+                $updated++;
+            }
+        }
+
+        return $updated;
     }
 }

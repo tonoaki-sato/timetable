@@ -2,7 +2,6 @@
 
 namespace App\Actions\Rental;
 
-use App\Enums\RentalOrderStatus;
 use App\Models\FestivalEdition;
 use App\Models\RentalOrderLine;
 use App\Repositories\Contracts\RentalOrderRepositoryInterface;
@@ -64,7 +63,6 @@ class CloneRentalOrderAction
 
             $this->rentalOrderRepository->updateOrder($targetOrder, [
                 'vendor_name' => $sourceOrder->vendor_name,
-                'status' => RentalOrderStatus::Draft->value,
                 'tax_rate' => $sourceOrder->tax_rate,
                 'notes' => $sourceOrder->notes,
                 'updated_by' => $userId,

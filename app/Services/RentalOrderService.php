@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\DTOs\EquipmentRequirementItemDTO;
 use App\DTOs\RentalOrderTotalsDTO;
 use App\Enums\EquipmentType;
 use App\Enums\RentalLineType;
@@ -22,6 +23,7 @@ class RentalOrderService
         protected RentalOrderRepositoryInterface $rentalOrderRepository,
         protected EquipmentRepositoryInterface $equipmentRepository,
         protected RentalOrderCalculator $calculator,
+        protected EquipmentRequirementAggregationService $requirementAggregationService,
     ) {}
 
     /**
@@ -58,6 +60,25 @@ class RentalOrderService
             ->filter(static fn (RentalOrderLine $line): bool => $line->hasMasterPriceDrift())
             ->count();
 
+        $aggregated = $this->requirementAggregationService->aggregateForEdition($edition);
+        $requiredQtyByEquipmentId = [];
+        /** @var EquipmentRequirementItemDTO $reqItem */
+        foreach ($aggregated['rental_items'] as $reqItem) {
+            $requiredQtyByEquipmentId[$reqItem->equipmentId] = $reqItem->totalRequiredQuantity;
+        }
+
+        $existingDiffCount = $equipmentLines
+            ->filter(static fn (RentalOrderLine $line): bool => $line->equipment_id !== null
+                && (int) $line->quantity !== ($requiredQtyByEquipmentId[$line->equipment_id] ?? 0))
+            ->count();
+
+        $missingRequiredCount = 0;
+        foreach ($requiredQtyByEquipmentId as $eqId => $reqQty) {
+            if ($reqQty > 0 && ! in_array($eqId, $registeredEquipmentIds, true)) {
+                $missingRequiredCount++;
+            }
+        }
+
         return [
             'edition' => $edition,
             'order' => $order,
@@ -67,6 +88,9 @@ class RentalOrderService
             'availableEquipments' => $availableEquipments,
             'missingMasterCount' => $availableEquipments->count(),
             'priceDriftCount' => $priceDriftCount,
+            'requiredQtyByEquipmentId' => $requiredQtyByEquipmentId,
+            'requirementDiffCount' => $existingDiffCount + $missingRequiredCount,
+            'missingRequiredCount' => $missingRequiredCount,
             'sourceEditions' => $this->rentalOrderRepository->getCloneSourceEditions($edition->id),
         ];
     }
@@ -85,7 +109,6 @@ class RentalOrderService
 
         $this->rentalOrderRepository->updateOrder($order, [
             'vendor_name' => (string) $validated['vendor_name'],
-            'status' => (string) $validated['status'],
             'tax_rate' => round((float) $validated['tax_rate'], 1),
             'notes' => isset($validated['notes']) && trim((string) $validated['notes']) !== ''
                 ? trim((string) $validated['notes'])
@@ -342,6 +365,105 @@ class RentalOrderService
                 }
             }
 
+            if ($updated > 0) {
+                $this->rentalOrderRepository->updateOrder($order, ['updated_by' => $userId]);
+            }
+
+            return $updated;
+        });
+    }
+
+    /**
+     * 年次資機材必要数・在庫管理のレンタル必要数から数量を完全同期（案A）
+     * - 既存のマスター紐付き資機材行: 必要数（0含む）で quantity を更新（単価・備考・品名・単位は保持）
+     * - 未登録かつ必要数 > 0 のレンタル品目: 現行マスター単価で新規行追加
+     * - スポット追加品目（equipment_id = null）: 変更しない
+     *
+     * @return array{added: int, updated: int}
+     */
+    public function syncFromRequirements(FestivalEdition $edition, ?int $userId = null): array
+    {
+        $aggregated = $this->requirementAggregationService->aggregateForEdition($edition);
+        $rentalItemsByEquipId = [];
+        /** @var EquipmentRequirementItemDTO $item */
+        foreach ($aggregated['rental_items'] as $item) {
+            $rentalItemsByEquipId[$item->equipmentId] = $item;
+        }
+
+        return DB::transaction(function () use ($edition, $rentalItemsByEquipId, $userId): array {
+            $order = $this->rentalOrderRepository->firstOrCreateForEdition($edition, $userId);
+            /** @var Collection<int, RentalOrderLine> $existingByEquipId */
+            $existingByEquipId = $order->lines()
+                ->where('line_type', RentalLineType::Equipment->value)
+                ->whereNotNull('equipment_id')
+                ->get()
+                ->keyBy('equipment_id');
+
+            $updated = 0;
+            foreach ($existingByEquipId as $eqId => $line) {
+                /** @var EquipmentRequirementItemDTO|null $reqItem */
+                $reqItem = $rentalItemsByEquipId[(int) $eqId] ?? null;
+                $requiredQty = max(0, (int) ($reqItem?->totalRequiredQuantity ?? 0));
+
+                if ((int) $line->quantity !== $requiredQty) {
+                    $this->rentalOrderRepository->updateLine($line, [
+                        'quantity' => $requiredQty,
+                    ]);
+                    $updated++;
+                }
+            }
+
+            $maxOrder = $this->rentalOrderRepository->getMaxLineDisplayOrder($order, RentalLineType::Equipment->value);
+            $added = 0;
+            foreach ($rentalItemsByEquipId as $eqId => $reqItem) {
+                if ($existingByEquipId->has($eqId)) {
+                    continue;
+                }
+
+                $requiredQty = max(0, (int) $reqItem->totalRequiredQuantity);
+                if ($requiredQty <= 0) {
+                    continue;
+                }
+
+                $maxOrder += 10;
+                $this->rentalOrderRepository->createLine($order, [
+                    'line_type' => RentalLineType::Equipment->value,
+                    'equipment_id' => $eqId,
+                    'name' => $reqItem->name,
+                    'unit' => $reqItem->unit !== '' ? $reqItem->unit : '個',
+                    'quantity' => $requiredQty,
+                    'unit_price' => max(0, (int) ($reqItem->latestRentalUnitPrice ?? 0)),
+                    'notes' => null,
+                    'display_order' => $maxOrder,
+                ]);
+                $added++;
+            }
+
+            if ($added > 0 || $updated > 0) {
+                $this->rentalOrderRepository->updateOrder($order, ['updated_by' => $userId]);
+            }
+
+            return [
+                'added' => $added,
+                'updated' => $updated,
+            ];
+        });
+    }
+
+    /**
+     * 明細行の表示順を一括更新
+     *
+     * @param  array<int, int|string>  $orderedLineIds
+     */
+    public function reorderLines(FestivalEdition $edition, string $group, array $orderedLineIds, ?int $userId = null): int
+    {
+        return DB::transaction(function () use ($edition, $group, $orderedLineIds, $userId): int {
+            $order = $this->rentalOrderRepository->findByEdition($edition);
+            if ($order === null) {
+                return 0;
+            }
+
+            $updated = $this->rentalOrderRepository->reorderLines($order, $orderedLineIds, $group);
             if ($updated > 0) {
                 $this->rentalOrderRepository->updateOrder($order, ['updated_by' => $userId]);
             }
