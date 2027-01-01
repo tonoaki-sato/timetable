@@ -1,3 +1,7 @@
+import { requestJsonResult } from '../utils/api.js';
+import { initSortableRows } from '../utils/sortable-rows.js';
+import { showToast } from '../utils/ui.js';
+
 /**
  * レンタル料内訳表 グループ設定モーダル制御（DOM API のみ使用）
  */
@@ -17,12 +21,20 @@ export function initGroupModals() {
         return;
     }
 
-    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     const deleteForm = document.getElementById('form-breakdown-group-delete');
     const groupMap = new Map((payload.groups || []).map((g) => [Number(g.id), g]));
 
+    let hasReorderedGroups = false;
+    let isReorderingGroups = false;
+
     const openModal = (id) => document.getElementById(id)?.classList.remove('hidden');
-    const closeModal = (id) => document.getElementById(id)?.classList.add('hidden');
+    const closeModal = (id) => {
+        document.getElementById(id)?.classList.add('hidden');
+        if (id === 'modal-breakdown-group-manager' && hasReorderedGroups) {
+            hasReorderedGroups = false;
+            window.location.reload();
+        }
+    };
 
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {
         btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
@@ -249,41 +261,47 @@ export function initGroupModals() {
 
     const listContainer = document.getElementById('breakdown-groups-list');
     if (listContainer) {
-        listContainer.querySelectorAll('.btn-group-move-up, .btn-group-move-down').forEach((btn) => {
-            btn.addEventListener('click', async () => {
-                const row = btn.closest('.breakdown-group-row');
-                if (!row) {
-                    return;
-                }
-                const rows = Array.from(listContainer.querySelectorAll('.breakdown-group-row'));
-                const idx = rows.indexOf(row);
-                const targetIdx = btn.classList.contains('btn-group-move-up') ? idx - 1 : idx + 1;
-                if (targetIdx < 0 || targetIdx >= rows.length) {
-                    return;
-                }
-                const reordered = rows.slice();
-                [reordered[idx], reordered[targetIdx]] = [reordered[targetIdx], reordered[idx]];
-                const groupIds = reordered.map((el) => Number(el.dataset.groupId));
+        initSortableRows(listContainer, {
+            itemSelector: '.breakdown-group-row',
+            idDataKey: 'groupId',
+            canDrag: () => !isReorderingGroups,
+            onReorder: async (rows, { revert }) => {
+                const groupIds = rows
+                    .map((el) => Number(el.dataset.groupId))
+                    .filter((id) => !Number.isNaN(id) && id > 0);
 
-                const response = await fetch(payload.endpoints.reorder_groups, {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': csrfToken,
-                        Accept: 'application/json',
-                    },
-                    body: JSON.stringify({
-                        festival_edition_id: payload.edition_id,
-                        group_ids: groupIds,
-                    }),
-                });
-                if (!response.ok) {
-                    window.alert('並び替えの保存に失敗しました。画面を再読み込みして確認してください。');
+                if (groupIds.length === 0) {
                     return;
                 }
-                window.location.reload();
-            });
+
+                isReorderingGroups = true;
+                try {
+                    const { ok, data, message } = await requestJsonResult(payload.endpoints.reorder_groups, {
+                        method: 'POST',
+                        body: {
+                            festival_edition_id: payload.edition_id,
+                            group_ids: groupIds,
+                        },
+                    });
+
+                    if (!ok || data.success === false) {
+                        revert();
+                        showToast(message || '並び替えの保存に失敗しました。', 'error');
+                        return;
+                    }
+
+                    hasReorderedGroups = true;
+                    showToast(
+                        data.message || 'グループの表示順を更新しました。モーダルを閉じると内訳表へ反映されます。',
+                        'success',
+                    );
+                } catch (err) {
+                    revert();
+                    showToast(err instanceof Error ? err.message : '並び替えの保存に失敗しました。', 'error');
+                } finally {
+                    isReorderingGroups = false;
+                }
+            },
         });
     }
 }

@@ -1,21 +1,28 @@
+import { requestJsonResult } from '../utils/api.js';
+import { initSortableRows } from '../utils/sortable-rows.js';
 import { showToast } from '../utils/ui.js';
 
 let equipmentFilterMode = 'all';
 
-function refreshReorderButtonStates(tbody) {
-    if (!tbody) return;
-    const isFilteredEquipment = tbody.id === 'rental-equipment-tbody' && equipmentFilterMode === 'ordered';
-    const rows = Array.from(tbody.querySelectorAll('tr[data-line-id]'));
+function refreshEquipmentDragState(tbody) {
+    if (!tbody || tbody.id !== 'rental-equipment-tbody' || tbody.dataset.canReorder !== '1') {
+        return;
+    }
 
-    rows.forEach((row, idx) => {
-        const upBtn = row.querySelector('.btn-move-line-up');
-        const downBtn = row.querySelector('.btn-move-line-down');
-        if (upBtn) {
-            upBtn.disabled = isFilteredEquipment || idx === 0;
-        }
-        if (downBtn) {
-            downBtn.disabled = isFilteredEquipment || idx === rows.length - 1;
-        }
+    const disabled = equipmentFilterMode === 'ordered';
+    const rows = Array.from(tbody.querySelectorAll('tr.rental-equipment-row[data-line-id]'));
+
+    rows.forEach((row) => {
+        row.setAttribute('draggable', disabled ? 'false' : 'true');
+        const handle = row.querySelector('.rental-drag-handle');
+        if (!handle) return;
+
+        handle.classList.toggle('cursor-not-allowed', disabled);
+        handle.classList.toggle('opacity-30', disabled);
+        handle.classList.toggle('cursor-grab', !disabled);
+        handle.classList.toggle('active:cursor-grabbing', !disabled);
+        handle.classList.toggle('hover:text-indigo-600', !disabled);
+        handle.title = disabled ? '「全品目」表示でドラッグ並び替えできます' : 'ドラッグして並び替え';
     });
 }
 
@@ -60,7 +67,7 @@ export function initEquipmentFilter() {
             row.classList.toggle('hidden', hide);
         });
 
-        refreshReorderButtonStates(tbody);
+        refreshEquipmentDragState(tbody);
     };
 
     buttons.forEach((btn) => {
@@ -79,81 +86,67 @@ export function initEquipmentFilter() {
 }
 
 export function initLineReordering() {
-    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     const tbodies = [
         document.getElementById('rental-equipment-tbody'),
         document.getElementById('rental-expense-tbody'),
     ].filter(Boolean);
 
     tbodies.forEach((tbody) => {
+        if (tbody.dataset.canReorder !== '1') return;
+
         const reorderUrl = tbody.dataset.reorderUrl;
         const editionId = parseInt(tbody.dataset.editionId || '0', 10);
         const group = tbody.dataset.reorderGroup || '';
         if (!reorderUrl || !editionId || !group) return;
 
+        const itemSelector =
+            group === 'equipment'
+                ? 'tr.rental-equipment-row[data-line-id]'
+                : 'tr.rental-expense-row[data-line-id]';
+
         let isSaving = false;
 
-        tbody.addEventListener('click', async (event) => {
-            const upBtn = event.target.closest('.btn-move-line-up');
-            const downBtn = event.target.closest('.btn-move-line-down');
-            const btn = upBtn || downBtn;
-            if (!btn || btn.disabled || isSaving) return;
-
-            if (tbody.id === 'rental-equipment-tbody' && equipmentFilterMode === 'ordered') {
-                showToast('並び替えは「全品目」表示で行ってください。', 'warning');
-                return;
-            }
-
-            const row = btn.closest('tr[data-line-id]');
-            if (!row) return;
-
-            const previousOrder = Array.from(tbody.querySelectorAll('tr[data-line-id]'));
-
-            if (upBtn) {
-                const prevRow = row.previousElementSibling;
-                if (!prevRow || !prevRow.hasAttribute('data-line-id')) return;
-                tbody.insertBefore(row, prevRow);
-            } else if (downBtn) {
-                const nextRow = row.nextElementSibling;
-                if (!nextRow || !nextRow.hasAttribute('data-line-id')) return;
-                tbody.insertBefore(nextRow, row);
-            }
-
-            refreshReorderButtonStates(tbody);
-
-            const lineIds = Array.from(tbody.querySelectorAll('tr[data-line-id]'))
-                .map((tr) => parseInt(tr.dataset.lineId || '0', 10))
-                .filter((id) => id > 0);
-
-            isSaving = true;
-            try {
-                const response = await fetch(reorderUrl, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        Accept: 'application/json',
-                        'X-CSRF-TOKEN': csrfToken,
-                    },
-                    body: JSON.stringify({
-                        festival_edition_id: editionId,
-                        group,
-                        line_ids: lineIds,
-                    }),
-                });
-
-                const data = await response.json().catch(() => ({}));
-                if (!response.ok || !data.success) {
-                    throw new Error(data.message || '表示順の保存に失敗しました。');
+        initSortableRows(tbody, {
+            itemSelector,
+            idDataKey: 'lineId',
+            canDrag: () => !isSaving && !(tbody.id === 'rental-equipment-tbody' && equipmentFilterMode === 'ordered'),
+            onBlockedDrag: () => {
+                if (tbody.id === 'rental-equipment-tbody' && equipmentFilterMode === 'ordered') {
+                    showToast('並び替えは「全品目」表示で行ってください。', 'warning');
                 }
+            },
+            onReorder: async (rows, { revert }) => {
+                const lineIds = rows
+                    .map((tr) => parseInt(tr.dataset.lineId || '0', 10))
+                    .filter((id) => id > 0);
 
-                showToast(data.message || '明細の表示順を更新しました。', 'success');
-            } catch (err) {
-                previousOrder.forEach((tr) => tbody.appendChild(tr));
-                refreshReorderButtonStates(tbody);
-                showToast(err instanceof Error ? err.message : '表示順の保存に失敗しました。', 'error');
-            } finally {
-                isSaving = false;
-            }
+                if (lineIds.length === 0) return;
+
+                isSaving = true;
+                try {
+                    const { ok, data, message } = await requestJsonResult(reorderUrl, {
+                        method: 'POST',
+                        body: {
+                            festival_edition_id: editionId,
+                            group,
+                            line_ids: lineIds,
+                        },
+                    });
+
+                    if (!ok || !data.success) {
+                        revert();
+                        showToast(message || '表示順の保存に失敗しました。', 'error');
+                        return;
+                    }
+
+                    showToast(data.message || '明細の表示順を更新しました。', 'success');
+                } catch (err) {
+                    revert();
+                    showToast(err instanceof Error ? err.message : '表示順の保存に失敗しました。', 'error');
+                } finally {
+                    isSaving = false;
+                }
+            },
         });
     });
 }

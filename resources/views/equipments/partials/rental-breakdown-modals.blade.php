@@ -36,14 +36,16 @@
                     class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition cursor-pointer shadow-2xs">
                     ➕ グループを追加
                 </button>
-                <span class="text-[11px] text-slate-500">↑/↓ ボタンで即時並び替え</span>
+                <span class="text-[11px] text-slate-500">左端のハンドル（⋮⋮）をドラッグして並び替え</span>
             </div>
 
             <div id="breakdown-groups-list" class="space-y-2">
                 @forelse($editorPayload['groups'] as $group)
                     <div class="border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white flex flex-wrap items-center justify-between gap-2 breakdown-group-row"
-                        data-group-id="{{ $group['id'] }}">
+                        data-group-id="{{ $group['id'] }}"
+                        draggable="true">
                         <div class="flex flex-wrap items-center gap-2 min-w-0">
+                            <span class="drag-handle cursor-grab active:cursor-grabbing text-slate-400 hover:text-indigo-600 select-none font-bold text-sm px-0.5" title="ドラッグして並び替え">⋮⋮</span>
                             <span class="inline-flex items-center px-2 py-0.5 rounded border text-[10px] font-bold whitespace-nowrap {{ $group['display_mode_badge'] }}">
                                 {{ $group['display_mode_label'] }}
                             </span>
@@ -60,10 +62,6 @@
                         </div>
 
                         <div class="flex items-center gap-1 shrink-0">
-                            <button type="button" class="btn-group-move-up px-1.5 py-1 bg-slate-50 border border-slate-200 hover:bg-slate-100 rounded text-[11px] font-bold cursor-pointer disabled:opacity-30"
-                                {{ $loop->first ? 'disabled' : '' }} title="上へ移動">↑</button>
-                            <button type="button" class="btn-group-move-down px-1.5 py-1 bg-slate-50 border border-slate-200 hover:bg-slate-100 rounded text-[11px] font-bold cursor-pointer disabled:opacity-30"
-                                {{ $loop->last ? 'disabled' : '' }} title="下へ移動">↓</button>
                             <button type="button" class="btn-edit-group inline-flex items-center space-x-1 px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-lg text-xs font-bold transition cursor-pointer"
                                 data-group-id="{{ $group['id'] }}">
                                 <span>✏️</span>

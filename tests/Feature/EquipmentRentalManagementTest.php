@@ -126,7 +126,17 @@ class EquipmentRentalManagementTest extends TestCase
             'unit_price' => 0,
         ]);
 
-        // 行が描画された状態でも CSP 違反要素がないこと、編集ボタン・未保存バッジ・KPI DOM が存在すること
+        // 労務費等行も登録して両テーブルの行描画・DnD・CSP を検証する
+        $order->lines()->create([
+            'line_type' => RentalLineType::Expense->value,
+            'name' => '運搬費',
+            'unit' => '回',
+            'quantity' => 1,
+            'unit_price' => 15000,
+            'display_order' => 10,
+        ]);
+
+        // 行が描画された状態でも CSP 違反要素がないこと、編集ボタン・未保存バッジ・KPI・DnD DOM が存在すること
         $afterRes = $this->get(route('equipments.rentals.index', ['festival_edition_id' => $this->edition->id]));
         $afterRes->assertStatus(200);
         $afterRes->assertSee('id="rental-unsaved-badge"', false);
@@ -136,6 +146,11 @@ class EquipmentRentalManagementTest extends TestCase
         $afterRes->assertSee('id="kpi-rental-equipment-subtotal"', false);
         $afterRes->assertSee('id="kpi-rental-ordered-count"', false);
         $afterRes->assertSee('id="kpi-rental-total-qty"', false);
+        $afterRes->assertSee('data-can-reorder="1"', false);
+        $afterRes->assertSee('draggable="true"', false);
+        $afterRes->assertSee('rental-drag-handle', false);
+        $afterRes->assertDontSee('btn-move-line-up', false);
+        $afterRes->assertDontSee('btn-move-line-down', false);
         $afterHtml = (string) $afterRes->getContent();
         $this->assertDoesNotMatchRegularExpression('/\sstyle\s*=/i', $afterHtml);
         $this->assertDoesNotMatchRegularExpression('/\son[a-z]+\s*=/i', $afterHtml);
@@ -837,7 +852,12 @@ class EquipmentRentalManagementTest extends TestCase
             $this->actingAs($user);
 
             $this->get(route('equipments.rentals.index', ['festival_edition_id' => $this->edition->id]))
-                ->assertStatus(200);
+                ->assertStatus(200)
+                ->assertSee('data-can-reorder="0"', false)
+                ->assertDontSee('draggable="true"', false)
+                ->assertDontSee('rental-drag-handle', false)
+                ->assertDontSee('btn-move-line-up', false)
+                ->assertDontSee('btn-move-line-down', false);
 
             $this->put(route('equipments.rentals.order.update'), [
                 'festival_edition_id' => $this->edition->id,

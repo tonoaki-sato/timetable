@@ -56,7 +56,12 @@
     <!-- タブ1: 経路一覧（LogisticsDayPhase 絞り込みチップ + 工程順並べ替え） -->
     <div id="tab-panel-logistics-routes" class="flex-1 flex flex-col min-h-0 overflow-hidden text-xs">
         <div class="p-2 border-b border-slate-100 bg-slate-50/40 shrink-0 space-y-1">
-            <div class="text-[10px] font-bold text-slate-500">日程フェーズ絞り込み</div>
+            <div class="flex items-center justify-between gap-1">
+                <div class="text-[10px] font-bold text-slate-500">日程フェーズ絞り込み</div>
+                @can('update', $siteMap)
+                    <span class="text-[10px] text-slate-400">⋮⋮ ドラッグで工程順変更</span>
+                @endcan
+            </div>
             <div id="logistics-phase-filters" class="flex flex-wrap gap-1">
                 <button type="button" data-phase-filter="all"
                     class="logistics-phase-chip px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white border border-indigo-600 cursor-pointer transition">

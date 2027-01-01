@@ -70,6 +70,9 @@
             </div>
         </div>
     @else
+        @php
+            $canUpdateRental = auth()->user()?->can('update', \App\Models\RentalOrder::class) ?? false;
+        @endphp
         <!-- 2. 4列 KPI サマリーカード -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
@@ -206,7 +209,7 @@
                             <span>レンタル資機材 数量・適用単価明細</span>
                         </h2>
                         <p class="text-[11px] text-slate-500 mt-0.5">
-                            開催回次ごとのスナップショット単価（税抜）を保持します。マスター単価を改定しても過去の単価は自動変更されません。※ CSV / PDF 内訳書には数量が1以上の資機材と労務費等・営業経費・値引きが出力されます。
+                            開催回次ごとのスナップショット単価（税抜）を保持します。マスター単価を改定しても過去の単価は自動変更されません。※ CSV / PDF 内訳書には数量が1以上の資機材と労務費等・営業経費・値引きが出力されます。@if($canUpdateRental) 左端のハンドル（⋮⋮）をドラッグ＆ドロップすると表示順を即時変更できます。@endif
                         </p>
                     </div>
 
@@ -242,6 +245,7 @@
                     <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
                         <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                             <tr>
+                                <th scope="col" class="w-10 px-2.5 py-2.5 text-center whitespace-nowrap">順</th>
                                 <th class="px-3 py-2.5">品目名 / 規格</th>
                                 <th class="px-3 py-2.5 text-right whitespace-nowrap">年次必要数</th>
                                 <th class="px-3 py-2.5 text-right whitespace-nowrap">数量</th>
@@ -255,7 +259,8 @@
                             class="divide-y divide-slate-100 bg-white"
                             data-reorder-url="{{ route('equipments.rentals.lines.reorder') }}"
                             data-edition-id="{{ $edition->id }}"
-                            data-reorder-group="equipment">
+                            data-reorder-group="equipment"
+                            data-can-reorder="{{ $canUpdateRental ? '1' : '0' }}">
                             @forelse($equipmentLines as $idx => $line)
                                 @php
                                     $eq = $line->equipment;
@@ -272,7 +277,15 @@
                                 <tr class="hover:bg-slate-50/50 transition rental-equipment-row"
                                     data-line-id="{{ $line->id }}"
                                     data-required-qty="{{ $requiredQty ?? '' }}"
-                                    data-unit="{{ $line->unit }}">
+                                    data-unit="{{ $line->unit }}"
+                                    @if($canUpdateRental) draggable="true" @endif>
+                                    <td class="px-2.5 py-2.5 text-center whitespace-nowrap">
+                                        @if($canUpdateRental)
+                                            <span class="rental-drag-handle cursor-grab active:cursor-grabbing text-slate-400 hover:text-indigo-600 select-none font-bold text-sm" title="ドラッグして並び替え">⋮⋮</span>
+                                        @else
+                                            <span class="text-slate-300 font-mono text-[11px]">{{ $loop->iteration }}</span>
+                                        @endif
+                                    </td>
                                     <td class="px-3 py-2.5">
                                         <input type="hidden" name="lines[{{ $idx }}][id]" value="{{ $line->id }}">
                                         <button type="button"
@@ -368,20 +381,6 @@
                                         @can('update', \App\Models\RentalOrder::class)
                                             <div class="inline-flex items-center space-x-1">
                                                 <button type="button"
-                                                    class="btn-move-line-up px-1.5 py-1 bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 rounded-md text-xs font-bold transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-                                                    title="上へ移動"
-                                                    aria-label="{{ $line->name }}を1つ上へ移動"
-                                                    {{ $loop->first ? 'disabled' : '' }}>
-                                                    ↑
-                                                </button>
-                                                <button type="button"
-                                                    class="btn-move-line-down px-1.5 py-1 bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 rounded-md text-xs font-bold transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-                                                    title="下へ移動"
-                                                    aria-label="{{ $line->name }}を1つ下へ移動"
-                                                    {{ $loop->last ? 'disabled' : '' }}>
-                                                    ↓
-                                                </button>
-                                                <button type="button"
                                                     class="btn-edit-equipment-line inline-flex items-center space-x-1 px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-lg text-xs font-bold transition cursor-pointer"
                                                     data-equipment="{{ $editPayload }}">
                                                     <span>✏️</span>
@@ -400,7 +399,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="7" class="px-4 py-8 text-center text-slate-400">
+                                    <td colspan="8" class="px-4 py-8 text-center text-slate-400">
                                         <p class="font-bold text-slate-600 mb-1">まだレンタル資機材明細が登録されていません。</p>
                                         <p class="text-[11px]">上部の「年次必要数から数量を取込」「マスター未登録を一括追加」または「資機材行を追加」から数量・単価を設定してください。</p>
                                     </td>
@@ -421,7 +420,7 @@
                         <span>労務費等・営業経費・値引き調整</span>
                     </h2>
                     <p class="text-[11px] text-slate-500 mt-0.5">
-                        運搬・設営撤去などの労務費等、定率自動計算の営業経費（（資機材費 計＋労務費等 計）× 料率％・円未満切り捨て）、および値引き調整（税抜）を管理します。
+                        運搬・設営撤去などの労務費等、定率自動計算の営業経費（（資機材費 計＋労務費等 計）× 料率％・円未満切り捨て）、および値引き調整（税抜）を管理します。@if($canUpdateRental) 左端のハンドル（⋮⋮）をドラッグ＆ドロップすると表示順を即時変更できます。@endif
                     </p>
                 </div>
                 @can('update', \App\Models\RentalOrder::class)
@@ -442,6 +441,7 @@
                 <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
                     <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                         <tr>
+                            <th scope="col" class="w-10 px-2.5 py-2.5 text-center whitespace-nowrap">順</th>
                             <th class="px-3 py-2.5">区分</th>
                             <th class="px-3 py-2.5">項目名</th>
                             <th class="px-3 py-2.5 text-right">数量 / 単位</th>
@@ -455,7 +455,8 @@
                         class="divide-y divide-slate-100 bg-white"
                         data-reorder-url="{{ route('equipments.rentals.lines.reorder') }}"
                         data-edition-id="{{ $edition->id }}"
-                        data-reorder-group="expense">
+                        data-reorder-group="expense"
+                        data-can-reorder="{{ $canUpdateRental ? '1' : '0' }}">
                         @forelse($expenseLines as $exp)
                             @php
                                 $expAmount = $totals->lineSubtotal($exp);
@@ -465,7 +466,15 @@
                             <tr class="hover:bg-slate-50/50 transition rental-expense-row"
                                 data-line-id="{{ $exp->id }}"
                                 data-line-type="{{ $exp->line_type }}"
-                                @if($exp->isOverhead()) data-rate="{{ $exp->rate }}" @endif>
+                                @if($exp->isOverhead()) data-rate="{{ $exp->rate }}" @endif
+                                @if($canUpdateRental) draggable="true" @endif>
+                                <td class="px-2.5 py-2.5 text-center whitespace-nowrap">
+                                    @if($canUpdateRental)
+                                        <span class="rental-drag-handle cursor-grab active:cursor-grabbing text-slate-400 hover:text-indigo-600 select-none font-bold text-sm" title="ドラッグして並び替え">⋮⋮</span>
+                                    @else
+                                        <span class="text-slate-300 font-mono text-[11px]">{{ $loop->iteration }}</span>
+                                    @endif
+                                </td>
                                 <td class="px-3 py-2.5 whitespace-nowrap">
                                     <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border {{ $exp->line_type_enum->badgeClasses() }}">
                                         {{ $exp->line_type_enum->icon() }} {{ $exp->line_type_enum->label() }}
@@ -497,20 +506,6 @@
                                     @can('update', \App\Models\RentalOrder::class)
                                         <div class="inline-flex items-center space-x-1">
                                             <button type="button"
-                                                class="btn-move-line-up px-1.5 py-1 bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 rounded-md text-xs font-bold transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-                                                title="上へ移動"
-                                                aria-label="{{ $exp->name }}を1つ上へ移動"
-                                                {{ $loop->first ? 'disabled' : '' }}>
-                                                ↑
-                                            </button>
-                                            <button type="button"
-                                                class="btn-move-line-down px-1.5 py-1 bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 rounded-md text-xs font-bold transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-                                                title="下へ移動"
-                                                aria-label="{{ $exp->name }}を1つ下へ移動"
-                                                {{ $loop->last ? 'disabled' : '' }}>
-                                                ↓
-                                            </button>
-                                            <button type="button"
                                                 class="btn-edit-expense-line inline-flex items-center space-x-1 px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-lg text-xs font-bold transition cursor-pointer"
                                                 data-expense="{{ $expPayload }}">
                                                 <span>✏️</span>
@@ -529,7 +524,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="px-4 py-6 text-center text-slate-400">
+                                <td colspan="8" class="px-4 py-6 text-center text-slate-400">
                                     労務費等・営業経費・値引き行はまだ登録されていません。
                                 </td>
                             </tr>

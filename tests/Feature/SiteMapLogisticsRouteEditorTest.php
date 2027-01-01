@@ -142,13 +142,20 @@ class SiteMapLogisticsRouteEditorTest extends TestCase
             ->assertDontSee('id="btn-logistics-mode-pan"', false)
             ->assertDontSee('右クリック', false)
             ->assertSee('id="logistics-routes-list"', false)
-            ->assertSee('id="insp-route-equipments-section"', false);
+            ->assertSee('id="insp-route-equipments-section"', false)
+            ->assertSee('ドラッグで工程順変更');
 
         $html = (string) $res->getContent();
         $this->assertMatchesRegularExpression('/site-map-editor(?:-[a-zA-Z0-9_-]+)?\.js/', $html);
         $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*(?:\bsrc=|\bnonce=))[^>]*>/i', $html);
         $this->assertDoesNotMatchRegularExpression('/\son[a-z]+=/i', $html);
         $this->assertDoesNotMatchRegularExpression('/\sstyle=/i', $html);
+
+        // viewer には工程順ドラッグ案内が表示されないこと
+        $viewer = User::factory()->create(['role' => 'viewer', 'is_active' => true]);
+        $this->actingAs($viewer)->get(route('site-maps.editor', $this->siteMap))
+            ->assertOk()
+            ->assertDontSee('ドラッグで工程順変更');
     }
 
     public function test_logistics_route_point_callout_crud_reorder_equipment_sync_and_pdf(): void

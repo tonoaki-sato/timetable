@@ -1,9 +1,45 @@
 import { focusOnSvgPoint } from '../../../shared/svg-map-viewport.js';
+import { initSortableRows } from '../../../utils/sortable-rows.js';
 
 /**
  * 搬入・搬出経路図 左サイドバー一覧・件数サマリー・拠点パレット同期
  */
 export function createLogisticsSidebarLists(ctx, deps, { findPointTypeMeta, setSelection }) {
+    let isReorderingRoutes = false;
+
+    if (ctx.dom.routesListEl && ctx.config.canEdit) {
+        initSortableRows(ctx.dom.routesListEl, {
+            itemSelector: '.logistics-route-card',
+            idDataKey: 'routeId',
+            canDrag: () => Boolean(ctx.config.canEdit) && !isReorderingRoutes,
+            onReorder: async (cards, { revert }) => {
+                const visibleIds = cards
+                    .map((card) => Number(card.dataset.routeId))
+                    .filter((id) => !Number.isNaN(id) && id > 0);
+                const orderedAll = [...ctx.state.routes]
+                    .sort((a, b) => (a.step_number || 0) - (b.step_number || 0) || a.id - b.id)
+                    .map((r) => Number(r.id));
+
+                const visibleSet = new Set(visibleIds);
+                let cursor = 0;
+                const nextOrder = orderedAll.map((id) => (visibleSet.has(id) ? visibleIds[cursor++] : id));
+
+                const isUnchanged = nextOrder.length === orderedAll.length && nextOrder.every((id, idx) => id === orderedAll[idx]);
+                if (isUnchanged || visibleIds.length === 0) {
+                    return;
+                }
+
+                isReorderingRoutes = true;
+                try {
+                    await deps.api.reorderRoutes(nextOrder);
+                } catch {
+                    revert();
+                } finally {
+                    isReorderingRoutes = false;
+                }
+            },
+        });
+    }
     function updateSummaryAndCounts() {
         const {
             routesCountEl,
@@ -140,15 +176,27 @@ export function createLogisticsSidebarLists(ctx, deps, { findPointTypeMeta, setS
                 filtered.forEach((route) => {
                     const isSelected = ctx.state.selected?.kind === 'route' && ctx.state.selected.id === route.id;
                     const card = document.createElement('div');
-                    card.className = `p-2 rounded-xl border transition cursor-pointer space-y-1 ${
+                    card.className = `logistics-route-card p-2 rounded-xl border transition cursor-pointer space-y-1 ${
                         isSelected ? 'bg-indigo-50/70 border-indigo-400 ring-1 ring-indigo-300' : 'bg-white border-slate-200 hover:border-indigo-300'
                     }`;
+                    card.dataset.routeId = String(route.id);
+                    if (ctx.config.canEdit) {
+                        card.draggable = true;
+                    }
 
                     const top = document.createElement('div');
                     top.className = 'flex items-center justify-between gap-1.5';
 
                     const leftInfo = document.createElement('div');
                     leftInfo.className = 'flex items-center space-x-1.5 min-w-0';
+
+                    if (ctx.config.canEdit) {
+                        const dragHandle = document.createElement('span');
+                        dragHandle.className = 'drag-handle cursor-grab active:cursor-grabbing text-slate-400 hover:text-indigo-600 select-none font-bold text-xs shrink-0';
+                        dragHandle.title = 'ドラッグして工程順を変更';
+                        dragHandle.textContent = '⋮⋮';
+                        leftInfo.appendChild(dragHandle);
+                    }
 
                     const badge = document.createElement('span');
                     badge.className = 'inline-flex items-center justify-center w-5 h-5 rounded-full text-white font-mono text-[10px] font-bold shrink-0';
@@ -161,32 +209,7 @@ export function createLogisticsSidebarLists(ctx, deps, { findPointTypeMeta, setS
 
                     leftInfo.appendChild(badge);
                     leftInfo.appendChild(title);
-
-                    const orderBtns = document.createElement('div');
-                    orderBtns.className = 'flex items-center space-x-0.5 shrink-0';
-                    const idxInAll = orderedAll.findIndex((r) => r.id === route.id);
-
-                    const makeMoveBtn = (label, delta, disabled) => {
-                        const b = document.createElement('button');
-                        b.type = 'button';
-                        b.textContent = label;
-                        b.disabled = disabled;
-                        b.className = 'px-1 py-0.5 bg-slate-100 hover:bg-indigo-100 text-slate-600 rounded text-[10px] font-bold disabled:opacity-30 cursor-pointer';
-                        b.addEventListener('click', (e) => {
-                            e.stopPropagation();
-                            const nextOrder = orderedAll.map((r) => r.id);
-                            const targetIdx = idxInAll + delta;
-                            if (targetIdx < 0 || targetIdx >= nextOrder.length) return;
-                            [nextOrder[idxInAll], nextOrder[targetIdx]] = [nextOrder[targetIdx], nextOrder[idxInAll]];
-                            deps.api.reorderRoutes(nextOrder);
-                        });
-                        return b;
-                    };
-
-                    orderBtns.appendChild(makeMoveBtn('↑', -1, idxInAll <= 0));
-                    orderBtns.appendChild(makeMoveBtn('↓', 1, idxInAll >= orderedAll.length - 1));
                     top.appendChild(leftInfo);
-                    top.appendChild(orderBtns);
 
                     const meta = document.createElement('div');
                     meta.className = 'flex flex-wrap items-center gap-1 text-[10px] text-slate-500';

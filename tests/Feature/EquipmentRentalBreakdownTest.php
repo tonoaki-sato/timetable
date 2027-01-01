@@ -242,6 +242,12 @@ class EquipmentRentalBreakdownTest extends TestCase
         $response->assertSee('equipment-rental-breakdown', false);
         $response->assertSee('modal-breakdown-group-manager', false);
         $response->assertSee('modal-breakdown-group-form', false);
+        $response->assertSee('draggable="true"', false);
+        $response->assertSee('drag-handle', false);
+        $response->assertSee('左端のハンドル（⋮⋮）をドラッグして並び替え');
+        $response->assertDontSee('btn-group-move-up', false);
+        $response->assertDontSee('btn-group-move-down', false);
+        $response->assertDontSee('↑/↓ ボタンで即時並び替え');
         $response->assertSee('未割当ブースX');
         $response->assertSee('発注5 / 内訳2');
 
@@ -249,6 +255,14 @@ class EquipmentRentalBreakdownTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*(?:\bsrc=|\bnonce=))[^>]*>/i', $html);
         $this->assertDoesNotMatchRegularExpression('/\son[a-z]+=/i', $html);
         $this->assertDoesNotMatchRegularExpression('/\sstyle=/i', $html);
+
+        // viewer にはグループ設定モーダルおよび DnD 属性が出力されないこと
+        $this->actingAs($this->viewer)->get(route('equipments.rentals.breakdown', [
+            'festival_edition_id' => $this->edition->id,
+        ]))
+            ->assertOk()
+            ->assertDontSee('modal-breakdown-group-manager', false)
+            ->assertDontSee('draggable="true"', false);
     }
 
     public function test_breakdown_pdf_downloads_with_margins_and_multiple_pages(): void
