@@ -23,6 +23,8 @@ use App\Models\RentalOrderLine;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Services\PdfService;
+use App\Services\Rental\RentalBreakdownGroupManager;
+use App\Services\Rental\RentalBreakdownService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -259,6 +261,11 @@ class EquipmentRentalBreakdownTest extends TestCase
         $response->assertSee('equipment-rental-breakdown', false);
         $response->assertSee('modal-breakdown-group-manager', false);
         $response->assertSee('modal-breakdown-group-form', false);
+        $response->assertSee('max-w-6xl', false);
+        $response->assertSee('h-[90vh]', false);
+        $response->assertSee('group-items-workspace', false);
+        $response->assertSee('group-selected-items-section', false);
+        $response->assertSee('group-selected-items-list', false);
         $response->assertSee('btn-download-breakdown-pdf', false);
         $response->assertSee('data-pdf-download="1"', false);
         $response->assertSee('breakdown-pdf-download-status', false);
@@ -520,6 +527,118 @@ class EquipmentRentalBreakdownTest extends TestCase
         $this->assertStringNotContainsString('非表示見出し1', $pdfHtml);
         // グループ計列には 2 + 3 = 5張 × 8,000円 = 40,000円 が計上される
         $this->assertStringContainsString('40,000', $pdfHtml);
+    }
+
+    public function test_group_item_reordering_updates_display_order_and_matrix_and_pdf_column_order(): void
+    {
+        $makeBooth = function (string $name, int $qty): BoothFacilityMaster {
+            $booth = BoothFacilityMaster::create([
+                'festival_edition_id' => $this->edition->id,
+                'name' => $name,
+                'category' => BoothFacilityCategory::SpecialEvent->value,
+                'participation_days' => ParticipationDay::Both->value,
+            ]);
+            BoothFacilityMasterEquipment::create([
+                'booth_facility_master_id' => $booth->id,
+                'equipment_id' => $this->tent->id,
+                'quantity' => $qty,
+            ]);
+
+            return $booth;
+        };
+
+        $boothA = $makeBooth('並び順ブースA', 1);
+        $boothB = $makeBooth('並び順ブースB', 2);
+        $boothC = $makeBooth('並び順ブースC', 3);
+
+        // 初期登録: [A, B, C]
+        $this->actingAs($this->admin)->post(route('equipments.rentals.breakdown.groups.store'), [
+            'festival_edition_id' => $this->edition->id,
+            'sub_label' => '◆並替',
+            'name' => '順序検証群',
+            'display_mode' => RentalBreakdownDisplayMode::Expand->value,
+            'show_summary_column' => 0,
+            'is_visible' => 1,
+            'items' => [
+                ['booth_facility_master_id' => $boothA->id, 'is_visible' => 1, 'custom_header_top' => '見出しA'],
+                ['booth_facility_master_id' => $boothB->id, 'is_visible' => 1, 'custom_header_top' => '見出しB'],
+                ['booth_facility_master_id' => $boothC->id, 'is_visible' => 1, 'custom_header_top' => '見出しC'],
+            ],
+        ])->assertRedirect(route('equipments.rentals.breakdown', ['festival_edition_id' => $this->edition->id]));
+
+        $group = RentalBreakdownGroup::where('name', '順序検証群')->firstOrFail();
+
+        // 並び替え更新: [C, A, B]
+        $this->actingAs($this->admin)->put(route('equipments.rentals.breakdown.groups.update', $group), [
+            'sub_label' => '◆並替',
+            'name' => '順序検証群',
+            'display_mode' => RentalBreakdownDisplayMode::Expand->value,
+            'show_summary_column' => 0,
+            'is_visible' => 1,
+            'items' => [
+                ['booth_facility_master_id' => $boothC->id, 'is_visible' => 1, 'custom_header_top' => '見出しC', 'custom_header_bottom' => '下段C'],
+                ['booth_facility_master_id' => $boothA->id, 'is_visible' => 1, 'custom_header_top' => '見出しA', 'custom_header_bottom' => '下段A'],
+                ['booth_facility_master_id' => $boothB->id, 'is_visible' => 1, 'custom_header_top' => '見出しB', 'custom_header_bottom' => '下段B'],
+            ],
+        ])->assertRedirect(route('equipments.rentals.breakdown', ['festival_edition_id' => $this->edition->id]));
+
+        // DBのdisplay_order検証
+        $freshGroup = RentalBreakdownGroup::with('boothFacilityMasters')->findOrFail($group->id);
+        $orderedPairs = $freshGroup->boothFacilityMasters
+            ->map(static fn (BoothFacilityMaster $m): array => [
+                'id' => (int) $m->id,
+                'order' => (int) $m->pivot->display_order,
+                'top' => (string) $m->pivot->custom_header_top,
+            ])
+            ->values()
+            ->all();
+        $this->assertSame([
+            ['id' => $boothC->id, 'order' => 10, 'top' => '見出しC'],
+            ['id' => $boothA->id, 'order' => 20, 'top' => '見出しA'],
+            ['id' => $boothB->id, 'order' => 30, 'top' => '見出しB'],
+        ], $orderedPairs);
+
+        // エディタpayloadの順序検証
+        $payload = app(RentalBreakdownGroupManager::class)->getEditorPayload($this->edition);
+        $payloadGroup = collect($payload['groups'])->firstWhere('id', $group->id);
+        $this->assertSame(
+            [$boothC->id, $boothA->id, $boothB->id],
+            array_column($payloadGroup['items'], 'booth_facility_master_id')
+        );
+
+        // マトリクス列順検証
+        $matrix = app(RentalBreakdownService::class)->buildMatrix($this->edition);
+        $this->assertSame(
+            ['見出しC', '見出しA', '見出しB'],
+            array_map(static fn ($col): string => $col->headerTop, $matrix->columns)
+        );
+
+        // Web画面表本体での出現順検証
+        $html = (string) $this->actingAs($this->admin)->get(route('equipments.rentals.breakdown', [
+            'festival_edition_id' => $this->edition->id,
+        ]))->assertOk()->getContent();
+        preg_match('/<table id="breakdown-matrix-table".*?<\/table>/s', $html, $tableMatch);
+        $this->assertNotEmpty($tableMatch);
+        $posC = strpos($tableMatch[0], '見出しC');
+        $posA = strpos($tableMatch[0], '見出しA');
+        $posB = strpos($tableMatch[0], '見出しB');
+        $this->assertIsInt($posC);
+        $this->assertIsInt($posA);
+        $this->assertIsInt($posB);
+        $this->assertTrue($posC < $posA && $posA < $posB);
+
+        // PDF HTMLでの出現順検証
+        $pageDataList = app(DownloadRentalBreakdownPdfAction::class)->buildPageViewDataList($this->edition);
+        $pdfHtml = view('pdf.rental_breakdown', array_merge($pageDataList[0], [
+            'japaneseFontPath' => app(PdfService::class)->getJapaneseFontPath(),
+        ]))->render();
+        $pdfPosC = strpos($pdfHtml, '見出しC');
+        $pdfPosA = strpos($pdfHtml, '見出しA');
+        $pdfPosB = strpos($pdfHtml, '見出しB');
+        $this->assertIsInt($pdfPosC);
+        $this->assertIsInt($pdfPosA);
+        $this->assertIsInt($pdfPosB);
+        $this->assertTrue($pdfPosC < $pdfPosA && $pdfPosA < $pdfPosB);
     }
 
     public function test_pdf_report_center_lists_and_snapshots_rental_order_breakdown(): void

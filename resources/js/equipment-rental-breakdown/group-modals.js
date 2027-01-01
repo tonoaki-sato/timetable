@@ -23,6 +23,7 @@ export function initGroupModals() {
 
     const deleteForm = document.getElementById('form-breakdown-group-delete');
     const groupMap = new Map((payload.groups || []).map((g) => [Number(g.id), g]));
+    const candidateMap = new Map((payload.master_candidates || []).map((item) => [Number(item.id), item]));
 
     let hasReorderedGroups = false;
     let isReorderingGroups = false;
@@ -61,9 +62,12 @@ export function initGroupModals() {
     const autoGozaCheckbox = document.getElementById('group-auto-goza');
     const isVisibleCheckbox = document.getElementById('group-is-visible');
     const gozaAutoInfo = document.getElementById('group-goza-auto-info');
-    const mastersPanel = document.getElementById('group-masters-panel');
+    const itemsWorkspace = document.getElementById('group-items-workspace');
     const mastersList = document.getElementById('group-masters-list');
     const masterSearch = document.getElementById('group-master-search');
+    const selectedItemsList = document.getElementById('group-selected-items-list');
+    const selectedItemsCount = document.getElementById('group-selected-items-count');
+    const selectedItemsHint = document.getElementById('group-selected-items-hint');
 
     let editingGroupId = null;
     /** @type {Map<number, { is_visible: boolean, custom_header_top: string, custom_header_bottom: string }>} */
@@ -71,13 +75,31 @@ export function initGroupModals() {
 
     const isExpandMode = () => !autoGozaCheckbox?.checked && displayModeSelect?.value !== 'aggregate';
 
+    const updateSelectedOrderBadges = () => {
+        if (selectedItemsCount) {
+            selectedItemsCount.textContent = String(selectedItemsMap.size);
+        }
+        if (!selectedItemsList) {
+            return;
+        }
+        selectedItemsList.querySelectorAll('.group-selected-item-row').forEach((row, index) => {
+            const badge = row.querySelector('.item-order-badge');
+            if (badge) {
+                badge.textContent = String(index + 1);
+            }
+        });
+    };
+
     const syncItemOptionPanels = () => {
         const showOptions = isExpandMode();
-        mastersList?.querySelectorAll('[data-item-options-panel="1"]').forEach((panel) => {
-            const masterId = Number(panel.dataset.masterId);
-            const shouldShow = showOptions && selectedItemsMap.has(masterId);
-            panel.classList.toggle('hidden', !shouldShow);
+        selectedItemsList?.querySelectorAll('[data-item-options-panel="1"]').forEach((panel) => {
+            panel.classList.toggle('hidden', !showOptions);
         });
+        if (selectedItemsHint) {
+            selectedItemsHint.textContent = showOptions
+                ? '左端のハンドル（⋮⋮）をドラッグして列の並び順を変更できます'
+                : '1列合算モードでは選択アイテムがすべて合算されます';
+        }
     };
 
     const syncFormModeVisibility = () => {
@@ -93,7 +115,7 @@ export function initGroupModals() {
         showSummaryWrap?.classList.toggle('hidden', isAggregate);
         aggregationWrap?.classList.toggle('hidden', !isAggregate);
         gozaAutoInfo?.classList.toggle('hidden', !autoGoza);
-        mastersPanel?.classList.toggle('hidden', autoGoza);
+        itemsWorkspace?.classList.toggle('hidden', autoGoza);
         syncItemOptionPanels();
     };
 
@@ -112,8 +134,8 @@ export function initGroupModals() {
         const panel = document.createElement('div');
         panel.dataset.itemOptionsPanel = '1';
         panel.dataset.masterId = String(item.id);
-        panel.className = 'mt-2 ml-6 p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2';
-        if (!isExpandMode() || !selectedItemsMap.has(Number(item.id))) {
+        panel.className = 'ml-7 p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2';
+        if (!isExpandMode()) {
             panel.classList.add('hidden');
         }
 
@@ -182,6 +204,107 @@ export function initGroupModals() {
         return panel;
     };
 
+    const renderSelectedItems = () => {
+        if (!selectedItemsList) {
+            return;
+        }
+        const fragment = document.createDocumentFragment();
+
+        if (selectedItemsMap.size === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'px-4 py-8 text-center text-[11px] text-slate-400';
+            empty.textContent = '左側のリストから所属させるブース・設備を選択してください。';
+            fragment.append(empty);
+            selectedItemsList.replaceChildren(fragment);
+            updateSelectedOrderBadges();
+            return;
+        }
+
+        for (const [numId, state] of selectedItemsMap.entries()) {
+            const item = candidateMap.get(numId);
+            if (!item) {
+                continue;
+            }
+            const vendorName = String(item.vendor_name || '').trim();
+
+            const row = document.createElement('div');
+            row.className = 'group-selected-item-row px-3 py-2.5 bg-white text-xs space-y-2';
+            row.setAttribute('draggable', 'true');
+            row.dataset.masterId = String(numId);
+
+            const topBar = document.createElement('div');
+            topBar.className = 'flex items-center justify-between gap-2';
+
+            const leftGroup = document.createElement('div');
+            leftGroup.className = 'flex items-center gap-2 min-w-0';
+
+            const handle = document.createElement('span');
+            handle.className = 'drag-handle cursor-grab active:cursor-grabbing text-slate-400 hover:text-indigo-600 select-none font-bold text-sm px-0.5 shrink-0';
+            handle.title = 'ドラッグして並び替え';
+            handle.textContent = '⋮⋮';
+
+            const orderBadge = document.createElement('span');
+            orderBadge.className = 'item-order-badge inline-flex items-center justify-center min-w-[20px] h-5 px-1 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-mono font-bold shrink-0';
+            orderBadge.textContent = '1';
+
+            const textWrap = document.createElement('div');
+            textWrap.className = 'min-w-0';
+
+            const title = document.createElement('div');
+            title.className = 'font-bold text-slate-800 truncate';
+            title.textContent = `${item.category_icon} ${item.name}`;
+
+            const meta = document.createElement('div');
+            meta.className = 'text-[10px] text-slate-500 truncate flex flex-wrap items-center gap-x-1.5';
+
+            if (vendorName !== '') {
+                const vendorBadge = document.createElement('span');
+                vendorBadge.className = 'inline-flex items-center px-1.5 py-0 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold';
+                vendorBadge.textContent = `出展者: ${vendorName}`;
+                meta.append(vendorBadge);
+            }
+
+            const locationText = document.createElement('span');
+            locationText.textContent = `${item.area_name} ／ ${item.category_label}`;
+            meta.append(locationText);
+
+            textWrap.append(title, meta);
+            leftGroup.append(handle, orderBadge, textWrap);
+
+            const rightGroup = document.createElement('div');
+            rightGroup.className = 'flex items-center gap-1.5 shrink-0';
+
+            const qtyBadge = document.createElement('span');
+            qtyBadge.className = item.rental_qty_sum > 0
+                ? 'px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-mono font-bold'
+                : 'px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200 text-[10px] font-mono';
+            qtyBadge.textContent = `${item.rental_qty_sum}点`;
+
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.className = 'px-2 py-0.5 rounded bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-[10px] font-bold transition cursor-pointer';
+            removeBtn.textContent = '✕ 解除';
+            removeBtn.addEventListener('click', () => {
+                selectedItemsMap.delete(numId);
+                const candidateCb = mastersList?.querySelector(`input[data-candidate-checkbox="${numId}"]`);
+                if (candidateCb instanceof HTMLInputElement) {
+                    candidateCb.checked = false;
+                }
+                renderSelectedItems();
+            });
+
+            rightGroup.append(qtyBadge, removeBtn);
+            topBar.append(leftGroup, rightGroup);
+
+            const optionsPanel = buildItemOptionsPanel(item, state);
+            row.append(topBar, optionsPanel);
+            fragment.append(row);
+        }
+
+        selectedItemsList.replaceChildren(fragment);
+        updateSelectedOrderBadges();
+    };
+
     const renderMasterCandidates = () => {
         if (!mastersList) {
             return;
@@ -199,32 +322,40 @@ export function initGroupModals() {
                 const numId = Number(item.id);
                 const isAssignedElsewhere = item.assigned_group_id !== null && Number(item.assigned_group_id) !== Number(editingGroupId);
                 const vendorName = String(item.vendor_name || '').trim();
-                const currentState = selectedItemsMap.get(numId) || {
-                    is_visible: true,
-                    custom_header_top: '',
-                    custom_header_bottom: '',
-                };
 
-                const row = document.createElement('div');
+                const row = document.createElement('label');
                 row.dataset.masterRow = '1';
-                row.className = 'px-3 py-2 text-xs hover:bg-slate-50/70';
+                row.className = 'flex items-center justify-between gap-2 px-3 py-2 text-xs hover:bg-slate-50 cursor-pointer';
                 row.dataset.searchText = `${item.name} ${vendorName} ${item.area_name} ${item.category_label} ${item.label_top} ${item.label_bottom}`.toLowerCase();
 
-                const headerLine = document.createElement('div');
-                headerLine.className = 'flex items-center justify-between gap-2';
-
-                const leftLabel = document.createElement('label');
-                leftLabel.className = 'flex items-center gap-2 min-w-0 cursor-pointer flex-1';
+                const left = document.createElement('div');
+                left.className = 'flex items-center gap-2 min-w-0';
 
                 const cb = document.createElement('input');
                 cb.type = 'checkbox';
+                cb.dataset.candidateCheckbox = String(numId);
                 cb.className = 'rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 shrink-0';
                 cb.checked = selectedItemsMap.has(numId);
                 if (isAssignedElsewhere && !cb.checked) {
                     cb.disabled = true;
                     row.classList.add('opacity-55');
-                    leftLabel.classList.remove('cursor-pointer');
+                    row.classList.remove('cursor-pointer');
                 }
+
+                cb.addEventListener('change', () => {
+                    if (cb.checked) {
+                        if (!selectedItemsMap.has(numId)) {
+                            selectedItemsMap.set(numId, {
+                                is_visible: true,
+                                custom_header_top: '',
+                                custom_header_bottom: '',
+                            });
+                        }
+                    } else {
+                        selectedItemsMap.delete(numId);
+                    }
+                    renderSelectedItems();
+                });
 
                 const textWrap = document.createElement('div');
                 textWrap.className = 'min-w-0';
@@ -248,7 +379,7 @@ export function initGroupModals() {
                 meta.append(locationText);
 
                 textWrap.append(title, meta);
-                leftLabel.append(cb, textWrap);
+                left.append(cb, textWrap);
 
                 const right = document.createElement('div');
                 right.className = 'flex items-center gap-1.5 shrink-0';
@@ -262,31 +393,12 @@ export function initGroupModals() {
 
                 if (isAssignedElsewhere) {
                     const badge = document.createElement('span');
-                    badge.className = 'px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold max-w-[140px] truncate';
+                    badge.className = 'px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold max-w-[120px] truncate';
                     badge.textContent = `所属済: ${item.assigned_group_label}`;
                     right.append(badge);
                 }
 
-                headerLine.append(leftLabel, right);
-
-                const optionsPanel = buildItemOptionsPanel(item, currentState);
-
-                cb.addEventListener('change', () => {
-                    if (cb.checked) {
-                        if (!selectedItemsMap.has(numId)) {
-                            selectedItemsMap.set(numId, {
-                                is_visible: true,
-                                custom_header_top: '',
-                                custom_header_bottom: '',
-                            });
-                        }
-                    } else {
-                        selectedItemsMap.delete(numId);
-                    }
-                    optionsPanel.classList.toggle('hidden', !(isExpandMode() && cb.checked));
-                });
-
-                row.append(headerLine, optionsPanel);
+                row.append(left, right);
                 fragment.append(row);
             }
         }
@@ -294,6 +406,25 @@ export function initGroupModals() {
         mastersList.replaceChildren(fragment);
         applyMasterSearch();
     };
+
+    // 右ペイン「選択中のアイテム」のドラッグ＆ドロップ並び替え（イベント委譲で1度だけ登録）
+    if (selectedItemsList) {
+        initSortableRows(selectedItemsList, {
+            itemSelector: '.group-selected-item-row',
+            idDataKey: 'masterId',
+            onReorder: (orderedRows) => {
+                const reorderedMap = new Map();
+                for (const row of orderedRows) {
+                    const numId = Number(row.dataset.masterId);
+                    if (selectedItemsMap.has(numId)) {
+                        reorderedMap.set(numId, selectedItemsMap.get(numId));
+                    }
+                }
+                selectedItemsMap = reorderedMap;
+                updateSelectedOrderBadges();
+            },
+        });
+    }
 
     const openCreateGroupModal = () => {
         if (!form) {
@@ -316,6 +447,7 @@ export function initGroupModals() {
         }
         syncFormModeVisibility();
         renderMasterCandidates();
+        renderSelectedItems();
         openModal('modal-breakdown-group-form');
     };
 
@@ -352,6 +484,7 @@ export function initGroupModals() {
             }
             syncFormModeVisibility();
             renderMasterCandidates();
+            renderSelectedItems();
             openModal('modal-breakdown-group-form');
         });
     });
@@ -365,7 +498,7 @@ export function initGroupModals() {
     });
     masterSearch?.addEventListener('input', applyMasterSearch);
 
-    // submit時に disabled の display_mode と構造化 items[] hidden input を構築
+    // submit時に disabled の display_mode と構造化 items[] hidden input をドラッグ順のまま構築
     form?.addEventListener('submit', () => {
         if (displayModeSelect && displayModeSelect.disabled) {
             displayModeSelect.disabled = false;
