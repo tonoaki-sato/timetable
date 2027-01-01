@@ -46,7 +46,7 @@ interface RentalBreakdownGroupRepositoryInterface
     public function reorder(int $festivalEditionId, array $orderedGroupIds): int;
 
     /**
-     * @param  list<int>  $orderedMasterIds
+     * @param  list<array{booth_facility_master_id: int, is_visible: bool, custom_header_top: ?string, custom_header_bottom: ?string}>  $items
      */
-    public function syncMasters(RentalBreakdownGroup $group, array $orderedMasterIds): void;
+    public function syncMasters(RentalBreakdownGroup $group, array $items): void;
 }

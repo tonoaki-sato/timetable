@@ -82,66 +82,28 @@
         }
 
         /*
-         * A4横 印字幅 283mm（297mm - 左右余白7mm×2）基準の固定mm幅。
+         * A4横 印字幅 283mm（297mm - 左右余白7mm×2）基準の動的mm幅。
          * DomPDF 3.1 は rowspan+colspan を持つ固定テーブルレイアウトで th 幅を無視するため auto レイアウトを使用し、
          * 左右パディング 0.7mm×2 + 罫線 0.5pt(約0.18mm) ≈ 1.6mm を各列の指定幅から差し引いて実描画幅を一致させる。
          */
-        table.p1-cols-0 th.col-p1-name { width: 94.4mm; }
-        table.p1-cols-0 th.col-p1-spec { width: 60.4mm; }
-        table.p1-cols-0 th.col-p1-qty { width: 26.4mm; }
-        table.p1-cols-0 th.col-p1-unit { width: 20.4mm; }
-        table.p1-cols-0 th.col-p1-price { width: 33.4mm; }
-        table.p1-cols-0 th.col-p1-amt { width: 38.4mm; }
-
-        /* 1ページ目: 実描画幅 固定6列計 137mm + 内訳1列 36.5mm × 列数 */
-        table.p1-cols-1 th.col-p1-name,
-        table.p1-cols-2 th.col-p1-name,
-        table.p1-cols-3 th.col-p1-name,
-        table.p1-cols-4 th.col-p1-name { width: 46.4mm; }
-        table.p1-cols-1 th.col-p1-spec,
-        table.p1-cols-2 th.col-p1-spec,
-        table.p1-cols-3 th.col-p1-spec,
-        table.p1-cols-4 th.col-p1-spec { width: 25.4mm; }
-        table.p1-cols-1 th.col-p1-qty,
-        table.p1-cols-2 th.col-p1-qty,
-        table.p1-cols-3 th.col-p1-qty,
-        table.p1-cols-4 th.col-p1-qty { width: 11.4mm; }
-        table.p1-cols-1 th.col-p1-unit,
-        table.p1-cols-2 th.col-p1-unit,
-        table.p1-cols-3 th.col-p1-unit,
-        table.p1-cols-4 th.col-p1-unit { width: 8.4mm; }
-        table.p1-cols-1 th.col-p1-price,
-        table.p1-cols-2 th.col-p1-price,
-        table.p1-cols-3 th.col-p1-price,
-        table.p1-cols-4 th.col-p1-price { width: 15.4mm; }
-        table.p1-cols-1 th.col-p1-amt,
-        table.p1-cols-2 th.col-p1-amt,
-        table.p1-cols-3 th.col-p1-amt,
-        table.p1-cols-4 th.col-p1-amt { width: 20.4mm; }
-
-        /* 2ページ目以降: 実描画幅 固定3列計 64mm + 内訳1列 36.5mm × 列数 */
-        table.pn-cols-1 th.col-pn-name,
-        table.pn-cols-2 th.col-pn-name,
-        table.pn-cols-3 th.col-pn-name,
-        table.pn-cols-4 th.col-pn-name,
-        table.pn-cols-5 th.col-pn-name,
-        table.pn-cols-6 th.col-pn-name { width: 36.4mm; }
-        table.pn-cols-1 th.col-pn-unit,
-        table.pn-cols-2 th.col-pn-unit,
-        table.pn-cols-3 th.col-pn-unit,
-        table.pn-cols-4 th.col-pn-unit,
-        table.pn-cols-5 th.col-pn-unit,
-        table.pn-cols-6 th.col-pn-unit { width: 8.4mm; }
-        table.pn-cols-1 th.col-pn-price,
-        table.pn-cols-2 th.col-pn-price,
-        table.pn-cols-3 th.col-pn-price,
-        table.pn-cols-4 th.col-pn-price,
-        table.pn-cols-5 th.col-pn-price,
-        table.pn-cols-6 th.col-pn-price { width: 14.4mm; }
-
-        /* 全ページ共通の内訳列幅（実描画幅: 数量 12.5mm + 金額 24mm = 計 36.5mm） */
-        table.matrix-table th.col-dyn-qty { width: 10.9mm; }
-        table.matrix-table th.col-dyn-amt { width: 22.4mm; }
+        @foreach($pages as $page)
+            @if($page->isFirstPage)
+                .pdf-page-{{ $page->pageNumber }} table.matrix-table th.col-p1-name { width: {{ $page->fixedWidths['name'] ?? 46.4 }}mm; }
+                .pdf-page-{{ $page->pageNumber }} table.matrix-table th.col-p1-spec { width: {{ $page->fixedWidths['spec'] ?? 25.4 }}mm; }
+                .pdf-page-{{ $page->pageNumber }} table.matrix-table th.col-p1-qty { width: {{ $page->fixedWidths['qty'] ?? 11.4 }}mm; }
+                .pdf-page-{{ $page->pageNumber }} table.matrix-table th.col-p1-unit { width: {{ $page->fixedWidths['unit'] ?? 8.4 }}mm; }
+                .pdf-page-{{ $page->pageNumber }} table.matrix-table th.col-p1-price { width: {{ $page->fixedWidths['price'] ?? 15.4 }}mm; }
+                .pdf-page-{{ $page->pageNumber }} table.matrix-table th.col-p1-amt { width: {{ $page->fixedWidths['amt'] ?? 20.4 }}mm; }
+            @else
+                .pdf-page-{{ $page->pageNumber }} table.matrix-table th.col-pn-name { width: {{ $page->fixedWidths['name'] ?? 36.4 }}mm; }
+                .pdf-page-{{ $page->pageNumber }} table.matrix-table th.col-pn-unit { width: {{ $page->fixedWidths['unit'] ?? 8.4 }}mm; }
+                .pdf-page-{{ $page->pageNumber }} table.matrix-table th.col-pn-price { width: {{ $page->fixedWidths['price'] ?? 14.4 }}mm; }
+            @endif
+            @foreach($page->columnWidths as $colIdx => $colWidth)
+                .pdf-page-{{ $page->pageNumber }} table.matrix-table th.col-dyn-qty-{{ $colIdx }} { width: {{ $colWidth['qty_css_mm'] }}mm; }
+                .pdf-page-{{ $page->pageNumber }} table.matrix-table th.col-dyn-amt-{{ $colIdx }} { width: {{ $colWidth['amt_css_mm'] }}mm; }
+            @endforeach
+        @endforeach
 
         .th-base { background-color: #e2e8f0; text-align: center; color: #0f172a; }
         .th-group { background-color: #f1f5f9; text-align: center; color: #0f172a; }
@@ -176,11 +138,10 @@
 @foreach($pages as $page)
     @php
         $colCount = count($page->columns);
-        $tableClass = $page->isFirstPage ? 'p1-cols-' . $colCount : 'pn-cols-' . $colCount;
         $isLastPage = $loop->last;
         $taxLabelRate = number_format($totals->taxRate, $totals->taxRate == floor($totals->taxRate) ? 0 : 1);
     @endphp
-    <div class="{{ $densityClass }} {{ $isLastPage ? 'pdf-page-last' : 'pdf-page' }}">
+    <div class="{{ $densityClass }} pdf-page-{{ $page->pageNumber }} {{ $isLastPage ? 'pdf-page-last' : 'pdf-page' }}">
         <table class="header-table">
             <tr>
                 <td class="h-left">
@@ -194,7 +155,7 @@
             </tr>
         </table>
 
-        <table class="matrix-table {{ $tableClass }}">
+        <table class="matrix-table">
             <thead>
                 <tr>
                     @if($page->isFirstPage)
@@ -219,9 +180,9 @@
                     @endforeach
                 </tr>
                 <tr>
-                    @foreach($page->columns as $col)
-                        <th class="{{ $col->isGroupSummary() ? 'th-sub' : 'th-sub-leaf' }} col-dyn-qty">数量</th>
-                        <th class="{{ $col->isGroupSummary() ? 'th-sub' : 'th-sub-leaf' }} col-dyn-amt">金額</th>
+                    @foreach($page->columns as $colIdx => $col)
+                        <th class="{{ $col->isGroupSummary() ? 'th-sub' : 'th-sub-leaf' }} col-dyn-qty-{{ $colIdx }}">数量</th>
+                        <th class="{{ $col->isGroupSummary() ? 'th-sub' : 'th-sub-leaf' }} col-dyn-amt-{{ $colIdx }}">金額</th>
                     @endforeach
                 </tr>
             </thead>

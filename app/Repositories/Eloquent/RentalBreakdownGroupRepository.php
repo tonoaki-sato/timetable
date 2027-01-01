@@ -128,11 +128,24 @@ class RentalBreakdownGroupRepository implements RentalBreakdownGroupRepositoryIn
     }
 
     #[Override]
-    public function syncMasters(RentalBreakdownGroup $group, array $orderedMasterIds): void
+    public function syncMasters(RentalBreakdownGroup $group, array $items): void
     {
         $syncData = [];
-        foreach (array_values(array_unique($orderedMasterIds)) as $index => $masterId) {
-            $syncData[(int) $masterId] = ['display_order' => ($index + 1) * 10];
+        $order = 10;
+
+        foreach ($items as $item) {
+            $masterId = (int) $item['booth_facility_master_id'];
+            if (isset($syncData[$masterId])) {
+                continue;
+            }
+
+            $syncData[$masterId] = [
+                'display_order' => $order,
+                'is_visible' => (bool) $item['is_visible'],
+                'custom_header_top' => $item['custom_header_top'],
+                'custom_header_bottom' => $item['custom_header_bottom'],
+            ];
+            $order += 10;
         }
 
         $group->boothFacilityMasters()->sync($syncData);

@@ -88,7 +88,12 @@ class RentalBreakdownGroup extends Model
             'rental_breakdown_group_id',
             'booth_facility_master_id'
         )
-            ->withPivot('display_order')
+            ->withPivot([
+                'display_order',
+                'is_visible',
+                'custom_header_top',
+                'custom_header_bottom',
+            ])
             ->withTimestamps()
             ->orderBy('rental_breakdown_group_masters.display_order')
             ->orderBy('booth_facility_masters.id');

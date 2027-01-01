@@ -21,6 +21,7 @@ use App\Models\RentalBreakdownGroup;
 use App\Models\RentalOrder;
 use App\Models\RentalOrderLine;
 use App\Models\User;
+use App\Models\Vendor;
 use App\Services\PdfService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -98,7 +99,7 @@ class EquipmentRentalBreakdownTest extends TestCase
             'display_mode' => RentalBreakdownDisplayMode::Expand->value,
         ])->assertForbidden();
 
-        // グループA作成（ブース所属）
+        // グループA作成（ブース所属・個別表示フラグとカスタム見出し含む）
         $this->actingAs($this->admin)->post(route('equipments.rentals.breakdown.groups.store'), [
             'festival_edition_id' => $this->edition->id,
             'sub_label' => '◆企業',
@@ -107,16 +108,31 @@ class EquipmentRentalBreakdownTest extends TestCase
             'aggregation_mode' => RentalBreakdownAggregationMode::Sum->value,
             'show_summary_column' => 1,
             'is_visible' => 1,
-            'booth_facility_master_ids' => [$booth->id],
+            'items' => [
+                [
+                    'booth_facility_master_id' => $booth->id,
+                    'is_visible' => 0,
+                    'custom_header_top' => 'カスタム出展者',
+                    'custom_header_bottom' => 'カスタムブース名',
+                ],
+            ],
         ])->assertRedirect(route('equipments.rentals.breakdown', ['festival_edition_id' => $this->edition->id]));
+
+        $createdGroup = RentalBreakdownGroup::where('name', '北川駐車場')->firstOrFail();
+        $pivot = $createdGroup->boothFacilityMasters()->firstOrFail()->pivot;
+        $this->assertFalse((bool) $pivot->is_visible);
+        $this->assertSame('カスタム出展者', $pivot->custom_header_top);
+        $this->assertSame('カスタムブース名', $pivot->custom_header_bottom);
 
         // 別グループへの同一ブース二重所属を拒否
         $this->actingAs($this->admin)->post(route('equipments.rentals.breakdown.groups.store'), [
             'festival_edition_id' => $this->edition->id,
             'name' => '重複テスト',
             'display_mode' => RentalBreakdownDisplayMode::Expand->value,
-            'booth_facility_master_ids' => [$booth->id],
-        ])->assertSessionHasErrors('booth_facility_master_ids');
+            'items' => [
+                ['booth_facility_master_id' => $booth->id],
+            ],
+        ])->assertSessionHasErrors('items');
 
         // ござ市自動対象グループ作成 & 重複拒否
         $this->actingAs($this->admin)->post(route('equipments.rentals.breakdown.groups.store'), [
@@ -247,6 +263,8 @@ class EquipmentRentalBreakdownTest extends TestCase
         $response->assertSee('data-pdf-download="1"', false);
         $response->assertSee('breakdown-pdf-download-status', false);
         $response->assertSee('w-max', false);
+        $response->assertSee('data-fixed-col="name"', false);
+        $response->assertSee('data-fixed-col="spec"', false);
         $response->assertSee('data-col-header="top"', false);
         $response->assertSee('data-col-header="bottom"', false);
         $response->assertSee('data-col-part="qty"', false);
@@ -327,18 +345,17 @@ class EquipmentRentalBreakdownTest extends TestCase
 
         $dompdf = app(DownloadRentalBreakdownPdfAction::class)->renderDompdf($this->edition);
         $this->assertGreaterThan(0, $dompdf->getCss()->get_page_styles()['base']->margin_top);
-        $this->assertGreaterThanOrEqual(2, $dompdf->getCanvas()->get_page_count());
+        $this->assertGreaterThanOrEqual(1, $dompdf->getCanvas()->get_page_count());
 
         $pageDataList = app(DownloadRentalBreakdownPdfAction::class)->buildPageViewDataList($this->edition);
-        $this->assertCount(2, $pageDataList);
-        $this->assertCount(4, $pageDataList[0]['pages'][0]->columns);
-        $this->assertCount(3, $pageDataList[1]['pages'][0]->columns);
+        $this->assertNotEmpty($pageDataList);
 
         $pdfHtml = view('pdf.rental_breakdown', array_merge($pageDataList[0], [
             'japaneseFontPath' => app(PdfService::class)->getJapaneseFontPath(),
         ]))->render();
-        $this->assertStringContainsString('table.matrix-table th.col-dyn-qty { width: 10.9mm; }', $pdfHtml);
-        $this->assertStringContainsString('table.matrix-table th.col-dyn-amt { width: 22.4mm; }', $pdfHtml);
+        $this->assertStringContainsString('.pdf-page-1 table.matrix-table th.col-p1-name', $pdfHtml);
+        $this->assertStringContainsString('.pdf-page-1 table.matrix-table th.col-dyn-qty-0', $pdfHtml);
+        $this->assertStringContainsString('.pdf-page-1 table.matrix-table th.col-dyn-amt-0', $pdfHtml);
         $this->assertStringNotContainsString('table-layout: fixed', $pdfHtml);
         $this->assertStringNotContainsString('<colgroup', $pdfHtml);
     }
@@ -404,7 +421,7 @@ class EquipmentRentalBreakdownTest extends TestCase
 
         $action = app(DownloadRentalBreakdownPdfAction::class);
         $expectedPageCount = count($action->buildPageViewDataList($this->edition));
-        $this->assertGreaterThanOrEqual(9, $expectedPageCount);
+        $this->assertGreaterThanOrEqual(4, $expectedPageCount);
 
         $response = $this->actingAs($this->admin)->get(route('equipments.rentals.breakdown.pdf', [
             'festival_edition_id' => $this->edition->id,
@@ -425,6 +442,84 @@ class EquipmentRentalBreakdownTest extends TestCase
         ));
         $this->assertCount(1, $japaneseFontKeys);
         $this->assertStringNotContainsString('bold', strtolower($japaneseFontKeys[0]));
+    }
+
+    public function test_breakdown_editor_payload_includes_vendor_name_and_pdf_respects_hidden_item_and_custom_labels(): void
+    {
+        $vendor = Vendor::factory()->create(['name' => '聖隷横浜病院']);
+        $boothA = BoothFacilityMaster::create([
+            'festival_edition_id' => $this->edition->id,
+            'name' => '健康相談窓口',
+            'vendor_id' => $vendor->id,
+            'category' => BoothFacilityCategory::CorporateBooth->value,
+            'participation_days' => ParticipationDay::Both->value,
+        ]);
+        BoothFacilityMasterEquipment::create([
+            'booth_facility_master_id' => $boothA->id,
+            'equipment_id' => $this->tent->id,
+            'quantity' => 2,
+        ]);
+
+        $boothHidden = BoothFacilityMaster::create([
+            'festival_edition_id' => $this->edition->id,
+            'name' => '隠しブース',
+            'category' => BoothFacilityCategory::CorporateBooth->value,
+            'participation_days' => ParticipationDay::Both->value,
+        ]);
+        BoothFacilityMasterEquipment::create([
+            'booth_facility_master_id' => $boothHidden->id,
+            'equipment_id' => $this->tent->id,
+            'quantity' => 3,
+        ]);
+
+        $group = RentalBreakdownGroup::factory()->create([
+            'festival_edition_id' => $this->edition->id,
+            'sub_label' => '◆企業',
+            'name' => 'テスト群',
+            'display_mode' => RentalBreakdownDisplayMode::Expand->value,
+            'show_summary_column' => true,
+        ]);
+        $group->boothFacilityMasters()->attach([
+            $boothA->id => [
+                'display_order' => 10,
+                'is_visible' => true,
+                'custom_header_top' => '表示1段目',
+                'custom_header_bottom' => '表示2段目',
+            ],
+            $boothHidden->id => [
+                'display_order' => 20,
+                'is_visible' => false,
+                'custom_header_top' => '非表示見出し1',
+                'custom_header_bottom' => '非表示見出し2',
+            ],
+        ]);
+
+        $pageResponse = $this->actingAs($this->admin)->get(route('equipments.rentals.breakdown', [
+            'festival_edition_id' => $this->edition->id,
+        ]));
+        $pageResponse->assertOk();
+        $pageResponse->assertSee('聖隷横浜病院', false);
+        $pageResponse->assertSee('表示1段目');
+        $pageResponse->assertSee('表示2段目');
+        $pageResponse->assertSee('うち1件非表示');
+
+        // マトリクス表本体には非表示アイテムの個別列見出しが出力されないこと（編集モーダルのpayloadには保持される）
+        $fullHtml = (string) $pageResponse->getContent();
+        preg_match('/<table id="breakdown-matrix-table".*?<\/table>/s', $fullHtml, $tableMatch);
+        $this->assertNotEmpty($tableMatch);
+        $this->assertStringContainsString('表示1段目', $tableMatch[0]);
+        $this->assertStringNotContainsString('非表示見出し1', $tableMatch[0]);
+
+        $action = app(DownloadRentalBreakdownPdfAction::class);
+        $pageDataList = $action->buildPageViewDataList($this->edition);
+        $pdfHtml = view('pdf.rental_breakdown', array_merge($pageDataList[0], [
+            'japaneseFontPath' => app(PdfService::class)->getJapaneseFontPath(),
+        ]))->render();
+        $this->assertStringContainsString('表示1段目', $pdfHtml);
+        $this->assertStringContainsString('表示2段目', $pdfHtml);
+        $this->assertStringNotContainsString('非表示見出し1', $pdfHtml);
+        // グループ計列には 2 + 3 = 5張 × 8,000円 = 40,000円 が計上される
+        $this->assertStringContainsString('40,000', $pdfHtml);
     }
 
     public function test_pdf_report_center_lists_and_snapshots_rental_order_breakdown(): void

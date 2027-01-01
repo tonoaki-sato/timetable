@@ -99,6 +99,7 @@
             @csrf
             <input type="hidden" name="_method" id="group-form-method" value="POST">
             <input type="hidden" name="festival_edition_id" value="{{ $edition->id }}">
+            <div id="group-items-hidden-inputs" class="hidden"></div>
 
             <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
                 <h3 id="group-form-title" class="text-sm font-bold text-slate-900">グループを追加</h3>
@@ -172,11 +173,14 @@
                 <!-- 所属ブース・設備マスター選択パネル -->
                 <div id="group-masters-panel" class="space-y-2 border-t border-slate-200 pt-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <label class="font-bold text-slate-800">所属ブース・設備マスター（複数選択可）</label>
-                        <input type="text" id="group-master-search" placeholder="名称・エリア・区分で絞り込み..."
-                            class="px-2.5 py-1 border border-slate-300 rounded-lg text-[11px] w-56 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <div>
+                            <label class="font-bold text-slate-800">所属ブース・設備マスター（複数選択可）</label>
+                            <p class="text-[10px] text-slate-500 mt-0.5">チェックした項目は個別表示／表示名（1段目・2段目）を設定できます（非表示でも数量はグループ計・全体計に計上）。</p>
+                        </div>
+                        <input type="text" id="group-master-search" placeholder="名称・出展者・エリア・区分で絞り込み..."
+                            class="px-2.5 py-1 border border-slate-300 rounded-lg text-[11px] w-60 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                     </div>
-                    <div id="group-masters-list" class="max-h-60 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100 bg-white"></div>
+                    <div id="group-masters-list" class="max-h-72 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100 bg-white"></div>
                 </div>
             </div>
 

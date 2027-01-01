@@ -3,7 +3,7 @@ import { initSortableRows } from '../utils/sortable-rows.js';
 import { showToast } from '../utils/ui.js';
 
 /**
- * レンタル料内訳表 グループ設定モーダル制御（DOM API のみ使用）
+ * レンタル料内訳表 グループ設定モーダル制御（DOM API のみ使用・Strict CSP 準拠）
  */
 export function initGroupModals() {
     const configEl = document.getElementById('breakdown-group-editor-config');
@@ -48,6 +48,7 @@ export function initGroupModals() {
     });
 
     const form = document.getElementById('form-breakdown-group');
+    const hiddenInputsWrap = document.getElementById('group-items-hidden-inputs');
     const methodInput = document.getElementById('group-form-method');
     const titleEl = document.getElementById('group-form-title');
     const subLabelInput = document.getElementById('group-sub-label');
@@ -65,7 +66,19 @@ export function initGroupModals() {
     const masterSearch = document.getElementById('group-master-search');
 
     let editingGroupId = null;
-    let selectedMasterIds = new Set();
+    /** @type {Map<number, { is_visible: boolean, custom_header_top: string, custom_header_bottom: string }>} */
+    let selectedItemsMap = new Map();
+
+    const isExpandMode = () => !autoGozaCheckbox?.checked && displayModeSelect?.value !== 'aggregate';
+
+    const syncItemOptionPanels = () => {
+        const showOptions = isExpandMode();
+        mastersList?.querySelectorAll('[data-item-options-panel="1"]').forEach((panel) => {
+            const masterId = Number(panel.dataset.masterId);
+            const shouldShow = showOptions && selectedItemsMap.has(masterId);
+            panel.classList.toggle('hidden', !shouldShow);
+        });
+    };
 
     const syncFormModeVisibility = () => {
         const autoGoza = Boolean(autoGozaCheckbox?.checked);
@@ -81,6 +94,7 @@ export function initGroupModals() {
         aggregationWrap?.classList.toggle('hidden', !isAggregate);
         gozaAutoInfo?.classList.toggle('hidden', !autoGoza);
         mastersPanel?.classList.toggle('hidden', autoGoza);
+        syncItemOptionPanels();
     };
 
     const applyMasterSearch = () => {
@@ -88,10 +102,84 @@ export function initGroupModals() {
             return;
         }
         const keyword = masterSearch.value.trim().toLowerCase();
-        mastersList.querySelectorAll('label').forEach((row) => {
+        mastersList.querySelectorAll('[data-master-row="1"]').forEach((row) => {
             const haystack = row.dataset.searchText || '';
             row.classList.toggle('hidden', keyword !== '' && !haystack.includes(keyword));
         });
+    };
+
+    const buildItemOptionsPanel = (item, state) => {
+        const panel = document.createElement('div');
+        panel.dataset.itemOptionsPanel = '1';
+        panel.dataset.masterId = String(item.id);
+        panel.className = 'mt-2 ml-6 p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2';
+        if (!isExpandMode() || !selectedItemsMap.has(Number(item.id))) {
+            panel.classList.add('hidden');
+        }
+
+        const visLabel = document.createElement('label');
+        visLabel.className = 'inline-flex items-center space-x-2 cursor-pointer text-[11px]';
+
+        const visCheckbox = document.createElement('input');
+        visCheckbox.type = 'checkbox';
+        visCheckbox.className = 'rounded border-slate-300 text-indigo-600 focus:ring-indigo-500';
+        visCheckbox.checked = state.is_visible;
+        visCheckbox.addEventListener('change', () => {
+            const current = selectedItemsMap.get(Number(item.id));
+            if (current) {
+                current.is_visible = visCheckbox.checked;
+            }
+        });
+
+        const visText = document.createElement('span');
+        visText.className = 'font-semibold text-slate-700';
+        visText.textContent = '列を表示（OFFでも数量はグループ計・全体計に計上）';
+
+        visLabel.append(visCheckbox, visText);
+
+        const inputsGrid = document.createElement('div');
+        inputsGrid.className = 'grid grid-cols-1 sm:grid-cols-2 gap-2';
+
+        const topWrap = document.createElement('div');
+        const topLabel = document.createElement('div');
+        topLabel.className = 'text-[10px] font-bold text-slate-600 mb-0.5';
+        topLabel.textContent = '1段目表示名（任意）';
+        const topInput = document.createElement('input');
+        topInput.type = 'text';
+        topInput.maxLength = 100;
+        topInput.value = state.custom_header_top;
+        topInput.placeholder = `自動: ${item.label_top || item.name}`;
+        topInput.className = 'w-full px-2 py-1 border border-slate-300 rounded bg-white text-[11px] focus:outline-none focus:ring-1 focus:ring-indigo-500';
+        topInput.addEventListener('input', () => {
+            const current = selectedItemsMap.get(Number(item.id));
+            if (current) {
+                current.custom_header_top = topInput.value;
+            }
+        });
+        topWrap.append(topLabel, topInput);
+
+        const bottomWrap = document.createElement('div');
+        const bottomLabel = document.createElement('div');
+        bottomLabel.className = 'text-[10px] font-bold text-slate-600 mb-0.5';
+        bottomLabel.textContent = '2段目表示名（任意）';
+        const bottomInput = document.createElement('input');
+        bottomInput.type = 'text';
+        bottomInput.maxLength = 100;
+        bottomInput.value = state.custom_header_bottom;
+        bottomInput.placeholder = `自動: ${item.label_bottom || ''}`;
+        bottomInput.className = 'w-full px-2 py-1 border border-slate-300 rounded bg-white text-[11px] focus:outline-none focus:ring-1 focus:ring-indigo-500';
+        bottomInput.addEventListener('input', () => {
+            const current = selectedItemsMap.get(Number(item.id));
+            if (current) {
+                current.custom_header_bottom = bottomInput.value;
+            }
+        });
+        bottomWrap.append(bottomLabel, bottomInput);
+
+        inputsGrid.append(topWrap, bottomWrap);
+        panel.append(visLabel, inputsGrid);
+
+        return panel;
     };
 
     const renderMasterCandidates = () => {
@@ -108,32 +196,35 @@ export function initGroupModals() {
             fragment.append(empty);
         } else {
             for (const item of candidates) {
+                const numId = Number(item.id);
                 const isAssignedElsewhere = item.assigned_group_id !== null && Number(item.assigned_group_id) !== Number(editingGroupId);
-                const row = document.createElement('label');
-                row.className = 'flex items-center justify-between gap-2 px-3 py-2 text-xs hover:bg-slate-50 cursor-pointer';
-                row.dataset.searchText = `${item.name} ${item.area_name} ${item.category_label} ${item.label_top} ${item.label_bottom}`.toLowerCase();
+                const vendorName = String(item.vendor_name || '').trim();
+                const currentState = selectedItemsMap.get(numId) || {
+                    is_visible: true,
+                    custom_header_top: '',
+                    custom_header_bottom: '',
+                };
 
-                const left = document.createElement('div');
-                left.className = 'flex items-center gap-2 min-w-0';
+                const row = document.createElement('div');
+                row.dataset.masterRow = '1';
+                row.className = 'px-3 py-2 text-xs hover:bg-slate-50/70';
+                row.dataset.searchText = `${item.name} ${vendorName} ${item.area_name} ${item.category_label} ${item.label_top} ${item.label_bottom}`.toLowerCase();
+
+                const headerLine = document.createElement('div');
+                headerLine.className = 'flex items-center justify-between gap-2';
+
+                const leftLabel = document.createElement('label');
+                leftLabel.className = 'flex items-center gap-2 min-w-0 cursor-pointer flex-1';
 
                 const cb = document.createElement('input');
                 cb.type = 'checkbox';
-                cb.name = 'booth_facility_master_ids[]';
-                cb.value = String(item.id);
-                cb.className = 'rounded border-slate-300 text-indigo-600 focus:ring-indigo-500';
-                cb.checked = selectedMasterIds.has(Number(item.id));
+                cb.className = 'rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 shrink-0';
+                cb.checked = selectedItemsMap.has(numId);
                 if (isAssignedElsewhere && !cb.checked) {
                     cb.disabled = true;
                     row.classList.add('opacity-55');
+                    leftLabel.classList.remove('cursor-pointer');
                 }
-                cb.addEventListener('change', () => {
-                    const numId = Number(item.id);
-                    if (cb.checked) {
-                        selectedMasterIds.add(numId);
-                    } else {
-                        selectedMasterIds.delete(numId);
-                    }
-                });
 
                 const textWrap = document.createElement('div');
                 textWrap.className = 'min-w-0';
@@ -143,11 +234,21 @@ export function initGroupModals() {
                 title.textContent = `${item.category_icon} ${item.name}`;
 
                 const meta = document.createElement('div');
-                meta.className = 'text-[10px] text-slate-500 truncate';
-                meta.textContent = `${item.area_name} ／ ${item.category_label}`;
+                meta.className = 'text-[10px] text-slate-500 truncate flex flex-wrap items-center gap-x-1.5';
+
+                if (vendorName !== '') {
+                    const vendorBadge = document.createElement('span');
+                    vendorBadge.className = 'inline-flex items-center px-1.5 py-0 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold';
+                    vendorBadge.textContent = `出展者: ${vendorName}`;
+                    meta.append(vendorBadge);
+                }
+
+                const locationText = document.createElement('span');
+                locationText.textContent = `${item.area_name} ／ ${item.category_label}`;
+                meta.append(locationText);
 
                 textWrap.append(title, meta);
-                left.append(cb, textWrap);
+                leftLabel.append(cb, textWrap);
 
                 const right = document.createElement('div');
                 right.className = 'flex items-center gap-1.5 shrink-0';
@@ -166,7 +267,26 @@ export function initGroupModals() {
                     right.append(badge);
                 }
 
-                row.append(left, right);
+                headerLine.append(leftLabel, right);
+
+                const optionsPanel = buildItemOptionsPanel(item, currentState);
+
+                cb.addEventListener('change', () => {
+                    if (cb.checked) {
+                        if (!selectedItemsMap.has(numId)) {
+                            selectedItemsMap.set(numId, {
+                                is_visible: true,
+                                custom_header_top: '',
+                                custom_header_bottom: '',
+                            });
+                        }
+                    } else {
+                        selectedItemsMap.delete(numId);
+                    }
+                    optionsPanel.classList.toggle('hidden', !(isExpandMode() && cb.checked));
+                });
+
+                row.append(headerLine, optionsPanel);
                 fragment.append(row);
             }
         }
@@ -180,7 +300,7 @@ export function initGroupModals() {
             return;
         }
         editingGroupId = null;
-        selectedMasterIds = new Set();
+        selectedItemsMap = new Map();
         form.action = payload.endpoints.store_group;
         methodInput.value = 'POST';
         titleEl.textContent = 'グループを追加';
@@ -209,7 +329,14 @@ export function initGroupModals() {
                 return;
             }
             editingGroupId = Number(g.id);
-            selectedMasterIds = new Set((g.master_ids || []).map((id) => Number(id)));
+            selectedItemsMap = new Map();
+            for (const item of g.items || []) {
+                selectedItemsMap.set(Number(item.booth_facility_master_id), {
+                    is_visible: item.is_visible !== false,
+                    custom_header_top: String(item.custom_header_top || ''),
+                    custom_header_bottom: String(item.custom_header_bottom || ''),
+                });
+            }
             form.action = g.update_url;
             methodInput.value = 'PUT';
             titleEl.textContent = 'グループを編集';
@@ -238,10 +365,31 @@ export function initGroupModals() {
     });
     masterSearch?.addEventListener('input', applyMasterSearch);
 
-    // submit時に disabled の display_mode が送られない問題を回避
+    // submit時に disabled の display_mode と構造化 items[] hidden input を構築
     form?.addEventListener('submit', () => {
         if (displayModeSelect && displayModeSelect.disabled) {
             displayModeSelect.disabled = false;
+        }
+        if (hiddenInputsWrap) {
+            const fragment = document.createDocumentFragment();
+            if (!autoGozaCheckbox?.checked) {
+                let idx = 0;
+                for (const [masterId, state] of selectedItemsMap.entries()) {
+                    const addHidden = (name, value) => {
+                        const input = document.createElement('input');
+                        input.type = 'hidden';
+                        input.name = name;
+                        input.value = String(value);
+                        fragment.append(input);
+                    };
+                    addHidden(`items[${idx}][booth_facility_master_id]`, masterId);
+                    addHidden(`items[${idx}][is_visible]`, state.is_visible ? '1' : '0');
+                    addHidden(`items[${idx}][custom_header_top]`, state.custom_header_top);
+                    addHidden(`items[${idx}][custom_header_bottom]`, state.custom_header_bottom);
+                    idx++;
+                }
+            }
+            hiddenInputsWrap.replaceChildren(fragment);
         }
     });
 

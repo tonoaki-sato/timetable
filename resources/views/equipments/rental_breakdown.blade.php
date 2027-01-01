@@ -264,25 +264,25 @@
         <!-- 6. 内訳表マトリクステーブル -->
         <section class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
             <div class="overflow-x-auto">
-                <table id="breakdown-matrix-table" class="{{ $matrix->columns !== [] ? 'w-max' : 'min-w-full' }} border-collapse text-[11px]">
+                <table id="breakdown-matrix-table" class="w-max border-collapse text-[11px]">
                     <thead>
                         <tr class="bg-slate-100 text-slate-800 border-b border-slate-400">
-                            <th rowspan="3" class="sticky left-0 z-20 bg-slate-100 border-r border-slate-400 px-2.5 py-2 text-left font-bold whitespace-nowrap min-w-[180px]">
+                            <th rowspan="3" data-fixed-col="name" class="sticky left-0 z-20 bg-slate-100 border-r border-slate-400 px-2.5 py-2 text-left font-bold whitespace-nowrap">
                                 品名
                             </th>
-                            <th rowspan="3" class="border-r border-slate-300 px-2 py-2 text-left font-bold whitespace-nowrap min-w-[96px]">
+                            <th rowspan="3" data-fixed-col="spec" class="border-r border-slate-300 px-2 py-2 text-left font-bold whitespace-nowrap">
                                 規格・寸法
                             </th>
-                            <th rowspan="3" class="border-r border-slate-300 px-2 py-2 text-right font-bold whitespace-nowrap">
+                            <th rowspan="3" data-fixed-col="qty" class="border-r border-slate-300 px-2 py-2 text-right font-bold whitespace-nowrap">
                                 数量
                             </th>
-                            <th rowspan="3" class="border-r border-slate-300 px-1.5 py-2 text-center font-bold whitespace-nowrap">
+                            <th rowspan="3" data-fixed-col="unit" class="border-r border-slate-300 px-1.5 py-2 text-center font-bold whitespace-nowrap">
                                 単位
                             </th>
-                            <th rowspan="3" class="border-r border-slate-300 px-2 py-2 text-right font-bold whitespace-nowrap">
+                            <th rowspan="3" data-fixed-col="price" class="border-r border-slate-300 px-2 py-2 text-right font-bold whitespace-nowrap">
                                 単価
                             </th>
-                            <th rowspan="3" class="border-r-2 border-slate-500 px-2.5 py-2 text-right font-bold whitespace-nowrap">
+                            <th rowspan="3" data-fixed-col="amt" class="border-r-2 border-slate-500 px-2.5 py-2 text-right font-bold whitespace-nowrap">
                                 金額
                             </th>
                             @foreach($matrix->columns as $col)

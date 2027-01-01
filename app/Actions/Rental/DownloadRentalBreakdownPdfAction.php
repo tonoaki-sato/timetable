@@ -61,7 +61,6 @@ class DownloadRentalBreakdownPdfAction
     {
         $matrix = $this->breakdownService->buildMatrix($edition, $includeZeroColumns);
         $equipmentRows = $matrix->activeEquipmentRows();
-        $pages = $this->breakdownService->buildPdfPages($matrix);
 
         $totalRowCount = count($equipmentRows)
             + 1
@@ -77,6 +76,8 @@ class DownloadRentalBreakdownPdfAction
             $totalRowCount <= 42 => 'density-compact',
             default => 'density-tight',
         };
+
+        $pages = $this->breakdownService->buildPdfPages($matrix, $densityClass);
 
         return [
             'matrix' => $matrix,

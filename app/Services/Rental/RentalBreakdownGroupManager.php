@@ -50,6 +50,7 @@ class RentalBreakdownGroupManager
             $masterCandidates[] = [
                 'id' => (int) $master->id,
                 'name' => $master->presenter()->displayName(),
+                'vendor_name' => trim((string) ($master->vendor?->name ?? '')),
                 'label_top' => $resolvedLabels['top'],
                 'label_bottom' => $resolvedLabels['bottom'],
                 'area_name' => $master->area?->name ?? 'エリア未設定',
@@ -64,15 +65,28 @@ class RentalBreakdownGroupManager
         $groupPayloads = $groups->map(static function (RentalBreakdownGroup $group) use ($gozaCount): array {
             $displayMode = $group->display_mode_enum;
             $aggMode = $group->aggregation_mode_enum;
-            $masterIds = $group->boothFacilityMasters
-                ->pluck('id')
-                ->map(static fn (mixed $id): int => (int) $id)
+            $items = $group->boothFacilityMasters
+                ->map(static fn (BoothFacilityMaster $master): array => [
+                    'booth_facility_master_id' => (int) $master->id,
+                    'is_visible' => (bool) ($master->pivot?->is_visible ?? true),
+                    'custom_header_top' => (string) ($master->pivot?->custom_header_top ?? ''),
+                    'custom_header_bottom' => (string) ($master->pivot?->custom_header_bottom ?? ''),
+                ])
                 ->values()
                 ->all();
 
-            $sourceSummary = $group->auto_include_goza
-                ? "ござ市自動対象（{$gozaCount}件・{$aggMode->shortLabel()}）"
-                : count($masterIds).'件所属';
+            $hiddenCount = count(array_filter(
+                $items,
+                static fn (array $item): bool => ! $item['is_visible']
+            ));
+
+            if ($group->auto_include_goza) {
+                $sourceSummary = "ござ市自動対象（{$gozaCount}件・{$aggMode->shortLabel()}）";
+            } elseif ($hiddenCount > 0) {
+                $sourceSummary = count($items)."件所属（うち{$hiddenCount}件非表示）";
+            } else {
+                $sourceSummary = count($items).'件所属';
+            }
 
             return [
                 'id' => (int) $group->id,
@@ -87,7 +101,7 @@ class RentalBreakdownGroupManager
                 'auto_include_goza' => (bool) $group->auto_include_goza,
                 'display_order' => (int) $group->display_order,
                 'is_visible' => (bool) $group->is_visible,
-                'master_ids' => $masterIds,
+                'items' => $items,
                 'source_summary' => $sourceSummary,
                 'update_url' => route('equipments.rentals.breakdown.groups.update', $group),
                 'destroy_url' => route('equipments.rentals.breakdown.groups.destroy', $group),
@@ -122,9 +136,9 @@ class RentalBreakdownGroupManager
     public function createGroup(FestivalEdition $edition, array $validated): RentalBreakdownGroup
     {
         $autoGoza = (bool) ($validated['auto_include_goza'] ?? false);
-        $masterIds = $this->validateMasterAssignments($edition->id, $autoGoza, $validated, null);
+        $items = $this->validateMasterAssignments($edition->id, $autoGoza, $validated, null);
 
-        return DB::transaction(function () use ($edition, $validated, $autoGoza, $masterIds): RentalBreakdownGroup {
+        return DB::transaction(function () use ($edition, $validated, $autoGoza, $items): RentalBreakdownGroup {
             $maxOrder = $this->groupRepository->getMaxDisplayOrder($edition->id);
             $displayMode = $autoGoza
                 ? RentalBreakdownDisplayMode::Aggregate->value
@@ -143,7 +157,7 @@ class RentalBreakdownGroupManager
                 'is_visible' => (bool) ($validated['is_visible'] ?? true),
             ]);
 
-            $this->groupRepository->syncMasters($group, $masterIds);
+            $this->groupRepository->syncMasters($group, $items);
 
             return $group;
         });
@@ -156,9 +170,9 @@ class RentalBreakdownGroupManager
     {
         $editionId = (int) $group->festival_edition_id;
         $autoGoza = (bool) ($validated['auto_include_goza'] ?? false);
-        $masterIds = $this->validateMasterAssignments($editionId, $autoGoza, $validated, (int) $group->id);
+        $items = $this->validateMasterAssignments($editionId, $autoGoza, $validated, (int) $group->id);
 
-        return DB::transaction(function () use ($group, $validated, $autoGoza, $masterIds): RentalBreakdownGroup {
+        return DB::transaction(function () use ($group, $validated, $autoGoza, $items): RentalBreakdownGroup {
             $displayMode = $autoGoza
                 ? RentalBreakdownDisplayMode::Aggregate->value
                 : (string) $validated['display_mode'];
@@ -174,7 +188,7 @@ class RentalBreakdownGroupManager
                 'is_visible' => (bool) ($validated['is_visible'] ?? true),
             ]);
 
-            $this->groupRepository->syncMasters($group, $masterIds);
+            $this->groupRepository->syncMasters($group, $items);
 
             return $group->fresh() ?? $group;
         });
@@ -240,7 +254,7 @@ class RentalBreakdownGroupManager
 
     /**
      * @param  array<string, mixed>  $validated
-     * @return list<int>
+     * @return list<array{booth_facility_master_id: int, is_visible: bool, custom_header_top: ?string, custom_header_bottom: ?string}>
      */
     protected function validateMasterAssignments(
         int $editionId,
@@ -258,14 +272,38 @@ class RentalBreakdownGroupManager
             return [];
         }
 
-        $rawIds = array_values(array_unique(array_map(
-            static fn (mixed $id): int => (int) $id,
-            is_array($validated['booth_facility_master_ids'] ?? null) ? $validated['booth_facility_master_ids'] : []
-        )));
-
-        if ($rawIds === []) {
+        $rawItems = is_array($validated['items'] ?? null) ? $validated['items'] : [];
+        if ($rawItems === []) {
             return [];
         }
+
+        $normalized = [];
+        $seenIds = [];
+        foreach ($rawItems as $rawItem) {
+            if (! is_array($rawItem)) {
+                continue;
+            }
+            $masterId = (int) ($rawItem['booth_facility_master_id'] ?? 0);
+            if ($masterId <= 0 || isset($seenIds[$masterId])) {
+                continue;
+            }
+            $seenIds[$masterId] = true;
+
+            $normalized[] = [
+                'booth_facility_master_id' => $masterId,
+                'is_visible' => array_key_exists('is_visible', $rawItem)
+                    ? filter_var($rawItem['is_visible'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? true
+                    : true,
+                'custom_header_top' => $this->nullableTrim($rawItem['custom_header_top'] ?? null),
+                'custom_header_bottom' => $this->nullableTrim($rawItem['custom_header_bottom'] ?? null),
+            ];
+        }
+
+        if ($normalized === []) {
+            return [];
+        }
+
+        $rawIds = array_column($normalized, 'booth_facility_master_id');
 
         /** @var Collection<int, BoothFacilityMaster> $masters */
         $masters = BoothFacilityMaster::query()
@@ -301,11 +339,11 @@ class RentalBreakdownGroupManager
 
         if ($errors !== []) {
             throw ValidationException::withMessages([
-                'booth_facility_master_ids' => array_values(array_unique($errors)),
+                'items' => array_values(array_unique($errors)),
             ]);
         }
 
-        return $rawIds;
+        return $normalized;
     }
 
     protected function nullableTrim(mixed $value): ?string

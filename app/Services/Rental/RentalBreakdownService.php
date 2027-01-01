@@ -21,9 +21,9 @@ use Illuminate\Support\Collection;
 
 class RentalBreakdownService
 {
-    public const int FIRST_PAGE_MAX_COLUMNS = 4;
+    public const float PDF_PRINTABLE_WIDTH_MM = 283.0;
 
-    public const int CONTINUATION_PAGE_MAX_COLUMNS = 6;
+    public const float PDF_CELL_BOX_OVERHEAD_MM = 1.6;
 
     public function __construct(
         protected RentalOrderRepositoryInterface $rentalOrderRepository,
@@ -77,6 +77,7 @@ class RentalBreakdownService
         $detailColumnMeta = [];
         $detailQuantitiesByKey = [];
         $groupMetas = [];
+        $visibleKeysByGroup = [];
 
         foreach ($groups as $group) {
             if (! $group->is_visible) {
@@ -87,7 +88,8 @@ class RentalBreakdownService
             $targetMasters = $group->auto_include_goza ? $gozaMasters : $group->boothFacilityMasters;
             $displayMode = $group->display_mode_enum;
             $aggMode = $group->aggregation_mode_enum;
-            $detailKeys = [];
+            $calcDetailKeys = [];
+            $visibleDetailKeys = [];
 
             if ($displayMode === RentalBreakdownDisplayMode::Aggregate) {
                 $quantities = $aggMode === RentalBreakdownAggregationMode::PeakDay
@@ -114,16 +116,28 @@ class RentalBreakdownService
                     'source_summary' => $sourceSummary,
                 ];
                 $detailQuantitiesByKey[$colKey] = $quantities;
-                $detailKeys[] = $colKey;
+                $calcDetailKeys[] = $colKey;
+                $visibleDetailKeys[] = $colKey;
             } else {
                 foreach ($targetMasters as $master) {
                     $quantities = $this->extractRentalQuantitiesForMaster($master);
-                    if (! $includeZeroColumns && array_sum($quantities) <= 0) {
+                    $qtySum = array_sum($quantities);
+                    $isItemVisible = (bool) ($master->pivot?->is_visible ?? true);
+                    $colKey = 'master_'.$group->id.'_'.$master->id;
+
+                    // 非表示アイテムでも数量がある場合は集計（グループ計・全体内訳計・差分）に必ず含める
+                    if ($qtySum > 0 || ($isItemVisible && $includeZeroColumns)) {
+                        $detailQuantitiesByKey[$colKey] = $quantities;
+                        $calcDetailKeys[] = $colKey;
+                    }
+
+                    if (! $isItemVisible || (! $includeZeroColumns && $qtySum <= 0)) {
                         continue;
                     }
 
-                    $colKey = 'master_'.$group->id.'_'.$master->id;
                     $labels = RentalBreakdownGroupManager::resolveMasterHeaderLabels($master);
+                    $customTop = trim((string) ($master->pivot?->custom_header_top ?? ''));
+                    $customBottom = trim((string) ($master->pivot?->custom_header_bottom ?? ''));
 
                     $detailColumnMeta[$colKey] = [
                         'key' => $colKey,
@@ -131,21 +145,25 @@ class RentalBreakdownService
                         'group_key' => $groupKey,
                         'booth_master_id' => (int) $master->id,
                         'column_kind' => 'booth',
-                        'header_top' => $labels['top'],
-                        'header_bottom' => $labels['bottom'],
+                        'header_top' => $customTop !== '' ? $customTop : $labels['top'],
+                        'header_bottom' => $customBottom !== '' ? $customBottom : $labels['bottom'],
                         'source_summary' => $master->presenter()->displayName().'（'.($master->area?->name ?? 'エリア未設定').'）',
                     ];
-                    $detailQuantitiesByKey[$colKey] = $quantities;
-                    $detailKeys[] = $colKey;
+                    $visibleDetailKeys[] = $colKey;
                 }
             }
 
-            if ($detailKeys === []) {
+            if ($calcDetailKeys === []) {
                 continue;
             }
 
             $showSummary = $displayMode === RentalBreakdownDisplayMode::Expand && (bool) $group->show_summary_column;
-            $columnKeys = $showSummary ? array_merge([$groupKey], $detailKeys) : $detailKeys;
+            $columnKeys = $showSummary ? array_merge([$groupKey], $visibleDetailKeys) : $visibleDetailKeys;
+            if ($columnKeys === []) {
+                continue;
+            }
+
+            $visibleKeysByGroup[$groupKey] = $visibleDetailKeys;
 
             $groupMetas[] = [
                 'id' => (int) $group->id,
@@ -156,7 +174,7 @@ class RentalBreakdownService
                 'aggregation_mode' => $aggMode->value,
                 'show_summary_column' => $showSummary,
                 'column_keys' => $columnKeys,
-                'detail_column_keys' => $detailKeys,
+                'detail_column_keys' => $calcDetailKeys,
                 'equipment_subtotal' => 0,
                 'total_incl_tax' => 0,
             ];
@@ -227,8 +245,8 @@ class RentalBreakdownService
             $rowBreakdownQty = 0;
             $rowBreakdownAmount = 0;
 
-            foreach ($detailColumnMeta as $colKey => $meta) {
-                $qty = $eqId !== null ? (int) ($detailQuantitiesByKey[$colKey][$eqId] ?? 0) : 0;
+            foreach ($detailQuantitiesByKey as $colKey => $qtyMap) {
+                $qty = $eqId !== null ? (int) ($qtyMap[$eqId] ?? 0) : 0;
                 $amount = $qty * $unitPrice;
                 $cells[$colKey] = ['quantity' => $qty, 'amount' => $amount];
                 $columnSubtotals[$colKey] = ($columnSubtotals[$colKey] ?? 0) + $amount;
@@ -309,7 +327,10 @@ class RentalBreakdownService
                 );
             }
 
-            foreach ($gMeta['detail_column_keys'] as $dk) {
+            foreach ($visibleKeysByGroup[$gMeta['key']] ?? [] as $dk) {
+                if (! isset($detailColumnMeta[$dk])) {
+                    continue;
+                }
                 $meta = $detailColumnMeta[$dk];
                 $subtotal = (int) ($columnSubtotals[$dk] ?? 0);
                 $tax = self::calculateTax($subtotal, $taxRateTenths);
@@ -363,12 +384,14 @@ class RentalBreakdownService
     }
 
     /**
-     * A4横PDF用に全内訳列を先頭から空きなく連続詰めして複数ページへ分割する
+     * A4横PDF用に固定枠・内訳列それぞれの見出し・内容幅を動的算出し、283mmに収まる列数で連続詰めする
      *
      * @return list<RentalBreakdownPdfPageDTO>
      */
-    public function buildPdfPages(RentalBreakdownMatrixDTO $matrix): array
+    public function buildPdfPages(RentalBreakdownMatrixDTO $matrix, string $densityClass = 'density-compact'): array
     {
+        $fixed = $this->calculatePdfFixedColumnWidths($matrix, $densityClass);
+
         if ($matrix->columns === []) {
             return [
                 new RentalBreakdownPdfPageDTO(
@@ -377,6 +400,8 @@ class RentalBreakdownService
                     isFirstPage: true,
                     groupSummaryLabel: '全体合計',
                     columns: [],
+                    fixedWidths: $fixed['p1']['css'],
+                    columnWidths: [],
                 ),
             ];
         }
@@ -386,19 +411,37 @@ class RentalBreakdownService
             $groupLabelByKey[$group['key']] = trim($group['sub_label'].' '.$group['name']);
         }
 
-        $rawPages = [];
         $allColumns = array_values($matrix->columns);
+        $allWidths = array_map(
+            fn (RentalBreakdownColumnDTO $col): array => $this->calculatePdfDynamicColumnWidth($matrix, $col, $densityClass),
+            $allColumns
+        );
+
+        $p1Budget = max(40.0, self::PDF_PRINTABLE_WIDTH_MM - $fixed['p1']['outer_total']);
+        $pnBudget = max(40.0, self::PDF_PRINTABLE_WIDTH_MM - $fixed['pn']['outer_total']);
+
+        $rawPages = [];
         $offset = 0;
         $totalColumnCount = count($allColumns);
         $seenGroupKeys = [];
 
         while ($offset < $totalColumnCount) {
-            $pageIndex = count($rawPages);
-            $limit = $pageIndex === 0
-                ? self::FIRST_PAGE_MAX_COLUMNS
-                : self::CONTINUATION_PAGE_MAX_COLUMNS;
-            $chunk = array_slice($allColumns, $offset, $limit);
-            $offset += count($chunk);
+            $isFirstPage = $rawPages === [];
+            $budget = $isFirstPage ? $p1Budget : $pnBudget;
+            $chunk = [];
+            $chunkWidths = [];
+            $usedMm = 0.0;
+
+            while ($offset < $totalColumnCount) {
+                $nextOuter = $allWidths[$offset]['outer_mm'];
+                if ($chunk !== [] && ($usedMm + $nextOuter) > ($budget + 0.001)) {
+                    break;
+                }
+                $chunk[] = $allColumns[$offset];
+                $chunkWidths[] = $allWidths[$offset];
+                $usedMm += $nextOuter;
+                $offset++;
+            }
 
             $pageGroupKeys = [];
             $pageLabels = [];
@@ -421,7 +464,10 @@ class RentalBreakdownService
             }
 
             $rawPages[] = [
+                'is_first' => $isFirstPage,
                 'columns' => $chunk,
+                'column_widths' => $chunkWidths,
+                'fixed_widths' => $isFirstPage ? $fixed['p1']['css'] : $fixed['pn']['css'],
                 'label' => $pageLabels !== [] ? implode(' ／ ', $pageLabels) : '内訳',
             ];
         }
@@ -432,13 +478,208 @@ class RentalBreakdownService
             $pages[] = new RentalBreakdownPdfPageDTO(
                 pageNumber: $index + 1,
                 totalPages: $totalPages,
-                isFirstPage: $index === 0,
+                isFirstPage: $pageData['is_first'],
                 groupSummaryLabel: $pageData['label'],
                 columns: $pageData['columns'],
+                fixedWidths: $pageData['fixed_widths'],
+                columnWidths: $pageData['column_widths'],
             );
         }
 
         return $pages;
+    }
+
+    /**
+     * 固定枠（1p: 6列 / 2p以降: 3列）の必要幅を実データから動的算出する
+     *
+     * @return array{
+     *   p1: array{outer_total: float, css: array{name: float, spec: float, qty: float, unit: float, price: float, amt: float}},
+     *   pn: array{outer_total: float, css: array{name: float, unit: float, price: float}}
+     * }
+     */
+    protected function calculatePdfFixedColumnWidths(RentalBreakdownMatrixDTO $matrix, string $densityClass): array
+    {
+        $charMm = self::pdfCharWidthMm($densityClass);
+        $taxRate = $matrix->totals->taxRate;
+        $taxLabelRate = number_format($taxRate, $taxRate == floor($taxRate) ? 0 : 1);
+
+        $nameSamples = ['品　　名', '資機材費　計', '労務費等　計', 'レンタル費用計', '合計', "消費税{$taxLabelRate}%", '税込合計（請求額）'];
+        $specSamples = ['規格・寸法'];
+        $qtySamples = ['数量'];
+        $unitSamples = ['単位'];
+        $priceSamples = ['単価'];
+        $amtSamples = [
+            '金額',
+            number_format($matrix->totals->equipmentSubtotal),
+            number_format($matrix->totals->laborExpenseSubtotal),
+            number_format($matrix->totals->overheadBaseSubtotal),
+            number_format($matrix->totals->subtotalExclTax),
+            number_format($matrix->totals->taxAmount),
+            number_format($matrix->totals->totalInclTax),
+        ];
+
+        foreach ($matrix->activeEquipmentRows() as $row) {
+            $nameSamples[] = $row->name;
+            $specSamples[] = $row->specification;
+            $qtySamples[] = number_format($row->orderQuantity);
+            $unitSamples[] = $row->unit;
+            $priceSamples[] = number_format($row->unitPrice);
+            $amtSamples[] = number_format($row->orderAmount);
+        }
+
+        foreach ($matrix->laborExpenseLines as $exp) {
+            $nameSamples[] = (string) $exp->name;
+            $specSamples[] = (string) ($exp->notes ?? '');
+            $qtySamples[] = number_format($exp->quantity);
+            $unitSamples[] = (string) $exp->unit;
+            $priceSamples[] = number_format($exp->unit_price);
+            $amtSamples[] = number_format($matrix->totals->lineSubtotal($exp));
+        }
+
+        foreach ($matrix->overheadLines as $ov) {
+            $rate = $ov->presenter()->formattedRate();
+            $nameSamples[] = (string) $ov->name;
+            $specSamples[] = "上記計の{$rate}%";
+            $qtySamples[] = number_format($ov->quantity);
+            $unitSamples[] = '-';
+            $priceSamples[] = "{$rate}%";
+            $amtSamples[] = number_format($matrix->totals->lineSubtotal($ov));
+        }
+
+        foreach ($matrix->discountLines as $disc) {
+            $nameSamples[] = (string) $disc->name;
+            $specSamples[] = (string) ($disc->notes ?? '');
+            $qtySamples[] = number_format($disc->quantity);
+            $unitSamples[] = '-';
+            $priceSamples[] = number_format($disc->unit_price);
+            $amtSamples[] = number_format($matrix->totals->lineSubtotal($disc));
+        }
+
+        $computeOuter = static function (array $samples, float $minMm, float $maxMm) use ($charMm): float {
+            $maxUnits = 0.0;
+            foreach ($samples as $sample) {
+                $units = self::estimateVisualUnits((string) $sample);
+                if ($units > $maxUnits) {
+                    $maxUnits = $units;
+                }
+            }
+            $rawMm = ceil(($maxUnits * $charMm + 2.4) * 2) / 2;
+
+            return min($maxMm, max($minMm, $rawMm));
+        };
+
+        $nameOuter = $computeOuter($nameSamples, 22.0, 52.0);
+        $specOuter = $computeOuter($specSamples, 14.0, 34.0);
+        $qtyOuter = $computeOuter($qtySamples, 8.5, 15.0);
+        $unitOuter = $computeOuter($unitSamples, 7.5, 12.0);
+        $priceOuter = $computeOuter($priceSamples, 11.5, 20.0);
+        $amtOuter = $computeOuter($amtSamples, 14.0, 24.0);
+
+        $toCss = static fn (float $outer): float => round(max(4.0, $outer - self::PDF_CELL_BOX_OVERHEAD_MM), 1);
+
+        return [
+            'p1' => [
+                'outer_total' => round($nameOuter + $specOuter + $qtyOuter + $unitOuter + $priceOuter + $amtOuter, 1),
+                'css' => [
+                    'name' => $toCss($nameOuter),
+                    'spec' => $toCss($specOuter),
+                    'qty' => $toCss($qtyOuter),
+                    'unit' => $toCss($unitOuter),
+                    'price' => $toCss($priceOuter),
+                    'amt' => $toCss($amtOuter),
+                ],
+            ],
+            'pn' => [
+                'outer_total' => round($nameOuter + $unitOuter + $priceOuter, 1),
+                'css' => [
+                    'name' => $toCss($nameOuter),
+                    'unit' => $toCss($unitOuter),
+                    'price' => $toCss($priceOuter),
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * 内訳1列（数量・金額ペア）の必要幅を見出し・最大数値から動的算出する
+     *
+     * @return array{outer_mm: float, qty_css_mm: float, amt_css_mm: float}
+     */
+    protected function calculatePdfDynamicColumnWidth(
+        RentalBreakdownMatrixDTO $matrix,
+        RentalBreakdownColumnDTO $col,
+        string $densityClass,
+    ): array {
+        $charMm = self::pdfCharWidthMm($densityClass);
+
+        $maxHeaderUnits = max(
+            self::estimateVisualUnits($col->headerTop),
+            self::estimateVisualUnits($col->headerBottom),
+        );
+        $headerOuterMm = ceil(($maxHeaderUnits * $charMm + 2.8) * 2) / 2;
+
+        $maxQtyUnits = self::estimateVisualUnits('数量');
+        $maxAmtUnits = max(
+            self::estimateVisualUnits('金額'),
+            self::estimateVisualUnits(number_format($col->equipmentSubtotal)),
+            self::estimateVisualUnits(number_format($col->rentalTotal)),
+            self::estimateVisualUnits(number_format($col->subtotalExclTax)),
+            self::estimateVisualUnits(number_format($col->taxAmount)),
+            self::estimateVisualUnits(number_format($col->totalInclTax)),
+        );
+
+        foreach ($matrix->activeEquipmentRows() as $row) {
+            $cell = $row->cellFor($col->key);
+            if ($cell['quantity'] > 0) {
+                $maxQtyUnits = max($maxQtyUnits, self::estimateVisualUnits(number_format($cell['quantity'])));
+            }
+            $maxAmtUnits = max($maxAmtUnits, self::estimateVisualUnits(number_format($cell['amount'])));
+        }
+
+        $minQtyOuter = max(10.0, ceil(($maxQtyUnits * $charMm + 2.4) * 2) / 2);
+        $minAmtOuter = max(16.0, ceil(($maxAmtUnits * $charMm + 2.4) * 2) / 2);
+
+        $outerMm = min(68.0, max($headerOuterMm, $minQtyOuter + $minAmtOuter));
+        $outerMm = ceil($outerMm * 2) / 2;
+
+        $qtyOuter = max($minQtyOuter, min(14.0, round($outerMm * 0.34, 1)));
+        if (($outerMm - $qtyOuter) < $minAmtOuter) {
+            $qtyOuter = max(10.0, round($outerMm - $minAmtOuter, 1));
+        }
+        $amtOuter = round($outerMm - $qtyOuter, 1);
+
+        return [
+            'outer_mm' => round($outerMm, 1),
+            'qty_css_mm' => round(max(4.0, $qtyOuter - self::PDF_CELL_BOX_OVERHEAD_MM), 1),
+            'amt_css_mm' => round(max(6.0, $amtOuter - self::PDF_CELL_BOX_OVERHEAD_MM), 1),
+        ];
+    }
+
+    protected static function pdfCharWidthMm(string $densityClass): float
+    {
+        return match ($densityClass) {
+            'density-normal' => 2.20,
+            'density-tight' => 1.80,
+            default => 2.02,
+        };
+    }
+
+    /**
+     * 文字列の視覚幅（全角=1.0、半角=0.58）を見積もる
+     */
+    protected static function estimateVisualUnits(string $text): float
+    {
+        if ($text === '') {
+            return 0.0;
+        }
+
+        $units = 0.0;
+        $chars = preg_split('//u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        foreach ($chars as $char) {
+            $units += mb_strwidth($char, 'UTF-8') >= 2 ? 1.0 : 0.58;
+        }
+
+        return $units;
     }
 
     /**
