@@ -242,6 +242,9 @@ class EquipmentRentalBreakdownTest extends TestCase
         $response->assertSee('equipment-rental-breakdown', false);
         $response->assertSee('modal-breakdown-group-manager', false);
         $response->assertSee('modal-breakdown-group-form', false);
+        $response->assertSee('btn-download-breakdown-pdf', false);
+        $response->assertSee('data-pdf-download="1"', false);
+        $response->assertSee('breakdown-pdf-download-status', false);
         $response->assertSee('draggable="true"', false);
         $response->assertSee('drag-handle', false);
         $response->assertSee('左端のハンドル（⋮⋮）をドラッグして並び替え');
@@ -319,6 +322,90 @@ class EquipmentRentalBreakdownTest extends TestCase
         $dompdf = app(DownloadRentalBreakdownPdfAction::class)->renderDompdf($this->edition);
         $this->assertGreaterThan(0, $dompdf->getCss()->get_page_styles()['base']->margin_top);
         $this->assertGreaterThanOrEqual(2, $dompdf->getCanvas()->get_page_count());
+    }
+
+    public function test_breakdown_pdf_multi_page_uses_single_japanese_font_without_blank_pages(): void
+    {
+        $order = RentalOrder::create([
+            'festival_edition_id' => $this->edition->id,
+            'vendor_name' => '株式会社テストリース',
+            'tax_rate' => 10.0,
+        ]);
+
+        $equipments = [];
+        for ($r = 1; $r <= 28; $r++) {
+            $eq = Equipment::factory()->create([
+                'name' => "レンタル資機材品目{$r}",
+                'specification' => '1800×900',
+                'type' => EquipmentType::Rental->value,
+                'unit' => '台',
+            ]);
+            EquipmentRentalPrice::create([
+                'equipment_id' => $eq->id,
+                'unit_price' => 2500,
+                'revised_at' => '2026-10-01',
+            ]);
+            RentalOrderLine::create([
+                'rental_order_id' => $order->id,
+                'line_type' => RentalLineType::Equipment->value,
+                'equipment_id' => $eq->id,
+                'name' => $eq->name,
+                'unit' => '台',
+                'quantity' => 10,
+                'unit_price' => 2500,
+                'display_order' => $r * 10,
+            ]);
+            $equipments[] = $eq;
+        }
+
+        $group = RentalBreakdownGroup::factory()->create([
+            'festival_edition_id' => $this->edition->id,
+            'sub_label' => '◆特設',
+            'name' => '大規模多列テスト',
+            'display_mode' => RentalBreakdownDisplayMode::Expand->value,
+            'show_summary_column' => true,
+        ]);
+
+        $attach = [];
+        for ($i = 1; $i <= 52; $i++) {
+            $booth = BoothFacilityMaster::create([
+                'festival_edition_id' => $this->edition->id,
+                'name' => "ブース設備{$i}",
+                'category' => BoothFacilityCategory::SpecialEvent->value,
+                'participation_days' => ParticipationDay::Both->value,
+            ]);
+            BoothFacilityMasterEquipment::create([
+                'booth_facility_master_id' => $booth->id,
+                'equipment_id' => $equipments[$i % count($equipments)]->id,
+                'quantity' => 1,
+            ]);
+            $attach[$booth->id] = ['display_order' => $i * 10];
+        }
+        $group->boothFacilityMasters()->attach($attach);
+
+        $action = app(DownloadRentalBreakdownPdfAction::class);
+        $expectedPageCount = count($action->buildPageViewDataList($this->edition));
+        $this->assertGreaterThanOrEqual(9, $expectedPageCount);
+
+        $response = $this->actingAs($this->admin)->get(route('equipments.rentals.breakdown.pdf', [
+            'festival_edition_id' => $this->edition->id,
+        ]));
+
+        $response->assertOk();
+        $this->assertSame('application/pdf', $response->headers->get('Content-Type'));
+        $this->assertStringStartsWith('%PDF-', (string) $response->getContent());
+
+        $dompdf = $action->renderDompdf($this->edition);
+        $this->assertGreaterThan(0, $dompdf->getCss()->get_page_styles()['base']->margin_top);
+        $this->assertSame($expectedPageCount, $dompdf->getCanvas()->get_page_count());
+
+        $fontKeys = array_keys($dompdf->getCanvas()->get_cpdf()->fonts);
+        $japaneseFontKeys = array_values(array_filter(
+            $fontKeys,
+            static fn (string $key): bool => str_contains(strtolower($key), 'japanesefont')
+        ));
+        $this->assertCount(1, $japaneseFontKeys);
+        $this->assertStringNotContainsString('bold', strtolower($japaneseFontKeys[0]));
     }
 
     public function test_pdf_report_center_lists_and_snapshots_rental_order_breakdown(): void

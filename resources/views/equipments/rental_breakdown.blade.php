@@ -26,11 +26,11 @@
                     <span>💴</span>
                     <span>数量・料金管理</span>
                 </x-ui.button>
-                <x-ui.button variant="header-action" :href="route('equipments.rentals.pdf', ['festival_edition_id' => $edition->id])" target="_blank">
+                <x-ui.button variant="header-action" id="btn-download-rental-order-pdf" :href="route('equipments.rentals.pdf', ['festival_edition_id' => $edition->id])" data-pdf-download="1" data-download-label="内訳書PDF" data-loading-label="ダウンロード中..." data-default-filename="rental_order_{{ $edition->year }}.pdf">
                     <span>📄</span>
                     <span>内訳書PDF</span>
                 </x-ui.button>
-                <x-ui.button variant="header-action" id="btn-download-breakdown-pdf" :href="route('equipments.rentals.breakdown.pdf', ['festival_edition_id' => $edition->id, 'include_zero_columns' => $matrix->includeZeroColumns ? 1 : 0])" target="_blank">
+                <x-ui.button variant="header-action" id="btn-download-breakdown-pdf" :href="route('equipments.rentals.breakdown.pdf', ['festival_edition_id' => $edition->id, 'include_zero_columns' => $matrix->includeZeroColumns ? 1 : 0])" data-pdf-download="1" data-download-label="内訳表PDF" data-loading-label="ダウンロード中..." data-default-filename="rental_breakdown_{{ $edition->year }}.pdf">
                     <span>📑</span>
                     <span>内訳表PDF</span>
                 </x-ui.button>
@@ -587,6 +587,22 @@
     @endif
 
 </div>
+
+@if($edition)
+    <div id="breakdown-pdf-download-status"
+        class="hidden fixed bottom-5 right-5 z-[70] max-w-sm w-full bg-indigo-900 border border-indigo-700 text-white px-4 py-3 rounded-xl shadow-xl flex items-center space-x-3"
+        role="status"
+        aria-live="polite">
+        <svg class="animate-spin h-4 w-4 text-indigo-200 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+        </svg>
+        <div class="min-w-0">
+            <div id="breakdown-pdf-download-status-title" class="text-xs font-bold leading-snug">PDFを作成・ダウンロード中です...</div>
+            <div class="text-[11px] text-indigo-200 mt-0.5">ページ数が多い場合は数秒かかります。そのままお待ちください。</div>
+        </div>
+    </div>
+@endif
 
 @if($edition && $editorPayload !== null)
     @can('update', \App\Models\RentalOrder::class)

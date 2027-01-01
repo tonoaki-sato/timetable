@@ -19,9 +19,9 @@ class DownloadRentalBreakdownPdfAction
     {
         $filename = 'rental_breakdown_'.$edition->year.'_'.now()->format('Ymd_His').'.pdf';
 
-        return $this->pdfService->download(
+        return $this->pdfService->downloadPages(
             'pdf.rental_breakdown',
-            $this->buildViewData($edition, $includeZeroColumns),
+            $this->buildPageViewDataList($edition, $includeZeroColumns),
             $filename,
             'landscape'
         );
@@ -29,11 +29,29 @@ class DownloadRentalBreakdownPdfAction
 
     public function renderDompdf(FestivalEdition $edition, bool $includeZeroColumns = true): Dompdf
     {
-        return $this->pdfService->renderDompdf(
+        return $this->pdfService->renderPagesDompdf(
             'pdf.rental_breakdown',
-            $this->buildViewData($edition, $includeZeroColumns),
+            $this->buildPageViewDataList($edition, $includeZeroColumns),
             'landscape'
         );
+    }
+
+    /**
+     * 1ページずつ逐次レンダリングするためのビューデータ配列を構築
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function buildPageViewDataList(FestivalEdition $edition, bool $includeZeroColumns = true): array
+    {
+        $viewData = $this->buildViewData($edition, $includeZeroColumns);
+        $pages = $viewData['pages'];
+
+        $pageDataList = [];
+        foreach ($pages as $page) {
+            $pageDataList[] = array_merge($viewData, ['pages' => [$page]]);
+        }
+
+        return $pageDataList;
     }
 
     /**

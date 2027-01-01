@@ -10,18 +10,13 @@
             font-weight: normal;
             font-style: normal;
         }
-        @font-face {
-            font-family: 'JapaneseFont';
-            src: url('{{ $japaneseFontPath }}') format('truetype');
-            font-weight: bold;
-            font-style: normal;
-        }
         @page {
             size: A4 landscape;
             margin: 8mm 7mm 8mm 7mm;
         }
         body, table, thead, tbody, tr, th, td, h1, h2, h3, div, span, strong, b, p {
             font-family: 'JapaneseFont', sans-serif !important;
+            font-weight: normal;
             box-sizing: border-box;
             margin: 0;
             padding: 0;
@@ -51,7 +46,6 @@
         .header-table td.h-right { width: 35%; text-align: right; font-size: 6.2pt; color: #334155; }
         .doc-title {
             font-size: 9.5pt;
-            font-weight: bold;
             color: #0f172a;
         }
         .doc-subtitle {
@@ -162,27 +156,26 @@
         table.pn-cols-6 th.col-dyn-qty { width: 4.5%; }
         table.pn-cols-6 th.col-dyn-amt { width: 8.5%; }
 
-        .th-base { background-color: #e2e8f0; text-align: center; font-weight: bold; color: #0f172a; }
-        .th-group { background-color: #f1f5f9; text-align: center; font-weight: bold; color: #0f172a; }
-        .th-leaf { background-color: #fffde7; text-align: center; font-weight: bold; color: #0f172a; }
+        .th-base { background-color: #e2e8f0; text-align: center; color: #0f172a; }
+        .th-group { background-color: #f1f5f9; text-align: center; color: #0f172a; }
+        .th-leaf { background-color: #fffde7; text-align: center; color: #0f172a; }
         .th-sub { text-align: center; font-weight: normal; background-color: #f8fafc; }
         .th-sub-leaf { text-align: center; font-weight: normal; background-color: #fffde7; }
         .td-leaf { background-color: #fffde7; }
-        .td-group { background-color: #ffffff; font-weight: bold; }
-        .row-subtotal td { background-color: #dff6ff; font-weight: bold; }
-        .row-rental-total td { background-color: #ffdfba; font-weight: bold; }
+        .td-group { background-color: #ffffff; }
+        .row-subtotal td { background-color: #dff6ff; }
+        .row-rental-total td { background-color: #ffdfba; }
         .row-overhead td { background-color: #fff8e1; }
-        .row-total-excl td { background-color: #ffdfba; font-weight: bold; }
+        .row-total-excl td { background-color: #ffdfba; }
         .row-grand-total td {
             background-color: #ffd6dc;
-            font-weight: bold;
             border-top: 1.3pt solid #0f172a;
             border-bottom: 1.3pt solid #0f172a;
         }
         .text-right { text-align: right; }
         .text-center { text-align: center; }
         .text-left { text-align: left; }
-        .text-danger { color: #be123c; font-weight: bold; }
+        .text-danger { color: #be123c; }
         .border-r-bold { border-right: 1.2pt solid #0f172a !important; }
         .footer-note {
             margin-top: 2.5pt;
@@ -197,7 +190,7 @@
     @php
         $colCount = count($page->columns);
         $tableClass = $page->isFirstPage ? 'p1-cols-' . $colCount : 'pn-cols-' . $colCount;
-        $isLastPage = $page->pageNumber === $page->totalPages;
+        $isLastPage = $loop->last;
         $taxLabelRate = number_format($totals->taxRate, $totals->taxRate == floor($totals->taxRate) ? 0 : 1);
     @endphp
     <div class="{{ $densityClass }} {{ $isLastPage ? 'pdf-page-last' : 'pdf-page' }}">
