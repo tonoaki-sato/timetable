@@ -363,7 +363,7 @@ class RentalBreakdownService
     }
 
     /**
-     * A4横PDF用にグループ単位を極力維持しながら複数ページへ分割する
+     * A4横PDF用に全内訳列を先頭から空きなく連続詰めして複数ページへ分割する
      *
      * @return list<RentalBreakdownPdfPageDTO>
      */
@@ -381,75 +381,50 @@ class RentalBreakdownService
             ];
         }
 
-        $columnsByKey = [];
-        foreach ($matrix->columns as $col) {
-            $columnsByKey[$col->key] = $col;
+        $groupLabelByKey = [];
+        foreach ($matrix->groups as $group) {
+            $groupLabelByKey[$group['key']] = trim($group['sub_label'].' '.$group['name']);
         }
 
         $rawPages = [];
-        $currentCols = [];
-        $currentLabels = [];
+        $allColumns = array_values($matrix->columns);
+        $offset = 0;
+        $totalColumnCount = count($allColumns);
+        $seenGroupKeys = [];
 
-        $maxForPage = static fn (int $pageIdx): int => $pageIdx === 0
-            ? self::FIRST_PAGE_MAX_COLUMNS
-            : self::CONTINUATION_PAGE_MAX_COLUMNS;
+        while ($offset < $totalColumnCount) {
+            $pageIndex = count($rawPages);
+            $limit = $pageIndex === 0
+                ? self::FIRST_PAGE_MAX_COLUMNS
+                : self::CONTINUATION_PAGE_MAX_COLUMNS;
+            $chunk = array_slice($allColumns, $offset, $limit);
+            $offset += count($chunk);
 
-        $flushPage = static function () use (&$rawPages, &$currentCols, &$currentLabels): void {
-            if ($currentCols === []) {
-                return;
+            $pageGroupKeys = [];
+            $pageLabels = [];
+            foreach ($chunk as $col) {
+                if (isset($pageGroupKeys[$col->groupKey])) {
+                    continue;
+                }
+                $pageGroupKeys[$col->groupKey] = true;
+                $baseLabel = $groupLabelByKey[$col->groupKey] ?? '';
+                if ($baseLabel === '') {
+                    continue;
+                }
+                $pageLabels[] = isset($seenGroupKeys[$col->groupKey])
+                    ? $baseLabel.'（続き）'
+                    : $baseLabel;
             }
+
+            foreach (array_keys($pageGroupKeys) as $gKey) {
+                $seenGroupKeys[$gKey] = true;
+            }
+
             $rawPages[] = [
-                'columns' => $currentCols,
-                'label' => implode(' ／ ', array_values(array_unique($currentLabels))),
+                'columns' => $chunk,
+                'label' => $pageLabels !== [] ? implode(' ／ ', $pageLabels) : '内訳',
             ];
-            $currentCols = [];
-            $currentLabels = [];
-        };
-
-        foreach ($matrix->groups as $group) {
-            $groupCols = [];
-            foreach ($group['column_keys'] as $ck) {
-                if (isset($columnsByKey[$ck])) {
-                    $groupCols[] = $columnsByKey[$ck];
-                }
-            }
-            if ($groupCols === []) {
-                continue;
-            }
-
-            $groupLabel = trim($group['sub_label'].' '.$group['name']);
-            $currentLimit = $maxForPage(count($rawPages));
-
-            if ($currentCols !== [] && (count($currentCols) + count($groupCols)) > $currentLimit) {
-                $flushPage();
-                $currentLimit = $maxForPage(count($rawPages));
-            }
-
-            if (count($groupCols) <= $currentLimit) {
-                foreach ($groupCols as $gc) {
-                    $currentCols[] = $gc;
-                }
-                $currentLabels[] = $groupLabel;
-
-                continue;
-            }
-
-            $offset = 0;
-            $chunkIndex = 0;
-            while ($offset < count($groupCols)) {
-                $limit = $maxForPage(count($rawPages));
-                $chunk = array_slice($groupCols, $offset, $limit);
-                foreach ($chunk as $gc) {
-                    $currentCols[] = $gc;
-                }
-                $currentLabels[] = $chunkIndex === 0 ? $groupLabel : $groupLabel.'（続き）';
-                $offset += count($chunk);
-                $chunkIndex++;
-                $flushPage();
-            }
         }
-
-        $flushPage();
 
         $totalPages = count($rawPages);
         $pages = [];

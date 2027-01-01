@@ -264,7 +264,7 @@
         <!-- 6. 内訳表マトリクステーブル -->
         <section class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
             <div class="overflow-x-auto">
-                <table id="breakdown-matrix-table" class="min-w-full border-collapse text-[11px]">
+                <table id="breakdown-matrix-table" class="{{ $matrix->columns !== [] ? 'w-max' : 'min-w-full' }} border-collapse text-[11px]">
                     <thead>
                         <tr class="bg-slate-100 text-slate-800 border-b border-slate-400">
                             <th rowspan="3" class="sticky left-0 z-20 bg-slate-100 border-r border-slate-400 px-2.5 py-2 text-left font-bold whitespace-nowrap min-w-[180px]">
@@ -289,6 +289,8 @@
                                 <th colspan="2"
                                     class="border-r border-b border-slate-400 px-1.5 py-1 text-center font-bold whitespace-nowrap {{ $col->isGroupSummary() ? 'bg-slate-200/80 text-slate-900' : 'bg-amber-50/70 text-slate-800' }}"
                                     data-col-cell="1"
+                                    data-col-header="top"
+                                    data-col-key="{{ $col->key }}"
                                     data-group-key="{{ $col->groupKey }}"
                                     data-col-kind="{{ $col->columnKind }}"
                                     title="{{ $col->sourceSummary }}">
@@ -301,6 +303,8 @@
                                 <th colspan="2"
                                     class="border-r border-b border-slate-300 px-1.5 py-1 text-center font-bold whitespace-nowrap {{ $col->isGroupSummary() ? 'bg-slate-100 text-slate-900' : 'bg-amber-50/40 text-slate-700' }}"
                                     data-col-cell="1"
+                                    data-col-header="bottom"
+                                    data-col-key="{{ $col->key }}"
                                     data-group-key="{{ $col->groupKey }}"
                                     data-col-kind="{{ $col->columnKind }}">
                                     {{ $col->headerBottom }}
@@ -311,12 +315,16 @@
                             @foreach($matrix->columns as $col)
                                 <th class="border-r border-slate-300 px-1.5 py-1 text-right font-semibold whitespace-nowrap {{ $col->isGroupSummary() ? 'bg-slate-100' : 'bg-amber-50/40' }}"
                                     data-col-cell="1"
+                                    data-col-part="qty"
+                                    data-col-key="{{ $col->key }}"
                                     data-group-key="{{ $col->groupKey }}"
                                     data-col-kind="{{ $col->columnKind }}">
                                     数量
                                 </th>
                                 <th class="border-r border-slate-400 px-1.5 py-1 text-right font-semibold whitespace-nowrap {{ $col->isGroupSummary() ? 'bg-slate-100' : 'bg-amber-50/40' }}"
                                     data-col-cell="1"
+                                    data-col-part="amt"
+                                    data-col-key="{{ $col->key }}"
                                     data-group-key="{{ $col->groupKey }}"
                                     data-col-kind="{{ $col->columnKind }}">
                                     金額

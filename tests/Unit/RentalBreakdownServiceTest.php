@@ -206,4 +206,71 @@ class RentalBreakdownServiceTest extends TestCase
         $this->assertTrue($pages[0]->isFirstPage);
         $this->assertFalse($pages[1]->isFirstPage);
     }
+
+    public function test_build_pdf_pages_packs_columns_continuously_across_groups(): void
+    {
+        $edition = FestivalEdition::factory()->create(['year' => 2026]);
+        $tent = Equipment::factory()->create([
+            'name' => 'パイプテント',
+            'type' => EquipmentType::Rental->value,
+            'unit' => '張',
+        ]);
+        EquipmentRentalPrice::create(['equipment_id' => $tent->id, 'unit_price' => 8000, 'revised_at' => '2026-10-01']);
+
+        $makeGroup = function (string $subLabel, string $name, int $boothCount, int $order) use ($edition, $tent): RentalBreakdownGroup {
+            $group = RentalBreakdownGroup::factory()->create([
+                'festival_edition_id' => $edition->id,
+                'sub_label' => $subLabel,
+                'name' => $name,
+                'display_mode' => RentalBreakdownDisplayMode::Expand->value,
+                'show_summary_column' => false,
+                'display_order' => $order,
+            ]);
+
+            $attach = [];
+            for ($i = 1; $i <= $boothCount; $i++) {
+                $booth = BoothFacilityMaster::create([
+                    'festival_edition_id' => $edition->id,
+                    'name' => "{$name}_{$i}",
+                    'category' => BoothFacilityCategory::SpecialEvent->value,
+                    'participation_days' => ParticipationDay::Both->value,
+                ]);
+                BoothFacilityMasterEquipment::create([
+                    'booth_facility_master_id' => $booth->id,
+                    'equipment_id' => $tent->id,
+                    'quantity' => 1,
+                ]);
+                $attach[$booth->id] = ['display_order' => $i * 10];
+            }
+            $group->boothFacilityMasters()->attach($attach);
+
+            return $group;
+        };
+
+        $makeGroup('◆A', 'グループA', 2, 10);
+        $makeGroup('◆B', 'グループB', 6, 20);
+        $makeGroup('◆C', 'グループC', 2, 30);
+
+        $service = app(RentalBreakdownService::class);
+        $matrix = $service->buildMatrix($edition);
+        $pages = $service->buildPdfPages($matrix);
+
+        $this->assertCount(2, $pages);
+
+        $this->assertTrue($pages[0]->isFirstPage);
+        $this->assertCount(4, $pages[0]->columns);
+        $this->assertSame('◆A グループA ／ ◆B グループB', $pages[0]->groupSummaryLabel);
+        $this->assertSame(
+            ['グループA_1', 'グループA_2', 'グループB_1', 'グループB_2'],
+            array_map(static fn ($col): string => $col->headerTop, $pages[0]->columns)
+        );
+
+        $this->assertFalse($pages[1]->isFirstPage);
+        $this->assertCount(6, $pages[1]->columns);
+        $this->assertSame('◆B グループB（続き） ／ ◆C グループC', $pages[1]->groupSummaryLabel);
+        $this->assertSame(
+            ['グループB_3', 'グループB_4', 'グループB_5', 'グループB_6', 'グループC_1', 'グループC_2'],
+            array_map(static fn ($col): string => $col->headerTop, $pages[1]->columns)
+        );
+    }
 }

@@ -21,6 +21,7 @@ use App\Models\RentalBreakdownGroup;
 use App\Models\RentalOrder;
 use App\Models\RentalOrderLine;
 use App\Models\User;
+use App\Services\PdfService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -245,6 +246,11 @@ class EquipmentRentalBreakdownTest extends TestCase
         $response->assertSee('btn-download-breakdown-pdf', false);
         $response->assertSee('data-pdf-download="1"', false);
         $response->assertSee('breakdown-pdf-download-status', false);
+        $response->assertSee('w-max', false);
+        $response->assertSee('data-col-header="top"', false);
+        $response->assertSee('data-col-header="bottom"', false);
+        $response->assertSee('data-col-part="qty"', false);
+        $response->assertSee('data-col-part="amt"', false);
         $response->assertSee('draggable="true"', false);
         $response->assertSee('drag-handle', false);
         $response->assertSee('左端のハンドル（⋮⋮）をドラッグして並び替え');
@@ -322,6 +328,19 @@ class EquipmentRentalBreakdownTest extends TestCase
         $dompdf = app(DownloadRentalBreakdownPdfAction::class)->renderDompdf($this->edition);
         $this->assertGreaterThan(0, $dompdf->getCss()->get_page_styles()['base']->margin_top);
         $this->assertGreaterThanOrEqual(2, $dompdf->getCanvas()->get_page_count());
+
+        $pageDataList = app(DownloadRentalBreakdownPdfAction::class)->buildPageViewDataList($this->edition);
+        $this->assertCount(2, $pageDataList);
+        $this->assertCount(4, $pageDataList[0]['pages'][0]->columns);
+        $this->assertCount(3, $pageDataList[1]['pages'][0]->columns);
+
+        $pdfHtml = view('pdf.rental_breakdown', array_merge($pageDataList[0], [
+            'japaneseFontPath' => app(PdfService::class)->getJapaneseFontPath(),
+        ]))->render();
+        $this->assertStringContainsString('table.matrix-table th.col-dyn-qty { width: 10.9mm; }', $pdfHtml);
+        $this->assertStringContainsString('table.matrix-table th.col-dyn-amt { width: 22.4mm; }', $pdfHtml);
+        $this->assertStringNotContainsString('table-layout: fixed', $pdfHtml);
+        $this->assertStringNotContainsString('<colgroup', $pdfHtml);
     }
 
     public function test_breakdown_pdf_multi_page_uses_single_japanese_font_without_blank_pages(): void
